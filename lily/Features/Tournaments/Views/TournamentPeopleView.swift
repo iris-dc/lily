@@ -10,8 +10,14 @@ nonisolated struct TournamentPeopleDestination: Hashable {
 /// profile, "Join team" on a team with room, and the organiser's removals asked about here. Reads the detail's own
 /// view model, so an entry made there is already in the list.
 struct TournamentPeopleView: View {
-    let viewModel: TournamentDetailViewModel
+    /// `@State`, not a `let`: the registering stack's re-render re-runs the destination closure with a fresh model,
+    /// which would replace the loaded entries; the first one survives.
+    @State private var viewModel: TournamentDetailViewModel
     @State private var confirmation: TournamentConfirmation?
+
+    init(viewModel: TournamentDetailViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
 
     private typealias Copy = AppBranding.Tournaments
 

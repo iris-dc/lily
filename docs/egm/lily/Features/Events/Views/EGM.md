@@ -35,11 +35,14 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
 - `EventDetailView` (`lily/Features/Events/Views/EventDetailView.swift`, rewritten 2026-11-27, the detail redesign):
   `init(viewModel: EventDetailViewModel, dependencies: AppDependencies)`; a `ContentScreen { ScrollView }` of
   `DetailHeader` (the sport's mark, the title, and the start — joined with "Until …" when the finish is known — as
-  the caption), the Details section (`EventFactsCard`), the People card, the About section and `EventLocationMap`,
+  the caption), the Details section (`EventFactsCard`), the hosting group's `HostedInCard` when `event.group` is set
+  (2026-11-28), the People card, the About section and `EventLocationMap`,
   under `detailMargin` padding and `readableColumn()`; hosts `EditEventSheet` and the invite sheet
-  (`InvitePeopleSheet` over `makeEventInvitePeopleViewModel(for: event.id)`) in `.sheet(isPresented:)`, registers
-  `navigationDestination(for: EventPeopleDestination.self)` (the pushed `EventPeopleView` reads the same view model)
-  and pushes `viewModel.openedRoom`'s chat in place through the shared `chatDestination(item:dependencies:)`
+  (`InvitePeopleSheet` over `makeEventInvitePeopleViewModel(for: event.id)`) in `.sheet(isPresented:)`; the People
+  row pushes `EventPeopleDestination(event:)`, registered at the stack roots (`GroupDestinations`), and the pushed
+  `EventPeopleView` owns its own `EventPeopleViewModel` held in `@State` (the registering stack's re-render re-runs
+  the destination closure with a fresh model); the detail
+  pushes `viewModel.openedRoom`'s chat in place through the shared `chatDestination(item:dependencies:)`
   (2026-11-15); the join/leave control sits in the pinned `DetailActionBar` (`safeAreaInset(edge: .bottom)`) beside
   the chat and invite icon shortcuts, and Edit stays a `lilyToolbarTextButton()` toolbar item under `canEdit`
   (`eventEdit`); wears `.hidesTabBarOnCompact()` right after its inline title (2026-11-24, the detail-subpage rule):
@@ -343,9 +346,11 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `.onMapCameraChange(frequency: .onEnd)` and writes `coordinate` only when
   `PickerSettlePolicy.isAChoice(spot, current:, isFirstSettle:)`; a chosen spot opens at
   `AppConfig.Location.pickerRegionMeters` (1,500 m), none follows the user.
-- Components: `EventFactsCard` leads with the place, adds the shared `HostedInLine` row when the game is hosted in a
-  group (2026-11-27; its time and "Until …" rows left for the detail header's caption the same day), shows the price
-  only when `!event.isFree` and the level only when `event.skillLevel?.ifKnown` is set, over the `EntriesBar`;
+- Components: `EventFactsCard` leads with the place (the "Hosted in" row of 2026-11-27 left for the detail's
+  `HostedInCard` on 2026-11-28; its time and "Until …" rows left for the detail header's caption on 2026-11-27),
+  shows the price only when `!event.isFree` and the level only when `event.skillLevel?.ifKnown` is set, over the
+  sliding `CapacityPanel` while `playerLimit.hasCapacity` and the plain `capacityText` caption otherwise (2026-11-28;
+  the thin `EntriesBar` before);
   `EventCard` adds a price chip when not free and a `GroupBadge` when hosted in
   a group; `EventPreviewCard` turns each of its two rows into a column at accessibility type sizes (lines up to
   `Layout.accessibilityPreviewLines`, one otherwise) and draws its `detail` (the distance) in `.secondary` like every

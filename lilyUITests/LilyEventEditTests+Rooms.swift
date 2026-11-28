@@ -22,8 +22,9 @@ extension LilyEventEditTests {
         XCTAssertTrue(info.waitForExistence(timeout: 5))
         info.tap()
 
-        XCTAssertTrue(app.staticTexts["Hosted in Kreuzberg Kickers"].waitForExistence(timeout: 10),
-                      "the info button leads to the event's detail")
+        let hosted = app.buttons["event-hosted-group"]
+        XCTAssertTrue(hosted.waitForExistence(timeout: 10), "the info button leads to the event's detail")
+        XCTAssertTrue(hosted.label.contains("Kreuzberg Kickers"), "the group card names the group: \(hosted.label)")
         XCTAssertTrue(app.buttons["Leave"].waitForExistence(timeout: 10), "the caller is in the game")
         XCTAssertFalse(app.buttons["event-action-chat"].waitForExistence(timeout: 1),
                        "a detail reached from its own chat offers no Open chat")

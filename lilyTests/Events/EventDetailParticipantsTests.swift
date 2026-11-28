@@ -94,19 +94,4 @@ struct EventDetailParticipantsTests {
         #expect(harness.errorCenter.current == nil && !harness.viewModel.isLoadingParticipants)
         #expect(!harness.logger.hasLine(in: .events, at: .warning, mentioning: "Loading participants"))
     }
-
-    /// The host's profile opens for a signed-in caller who is not the host and when the host is known at all.
-    @Test func theHostLineLinksToTheHostForOtherSignedInCallersOnly() {
-        let harness = makeHarness()
-        #expect(harness.viewModel.hostProfile == UserProfileDestination(userId: "host", displayName: "h"))
-
-        harness.identity.currentUserID = "host"
-        #expect(harness.viewModel.hostProfile == nil, "the host is the caller")
-
-        harness.identity.currentUserID = nil
-        #expect(harness.viewModel.hostProfile == nil, "guests open no profiles")
-
-        #expect(makeHarness(event: .fixture(hostUserId: nil)).viewModel.hostProfile == nil,
-                "a fixture without a host id has no link")
-    }
 }

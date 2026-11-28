@@ -273,9 +273,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   bottom bar, whose inset the keyboard's safe area swallows). In `DesignTokens.swift`,
   `Layout.mapCardListMaxHeight` is 400 (about three and a half of the two-row cards; 352, about five one-row cards,
   until 2026-11-06) beside `mapSelectedCardWidth 340` and `pressedCardScale 0.97`. The People card's avatar stack
-  (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3, `avatarStackOverlap` 0.33,
-  `avatarStackRimWidth` 1.5 and `Opacity.avatarStackRim` 0.6 — `AvatarStack`'s circles, their overlap and the dark
-  rim that parts them.
+  (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3 and `avatarStackOverlap` 0.33 —
+  `AvatarStack`'s circles and their overlap (the rim tokens of 2026-11-27 left with the rim, which read as a black
+  outline, 2026-11-28). The event detail's how-full panel: `Layout.capacityPanelHeight` 36 (2026-11-28,
+  `DesignTokens.swift`, beside `capacityBarHeight` 6).
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -285,7 +286,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 ### `AccessibilityIdentifiers` (`lily/Config/AccessibilityIdentifiers.swift:AccessibilityIdentifiers`)
 
 - Kebab-case, area-prefixed `static let` literals: root (`events-filter`, `create-submit`, `auth-email`, `event-action-chat` and `event-action-invite` — the event
-  detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) — ...),
+  detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) —
+  `event-hosted-group`, the detail's group card (2026-11-28), ...),
   +Groups (`chat-list`, `chat-composer`, `create-group`, ...), +Tournaments (45 literals and 6 builders, e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
   the menu-era `tournament-open-chat` and `tournament-invite` left with their items), +Polls,
@@ -384,7 +386,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   found by label; the inbox's "Load earlier" button and the profile's shared-group rows container carry none (no
   test read them); the People card's `people-row` is mirrored by `LilyRosterTests`,
   `LilyPeopleTests` and `LilyTournamentTests` (the detail redesign 2026-11-27; the one row 2026-11-28); the event Edit sheet reuses the create identifiers and mirrors its compact type picker's `draft-type-*` ids in `LilyEventEditTests` (2026-11-15), whose `+Rooms` walks also mirror `event-action-chat`,
-  `event-action-invite` and the sunset event room's row id (the same day); `createGroup` is the group row of both the event
+  `event-action-invite` and the sunset event room's row id (the same day); `event-hosted-group` is mirrored by
+  `LilyChatTests`, `LilyGroupsTests` and the `+Rooms` walks (2026-11-28); `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
 
 ## Side Effects

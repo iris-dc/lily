@@ -44,6 +44,18 @@ struct EventPeopleViewModelTests {
         #expect(viewModel.hosting.first?.isHost == true && viewModel.going.isEmpty)
     }
 
+    /// CUJ 3 of the deletion design: a deleted host's event keeps its list, the fallback row wearing the placeholder
+    /// name (the view threads the same flag to the row, which then opens no profile).
+    @Test func aDeletedHostsFallbackRowWearsThePlaceholder() {
+        let repository = FakeEventRepository()
+        let viewModel = makeViewModel(repository: repository,
+                                      event: .fixture(capacity: 4, participants: 2, deleted: true, hostUserId: "host"))
+
+        let fallback = viewModel.hosting.first
+        #expect(fallback?.displayName == Tombstone.displayName("h", deleted: true))
+        #expect(viewModel.event.deleted == true, "the screen reads this flag for the row's tombstone treatment")
+    }
+
     /// An event from before hosts had ids offers no fallback row; the fetch's answer is the only hosting source.
     @Test func anEventWithoutAHostIdWaitsForTheList() async {
         let repository = FakeEventRepository()

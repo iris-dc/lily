@@ -164,6 +164,12 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/CapacityMeter.swift:CapacityMeter`], the how-full capsule alone (full width in
   `EntriesBar`, `DesignTokens.Layout.mapCardMeterWidth` on the map's `EventPreviewCard`); its height is
   `DesignTokens.Layout.capacityBarHeight`.
+  `CapacityPanel(fillRatio: Double, text: String, isFull: = false, isNearlyFull: = false)` with `init(event:
+  SportEvent)` [`lily/Core/UI/Components/CapacityPanel.swift:CapacityPanel`] (2026-11-28), the event detail's tall
+  how-full capsule (`Layout.capacityPanelHeight` minimum, growing with the caption inside): the count rides the
+  track, the accent fill slides to `fillRatio` on appear and on every change (`.spring(Duration.normal)`, only while
+  `motion.allowsMovement`; at least the capsule's round end once anyone is in), the `CapacityMeter` colours by
+  `isFull`/`isNearlyFull`; callers gate on `playerLimit.hasCapacity` — a game without a limit shows a plain caption.
 - Detail screens (2026-11-27, the event/group/tournament detail redesign): `DetailHeader(symbolName:, tint:
   AvatarCircle.Tint = .sport, title:, caption: String? = nil)`
   [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`], the centered top of a detail screen — the subject's
@@ -245,8 +251,9 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/ValidationHint.swift:ValidationHint`, `lily/Core/UI/Components/ChevronLink.swift:ChevronLink`,
   `lily/Core/UI/Components/GlassNavigationRow.swift:GlassNavigationRow`].
   `BusyButton` is
-  `.disabled(action == nil || isBusy)` and unstyled, and its label draws the spinner only while `isBusy &&
-  showsSpinner` — passed `false`, a busy button only guards against a second tap
+  `.disabled(action == nil || (isBusy && showsSpinner))` and unstyled, its label drawing the spinner only while
+  `isBusy && showsSpinner` — passed `false`, the button keeps its look for the request's in-flight window (the
+  disabled dimming read as a blink, 2026-11-28) and its view model ignores the second tap
   [`lily/Core/UI/Components/BusyButton.swift:BusyButton`];
   `DraftSubmitButton` is `.disabled(!isEnabled)`, shows a small `ProgressView` labelled `title` while submitting and is
   `lilyProminentButton(sizing:controlSize:)` with the toolbar defaults `.fitted`/`nil` (the creation wizard's bottom
@@ -310,9 +317,9 @@ use the generated `Color.lily*` asset symbols.
   `String.initials` takes the first character of the first two space-separated words, uppercased
   [`lily/Core/UI/Components/String+Initials.swift:String.initials`].
 - Detail pieces: `AvatarStack` draws at most `DesignTokens.Layout.peopleStackCount` (3) circles, each pulled over
-  the one before it by `size * Layout.avatarStackOverlap` and backed by a `Color.black` rim at
-  `Opacity.avatarStackRim` padded out `Layout.avatarStackRimWidth`, and is `.accessibilityHidden(true)` (the text
-  beside it carries the facts) [`lily/Core/UI/Components/AvatarStack.swift:AvatarStack`]. `PeopleSummaryRow` is a
+  the one before it by `size * Layout.avatarStackOverlap` with the glass surfaces alone parting them (the dark rim of
+  2026-11-27 read as a black outline and left with its tokens, 2026-11-28), and is `.accessibilityHidden(true)` (the
+  text beside it carries the facts) [`lily/Core/UI/Components/AvatarStack.swift:AvatarStack`]. `PeopleSummaryRow` is a
   `.plain` `NavigationLink(value: destination)` under `lilyHoverable()` when `destination` is non-nil and the same
   content as a plain row otherwise (a caller who may not open the list gets the facts alone); only the linked shape
   draws the chevron, and the caption line and the title's mark draw only when set; either shape is one combined

@@ -516,3 +516,4 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
 - 2026-11-28 — A filter kept by a build from before the 2026-11-26 rework failed to decode (`timesOfDay` was a new
   required key) and silently reset to defaults; `PersistedEventFilter` now defaults the missing key in a hand-written
   `init(from:)`, so the kept types, radius, level and open-spots choice survive the update. Found twice by review.
+- 2026-11-28, later — The detail's capacity is the sliding `CapacityPanel` (the thin bar read as plain text) and the hosting group is its own `HostedInCard` under the facts (`design-and-ui.md`, same date); the avatar stack lost its dark rim and one-tap buttons no longer dim while a request runs.

@@ -5,8 +5,7 @@ import SwiftUI
 struct BusyLabel<Content: View>: View {
     let isBusy: Bool
     var spinnerSize: ControlSize = .regular
-    /// The form sheets' submits show the wait; a one-tap action (join, message) acts without an icon (the owner's
-    /// call, 2026-11-28) and only guards against a second tap.
+    /// The form sheets' submits show the wait; a one-tap action (join, message) acts without an icon.
     var showsSpinner = true
     @ViewBuilder let content: () -> Content
 
@@ -42,7 +41,9 @@ struct BusyButton<Label: View>: View {
         } label: {
             BusyLabel(isBusy: isBusy, showsSpinner: showsSpinner) { label() }
         }
-        .disabled(action == nil || isBusy)
+        // A spinnerless one-tap action keeps its look while the request runs (the disabled dimming read as a blink);
+        // its view model ignores the second tap. A spinner button still dims.
+        .disabled(action == nil || (isBusy && showsSpinner))
     }
 }
 

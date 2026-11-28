@@ -129,12 +129,10 @@ extension TournamentDetailView {
         case .createTeam:
             Button(Copy.createTeam) { presentedSheet = .teamName }
                 .lilyProminentButton()
-                .disabled(viewModel.isBusy)
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentCreateTeam)
         case .leave:
             Button(Copy.leave) { confirmation = .leave }
                 .lilyGlassButton()
-                .disabled(viewModel.isBusy)
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentLeave)
         case .entered:
             DetailBarNotice(text: Copy.enteredNotice)

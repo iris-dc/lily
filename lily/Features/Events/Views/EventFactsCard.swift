@@ -9,9 +9,6 @@ struct EventFactsCard: View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 Label(event.locationName, systemImage: DesignTokens.Symbols.location)
-                if let group = event.group {
-                    HostedInLine(group: group)
-                }
                 if !event.isFree {
                     Label(AppBranding.Events.perPerson(event.priceText), systemImage: DesignTokens.Symbols.price)
                 }
@@ -19,9 +16,20 @@ struct EventFactsCard: View {
                 if let level = event.skillLevel?.ifKnown {
                     Label(AppBranding.Events.level(level.displayName), systemImage: DesignTokens.Symbols.level)
                 }
-                EntriesBar(event: event)
+                capacity
             }
             .labelStyle(.iconColumn)
+        }
+    }
+
+    /// The sliding how-full panel; a game without a limit has no share to fill and says its count as a caption.
+    @ViewBuilder private var capacity: some View {
+        if event.playerLimit.hasCapacity {
+            CapacityPanel(event: event)
+        } else {
+            Text(event.capacityText)
+                .font(LilyTheme.Fonts.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

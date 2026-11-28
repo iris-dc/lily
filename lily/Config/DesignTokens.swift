@@ -42,6 +42,8 @@ nonisolated enum DesignTokens {
         static let avatarSize: CGFloat = 72
         /// The one how-full bar (`EntriesBar`): an event's capacity and a tournament's entries.
         static let capacityBarHeight: CGFloat = 6
+        /// The event detail's how-full panel (`CapacityPanel`): tall enough to carry the count inside its fill.
+        static let capacityPanelHeight: CGFloat = 36
         static let popupMaxWidth: CGFloat = 520
         /// Width of Discover's type-filter dropdown panels.
         static let filterPanelWidth: CGFloat = 340

@@ -61,7 +61,11 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   [`lily/Features/Groups/Views/GroupCard.swift`:`GroupCard`]; `GroupBadge(ref: EventGroupRef, capsWidth:)`
   [`lily/Features/Groups/Views/GroupBadge.swift`:`GroupBadge`]; `HostedInLine(group: EventGroupRef)`
   [`lily/Features/Groups/Views/HostedInLine.swift`:`HostedInLine`], a `ChevronLink` (`lily/Core/UI/Components`) when
-  the group is linkable, the same label in `.secondary` otherwise.
+  the group is linkable, the same label in `.secondary` otherwise; `HostedInCard(group: EventGroupRef)`
+  [`lily/Features/Groups/Views/HostedInCard.swift`:`HostedInCard`] (2026-11-28), the event detail's prominent form of
+  the same rule — the group's mark (`Symbols.groups`, `.secondary` tint, `avatarMedium`), "Group" (or "Members only"
+  for a private group's game) over the name in `Fonts.itemTitle`, a `.plain` `NavigationLink` with the chevron when
+  `isLinkable` and a plain card otherwise, identifier `eventHostedGroup`; the tournament detail keeps `HostedInLine`.
 - `GroupDraftSheet<Model: GroupDraftEditing>(viewModel:, title:, submitTitle:, errorCenter:)`
   over the shared `DraftSheet` (identifiers `createGroupCancel`, `createGroupSubmit`)
   [`lily/Features/Groups/Views/GroupDraftSheet.swift`:`GroupDraftSheet`]; `GroupDraftForm(draft: Binding<GroupDraft>,

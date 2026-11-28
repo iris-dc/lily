@@ -9,9 +9,15 @@ nonisolated struct EventPeopleDestination: Hashable {
 /// Everyone in a game, split like the card that opens it: Hosting, then Going, each row opening the person's profile.
 /// Fetches its own list on appear; the empty Going line shows only once a fetch answered.
 struct EventPeopleView: View {
-    let viewModel: EventPeopleViewModel
+    /// `@State`, not a `let`: the registering stack's re-render re-runs the destination closure with a fresh model,
+    /// which would replace the loaded list; the first one survives.
+    @State private var viewModel: EventPeopleViewModel
 
     private typealias Copy = AppBranding.People
+
+    init(viewModel: EventPeopleViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         ContentScreen {
@@ -20,7 +26,8 @@ struct EventPeopleView: View {
                     if viewModel.isLoading, viewModel.participants.isEmpty {
                         ProgressView().frame(maxWidth: .infinity)
                     } else {
-                        section(title: Copy.hostingRow, of: viewModel.hosting)
+                        // The event's tombstone flag marks the host's row: no link, the placeholder name.
+                        section(title: Copy.hostingRow, of: viewModel.hosting, deleted: viewModel.event.deleted)
                         goingSection
                     }
                 }
@@ -48,10 +55,10 @@ struct EventPeopleView: View {
         }
     }
 
-    private func section(title: String, of people: [EventParticipant]) -> some View {
+    private func section(title: String, of people: [EventParticipant], deleted: Bool? = nil) -> some View {
         DetailSection(title: title) {
             ForEach(people) { participant in
-                ParticipantRow(participant: participant, isSelf: viewModel.isSelf(participant))
+                ParticipantRow(participant: participant, isSelf: viewModel.isSelf(participant), deleted: deleted)
             }
         }
     }

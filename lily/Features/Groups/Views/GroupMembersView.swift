@@ -10,8 +10,14 @@ nonisolated struct GroupMembersDestination: Hashable {
 /// questions asked here. Reads the detail's own view model, so a change made here reaches its People card on the way
 /// back.
 struct GroupMembersView: View {
-    let viewModel: MembersViewModel
+    /// `@State`, not a `let`: the registering stack's re-render re-runs the destination closure with a fresh model,
+    /// which would replace the loaded roster; the first one survives.
+    @State private var viewModel: MembersViewModel
     @State private var confirmation: GroupConfirmation?
+
+    init(viewModel: MembersViewModel) {
+        _viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         ContentScreen {

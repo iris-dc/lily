@@ -5,12 +5,15 @@ import SwiftUI
 struct ParticipantRow: View {
     let participant: EventParticipant
     let isSelf: Bool
+    /// The person's account was deleted (an event's host, stamped on the event itself); absent reads as not deleted.
+    var deleted: Bool?
 
     var body: some View {
         PersonRow(userID: participant.userId,
                   displayName: participant.displayName,
                   isSelf: isSelf,
-                  identifier: AccessibilityIdentifiers.participantRow(participant.userId)) {
+                  identifier: AccessibilityIdentifiers.participantRow(participant.userId),
+                  deleted: deleted) {
             if participant.isHost {
                 Text(AppBranding.Events.hostChip)
                     .lilyChip(.regular)

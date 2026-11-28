@@ -83,8 +83,9 @@ final class LilyGroupsTests: LilyUITestCase {
         let title = "Kickers Friday night"
         createGame(titled: title)
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), "the create must land on the new game's detail")
-        XCTAssertTrue(app.staticTexts["Hosted in Kreuzberg Kickers"].waitForExistence(timeout: 5),
-                      "the detail must name the hosting group")
+        let hosted = app.buttons["event-hosted-group"]
+        XCTAssertTrue(hosted.waitForExistence(timeout: 5), "the detail must name the hosting group")
+        XCTAssertTrue(hosted.label.contains("Kreuzberg Kickers"), "the group card names the group: \(hosted.label)")
 
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 5), "the detail was pushed on Home")
@@ -102,7 +103,8 @@ final class LilyGroupsTests: LilyUITestCase {
         XCTAssertTrue(created.label.contains("Kreuzberg Kickers"), "the card must carry the group badge: \(created.label)")
 
         created.tap()
-        XCTAssertTrue(app.staticTexts["Hosted in Kreuzberg Kickers"].waitForExistence(timeout: 5))
+        XCTAssertTrue(hosted.waitForExistence(timeout: 5))
+        XCTAssertTrue(hosted.label.contains("Kreuzberg Kickers"), "the group card names the group: \(hosted.label)")
     }
 
     /// From a group the wizard opens seeded, straight on Name, and the walk has no Hosting group step (the group is

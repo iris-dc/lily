@@ -93,7 +93,9 @@ final class LilyChatTests: LilyUITestCase {
         XCTAssertTrue(reminder.waitForExistence(timeout: 10))
         reminder.tap()
 
-        XCTAssertTrue(app.staticTexts["Hosted in Kreuzberg Kickers"].waitForExistence(timeout: 10), "the game's detail opens")
+        let hosted = app.buttons["event-hosted-group"]
+        XCTAssertTrue(hosted.waitForExistence(timeout: 10), "the game's detail opens")
+        XCTAssertTrue(hosted.label.contains("Kreuzberg Kickers"), "the group card names the group: \(hosted.label)")
         XCTAssertTrue(app.staticTexts["Sunset 5-a-side"].exists)
     }
 

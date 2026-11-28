@@ -50,6 +50,8 @@ nonisolated enum AccessibilityIdentifiers {
     static let eventEdit = "event-edit"
     /// The non-interactive map on the event detail.
     static let eventDetailMap = "event-detail-map"
+    /// The group card under an event's facts, pushing the group when it is public and live.
+    static let eventHostedGroup = "event-hosted-group"
     /// The in-body action row under the event's facts, mirroring the tournament's.
     static let eventActionChat = "event-action-chat"
     static let eventActionInvite = "event-action-invite"

@@ -31,6 +31,9 @@ struct EventDetailView: View {
                     DetailSection(title: Copy.detailsSection) {
                         EventFactsCard(event: event)
                     }
+                    if let group = event.group {
+                        HostedInCard(group: group)
+                    }
                     peopleSection
                     aboutSection
                     EventLocationMap(event: event)

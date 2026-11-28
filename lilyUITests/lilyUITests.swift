@@ -146,7 +146,7 @@ final class LilySmokeTests: LilyUITestCase {
         XCTAssertTrue(tennis.waitForExistence(timeout: 5), "the filter panel should drop down")
         tennis.tap()
         let expander = app.buttons["filter-type-expand"]
-        XCTAssertTrue(expander.exists, "the type wall folds behind See all")
+        XCTAssertTrue(expander.waitForExistence(timeout: 5), "the type wall folds behind See all")
         expander.tap()
         XCTAssertTrue(app.buttons["filter-type-yoga"].waitForExistence(timeout: 5), "See all reveals every type")
         expander.tap()
