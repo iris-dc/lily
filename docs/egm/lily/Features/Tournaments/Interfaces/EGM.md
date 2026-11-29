@@ -11,7 +11,9 @@ cancel); its concrete types live in [`../Implementations/EGM.md`](../Implementat
 over the API client, `MockTournamentRepository` for the simulator and UI tests). `TournamentDraftEditing` refines the
 shared sheet contract `DraftSubmitting` (`lily/Core/UI/Interfaces/DraftSubmitting.swift`) with what the tournament
 create and edit form needs from its view model, pinning the issue type to `TournamentDraft.Issue`
-(`lily/Features/Tournaments/Models/TournamentDraft.swift`). No concrete types, state or I/O live here. Both protocols
+(`lily/Features/Tournaments/Models/TournamentDraft.swift`). `TournamentDetailCache` and `TournamentDetailPreloading`
+(one file, 2026-11-29) are the seam behind a detail's first frame: the details the caller last saw, and what fetches
+them ahead of the first open. No concrete types, state or I/O live here. All four protocols
 are plain declarations under the app target's default `@MainActor` isolation.
 
 ## Interface
@@ -70,10 +72,30 @@ func placeSuggestions(for query: String) async -> [PlaceSuggestion]
   `enum Issue: CaseIterable, Hashable, Sendable` with cases `nameTooShort`, `nameTooLong`, `locationNameMissing`,
   `locationNameTooLong`, `coordinateMissing`, `startsAtTooSoon`, `registrationClosesAfterStart`,
   `teamSizeOutOfRange`, `maxEntriesOutOfRange`, `maxEntriesBelowEntries`, `descriptionTooLong`.
+- `[lily/Features/Tournaments/Interfaces/TournamentDetailCache.swift:TournamentDetailCache]` (2026-11-29):
+  `protocol TournamentDetailCache: AnyObject`, three synchronous, non-throwing requirements; and, in the same file,
+  `[lily/Features/Tournaments/Interfaces/TournamentDetailCache.swift:TournamentDetailPreloading]`:
+  `protocol TournamentDetailPreloading: AnyObject` with one:
+
+```swift
+// TournamentDetailCache
+func detail(id: String) -> TournamentDetail?
+func store(_ detail: TournamentDetail)
+func remove(id: String)
+
+// TournamentDetailPreloading
+func preload(_ tournaments: [Tournament])
+```
+
 - Conformers in this feature: `RemoteTournamentRepository` and `MockTournamentRepository`
   ([`../Implementations/EGM.md`](../Implementations/EGM.md)); `CreateTournamentViewModel` and
   `EditTournamentViewModel` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)); the generic consumer is
   `TournamentDraftForm<Model: TournamentDraftEditing>` ([`../Views/EGM.md`](../Views/EGM.md)).
+  `InMemoryTournamentDetailCache` and `NoOpTournamentDetailCache` conform to `TournamentDetailCache`,
+  `TournamentDetailPreloader` and `NoOpTournamentDetailPreloader` to `TournamentDetailPreloading`
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)); `TournamentDetailViewModel` reads and writes the cache,
+  `TournamentListViewModel` calls the preloader ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)), and the preloader
+  fills the cache.
 
 ## Invariants
 
@@ -107,6 +129,13 @@ honour them.
   organiser-only, and only while registration is open.
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.start]`: organiser-only; a
   replay on an already started tournament answers its current detail rather than failing.
+- `[lily/Features/Tournaments/Interfaces/TournamentDetailCache.swift:TournamentDetailCache]` (2026-11-29): a hint,
+  never the truth — a screen that opens on a cached detail draws everything at once (the caller's team does not
+  arrive a moment later and push the page down) and still loads. The protocol sets no bound, no order and no
+  lifetime; those are the conformer's.
+- `[lily/Features/Tournaments/Interfaces/TournamentDetailCache.swift:TournamentDetailPreloading.preload]`
+  (2026-11-29): returns at once — the requests run on their own, into `TournamentDetailCache`; a failure is nobody's
+  popup, since nothing was asked for. Which of the offered tournaments are fetched is the conformer's rule.
 - `[lily/Features/Tournaments/Interfaces/TournamentDraftEditing.swift:TournamentDraftEditing]`: the
   `where Issue == TournamentDraft.Issue` clause fixes the inherited associated type, so every conformer's `issues`
   is `[TournamentDraft.Issue]`; the protocol is class-bound and observable only through `DraftSubmitting`.
@@ -123,8 +152,11 @@ honour them.
 
 ## Side Effects
 
-- None. This directory declares protocols and two pure default implementations; all I/O belongs to the conformers.
+- None. This directory declares protocols and four pure default implementations (`eligibleGroups`,
+  `explainsNoEligibleGroups`, `hasLoadedGroups`, `placeSuggestions(for:)`); all I/O belongs to the conformers.
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`).
+- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`;
+  the cache and preloader seam in `TournamentDetailCacheTests`, 2026-11-29, whose private `SpyPreloader` is a third
+  `TournamentDetailPreloading` conformer).

@@ -55,7 +55,7 @@ struct MatchScheduleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                DraftSubmitButton(title: Copy.save, isSubmitting: viewModel.isBusy, isEnabled: draft.isValid) {
+                DraftSubmitButton(title: Copy.save, isEnabled: draft.isValid) {
                     await send(draft.schedule(venue: viewModel.tournament?.location.coordinate))
                 }
                 .accessibilityIdentifier(AccessibilityIdentifiers.matchScheduleSave)

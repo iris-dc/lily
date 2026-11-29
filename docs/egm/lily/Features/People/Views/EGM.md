@@ -43,7 +43,8 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
   list); the helper registers the chat's hide under its own token (`\.tabBarHideToken`), released when the item
   binding clears (2026-11-19) — an item push never moves the bound path, so no prune would free the hide (the
   group detail's lesson); private `header`,
-  `messageButton` (a spinnerless `BusyButton` — `showsSpinner: false`, busy only guards the second tap — with
+  `messageButton` (an `AsyncButton` since 2026-11-29 — no spinner, no dimming in flight, the view model guarding
+  the second tap; a `BusyButton` with `showsSpinner: false` the day before — with
   `lilyProminentButton()`, identifier `AccessibilityIdentifiers.profileMessage`,
   `profile-message`, standing in the primary slot of a `DetailActionBar` pinned with `safeAreaInset(edge: .bottom)`
   and mounted only while `canMessage`, its icons slot empty; in the content column until 2026-11-28),
@@ -67,7 +68,8 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 - `SharedGroupRow` always passes `hasUnread: false` and links to `group.ref` (`isDeleted: false`)
   `[lily/Features/People/Views/SharedGroupRow.swift:body]`, `[lily/Features/People/Models/GroupSummary.swift:ref]`.
 - The Message bar renders only `if viewModel.canMessage` (the bottom inset adds nothing otherwise); while
-  `viewModel.isStartingConversation` the button only disables, drawing no spinner (`showsSpinner: false`, 2026-11-28)
+  `viewModel.isStartingConversation` the button keeps its look — no spinner (2026-11-28) and no disable; the view
+  no longer reads the flag (2026-11-29), `UserProfileViewModel.message()` ignoring a second tap by it
   `[lily/Features/People/Views/UserProfileView.swift:body]`, `[lily/Features/People/Views/UserProfileView.swift:messageButton]`.
 - State to content: `.loading` one spinner under the header (no section titles yet); `.failed` the failed state with
   Try again; `.loaded` the bio when there is one, then the three sections in the order groups, games, tournaments, each
@@ -81,7 +83,8 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 ## Side Effects
 
 - `.task { await viewModel.load() }` `[lily/Features/People/Views/UserProfileView.swift:body]`; the Message
-  `BusyButton` awaits `viewModel.message()`, whose success pushes the chat through the shared `chatDestination(item:dependencies:)`
+  `AsyncButton` awaits `viewModel.message()`, whose success pushes the chat through the shared
+  `chatDestination(item:dependencies:)`
   `[lily/Features/People/Views/UserProfileView.swift:messageButton]`;
   Try again spawns `Task { await viewModel.load() }` `[lily/Features/People/Views/UserProfileView.swift:loadFailed]`.
 - Navigation values: `UserProfileDestination` from `PersonRow`, `EventGroupRef` from `SharedGroupRow`,

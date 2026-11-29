@@ -48,7 +48,7 @@ struct DraftSheet<Model: DraftSubmitting, Form: View>: View {
                         .accessibilityIdentifier(cancelIdentifier)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    DraftSubmitButton(title: submitTitle, isSubmitting: viewModel.isSubmitting, isEnabled: viewModel.canSubmit) {
+                    DraftSubmitButton(title: submitTitle, isEnabled: viewModel.canSubmit || viewModel.isSubmitting) {
                         await viewModel.submit()
                     }
                     .accessibilityIdentifier(submitIdentifier)

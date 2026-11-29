@@ -160,3 +160,34 @@ account, no profile and no room row); Laurel grew both endpoints the same day. `
 while the entry stands and registration is open; writes settle on the fresh detail like every entry write
 (`TournamentTeamTests`, the card walk in `LilyTournamentTests+Team`). Deploy Laurel before shipping this build: the
 app sends the new routes.
+
+## 2026-11-29 (third round): a detail's first frame, the Tempelhof Sevens, the team-size line
+
+- **The Your team card no longer arrives late.** The owner: opening "Futsal Winter Cup" drew the page, then the team
+  card a moment later, pushing everything under it down. A detail opened from a card starts on the list's copy (no
+  entries), so the caller's team could only come with the fetch. Now `TournamentDetailCache`
+  (`InMemoryTournamentDetailCache`, bounded by `AppConfig.Tournaments.detailCacheLimit`, swept with the session) keeps
+  the details the caller last saw and `TournamentDetailViewModel` starts on the cached one (unless the list's copy is
+  newer by `lastChangedAt`), then loads as before: the cache is a hint, never the truth. `TournamentDetailPreloader`
+  fills it ahead: every tournament list answer offers its tournaments, and the caller's own open team tournaments
+  (in registration or in progress; the backend caps those at 20 per user, under the cache's 30) that the cache lacks
+  or holds older than the list's copy are fetched in the background, at most `detailPreloadLimit` per answer, never
+  one id twice at a time, dropped for a caller who signed out meanwhile or when the detail screen stored a newer
+  answer while the fetch was out. Cost: one detail request per open entered team tournament per change, nothing for
+  the rest; a finished one is cached when it is first opened. A cached first frame is not a loaded detail: its first
+  load's 404 shows "no longer available" like any stale opener's, and only a 404 after a fresh answer dismisses the
+  screen as deleted (`hasFreshAnswer`). A cold open (the tap beat the
+  preload) draws `TournamentTeamPlaceholder`, a card of a short roster's height, so the page starts close to where it
+  will stand. A guest's rosterless read is not cached. Tests: `TournamentDetailCacheTests`.
+- **Tempelhof Sevens** (`MockTournamentFixtures+TempelhofSevens`): a fifth fixture, Aiko's, in which the caller captains
+  "Night Owls", six of seven in, five with accounts and "Kuba" added by hand, registration open, so add / make captain /
+  remove are a tap away on a mock run. The mock now keeps hand-added players out of the room (roster, member count,
+  no departure and no epoch bump when one is removed), as Laurel does (`MockTempelhofSevensTests`).
+- **Team requirements at creation** (the owner asked whether a team's maximum size can be set): it can, on the
+  wizard's Entries page: "Teams of N" (1 to 11, fixed once the tournament exists) is the most players a team may hold,
+  "Up to N teams" the entry cap. The page now says so in a line under the card
+  (`AppBranding.Tournaments.Create.teamSizeNote`). There is no minimum: a team may enter and play short.
+- **Removal outlives the deadline** (review): the Your team card's member menu follows `mayRemovePlayers(from:)`
+  (status `registration`, as Laurel's leave asks), while Add player and Make captain follow `mayManage` (registration
+  open, the deadline included, as Laurel's add and hand-over ask). The mock's add and hand-over now refuse past the
+  deadline and stamp the root, like the backend.

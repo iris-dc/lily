@@ -36,6 +36,8 @@ nonisolated extension DesignTokens.Layout {
     static let standingsStatWidth: CGFloat = 22
     static let standingsDifferenceWidth: CGFloat = 36
     static let standingsPointsWidth: CGFloat = 32
+    /// The Your team card's stand-in while a previewed detail loads: its name, count and first member's lines.
+    static let teamCardPlaceholderHeight: CGFloat = 112
 }
 
 nonisolated extension DesignTokens.Opacity {

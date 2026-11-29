@@ -55,12 +55,12 @@ nonisolated extension MockTournamentFixtures {
                    kind: .tournament)
     }
 
-    /// The other members of a tournament's room (never the caller): every player in, and the organiser when they do
-    /// not play. Oldest first.
+    /// The other members of a tournament's room (never the caller): every player in with an account, and the
+    /// organiser when they do not play. Oldest first.
     static func roster(for tournamentID: String, now: Date) -> [GroupMember] {
         guard let detail = make(now: now).first(where: { $0.id == tournamentID }) else { return [] }
         var members = detail.entries.flatMap { entry in
-            entry.members.filter { $0.userId != callerMarker }.map {
+            entry.members.filter { $0.userId != callerMarker && !$0.isManual }.map {
                 GroupMember(userId: $0.userId, displayName: $0.displayName, role: .member, joinedAt: entry.createdAt)
             }
         }

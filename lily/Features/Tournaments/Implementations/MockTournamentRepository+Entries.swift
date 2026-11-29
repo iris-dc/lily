@@ -60,7 +60,7 @@ extension MockTournamentRepository {
         let entry = detail.entries[index]
         try requireManages(entry, in: detail)
         guard !entry.isFull(teamSize: detail.tournament.teamSize) else { throw AppError.teamFull }
-        guard detail.tournament.status == .registration else { throw AppError.registrationClosed }
+        guard detail.tournament.isRegistrationOpen(now: now()) else { throw AppError.registrationClosed }
         entrySequence += 1
         let member = EntryMember(userId: "manual#mock-\(entrySequence)", displayName: name.trimmed, manual: true)
         var entries = detail.entries
@@ -70,8 +70,8 @@ extension MockTournamentRepository {
         return entries[index].replacingUser(MockTournamentFixtures.callerMarker, with: identity.currentUserID)
     }
 
-    /// The captain or the organiser hands the captaincy to a member; a hand-added player cannot hold it (the backend
-    /// refuses them as not in the entry).
+    /// The captain or the organiser hands the captaincy to a member while registration is open; a hand-added player
+    /// cannot hold it (the backend refuses them as not in the entry). The root is stamped, as the backend touches it.
     func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry {
         try requireCaller()
         let detail = try readable(id)
@@ -83,10 +83,10 @@ extension MockTournamentRepository {
         guard let member = entry.members.first(where: { $0.userId == target }), !member.isManual else {
             throw AppError.entryNotFound
         }
-        guard detail.tournament.status == .registration else { throw AppError.registrationClosed }
+        guard detail.tournament.isRegistrationOpen(now: now()) else { throw AppError.registrationClosed }
         var entries = detail.entries
         entries[index] = entry.transferringCaptain(to: target)
-        store(detail.replacing(entries: entries))
+        store(counting(detail.replacing(entries: entries), entries: detail.tournament.entryCount))
         logger.info(.tournaments, "Tournament \(id): captaincy of entry \(entryID) moved")
         return entries[index].replacingUser(caller, with: identity.currentUserID)
     }
@@ -112,16 +112,18 @@ extension MockTournamentRepository {
             throw AppError.insufficientRole
         }
         guard detail.tournament.status == .registration else { throw AppError.registrationClosed }
-        guard entry.contains(userID: target) else { throw AppError.entryNotFound }
+        guard let leaver = entry.members.first(where: { $0.userId == target }) else { throw AppError.entryNotFound }
         var entries = detail.entries
         let remaining = entry.removing(userID: target)
         if let remaining { entries[index] = remaining } else { entries.remove(at: index) }
         let count = detail.tournament.entryCount - (remaining == nil ? 1 : 0)
+        // A hand-added player has no room row: nobody departs and the epoch stays.
+        let leavesRoom = !leaver.isManual
         let updated = counting(detail.replacing(entries: entries),
                                entries: count,
-                               departed: target != detail.tournament.organizerUserId)
+                               departed: leavesRoom && target != detail.tournament.organizerUserId)
         let verb = target == caller ? "left" : "removed \(userID) from"
-        depart(updated, userIDs: [target], logging: "Tournament \(id): \(verb) entry \(entryID)")
+        depart(updated, userIDs: leavesRoom ? [target] : [], logging: "Tournament \(id): \(verb) entry \(entryID)")
         return remaining?.replacingUser(caller, with: identity.currentUserID)
     }
 

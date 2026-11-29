@@ -46,7 +46,8 @@ nonisolated enum AccessibilityIdentifiers {
     static let createPrice = "create-price"
     static let createSubmit = "create-submit"
     static let createCancel = "create-cancel"
-    /// The Edit button in the event detail's toolbar, shown to the host; the sheet reuses the create identifiers.
+    /// The event detail's toolbar menu, shown to the host, and its Edit item; the sheet reuses the create identifiers.
+    static let eventMore = "event-more"
     static let eventEdit = "event-edit"
     /// The non-interactive map on the event detail.
     static let eventDetailMap = "event-detail-map"

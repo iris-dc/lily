@@ -149,7 +149,7 @@ struct MatchSheet: View {
 
     /// A write that closes the sheet when it went through; the detail behind already shows the answer.
     private func actionButton(_ title: String, identifier: String, _ write: @escaping () async -> Bool) -> some View {
-        BusyButton(title, isBusy: viewModel.isBusy, write: write, onSuccess: { dismiss() })
+        AsyncButton(title, write: write, onSuccess: { dismiss() })
             .accessibilityIdentifier(identifier)
     }
 

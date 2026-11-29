@@ -7,15 +7,18 @@ Source: `lily/Features/Tournaments/ViewModels/`
 The four `@Observable final class` view models of the Tournaments feature, all without an isolation annotation and so
 main-actor isolated under the app target's default. `TournamentListViewModel` drives every list (`.upcoming` for the
 Explore carousel and Discover, `.mine` for Home, `.group(id)` for a group's segment) with snapshot seeding,
-`ContentFreshness` rules, `ChangeTracker` bumps and a head start for the position. `TournamentDetailViewModel` (with
-its `+Actions`, `+Entries` and `+Matches` files) owns the detail screen: it fetches by `destination.id`, draws the
+`ContentFreshness` rules, `ChangeTracker` bumps and a head start for the position; every answer it keeps is offered
+to the detail preloader (2026-11-29). `TournamentDetailViewModel` (with
+its `+Actions`, `+Entries`, `+Matches` and `+Standing` files) owns the detail screen: it fetches by `destination.id`,
+starts from the detail the session's `TournamentDetailCache` holds (2026-11-29) or else draws the
 opener's preview until the fetch answers, derives permissions, and reads the detail back through `LostAnswer` after an
 entry or match write whose outcome is unknown (entries also after the refusals a stale detail earns). `CreateTournamentViewModel` and `EditTournamentViewModel` are the `TournamentDraftEditing`
 conformers ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) behind the draft sheets. Every dependency is a protocol
 (`TournamentRepository`, `IdentityProvider`, `LocationService`, `ListSnapshotStore`, `Logging`, `PushOptIn`,
-`GroupRepository`, `InteractionRecorder`) or a shared store (`ChangeTracker`, `ErrorCenter`,
+`GroupRepository`, `InteractionRecorder`, `TournamentDetailCache`, `TournamentDetailPreloading`) or a shared store
+(`ChangeTracker`, `ErrorCenter`,
 `MyGroupsStore`); the models they manipulate are in [`../Models/EGM.md`](../Models/EGM.md). None
-of the seven files sends invites; the invite sheet is the shared one built by `AppDependencies`, and
+of the eight files sends invites; the invite sheet is the shared one built by `AppDependencies`, and
 `mayInvitePlayers(to:)` (2026-11-29) only gates the Your team card's invite button.
 
 ## Interface
@@ -23,7 +26,8 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.init]`:
   `init(scope: TournamentScope, repository: any TournamentRepository, identity: any IdentityProvider, locationService:
   any LocationService, changes: ChangeTracker, errorCenter: ErrorCenter, logger: any Logging, now: @escaping () -> Date =
-  { .now }, sleep: @escaping Sleep = systemSleep, snapshots: any ListSnapshotStore = NoOpListSnapshotStore())`; seeds
+  { .now }, sleep: @escaping Sleep = systemSleep, snapshots: any ListSnapshotStore = NoOpListSnapshotStore(),
+  preloader: any TournamentDetailPreloading = NoOpTournamentDetailPreloader())` (`preloader` since 2026-11-29); seeds
   `tournaments` from `snapshots.load(...)` under `ListSnapshotKey(list: scope.snapshotList, userID:)`.
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.tournaments]`: state
   `scope`, `private(set) tournaments`, `private(set) isLoading`, `private(set) userLocation: Coordinate?`,
@@ -38,16 +42,21 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `init(destination: TournamentDestination, repository:, groupRepository: any GroupRepository, myGroups:
   MyGroupsStore, identity:, changes: ChangeTracker, errorCenter: ErrorCenter,
   recorder: any InteractionRecorder, logger:, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping
-  () -> Date = { .now }, pushOptIn: any PushOptIn = NoPushOptIn(), onChange: @MainActor (Tournament) -> Void)`; builds a
+  () -> Date = { .now }, pushOptIn: any PushOptIn = NoPushOptIn(), cache: any TournamentDetailCache =
+  NoOpTournamentDetailCache(), onChange: @MainActor (Tournament) -> Void)` (`cache` since 2026-11-29); builds a
   `WriteGate(category: .tournaments, ..., isExpected: { $0.isTournamentRefusal })`.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.State]`:
   `enum State: Equatable { loading, previewing(Tournament), loaded(TournamentDetail), notFound, failed }`; state
   `destination`, `private(set) state`, `previewLoadFailed`, `isBusy`, `isGone`, `linkedMatchToShow: String?`,
   `openedRoom: SportGroup?` (plain `var`: the room whose chat the view pushes in place; SwiftUI clears it on Back,
   2026-11-15);
-  computed `detail`, `preview`, `tournament`, `shownDetail`, `isPreviewing`, `name`, `role: TournamentRole`,
-  `participation: TournamentParticipation`, `permissions: TournamentPermissions` (with `chatEnabled:
-  AppConfig.FeatureFlags.chat`), `reportTarget`, `winnerName`, `isSelf(_:)`.
+  computed `detail`, `preview`, `tournament`, `shownDetail`, `isPreviewing`, `name`.
+- `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.permissions]`
+  (2026-11-29, moved out of the main file unchanged so it keeps the loading alone): who the caller is to the
+  tournament on screen (loaded, else the opener's copy) — `role: TournamentRole` (`.guest` while none is known),
+  `participation: TournamentParticipation` (`.hidden` then), `permissions: TournamentPermissions` (with `chatEnabled:
+  AppConfig.FeatureFlags.chat` and `context: destination.context`; `.none` then), `reportTarget`, `winnerName`,
+  `isSelf(_:)`.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.loadIfNeeded]`:
   `loadIfNeeded() async`, `@discardableResult load(reportingFailures: Bool = true) async -> Bool` (`false` only
   for a cancellation while still the current load), `accept(_ detail:)`,
@@ -60,8 +69,9 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   internal, the second shared by the `+Entries` and `+Matches` files; `repository`, `myGroups`, `identity`, `logger`
   and `pushOptIn` are internal `let`s for the `+Actions`, `+Entries` and `+Matches` files, `groupRepository` for the
   `+Actions` file (`AppNavigation` left the dependencies 2026-11-15: the chat opens in place), and `now` joined the
-  internal `let`s 2026-11-29 (`isRegistrationOpen` reads it in `+Entries`); `reporter`, `onChange`, `recorder`,
-  `gate`, `chatGate` and `changes` are private.
+  internal `let`s 2026-11-29 (`isRegistrationOpen` reads it in `+Entries`, `participation` and `permissions` in
+  `+Standing`, which also reads `identity`); `errorCenter`, `cache` and `hasFreshAnswer` (both 2026-11-29),
+  `onChange`, `recorder`, `gate`, `chatGate` and `changes` are private.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Actions.swift:TournamentDetailViewModel.openChat]`:
   `openChat() async` (guarded by `permissions.canOpenChat`, which is false `.fromChat`; runs through `performChat`,
   2026-11-23; the shared `RoomChatOpener` rethrows the room fetch's
@@ -73,7 +83,8 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `@discardableResult createTeam(named:onEntered: () -> Void = {}) async -> Bool`,
   `joinTeam(_ entry:) async`, `leave() async`, `removeEntry(_ entry:) async`; the team management (2026-11-29):
   `myTeam: TournamentEntry?` (the caller's own team, `nil` on an individual tournament or before they entered),
-  `isRegistrationOpen: Bool` (status and deadline against `now()`), `mayManage(_ entry:) -> Bool`,
+  `isRegistrationOpen: Bool` (status and deadline against `now()`), `mayRemovePlayers(from entry:) -> Bool` and
+  `mayManage(_ entry:) -> Bool` (two gates since the round's review pass, 2026-11-29),
   `@discardableResult addPlayer(named:to:onAdded: () -> Void = {}) async -> Bool`,
   `makeCaptain(_ member:in entry:) async` and `removePlayer(_ member:from entry:) async` (a teammate's removal
   through `repository.leave`; the caller's own exit stays `leave()`).
@@ -83,7 +94,7 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `walkover(_:winnerEntryID:)`, `schedule(_:_:)`.
 - `[lily/Features/Tournaments/ViewModels/CreateTournamentViewModel.swift:CreateTournamentViewModel.init]`:
   `init(repository:, identity:, locationService:, geocoder: any GeocodingService = MockGeocodingService(),
-  groups: MyGroupsStore, reporter:, logger:, now: @escaping () -> Date =
+  groups: MyGroupsStore, errorCenter: ErrorCenter, logger:, now: @escaping () -> Date =
   { .now }, pushOptIn:, lockedGroup: EventGroupRef? = nil, tryAgainDelay: Duration =
   AppConfig.API.tryAgainDelay, onCreated: @MainActor (TournamentDetail) -> Void)`; builds a `CreateFlow<TournamentDetail>` keyed on the draft's client id. State `draft`, `isSubmitting`,
   `created`, `eligibleGroups`, `belongsToGroups`, `hasLoadedGroups` (set by `prepare()`; the wizard's group page
@@ -92,7 +103,7 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   (`issues`, `canSubmit`, `isDone`, `earliestStart`, `proposedDeadline()`, `entriesRange`, `isLocked = false`,
   `allowsStructureChanges = true`, `showsGroupRow`, `explainsNoEligibleGroups`); `prepare() async`, `submit() async`.
 - `[lily/Features/Tournaments/ViewModels/EditTournamentViewModel.swift:EditTournamentViewModel.init]`:
-  `init(tournament: Tournament, repository:, reporter:, logger:, tryAgainDelay:, now:, onChange: @MainActor
+  `init(tournament: Tournament, repository:, errorCenter: ErrorCenter, logger:, tryAgainDelay:, now:, onChange: @MainActor
   (TournamentDetail) -> Void)`; `draft = TournamentDraft(editing:)`, `rules = .editing(entryCount:, isLocked:
   status != .registration)`, a `WriteGate` without `isExpected`. State `draft`, `isSubmitting`, `updated`; computed
   `hasChanges`, `canSubmit`, `isDone`, `isLocked = !rules.judgesSchedule`, `allowsStructureChanges = false`,
@@ -118,7 +129,11 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   touching `isLoading`; after a successful answer a non-nil `stalenessReason` triggers a further `load()`, bounded
   because only a landing between request and answer makes a fresh answer stale;
   a signed-in caller's answer is dropped when `identity.currentUserID` changed in flight; cancellations are swallowed;
-  other failures record a failure, log at error and reach `errorCenter` only when `reportsFailures`.
+  other failures record a failure, log at error and reach `errorCenter` only when `reportsFailures`. Every answer
+  that is kept — never a dropped or a failed one — is handed whole to `preloader.preload(_:)` right after `keep`
+  (2026-11-29); what is fetched ahead is the preloader's rule
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)), and the call returns at once
+  (`lilyTests/Tournaments/TournamentDetailCacheTests.swift`, `aListAnswerOffersItsTournamentsAndAGuestFetchesNothing`).
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.loadIfStaleNearTheUser]`:
   `HeadStart.give(AppConfig.Location.firstFixWait, ...)` lets `loadUserLocation` run up to 1.5 s before
   `loadIfStale`; only `.upcoming` sends the position, and a fix arriving later reloads once when no load is in flight.
@@ -127,8 +142,18 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `.group(id)` needs that group and not cancelled; `replace` updates, removes or inserts by start accordingly and
   `add` ignores a known id; both call `changes.recordChange()` then acknowledge the new version, so siblings reload
   and this list does not.
-- `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.load]`: the
-  initial state is `.previewing(destination.preview)` or `.loading`; every load, `accept` and `markGone` bumps
+- `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.initialState]`
+  (2026-11-29; `.previewing(destination.preview)` or `.loading` before): the first frame is `.loaded(cached)` when
+  `cache.detail(id: destination.id)` answers and its `tournament.lastChangedAt` is not older than the opener's copy
+  (`>=`; no preview counts as `.distantPast`), so the whole screen draws at once with no preview phase; an older
+  cached detail loses to the opener's copy (`.previewing`), and with neither the state is `.loading`. The same rule
+  runs in `init` and again at the start of every `load()` that has no detail. The cache is a hint, never the truth:
+  `acknowledgedVersion` starts `nil`, so `loadIfNeeded` still requests behind a cached first frame and the answer
+  replaces it. `show(_:)` is the one place a fresh detail goes on screen (`load` with failures reported, `accept`):
+  it sets `.loaded` and `hasFreshAnswer`, and stores the detail in the cache only for a signed-in caller — a guest's
+  rosterless read is nobody's first frame (`lilyTests/Tournaments/TournamentDetailCacheTests.swift`).
+- `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.load]`: every load,
+  `accept` and `markGone` bumps
   `loadGeneration`, and an answer from an older generation is dropped. `loadIfNeeded` runs only when `!isGone` and
   (`detail == nil` or `acknowledgedVersion != changes.version`); it acknowledges the version before loading and
   restores the previous acknowledgement when `load()` answers `false` with the acknowledgement still its own, so a
@@ -136,10 +161,16 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.reportLoadFailure]`:
   a failed reload never blanks a loaded detail: with a preview `previewLoadFailed = true`, with nothing `state =
   .failed`, with a detail nothing changes; the error is reported in all three cases. `.tournamentNotFound` before
-  any load is `.notFound`; after a load it sets `isGone`, removes the room from `myGroups` and records a change.
+  the backend ever answered this screen is `.notFound`, the empty state; after a fresh answer (`hasFreshAnswer`, set
+  by `show`) it also sets `isGone`, removes the room from `myGroups` and records a change;
+  either way `markGone` removes the id from the cache (2026-11-29). A cached first frame is not a fresh answer: its
+  first load's 404 is a stale opener's — the empty state, no dismissal, nothing told to the lists — and only a 404
+  after the backend answered dismisses the screen as deleted (`detail != nil` decided this before 2026-11-29;
+  `TournamentDetailCacheTests.aCachedFirstFramesNotFoundIsTheEmptyStateNotADeletion`).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.accept]`: `accept`
-  shows the detail, hands `detail.tournament` to `onChange` and acknowledges the tracker's version without recording
-  a change; `noteRefreshFailure` (a failed refetch after a landed entry write) records a change and shows no popup.
+  shows the detail (through `show`, so the cache follows every accepted answer), hands `detail.tournament` to
+  `onChange` and acknowledges the tracker's version without recording a change; `noteRefreshFailure` (a failed refetch
+  after a landed entry write) records a change and shows no popup.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.perform]`: one
   action at a time, signed-in only (`guard !isBusy, identity.currentUserID != nil`); the `WriteGate` repeats a
   `TRY_AGAIN` once after `AppConfig.API.tryAgainDelay`, stays quiet on cancellation, asks `settling` first (a landed
@@ -166,8 +197,11 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   non-organiser. `canJoin` needs `permissions.canJoinTeams`, a registered entry and a free seat; a full tournament is
   no bar. `mayInvitePlayers(to:)` is true only for the caller's own entry (`tournament.myEntryId == entry.id`) under
   `permissions.canInvite`, registered and not `isFull(teamSize:)` — the Your team card's "Invite players" gate,
-  pinned by `TournamentDetailViewModelTests` (2026-11-29); `mayManage(_:)` needs a registered entry,
-  `isRegistrationOpen`, and the caller its captain or the organiser (`TournamentTeamTests`, 2026-11-29).
+  pinned by `TournamentDetailViewModelTests` (2026-11-29); `mayRemovePlayers(from:)` needs a registered entry, the
+  tournament's status `.registration` and the caller its captain or the organiser — the deadline is no bar, as it
+  is none to the backend's leave — and `mayManage(_:)` is that and `isRegistrationOpen`, the deadline included: the
+  window add-by-name and the captaincy share (one gate, `mayManage`, for all three until the round's review pass;
+  `TournamentTeamTests`, `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot`, 2026-11-29).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch]`:
   only `.network` and `.tournamentActionFailed` (`leavesTournamentWriteOutcomeUnknown`, the same rule as the entry
   writes') leave a match write's outcome unknown and trigger `readBack`; a refusal propagates as the backend's word. `readBack` refetches the detail and asks `MatchWrite.landed(on:callerID:)`:
@@ -198,15 +232,20 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
 
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.performLoad]`:
   `repository.tournaments(in:near:)`; `snapshots.load` in `init` and `snapshots.save` on every answer, `replace` and
-  `add`; `locationService.currentLocation()` per appearance; a `HeadStart` task group sleeping
+  `add`; `preloader.preload(_:)` on every kept answer (2026-11-29; the requests it starts are its own);
+  `locationService.currentLocation()` per appearance; a `HeadStart` task group sleeping
   `AppConfig.Location.firstFixWait`; `changes.recordChange()` after own changes; `errorCenter.report` on failure
   when `reportsFailures`. Logs: `.tournaments` info on a load ("Loaded N tournaments for scope ...; with position:
   ..."), error on failure, debug on cancellation; `.cache` debug for every skip, reload and invalidation reason.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.load]`:
   `repository.tournament(id:)`, also as the read-back after a lost or refused entry write (one per failure);
+  `cache.detail(id:)` in `init` and at the start of a load with no detail, `cache.store(_:)` for every fresh detail
+  shown to a signed-in caller and `cache.remove(id:)` on a 404 (2026-11-29; in memory), with one `.cache` debug line
+  from `init`: "Tournament <id> opens on its cached detail" or "Tournament <id> opens with no cached detail to
+  show";
   `recorder.record(.tournamentViewed(...))` once per instance; `myGroups.remove(id:)`
   and `changes.recordChange()` when the tournament is gone; `onChange(detail.tournament)` from `accept`;
-  `reporter.report` on a reported failure. Logs under `.tournaments`: info on a 404, error on a failed load,
+  `errorCenter.report` on a reported failure. Logs under `.tournaments`: info on a 404, error on a failed load,
   warning on a failed refetch after a write, and `LostAnswer`'s "<action> for tournament <id> outcome unknown",
   "Reading back after", "landed despite", "Could not read back after".
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Actions.swift:TournamentDetailViewModel.openChat]`:
@@ -229,7 +268,8 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `repository.create(draft)` through `CreateFlow` with a `repository.tournament(id: clientId)` lookup after an unknown
   outcome and `repository.update(id: clientId, draft)` after `.createIdReused`; `locationService.currentLocation()`
   from `prepare`; `onCreated(detail)` then `pushOptIn.offerReminders()`;
-  `reporter.report` on a kept failure. Logs through `CreateFlow` (`lily/Core/Networking/CreateFlow.swift`):
+  `errorCenter.report` (the flow's `report` closure) on a kept failure. Logs through `CreateFlow`
+  (`lily/Core/Networking/CreateFlow.swift`):
   `.tournaments` info "Tournament created ...", error "Create failed ..."; the view model's own logs are `.location`
   debug on the proposed position and `.tournaments` warning "Tournament <id> keeps its <field>; the draft named
   another" per structure field a reused-id update could not carry (`noteStructureKept`).
@@ -241,4 +281,7 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`,
-  `CreateTournamentOutcomeTests` and `TournamentTeamTests` (2026-11-29) included).
+  `CreateTournamentOutcomeTests`, `TournamentTeamTests` and `TournamentDetailCacheTests` (both 2026-11-29)
+  included; the last pins the cached first frame, the newer preview winning, the removal of a gone tournament, a
+  cached first frame's 404 as the empty state, the guest's read left out, and the list's offer to the preloader
+  through `TournamentHarness`'s `cache:` and `preloader:` parameters).

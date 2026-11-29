@@ -42,7 +42,7 @@ struct TeamNameSheet: View {
                         .disabled(viewModel.isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    DraftSubmitButton(title: Copy.createTeam, isSubmitting: viewModel.isBusy, isEnabled: issue == nil) {
+                    DraftSubmitButton(title: Copy.createTeam, isEnabled: issue == nil) {
                         await viewModel.createTeam(named: name) { dismiss() }
                     }
                     .accessibilityIdentifier(AccessibilityIdentifiers.tournamentTeamSubmit)

@@ -54,7 +54,9 @@ them are in [Views](../Views/EGM.md).
   [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.State`].
 - `InvitePeopleViewModel`: `enum Content { loading, failed, nobody, noMatches, people }`; `let target: InviteTarget`,
   `private(set)` `candidates`, `isLoading`, `loadFailed`, `sendingUserIDs: Set<String>`, settable `query`; computed
-  `visible`, `content`, `showsSearch`; `isSending(_:)`, `load()`, `invite(_:)`; `init(target:, repository: any
+  `visible`, `content`, `showsSearch`; `isSending(_:)` (no view reads it since 2026-11-29, when the invite row lost
+  its spinner; `invite` still guards the second tap on `sendingUserIDs`), `load()`, `invite(_:)`; `init(target:,
+  repository: any
   InviteRepository, errorCenter:, logger:, tryAgainDelay:)`; owns a `WriteGate`
   [`lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift`:`InvitePeopleViewModel.init`].
 - `MembersViewModel`: `enum MemberAction: CaseIterable { makeAdmin, removeAdmin, remove, ban }` with `title`,
@@ -126,7 +128,12 @@ them are in [Views](../Views/EGM.md).
 - A create answered for a previous caller is dropped before `store.add` and `onCreated`: no `createdGroup`, nothing
   in Mine, no navigation [`lily/Features/Groups/ViewModels/CreateGroupViewModel.swift`:`CreateGroupViewModel.submit`].
 - Detail gating: `showsRoster = access.canSeeMembers(in:)`; `showsOpenChat = access.canChat && context == .standalone
-  && AppConfig.FeatureFlags.chat`; `canReport = access.canReport(in:)`; `showsMenu = access.canChat || canReport`;
+  && AppConfig.FeatureFlags.chat`; `canReport = access.canReport(in:)`; `showsMenu = access.canEdit ||
+  access.canLeave || access.canDelete || canReport` — the menu shows while it has an item (2026-11-29, when Invite
+  and Create tournament left it for the pinned bar; `access.canChat || canReport` before), its member, owner,
+  public-reader, private-outsider and guest cases checked in
+  `lilyTests/Groups/GroupDetailRefreshTests.swift` (`reportGroupOpensTheSheetForTheGroup`,
+  `theMenuShowsForSignedInReadersOfAPublicGroupAndNeverForGuests`);
   `openChat()` acts only under `showsOpenChat`: it puts a group Mine does not yet hold into the store (so the Chats
   tab lists the room; one Mine holds is left alone, no change bump) and sets `openedChat` for the view to push —
   never a tab switch through `AppNavigation` (2026-11-15)

@@ -26,13 +26,13 @@ struct AppDependenciesTournamentTests {
         #expect(report.target == .tournament(id: "t1") && report.title == "Report tournament")
     }
 
-    /// The factories hand every view model the shared repository and change counter, and the mock's two tournaments
-    /// reach Home's list for a signed-in caller while their rooms stay out of the communities.
+    /// The factories hand every view model the shared repository and change counter, and the mock's three tournaments
+    /// the caller is in reach Home's list for a signed-in caller while their rooms stay out of the communities.
     @Test func theFactoriesAndTheMockFixturesWorkTogether() async throws {
         let dependencies = await makeSignedInMockDependencies()
         let mine = dependencies.makeTournamentListViewModel(scope: .mine)
         await mine.load()
-        #expect(mine.tournaments.map(\.name) == ["Tuesday Table Tennis", "Kickers Cup"])
+        #expect(mine.tournaments.map(\.name) == ["Tuesday Table Tennis", "Kickers Cup", "Tempelhof Sevens"])
 
         let detail = dependencies.makeTournamentDetailViewModel(for: mine.tournaments[1].destination) { _ in }
         await detail.load()

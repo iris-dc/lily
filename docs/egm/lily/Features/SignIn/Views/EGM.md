@@ -24,7 +24,9 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
 - `[SignInSheet.swift:SignInSheet.column]`: `ScreenTitle(text: AppBranding.signInSheetTitle, subtitle:
   AppBranding.signInSheetSubtitle)` and `providers`: `ProviderButton(provider: .apple, isLoading:, isDisabled:)`,
   `ProviderButton(provider: .google, ...)`, `ProviderButton(provider: .email, isDisabled:)` in a
-  `GlassEffectContainer`, under `.readableColumn()`.
+  `GlassEffectContainer`, under `.readableColumn()`. A loading provider keeps its glyph and title — the shared button
+  draws no spinner since 2026-11-29 — and is disabled, its accessibility value saying a sign-in is running
+  (`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`).
 - `[SignInSheet.swift:SignInSheet.closeButton]`: a trailing toolbar `Button` with `DesignTokens.Symbols.dismiss`,
   `.accessibilityLabel(AppBranding.Forms.close)` and `AccessibilityIdentifiers.signInClose`.
 - `[SignInSheet.swift:SignInSheet.body]`: `.navigationDestination(isPresented: $viewModel.isEmailFormPresented) {
@@ -44,7 +46,8 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
 - `[EmailSignInView.swift:EmailSignInView.codeField]`: `TextField(AppBranding.confirmationCodePlaceholder)` with
   `.keyboardType(.numberPad)`, `.textContentType(.oneTimeCode)`, `AccessibilityIdentifiers.authConfirmationCode`.
 - `[EmailSignInView.swift:EmailSignInView.submitButton]`: `lilyProminentButton()` labelled `viewModel.mode.submitLabel`
-  with a small `ProgressView` while `isSubmitting`, `AccessibilityIdentifiers.authSubmit`; `resendButton`
+  alone (the small `ProgressView` beside it while `isSubmitting` left 2026-11-29: no button draws a spinner),
+  `AccessibilityIdentifiers.authSubmit`; `resendButton`
   (`AppBranding.resendCodeAction`, `AccessibilityIdentifiers.authResendCode`); `modeToggle`
   (`viewModel.mode.toggleLabel`, `AccessibilityIdentifiers.authModeToggle`); `backButton` (`DesignTokens.Symbols.back`,
   `AppBranding.Forms.back`, `AccessibilityIdentifiers.authBack`); private `textButton(_:identifier:action:)` is a
@@ -76,7 +79,10 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   otherwise the detent grows first and the focus is set on the next main-queue turn.
 - `[EmailSignInView.swift:EmailSignInView.goBack]`: `guard focusedField != nil else { dismiss(); return }`; otherwise
   focus is cleared and the pop is deferred one main-queue turn so the keyboard starts down first.
-- `[EmailSignInView.swift:EmailSignInView.submitButton]`: `.disabled(!viewModel.canSubmit)`; `resendButton` is
+- `[EmailSignInView.swift:EmailSignInView.submitButton]`:
+  `.disabled(!viewModel.canSubmit && !viewModel.isSubmitting)` — the submit keeps its look through its own request
+  (`canSubmit` is false while busy) and the view model ignores a second tap; it still dims while a resend runs
+  (`!viewModel.canSubmit` alone before 2026-11-29, which dimmed it while submitting too); `resendButton` is
   `.disabled(viewModel.isBusy)`; the password is a `SecureField`; the code field replaces the credential fields when
   `viewModel.mode == .confirm`.
 

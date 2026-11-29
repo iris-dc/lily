@@ -95,7 +95,7 @@ struct InboxInviteCard<Mark: View, Details: View>: View {
 }
 
 /// Accept and Decline under an open invite, regular-size capsules (inside a card the large ones read as a screen's
-/// call to action and dwarf its text), with a spinner while an answer is out.
+/// call to action and dwarf its text); they keep their look while an answer is out.
 struct InboxInviteActions: View {
     let item: InboxItem
     let viewModel: InboxViewModel
@@ -110,13 +110,7 @@ struct InboxInviteActions: View {
             Button(Copy.decline) { Task { await viewModel.decline(item) } }
                 .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
                 .accessibilityIdentifier(AccessibilityIdentifiers.inboxDecline(item.id))
-            if viewModel.isBusy(item) {
-                ProgressView()
-                    .controlSize(.regular)
-                    .accessibilityHidden(true)
-            }
         }
-        .disabled(viewModel.isBusy(item))
         .padding(.top, DesignTokens.Spacing.xs)
     }
 }

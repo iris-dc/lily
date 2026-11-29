@@ -17,7 +17,9 @@ refine it in their `Interfaces/` folders); this folder holds only the contract.
   - `associatedtype Issue: Equatable`: the conformer's validation-issue type.
   - `var issues: [Issue] { get }`: the draft's current issues, shown as hints.
   - `var isSubmitting: Bool { get }`: a request is in flight.
-  - `var canSubmit: Bool { get }`: whether the bar's submit action is enabled.
+  - `var canSubmit: Bool { get }`: whether the draft may be submitted now; `DraftSheet` enables the bar's submit by
+    `canSubmit || isSubmitting`, so a conformer whose `canSubmit` goes false in flight does not dim the button
+    through its own request (2026-11-29).
   - `var isDone: Bool { get }`: the backend answered; the sheet closes.
   - `func prepare() async`: runs once when the sheet appears, before the user types (a create proposes the device's
     position and reads the groups the caller may host in; an edit has nothing to fetch).

@@ -17,7 +17,8 @@ extension AppDependencies {
                                 changes: tournamentChanges,
                                 errorCenter: errorCenter,
                                 logger: logger,
-                                snapshots: snapshots)
+                                snapshots: snapshots,
+                                preloader: groups.tournamentPreloader)
     }
 
     /// `onChange` receives the tournament as the backend answered it; the list behind the detail replaces its row.
@@ -33,6 +34,7 @@ extension AppDependencies {
                                   recorder: interactionRecorder,
                                   logger: logger,
                                   pushOptIn: pushCoordinator,
+                                  cache: groups.tournamentDetails,
                                   onChange: onChange)
     }
 

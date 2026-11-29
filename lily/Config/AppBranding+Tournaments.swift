@@ -166,6 +166,13 @@ nonisolated extension AppBranding {
                 size > 1 ? localized("Teams of \(size)") : individuals
             }
 
+            /// Under the entries card: what the team size means, so the organiser sees where a team's limit is set.
+            static func teamSizeNote(_ size: Int) -> String {
+                size > 1
+                    ? localized("Each team can have up to \(size) players; its captain invites people or adds them by name.")
+                    : localized("Players enter on their own, one entry each.")
+            }
+
             /// The entries stepper's label.
             static func maxEntries(_ count: Int, teamSize: Int) -> String {
                 teamSize > 1 ? localized("Up to \(count) teams") : localized("Up to \(count) players")

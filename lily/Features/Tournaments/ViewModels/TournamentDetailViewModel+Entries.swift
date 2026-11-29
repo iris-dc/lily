@@ -45,15 +45,22 @@ extension TournamentDetailViewModel {
         return detail?.entry(id: entryID)
     }
 
-    /// Whether entries may still change: the window the team-management writes share (status and deadline).
+    /// Whether entries may still grow: the window add-by-name and the captaincy share (status and deadline).
     var isRegistrationOpen: Bool {
         tournament?.isRegistrationOpen(now: now()) == true
     }
 
-    /// Whether the caller runs this team: its captain or the organiser, while the entry stands and entries may change.
-    func mayManage(_ entry: TournamentEntry) -> Bool {
-        guard entry.isRegistered, isRegistrationOpen else { return false }
+    /// Whether the caller may take a player out of this team: its captain or the organiser, while the entry stands
+    /// and the tournament has not started. The deadline is no bar, as it is none to the backend's leave.
+    func mayRemovePlayers(from entry: TournamentEntry) -> Bool {
+        guard entry.isRegistered, tournament?.status == .registration else { return false }
         return role.isOrganizer || entry.isCaptain(identity.currentUserID)
+    }
+
+    /// Whether the caller may still add a player or hand the captaincy over: the same people, while registration is
+    /// open, the deadline included.
+    func mayManage(_ entry: TournamentEntry) -> Bool {
+        mayRemovePlayers(from: entry) && isRegistrationOpen
     }
 
     /// The captain adds a teammate who has no account, by name; the sheet closes when the fresh detail lists them.

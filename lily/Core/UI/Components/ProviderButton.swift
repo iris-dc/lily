@@ -13,28 +13,15 @@ struct ProviderButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: DesignTokens.Spacing.sm) {
-                leadingSlot
+                ProviderGlyph(provider: provider)
                 Text(title)
             }
         }
         .lilyGlassButton(labelColor: .lilyInk)
         .disabled(isDisabled || isLoading)
         .accessibilityLabel(title)
-        // The spinner is hidden from VoiceOver, so the value is what says a sign-in is running.
+        // The button draws no spinner, so the value is what says a sign-in is running.
         .accessibilityValue(isLoading ? AppBranding.signingInStatus : "")
-    }
-
-    /// The glyph, or while loading a spinner in the glyph's frame, so the title does not move.
-    @ViewBuilder private var leadingSlot: some View {
-        if isLoading {
-            // Resets the button's `.large` control size, which would otherwise inflate the spinner past the glyph frame.
-            ProgressView()
-                .controlSize(.regular)
-                .frame(width: DesignTokens.Layout.providerIconSize, height: DesignTokens.Layout.providerIconSize)
-                .accessibilityHidden(true)
-        } else {
-            ProviderGlyph(provider: provider)
-        }
     }
 }
 

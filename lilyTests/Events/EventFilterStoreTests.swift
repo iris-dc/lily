@@ -28,7 +28,7 @@ struct EventFilterStoreTests {
         #expect(logger.hasLine(in: .cache, at: .debug, mentioning: "defaults"))
     }
 
-    /// A filter kept by a build from before the parts of the day (2026-11-26): no `timesOfDay` key, a `maxPrice` the
+    /// A filter kept by a build from before the parts of the day: no `timesOfDay` key, a `maxPrice` the
     /// rework dropped. It reads with none chosen instead of being discarded, so the kept choices survive the update.
     @Test func aFilterFromBeforeTheTimesOfDayKeyStillReads() throws {
         let legacy = """

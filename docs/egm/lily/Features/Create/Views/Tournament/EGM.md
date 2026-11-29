@@ -40,8 +40,11 @@ field identifier is byte-identical to the edit form's.
 - `TournamentEntriesPage<Model>` (`TournamentEntriesPage.swift:TournamentEntriesPage`): the shared
   `TournamentEntriesFields` (team size `tournament-team-size`, cap `tournament-max-entries`, draws
   `tournament-draws`, hidden for single elimination where draws are never permitted, 2026-11-11) in one
-  `GlassCard` with the caption explaining the rules; owns
-  `teamSizeOutOfRange`/`maxEntriesOutOfRange`/`maxEntriesBelowEntries`.
+  `GlassCard` with the caption explaining the rules, and under the card (2026-11-29) one `.secondary` caption-font
+  line, `AppBranding.Tournaments.Create.teamSizeNote(draft.teamSize)`, saying what the chosen team size means — the
+  most players a team may hold ("Each team can have up to N players; its captain invites people or adds them by
+  name." for a size above one, "Players enter on their own, one entry each." for one) — above the page's
+  `WizardIssueHint`; owns `teamSizeOutOfRange`/`maxEntriesOutOfRange`/`maxEntriesBelowEntries`.
 - `TournamentWhoPage<Model>` (`TournamentWhoPage.swift:TournamentWhoPage`): for a standalone draft
   (`draft.group == nil`) one auto-advancing `WizardChoiceCard` per visibility (`create-visibility-*`) with the
   chosen side's footer under them; once a group is chosen (locked or picked) a read-only `GlassCard` shows
@@ -59,8 +62,10 @@ field identifier is byte-identical to the edit form's.
 - Focus and keyboard: the typing pages pass their focused field as the scaffold's `scrollTarget`, mark it with
   `.id`, and clear the focus when the wizard's path changes, so a pop-return lands keyboard-down; the name page
   focuses on entry.
-- Step captions belong to the scaffold (`WizardStepCopy.swift`); no new copy and no literals — every string reads
-  through `AppBranding.Tournaments.Create`, `AppBranding.Groups`, `AppBranding.Events.Create` or `AppBranding.Create`.
+- Step captions belong to the scaffold (`WizardStepCopy.swift`); no literals — every string reads
+  through `AppBranding.Tournaments.Create`, `AppBranding.Groups`, `AppBranding.Events.Create` or `AppBranding.Create`
+  (slice 3 added no copy; the entries page's team-size line is the pages' one own line, two catalog keys,
+  2026-11-29). The line follows the live `draft.teamSize`, so it rewrites itself as the stepper moves.
 - A map spot goes through `TournamentDraft.pickSpot` (the user's choice, `PlacePickingDraft`); a suggestion through
   `draft.apply(_:)` (a proposal); the format only ever writes through `draft.select(format:)`.
 

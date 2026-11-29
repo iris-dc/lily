@@ -9,13 +9,15 @@ The SwiftUI surfaces of the Tournaments feature, all `import SwiftUI` structs. L
 (`GroupTournamentsSegment`) and the shared card (`TournamentCard`, `TournamentCardList`, `TournamentStatusChip`), all
 reading a `TournamentListViewModel`. The detail (redesigned 2026-11-27): `TournamentDetailView` keeps the wiring while
 `TournamentDetailView+Content.swift` draws the blocks — the centered `DetailHeader` with `TournamentOutcomeLine`,
-`TournamentFacts`, the People card, the caller's own `TournamentTeamCard` (2026-11-29), the About card, a results |
+`TournamentFacts`, the People card, the caller's own `TournamentTeamCard` (2026-11-29; `TournamentTeamPlaceholder`
+in its place while a previewed detail of an entered team tournament loads), the About card, a results |
 matches picker over `TournamentResultsSegment`
 (bracket, standings or matches) and the pinned `DetailActionBar` (chat and invite icons beside the
 join/create-team/leave control) — hosting the edit, team-name, add-player, match, invite and report sheets and the
 confirmations (centered `.alert`s since 2026-11-29; `.confirmationDialog` bottom sheets before), around a
 `TournamentDetailViewModel`; who entered is the pushed `TournamentPeopleView` (an "Organised by"
-row over `TournamentEntriesSegment`, 2026-11-28), and `TournamentMenu` keeps the organiser's Start, Edit, Cancel and Report
+row over `TournamentEntriesSegment`, 2026-11-28), and `TournamentMenu` keeps the organiser's Start and Edit, Report
+and, last, the organiser's Cancel (that order since 2026-11-29)
 (`TournamentHeader`, `TournamentActionRow` and `TournamentParticipationControl` deleted that day). Writes: `MatchSheet`
 with its pushed `MatchScheduleView`, `TeamNameSheet`, and `AddPlayerSheet` (2026-11-29). The draft form `TournamentDraftForm<Model:
 TournamentDraftEditing>` (+Schedule) recomposes its standalone section contents (`TournamentScheduleFields` and
@@ -73,7 +75,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   roster's `registeredEntries.count` (the preview's own `entryCount` until the fetch answers), the stack the
   registered entries' names — identifier `peopleRow`, opening `TournamentPeopleDestination` only while
   `permissions.showsEntries && !isPreview`; the organiser's profile link lives in the pushed list now), the
-  `TournamentTeamCard` for `viewModel.myTeam` between the People and About cards (2026-11-29), `aboutSection` (the
+  `TournamentTeamCard` for `viewModel.myTeam` between the People and About cards (2026-11-29) or, while a preview
+  of a team tournament the caller entered is still loading, `TournamentTeamPlaceholder` there, `aboutSection` (the
   description card, only when one exists), `sectionPicker` (`tournamentSection`), `segment`, `loadingSlot`
   (`tournamentLoading` on an `.accessibilityElement(children: .contain)` container, so Try again keeps its own
   element; in the shared `TournamentSegmentSlot`), `bracketInset` and `actionBar`; the scroll content wears
@@ -90,11 +93,17 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   team's name and seed chip, the "N of M players" caption, the roster (a real member is a `PersonRow` with their
   profile and the captain chip on the captain; a hand-added member (`isManual`) draws the same shape —
   `participantRow(userId)` — with no link), a management `Menu` beside every non-self member while
-  `viewModel.mayManage(entry)` (`tournamentMemberMenu(userID)`: Make captain, `tournamentMakeCaptain`, only for a
-  real non-captain member, and the destructive Remove from team, `tournamentRemovePlayer`, each running `onConfirm`),
-  and, while the caller manages and the team has a seat left, the "Invite players" (`tournamentTeamInvite(id)`,
-  under `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`) glass buttons; the card is an
-  `.accessibilityElement(children: .contain)` container under `tournamentTeamCard`.
+  `viewModel.mayRemovePlayers(from: entry)` (`tournamentMemberMenu(userID)`: Make captain, `tournamentMakeCaptain`,
+  only under `viewModel.mayManage(entry)` for a real non-captain member, and the destructive Remove from team,
+  `tournamentRemovePlayer`, each running `onConfirm`),
+  and, while the caller manages (`mayManage`) and the team has a seat left, the "Invite players"
+  (`tournamentTeamInvite(id)`, under `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`)
+  glass buttons; the card is an
+  `.accessibilityElement(children: .contain)` container under `tournamentTeamCard`. Same file (2026-11-29):
+  `TournamentTeamPlaceholder()`, no parameters — the same "Your team" `DetailSection` over a `GlassCard` holding a
+  `ProgressView` in a `.frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)` (112,
+  a short roster's height), standing where the card will draw so the page below starts close to where it will stand
+  [`lily/Features/Tournaments/Views/TournamentTeamCard.swift:TournamentTeamPlaceholder`].
 - `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]` (2026-11-29): `(viewModel, entry,
   errorCenter)` — the "Add player" form sheet behind the card's button: one name `TextField`
   (`tournamentPlayerName`), a footer of `Copy.playerNameMessage(for:)` for the first `TeamNameIssue` in the typed
@@ -109,8 +118,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `detail.registeredEntries` as `EntryRow(entry:viewModel:teamSize:)`
   (each member's `PersonRow` takes the per-member `deleted` flag, so a deleted player shows the tombstone and opens
   no profile, 2026-11-07):
-  a `PersonRow` for singles, a `GlassCard` team with seed chip, members, captain chip and a Join team `BusyButton`
-  (`tournamentJoinTeam(id)`; spinnerless — `showsSpinner: false`, 2026-11-28); identifiers `entryRow(id)`,
+  a `PersonRow` for singles, a `GlassCard` team with seed chip, members, captain chip and a Join team `AsyncButton`
+  (`tournamentJoinTeam(id)`; a spinnerless `BusyButton` 2026-11-28, the shared spinner-free type since 2026-11-29);
+  identifiers `entryRow(id)`,
   `participantRow(userId)`.
   `TournamentSegmentSlot(alignment:content:)` (same file) fixes one vertical footprint — hidden copies of the
   spinner, the empty entries line and the failed preview's Try again button (the tallest) under the content,
@@ -143,8 +153,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `MatchButton` wraps it (`match(id)`); `RoundTitle`
   draws `BracketLayout.roundTitle`.
 - `[lily/Features/Tournaments/Views/TournamentMenu.swift:TournamentMenu]`: `(viewModel, onStart, onEdit, onCancel,
-  onReport)`, the toolbar `Menu` (`tournamentMore`, `tournamentStart`, `tournamentEdit`, `tournamentCancel`,
-  `tournamentReport`), in its own file since 2026-11-27; its Open chat and Invite items left for the pinned bar
+  onReport)`, the toolbar `Menu` (`tournamentMore`; its items in order `tournamentStart`, `tournamentEdit`,
+  `tournamentReport`, `tournamentCancel` — Cancel stood before Report until 2026-11-29), in its own file since
+  2026-11-27; its Open chat and Invite items left for the pinned bar
   (`tournament-action-chat` / `tournament-action-invite`; the menu-era `tournamentOpenChat` / `tournamentInvite`
   literals left with their items). The bar's `primaryControl`
   (`TournamentDetailView+Content.swift`, replacing `TournamentParticipationControl`) switches
@@ -152,13 +163,16 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `tournamentCreateTeam`; retitled from "Create team" 2026-11-29 — the team-name sheet keeps "Create team" as its
   submit), Leave
   (`tournamentLeave`, asking the leave confirmation), `DetailBarNotice`s or a disabled Full button (`tournamentJoin`);
-  the Join and Full `BusyButton`s are spinnerless (`showsSpinner: false`, busy only guards the second tap,
-  2026-11-28).
+  the Join and Full buttons are `AsyncButton`s (2026-11-29; spinnerless `BusyButton`s the day before): no spinner
+  and no dimming in flight, the view model's `isBusy` guarding the second tap; Full passes no action, so it is
+  disabled.
 - `[lily/Features/Tournaments/Views/MatchSheet.swift:MatchSheet]`: `(viewModel, matchID, errorCenter)` in its own
   `NavigationStack`; `MatchCell`, a notice, two score `TextField`s (`matchScoreA`, `matchScoreB`; titled "0", the
   placeholder, with `.accessibilityLabel` the entry's name, so VoiceOver says whose score each takes), a
   `ValidationHint` while the draft is a disallowed draw, and the action
-  buttons Record/Report, Confirm, Dispute, a walkover `Menu` (`matchWalkover`, `matchWalkoverWinner(id)`) and a
+  buttons Record/Report, Confirm, Dispute (each an `AsyncButton(_:write:onSuccess:)` closing the sheet on a write
+  that went through; `BusyButton`s with a spinner before 2026-11-29), a walkover `Menu` (`matchWalkover`,
+  `matchWalkoverWinner(id)`) and a
   Schedule link (`matchSchedule`) to `MatchScheduleView`.
 - `[lily/Features/Tournaments/Views/MatchScheduleView.swift:MatchScheduleView]`: `(viewModel, match, onDone)` (`now`
   is read once in `init`)
@@ -194,7 +208,17 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.body]`: the preview and the
   loaded detail share one `content` branch keyed on `shownDetail`, so the scroll view keeps its offset when the fetch
   answers; the menu mounts only when `permissions.showsMenu`; the section picker and segment render only when
-  `permissions.showsEntries`, and the preview shows `loadingSlot` in the segment's place.
+  `permissions.showsEntries`, and the preview shows `loadingSlot` in the segment's place. A view model that started
+  from the session's detail cache is `.loaded` from its first frame (2026-11-29,
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)): `isPreview` is false, so the team card, the entries count and
+  the segments draw at once and nothing arrives late.
+- `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.content]` (2026-11-29):
+  between the People and About cards the content draws `TournamentTeamCard` when `viewModel.myTeam` is set, else
+  `TournamentTeamPlaceholder` only while the private `showsTeamPlaceholder(for:isPreview:)` holds — `isPreview &&
+  tournament.isTeam && tournament.hasEntered && !viewModel.previewLoadFailed` (the cold open: the tap beat the
+  preload, the opener's copy holds no entries, the load is out) — else nothing: an individual tournament, a team
+  tournament the caller is not in, a loaded detail and a preview whose load failed never draw the placeholder (the
+  segment slot below offers Try again then, never an endless spinner).
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.actionBar]`
   (2026-11-27): the bar mounts only when `permissions.showsActionRow || participation != .hidden`; the chat icon
   shows under `canOpenChat` (`tournamentActionChat`, running `openChat()` in a `Task`), the invite icon under
@@ -261,20 +285,26 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   change); the form offers no visibility choice since 2026-11-11 — who-may-join is fixed on create by the wizard's
   cards, and a group tournament follows its group's visibility.
 - `[lily/Features/Tournaments/Views/TournamentMenu.swift:TournamentMenu]`: menu items are gated by `permissions`
-  (`showsStart` with Start disabled unless `canStart` and subtitled by `startBlockedReason`, `canEdit`, `canCancel`,
-  `canReport`); chat and invite are the bar's since 2026-11-27, and the primary control is chosen by `participation`
-  alone.
+  and stand in one order (2026-11-29, the same split on events, groups and tournaments): `showsStart` with Start
+  disabled unless `canStart` and subtitled by `startBlockedReason`, `canEdit`, `canReport`, then the destructive
+  `canCancel` last. The menu manages the tournament itself; what an entrant does (chat, invite, enter, leave) is the
+  bar's and never repeats here — chat and invite since 2026-11-27 — and the primary control is chosen by
+  `participation` alone.
   `[lily/Features/Tournaments/Views/TournamentEntriesSegment.swift:TournamentEntriesSegment]`: the Remove entry
   context item appears only when `permissions.canRemoveEntries` (its confirmation asked in `TournamentPeopleView`
   since 2026-11-27, a centered alert since 2026-11-29); Join team only when `viewModel.canJoin(entry)` (the own-team
   "Invite players" button left for the team card, 2026-11-29).
 - `[lily/Features/Tournaments/Views/TournamentTeamCard.swift:TournamentTeamCard]` (2026-11-29): the card renders
   only for `viewModel.myTeam` (the caller's own team on a team tournament); the management menu sits beside every
-  member but the caller and only while `viewModel.mayManage(entry)` (the captain or the organiser, the entry
-  registered, registration open); Make captain is offered only for a real non-captain member — never a hand-added
-  one, whose row also opens no profile; Invite players (under `mayInvitePlayers(to:)`) and Add player show only
+  member but the caller and only while `viewModel.mayRemovePlayers(from: entry)` (the captain or the organiser, the
+  entry registered, the tournament still in registration — the deadline is no bar, so Remove from team stays until
+  the tournament starts, as the backend's leave allows); Make captain is offered only while
+  `viewModel.mayManage(entry)` (the same people while registration is open, the deadline included) and only for a
+  real non-captain member — never a hand-added one, whose row also opens no profile; Invite players (under
+  `mayInvitePlayers(to:)`) and Add player show only under `mayManage` and
   while the team is not `isFull(teamSize:)`; the member actions only set `onConfirm`, the write runs from the
-  detail's alert.
+  detail's alert. One gate, `mayManage`, covered the menu and both buttons until the round's review pass
+  (2026-11-29): past the deadline the menu now keeps Remove alone.
   `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]`: Add is enabled only while
   `TeamNameIssue.issue(in:) == nil` (the backend judges a hand-added name by the team-name limits); the sheet
   dismisses through `addPlayer(named:to:onAdded:)`'s `onAdded`, as soon as the fresh detail lists the player.
@@ -320,5 +350,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`,
-  the team card's rules in `TournamentTeamTests`, 2026-11-29). The card's add-and-remove walk runs on a simulator in
-  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`).
+  the team card's rules in `TournamentTeamTests` — the two gates in
+  `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot` — and the cached first frame behind the placeholder's
+  rule in `TournamentDetailCacheTests`, both 2026-11-29). The card's add-and-remove walk runs on a simulator in
+  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`). The placeholder, the menu's order and the
+  spinner-free buttons have no test of their own: check them as rendered.

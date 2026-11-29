@@ -18,8 +18,9 @@ transport landed): Groups, Chat (with
 conversations and the inbox) and Tournaments. The flags are read by the callers that show or route to a gated
 feature (Shell, Events, Create (`CreationWizardPolicy.Flags.current`), the Landing intro slides, `ShellCommands`
 and `AppNavigation` outside this folder); inside the
-gated features themselves they are read by Groups (`GroupDetailSection`, `GroupDetailViewModel`, `GroupDetailView`,
-`GroupDetailMenu`, for the chat and tournaments flags) and by `TournamentDetailViewModel` (the chat flag). Every
+gated features themselves they are read by Groups (`GroupDetailSection`, `GroupDetailViewModel`, `GroupDetailView`
+and its `+Content` extension — the pinned bar's create-tournament circle since 2026-11-29, `GroupDetailMenu`
+before — for the chat and tournaments flags) and by `TournamentDetailViewModel` (the chat flag). Every
 feature runs without a backend behind its mocks, and every feature has a unit-test folder of the same name under
 `lilyTests/`; `./scripts/ci.sh unit` runs them all.
 
@@ -58,7 +59,9 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 - Tournaments: [`./Tournaments/EGM.md`](./Tournaments/EGM.md) - organiser-run single-elimination or round-robin
   competitions with entries and teams, a room of their own, brackets or standings, player-reported results and
   organiser-run disputes, walkovers and scheduling; the repositories send exactly once, the `TRY_AGAIN` repeat lives in
-  the view models' `WriteGate` and `CreateFlow`.
+  the view models' `WriteGate` and `CreateFlow`; a detail's first frame comes from the session's in-memory detail
+  cache, which a preloader fills ahead for the caller's own open team tournaments (2026-11-29; a hint, the screen
+  still loads).
 - Profile: [`./Profile/EGM.md`](./Profile/EGM.md) - the profile sheet (presented from the shell's corner button since
   2026-11-07) and the caller's backend profile: the name other
   players see (chosen on a card and sheet; the backend's "Player" until the user picks one) and the "About you" bio

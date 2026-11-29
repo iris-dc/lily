@@ -53,8 +53,11 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   takes their place `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow.swift:InviteCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Tournaments.swift:TournamentInviteCard]`.
-- Accept, Decline and the open cards are disabled while `viewModel.isBusy(item)`, with a spinner hidden from
-  accessibility beside the buttons `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`,
+- Accept and Decline keep their look while an answer is out: no spinner beside them and no in-flight disable
+  (2026-11-29; before, both were disabled while `viewModel.isBusy(item)` with a spinner hidden from accessibility
+  beside them) — `InboxViewModel`'s `answer` ignores a second tap on an item whose answer is out
+  `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`. The open cards are still disabled while
+  their `isBusy` (the callers pass `viewModel.isBusy(item)`)
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxOpenCard]`.
 - `InboxInviteCard` is `.accessibilityElement(children: .contain)` before `AccessibilityIdentifiers.inboxItem(id)`, so
   the buttons keep their own identifiers; `InboxOpenCard` is one button carrying `inboxItem(id)`

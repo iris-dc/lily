@@ -69,7 +69,7 @@ struct ReportSheet: View {
                     .disabled(viewModel.isSubmitting)
             }
             ToolbarItem(placement: .confirmationAction) {
-                DraftSubmitButton(title: Copy.send, isSubmitting: viewModel.isSubmitting, isEnabled: viewModel.canSubmit) {
+                DraftSubmitButton(title: Copy.send, isEnabled: viewModel.canSubmit || viewModel.isSubmitting) {
                     await viewModel.submit()
                 }
                 .accessibilityIdentifier(AccessibilityIdentifiers.reportSubmit)

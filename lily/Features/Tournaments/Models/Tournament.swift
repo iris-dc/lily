@@ -92,6 +92,8 @@ nonisolated struct Tournament: Identifiable, Hashable, Codable, Sendable {
     var isTeam: Bool { teamSize > 1 }
     var isPublic: Bool { visibility == .public }
     var hasEntered: Bool { myEntryId != nil }
+    /// When the backend last wrote the tournament: which of two copies is the newer one.
+    var lastChangedAt: Date { updatedAt ?? createdAt }
     var isFull: Bool { entryCount >= maxEntries }
     var locationName: String { location.name }
     /// Explore lists public tournaments in registration; a private one is found on Home and under its group.

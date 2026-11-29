@@ -23,7 +23,7 @@ nonisolated struct PersistedEventFilter: Codable, Equatable, Sendable {
         openSpotsOnly = filter.openSpotsOnly
     }
 
-    /// A filter kept by a build from before the parts of the day (2026-11-26) has no such key; it reads as none
+    /// A filter kept by a build from before the parts of the day has no such key; it reads as none
     /// chosen, so the rest of the kept filter survives the update instead of being dropped by a decode failure.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)

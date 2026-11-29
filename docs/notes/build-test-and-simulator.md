@@ -134,3 +134,9 @@ account out of that simulator).
   tournament's segment picker below the fold and `pickSection` only ever swiped down to find it; it now reads the
   picker's frame and drags up in short steps when the picker stands below (`dragUpUntilHittable`), swipes down when it
   stands above. Lesson: a section added above a control a helper scrolls to changes which way the helper must look.
+
+- **`LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed a second time inside a suite run (2026-11-29, the third
+  round's five-class pass), the same line ("the sent message shows as a bubble"), and passed 4 of 4 alone right after
+  (`-test-iterations 4`, 25 s each).** Again no chat code in the change under test. Two suite-only failures in two
+  days make it worth a look the next time chat is touched: pull the runner's recording for the failing run before
+  rerunning (`xcresulttool export attachments`), to see whether the tap on Send landed at all.

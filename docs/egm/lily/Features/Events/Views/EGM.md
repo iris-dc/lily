@@ -44,10 +44,17 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the destination closure with a fresh model); the detail
   pushes `viewModel.openedRoom`'s chat in place through the shared `chatDestination(item:dependencies:)`
   (2026-11-15); the join/leave control sits in the pinned `DetailActionBar` (`safeAreaInset(edge: .bottom)`) beside
-  the chat and invite icon shortcuts, and Edit stays a `lilyToolbarTextButton()` toolbar item under `canEdit`
-  (`eventEdit`); wears `.hidesTabBarOnCompact()` right after its inline title (2026-11-24, the detail-subpage rule):
+  the chat and invite icon shortcuts, and the toolbar holds `EventMenu` under `canEdit` (2026-11-29: the host's Edit
+  inside the "…" menu, the same bar-and-menu split as a group's and a tournament's; a `lilyToolbarTextButton()` Edit
+  item, the private `editButton`, before); wears `.hidesTabBarOnCompact()` right after its inline title (2026-11-24,
+  the detail-subpage rule):
   on a compact width the floating tab bar slides away with the push and back with the pop — the stack root's
   `animatesTabBar` owns the animation — and nothing changes on a regular width.
+- `EventMenu(onEdit: () -> Void)` (`lily/Features/Events/Views/EventMenu.swift:EventMenu`, 2026-11-29): the "more"
+  menu of an event, which manages the event itself — one item, the host's Edit (`AppBranding.Events.Edit.action`,
+  `DesignTokens.Symbols.edit`, identifier `eventEdit` = "event-edit") — under a `Label(AppBranding.Events.event,
+  systemImage: DesignTokens.Symbols.more)` stamped `eventMore` = "event-more". What a player does (chat, invite,
+  join, leave) lives in the pinned bar, never here too.
 - `EventPeopleView(viewModel: EventDetailViewModel)` and the navigation value `EventPeopleDestination { eventId }`
   (`lily/Features/Events/Views/EventPeopleView.swift`, 2026-11-27): the full "Who's in" list the People card's row
   pushes — Hosting (`participants.filter(\.isHost)`) then Going as `DetailSection`s of
@@ -247,9 +254,10 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   participation != .hidden` (a guest on a started game gets none); in it the chat icon shows under `canOpenChat`
   (`event-action-chat`, running `openChat()` in a `Task`), the invite icon under `canInvite` (`event-action-invite`,
   presenting the invite sheet), both `lilyGlassIconButton()`, and `participationControl` switches on
-  `viewModel.participation`: `.hidden` nothing, `.join` a prominent `BusyButton` → `join()`, `.leave` a glass
-  `BusyButton` → `leave()`, `.full` a prominent `BusyButton` with no action (all three spinnerless —
-  `showsSpinner: false`, busy only guards the second tap, 2026-11-28), `.hosting` a `DetailBarNotice`
+  `viewModel.participation`: `.hidden` nothing, `.join` a prominent `AsyncButton` → `join()`, `.leave` a glass
+  `AsyncButton` → `leave()`, `.full` a prominent `AsyncButton` with no action, so disabled (none of the three
+  draws a spinner or dims in flight, the view model's `isBusy` guarding the second tap; spinnerless `BusyButton`s
+  2026-11-28, `AsyncButton`s since 2026-11-29), `.hosting` a `DetailBarNotice`
   (`AppBranding.hostingNotice`). The bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey`
   (`viewModel.participation` plus `EventPermissions`) and the two icon circles `.detailBarIconTransition()`, so a
   landed write cross-fades the primary (Join into Leave) and scales the circles in and out as the layout slides;
@@ -264,8 +272,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `Tombstone.displayName(event.hostName, deleted: event.deleted)` (2026-11-07) with the tombstone as `titleMark`
   for a deleted host, its caption `People.going(_:)` of `max(event.participantCount - 1, 0)` — the event's own
   count minus the host, so it matches the pushed Going section and is right before the roster has answered — and
-  its stack `[host] + goingNames`, the joined non-host names behind the host. The Edit
-  toolbar item (`lilyToolbarTextButton()`) shows only when `canEdit`; `.task` calls `recordViewed()` then
+  its stack `[host] + goingNames`, the joined non-host names behind the host. The toolbar item, `EventMenu`, shows
+  only when `canEdit`, so nobody but the host has the menu (its one item sets `isEditing`; the Edit text button it
+  replaced 2026-11-29 was gated the same way); `.task` calls `recordViewed()` then
   `loadParticipants()`.
 - Form (`EventDraftForm`): each section footer shows the first matching `viewModel.issue(for:)`: game
   `.titleMissing` / `.titleTooLong` / `.startsAtTooSoon` / `.endsBeforeStart`, where `.locationNameMissing` / `.locationNameTooLong` /
@@ -391,4 +400,5 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventListScreenStateTests.swift`,
   `MapFramingTests.swift`, `PickerSettlePolicyTests.swift`); the screens are exercised by `./scripts/ci.sh ui`
-  (`lilyUITests`).
+  (`lilyUITests`; `LilyEventEditTests.openEditSheet` reaches the edit sheet through "event-more" then "event-edit"
+  since 2026-11-29, and a non-host's detail is asserted to have no "event-more").

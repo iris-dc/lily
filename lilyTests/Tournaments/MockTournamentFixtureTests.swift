@@ -25,13 +25,14 @@ struct MockTournamentFixtureTests {
     @Test func thePadelOpenIsReachableByInviteAlone() async throws {
         let id = MockTournamentFixtures.padelOpenID
         let ids = [MockTournamentFixtures.kickersCupID, MockTournamentFixtures.tableTennisID, id,
-                   MockTournamentFixtures.badmintonOpenID]
+                   MockTournamentFixtures.badmintonOpenID, MockTournamentFixtures.tempelhofSevensID]
         #expect(MockTournamentFixtures.ids == ids)
 
         await #expect(throws: AppError.tournamentNotFound) { try await repository.tournament(id: id) }
         await #expect(throws: AppError.tournamentNotFound) { try await repository.join(id: id, teamName: nil) }
         let upcoming = try await repository.tournaments(in: .upcoming, near: nil).map(\.id)
-        #expect(upcoming == [MockTournamentFixtures.kickersCupID, MockTournamentFixtures.badmintonOpenID])
+        #expect(upcoming == [MockTournamentFixtures.kickersCupID, MockTournamentFixtures.badmintonOpenID,
+                             MockTournamentFixtures.tempelhofSevensID])
         let mineBefore = try await repository.tournaments(in: .mine, near: nil)
         let roomsBefore = try await groups.groups(in: .mine, cursor: nil, near: nil).items
         #expect(!mineBefore.contains { $0.id == id } && !roomsBefore.contains { $0.id == id })

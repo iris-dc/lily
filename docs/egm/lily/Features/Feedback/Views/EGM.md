@@ -36,8 +36,11 @@ mount, and swipe-to-dismiss blocked while sending. It drives `FeedbackViewModel`
   popup and only the last mounted presenter draws.
 - Toolbar: when `isSubmitted`, one confirmation `Button(Copy.done)` → `dismiss()`; otherwise a cancellation
   `Button(AppBranding.Forms.cancel, role: .cancel)` → `dismiss()`, disabled while `isSubmitting`, and a
-  confirmation `DraftSubmitButton(title: Copy.send, isSubmitting:, isEnabled: viewModel.canSubmit)` running
-  `await viewModel.submit()`; Send is disabled whenever `canSubmit` is false and shows a `ProgressView` while sending.
+  confirmation `DraftSubmitButton(title: Copy.send, isEnabled: viewModel.canSubmit || viewModel.isSubmitting)`
+  running `await viewModel.submit()`; Send is disabled while the draft is invalid and keeps its look — title and
+  enabled state — through its own request: `canSubmit` goes false while sending, hence the `|| isSubmitting`, and
+  the view model ignores a second tap; no spinner since 2026-11-29 (the shared button lost `isSubmitting` and the
+  `ProgressView` it drew while sending). Cancel is what dims meanwhile.
 - Form fields: a segmented `Picker` over `FeedbackKind.allCases` bound to `$viewModel.draft.kind`; a vertical-axis
   `TextField` with the kind's `messagePlaceholder`, sentence capitalisation and
   `.lineLimit(DesignTokens.Layout.feedbackMessageLines)`, footer `hint(for: .message)`; an email `TextField`

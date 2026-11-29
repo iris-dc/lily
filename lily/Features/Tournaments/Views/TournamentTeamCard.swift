@@ -1,9 +1,24 @@
 import SwiftUI
 
+/// Where the caller's team will draw while a previewed detail loads (the cache held nothing for it yet): the section
+/// and a card of a short roster's height, so the page below starts close to where it will stand instead of being
+/// pushed down by a card arriving from nowhere.
+struct TournamentTeamPlaceholder: View {
+    var body: some View {
+        DetailSection(title: AppBranding.Tournaments.yourTeam) {
+            GlassCard {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)
+            }
+        }
+    }
+}
+
 /// The caller's own team on the tournament detail, with everything its captain needs in one card: the name with the
 /// seed, the roster count, the members (the captain marked, a real teammate's row opening their profile), a
-/// management menu on every other member for the captain or the organiser (make captain, remove from team), and the
-/// invite and add-by-name buttons while the team has room. A hand-added member has no account: their row opens no
+/// management menu on every other member for the captain or the organiser (remove from team until the tournament
+/// starts; make captain while registration is open), and the invite and add-by-name buttons while registration is
+/// open and the team has room. A hand-added member has no account: their row opens no
 /// profile and never takes the captaincy.
 struct TournamentTeamCard: View {
     let entry: TournamentEntry
@@ -58,7 +73,7 @@ struct TournamentTeamCard: View {
                     captainChip(for: member)
                 }
             }
-            if manages, !viewModel.isSelf(member.userId) {
+            if viewModel.mayRemovePlayers(from: entry), !viewModel.isSelf(member.userId) {
                 menu(for: member)
             }
         }
@@ -84,10 +99,11 @@ struct TournamentTeamCard: View {
         }
     }
 
-    /// Make captain for a real non-captain member, remove for anyone but the caller; each asks first.
+    /// Make captain for a real non-captain member while registration is open, remove for anyone but the caller
+    /// until the tournament starts; each asks first.
     private func menu(for member: EntryMember) -> some View {
         Menu {
-            if !member.isManual, !entry.isCaptain(member.userId) {
+            if manages, !member.isManual, !entry.isCaptain(member.userId) {
                 Button(Copy.makeCaptainAction, systemImage: DesignTokens.Symbols.captain) {
                     onConfirm(.makeCaptain(member, entryID: entry.id))
                 }

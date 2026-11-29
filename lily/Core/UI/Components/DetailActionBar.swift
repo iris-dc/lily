@@ -46,6 +46,24 @@ extension View {
     }
 }
 
+/// The primary's label where icon actions may crowd it (a group's bar holds three): the title with its glyph while
+/// both fit on one line, then the title alone, then the glyph alone, so the capsule never wraps to two lines. The
+/// button carries the title as its accessibility label, whichever form is drawn.
+struct DetailBarPrimaryLabel: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Label(title, systemImage: systemImage)
+                .lineLimit(1)
+            Text(title)
+                .lineLimit(1)
+            Image(systemName: systemImage)
+        }
+    }
+}
+
 /// A state line in the bar where a button would be ("You're in", "Invite only"): quiet ink on glass so it stays
 /// legible over whatever scrolled under the transparent bar.
 struct DetailBarNotice: View {

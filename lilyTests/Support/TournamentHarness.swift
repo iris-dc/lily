@@ -47,7 +47,8 @@ final class TournamentHarness: LoadsGroups {
 
     func makeListViewModel(scope: TournamentScope,
                            locationService: (any LocationService)? = nil,
-                           now: (() -> Date)? = nil) -> TournamentListViewModel {
+                           now: (() -> Date)? = nil,
+                           preloader: (any TournamentDetailPreloading)? = nil) -> TournamentListViewModel {
         TournamentListViewModel(scope: scope,
                                 repository: repository,
                                 identity: identity,
@@ -55,13 +56,15 @@ final class TournamentHarness: LoadsGroups {
                                 changes: changes,
                                 errorCenter: errorCenter,
                                 logger: logger,
-                                now: now ?? { Self.now })
+                                now: now ?? { Self.now },
+                                preloader: preloader ?? NoOpTournamentDetailPreloader())
     }
 
     /// `onChange` records the tournament in `sink.tournaments`, then does what a stack root would: the given closure
     /// (Home passes its Mine list's `replace`), else the `changes` bump `GroupDestinations` hands every other root.
     func makeDetailViewModel(for destination: TournamentDestination,
                              pushOptIn: (any PushOptIn)? = nil,
+                             cache: (any TournamentDetailCache)? = nil,
                              onChange: (@MainActor (Tournament) -> Void)? = nil) -> TournamentDetailViewModel {
         let recorded = recordedTournaments
         let changes = self.changes
@@ -77,6 +80,7 @@ final class TournamentHarness: LoadsGroups {
                                          tryAgainDelay: .zero,
                                          now: { Self.now },
                                          pushOptIn: pushOptIn ?? NoPushOptIn(),
+                                         cache: cache ?? NoOpTournamentDetailCache(),
                                          onChange: { tournament in
                                              recorded.record(tournament)
                                              if let onChange { onChange(tournament) } else { changes.recordChange() }

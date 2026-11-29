@@ -54,9 +54,10 @@ extension GroupDetailView {
         viewModel.showsRoster ? GroupMembersDestination(group: group) : nil
     }
 
-    /// Invite and create-event as quiet circles, then the one thing to do: members open the chat, outsiders join (a
-    /// guest through sign-in), and whoever cannot act is told why in the bar's notice. A landed join morphs the bar:
-    /// the primary cross-fades and the circles scale in as the layout slides.
+    /// Everything a member does in the group, each its own button: invite, create a game and create a tournament as
+    /// quiet circles, then the one main thing: members open the chat, outsiders join (a guest through sign-in), and
+    /// whoever cannot act is told why in the bar's notice. None of it repeats in the toolbar menu, which manages the
+    /// group. A landed join morphs the bar: the primary cross-fades and the circles scale in as the layout slides.
     var actionBar: some View {
         DetailActionBar {
             if viewModel.access.canInvite(in: group) {
@@ -81,6 +82,17 @@ extension GroupDetailView {
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupCreateEvent)
                 .detailBarIconTransition()
             }
+            if canCreateTournaments {
+                Button {
+                    presentCreateTournament()
+                } label: {
+                    Image(systemName: DesignTokens.Symbols.tournament)
+                }
+                .lilyGlassIconButton()
+                .accessibilityLabel(AppBranding.Tournaments.Create.menuItem)
+                .accessibilityIdentifier(AccessibilityIdentifiers.groupCreateTournament)
+                .detailBarIconTransition()
+            }
         } primary: {
             primaryControl
         }
@@ -88,6 +100,11 @@ extension GroupDetailView {
                                 canInvite: viewModel.access.canInvite(in: group),
                                 canCreate: viewModel.access.canCreateEvents(in: group),
                                 showsChat: viewModel.showsOpenChat))
+    }
+
+    /// Whoever may create games here may host a tournament here, while the feature is on.
+    private var canCreateTournaments: Bool {
+        AppConfig.FeatureFlags.tournaments && viewModel.access.canCreateEvents(in: group)
     }
 
     /// What the bar draws, as one value: a change animates the bar's reshuffle.
@@ -105,13 +122,14 @@ extension GroupDetailView {
                 Button {
                     viewModel.openChat()
                 } label: {
-                    Label(Copy.openChat, systemImage: DesignTokens.Symbols.chat)
+                    DetailBarPrimaryLabel(title: Copy.openChat, systemImage: DesignTokens.Symbols.chat)
                 }
                 .lilyProminentButton()
+                .accessibilityLabel(Copy.openChat)
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupOpenChat)
             }
         case .canJoin:
-            BusyButton(Copy.joinGroup, isBusy: viewModel.isBusy, showsSpinner: false) { await viewModel.join() }
+            AsyncButton(Copy.joinGroup) { await viewModel.join() }
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupJoin)
         case .guest:
@@ -121,7 +139,7 @@ extension GroupDetailView {
         case .inviteOnly:
             DetailBarNotice(text: Copy.inviteOnly)
         case .full:
-            BusyButton(Copy.groupFull, isBusy: viewModel.isBusy, showsSpinner: false)
+            AsyncButton(Copy.groupFull)
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupJoin)
         }

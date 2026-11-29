@@ -61,7 +61,28 @@ struct TournamentTeamTests {
         let late = harness.makeDetailViewModel(for: destination)
         await late.load()
         let frozen = try #require(late.detail?.entry(id: "e-mine"))
-        #expect(!late.mayManage(frozen), "a started tournament's teams are frozen")
+        #expect(!late.mayManage(frozen) && !late.mayRemovePlayers(from: frozen), "a started tournament freezes its teams")
+    }
+
+    /// Past the deadline and before the start the captain may still take a player out (the backend's leave asks for
+    /// the status alone), but no longer add one or hand the captaincy over.
+    @Test func removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot() async throws {
+        let closed = TournamentHarness.now.addingTimeInterval(-60)
+        let start = TournamentHarness.now.addingTimeInterval(86_400)
+        let you = EntryMember(userId: TestFixtures.user.id, displayName: "You")
+        let mine = TournamentEntry.fixture(id: "e-mine", captainUserId: you.userId, members: [you])
+        let tournament = Tournament.fixture(id: "t",
+                                            teamSize: 3,
+                                            startsAt: start,
+                                            registrationClosesAt: closed,
+                                            myEntryId: "e-mine")
+        harness.repository.details["t"] = .fixture(tournament: tournament, entries: [mine])
+        let viewModel = harness.makeDetailViewModel(for: destination)
+        await viewModel.load()
+        let entry = try #require(viewModel.detail?.entry(id: "e-mine"))
+
+        #expect(viewModel.mayRemovePlayers(from: entry), "the status alone gates a removal")
+        #expect(!viewModel.mayManage(entry), "the deadline closes adding and the captaincy")
     }
 
     /// The name goes out trimmed, the sheet's closure runs on the landed write, and the fresh detail lists the

@@ -85,9 +85,10 @@ final class GroupDetailViewModel {
         .group(id: group.id)
     }
 
-    /// The toolbar menu is for members, and for a signed-in reader of a public group, who gets "Report group" alone.
+    /// The toolbar menu shows while it has an item: edit, leave or delete for whoever may, and "Report group" (alone
+    /// for a signed-in reader of a public group).
     var showsMenu: Bool {
-        access.canChat || canReport
+        access.canEdit || access.canLeave || access.canDelete || canReport
     }
 
     /// One view per screen instance, however often the view's task restarts.

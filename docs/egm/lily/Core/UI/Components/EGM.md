@@ -41,24 +41,30 @@ use the generated `Color.lily*` asset symbols.
   `lilyTextButton(font: Font = LilyTheme.Fonts.button, color: Color = .lilyInk, minHeight: CGFloat = DesignTokens.Layout.controlHeight)`
   applies `LilyTextButtonStyle(font:color:minHeight:)`, a `ButtonStyle` for text-only actions ("See all", Reset, the
   sign-in form's text actions, the terms' links and Sign out, Settings' Sign out, a poll's footer); `lilyToolbarTextButton()` is
-  `.tint(Color.lilyInk)` for a plain text item in an iOS 26 toolbar (Cancel, Done, Send, Edit).
+  `.tint(Color.lilyInk)` for a plain text item in an iOS 26 toolbar (Cancel, Done, Send, Reset; the event detail's
+  Edit was one until 2026-11-29, when it moved into its "…" menu).
 - Pickers [`lily/Core/UI/Components/PickerModifiers.swift:View.lilyMenuPicker`]: `lilyMenuPicker()` is
   `.pickerStyle(.menu).tint(.secondary)`, the one recipe for a menu picker in a form (the Group and Level rows of the
   event form, the tournament form's Group row, the filter sheet's Level row; a default-styled `Picker` in a `Form` is a
   menu picker too): the control colours its value and chevron from the tint, which is the accent in every form sheet
   and reads at about 3:1 as small text, so the recipe puts them in `.secondary` while the row's title stays primary and
   the menu's items keep the system look.
-  `BusyLabel<Content>(isBusy:, spinnerSize: ControlSize = .regular, showsSpinner: Bool = true, content:)` and
-  `BusyButton<Label>(isBusy:, showsSpinner: Bool = true, action: (() async -> Void)?, label:)`, each with a `Text`
-  convenience (the button's takes `showsSpinner` too; with `false` the busy state only disables, no spinner — the
-  one-tap joins and the profile's Message, the owner's call 2026-11-28 — while the form sheets' submits keep it) and
-  `BusyButton.init(_ title:, isBusy:, write: () async -> Bool, onSuccess: () -> Void)`
-  [`lily/Core/UI/Components/BusyButton.swift:BusyLabel`, `BusyButton`].
-  `DraftSubmitButton(title:, isSubmitting:, isEnabled:, sizing: ButtonSizing = .fitted, controlSize: ControlSize? = nil,
+  `AsyncButton<Label>(action: (() async -> Void)?, label:)` with a `Text` convenience
+  `init(_ title:, action: (() async -> Void)? = nil)` and
+  `AsyncButton.init(_ title:, write: () async -> Bool, onSuccess: () -> Void)`
+  [`lily/Core/UI/Components/AsyncButton.swift:AsyncButton`] (2026-11-29: no button draws a spinner, the owner's
+  call. The file was `BusyButton.swift` before: `BusyButton(isBusy:, showsSpinner:, action:, label:)` and
+  `BusyLabel(isBusy:, spinnerSize:, showsSpinner:, content:)` drew a spinner beside the label and disabled the button
+  in flight, the one-tap joins and the profile's Message opting out with `showsSpinner: false` since 2026-11-28; both
+  types and the `isBusy` parameter are gone).
+  `DraftSubmitButton(title:, isEnabled:, sizing: ButtonSizing = .fitted, controlSize: ControlSize? = nil,
   action: () async -> Void)` [`lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`] (the sizing pair
-  added 2026-11-10 for the creation wizard's bottom bar; the defaults keep the draft sheets' toolbar look).
+  added 2026-11-10 for the creation wizard's bottom bar; the defaults keep the draft sheets' toolbar look; the
+  `isSubmitting` parameter and the spinner it drew in place of the title left 2026-11-29).
   `ProviderButton(provider: AuthProvider.Kind, isLoading: = false, isDisabled: = false, action:)` and `ProviderGlyph(provider:)`
-  [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`, `ProviderGlyph`] (`AppBranding.signInButtonTitle(for:)`).
+  [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`, `ProviderGlyph`] (`AppBranding.signInButtonTitle(for:)`;
+  the glyph stays while `isLoading`, which only disables and sets the accessibility value — the spinner that stood in
+  the glyph's frame left 2026-11-29).
 - Chips: `lilyChip(_ glass: Glass)` (caption font, `glassEffect(glass, in: .capsule)`) and
   `tappableLabel(minHeight: CGFloat = DesignTokens.Layout.controlHeight)`
   [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChip`, `View.tappableLabel`];
@@ -192,7 +198,10 @@ use the generated `Color.lily*` asset symbols.
   `safeAreaInset(edge: .bottom)` — the quiet icon actions leading, the primary control trailing in a
   `.frame(maxWidth: .infinity)` slot, `Layout.detailMargin`/`Spacing.md` padding under `readableColumn()`,
   transparent over the content — and `DetailBarNotice(text:)` (same file), the caption-on-glass state line standing
-  where a button would be ("You're in", "Invite only"). Same file (2026-11-29), the write-morph pair:
+  where a button would be ("You're in", "Invite only") — and `DetailBarPrimaryLabel(title:, systemImage:)` (same
+  file, 2026-11-29), the primary's label where icon circles may crowd it (a group's bar holds three): the title with
+  its glyph, else the title alone, else the glyph alone
+  [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarPrimaryLabel`]. Same file (2026-11-29), the write-morph pair:
   `View.detailMorph(on value: some Equatable)`, the private `DetailMorph` modifier (renamed from `detailBarMorph` /
   `DetailBarMorph` the same day, when the three details' scroll content joined the bars in wearing it) — one
   implicit animation keyed on what the subtree draws, so a landed write cross-fades changed views in place and the
@@ -256,15 +265,21 @@ use the generated `Color.lily*` asset symbols.
   accent (a bare one also has no glass surface or full-row tap target)
   [`lily/Core/UI/Components/ValidationHint.swift:ValidationHint`, `lily/Core/UI/Components/ChevronLink.swift:ChevronLink`,
   `lily/Core/UI/Components/GlassNavigationRow.swift:GlassNavigationRow`].
-  `BusyButton` is
-  `.disabled(action == nil || (isBusy && showsSpinner))` and unstyled, its label drawing the spinner only while
-  `isBusy && showsSpinner` — passed `false`, the button keeps its look for the request's in-flight window (the
-  disabled dimming read as a blink, 2026-11-28) and its view model ignores the second tap
-  [`lily/Core/UI/Components/BusyButton.swift:BusyButton`];
-  `DraftSubmitButton` is `.disabled(!isEnabled)`, shows a small `ProgressView` labelled `title` while submitting and is
+  No button here draws a spinner (2026-11-29), and neither `AsyncButton` nor `DraftSubmitButton` holds an
+  in-flight state of its own: the caller's view model ignores the second tap and the screen changes when the answer
+  lands. `AsyncButton` is `.disabled(action == nil)` and nothing else, unstyled, with no busy flag to pass, so it
+  keeps its look while the request runs (the disabled dimming read as a blink, 2026-11-28)
+  [`lily/Core/UI/Components/AsyncButton.swift:AsyncButton`];
+  `DraftSubmitButton` is `.disabled(!isEnabled)`, a `Button(title)` whose title stays through the request (before
+  2026-11-29 a small `ProgressView` labelled `title` replaced it while submitting); it has no in-flight input, so a
+  caller whose "can submit" goes false in flight passes `canSubmit || isSubmitting` and the button keeps its look
+  through its own request (`DraftSheet`, the report and feedback sheets and the wizard's scaffold do; 2026-11-29) —
+  what else is unavailable meanwhile still dims (a sheet's Cancel, the other sign-in providers) — and is
   `lilyProminentButton(sizing:controlSize:)` with the toolbar defaults `.fitted`/`nil` (the creation wizard's bottom
   bar passes `.flexible`/`.large`, 2026-11-10) [`lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
-  `ProviderButton` is `.disabled(isDisabled || isLoading)` [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`].
+  `ProviderButton` is `.disabled(isDisabled || isLoading)`, always draws `ProviderGlyph`, carries the title as its
+  accessibility label and `AppBranding.signingInStatus` as its accessibility value while `isLoading` (empty
+  otherwise), the one thing that says a sign-in is running [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`].
 - Chips: `lilyChip` is always a glass capsule and `tappableLabel` a minimum, not fixed, height
   [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChip`, `View.tappableLabel`]; `ChoiceChip` is
   `.buttonStyle(.plain)` with the `.isSelected` trait when selected [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`];
@@ -305,7 +320,9 @@ use the generated `Color.lily*` asset symbols.
 - `DraftSheet`: cancel is `lilyToolbarTextButton()` and `.disabled(viewModel.isSubmitting)`, interactive dismiss is
   disabled while submitting and the popup is mounted on the sheet root, both through
   `lilyFormSheet(errorCenter:lockedWhile:)` [`lily/Core/UI/Layout/FormSheet.swift:View.lilyFormSheet`]; submit is
-  enabled by `canSubmit`, the sheet dismisses itself in `.onChange(of: viewModel.isDone)`
+  enabled by `viewModel.canSubmit || viewModel.isSubmitting` — the draft rule, and never dimmed by its own request
+  (`canSubmit` alone before 2026-11-29, which dimmed it in flight) — the sheet dismisses itself in
+  `.onChange(of: viewModel.isDone)`
   [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
 - `TileCarousel` renders nothing unless `!items.isEmpty`; its "See all" is a `NavigationLink(value: seeAll)` under
   `lilyTextButton()`; it is a `TileGrid` when `sizeClass == .regular`, else a
@@ -336,6 +353,10 @@ use the generated `Color.lily*` asset symbols.
   leaves the primary alone [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`]; `DetailBarNotice`
   reads `LilyTheme.Fonts.caption` in `.secondary` on `lilyChip(.regular)` glass, so it stays legible over whatever
   scrolled under the transparent bar [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarNotice`].
+  `DetailBarPrimaryLabel` is a `ViewThatFits(in: .horizontal)` over three forms in order — `Label(title,
+  systemImage:)`, `Text(title)`, `Image(systemName:)`, the first two `.lineLimit(1)` — so the capsule never wraps to
+  two lines; it sets no accessibility label itself, the button that wears it carries the title whichever form is
+  drawn [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarPrimaryLabel`].
   `DetailMorph` animates with `.spring(duration: DesignTokens.Duration.normal)` only while
   `motion.allowsMovement` (`\.motion`) and passes `nil` otherwise, so the subtree snaps under Reduce Motion;
   `detailBarIconTransition` is `.transition(.scale.combined(with: .opacity))`, run by the bar's one animation
@@ -355,8 +376,10 @@ use the generated `Color.lily*` asset symbols.
 - Wall-clock redraw: `AuroraBackground`'s `TimelineView` reads `context.date` each frame
   [`lily/Core/UI/Components/AuroraBackground.swift:AuroraBackground`]; `FilmGrainOverlay` builds its tiles once, on
   first access of `Self.tiles` [`lily/Core/UI/Components/FilmGrainOverlay.swift:FilmGrainOverlay`].
-- Tasks: `BusyButton` and `DraftSubmitButton` spawn `Task { await action() }` per tap
-  [`lily/Core/UI/Components/BusyButton.swift:BusyButton`, `lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
+- Tasks: `AsyncButton` and `DraftSubmitButton` spawn `Task { await action() }` per tap (`AsyncButton`'s `write:` init
+  runs `onSuccess` after a write that answered `true`)
+  [`lily/Core/UI/Components/AsyncButton.swift:AsyncButton`,
+  `lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
   `GrowingTextView.syncFocus` spawns `Task { @MainActor in view.takeFocus() }`; `ErrorPopupModifier` sleeps in
   `.task(id:)`; `DraftSheet` runs `.task { await viewModel.prepare() }` [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
 - Shared state: `errorPopup` calls `ErrorCenter.beginPresenting(presenter)` on `onAppear`, `endPresenting(presenter)`

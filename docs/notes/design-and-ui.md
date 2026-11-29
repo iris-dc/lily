@@ -851,3 +851,20 @@ the asset catalog.
   caller's circle to the People row's `AvatarStack`, which takes about 19 pt from the title's width, and a long host
   name no longer fits one line. The wrap is legitimate (the name is not truncated); the morph animates the reflow so
   it reads as growth, not a glitch.
+
+## 2026-11-29 (third round): no spinner on any button, and one home per action
+
+- **No button draws a loading icon** (the owner, after still seeing one on the invite sheet's Invite). `BusyButton`
+  and `BusyLabel` are gone: `AsyncButton` runs an async action and keeps its look; `DraftSubmitButton` keeps its title
+  through the request (its `isSubmitting` parameter is gone); the invite row, the sign-in providers, the email submit
+  and the inbox's Accept / Decline lost theirs. A control keeps its look through its own request (a submit whose
+  `canSubmit` goes false in flight is passed `canSubmit || isSubmitting`): every view model behind them already
+  ignores a second tap, and the screen changes when the answer lands. What else is unavailable meanwhile still dims
+  (a sheet's Cancel, the other sign-in providers, the match sheet's Schedule link). Spinners remain where content
+  loads (lists, a detail's segments), never on a control.
+- **Bottom bar and top menu, the same split on events, groups and tournaments.** The pinned bar holds what you do
+  there, each its own button: chat, invite, create a game, create a tournament (a group), and the one main action
+  (join, leave, open chat). The toolbar's "…" menu manages the thing itself: Start, Edit, Report, then the destructive
+  item last (Leave group, Delete, Cancel tournament). No action lives in both: the group's menu lost Invite and Create
+  tournament (the latter is now the bar's trophy circle beside the calendar one), and the event's lone Edit text button
+  became the same "…" menu (`EventMenu`). `GroupDetailViewModel.showsMenu` now follows the menu's own items.

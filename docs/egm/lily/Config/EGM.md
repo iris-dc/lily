@@ -96,7 +96,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`lily/Config/AppConfig+Tournaments.swift`): `nameLength = 3...60`, `teamSizeRange = 1...11`, `teamNameLength = 2...40`,
   `entriesRange = 2...64`, `maxEntriesRoundRobin = 12`, `minEntriesRoundRobin = 3`, `maxOrganizedOpen = 10`,
   `maxPerUser = 20` (both count open tournaments only, in registration or in progress; finished and cancelled ones
-  never count, as Laurel's `tournaments.max-per-user` says), `scoreRange = 0...999`;
+  never count, as Laurel's `tournaments.max-per-user` says), `scoreRange = 0...999`, `detailCacheLimit = 30` and
+  `detailPreloadLimit = 5` (2026-11-29: how many tournament details the session keeps for a detail's first frame —
+  `InMemoryTournamentDetailCache`'s default bound — and how many one list answer may fetch ahead, the caller's own
+  open team tournaments only, `TournamentDetailPreloader`; open ones are capped at `maxPerUser`, under the cache's
+  bound);
   `maxEntries(for:)`, `minEntries(for:)`, `entriesRange(for: TournamentFormat) -> ClosedRange<Int>` (an unknown
   format takes single elimination's bounds; Laurel validates the real ones).
 - Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
@@ -155,7 +159,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Chat.Pins.pinnedMessage(_:of:)`, `Chat.Polls.voterCount(_:)`, `Chat.tournamentStarted(format:)`,
   `Inbox.invitedYou(inviter:group:)`, `Inbox.wasCancelled(_:)` and `Inbox.isNowYours(_:)` (the account-deletion
   notices' sentences, beside `Inbox.openGroup`; 2026-11-08), `Intro.headline(for: IntroSlide) -> [String]`, `People.name(_:isSelf:)`,
-  `Tournaments.entries(_:of:teamSize:)`, `Tournaments.Create.message(for:format:)`, `Tournaments.Match.score(_:_:)`,
+  `Tournaments.entries(_:of:teamSize:)`, `Tournaments.Create.message(for:format:)`,
+  `Tournaments.Create.teamSizeNote(_:)` (2026-11-29, the line under the wizard's entries card: "Each team can have up
+  to %lld players; its captain invites people or adds them by name." for a size above one, "Players enter on their
+  own, one entry each." for one — two catalog keys in all seven languages), `Tournaments.Match.score(_:_:)`,
   `Tournaments.Match.status(_: MatchStatus)`, `Feedback.tooLong(limit:)`, `Moderation.blockConfirmationTitle(name:)`.
 - The map's selected-stack list (2026-11-06), both in `lily/Config/AppBranding+EventsMap.swift`:
   `Events.eventsHere(_:)` ("%lld events here", plural in the catalog, the panel's header beside the place's name;
@@ -278,7 +285,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3 and `avatarStackOverlap` 0.33 —
   `AvatarStack`'s circles and their overlap (the rim tokens of 2026-11-27 left with the rim, which read as a black
   outline, 2026-11-28). The event detail's how-full panel: `Layout.capacityPanelHeight` 36 (2026-11-28,
-  `DesignTokens.swift`, beside `capacityBarHeight` 6).
+  `DesignTokens.swift`, beside `capacityBarHeight` 6). The tournament detail's Your team stand-in:
+  `Layout.teamCardPlaceholderHeight` 112 (2026-11-29, `lily/Config/DesignTokens+Tournaments.swift`: the minimum
+  height of `TournamentTeamPlaceholder`'s card while a previewed detail loads — the name, count and first member's
+  lines).
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -289,8 +299,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 - Kebab-case, area-prefixed `static let` literals: root (`events-filter`, `create-submit`, `auth-email`, `event-action-chat` and `event-action-invite` — the event
   detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) —
-  `event-hosted-group`, the detail's group card (2026-11-28), ...),
-  +Groups (`chat-list`, `chat-composer`, `create-group`, ...), +Tournaments (49 literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and
+  `event-hosted-group`, the detail's group card (2026-11-28), `event-more`, the event detail's toolbar menu, shown
+  to the host, beside its item `event-edit` (2026-11-29; `event-edit` was the toolbar's Edit text button
+  before), ...),
+  +Groups (`chat-list`, `chat-composer`, `create-group`, `group-create-tournament`, the group detail's pinned-bar
+  create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (49
+  literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
   the Your team card's `tournament-team-card`, `tournament-add-player`, `tournament-player-name`,
   `tournament-player-submit`, `tournament-make-captain` and `tournament-remove-player` (2026-11-29);
@@ -393,7 +407,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   found by label; the inbox's "Load earlier" button and the profile's shared-group rows container carry none (no
   test read them); the Your team card's ids and `tournament-member-menu-<id>` are mirrored by `LilyTournamentTests`'
   `+Team` walk (2026-11-29); the People card's `people-row` is mirrored by `LilyRosterTests`,
-  `LilyPeopleTests` and `LilyTournamentTests` (the detail redesign 2026-11-27; the one row 2026-11-28); the event Edit sheet reuses the create identifiers and mirrors its compact type picker's `draft-type-*` ids in `LilyEventEditTests` (2026-11-15), whose `+Rooms` walks also mirror `event-action-chat`,
+  `LilyPeopleTests` and `LilyTournamentTests` (the detail redesign 2026-11-27; the one row 2026-11-28); the event Edit
+  sheet reuses the create identifiers and mirrors its compact type picker's `draft-type-*` ids in `LilyEventEditTests`
+  (2026-11-15), which reaches the sheet through `event-more` then `event-edit` (2026-11-29; `group-create-tournament`
+  is mirrored by no test) and whose `+Rooms` walks also mirror `event-action-chat`,
   `event-action-invite` and the sunset event room's row id (the same day); `event-hosted-group` is mirrored by
   `LilyChatTests`, `LilyGroupsTests` and the `+Rooms` walks (2026-11-28); `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.

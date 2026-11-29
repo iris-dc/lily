@@ -9,10 +9,15 @@ The concrete types behind `TournamentRepository` ([`../Interfaces/EGM.md`](../In
 `RemoteTournamentInviteRepository` build `APIRequest`s on `AppConfig.API.Paths` and call
 `client.send(request, failingWith:)`, remapping three backend codes (one on the tournament routes, two on the invite
 routes). `MockTournamentRepository` (split over `+Entries`
-and `+Matches`) and `MockTournamentInviteRepository` reproduce the backend's refusals in memory over four
-`MockTournamentFixtures` tournaments (Kickers Cup, Tuesday Table Tennis, Padel Open, Moabit Badminton Open), store the caller as
+and `+Matches`) and `MockTournamentInviteRepository` reproduce the backend's refusals in memory over five
+`MockTournamentFixtures` tournaments (Kickers Cup, Tuesday Table Tennis, Padel Open, Moabit Badminton Open and, since
+2026-11-29, Tempelhof Sevens; four before), store the caller as
 `callerMarker` and swap in `identity.currentUserID` on the way out, and mirror every roster change into
-`MockGroupRepository` rooms. The repository classes carry no isolation annotation (main-actor under the app's
+`MockGroupRepository` rooms. Since 2026-11-29 the directory also holds the two types behind a detail's first frame
+(`TournamentDetailCache` and `TournamentDetailPreloading`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md)):
+`InMemoryTournamentDetailCache`, the session's bounded store of the details last seen, and
+`TournamentDetailPreloader`, which fetches the caller's own open team tournaments ahead of the first open, each with
+a no-op twin for a view model built without one. The classes carry no isolation annotation (main-actor under the app's
 default); the fixtures enum is `nonisolated`. The directory holds no retry or read-back code: the one `TRY_AGAIN`
 repeat and the refetch after an unknown outcome live in the view models' `WriteGate` and `CreateFlow`
 ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `AppConfig.FeatureFlags.tournaments` is not referenced here.
@@ -52,9 +57,24 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   `init(groups:tournaments:identity:logger:now:)`; an in-memory `MockInviteLedger` and a `MockInviteCandidatePool`;
   `candidates(groupID:)`, `invite(groupID:userID:)`; private `requireInviteRights(in:)`, `peopleIn(_:)` and
   `candidates(for:in:)` (the pool minus the tournament's people, built once per call by both public methods).
+- `[lily/Features/Tournaments/Implementations/InMemoryTournamentDetailCache.swift:InMemoryTournamentDetailCache]`
+  (2026-11-29): `final class InMemoryTournamentDetailCache: TournamentDetailCache, SessionObserver`,
+  `init(logger: any Logging, limit: Int = AppConfig.Tournaments.detailCacheLimit)`; `detail(id:)`, `store(_:)`,
+  `remove(id:)`, `sessionDidEnd()`. Private state: `details: [String: TournamentDetail]` and `order: [String]`, the
+  ids by recency of their last store, the oldest first. Same file: `final class NoOpTournamentDetailCache: TournamentDetailCache`,
+  which answers `nil` and keeps nothing (the default of a `TournamentDetailViewModel` built without a cache:
+  previews, tests).
+- `[lily/Features/Tournaments/Implementations/TournamentDetailPreloader.swift:TournamentDetailPreloader]`
+  (2026-11-29): `final class TournamentDetailPreloader: TournamentDetailPreloading, SessionObserver`,
+  `init(repository: any TournamentRepository, cache: any TournamentDetailCache, identity: any IdentityProvider,
+  logger: any Logging)`; `preload(_:)`, `sessionDidEnd()`. Private: `tasks: [String: Task<Void, Never>]` (the
+  requests out, by tournament id), `needsDetail(_:)`, `fetch(_:for:)`. Same file: `final class
+  NoOpTournamentDetailPreloader: TournamentDetailPreloading`, which fetches nothing (the default of a
+  `TournamentListViewModel` built without a preloader).
 - `[lily/Features/Tournaments/Implementations/MockTournamentFixtures.swift:MockTournamentFixtures]`:
-  `nonisolated enum` with `kickersCupID`, `tableTennisID` (`ids` also lists `padelOpenID` and `badmintonOpenID`,
-  declared in `+PadelOpen` and `+BadmintonOpen`),
+  `nonisolated enum` with `kickersCupID`, `tableTennisID` (`ids` also lists `padelOpenID`, `badmintonOpenID` and
+  `tempelhofSevensID`, declared in `+PadelOpen`, `+BadmintonOpen` and `+TempelhofSevens`; five ids in the order
+  `make(now:)` returns them),
   `callerMarker = "mock-caller"`,
   `make(now:) -> [TournamentDetail]`, `kickersCup(now:organizerUserID:organizerName:)`,
   `deletedPlayer` ("Noor") and `stampingDeletedPlayer(_:)` (2026-11-07, `-mock-deleted-user`: in Tuesday Table Tennis
@@ -71,21 +91,58 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   the `+BadmintonOpen` extension (2026-11-15) holds `badmintonOpenID`, `badmintonOpenOrganizer` ("Ines") and
   `badmintonOpen(now:) -> TournamentDetail`, the no-entries fixture; its room starts with no chat rows and no
   `lastMessageId` (the round's review pass).
+- `[lily/Features/Tournaments/Implementations/MockTournamentFixtures+TempelhofSevens.swift:MockTournamentFixtures.tempelhofSevens(now:)]`:
+  the `+TempelhofSevens` extension (2026-11-29) holds `tempelhofSevensID` (`"mock-tournament-tempelhof-sevens"`),
+  `tempelhofSevensOrganizer` ("Aiko"), `callerTeamName` ("Night Owls"), `callerTeammates` (Jonas, Dev, Ayşe, Sam, in
+  joining order), `callerHandAddedTeammate` ("Kuba"), `sevensTeams` (Runway Rovers: Noor, Luca; Airfield Athletic:
+  Ines, Tom; the captain first), the private day offsets and `tempelhofSevens(now:) -> TournamentDetail`; the private
+  `callerTeam(seed:createdAt:)` builds the caller's entry. Entry ids take the code `TS` in `entryID(tournamentID:index:)`.
 - `[lily/Features/Tournaments/Implementations/MockTournamentFixtures+Rooms.swift:MockTournamentFixtures.rooms(now:)]`:
   `rooms(now:) -> [SportGroup]`, `room(for:organizerName:memberCount:membership:lastMessageId:lastMessageAt:)`,
   `roster(for:now:) -> [GroupMember]`; private `callerMembership(in:)`.
 - `[lily/Features/Tournaments/Implementations/MockTournamentFixtures.swift:MockTournamentFixtures.make(now:)]`: the
-  four fixtures: Kickers Cup (football, single elimination, teams of 5, 4 of 8 entries, caller organises, hosted by
+  five fixtures (four before 2026-11-29): Kickers Cup (football, single elimination, teams of 5, 4 of 8 entries,
+  caller organises, hosted by
   the Kickers group, starts in 9 days, deadline in 7); Tuesday Table Tennis (round robin, `.inProgress`, 6 players
   including the caller, Marta organises, three results recorded, one report by Jonas, one dispute by Noor, match
   `r03p002` scheduled `AppConfig.Inbox.mockReminderLead` ahead); Padel Open (round robin, `.private`, Noor organises
   and plays, 4 of 8, starts in 12 days, no group); Moabit Badminton Open (badminton, single elimination, singles,
   0 of 8 — the no-entries empty state, reachable on any mock run — public, Ines organises, the caller not in it,
-  starts in 11 days, deadline in 10, no group, its room empty; 2026-11-15). Every date is `now` offset by a day or hour count times
+  starts in 11 days, deadline in 10, no group, its room empty; 2026-11-15); Tempelhof Sevens (football, round robin
+  with draws allowed, public, teams of 7, 3 of 6 entries, in registration, Aiko organises and does not play, no
+  group, created 5 days ago, starts in 13 days — the last of the five — deadline in 12, at "Tempelhofer Feld"; the
+  caller captains the third-seeded "Night Owls", six of seven in: the caller, four teammates with accounts and
+  "Kuba", stored `manual: true` under `manual#mock-kuba`, so add a player, make captain, remove and invite into the
+  last seat are a tap away on a mock run; 2026-11-29). Every date is `now` offset by a day or hour count times
   `TimeInterval.day`/`.hour` (`lily/Core/System/TimeInterval+Units.swift`).
 
 ## Invariants
 
+- `[lily/Features/Tournaments/Implementations/InMemoryTournamentDetailCache.swift:InMemoryTournamentDetailCache.store(_:)]`
+  (2026-11-29): at most `limit` details (`AppConfig.Tournaments.detailCacheLimit`, 30, by default); a store replaces
+  the id's detail and makes it the newest, then the least recently stored are dropped until the count fits, each
+  eviction logged — a read does not refresh an id's place. `remove(id:)` drops one; `sessionDidEnd()` empties both
+  the details and the order, so one account's rosters never open for the next. In memory only: nothing survives the
+  process
+  (`lilyTests/Tournaments/TournamentDetailCacheTests.swift`, `theCacheKeepsTheNewestWithinItsLimitAndSweepsWithTheSession`).
+- `[lily/Features/Tournaments/Implementations/TournamentDetailPreloader.swift:TournamentDetailPreloader.preload(_:)]`
+  (2026-11-29): a guest (`identity.currentUserID == nil`) fetches nothing. Of the offered tournaments only those
+  `needsDetail` passes are wanted — the caller's own open team tournaments (`isTeam && hasEntered &&
+  !status.isOver`: in registration or in progress, which the backend caps per user under the cache's size; a
+  finished or cancelled one is cached when it is first opened, never fetched ahead) for which the cache holds
+  nothing, or a copy whose `tournament.lastChangedAt` is older than the list's (`<`) — and only the first
+  `AppConfig.Tournaments.detailPreloadLimit` (5) of them per call; an id whose request is still out is skipped, so
+  no id is fetched twice at a time. Each request is one `repository.tournament(id:)`; its answer is stored only when
+  the task was not cancelled, the caller is still the one captured at `preload` (an answer for a caller who signed
+  out meanwhile is dropped) and the cache holds nothing newer by `lastChangedAt` (`>`: the detail screen may have
+  stored a write's answer while this one was out; the older answer is dropped and logged). The id leaves `tasks`
+  when its request ends, except a request the session's end cancelled, which leaves the table alone — it was
+  emptied then, and the next session may hold the id already. A failure is logged and
+  forgotten — no retry, no popup, nothing reported: the detail screen loads for itself when it opens.
+  `sessionDidEnd()` cancels every request still out and forgets them; the cache sweeps itself
+  (`TournamentDetailCacheTests.thePreloaderFetchesTheCallersTeamTournamentsOnce`,
+  `thePreloaderSkipsFinishedTournamentsAndNeverOverwritesANewerDetail`,
+  `aListAnswerOffersItsTournamentsAndAGuestFetchesNothing`).
 - `[lily/Features/Tournaments/Implementations/RemoteTournamentRepository.swift:RemoteTournamentRepository.send(_:failingWith:)]`:
   exactly one `client.send` per call; `AppError.membershipLimitReached` is rethrown as
   `AppError.tournamentMembershipLimit` on every tournament route; everything else propagates unchanged.
@@ -136,18 +193,24 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   `.alreadyEntered`, `.tournamentFull`. `joinTeam`: the
   caller's cap, `.entryNotFound`, `.alreadyEntered` (same entry), `.teamFull`, then the tournament's own refusals. `leave`: only the player, their captain or the organiser
   (`.insufficientRole`), only during registration (`.registrationClosed`), target must be in the entry
-  (`.entryNotFound`).
+  (`.entryNotFound`). A hand-added leaver (`isManual`) has no room row: the entry shrinks, and nobody departs the
+  room and `channelEpoch` stays (2026-11-29, as Laurel does;
+  `lilyTests/Tournaments/MockTempelhofSevensTests.swift`, `aHandAddedPlayerIsNoRoomMember`).
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.addMember(id:entryID:name:)]`
   (2026-11-29): refusal order as the backend's transaction reads it: `.sessionExpired`, the read rule, a
   `TeamNameIssue` in the trimmed name (`.tournamentActionFailed`; Laurel validates the body first), `.entryNotFound`,
   `requireManages` (the entry's captain or the organiser by the marker, `.insufficientRole`), `.teamFull`, then
-  `.registrationClosed` on any non-registration status; the member is stored as `manual#mock-<n>` with
-  `manual: true`, and no room moves — a hand-added player has no account. `makeCaptain` checks `.sessionExpired`,
-  the read rule, `.entryNotFound`, `requireManages`, then refuses a target not in the entry or hand-added as
-  `.entryNotFound` (the backend's word) and a closed window as `.registrationClosed`; the entry is stored through
-  `transferringCaptain(to:)`, the roster led by the new captain.
+  `.registrationClosed` once registration is not open — `tournament.isRegistrationOpen(now: now())`, the status and
+  the deadline (the status alone until the round's review pass later on 2026-11-29); the member is stored as
+  `manual#mock-<n>` with `manual: true`, and no room moves — a hand-added player has no account. `makeCaptain`
+  checks `.sessionExpired`, the read rule, `.entryNotFound`, `requireManages`, then refuses a target not in the
+  entry or hand-added as `.entryNotFound` (the backend's word) and a closed window — the same status-and-deadline
+  rule — as `.registrationClosed`; the entry is stored through `transferringCaptain(to:)`, the roster led by the new
+  captain, and the root is stamped through `counting` (`updatedAt` at `now()`, the entry count unchanged), as the
+  backend touches it. `leave` keeps the status alone: a removal outlives the deadline until the tournament starts.
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.counting(_:entries:departed:)]`:
-  `channelEpoch` increments only when someone other than the organiser departs; new entry ids are
+  `channelEpoch` increments only when someone other than the organiser departs — a player with an account, never
+  a hand-added one (`leave` passes `departed: false` for them, 2026-11-29); new entry ids are
   `entryID(tournamentID:, index: 100 + entrySequence)` and the new seed is the current maximum plus one.
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Matches.swift:MockTournamentRepository.start(id:)]`:
   a start on `.inProgress` replays the detail; any other non-registration status is `.tournamentLocked`;
@@ -174,7 +237,11 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   can neither create events nor invite; the caller owns the Kickers Cup room, is a member of the table-tennis room
   and has no membership in the Padel Open room, which is `.private` and unreadable until `noteInvitee(of:)` admits
   the caller, nor in the Badminton Open room, which is public, readable and empty — no rows, no `lastMessageId`
-  (`MockChatFixtures.lastMessageID(for:)` answers nil for a row-less room; 2026-11-15).
+  (`MockChatFixtures.lastMessageID(for:)` answers nil for a row-less room; 2026-11-15); the caller is a member of
+  the Tempelhof Sevens room through their entry (2026-11-29). A room's `memberCount` is `playerCount(of:)`: every
+  player with an account once, plus the organiser when they do not play, and never a hand-added player;
+  `roster(for:now:)` leaves hand-added players out the same way (both 2026-11-29: no account, no room row) — the
+  Sevens room counts 10, nine players with accounts and Aiko (`MockTempelhofSevensTests`).
 
 ## Side Effects
 
@@ -220,12 +287,27 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   records the invite in the in-memory `MockInviteLedger` (nothing reaches an inbox); the "Mock invite candidates
   served" debug line comes from `candidates(groupID:)` alone, an invite builds its list through the private helper
   without it.
+- `[lily/Features/Tournaments/Implementations/TournamentDetailPreloader.swift:TournamentDetailPreloader.fetch(_:for:)]`
+  (2026-11-29): one unstructured `Task` per wanted id (holding the preloader weakly), each one
+  `repository.tournament(id:)` read and, on an answer still wanted, `cache.store(_:)`; `sessionDidEnd()` cancels them.
+  Logging under `.cache` at debug, the tournament's id and no name: "Tournament <id> fetched ahead for its detail",
+  "Tournament <id> fetched ahead is older than the cached detail; dropped" and, with the error, "Tournament <id>
+  could not be fetched ahead: <error>". Cost: one detail request per open entered team tournament the cache lacks
+  or holds stale, at most `detailPreloadLimit` per list answer, nothing for the rest.
+  `InMemoryTournamentDetailCache` mutates its own two collections and logs under `.cache` at debug: "Tournament <id>
+  left the detail cache (over <limit> kept)" per eviction and "Tournament detail cache cleared with the session (<n>
+  details)" from `sessionDidEnd()`
+  [`lily/Features/Tournaments/Implementations/InMemoryTournamentDetailCache.swift:InMemoryTournamentDetailCache.store(_:)`].
 - `[lily/Features/Tournaments/Implementations/MockTournamentFixtures.swift:MockTournamentFixtures]`: pure
   construction; `+Rooms` reads `MockChatFixtures.lastMessageID(for:)` (nil for the empty badminton room) and
-  `MockGroupFixtures` ids. No `Task`,
+  `MockGroupFixtures` ids. The preloader's tasks are the directory's only `Task`s (none before 2026-11-29); no
   sleep, timer, UserDefaults or disk access anywhere in the directory.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`; the guest
-  root in `MockTournamentRepositoryTests.aGuestReadsTheRootAlone`, the two caps in `MockTournamentRefusalsTests+Caps`).
+  root in `MockTournamentRepositoryTests.aGuestReadsTheRootAlone`, the two caps in `MockTournamentRefusalsTests+Caps`;
+  since 2026-11-29 the cache and the preloader in `TournamentDetailCacheTests`, the fifth fixture and the
+  hand-added player's place outside the room in `MockTempelhofSevensTests`, and the five ids and the lists' orders
+  with the Sevens last in `MockTournamentFixtureTests.thePadelOpenIsReachableByInviteAlone` and
+  `MockTournamentRepositoryTests.listsFollowTheirScopes`).

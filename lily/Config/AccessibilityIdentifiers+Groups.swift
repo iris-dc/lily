@@ -12,6 +12,7 @@ nonisolated extension AccessibilityIdentifiers {
     static let groupOpenChat = "group-open-chat"
     static let groupInvite = "group-invite"
     static let groupCreateEvent = "group-create-event"
+    static let groupCreateTournament = "group-create-tournament"
     static let groupMore = "group-more"
     static let groupSection = "group-section"
     static let groupLeave = "group-leave"

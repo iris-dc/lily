@@ -150,13 +150,11 @@ struct EmailSignInView: View {
         Button {
             viewModel.submit()
         } label: {
-            HStack {
-                Text(viewModel.mode.submitLabel)
-                if viewModel.isSubmitting { ProgressView().controlSize(.small) }
-            }
+            Text(viewModel.mode.submitLabel)
         }
         .lilyProminentButton()
-        .disabled(!viewModel.canSubmit)
+        // The submit keeps its look through its own request; the view model ignores a second tap.
+        .disabled(!viewModel.canSubmit && !viewModel.isSubmitting)
         .accessibilityIdentifier(AccessibilityIdentifiers.authSubmit)
     }
 

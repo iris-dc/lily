@@ -20,12 +20,13 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
 - Components: [./Components/EGM.md](./Components/EGM.md) - The reusable views and modifiers: `ContentScreen`,
   `AuroraBackground` (a wall-clock `TimelineView` over a `MeshGradient`, frozen under `\.motion == .reduced` or
   `-freeze-aurora`), `FilmGrainOverlay`, `lilyProminentButton` / `lilyGlassButton` / `lilyIconButton` /
-  `lilyTextButton` / `lilyToolbarTextButton` (text actions in ink, never the accent), `lilyChip`,
+  `lilyTextButton` / `lilyToolbarTextButton` (text actions in ink, never the accent), `AsyncButton` and
+  `DraftSubmitButton` (no button draws a spinner since 2026-11-29), `lilyChip`,
   `ChoiceChip`, `lilyField`, `GlassCard`, `FlowLayout`, titles, `ChevronLink`, `ValidationHint`, `AvatarCircle`
   (accent, secondary or sport tint; the sport mark a maroon-to-accent `sportFill` with a white glyph),
   `ConversationRow`, `TileCarousel`,
   the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `AvatarStack`, `PeopleSummaryRow`,
-  `DetailActionBar` with `DetailBarNotice`; 2026-11-27),
+  `DetailActionBar` with `DetailBarNotice` and `DetailBarPrimaryLabel`; 2026-11-27),
   `EntriesBar` over `CapacityMeter`,
   `EmptyStateView`, `ListSegment`, `FilterDropdownButton`, `ErrorPopupView` and `errorPopup(_:)`
   (the topmost mount draws, auto- and swipe-dismiss), `DraftSheet`, `GrowingTextView` with `PlaceholderTextView`.

@@ -38430,6 +38430,194 @@
           }
         }
       }
+    },
+    "Each team can have up to %lld players; its captain invites people or adds them by name.": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В каждой команде может быть до %lld игрока; капитан приглашает людей или добавляет их по имени."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В каждой команде может быть до %lld игроков; капитан приглашает людей или добавляет их по имени."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В каждой команде может быть до %lld игроков; капитан приглашает людей или добавляет их по имени."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "В каждой команде может быть до %lld игроков; капитан приглашает людей или добавляет их по имени."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Cada equipo puede tener hasta %lld jugador; su capitán invita a personas o las añade por nombre."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Cada equipo puede tener hasta %lld jugadores; su capitán invita a personas o las añade por nombre."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chaque équipe peut compter jusqu'à %lld joueur ; son capitaine invite des personnes ou les ajoute par leur nom."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chaque équipe peut compter jusqu'à %lld joueurs ; son capitaine invite des personnes ou les ajoute par leur nom."
+                }
+              }
+            }
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У кожній команді може бути до %lld гравця; капітан запрошує людей або додає їх за іменем."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У кожній команді може бути до %lld гравців; капітан запрошує людей або додає їх за іменем."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У кожній команді може бути до %lld гравців; капітан запрошує людей або додає їх за іменем."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "У кожній команді може бути до %lld гравців; капітан запрошує людей або додає їх за іменем."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Każda drużyna może mieć do %lld gracza; kapitan zaprasza osoby lub dodaje je po imieniu."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Każda drużyna może mieć do %lld graczy; kapitan zaprasza osoby lub dodaje je po imieniu."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Każda drużyna może mieć do %lld graczy; kapitan zaprasza osoby lub dodaje je po imieniu."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Każda drużyna może mieć do %lld graczy; kapitan zaprasza osoby lub dodaje je po imieniu."
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Cada equipe pode ter até %lld jogador; o capitão convida pessoas ou as adiciona pelo nome."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Cada equipe pode ter até %lld jogadores; o capitão convida pessoas ou as adiciona pelo nome."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Players enter on their own, one entry each.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Игроки участвуют поодиночке, по одной заявке на каждого."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los jugadores participan individualmente, una inscripción cada uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les joueurs participent individuellement, une inscription chacun."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гравці беруть участь поодинці, по одній заявці на кожного."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gracze biorą udział indywidualnie, każdy z jednym zgłoszeniem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os jogadores participam individualmente, uma inscrição cada."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -80,8 +80,7 @@ struct WizardStepScaffold<Content: View>: View {
     @ViewBuilder private var primaryButton: some View {
         if isLast {
             DraftSubmitButton(title: step.wizardSubmitTitle,
-                              isSubmitting: wizard.isSubmitting,
-                              isEnabled: wizard.canSubmit,
+                              isEnabled: wizard.canSubmit || wizard.isSubmitting,
                               sizing: .flexible,
                               controlSize: .large) { await wizard.submit() }
                 .accessibilityIdentifier(step.wizardSubmitIdentifier)

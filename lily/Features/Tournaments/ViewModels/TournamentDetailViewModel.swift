@@ -36,6 +36,8 @@ final class TournamentDetailViewModel {
     let now: () -> Date
     let pushOptIn: any PushOptIn
     private let errorCenter: ErrorCenter
+    /// The detail last shown for this tournament, or fetched ahead for it: the first frame's hint, kept current here.
+    private let cache: any TournamentDetailCache
     private let onChange: @MainActor (Tournament) -> Void
     /// Read by the `+Actions` file: the chat opener fetches the room and pushes its chat in place.
     let groupRepository: any GroupRepository
@@ -46,6 +48,9 @@ final class TournamentDetailViewModel {
     /// Tournament changes made anywhere; the screen reloads when it moved past the version it last agreed with.
     private let changes: ChangeTracker
     private var acknowledgedVersion: Int?
+    /// The backend answered this screen with the detail at least once: a later 404 then means it was deleted
+    /// meanwhile. A cached first frame alone does not count: its 404 is a stale opener's, shown as the empty state.
+    private var hasFreshAnswer = false
     private var hasRecordedView = false
     /// Bumped by every load and every accepted answer, so an older load's answer is dropped, its failure too: a
     /// pull-to-refresh runs outside the keyed task and `perform` does not wait for it, so a Confirm or Join answering
@@ -69,9 +74,17 @@ final class TournamentDetailViewModel {
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
          now: @escaping () -> Date = { .now },
          pushOptIn: any PushOptIn = NoPushOptIn(),
+         cache: any TournamentDetailCache = NoOpTournamentDetailCache(),
          onChange: @escaping @MainActor (Tournament) -> Void) {
         self.destination = destination
-        state = Self.initialState(for: destination)
+        self.cache = cache
+        let initial = Self.initialState(for: destination, cached: cache.detail(id: destination.id))
+        state = initial
+        if case .loaded = initial {
+            logger.debug(.cache, "Tournament \(destination.id) opens on its cached detail")
+        } else {
+            logger.debug(.cache, "Tournament \(destination.id) opens with no cached detail to show")
+        }
         self.repository = repository
         self.groupRepository = groupRepository
         self.myGroups = myGroups
@@ -112,33 +125,6 @@ final class TournamentDetailViewModel {
     var isPreviewing: Bool { preview != nil }
     /// The name shows until the detail answers.
     var name: String { tournament?.name ?? destination.name }
-    var role: TournamentRole {
-        tournament.map { TournamentRole(tournament: $0, userID: identity.currentUserID) } ?? .guest
-    }
-    var participation: TournamentParticipation {
-        tournament.map { TournamentParticipation(tournament: $0, userID: identity.currentUserID, now: now()) } ?? .hidden
-    }
-    /// Who may do what on this detail, from the tournament on screen (loaded, else the opener's copy) and the caller;
-    /// `.none` while neither is known.
-    var permissions: TournamentPermissions {
-        tournament.map {
-            TournamentPermissions(tournament: $0,
-                                  userID: identity.currentUserID,
-                                  now: now(),
-                                  chatEnabled: AppConfig.FeatureFlags.chat,
-                                  context: destination.context)
-        } ?? .none
-    }
-    var reportTarget: ReportTarget { .tournament(id: destination.id) }
-    /// The winning entry's name once the tournament is completed; `nil` before and when the entry is unknown.
-    var winnerName: String? {
-        guard let detail, detail.tournament.status == .completed else { return nil }
-        return detail.tournament.winnerEntryId.flatMap(detail.entry(id:))?.name
-    }
-
-    func isSelf(_ userID: String) -> Bool {
-        userID == identity.currentUserID
-    }
 
     /// The view's one entry, re-run on every change of the tracker: the first load, and a reload whenever a tournament
     /// changed elsewhere (a live room event, a sibling screen) since this screen last agreed with the tracker. A change
@@ -162,14 +148,14 @@ final class TournamentDetailViewModel {
     /// Answers whether the load settled: `false` only for a cancellation while this was still the current load.
     @discardableResult
     func load(reportingFailures: Bool = true) async -> Bool {
-        if detail == nil { state = Self.initialState(for: destination) }
+        if detail == nil { state = Self.initialState(for: destination, cached: cache.detail(id: destination.id)) }
         previewLoadFailed = false
         loadGeneration += 1
         let generation = loadGeneration
         do {
             let fresh = try await repository.tournament(id: destination.id)
             guard generation == loadGeneration else { return true }
-            if reportingFailures { state = .loaded(fresh) } else { accept(fresh) }
+            if reportingFailures { show(fresh) } else { accept(fresh) }
             decideLinkedMatch(in: fresh)
             recordViewed(fresh.tournament)
         } catch AppError.tournamentNotFound {
@@ -195,9 +181,21 @@ final class TournamentDetailViewModel {
         errorCenter.report(error)
     }
 
-    /// The opener's copy when it handed one over, else the spinner.
-    private static func initialState(for destination: TournamentDestination) -> State {
-        destination.preview.map(State.previewing) ?? .loading
+    /// The detail the cache holds, so the whole screen draws at once; else the opener's copy when it handed one over,
+    /// else the spinner. A cached detail older than the opener's copy loses to it: the list knows better.
+    private static func initialState(for destination: TournamentDestination, cached: TournamentDetail?) -> State {
+        if let cached, cached.tournament.lastChangedAt >= (destination.preview?.lastChangedAt ?? .distantPast) {
+            return .loaded(cached)
+        }
+        return destination.preview.map(State.previewing) ?? .loading
+    }
+
+    /// A fresh detail goes on screen and into the cache; a guest's rosterless read is nobody's first frame, so it is
+    /// not kept.
+    private func show(_ detail: TournamentDetail) {
+        state = .loaded(detail)
+        hasFreshAnswer = true
+        if identity.currentUserID != nil { cache.store(detail) }
     }
 
     /// The popup stays with the write that did land. The change is recorded without being acknowledged, so the view's
@@ -211,18 +209,19 @@ final class TournamentDetailViewModel {
     /// change the tracker records; that version is this screen's own and needs no reload.
     func accept(_ detail: TournamentDetail) {
         loadGeneration += 1
-        state = .loaded(detail)
+        show(detail)
         onChange(detail.tournament)
         acknowledgedVersion = changes.version
     }
 
-    /// A 404 shows the empty state when nothing was loaded yet (a stale row named the tournament). After a loaded detail
-    /// it means the tournament was deleted meanwhile: the screen dismisses, its room leaves Mine and the lists behind
+    /// A 404 shows the empty state when the backend never answered this screen (a stale row named the tournament, a
+    /// cached first frame or not). After a fresh detail it means the tournament was deleted meanwhile: the screen dismisses, its room leaves Mine and the lists behind
     /// are told to reload; that version is this screen's own.
     private func markGone() {
         loadGeneration += 1
-        let wasLoaded = detail != nil
+        let wasLoaded = hasFreshAnswer
         state = .notFound
+        cache.remove(id: destination.id)
         guard wasLoaded else { return }
         isGone = true
         myGroups.remove(id: destination.id)

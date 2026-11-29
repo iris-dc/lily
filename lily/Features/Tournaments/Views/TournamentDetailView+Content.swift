@@ -24,6 +24,8 @@ extension TournamentDetailView {
                                            onInvite: { presentedSheet = .invite },
                                            onAddPlayer: { presentedSheet = .addPlayer(entryID: team.id) },
                                            onConfirm: { confirmation = $0 })
+                    } else if showsTeamPlaceholder(for: detail.tournament, isPreview: isPreview) {
+                        TournamentTeamPlaceholder()
                     }
                     aboutSection(detail.tournament)
                     if viewModel.permissions.showsEntries {
@@ -44,6 +46,12 @@ extension TournamentDetailView {
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { contentWidth = $0 }
         .refreshable { await viewModel.load() }
+    }
+
+    /// The caller's team is on its way: a previewed detail of a team tournament they entered, while the load is out.
+    /// A failed load draws nothing there (the segment slot below offers Try again), never an endless spinner.
+    private func showsTeamPlaceholder(for tournament: Tournament, isPreview: Bool) -> Bool {
+        isPreview && tournament.isTeam && tournament.hasEntered && !viewModel.previewLoadFailed
     }
 
     /// The sport, the name, and the format with the status in one line; the winner or the cancelled notice under it
@@ -142,7 +150,7 @@ extension TournamentDetailView {
         case .hidden:
             EmptyView()
         case .join:
-            BusyButton(Copy.join, isBusy: viewModel.isBusy, showsSpinner: false) { await viewModel.join() }
+            AsyncButton(Copy.join) { await viewModel.join() }
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentJoin)
         case .createTeam:
@@ -158,7 +166,7 @@ extension TournamentDetailView {
         case .registrationClosed:
             DetailBarNotice(text: viewModel.role.isOrganizer ? Copy.organizingNotice : Copy.registrationClosed)
         case .full:
-            BusyButton(Copy.full, isBusy: viewModel.isBusy, showsSpinner: false)
+            AsyncButton(Copy.full)
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentJoin)
         }

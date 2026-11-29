@@ -4,7 +4,7 @@ Source: `lily/Features/Groups/Views/`
 
 ## Overview
 
-Twenty-six SwiftUI files: the Discover screen with its card list, carousel and tiles; the group detail (redesigned
+Twenty-seven SwiftUI files: the Discover screen with its card list, carousel and tiles; the group detail (redesigned
 2026-11-27: the centered `DetailHeader`, the place, People and About cards in `GroupDetailView+Content.swift`, the
 access-driven pinned action bar, the toolbar menu and the Events | Tournaments segments, with the roster pushed from
 the People card onto `GroupMembersView`); the edit draft form and sheet with its standalone visibility and permission section contents
@@ -45,7 +45,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   then), `aboutSection` (the description card, only when one
   exists) and `actionBar` (the pinned `DetailActionBar`)
   [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.header`];
-  `GroupDetailMenu(viewModel:, onInvite:, onCreateTournament:, onEdit:, onLeave:, onReport:, onDelete:)`
+  `GroupDetailMenu(viewModel:, onEdit:, onLeave:, onReport:, onDelete:)` (`onInvite` and `onCreateTournament` left
+  2026-11-29 with their items: inviting and creating are the pinned bar's)
   (identifiers `groupLeave`, `groupReport`, `groupMore`) [`lily/Features/Groups/Views/GroupDetailMenu.swift`:`GroupDetailMenu`];
   `GroupEventsSegment(viewModel: EventListViewModel)` [`lily/Features/Groups/Views/GroupEventsSegment.swift`:`GroupEventsSegment`].
 - `GroupLoaderView(viewModel: GroupLoaderViewModel, dependencies:)` switching on `GroupLoaderViewModel.State`,
@@ -83,7 +84,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `createGroupVisibility` identifier deleted 2026-11-11 — the visibility is fixed once created and the wizard's
   visibility page owns the create pick as cards, so the form never offers it).
 - `InvitePeopleSheet(viewModel:, errorCenter:)` (identifier `inviteSearch`; Done is `lilyToolbarTextButton()`) and
-  `InviteCandidateRow(candidate:, isSending:, onInvite:)` (identifiers `inviteCandidate(id)`, `inviteSend(id)`)
+  `InviteCandidateRow(candidate:, onInvite:)` (identifiers `inviteCandidate(id)`, `inviteSend(id)`; `isSending` and
+  the spinner it drew left 2026-11-29)
   [`lily/Features/Groups/Views/InvitePeopleSheet.swift`:`InvitePeopleSheet`]
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
 - `MembersList(viewModel: MembersViewModel, confirm: (GroupConfirmation) -> Void)` (identifier `membersList`) and
@@ -112,24 +114,38 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 
 ## Invariants
 
-- The pinned bar (2026-11-27): the invite icon shows under `access.canInvite(in:)` (`groupInvite`), the create-event
-  icon under `canCreateEvents(in:)` (`groupCreateEvent`), both `lilyGlassIconButton()`; the primary slot switches
+- The pinned bar (2026-11-27) holds everything a member does in the group, each its own button, and none of it
+  repeats in the toolbar menu (2026-11-29, the same split on events, groups and tournaments): the invite icon shows
+  under `access.canInvite(in:)` (`groupInvite`), the create-event
+  icon under `canCreateEvents(in:)` (`groupCreateEvent`) and the create-tournament icon
+  (`DesignTokens.Symbols.tournament`, accessibility label `AppBranding.Tournaments.Create.menuItem`, identifier
+  `groupCreateTournament` = "group-create-tournament", running `presentCreateTournament()`; 2026-11-29, the menu's
+  item before) under the private `canCreateTournaments`, `AppConfig.FeatureFlags.tournaments &&
+  access.canCreateEvents(in:)`, all three `lilyGlassIconButton()`; the primary slot switches
   exhaustively on `access` — `.member`/`.conversation`/`.room` draw the prominent Open chat (`groupOpenChat`) only
-  while `showsOpenChat`, `.canJoin` a `BusyButton` (join) and `.guest` a sign-in button, both
-  `lilyProminentButton()`, `.inviteOnly` a `DetailBarNotice`, `.full` a `BusyButton` reading "Group is full" in the
-  prominent style (the join and full `BusyButton`s spinnerless — `showsSpinner: false`, busy only guards the
-  second tap, 2026-11-28); the join, sign-in and full buttons share `groupJoin`; the bar wears
+  while `showsOpenChat`, its label a `DetailBarPrimaryLabel` (the title with the chat glyph, then the title alone,
+  then the glyph alone, so three circles beside it never wrap the capsule to two lines) with the button itself
+  carrying `Copy.openChat` as its accessibility label, whichever form is drawn (2026-11-29; a plain `Label`
+  before); `.canJoin` an `AsyncButton` (join) and `.guest` a sign-in button, both
+  `lilyProminentButton()`, `.inviteOnly` a `DetailBarNotice`, `.full` an action-less (so disabled) `AsyncButton`
+  reading "Group is full" in the prominent style (no spinner and no dimming in flight, the view model's `isBusy`
+  guarding the second tap; spinnerless `BusyButton`s 2026-11-28, `AsyncButton`s since 2026-11-29); the join,
+  sign-in and full buttons share `groupJoin`; the bar wears
   `.detailMorph(on:)` keyed on a private `Equatable` `BarKey` (the `access` plus `canInvite(in:)`,
-  `canCreateEvents(in:)` and `showsOpenChat`) and the two icon circles `.detailBarIconTransition()`, so a landed
+  `canCreateEvents(in:)` and `showsOpenChat`; the tournament circle follows `canCreateEvents(in:)`, the flag being
+  constant) and the three icon circles `.detailBarIconTransition()`, so a landed
   join cross-fades the primary and scales the circles in as the layout slides (2026-11-29)
   [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.actionBar`]; the detail's scroll
   content wears `.detailMorph(on:)` keyed on a private `ContentKey` (the group plus the roster's display names), so
   the People stack and the header's count slide too (2026-11-29)
   [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
-- `GroupDetailMenu` items are gated: Invite by `canInvite`, Create tournament by `AppConfig.FeatureFlags.tournaments
-  && canCreateEvents`, Edit by `canEdit`, Leave (destructive) by `canLeave`, Report by `viewModel.canReport`, Delete
-  (destructive) by `canDelete` [`lily/Features/Groups/Views/GroupDetailMenu.swift`:`GroupDetailMenu`]; the toolbar
-  item is added only when `viewModel.showsMenu` [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
+- `GroupDetailMenu` manages the group itself and its items are gated, in this order with the destructive ones last
+  (2026-11-29): Edit by `canEdit`, Report by `viewModel.canReport`, Leave (destructive) by `canLeave`, Delete
+  (destructive) by `canDelete`. Before 2026-11-29 it also held Invite (by `canInvite`) and Create tournament (by
+  `AppConfig.FeatureFlags.tournaments && canCreateEvents`), and Leave stood before Report; the file no longer reads
+  the feature flag [`lily/Features/Groups/Views/GroupDetailMenu.swift`:`GroupDetailMenu`]; the toolbar
+  item is added only when `viewModel.showsMenu`, which is true exactly when one of the four items shows
+  [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
 - `GroupDetailView` roots in `ContentScreen { ScrollView }` with `.refreshable`, `detailMargin` padding and
   `readableColumn()`, in order header, details, People, about, picker, segment (2026-11-27); `sections =
   GroupDetailSection.available(for:in:)` (events and tournaments only — the roster is no segment), the segmented
@@ -180,12 +196,16 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   .standalone)`, `.notFound` and `.failed` to `EmptyStateView`s (the latter with a retry)
   [`lily/Features/Groups/Views/GroupLoaderView.swift`:`GroupLoaderView`].
 - Identified containers set `.accessibilityElement(children: .contain)` before their identifier (`InviteCandidateRow`,
-  `MembersList`); the Invite button is disabled when `isInvited || isSending` and reads "sent" once invited
+  `MembersList`); the Invite button is disabled only when `isInvited`, reads "sent" once invited and keeps its look
+  while the invite is on its way — no spinner and no in-flight disable since 2026-11-29 (`isInvited || isSending`
+  with a `BusyLabel` spinner before); `InvitePeopleViewModel.invite` ignores the second tap
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
 - Sheets are forms: `InvitePeopleSheet` and `ReportSheet` root in `NavigationStack { ContentScreen }` and mount their
   own popup; `InvitePeopleSheet` through `.lilyFormSheet()` and `.errorPopup(errorCenter)`, `ReportSheet` through
   `.lilyFormSheet(errorCenter:lockedWhile: viewModel.isSubmitting)` after detents `.medium`/`.large` (the grabber, the
-  dismissal lock while submitting and the popup in one modifier); its Cancel reads `AppBranding.Forms.cancel` and it
+  dismissal lock while submitting and the popup in one modifier); its Cancel reads `AppBranding.Forms.cancel` and is
+  disabled while submitting, its Send is a `DraftSubmitButton(isEnabled: viewModel.canSubmit ||
+  viewModel.isSubmitting)`, so it keeps its look through its own request (2026-11-29), and it
   shows only Done once submitted
   [`lily/Features/Groups/Views/ReportSheet.swift`:`ReportSheet`].
 - Rows: `GroupRow` draws a person row for a `counterpart`, else a group row with the visibility glyph and
@@ -203,7 +223,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 - View-model calls: `loadIfStaleNearTheUser()` on Discover's `.task`, `cancel()` on disappear, `loadMore()` when the
   last card appears, `search()` on pull; `recordViewed()`, `events.loadIfStale()` keyed on `eventChanges.version`,
   `refreshFromStore()` keyed on `(groupChanges.version, myGroups.loadVersion)`, `tournaments.loadIfStale()` keyed on
-  `tournamentChanges.version`, `loadUserLocation()` for both lists on the detail; `join()` from the bar;
+  `tournamentChanges.version`, `loadUserLocation()` for both lists on the detail; `join()` from the bar, whose three
+  circles present the invite sheet and the two creation wizards (the tournament one from the menu before
+  2026-11-29);
   `leave()`, `delete()` after the detail's confirmation and `members.perform(.remove|.ban, on:)` after
   `GroupMembersView`'s (2026-11-27); `loadIfNeeded()`/`load()` on the
   loader; `load()`/`invite(_:)` on the invite sheet; `submit()` on the report sheet

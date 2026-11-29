@@ -22,6 +22,10 @@ nonisolated extension AppConfig {
         /// entry routes.
         static let maxPerUser = 20
         static let scoreRange = 0...999
+        /// How many details the session keeps for a detail's first frame, and how many one list answer may fetch
+        /// ahead (the caller's own open team tournaments only).
+        static let detailCacheLimit = 30
+        static let detailPreloadLimit = 5
         static let defaultMaxEntries = 8
         static let defaultTeamSize = 1
         /// A new draft proposes a start this far ahead, rounded up to the hour, and no deadline.

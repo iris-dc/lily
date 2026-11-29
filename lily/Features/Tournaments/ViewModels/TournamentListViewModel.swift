@@ -33,6 +33,8 @@ final class TournamentListViewModel {
     private let sleep: Sleep
     /// Where the list's last answer is kept for the first frame of the next launch; a no-op for a list that is no tab's.
     private let snapshots: any ListSnapshotStore
+    /// Fetches ahead the details this list's tournaments open on, so a detail's first frame is whole.
+    private let preloader: any TournamentDetailPreloading
     private var freshness = ContentFreshness.standard
 
     init(scope: TournamentScope,
@@ -44,8 +46,10 @@ final class TournamentListViewModel {
          logger: any Logging,
          now: @escaping () -> Date = { .now },
          sleep: @escaping Sleep = systemSleep,
-         snapshots: any ListSnapshotStore = NoOpListSnapshotStore()) {
+         snapshots: any ListSnapshotStore = NoOpListSnapshotStore(),
+         preloader: any TournamentDetailPreloading = NoOpTournamentDetailPreloader()) {
         self.scope = scope
+        self.preloader = preloader
         self.sleep = sleep
         self.repository = repository
         self.identity = identity
@@ -157,6 +161,7 @@ final class TournamentListViewModel {
                 return false
             }
             keep(loaded, for: userID)
+            preloader.preload(loaded)
             freshness.recordSuccess(at: now(), version: version, userID: userID, position: position)
             logger.info(.tournaments,
                         "Loaded \(tournaments.count) tournaments for scope \(scope); with position: \(position != nil)")

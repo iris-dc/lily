@@ -81,7 +81,7 @@ struct InvitePeopleSheet: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(viewModel.visible) { candidate in
-                    InviteCandidateRow(candidate: candidate, isSending: viewModel.isSending(candidate)) {
+                    InviteCandidateRow(candidate: candidate) {
                         Task { await viewModel.invite(candidate) }
                     }
                     AvatarRowDivider()

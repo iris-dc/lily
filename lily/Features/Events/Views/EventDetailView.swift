@@ -3,8 +3,9 @@ import SwiftUI
 /// Event detail, meetup-like: the sport, the title and the date centered on top, then the facts, the People card
 /// (who hosts and who is going, each row opening the full list), what the host wrote, and the map. The join/leave
 /// control sits in the pinned bottom bar with the chat and invite shortcuts, so the one thing to do is always in
-/// reach. The view model decides what the control is, whose names show and whether the caller may edit; this only
-/// draws it and hosts the sheets. The chat is pushed on this stack, so Back returns here.
+/// reach; the toolbar's menu manages the event (the host's Edit). The view model decides what the control is, whose
+/// names show and whether the caller may edit; this only draws it and hosts the sheets. The chat is pushed on this
+/// stack, so Back returns here.
 struct EventDetailView: View {
     @State private var viewModel: EventDetailViewModel
     @State private var isEditing = false
@@ -49,7 +50,7 @@ struct EventDetailView: View {
         .safeAreaInset(edge: .bottom) { actionBar }
         .toolbar {
             if viewModel.canEdit {
-                ToolbarItem(placement: .topBarTrailing) { editButton }
+                ToolbarItem(placement: .topBarTrailing) { EventMenu(onEdit: { isEditing = true }) }
             }
         }
         .task {
@@ -182,25 +183,18 @@ struct EventDetailView: View {
                           errorCenter: dependencies.errorCenter)
     }
 
-    /// A plain toolbar button, like the sheets' Cancel.
-    private var editButton: some View {
-        Button(AppBranding.Events.Edit.action) { isEditing = true }
-            .lilyToolbarTextButton()
-            .accessibilityIdentifier(AccessibilityIdentifiers.eventEdit)
-    }
-
     @ViewBuilder private var participationControl: some View {
         switch viewModel.participation {
         case .hidden:
             EmptyView()
         case .join:
-            BusyButton(AppBranding.joinAction, isBusy: viewModel.isBusy, showsSpinner: false) { await viewModel.join() }
+            AsyncButton(AppBranding.joinAction) { await viewModel.join() }
                 .lilyProminentButton()
         case .leave:
-            BusyButton(AppBranding.leaveAction, isBusy: viewModel.isBusy, showsSpinner: false) { await viewModel.leave() }
+            AsyncButton(AppBranding.leaveAction) { await viewModel.leave() }
                 .lilyGlassButton()
         case .full:
-            BusyButton(AppBranding.eventFullAction, isBusy: viewModel.isBusy, showsSpinner: false)
+            AsyncButton(AppBranding.eventFullAction)
                 .lilyProminentButton()
         case .hosting:
             DetailBarNotice(text: AppBranding.hostingNotice)

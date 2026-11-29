@@ -172,14 +172,17 @@ final class LilyEventEditTests: LilyUITestCase {
         XCTAssertTrue(app.buttons["Join"].waitForExistence(timeout: 5), "the detail must be open")
         XCTAssertTrue(app.buttons["event-detail-map"].waitForExistence(timeout: 5),
                       "the detail shows the spot as a map that opens Apple Maps")
-        XCTAssertFalse(app.buttons["event-edit"].exists, "only the host edits")
+        XCTAssertFalse(app.buttons["event-more"].exists, "only the host has the menu that edits")
     }
 
-    /// Taps Edit on the open detail and waits for the sheet; the host alone sees the button.
+    /// Picks Edit in the open detail's menu and waits for the sheet; the host alone has the menu.
     @MainActor
     private func openEditSheet() {
+        let more = app.buttons["event-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "the host must see the menu")
+        more.tap()
         let edit = app.buttons["event-edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 5), "the host must see Edit")
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "the menu offers Edit")
         edit.tap()
         XCTAssertTrue(app.navigationBars["Edit event"].waitForExistence(timeout: 5))
     }

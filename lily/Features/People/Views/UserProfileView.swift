@@ -52,12 +52,8 @@ struct UserProfileView: View {
     /// Opens (or reopens) the direct conversation from the pinned bar, like a detail's primary action; no spinner,
     /// only the second tap is guarded.
     private var messageButton: some View {
-        BusyButton(
-            isBusy: viewModel.isStartingConversation,
-            showsSpinner: false,
-            action: { await viewModel.message() },
-            label: { Label(Copy.message, systemImage: DesignTokens.Symbols.chat) }
-        )
+        AsyncButton(action: { await viewModel.message() },
+                    label: { Label(Copy.message, systemImage: DesignTokens.Symbols.chat) })
         .lilyProminentButton()
         .accessibilityIdentifier(AccessibilityIdentifiers.profileMessage)
     }

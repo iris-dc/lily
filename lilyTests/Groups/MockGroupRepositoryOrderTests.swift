@@ -15,7 +15,7 @@ extension MockGroupRepositoryTests {
         #expect(mine.first?.id == created.id, "a group just created leads Mine, as it will after the reload")
         #expect(mine.map(\.id) == mine.sorted(by: SportGroup.mineOrder).map(\.id))
         let silent = mine.filter { $0.lastMessageAt == nil }
-        #expect(silent.map(\.name) == [created.name, "Easy 8k loop", "Sunrise yoga", "Kickers Cup"])
+        #expect(silent.map(\.name) == [created.name, "Tempelhof Sevens", "Easy 8k loop", "Sunrise yoga", "Kickers Cup"])
         let lastWithMessage = try #require(mine.firstIndex { $0.name == "Sunday Padel Crew" })
         let silentFixture = try #require(mine.firstIndex { $0.name == "Kickers Cup" })
         #expect(lastWithMessage < silentFixture, "the silent fixture follows every row with a message")

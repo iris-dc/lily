@@ -116,8 +116,8 @@ lily/
                  type-chip flow of the filter, the event form and the group form), EntriesBar (the one "how full" bar; CapacityBar
                  draws an event through it (removed 2026-11-02; `EntriesBar(event:)`)), CapacityMeter (the bar's capsule alone,
                  drawn by EntriesBar and the map card; 2026-11-06), TypeFilterButton + TypeFilterPanel (the type dropdown of both Discover screens), GlassGlyph (a symbol as a mark in the
-                 amber glass circle, drawn through AvatarCircle; the preview card's type glyph; removed 2026-11-06), BusyButton (a title with a spinner: join, leave,
-                 Message, the tournament controls), TileCarousel + TileLink + TileContent (the group and tournament carousels, swapping to
+                 amber glass circle, drawn through AvatarCircle; the preview card's type glyph; removed 2026-11-06), AsyncButton (an async action that keeps its look in flight: join, leave,
+                 Message, the tournament controls; `BusyButton` and its spinner until 2026-11-29), TileCarousel + TileLink + TileContent (the group and tournament carousels, swapping to
                  TileGrid on a regular width), CardHeader (the chips-and-time header of the event and tournament cards), OwnerTitleBlock
                  (title, host or organiser line and group line of the two details), ChevronLink (secondary label + .caption2 chevron, the linked line OwnerTitleBlock and HostedInLine draw; 2026-11-01), ValidationHint (accent glyph hidden from accessibility + secondary words, the form footers' hints; 2026-11-01), ListSegment (a list segment's loading / empty / failed
                  / content over ListState), VisibilityChip, DraftSheet (the one sheet around every create and edit form: Cancel, submit,

@@ -58,10 +58,12 @@ struct MockTournamentRepositoryTests {
 
     @Test func listsFollowTheirScopes() async throws {
         let upcoming = try await repository.tournaments(in: .upcoming, near: nil)
-        #expect(upcoming.map(\.id) == [MockTournamentFixtures.kickersCupID, MockTournamentFixtures.badmintonOpenID],
+        #expect(upcoming.map(\.id) == [MockTournamentFixtures.kickersCupID, MockTournamentFixtures.badmintonOpenID,
+                                       MockTournamentFixtures.tempelhofSevensID],
                 "by start; the started one is off Explore")
         let mine = try await repository.tournaments(in: .mine, near: nil)
-        #expect(mine.map(\.id) == [MockTournamentFixtures.tableTennisID, MockTournamentFixtures.kickersCupID],
+        #expect(mine.map(\.id) == [MockTournamentFixtures.tableTennisID, MockTournamentFixtures.kickersCupID,
+                                   MockTournamentFixtures.tempelhofSevensID],
                 "in progress first")
         let group = try await repository.tournaments(in: .group(id: MockGroupFixtures.kickersID), near: nil)
         #expect(group.map(\.id) == [MockTournamentFixtures.kickersCupID])
@@ -82,13 +84,14 @@ struct MockTournamentRepositoryTests {
         try #require(far.startsAt > cup.startsAt, "the fixture cup starts first")
 
         let badminton = MockTournamentFixtures.badmintonOpenID
+        let sevens = MockTournamentFixtures.tempelhofSevensID
         let byStart = try await repository.tournaments(in: .upcoming, near: nil)
-        #expect(byStart.map(\.id) == [cup.id, far.id, badminton], "the badminton fixture starts last")
+        #expect(byStart.map(\.id) == [cup.id, far.id, badminton, sevens], "the sevens fixture starts last")
 
         let nearFar = try await repository.tournaments(in: .upcoming, near: .aroundMockCenter(lat: 3, lon: 3))
-        #expect(nearFar.map(\.id) == [far.id, cup.id, badminton])
+        #expect(nearFar.map(\.id) == [far.id, cup.id, badminton, sevens])
         let nearCup = try await repository.tournaments(in: .upcoming, near: cup.location.coordinate)
-        #expect(nearCup.map(\.id) == [cup.id, badminton, far.id])
+        #expect(nearCup.map(\.id) == [cup.id, badminton, sevens, far.id])
     }
 
     /// The rooms are in the group mock: Chats lists them, Home (communities) does not.

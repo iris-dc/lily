@@ -26,8 +26,9 @@ nothing here performs I/O or touches shared state. Limits come from
   absent unless true), `group: EventGroupRef?`, `createdAt`; `private(set)` `name`, `description?`, `status`, `maxEntries`, `entryCount`,
   `allowsDraws`, `startsAt`, `registrationClosesAt?`, `location: EventLocation`, `organizerUserId`, `channelEpoch`,
   `myEntryId?`, `winnerEntryId?`, `startedAt?`, `completedAt?`, `updatedAt?`. Computed `isTeam`, `isPublic`,
-  `hasEntered`, `isFull`, `isListed`, `fillRatio`, `isNearlyFull`, `canStart`, `permitsDraws`, `entriesText`,
-  `destination`; `isOrganized(by:)`, `isRegistrationOpen(now:)`, `distance(from:)`; copy-returning
+  `hasEntered`, `lastChangedAt: Date` (2026-11-29), `isFull`, `isListed`, `fillRatio`, `isNearlyFull`, `canStart`,
+  `permitsDraws`, `entriesText`, `destination`; `isOrganized(by:)`, `isRegistrationOpen(now:)`, `distance(from:)`;
+  copy-returning
   `updatingEntries(...)`, `replacingOrganizer(...)`, `updating(with:at:)`, `starting(at:)`, `completing(...)`,
   `cancelling(at:)`.
 - `[lily/Features/Tournaments/Models/Tournament.swift:TournamentScope]`: `enum { upcoming, mine, group(id:) }` with
@@ -123,6 +124,9 @@ nothing here performs I/O or touches shared state. Limits come from
   && (registrationClosesAt.map { now < $0 } ?? true)`; `isFull = entryCount >= maxEntries`; `isListed = isPublic &&
   status == .registration`; `canStart = status == .registration && entryCount >= format.minimumEntriesToStart`;
   `permitsDraws = allowsDraws && format == .roundRobin`; `fillRatio` clamps to 1 and never divides by zero.
+  `lastChangedAt = updatedAt ?? createdAt` (2026-11-29), when the backend last wrote the tournament: how the detail
+  cache, the detail's first frame and the preloader tell which of two copies is the newer
+  (`TournamentDetailViewModel.initialState`, `TournamentDetailPreloader.needsDetail`).
 - `[lily/Features/Tournaments/Models/Tournament.swift:Tournament.starting(at:)]`: `starting`, `completing`,
   `cancelling` and `updating(with:at:)` stamp `updatedAt` and never validate the prior status (refusals stay with the
   repositories); `updating` copies only name, description, dates, place (keeping the old coordinate when the draft has

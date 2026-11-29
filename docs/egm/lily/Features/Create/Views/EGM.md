@@ -106,8 +106,11 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
   stamping `create-step`, so children keep their own identifiers; every pre-existing create field identifier is
   unchanged across all three kinds, the final step keeps its kind's submit identifier, Next carries `create-next`.
 - Gating: Next is disabled exactly while `wizard.allowsNext(from: step)` is false and the final step's button keeps
-  the whole-draft rule through `DraftSubmitButton(isEnabled: wizard.canSubmit)` with the shared spinner-and-disabled
-  semantics. When the final gate is blocked by an earlier step's stale issue, the hint names that step
+  the whole-draft rule through `DraftSubmitButton(isEnabled: wizard.canSubmit || wizard.isSubmitting)` — disabled
+  while the draft is blocked, and unchanged through its own request since 2026-11-29: no spinner, the title stays,
+  and the `|| isSubmitting` keeps it enabled-looking while the active view model's `canSubmit` is false in flight
+  (the model drops a second submit; spinner-and-disabled before). Cancel and Back are what the request locks. When the final gate is blocked by an
+  earlier step's stale issue, the hint names that step
   (`wizard.blockingMessage(on:)` plus `blocked.wizardTitle`) and tapping it pops back
   (`WizardStepScaffold.blockedHint(step:message:)` over `wizard.pop(to:)`).
 - Abandon: Cancel asks through a centered `.alert` (`AppBranding.Create.discardTitle`/`discard`/`keepEditing`; an

@@ -69,10 +69,15 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `MockAttachmentUploader(store:)` and `MockAttachmentURLProtocol.makeSession()`.
 - `GroupDependencies` (`lily/App/AppDependencies+Groups.swift:GroupDependencies`): `init(repositories:identity:tokenProvider:errorCenter:logger:snapshots:)`
   builds `MyGroupsStore` (the one reader of `snapshots`, which is not stored), `MeStore`, `InboxStore`, `BlockListStore`, `InMemoryChatHistoryCache`,
-  `ChatOutbox`, `UnreadCenter`, `ChatCatchUp`, `AttachmentDependencies`, `RealtimeSessionController`; stores `repositories: GroupRepositories`
+  `ChatOutbox`, `UnreadCenter`, `ChatCatchUp`, `AttachmentDependencies`, `RealtimeSessionController` and, since
+  2026-11-29, the tournament detail's first-frame pair — `tournamentDetails = InMemoryTournamentDetailCache(logger:)` and
+  `tournamentPreloader = TournamentDetailPreloader(repository: repositories.tournaments, cache: tournamentDetails,
+  identity:, logger:)`, one of each for the app's lifetime; stores `repositories: GroupRepositories`
   (the root's repository pass-throughs read `groups.repositories.<name>`; it has no forwarders of its own); `pasteboard: any Pasteboard = SystemPasteboard()`;
   `sessionObservers` is `[myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, unreadCenter, attachments.loader,
-  attachments.cache, realtime]` (the loader drains its downloads before the cache sweeps).
+  attachments.cache, realtime, tournamentPreloader, tournamentDetails]` (the loader drains its downloads before the
+  cache sweeps; the last two since 2026-11-29, the preloader ahead of the cache it fills, so its requests are
+  cancelled before the details are swept and one account's rosters never open for the next).
 - `AttachmentDependencies` (`lily/App/AppDependencies+Chat.swift:AttachmentDependencies`): `cache: DiskAttachmentCache`,
   `loader: AttachmentLoader`, `uploader`, `preparer`. `PushDependencies` (`lily/App/AppDependencies+Push.swift:PushDependencies`):
   `registrar`, `devices`, `opener: EventOpener`, `coordinator: PushCoordinator` (the `TournamentOpener` is built in `init` for the coordinator alone).
@@ -106,7 +111,10 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `ChatCatchUp.preloadRooms` under `AppConfig.Chat.preloadedRoomCount` and `maxConcurrentCatchUps`, 2026-11-13),
   `myGroupsDidChange()`, `myGroupsDidLoad()` (`+Chat.swift`);
   `makeTournamentListViewModel(scope:snapshots:)`, `makeTournamentDetailViewModel`, `makeCreateTournamentViewModel`,
-  `makeEditTournamentViewModel` (`+Tournaments.swift`); `makeInboxViewModel`, `makeUserProfileViewModel`,
+  `makeEditTournamentViewModel` (`+Tournaments.swift`; since 2026-11-29 every list the first builds — the two tab
+  lists of `ShellLists`, Discover's and a group's segment alike — is handed
+  `groups.tournamentPreloader`, and every detail the second builds `groups.tournamentDetails`, so all lists fill and
+  all details read the one session cache); `makeInboxViewModel`, `makeUserProfileViewModel`,
   `makeFeedbackViewModel`, `makeDisplayNameViewModel`, `makeAboutViewModel`, `makeDeleteAccountViewModel`,
   `makeActivityViewModel` (2026-11-25, the history screen over the events and tournaments repositories),
   `makeNotificationsViewModel` (`+Push.swift`, 2026-11-26, over the registrar, `push.notificationPreferences` — one

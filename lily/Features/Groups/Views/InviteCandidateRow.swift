@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// One person who may be invited: their mark, their name, what the caller shares with them ("In Kreuzberg Kickers",
-/// "Played Sunset 5-a-side") and the Invite button, which spins while the invite is on its way and reads "Invited",
-/// disabled, once it went out.
+/// "Played Sunset 5-a-side") and the Invite button, which keeps its look while the invite is on its way and reads
+/// "Invited", disabled, once it went out.
 struct InviteCandidateRow: View {
     let candidate: InviteCandidate
-    let isSending: Bool
     let onInvite: () -> Void
 
     private typealias Copy = AppBranding.Groups.Invite
@@ -22,11 +21,9 @@ struct InviteCandidateRow: View {
     }
 
     private var inviteButton: some View {
-        Button(action: onInvite) {
-            BusyLabel(candidate.isInvited ? Copy.sent : Copy.send, isBusy: isSending, spinnerSize: .small)
-        }
-        .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-        .disabled(candidate.isInvited || isSending)
+        Button(candidate.isInvited ? Copy.sent : Copy.send, action: onInvite)
+            .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+            .disabled(candidate.isInvited)
         .accessibilityIdentifier(AccessibilityIdentifiers.inviteSend(candidate.userId))
     }
 }
@@ -37,14 +34,12 @@ struct InviteCandidateRow: View {
             InviteCandidateRow(candidate: InviteCandidate(userId: "u-1",
                                                           displayName: "Marta",
                                                           via: .group,
-                                                          viaName: "Kreuzberg Kickers"),
-                               isSending: false) {}
+                                                          viaName: "Kreuzberg Kickers")) {}
             InviteCandidateRow(candidate: InviteCandidate(userId: "u-2",
                                                           displayName: "Priya",
                                                           via: .event,
                                                           viaName: "Sunrise yoga",
-                                                          isInvited: true),
-                               isSending: false) {}
+                                                          isInvited: true)) {}
         }
         .padding()
     }

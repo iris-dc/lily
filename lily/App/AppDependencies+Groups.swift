@@ -81,6 +81,9 @@ struct GroupDependencies {
     let groupChanges = ChangeTracker()
     /// Counts tournament changes made anywhere, the realtime controller's included; every tournament list reloads on it.
     let tournamentChanges = ChangeTracker()
+    /// The tournament details a detail screen starts from, and what fills them ahead of the first open.
+    let tournamentDetails: InMemoryTournamentDetailCache
+    let tournamentPreloader: TournamentDetailPreloader
 
     /// `snapshots` is where Mine keeps its last answer for the first frame of the next launch; the identity must
     /// already answer for the cached session, since the store reads the caller to pick the snapshot it starts from.
@@ -110,6 +113,12 @@ struct GroupDependencies {
         let catchUp = ChatCatchUp(repository: repositories.chat, cache: chatHistory, logger: logger)
         self.catchUp = catchUp
         attachments = AttachmentDependencies(repositories: repositories, logger: logger)
+        let tournamentDetails = InMemoryTournamentDetailCache(logger: logger)
+        self.tournamentDetails = tournamentDetails
+        tournamentPreloader = TournamentDetailPreloader(repository: repositories.tournaments,
+                                                        cache: tournamentDetails,
+                                                        identity: identity,
+                                                        logger: logger)
         realtime = RealtimeSessionController(transport: repositories.realtimeTransport,
                                              endpointProvider: repositories.makeRealtimeEndpointProvider(me),
                                              tokenProvider: tokenProvider,
@@ -129,7 +138,8 @@ struct GroupDependencies {
     /// Everything here that holds state for the signed-in user; `SessionController` tells them when the session ends,
     /// awaiting `sessionWillEnd` in this order: the loader ends its downloads before the cache sweeps.
     var sessionObservers: [any SessionObserver] {
-        [myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, unreadCenter, attachments.loader, attachments.cache, realtime]
+        [myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, unreadCenter, attachments.loader, attachments.cache, realtime,
+         tournamentPreloader, tournamentDetails]
     }
 }
 

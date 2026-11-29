@@ -185,8 +185,6 @@ struct GroupDetailView: View {
 
     private var menu: some View {
         GroupDetailMenu(viewModel: viewModel,
-                        onInvite: { presentedSheet = .invite },
-                        onCreateTournament: { presentCreateTournament() },
                         onEdit: { presentedSheet = .edit },
                         onLeave: { confirmation = .leave },
                         onReport: { presentedSheet = .report },

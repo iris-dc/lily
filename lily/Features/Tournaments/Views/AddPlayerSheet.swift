@@ -48,9 +48,7 @@ struct AddPlayerSheet: View {
                         .disabled(viewModel.isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    DraftSubmitButton(title: Copy.addPlayer,
-                                      isSubmitting: viewModel.isBusy,
-                                      isEnabled: issue == nil && entry != nil) {
+                    DraftSubmitButton(title: Copy.addPlayer, isEnabled: issue == nil && entry != nil) {
                         guard let entry else { return }
                         await viewModel.addPlayer(named: name, to: entry) { dismiss() }
                     }
