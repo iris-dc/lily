@@ -5,7 +5,8 @@ Source: `lily/Features/Tournaments/Interfaces/`
 ## Overview
 
 The protocol boundary of the Tournaments feature. `TournamentRepository` is the contract every caller depends on for
-tournament reads and writes (lists, detail, create and edit, entries and teams, the match lifecycle, start and
+tournament reads and writes (lists, detail, create and edit, entries, teams and their management — a member added by
+name, the captaincy handed over (2026-11-29) — the match lifecycle, start and
 cancel); its concrete types live in [`../Implementations/EGM.md`](../Implementations/EGM.md) (`RemoteTournamentRepository`
 over the API client, `MockTournamentRepository` for the simulator and UI tests). `TournamentDraftEditing` refines the
 shared sheet contract `DraftSubmitting` (`lily/Core/UI/Interfaces/DraftSubmitting.swift`) with what the tournament
@@ -25,6 +26,8 @@ func create(_ draft: TournamentDraft) async throws -> TournamentDetail
 func update(id: String, _ draft: TournamentDraft) async throws -> TournamentDetail
 func join(id: String, teamName: String?) async throws -> TournamentEntry
 func joinTeam(id: String, entryID: String) async throws -> TournamentEntry
+func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry
+func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry
 func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry?
 func removeEntry(id: String, entryID: String) async throws
 func start(id: String) async throws -> TournamentDetail
@@ -93,6 +96,11 @@ honour them.
   only name, description and place change.
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.join]`: `teamName` is ignored
   when the caller enters alone; otherwise the caller becomes captain of a team with that name.
+- `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.addMember]` (2026-11-29):
+  the captain or the organiser adds a player by name alone — no account behind them, the team's count grows and no
+  room moves; the backend judges the name by the team-name limits.
+- `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.makeCaptain]` (2026-11-29):
+  the captain or the organiser hands the captaincy to a member of the entry, never to a hand-added player.
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.leave]`: returns `nil` when
   the entry emptied and is gone; the caller may be the player, their captain or the organiser.
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.removeEntry]`:

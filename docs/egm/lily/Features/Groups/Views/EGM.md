@@ -92,8 +92,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 - `GroupMembersView(viewModel: MembersViewModel)` and the navigation value `GroupMembersDestination { groupId }`
   (`lily/Features/Groups/Views/GroupMembersView.swift`, 2026-11-27): the members screen the People card's row pushes —
   `MembersList` in a `ContentScreen { ScrollView }` under the detail's margins, titled
-  `AppBranding.Groups.membersSection`, wearing `.hidesTabBarOnCompact()`; it owns the remove/ban
-  `.confirmationDialog(item:)` (its `run` ignores `.leave` and `.delete`, which stay with the detail) and reads the
+  `AppBranding.Groups.membersSection`, wearing `.hidesTabBarOnCompact()`; it owns the remove/ban confirmation — a
+  centered `.alert(item:)` with an explicit Cancel since 2026-11-29, a `.confirmationDialog(item:)` before (its
+  `run` ignores `.leave` and `.delete`, which stay with the detail) — and reads the
   detail's own members model, so a change made here reaches the People card on the way back.
 - `ReportSheet(viewModel: ReportViewModel, errorCenter:)` (identifiers `reportComment`, `reportDone`, `reportSubmit`;
   Done and Cancel are `lilyToolbarTextButton()`) [`lily/Features/Groups/Views/ReportSheet.swift`:`ReportSheet`].
@@ -118,10 +119,13 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `lilyProminentButton()`, `.inviteOnly` a `DetailBarNotice`, `.full` a `BusyButton` reading "Group is full" in the
   prominent style (the join and full `BusyButton`s spinnerless — `showsSpinner: false`, busy only guards the
   second tap, 2026-11-28); the join, sign-in and full buttons share `groupJoin`; the bar wears
-  `.detailBarMorph(on:)` keyed on a private `Equatable` `BarKey` (the `access` plus `canInvite(in:)`,
+  `.detailMorph(on:)` keyed on a private `Equatable` `BarKey` (the `access` plus `canInvite(in:)`,
   `canCreateEvents(in:)` and `showsOpenChat`) and the two icon circles `.detailBarIconTransition()`, so a landed
   join cross-fades the primary and scales the circles in as the layout slides (2026-11-29)
-  [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.actionBar`].
+  [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.actionBar`]; the detail's scroll
+  content wears `.detailMorph(on:)` keyed on a private `ContentKey` (the group plus the roster's display names), so
+  the People stack and the header's count slide too (2026-11-29)
+  [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
 - `GroupDetailMenu` items are gated: Invite by `canInvite`, Create tournament by `AppConfig.FeatureFlags.tournaments
   && canCreateEvents`, Edit by `canEdit`, Leave (destructive) by `canLeave`, Report by `viewModel.canReport`, Delete
   (destructive) by `canDelete` [`lily/Features/Groups/Views/GroupDetailMenu.swift`:`GroupDetailMenu`]; the toolbar
@@ -135,7 +139,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   behind the People card, so the two cannot drift
   [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
 - Leave, Delete, Remove and Ban never run directly: each sets a `confirmation` and runs only from the destructive
-  button of a `.confirmationDialog(item:)` titled by `GroupConfirmation.title(groupName:)` — the menu's Leave and
+  button of a centered `.alert(item:)` titled by `GroupConfirmation.title(groupName:)` and carrying an explicit
+  Cancel (2026-11-29; a `.confirmationDialog(item:)` bottom sheet before) — the menu's Leave and
   Delete in `GroupDetailView`, the roster's Remove and Ban in `GroupMembersView` (2026-11-27), whose `run` ignores
   the detail's two cases; `MembersList` routes
   any action with a `confirmation(for:)` to `confirm(_:)` and shows a context menu only for a non-empty `actions(for:)`

@@ -20,10 +20,11 @@ struct DetailActionBar<Icons: View, Primary: View>: View {
     }
 }
 
-/// The bar's reshuffle after a write (Join turning into Leave, the chat and invite circles arriving): one implicit
-/// animation keyed on the caller's standing, so the primary cross-fades in place and the layout slides instead of
-/// snapping; still under Reduce Motion. The icon circles wear `detailBarIconTransition` so they scale in and out.
-private struct DetailBarMorph<Value: Equatable>: ViewModifier {
+/// A detail's reshuffle after a write (Join turning into Leave, a People card growing a circle, a capacity panel
+/// moving): one implicit animation keyed on what the subtree draws, so changed views cross-fade in place and the
+/// layout slides instead of snapping; still under Reduce Motion. The bar's icon circles wear
+/// `detailBarIconTransition` so they scale in and out.
+private struct DetailMorph<Value: Equatable>: ViewModifier {
     let value: Value
     @Environment(\.motion) private var motion
 
@@ -33,9 +34,10 @@ private struct DetailBarMorph<Value: Equatable>: ViewModifier {
 }
 
 extension View {
-    /// On the `DetailActionBar`: animates the bar's buttons whenever `value` moves (the participation, the access).
-    func detailBarMorph(on value: some Equatable) -> some View {
-        modifier(DetailBarMorph(value: value))
+    /// On the `DetailActionBar` and a detail's scroll content: animates the subtree whenever `value` moves (the
+    /// participation, the roster, the access).
+    func detailMorph(on value: some Equatable) -> some View {
+        modifier(DetailMorph(value: value))
     }
 
     /// On a bar icon circle: arrives and leaves scaling through transparency, under the bar's one animation.

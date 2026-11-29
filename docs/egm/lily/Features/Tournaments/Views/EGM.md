@@ -9,13 +9,15 @@ The SwiftUI surfaces of the Tournaments feature, all `import SwiftUI` structs. L
 (`GroupTournamentsSegment`) and the shared card (`TournamentCard`, `TournamentCardList`, `TournamentStatusChip`), all
 reading a `TournamentListViewModel`. The detail (redesigned 2026-11-27): `TournamentDetailView` keeps the wiring while
 `TournamentDetailView+Content.swift` draws the blocks — the centered `DetailHeader` with `TournamentOutcomeLine`,
-`TournamentFacts`, the People card, the About card, a results | matches picker over `TournamentResultsSegment`
+`TournamentFacts`, the People card, the caller's own `TournamentTeamCard` (2026-11-29), the About card, a results |
+matches picker over `TournamentResultsSegment`
 (bracket, standings or matches) and the pinned `DetailActionBar` (chat and invite icons beside the
-join/create-team/leave control) — hosting the edit, team-name, match, invite and report sheets and the confirmation
-dialogs, around a `TournamentDetailViewModel`; who entered is the pushed `TournamentPeopleView` (an "Organised by"
+join/create-team/leave control) — hosting the edit, team-name, add-player, match, invite and report sheets and the
+confirmations (centered `.alert`s since 2026-11-29; `.confirmationDialog` bottom sheets before), around a
+`TournamentDetailViewModel`; who entered is the pushed `TournamentPeopleView` (an "Organised by"
 row over `TournamentEntriesSegment`, 2026-11-28), and `TournamentMenu` keeps the organiser's Start, Edit, Cancel and Report
 (`TournamentHeader`, `TournamentActionRow` and `TournamentParticipationControl` deleted that day). Writes: `MatchSheet`
-with its pushed `MatchScheduleView`, and `TeamNameSheet`. The draft form `TournamentDraftForm<Model:
+with its pushed `MatchScheduleView`, `TeamNameSheet`, and `AddPlayerSheet` (2026-11-29). The draft form `TournamentDraftForm<Model:
 TournamentDraftEditing>` (+Schedule) recomposes its standalone section contents (`TournamentScheduleFields` and
 `TournamentEntriesFields`, extracted 2026-11-10 for the creation wizard's pages; the create-only
 `TournamentBasicsControls` and `TournamentWhoMayJoinControls` deleted 2026-11-11 — the wizard's cards own type,
@@ -48,7 +50,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `NavigationLink(value: tournament.destination)` stamped `tournamentRow(id)`.
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView]`: `init(viewModel:
   TournamentDetailViewModel, dependencies: AppDependencies)`; `@State section: TournamentDetailSection = .results`,
-  `presentedSheet: Sheet?` (`edit`, `teamName`, `invite`, `report`, `match(id:)`), `confirmation:
+  `presentedSheet: Sheet?` (`edit`, `teamName`, `invite`, `report`, `match(id:)`, `addPlayer(entryID:)` —
+  the last 2026-11-29), `confirmation:
   TournamentConfirmation?`, `contentWidth`; renders `content(shown, isPreview:)` (`+Content.swift`, 2026-11-27) for
   `viewModel.shownDetail` or
   `emptyState` by `viewModel.state`; mounts the pinned bar in `safeAreaInset(edge: .bottom)` and registers
@@ -69,45 +72,64 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `titleMark` for a deleted account, caption `AppBranding.Tournaments.entries(_:of:teamSize:)` of the loaded
   roster's `registeredEntries.count` (the preview's own `entryCount` until the fetch answers), the stack the
   registered entries' names — identifier `peopleRow`, opening `TournamentPeopleDestination` only while
-  `permissions.showsEntries && !isPreview`; the organiser's profile link lives in the pushed list now), `aboutSection` (the
+  `permissions.showsEntries && !isPreview`; the organiser's profile link lives in the pushed list now), the
+  `TournamentTeamCard` for `viewModel.myTeam` between the People and About cards (2026-11-29), `aboutSection` (the
   description card, only when one exists), `sectionPicker` (`tournamentSection`), `segment`, `loadingSlot`
   (`tournamentLoading` on an `.accessibilityElement(children: .contain)` container, so Try again keeps its own
-  element; in the shared `TournamentSegmentSlot`), `bracketInset` and `actionBar`.
+  element; in the shared `TournamentSegmentSlot`), `bracketInset` and `actionBar`; the scroll content wears
+  `.detailMorph(on: detail)`, so a landed write slides the cards' reshuffle instead of snapping it (2026-11-29).
 - `[lily/Features/Tournaments/Views/TournamentFacts.swift:TournamentFacts]` (its own file since 2026-11-27): start,
   registration close (only while `status == .registration`), place, the shared `HostedInLine` when hosted in a
   group, team size, `EntriesBar`. Same file: `TournamentOutcomeLine(tournament:, winnerName: String?)` — the winner
   line (`tournamentWinner`: a `Label` whose text is in the primary ink and whose trophy
   `DesignTokens.Symbols.winner` is in `Color.lilyAccent`) only for a completed tournament with a known `winnerName`,
   the `.secondary` cancelled notice for a cancelled one, nothing while it runs.
+- `[lily/Features/Tournaments/Views/TournamentTeamCard.swift:TournamentTeamCard]` (2026-11-29): `(entry, viewModel,
+  teamSize, onInvite: () -> Void, onAddPlayer: () -> Void, onConfirm: (TournamentConfirmation) -> Void)` — the
+  "Your team" `DetailSection` (`Copy.yourTeam`) the detail draws for `viewModel.myTeam`: a `GlassCard` with the
+  team's name and seed chip, the "N of M players" caption, the roster (a real member is a `PersonRow` with their
+  profile and the captain chip on the captain; a hand-added member (`isManual`) draws the same shape —
+  `participantRow(userId)` — with no link), a management `Menu` beside every non-self member while
+  `viewModel.mayManage(entry)` (`tournamentMemberMenu(userID)`: Make captain, `tournamentMakeCaptain`, only for a
+  real non-captain member, and the destructive Remove from team, `tournamentRemovePlayer`, each running `onConfirm`),
+  and, while the caller manages and the team has a seat left, the "Invite players" (`tournamentTeamInvite(id)`,
+  under `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`) glass buttons; the card is an
+  `.accessibilityElement(children: .contain)` container under `tournamentTeamCard`.
+- `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]` (2026-11-29): `(viewModel, entry,
+  errorCenter)` — the "Add player" form sheet behind the card's button: one name `TextField`
+  (`tournamentPlayerName`), a footer of `Copy.playerNameMessage(for:)` for the first `TeamNameIssue` in the typed
+  name, else `Copy.addPlayerNote`, a `lilyToolbarTextButton()` Cancel and a `DraftSubmitButton`
+  (`tournamentPlayerSubmit`) running `viewModel.addPlayer(named:to:onAdded:)` with `dismiss` as `onAdded`;
+  `.presentationDetents([.medium])`, `lilyFormSheet(errorCenter:lockedWhile: viewModel.isBusy)`, the field focused
+  on appear.
 - `[lily/Features/Tournaments/Views/TournamentEntriesSegment.swift:TournamentEntriesSegment]`: `(viewModel, detail,
-  onInvite: () -> Void, onRemove: (TournamentEntry) -> Void)` (drawn by the pushed `TournamentPeopleView` since
-  2026-11-27; `onInvite` 2026-11-29) lists
-  `detail.registeredEntries` as `EntryRow(entry:viewModel:teamSize:onInvite:)`
+  onRemove: (TournamentEntry) -> Void)` (drawn by the pushed `TournamentPeopleView` since
+  2026-11-27; its one-day `onInvite` left 2026-11-29 with the own-team "Invite players" button — the caller's team
+  is managed on the detail's `TournamentTeamCard` now) lists
+  `detail.registeredEntries` as `EntryRow(entry:viewModel:teamSize:)`
   (each member's `PersonRow` takes the per-member `deleted` flag, so a deleted player shows the tombstone and opens
   no profile, 2026-11-07):
-  a `PersonRow` for singles, a `GlassCard` team with seed chip, members, captain chip, a Join team `BusyButton`
-  (`tournamentJoinTeam(id)`; spinnerless — `showsSpinner: false`, 2026-11-28) and an "Invite players" glass button
-  (`Copy.invitePlayers`, `tournamentTeamInvite(id)`, running `onInvite`) on the caller's own team while
-  `viewModel.mayInvitePlayers(to: entry)` (2026-11-29); identifiers `entryRow(id)`,
+  a `PersonRow` for singles, a `GlassCard` team with seed chip, members, captain chip and a Join team `BusyButton`
+  (`tournamentJoinTeam(id)`; spinnerless — `showsSpinner: false`, 2026-11-28); identifiers `entryRow(id)`,
   `participantRow(userId)`.
   `TournamentSegmentSlot(alignment:content:)` (same file) fixes one vertical footprint — hidden copies of the
   spinner, the empty entries line and the failed preview's Try again button (the tallest) under the content,
   `Spacing.xl` vertical padding — shared by the empty entries line and the detail's `loadingSlot`, so the content
   around it keeps its place when the fetch answers or the preview's load fails (2026-11-15).
 - `[lily/Features/Tournaments/Views/TournamentPeopleView.swift:TournamentPeopleView]` (2026-11-27): `(viewModel:
-  TournamentDetailViewModel, dependencies: AppDependencies)` (the dependencies 2026-11-29, for the invite sheet)
-  plus the navigation value `TournamentPeopleDestination { tournamentId }` — the full
+  TournamentDetailViewModel)` (its one-day `dependencies`, `isInviting` and invite sheet left later on 2026-11-29
+  with the entries list's own-team button — inviting lives on the detail's team card)
+  plus the navigation value `TournamentPeopleDestination { destination: TournamentDestination }` — the full
   entries list the People card's row pushes: an "Organised by" `DetailSection` (`AppBranding.People.organisedByRow`)
   of the organiser's `PersonRow` — identifier `participantRow(organizerUserId)`, `isSelf` by `viewModel.isSelf`,
   the tournament's `deleted` flag, so it opens the organiser's profile and never the caller's own row (2026-11-28,
   where the card's separate organiser link went) — over `TournamentEntriesSegment`, both reading
   `viewModel.shownDetail` in a
   `ContentScreen { ScrollView }` under the detail's margins, titled teams or players by `isTeam`, wearing
-  `.hidesTabBarOnCompact()`; it owns the organiser's remove-entry `.confirmationDialog(item:)` (its `run` handles
+  `.hidesTabBarOnCompact()`; it owns the organiser's remove-entry confirmation — a centered `.alert(item:)` with an
+  explicit Cancel since 2026-11-29 (a `.confirmationDialog(item:)` before; its `run` handles
   `.removeEntry` alone — cancel, leave and start stay with the detail) and reads the detail's own view model, so an
-  entry made there is already in the list. It hosts the shared `InvitePeopleSheet` (over
-  `makeTournamentInvitePeopleViewModel(for:)` and `dependencies.errorCenter`) in its own `.sheet(isPresented:
-  $isInviting)`, opened by the entries list's own-team "Invite players" (2026-11-29).
+  entry made there is already in the list.
 - `[lily/Features/Tournaments/Views/TournamentResultsSegment.swift:TournamentResultsSegment]`: `(showsMatches,
   detail, onSelect, bracketInset: CGFloat)` (no default) chooses `MatchList`, `BracketView` or `StandingsTable`, or an `EmptyStateView`
   (`AppBranding.Tournaments.notStarted`) with no matches.
@@ -179,20 +201,24 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `canInvite` (`tournamentActionInvite`, presenting the invite sheet), both `lilyGlassIconButton()`; the organiser's
   notice (`Copy.organizingNotice`) draws only in the `.registrationClosed` case, by `role.isOrganizer` — everyone
   else reads the registration-closed notice there — and `.entered` reads "You're in" (`DetailBarNotice`s all). The
-  bar wears `.detailBarMorph(on:)` keyed on a private `Equatable` `BarKey` (`participation` plus
+  bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey` (`participation` plus
   `TournamentPermissions`) and both icon circles `.detailBarIconTransition()`, so a landed entry cross-fades the
   primary and scales the circles in as the layout slides (2026-11-29).
-- `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.run]`: cancel, leave, start and
-  remove-entry run only from the confirmation dialog; callbacks set `confirmation`, never call the view model
-  directly; the dialog button is destructive iff `confirmation.isDestructive`; after a start the section switches to
-  results only when `hasMatches`.
+- `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.run]`: cancel, leave, start,
+  remove-entry and the team card's remove-player and make-captain run only from the confirmation — a centered
+  `.alert(item:)` with an explicit Cancel since 2026-11-29 (a bottom-sheet dialog before); callbacks set
+  `confirmation`, never call the view model directly; the action button is destructive iff
+  `confirmation.isDestructive`; the two member cases re-read the entry from `viewModel.detail` before running;
+  after a start the section switches to results only when `hasMatches`.
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.segment]`: the bracket
   escapes the readable column only for `.results` with `drawsBracket` and matches, using `bracketInset =
   max(detailMargin, (contentWidth - readableWidth) / 2 + detailMargin)`; everything else is `inReadableColumn()`.
   `results(_:)` passes the computed `bracketInset` in both cases; only the bracket case reads it.
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.sheet]`: every sheet receives
-  `dependencies.errorCenter` and mounts its own popup through `lilyFormSheet(errorCenter:lockedWhile:)` (`MatchSheet`
-  and `TeamNameSheet` locked while `viewModel.isBusy`, the shared `DraftSheet` while submitting); the detail view mounts none. The linked match opens its sheet once (`consumeLinkedMatch`), only when
+  `dependencies.errorCenter` and mounts its own popup through `lilyFormSheet(errorCenter:lockedWhile:)` (`MatchSheet`,
+  `TeamNameSheet` and `AddPlayerSheet` (2026-11-29) locked while `viewModel.isBusy`, the shared `DraftSheet` while
+  submitting); the detail view mounts none; `.addPlayer(entryID:)` renders only while `viewModel.detail` still holds
+  the entry. The linked match opens its sheet once (`consumeLinkedMatch`), only when
   no sheet is up; `isGone` dismisses the screen while a first-load `.notFound` keeps the empty state. A dismissed
   `.teamName` sheet with `viewModel.tournament?.hasEntered == true` presents `.invite` from the detail's
   `.onChange(of: presentedSheet)` — naming a team enters the caller alone, so adding players follows; a cancelled
@@ -240,8 +266,18 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   alone.
   `[lily/Features/Tournaments/Views/TournamentEntriesSegment.swift:TournamentEntriesSegment]`: the Remove entry
   context item appears only when `permissions.canRemoveEntries` (its confirmation asked in `TournamentPeopleView`
-  since 2026-11-27); Join team only when `viewModel.canJoin(entry)`; Invite players only when
-  `viewModel.mayInvitePlayers(to: entry)` — the caller's own registered team with a seat left (2026-11-29).
+  since 2026-11-27, a centered alert since 2026-11-29); Join team only when `viewModel.canJoin(entry)` (the own-team
+  "Invite players" button left for the team card, 2026-11-29).
+- `[lily/Features/Tournaments/Views/TournamentTeamCard.swift:TournamentTeamCard]` (2026-11-29): the card renders
+  only for `viewModel.myTeam` (the caller's own team on a team tournament); the management menu sits beside every
+  member but the caller and only while `viewModel.mayManage(entry)` (the captain or the organiser, the entry
+  registered, registration open); Make captain is offered only for a real non-captain member — never a hand-added
+  one, whose row also opens no profile; Invite players (under `mayInvitePlayers(to:)`) and Add player show only
+  while the team is not `isFull(teamSize:)`; the member actions only set `onConfirm`, the write runs from the
+  detail's alert.
+  `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]`: Add is enabled only while
+  `TeamNameIssue.issue(in:) == nil` (the backend judges a hand-added name by the team-name limits); the sheet
+  dismisses through `addPlayer(named:to:onAdded:)`'s `onAdded`, as soon as the fresh detail lists the player.
 
 ## Side Effects
 
@@ -258,8 +294,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `.onChange(of: presentedSheet)` presents `.invite` after a `.teamName` dismissal that entered (2026-11-29); the bar's
   Open chat runs
   `viewModel.openChat()`, whose `openedRoom` the view pushes through the shared `chatDestination(item:dependencies:)` (2026-11-15);
-  the bar's Invite presents the invite sheet; the dialog runs `cancel()`, `leave()` or `start()` (the remove-entry
-  question moved to `TournamentPeopleView`, 2026-11-27, whose dialog runs `removeEntry(_:)`).
+  the bar's Invite presents the invite sheet; the alert runs `cancel()`, `leave()`, `start()`,
+  `removePlayer(_:from:)` or `makeCaptain(_:in:)` (the remove-entry
+  question moved to `TournamentPeopleView`, 2026-11-27, whose alert runs `removeEntry(_:)`).
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.sheet]`: presenting a sheet
   builds view models through the container: `dependencies.makeEditTournamentViewModel(for:onChange:
   viewModel.accept)`, `makeTournamentInvitePeopleViewModel(for:)`, `makeReportViewModel(for:title:)`.
@@ -268,9 +305,10 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `true`; `MatchScheduleView` calls `viewModel.schedule(_:_:)` for Save and Clear and runs `onDone` on success.
 - `[lily/Features/Tournaments/Views/TeamNameSheet.swift:TeamNameSheet.body]`: `viewModel.createTeam(named:onEntered:)`
   with `dismiss` as `onEntered`;
-  focuses the field on appear. `EntryRow` calls `viewModel.joinTeam(entry)`, and its Invite players runs the
-  segment's `onInvite` — `TournamentPeopleView`'s `isInviting`, which presents the invite sheet (2026-11-29); the
-  bar's Join calls `viewModel.join()`.
+  focuses the field on appear. `EntryRow` calls `viewModel.joinTeam(entry)`; the
+  bar's Join calls `viewModel.join()`. The team card's buttons present the detail's `.invite` and
+  `.addPlayer(entryID:)` sheets and its member menu sets `confirmation` (2026-11-29); `AddPlayerSheet` calls
+  `viewModel.addPlayer(named:to:onAdded:)`.
 - `[lily/Features/Tournaments/Views/TournamentDraftForm.swift:TournamentDraftForm]`: writes `viewModel.draft` fields
   through `@Bindable`, in the form and its standalone section views (`name`, `type`, `select(format:)`, `teamSize`, `maxEntries`, `allowsDraws`, `startsAt`,
   `registrationClosesAt`, `locationName`, `coordinate`, `group`, `visibility`, `description`); submission belongs to
@@ -281,4 +319,6 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`).
+- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`,
+  the team card's rules in `TournamentTeamTests`, 2026-11-29). The card's add-and-remove walk runs on a simulator in
+  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`).

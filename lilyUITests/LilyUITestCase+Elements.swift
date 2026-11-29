@@ -30,20 +30,13 @@ extension LilyUITestCase {
         return XCTWaiter().wait(for: [holds], timeout: timeout) == .completed
     }
 
-    /// Taps `title` in the confirmation a destructive action raised: a button's bottom sheet or a toolbar Menu's
-    /// popover, both `app.sheets` to XCUITest.
+    /// Taps `title` in the confirmation a destructive action raised: a centered alert everywhere in the app.
     @MainActor
     func confirm(_ title: String) {
-        let button = app.sheets.firstMatch.buttons[title]
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "the confirmation must offer \(title)")
-        button.tap()
-    }
-
-    /// Taps `title` in the alert a destructive action raised.
-    @MainActor
-    func confirmAlert(_ title: String) {
         let confirmation = app.alerts.firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "the confirmation asks first")
-        confirmation.buttons[title].tap()
+        let button = confirmation.buttons[title]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the confirmation must offer \(title)")
+        button.tap()
     }
 }

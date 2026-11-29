@@ -16,7 +16,7 @@ conformers ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) behind the draft she
 `GroupRepository`, `InteractionRecorder`) or a shared store (`ChangeTracker`, `ErrorCenter`,
 `MyGroupsStore`); the models they manipulate are in [`../Models/EGM.md`](../Models/EGM.md). None
 of the seven files sends invites; the invite sheet is the shared one built by `AppDependencies`, and
-`mayInvitePlayers(to:)` (2026-11-29) only gates the entries list's invite button.
+`mayInvitePlayers(to:)` (2026-11-29) only gates the Your team card's invite button.
 
 ## Interface
 
@@ -59,7 +59,9 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   entries refetch and stays untouched); `extension AppError { var isTournamentRefusal: Bool; var leavesTournamentWriteOutcomeUnknown: Bool }` is
   internal, the second shared by the `+Entries` and `+Matches` files; `repository`, `myGroups`, `identity`, `logger`
   and `pushOptIn` are internal `let`s for the `+Actions`, `+Entries` and `+Matches` files, `groupRepository` for the
-  `+Actions` file (`AppNavigation` left the dependencies 2026-11-15: the chat opens in place); `reporter`, `now`, `onChange`, `recorder`, `gate`, `chatGate` and `changes` are private.
+  `+Actions` file (`AppNavigation` left the dependencies 2026-11-15: the chat opens in place), and `now` joined the
+  internal `let`s 2026-11-29 (`isRegistrationOpen` reads it in `+Entries`); `reporter`, `onChange`, `recorder`,
+  `gate`, `chatGate` and `changes` are private.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Actions.swift:TournamentDetailViewModel.openChat]`:
   `openChat() async` (guarded by `permissions.canOpenChat`, which is false `.fromChat`; runs through `performChat`,
   2026-11-23; the shared `RoomChatOpener` rethrows the room fetch's
@@ -69,7 +71,12 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.join]`:
   `canJoin(_ entry:) -> Bool`, `mayInvitePlayers(to entry:) -> Bool` (2026-11-29), `join() async`,
   `@discardableResult createTeam(named:onEntered: () -> Void = {}) async -> Bool`,
-  `joinTeam(_ entry:) async`, `leave() async`, `removeEntry(_ entry:) async`.
+  `joinTeam(_ entry:) async`, `leave() async`, `removeEntry(_ entry:) async`; the team management (2026-11-29):
+  `myTeam: TournamentEntry?` (the caller's own team, `nil` on an individual tournament or before they entered),
+  `isRegistrationOpen: Bool` (status and deadline against `now()`), `mayManage(_ entry:) -> Bool`,
+  `@discardableResult addPlayer(named:to:onAdded: () -> Void = {}) async -> Bool`,
+  `makeCaptain(_ member:in entry:) async` and `removePlayer(_ member:from entry:) async` (a teammate's removal
+  through `repository.leave`; the caller's own exit stays `leave()`).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.report]`:
   `hasMatches`, `actions(for:) -> MatchActions`, `entryName(_:) -> String`, `start() async`, and the
   `@discardableResult ... async -> Bool` writes `report(_:scoreA:scoreB:)`, `confirm(_:)`, `dispute(_:)`,
@@ -144,18 +151,23 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `.matchNotFound`, `.drawNotAllowed`, `.tournamentLimit`, `.tournamentMembershipLimit`, `.tryAgain`,
   `.termsRequired`; they are shown, never swallowed.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.settleEntry]`:
-  entry writes answer an entry only, so `join`, `createTeam`, `joinTeam`, `leave` and `removeEntry` refetch with
+  entry writes answer an entry only, so `join`, `createTeam`, `joinTeam`, `leave`, `removeEntry` and the team
+  management (`addPlayer`, `makeCaptain`, `removePlayer`; 2026-11-29) refetch with
   `load(reportingFailures: false)` after an answer; a `.network` or `.tournamentActionFailed`
   (`leavesTournamentWriteOutcomeUnknown`), and every `isTournamentRefusal` except `.termsRequired` and `.tryAgain`, read the
   detail back through `LostAnswer<TournamentDetail>` (`repository.tournament(id:)` applied through `accept`); a lost
-  answer whose fresh detail shows the intent (`hasEntered`, `!hasEntered`, the entry gone) counts as landed and reports
-  nothing. The first four reload Mine when the write landed, because the backend moves the caller's room in the same
-  transaction; `pushOptIn.offerReminders()` runs only after a landed enter, outside the gate; `createTeam` runs
-  `onEntered` first, before the Mine reload and the offer, and answers whether the team exists. `leave` needs `myEntryId` and a caller, and drops the room from `myGroups` only for a
+  answer whose fresh detail shows the intent (`hasEntered`, `!hasEntered`, the entry gone, the named player listed,
+  the captaincy on the member, the removed player out) counts as landed and reports
+  nothing. `join`, `createTeam`, `joinTeam` and `leave` reload Mine when the write landed, because the backend moves
+  the caller's room in the same transaction (the team-management writes move no room);
+  `pushOptIn.offerReminders()` runs only after a landed enter, outside the gate; `createTeam` runs
+  `onEntered` first, before the Mine reload and the offer, and answers whether the team exists, as `addPlayer` runs
+  `onAdded` on a landed add and answers it. `leave` needs `myEntryId` and a caller, and drops the room from `myGroups` only for a
   non-organiser. `canJoin` needs `permissions.canJoinTeams`, a registered entry and a free seat; a full tournament is
   no bar. `mayInvitePlayers(to:)` is true only for the caller's own entry (`tournament.myEntryId == entry.id`) under
-  `permissions.canInvite`, registered and not `isFull(teamSize:)` — the entries list's "Invite players" gate, pinned
-  by `TournamentDetailViewModelTests` (2026-11-29).
+  `permissions.canInvite`, registered and not `isFull(teamSize:)` — the Your team card's "Invite players" gate,
+  pinned by `TournamentDetailViewModelTests` (2026-11-29); `mayManage(_:)` needs a registered entry,
+  `isRegistrationOpen`, and the caller its captain or the organiser (`TournamentTeamTests`, 2026-11-29).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch]`:
   only `.network` and `.tournamentActionFailed` (`leavesTournamentWriteOutcomeUnknown`, the same rule as the entry
   writes') leave a match write's outcome unknown and trigger `readBack`; a refusal propagates as the backend's word. `readBack` refetches the detail and asks `MatchWrite.landed(on:callerID:)`:
@@ -204,8 +216,10 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   `navigationDestination(item:)` pushes the chat on the detail's own stack, so Back returns here; no `AppNavigation`
   mutation since 2026-11-15; `cancel` calls `repository.cancel(id:)` and logs "Tournament ... cancelled".
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.enter]`:
-  `repository.join`, `joinTeam`, `leave`, `removeEntry`; `myGroups.reload()`; `pushOptIn.offerReminders()`; info
-  logs "joined as entry", "left (entry ...)", "entry ... removed".
+  `repository.join`, `joinTeam`, `leave` (also for a teammate's removal), `removeEntry`, `addMember` and
+  `makeCaptain` (2026-11-29); `myGroups.reload()`; `pushOptIn.offerReminders()`; info
+  logs "joined as entry", "left (entry ...)", "entry ... removed", "player added to entry ...", "entry ...
+  captaincy moved", "... removed from entry ...".
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.report]`:
   `repository.start`, `report`, `confirm`, `dispute`, `walkover`, `schedule`, plus one extra
   `repository.tournament(id:)` read-back after an unknown outcome; info logs per match ("Match ... of tournament
@@ -227,4 +241,4 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`,
-  `CreateTournamentOutcomeTests` included).
+  `CreateTournamentOutcomeTests` and `TournamentTeamTests` (2026-11-29) included).

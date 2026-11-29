@@ -151,10 +151,13 @@ struct ChatTranscript: View {
             ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: AppBranding.Moderation.reportMessage),
                         errorCenter: dependencies.errorCenter)
         }
-        .confirmationDialog(item: $blocking,
-                            title: { AppBranding.Moderation.blockConfirmationTitle(name: $0.senderName) },
-                            actions: blockButton(for:),
-                            message: { _ in Text(AppBranding.Moderation.blockConfirmationMessage) })
+        .alert(item: $blocking,
+               title: { AppBranding.Moderation.blockConfirmationTitle(name: $0.senderName) },
+               actions: { blocking in
+                   blockButton(for: blocking)
+                   Button(AppBranding.Forms.cancel, role: .cancel) {}
+               },
+               message: { _ in Text(AppBranding.Moderation.blockConfirmationMessage) })
     }
 
     /// The arrivals among `rows`, brought up to date while body runs (the first frame that draws an arriving row must

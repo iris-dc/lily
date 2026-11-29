@@ -43,15 +43,13 @@ struct CreationWizardView<EventModel: EventDraftEditing,
         .onChange(of: model.isDone) {
             if model.isDone { dismiss() }
         }
-        .confirmationDialog(Copy.discardTitle, isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+        .alert(Copy.discardTitle, isPresented: $isConfirmingDiscard) {
             Button(Copy.discard, role: .destructive) { dismiss() }
-            // Plain role on purpose: the centered dialog adds no automatic Cancel and swallows a `.cancel`-role
-            // button, which would leave the destructive Discard as the only visible way out.
-            Button(Copy.keepEditing) {}
+            Button(Copy.keepEditing, role: .cancel) {}
         }
-        // The dialog paints its plain action from the tint it inherits, and the accent reads as red as the
-        // destructive Discard beside it (the owner's fourth round): ink keeps the safe way out visibly the plain
-        // one. Inside the wizard the inner accent tint still wins.
+        // The alert paints its plain actions from the tint it inherits, and the accent would read as red as the
+        // destructive Discard beside it: ink keeps the safe way out visibly the plain one. Inside the wizard the
+        // inner accent tint still wins.
         .tint(Color.lilyInk)
     }
 

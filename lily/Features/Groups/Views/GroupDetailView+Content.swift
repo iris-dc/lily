@@ -84,10 +84,10 @@ extension GroupDetailView {
         } primary: {
             primaryControl
         }
-        .detailBarMorph(on: BarKey(access: viewModel.access,
-                                   canInvite: viewModel.access.canInvite(in: group),
-                                   canCreate: viewModel.access.canCreateEvents(in: group),
-                                   showsChat: viewModel.showsOpenChat))
+        .detailMorph(on: BarKey(access: viewModel.access,
+                                canInvite: viewModel.access.canInvite(in: group),
+                                canCreate: viewModel.access.canCreateEvents(in: group),
+                                showsChat: viewModel.showsOpenChat))
     }
 
     /// What the bar draws, as one value: a change animates the bar's reshuffle.

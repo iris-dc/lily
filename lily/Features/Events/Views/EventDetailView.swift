@@ -40,6 +40,7 @@ struct EventDetailView: View {
                 }
                 .padding(DesignTokens.Layout.detailMargin)
                 .readableColumn()
+                .detailMorph(on: ContentKey(event: event, participants: viewModel.participants))
             }
         }
         .navigationTitle(event.title)
@@ -159,7 +160,7 @@ struct EventDetailView: View {
             } primary: {
                 participationControl
             }
-            .detailBarMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
+            .detailMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
     }
 
@@ -167,6 +168,13 @@ struct EventDetailView: View {
     private struct BarKey: Equatable {
         let participation: Participation
         let permissions: EventPermissions
+    }
+
+    /// What the cards draw, as one value: a landed write animates their reshuffle (the People row's stack growing,
+    /// the capacity panel, a title rewrapping) instead of snapping.
+    private struct ContentKey: Equatable {
+        let event: SportEvent
+        let participants: [EventParticipant]
     }
 
     private var inviteSheet: some View {

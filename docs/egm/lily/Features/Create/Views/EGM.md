@@ -110,11 +110,11 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
   semantics. When the final gate is blocked by an earlier step's stale issue, the hint names that step
   (`wizard.blockingMessage(on:)` plus `blocked.wizardTitle`) and tapping it pops back
   (`WizardStepScaffold.blockedHint(step:message:)` over `wizard.pop(to:)`).
-- Abandon: Cancel asks through a `confirmationDialog` (`AppBranding.Create.discardTitle`/`discard`/`keepEditing`;
-  `keepEditing` is a plain-role button, since the centered iOS 26 dialog adds no automatic Cancel and swallows a
-  `.cancel`-role action — the design-judge round's render proved it, 2026-11-10; the dialog mounts under an outer
-  `.tint(Color.lilyInk)`, because it paints its plain action from the inherited tint and the accent read as red as
-  Discard — the fourth round, 2026-11-11, `round4/discard-dialog.png`)
+- Abandon: Cancel asks through a centered `.alert` (`AppBranding.Create.discardTitle`/`discard`/`keepEditing`; an
+  alert since 2026-11-29 with the app-wide centered confirmations — `keepEditing` carries the `.cancel` role the
+  alert honours, retiring the dialog era's plain-role workaround of 2026-11-10; the alert mounts under an outer
+  `.tint(Color.lilyInk)`, because it paints its plain action from the inherited tint and the accent would read as
+  red as Discard — the fourth round, 2026-11-11, `round4/discard-dialog.png`)
   only when `model.isDirty`, closing silently otherwise; interactive dismissal is refused while a submit is in
   flight *or* the draft is dirty, so a dirty draft is never swiped away silently and a write's outcome is never
   unknown (`CreationWizardView.body`); Cancel is disabled while submitting.

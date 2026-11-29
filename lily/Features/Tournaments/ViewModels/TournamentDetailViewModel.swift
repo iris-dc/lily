@@ -33,9 +33,9 @@ final class TournamentDetailViewModel {
     let myGroups: MyGroupsStore
     let identity: any IdentityProvider
     let logger: any Logging
+    let now: () -> Date
     let pushOptIn: any PushOptIn
     private let errorCenter: ErrorCenter
-    private let now: () -> Date
     private let onChange: @MainActor (Tournament) -> Void
     /// Read by the `+Actions` file: the chat opener fetches the room and pushes its chat in place.
     let groupRepository: any GroupRepository

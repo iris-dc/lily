@@ -44,6 +44,14 @@ nonisolated extension AccessibilityIdentifiers {
     /// The team-name sheet: its one field and its submit.
     static let tournamentTeamName = "tournament-team-name"
     static let tournamentTeamSubmit = "tournament-team-submit"
+    /// The Your team card's management: the card, add a player by name (the button and the sheet's field and
+    /// submit), and the items of a member's menu.
+    static let tournamentTeamCard = "tournament-team-card"
+    static let tournamentAddPlayer = "tournament-add-player"
+    static let tournamentPlayerName = "tournament-player-name"
+    static let tournamentPlayerSubmit = "tournament-player-submit"
+    static let tournamentMakeCaptain = "tournament-make-captain"
+    static let tournamentRemovePlayer = "tournament-remove-player"
     /// The edit form and the wizard's tournament pages; the group row is the event form's `createGroup`.
     static let tournamentName = "tournament-name"
     static let tournamentTeamSize = "tournament-team-size"
@@ -73,6 +81,11 @@ nonisolated extension AccessibilityIdentifiers {
     /// "Invite players" on the caller's own team in the entries list.
     static func tournamentTeamInvite(_ entryID: String) -> String {
         "tournament-team-invite-\(entryID)"
+    }
+
+    /// A member's management menu on the Your team card.
+    static func tournamentMemberMenu(_ userID: String) -> String {
+        "tournament-member-menu-\(userID)"
     }
 
     /// A match's cell in the bracket and its row in the list.

@@ -19,13 +19,14 @@ concrete repositories and mocks in `Implementations`, one navigation service in 
 `CreationWizardPolicy.Flags.current` (`lily/Features/Create/Models/CreationWizardPolicy.swift`, read at the
 composition root in `lily/App/AppDependencies+Create.swift`), `lily/Features/Landing/Models/IntroSlide.swift`,
 `lily/App/ShellCommands.swift`), never inside these files (the one flag read here is `TournamentDetailViewModel`
-reading `AppConfig.FeatureFlags.chat`). Unit tests live under `lilyTests/Tournaments` (42 suite files); the dated engineering notes are in
+reading `AppConfig.FeatureFlags.chat`). Unit tests live under `lilyTests/Tournaments` (47 suite files); the dated engineering notes are in
 `docs/notes/tournaments.md`.
 
 ## Subdirectories & Boundaries
 
-- Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - `TournamentRepository`, the fifteen `async throws`
-  reads and writes every caller depends on (lists by scope, detail, create and update, entries and teams, start,
+- Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - `TournamentRepository`, the seventeen `async throws`
+  reads and writes every caller depends on (lists by scope, detail, create and update, entries and teams, the team
+  management — a member added by name, the captaincy handed over (2026-11-29) — start,
   match result, confirm, dispute, walkover, schedule, cancel), and `TournamentDraftEditing`, the sheet contract
   refining `DraftSubmitting` for the create and edit form. Protocols only; the rules live as doc comments.
 - Models: [`./Models/EGM.md`](./Models/EGM.md) - the `nonisolated`, `Sendable` value types: the wire records
@@ -48,7 +49,9 @@ reading `AppConfig.FeatureFlags.chat`). Unit tests live under `lilyTests/Tournam
   and the `CreateTournamentViewModel` and `EditTournamentViewModel` draft sheets (`CreateFlow`, `WriteGate`). Every
   dependency is a protocol or a shared store.
 - Views: [`./Views/EGM.md`](./Views/EGM.md) - the carousel, Discover, group segment and cards; the detail screen with
-  its centered header, facts and People cards, bracket or standings and matches, the pinned action bar (chat and
-  invite beside the join/create-team/leave control; redesigned 2026-11-27), the pushed entries list and the menu; the match, schedule and
-  team-name sheets; and the generic `TournamentDraftForm` behind the create and edit sheets. Permissions and
-  participation gate every control; sheets mount their own `.errorPopup`.
+  its centered header, facts and People cards, the caller's Your team card (roster management: invite, add by name,
+  make captain, remove; 2026-11-29), bracket or standings and matches, the pinned action bar (chat and
+  invite beside the join/create-team/leave control; redesigned 2026-11-27), the pushed entries list and the menu; the match, schedule,
+  team-name and add-player sheets; and the generic `TournamentDraftForm` behind the create and edit sheets. Permissions and
+  participation gate every control; sheets mount their own `.errorPopup`; confirmations are centered alerts
+  (2026-11-29).

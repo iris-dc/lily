@@ -2,11 +2,10 @@ import SwiftUI
 
 /// The Players (or Teams) segment of a tournament's detail: every entry in seed order, each person opening their
 /// profile, "Join team" on a team with room while the caller may still enter, and "Remove entry" for the organiser.
+/// The caller's own team is managed on the detail's Your team card, not here.
 struct TournamentEntriesSegment: View {
     let viewModel: TournamentDetailViewModel
     let detail: TournamentDetail
-    /// Opens the invite sheet from the caller's own team's "Invite players".
-    let onInvite: () -> Void
     let onRemove: (TournamentEntry) -> Void
 
     private typealias Copy = AppBranding.Tournaments
@@ -21,7 +20,7 @@ struct TournamentEntriesSegment: View {
                 }
             }
             ForEach(detail.registeredEntries) { entry in
-                EntryRow(entry: entry, viewModel: viewModel, teamSize: detail.tournament.teamSize, onInvite: onInvite)
+                EntryRow(entry: entry, viewModel: viewModel, teamSize: detail.tournament.teamSize)
                     .contextMenu {
                         if viewModel.permissions.canRemoveEntries {
                             Button(Copy.removeEntry, systemImage: DesignTokens.Symbols.delete, role: .destructive) {
@@ -35,13 +34,11 @@ struct TournamentEntriesSegment: View {
 }
 
 /// One entry: a person's row for an individual tournament; for a team, its name with the seed and "N of M players",
-/// the members as person rows under it, "Join team" while the caller may still enter it, and "Invite players" on the
-/// caller's own team while it has room.
+/// the members as person rows under it, and "Join team" while the caller may still enter it.
 struct EntryRow: View {
     let entry: TournamentEntry
     let viewModel: TournamentDetailViewModel
     let teamSize: Int
-    let onInvite: () -> Void
 
     private typealias Copy = AppBranding.Tournaments
 
@@ -84,9 +81,6 @@ struct EntryRow: View {
                 if viewModel.canJoin(entry) {
                     joinButton
                 }
-                if viewModel.mayInvitePlayers(to: entry) {
-                    inviteButton
-                }
             }
         }
         // A container's identifier would otherwise stamp every row; the rows keep theirs.
@@ -104,12 +98,6 @@ struct EntryRow: View {
         BusyButton(Copy.joinTeam, isBusy: viewModel.isBusy, showsSpinner: false) { await viewModel.joinTeam(entry) }
             .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
             .accessibilityIdentifier(AccessibilityIdentifiers.tournamentJoinTeam(entry.id))
-    }
-
-    private var inviteButton: some View {
-        Button(Copy.invitePlayers, action: onInvite)
-            .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-            .accessibilityIdentifier(AccessibilityIdentifiers.tournamentTeamInvite(entry.id))
     }
 }
 

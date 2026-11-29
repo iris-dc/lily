@@ -836,3 +836,18 @@ the asset catalog.
   `motion.allowsMovement`) on the caller's standing — the event's participation and permissions, the group's access,
   the tournament's participation — so Join cross-fades into Leave in place and the layout slides as the chat and
   invite circles arrive wearing `detailBarIconTransition()` (scale through transparency). Filmed on the simulator.
+
+## 2026-11-29 (second round): centered confirmations, and the whole detail morphs
+
+- Every destructive confirmation is a centered `.alert` now (the owner: the leave question's sheet style read wrong
+  and sat badly). One mechanism app-wide: tournament detail and people, group detail and members, chat block, account
+  deletion, wizard discard; each alert carries an explicit Cancel, and the wizard keeps its ink tint so Keep editing
+  does not read as red as Discard. UI tests confirm through `app.alerts` (one `confirm(_:)` helper; `confirmAlert`
+  folded into it).
+- `detailBarMorph(on:)` grew into `detailMorph(on:)` and now also wraps the three details' scroll content, keyed on
+  what the cards draw (event + participants; group + roster names; the tournament detail): a landed join animates the
+  People row's circle arriving, the capacity panel and any rewrapping text on one spring instead of snapping.
+- Why "Hosted by …" wrapped to two lines after a join (owner's question, iPhone 15 Pro Max): the join adds the
+  caller's circle to the People row's `AvatarStack`, which takes about 19 pt from the title's width, and a long host
+  name no longer fits one line. The wrap is legitimate (the name is not truncated); the morph animates the reflow so
+  it reads as growth, not a glitch.

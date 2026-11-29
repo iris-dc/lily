@@ -44,7 +44,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `/api/feedback`, `/api/me/devices`, `/api/tournaments`; one `static func` per sub-resource, e.g. `event(id:)`,
   `participants(eventId:)`, `group(id:)`, `groupMembers(id:)`, `messages(id:)`, `message(id:messageID:)`, `read(id:)`,
   `uploads(id:)`, `attachment(id:messageID:attachmentID:)`, `pin(id:messageID:)`, `inboxAccept(id:)`, `block(userID:)`,
-  `user(id:)`, `device(token:)`, `tournament(id:)`, `tournamentStart(id:)`, `matchResult(id:matchID:)`, `groupTournaments(id:)`,
+  `user(id:)`, `device(token:)`, `tournament(id:)`, `tournamentStart(id:)`, `matchResult(id:matchID:)`,
+  `tournamentEntryManualMembers(id:entryID:)` and `tournamentEntryCaptain(id:entryID:)` (`.../members/manual`,
+  `.../captain` — the team management, 2026-11-29), `groupTournaments(id:)`,
   `eventInvitees(id:)` and `eventInvites(id:)` (`/api/events/{id}/invitees`, `/invites`; `AppConfig+Events.swift`, 2026-11-15).
 - `LaunchArguments` (`lily/Config/AppConfig.swift:AppConfig.LaunchArguments`): `isHonored` is `true` under `#if DEBUG`;
   `flagPrefix = "-"`. Flags: `-reset-session`, `-mock-location`, `-start-as-guest`, `-mock-auth`, `-mock-auth-confirm`,
@@ -288,8 +290,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Kebab-case, area-prefixed `static let` literals: root (`events-filter`, `create-submit`, `auth-email`, `event-action-chat` and `event-action-invite` — the event
   detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) —
   `event-hosted-group`, the detail's group card (2026-11-28), ...),
-  +Groups (`chat-list`, `chat-composer`, `create-group`, ...), +Tournaments (43 literals and 7 builders, e.g. `match-score-a`; `tournament-action-chat` and
+  +Groups (`chat-list`, `chat-composer`, `create-group`, ...), +Tournaments (49 literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
+  the Your team card's `tournament-team-card`, `tournament-add-player`, `tournament-player-name`,
+  `tournament-player-submit`, `tournament-make-captain` and `tournament-remove-player` (2026-11-29);
   the menu-era `tournament-open-chat` and `tournament-invite` left with their items), +Polls,
   +Attachments, +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
   button; 2026-11-14), +Inbox, +Feedback, +Moderation, +People (`profile-message`, `profile-bio`,
@@ -325,7 +329,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `inviteSend(_:)`, `inboxItem(_:)`, `inboxAccept(_:)`, `inboxDecline(_:)`, `participantRow(_:)`, `pollOptionField(_: Int)`,
   `pollOption(_: Int)`, `chatAttachment(clientID:)`, `chatAttachmentRemove(clientID:)`, `messageAttachmentImage(id:)`,
   `messageAttachmentVideo(id:)`, `messageAttachmentFile(id:)`, `tournamentRow(_:)`, `entryRow(_:)`,
-  `tournamentJoinTeam(_:)`, `tournamentTeamInvite(_:)` (`tournament-team-invite-<id>`, the own-team Invite players,
+  `tournamentJoinTeam(_:)`, `tournamentTeamInvite(_:)` (`tournament-team-invite-<id>`, the Your team card's own-team
+  Invite players, 2026-11-29), `tournamentMemberMenu(_:)` (`tournament-member-menu-<userID>`, the Your team card's member menu,
   2026-11-29), `match(_:)`, `matchWalkoverWinner(_:)`, `standing(_:)`.
 
 ## Invariants
@@ -370,7 +375,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   its facts are separate views; `PlaceLine` draws the bare `separatorGlyph`).
   `Events.Create` has no `cancel` alias: every sheet reads `Forms.cancel`.
 - Validation copy never hard-codes a limit: `Events.Create.message(for:)`, `Groups.Create.message(for:)`,
-  `Tournaments.teamNameMessage(for:)` and `Tournaments.Create.message(for:format:)` interpolate `AppConfig` values; the
+  `Tournaments.teamNameMessage(for:)`, `Tournaments.playerNameMessage(for:)` (the add-player field, over the same
+  team-name limits; 2026-11-29) and `Tournaments.Create.message(for:format:)` interpolate `AppConfig` values; the
   `valueMessage` helpers end in `default: ""`. The hints shared by the three forms and the contact sheet are declared once in
   `AppBranding.Forms` (`nameTooLong(limit:)`, `descriptionTooLong(limit:)`, `placeNameMissing`, `placeNameTooLong(limit:)`,
   `startTooSoon(minutes:)`, `tooLong(limit:)`; `lily/Config/AppBranding+Forms.swift`) and `Feedback.kindContact` aliases
@@ -385,7 +391,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   is mirrored from +Landing, plus the segmented Home's `home-segment` and `home-create` from +Home (the Home walks
   switch the segment and open the wizard by them; 2026-11-14); the report sheet's reason rows and the feedback kind picker carry no identifiers and are
   found by label; the inbox's "Load earlier" button and the profile's shared-group rows container carry none (no
-  test read them); the People card's `people-row` is mirrored by `LilyRosterTests`,
+  test read them); the Your team card's ids and `tournament-member-menu-<id>` are mirrored by `LilyTournamentTests`'
+  `+Team` walk (2026-11-29); the People card's `people-row` is mirrored by `LilyRosterTests`,
   `LilyPeopleTests` and `LilyTournamentTests` (the detail redesign 2026-11-27; the one row 2026-11-28); the event Edit sheet reuses the create identifiers and mirrors its compact type picker's `draft-type-*` ids in `LilyEventEditTests` (2026-11-15), whose `+Rooms` walks also mirror `event-action-chat`,
   `event-action-invite` and the sunset event room's row id (the same day); `event-hosted-group` is mirrored by
   `LilyChatTests`, `LilyGroupsTests` and the `+Rooms` walks (2026-11-28); `createGroup` is the group row of both the event

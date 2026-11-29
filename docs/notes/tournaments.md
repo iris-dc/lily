@@ -146,3 +146,17 @@ A tournament (slice L1 of the tournaments plan, 2026-10-04; debug builds, behind
   while registration is open and the team has a seat (`mayInvitePlayers(to:)`, `tournament-team-invite-<id>`), the
   sheet hosted by `TournamentPeopleView`. Machine translations for the two new keys; the native read owed since
   2026-11-27 covers them.
+
+## 2026-11-29 (second round): the Your team card, hand-added players and the captaincy
+
+The owner: team management was concealed in the People push and a team's captain had no way to fill it. The caller's
+own team now manages itself on the detail (`TournamentTeamCard`, under People): the roster with the captain chip,
+"Invite players" and "Add player" while a seat is free, and a menu beside every other member (make captain for real
+members, remove from team; both ask through the shared confirmation, now a centered alert). The entries list dropped
+last round's own-team "Invite players": the People push reads and joins, the card manages. Wire: members carry
+`manual: true` for a hand-added player (`POST .../entries/{entryId}/members/manual {name}`, judged by the team-name
+limits), and `PUT .../entries/{entryId}/captain {userId}` moves the captaincy (never to a manual member, who has no
+account, no profile and no room row); Laurel grew both endpoints the same day. `mayManage` = captain or organiser,
+while the entry stands and registration is open; writes settle on the fresh detail like every entry write
+(`TournamentTeamTests`, the card walk in `LilyTournamentTests+Team`). Deploy Laurel before shipping this build: the
+app sends the new routes.

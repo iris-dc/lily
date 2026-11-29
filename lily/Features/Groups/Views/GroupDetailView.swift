@@ -37,6 +37,13 @@ struct GroupDetailView: View {
         var isWizard: Bool { self == .createEvent || self == .createTournament }
     }
 
+    /// What the cards draw, as one value: a landed write animates their reshuffle (the People row's stack, the
+    /// header's count) instead of snapping.
+    private struct ContentKey: Equatable {
+        let group: SportGroup
+        let memberNames: [String]
+    }
+
     /// Where Mine stands: a reload bumps `loads`, a sibling's write `changes`; either moves the detail's refresh.
     private struct StoreKey: Hashable {
         let changes: Int
@@ -69,6 +76,7 @@ struct GroupDetailView: View {
                 }
                 .padding(DesignTokens.Layout.detailMargin)
                 .readableColumn()
+                .detailMorph(on: ContentKey(group: group, memberNames: members?.members.map(\.displayName) ?? []))
             }
             .refreshable { await refresh() }
         }
@@ -145,9 +153,13 @@ struct GroupDetailView: View {
         // The wizard rides a full-screen cover on a compact width; both presenters share `presentedSheet`, so a
         // width-class change mid-flow re-hosts the flow rather than losing the draft (`GroupDetailView+Create`).
         .fullScreenCover(item: wizardCoverItem, onDismiss: clearWizardAfterDismiss) { _ in wizardContent }
-        .confirmationDialog(item: $confirmation,
-                            title: { $0.title(groupName: group.name) },
-                            actions: { confirmationButton(for: $0) })
+        .alert(item: $confirmation,
+               title: { $0.title(groupName: group.name) },
+               actions: { confirmation in
+                   confirmationButton(for: confirmation)
+                   Button(AppBranding.Forms.cancel, role: .cancel) {}
+               },
+               message: { _ in })
     }
 
     private var sectionPicker: some View {

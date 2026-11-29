@@ -24,6 +24,7 @@ struct TournamentDetailView: View {
     enum Sheet: Hashable, Identifiable {
         case edit, teamName, invite, report
         case match(id: String)
+        case addPlayer(entryID: String)
 
         var id: Self { self }
     }
@@ -52,11 +53,11 @@ struct TournamentDetailView: View {
         // at once; another tournament's push (two details on one stack) builds a fresh one from the value.
         .navigationDestination(for: TournamentPeopleDestination.self) { people in
             if people.destination.id == viewModel.destination.id {
-                TournamentPeopleView(viewModel: viewModel, dependencies: dependencies)
+                TournamentPeopleView(viewModel: viewModel)
             } else {
                 TournamentPeopleView(viewModel: dependencies.makeTournamentDetailViewModel(for: people.destination) { _ in
                     dependencies.tournamentChanges.recordChange()
-                }, dependencies: dependencies)
+                })
             }
         }
         .toolbar {
@@ -99,13 +100,18 @@ struct TournamentDetailView: View {
         }
         .chatDestination(item: $viewModel.openedRoom, dependencies: dependencies)
         .sheet(item: $presentedSheet) { sheet($0) }
-        .confirmationDialog(item: $confirmation, title: confirmationTitle(for:)) {
-            confirmationButton(for: $0)
-        } message: { confirmation in
-            if let tournament = viewModel.tournament, let message = confirmation.message(entries: tournament.entriesText) {
-                Text(message)
-            }
-        }
+        .alert(item: $confirmation,
+               title: confirmationTitle(for:),
+               actions: { confirmation in
+                   confirmationButton(for: confirmation)
+                   Button(AppBranding.Forms.cancel, role: .cancel) {}
+               },
+               message: { confirmation in
+                   if let tournament = viewModel.tournament,
+                      let message = confirmation.message(entries: tournament.entriesText) {
+                       Text(message)
+                   }
+               })
     }
 
     @ViewBuilder private func sheet(_ sheet: Sheet) -> some View {
@@ -125,6 +131,8 @@ struct TournamentDetailView: View {
         case .report:
             ReportSheet(viewModel: dependencies.makeReportViewModel(for: viewModel.reportTarget, title: Copy.report),
                         errorCenter: dependencies.errorCenter)
+        case .addPlayer(let entryID):
+            AddPlayerSheet(viewModel: viewModel, entryID: entryID, errorCenter: dependencies.errorCenter)
         }
     }
 
@@ -173,6 +181,14 @@ struct TournamentDetailView: View {
             if viewModel.hasMatches { section = .results }
         case .removeEntry(let entry):
             await viewModel.removeEntry(entry)
+        case .removePlayer(let member, let entryID):
+            if let entry = viewModel.detail?.entry(id: entryID) {
+                await viewModel.removePlayer(member, from: entry)
+            }
+        case .makeCaptain(let member, let entryID):
+            if let entry = viewModel.detail?.entry(id: entryID) {
+                await viewModel.makeCaptain(member, in: entry)
+            }
         }
     }
 }

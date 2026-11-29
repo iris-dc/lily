@@ -49,6 +49,56 @@ extension MockTournamentRepository {
         return entries[index].replacingUser(caller, with: identity.currentUserID)
     }
 
+    /// The captain or the organiser adds a player by name: the name is judged first (the body's validation), then who
+    /// may act, then the team's room and the window, as the backend's transaction reads them. No room moves: a
+    /// hand-added player has no account.
+    func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry {
+        try requireCaller()
+        let detail = try readable(id)
+        if TeamNameIssue.issue(in: name.trimmed) != nil { throw AppError.tournamentActionFailed }
+        guard let index = detail.entries.firstIndex(where: { $0.id == entryID }) else { throw AppError.entryNotFound }
+        let entry = detail.entries[index]
+        try requireManages(entry, in: detail)
+        guard !entry.isFull(teamSize: detail.tournament.teamSize) else { throw AppError.teamFull }
+        guard detail.tournament.status == .registration else { throw AppError.registrationClosed }
+        entrySequence += 1
+        let member = EntryMember(userId: "manual#mock-\(entrySequence)", displayName: name.trimmed, manual: true)
+        var entries = detail.entries
+        entries[index] = entries[index].adding(member)
+        store(counting(detail.replacing(entries: entries), entries: detail.tournament.entryCount))
+        logger.info(.tournaments, "Tournament \(id): added \(member.userId) to entry \(entryID) by hand")
+        return entries[index].replacingUser(MockTournamentFixtures.callerMarker, with: identity.currentUserID)
+    }
+
+    /// The captain or the organiser hands the captaincy to a member; a hand-added player cannot hold it (the backend
+    /// refuses them as not in the entry).
+    func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry {
+        try requireCaller()
+        let detail = try readable(id)
+        guard let index = detail.entries.firstIndex(where: { $0.id == entryID }) else { throw AppError.entryNotFound }
+        let entry = detail.entries[index]
+        try requireManages(entry, in: detail)
+        let caller = MockTournamentFixtures.callerMarker
+        let target = userID == identity.currentUserID ? caller : userID
+        guard let member = entry.members.first(where: { $0.userId == target }), !member.isManual else {
+            throw AppError.entryNotFound
+        }
+        guard detail.tournament.status == .registration else { throw AppError.registrationClosed }
+        var entries = detail.entries
+        entries[index] = entry.transferringCaptain(to: target)
+        store(detail.replacing(entries: entries))
+        logger.info(.tournaments, "Tournament \(id): captaincy of entry \(entryID) moved")
+        return entries[index].replacingUser(caller, with: identity.currentUserID)
+    }
+
+    /// The captain of the entry or the organiser; the backend's FORBIDDEN for anyone else.
+    private func requireManages(_ entry: TournamentEntry, in detail: TournamentDetail) throws {
+        let caller = MockTournamentFixtures.callerMarker
+        guard entry.isCaptain(caller) || detail.tournament.isOrganized(by: caller) else {
+            throw AppError.insufficientRole
+        }
+    }
+
     /// The player themselves, their captain or the organiser, judged before the registration window as the backend
     /// judges it; an emptied entry is deleted and the count drops.
     func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry? {

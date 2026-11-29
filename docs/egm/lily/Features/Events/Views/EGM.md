@@ -250,10 +250,12 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `viewModel.participation`: `.hidden` nothing, `.join` a prominent `BusyButton` → `join()`, `.leave` a glass
   `BusyButton` → `leave()`, `.full` a prominent `BusyButton` with no action (all three spinnerless —
   `showsSpinner: false`, busy only guards the second tap, 2026-11-28), `.hosting` a `DetailBarNotice`
-  (`AppBranding.hostingNotice`). The bar wears `.detailBarMorph(on:)` keyed on a private `Equatable` `BarKey`
+  (`AppBranding.hostingNotice`). The bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey`
   (`viewModel.participation` plus `EventPermissions`) and the two icon circles `.detailBarIconTransition()`, so a
-  landed write cross-fades the primary (Join into Leave) and scales the circles in and out as the layout slides
-  (2026-11-29). The header's caption is the start in `LilyTheme.DateStyles.dateTime`, joined with
+  landed write cross-fades the primary (Join into Leave) and scales the circles in and out as the layout slides;
+  the scroll content wears `.detailMorph(on:)` too, keyed on a private `ContentKey` (the event plus
+  `viewModel.participants`), so the cards' reshuffle (the People stack growing, the capacity panel) slides instead
+  of snapping (2026-11-29). The header's caption is the start in `LilyTheme.DateStyles.dateTime`, joined with
   `AppBranding.Events.until(_:)` when `endsAt` is set (the time alone on the start's own day, the full date
   otherwise; the facts card's line until 2026-11-27). The People card is one `PeopleSummaryRow` (`people-row`;
   the Hosting and Going pair until 2026-11-28) opening `EventPeopleDestination` only while `showsParticipants` (names are

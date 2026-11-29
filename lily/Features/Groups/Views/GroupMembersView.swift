@@ -30,9 +30,13 @@ struct GroupMembersView: View {
         .navigationTitle(AppBranding.Groups.membersSection)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .confirmationDialog(item: $confirmation,
-                            title: { $0.title(groupName: viewModel.group.name) },
-                            actions: { confirmationButton(for: $0) })
+        .alert(item: $confirmation,
+               title: { $0.title(groupName: viewModel.group.name) },
+               actions: { confirmation in
+                   confirmationButton(for: confirmation)
+                   Button(AppBranding.Forms.cancel, role: .cancel) {}
+               },
+               message: { _ in })
     }
 
     private func confirmationButton(for confirmation: GroupConfirmation) -> some View {

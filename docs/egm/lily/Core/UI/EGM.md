@@ -34,7 +34,8 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
   `FlowArrangement` row packing; `AdaptiveCardGrid`, `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout); `onArrival`,
-  `Binding.isPresent` and the item-driven dialogs; `KeyboardDismissal.dismissAndWait(atMost:)`.
+  `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
+  2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`.
 - Effects: [./Effects/EGM.md](./Effects/EGM.md) - `nonisolated` arithmetic: `AuroraGeometry` (16 mesh points and cell
   intensities, phases reduced modulo their period in `Double` before `Float`), `AuroraRole` / `AuroraPalette` (the 4x4
   role layout), `AuroraReveal` (one process-wide smoothstep fade from a lazy `start`), `FilmGrain` (seeded xorshift64

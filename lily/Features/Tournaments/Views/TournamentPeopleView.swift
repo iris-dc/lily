@@ -14,12 +14,9 @@ struct TournamentPeopleView: View {
     /// which would replace the loaded entries; the first one survives.
     @State private var viewModel: TournamentDetailViewModel
     @State private var confirmation: TournamentConfirmation?
-    @State private var isInviting = false
-    private let dependencies: AppDependencies
 
-    init(viewModel: TournamentDetailViewModel, dependencies: AppDependencies) {
+    init(viewModel: TournamentDetailViewModel) {
         _viewModel = State(initialValue: viewModel)
-        self.dependencies = dependencies
     }
 
     private typealias Copy = AppBranding.Tournaments
@@ -32,7 +29,6 @@ struct TournamentPeopleView: View {
                         organiserSection(detail.tournament)
                         TournamentEntriesSegment(viewModel: viewModel,
                                                  detail: detail,
-                                                 onInvite: { isInviting = true },
                                                  onRemove: { confirmation = .removeEntry($0) })
                     }
                     .padding(DesignTokens.Layout.detailMargin)
@@ -48,13 +44,13 @@ struct TournamentPeopleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
         .task { await viewModel.loadIfNeeded() }
-        .sheet(isPresented: $isInviting) {
-            InvitePeopleSheet(viewModel: dependencies.makeTournamentInvitePeopleViewModel(for: viewModel.destination.id),
-                              errorCenter: dependencies.errorCenter)
-        }
-        .confirmationDialog(item: $confirmation,
-                            title: { $0.title(name: viewModel.name) },
-                            actions: { confirmationButton(for: $0) })
+        .alert(item: $confirmation,
+               title: { $0.title(name: viewModel.name) },
+               actions: { confirmation in
+                   confirmationButton(for: confirmation)
+                   Button(AppBranding.Forms.cancel, role: .cancel) {}
+               },
+               message: { _ in })
     }
 
     /// The organiser leads the list, like an event's host: their row opens their profile (never the caller's own).
@@ -89,7 +85,6 @@ struct TournamentPeopleView: View {
     let dependencies = AppDependencies.makeMock()
     let destination = MockTournamentFixtures.make(now: .now)[1].tournament.destination
     NavigationStack {
-        TournamentPeopleView(viewModel: dependencies.makeTournamentDetailViewModel(for: destination) { _ in },
-                             dependencies: dependencies)
+        TournamentPeopleView(viewModel: dependencies.makeTournamentDetailViewModel(for: destination) { _ in })
     }
 }

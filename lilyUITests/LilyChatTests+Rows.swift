@@ -16,7 +16,7 @@ extension LilyChatTests {
         let clear = app.buttons["chat-clear"]
         openContextMenu(on: kickers, until: clear)
         clear.tap()
-        confirmAlert("Clear chat")
+        confirm("Clear chat")
 
         XCTAssertTrue(dot.waitForNonExistence(timeout: 5), "a clear marks the room read")
         XCTAssertTrue(kickers.exists, "a group's row stays; only a conversation's leaves")

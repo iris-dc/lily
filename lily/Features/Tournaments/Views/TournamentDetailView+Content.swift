@@ -17,6 +17,14 @@ extension TournamentDetailView {
                         TournamentFacts(tournament: detail.tournament)
                     }
                     peopleSection(detail, isPreview: isPreview)
+                    if let team = viewModel.myTeam {
+                        TournamentTeamCard(entry: team,
+                                           viewModel: viewModel,
+                                           teamSize: detail.tournament.teamSize,
+                                           onInvite: { presentedSheet = .invite },
+                                           onAddPlayer: { presentedSheet = .addPlayer(entryID: team.id) },
+                                           onConfirm: { confirmation = $0 })
+                    }
                     aboutSection(detail.tournament)
                     if viewModel.permissions.showsEntries {
                         sectionPicker(detail.tournament)
@@ -32,6 +40,7 @@ extension TournamentDetailView {
                 }
             }
             .padding(.vertical, DesignTokens.Layout.detailMargin)
+            .detailMorph(on: detail)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { contentWidth = $0 }
         .refreshable { await viewModel.load() }
@@ -116,7 +125,7 @@ extension TournamentDetailView {
             } primary: {
                 primaryControl
             }
-            .detailBarMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
+            .detailMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
     }
 

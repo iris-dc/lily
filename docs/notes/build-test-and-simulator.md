@@ -122,3 +122,15 @@ account out of that simulator).
   (the failure's hierarchy still showed the detail), so `selectTabByShortcut(_:until:)` repeats it up to three times
   until the target shows.
 - **`LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed once in a local `ci.sh all` (2026-11-28), "the sent message shows as a bubble", and passed alone right after (25 s).** The change under test touched no chat code (the People-card fold and the spinner flag); the shape matches the 2026-10-21/23 one-off send/typing flakes. Nothing changed in the test.
+
+- **The keyboard bring-up hang recurred on another sign-in test, and a new card moved a picker below the fold
+  (2026-11-29, the team-management round's first full gate).** `LilySignInTests.testTheSheetGrowsOnceForTheKeyboardAndStaysThroughTheFocusChanges`
+  failed at its focus wait after tapping `auth-email`: the runner waited the full 60 s for the app to idle ("App event
+  loop idle notification not received"). The simulator's log (`log show` filtered on the app's process) shows UIKit's
+  `UIPeripheralHost endPlacementForInputViewSet` repeating at the tap and `KeyboardArbiter` reporting "XPC connection
+  interrupted" five seconds later: the 2026-11-02 hang's signature, in the simulator's keyboard stack, in a screen the
+  round did not touch. The class passed alone afterwards, 11 of 11, with the idle iPad simulator shut down first. The
+  same gate's `testOrganizerSchedulesAMatchAndTheMatchShowsTheTime` failure was real: the Your team card pushed the
+  tournament's segment picker below the fold and `pickSection` only ever swiped down to find it; it now reads the
+  picker's frame and drags up in short steps when the picker stands below (`dragUpUntilHittable`), swipes down when it
+  stands above. Lesson: a section added above a control a helper scrolls to changes which way the helper must look.

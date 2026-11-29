@@ -39,6 +39,67 @@ extension TournamentDetailViewModel {
         return entry.isRegistered && !entry.isFull(teamSize: tournament.teamSize)
     }
 
+    /// The caller's own team, for the detail's Your team card: `nil` on an individual tournament or before they entered.
+    var myTeam: TournamentEntry? {
+        guard let tournament, tournament.isTeam, let entryID = tournament.myEntryId else { return nil }
+        return detail?.entry(id: entryID)
+    }
+
+    /// Whether entries may still change: the window the team-management writes share (status and deadline).
+    var isRegistrationOpen: Bool {
+        tournament?.isRegistrationOpen(now: now()) == true
+    }
+
+    /// Whether the caller runs this team: its captain or the organiser, while the entry stands and entries may change.
+    func mayManage(_ entry: TournamentEntry) -> Bool {
+        guard entry.isRegistered, isRegistrationOpen else { return false }
+        return role.isOrganizer || entry.isCaptain(identity.currentUserID)
+    }
+
+    /// The captain adds a teammate who has no account, by name; the sheet closes when the fresh detail lists them.
+    /// Landed means a member of that name beyond the ones already there: bare containment would read a namesake who
+    /// was on the roster before the write as success after a refusal the race earned.
+    @discardableResult
+    func addPlayer(named name: String, to entry: TournamentEntry, onAdded: () -> Void = {}) async -> Bool {
+        let trimmed = name.trimmed
+        let namesakes = entry.members.count { $0.displayName == trimmed }
+        let added = await settleEntry("Add player",
+                                      writing: { [self] in
+                                          _ = try await repository.addMember(id: destination.id,
+                                                                             entryID: entry.id,
+                                                                             name: trimmed)
+                                          logger.info(.tournaments,
+                                                      "Tournament \(destination.id): player added to entry \(entry.id)")
+                                      },
+                                      landedWhen: { fresh in
+                                          guard let members = fresh.entry(id: entry.id)?.members else { return false }
+                                          return members.count { $0.displayName == trimmed } > namesakes
+                                      })
+        if added { onAdded() }
+        return added
+    }
+
+    /// The captaincy goes to `member`: the fresh detail shows the chip moved.
+    func makeCaptain(_ member: EntryMember, in entry: TournamentEntry) async {
+        await settleEntry("Make captain",
+                          writing: { [self] in
+                              _ = try await repository.makeCaptain(id: destination.id, entryID: entry.id, userID: member.userId)
+                              logger.info(.tournaments, "Tournament \(destination.id): entry \(entry.id) captaincy moved")
+                          },
+                          landedWhen: { $0.entry(id: entry.id)?.captainUserId == member.userId })
+    }
+
+    /// The captain or the organiser takes a player out of the team; the caller's own exit is `leave()`.
+    func removePlayer(_ member: EntryMember, from entry: TournamentEntry) async {
+        await settleEntry("Remove player",
+                          writing: { [self] in
+                              _ = try await repository.leave(id: destination.id, entryID: entry.id, userID: member.userId)
+                              logger.info(.tournaments,
+                                          "Tournament \(destination.id): \(member.userId) removed from entry \(entry.id)")
+                          },
+                          landedWhen: { $0.entry(id: entry.id)?.contains(userID: member.userId) != true })
+    }
+
     /// The caller leaves their entry.
     func leave() async {
         guard let entryID = tournament?.myEntryId, let userID = identity.currentUserID else { return }

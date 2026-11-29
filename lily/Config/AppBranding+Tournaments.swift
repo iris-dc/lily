@@ -36,6 +36,13 @@ nonisolated extension AppBranding {
         static var joinTeam: String { localized("Join team") }
         /// On the caller's own team in the entries list, while registration is open and the team has room.
         static var invitePlayers: String { localized("Invite players") }
+        /// The detail's own-team card and its management actions.
+        static var yourTeam: String { localized("Your team") }
+        static var addPlayer: String { localized("Add player") }
+        static var playerNamePlaceholder: String { localized("Player name") }
+        static var addPlayerNote: String { localized("For a teammate who isn't on iskra; they count toward the team's size.") }
+        static var makeCaptainAction: String { localized("Make captain") }
+        static var removeFromTeam: String { localized("Remove from team") }
         static var leave: String { localized("Leave tournament") }
         static var captain: String { localized("Captain") }
         static var noEntries: String { localized("Nobody has entered yet") }
@@ -84,6 +91,14 @@ nonisolated extension AppBranding {
             localized("Remove \(name) from the tournament?")
         }
 
+        static func removePlayerConfirmation(name: String) -> String {
+            localized("Remove \(name) from your team?")
+        }
+
+        static func makeCaptainConfirmation(name: String) -> String {
+            localized("Make \(name) the captain?")
+        }
+
         static func leaveConfirmation(name: String) -> String {
             Groups.leaveConfirmation(groupName: name)
         }
@@ -102,6 +117,15 @@ nonisolated extension AppBranding {
             return switch issue {
             case .tooShort: localized("Give the team a name of at least \(limits.lowerBound) characters")
             case .tooLong: localized("Keep the team name under \(limits.upperBound) characters")
+            }
+        }
+
+        /// The line under the player-name field for one issue; the backend judges the name by the team-name limits.
+        static func playerNameMessage(for issue: TeamNameIssue) -> String {
+            let limits = AppConfig.Tournaments.teamNameLength
+            return switch issue {
+            case .tooShort: localized("Give the player a name of at least \(limits.lowerBound) characters")
+            case .tooLong: localized("Keep the player's name under \(limits.upperBound) characters")
             }
         }
 

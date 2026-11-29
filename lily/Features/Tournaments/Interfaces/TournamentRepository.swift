@@ -17,6 +17,10 @@ protocol TournamentRepository {
     /// Enters the caller: alone (`teamName` ignored), or as the captain of a team with that name.
     func join(id: String, teamName: String?) async throws -> TournamentEntry
     func joinTeam(id: String, entryID: String) async throws -> TournamentEntry
+    /// The captain or the organiser adds a player by name alone: no account behind them, the team's count grows.
+    func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry
+    /// The captain or the organiser hands the captaincy to a member; never to a hand-added player.
+    func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry
     /// The player leaves, or their captain or the organiser removes them; `nil` when the entry emptied and is gone.
     func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry?
     /// The organiser removes a whole entry while registration is open.

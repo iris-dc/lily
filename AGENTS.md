@@ -244,7 +244,7 @@ decides, never the device.
   KeyboardLastUsed -string "en_US@sw=QWERTY;hw=Automatic"`, then shut down and boot.
 - UI tests: `waitForExistence`, never `exists` right after an action; type through `enter(_:into:)`; long-press menus
   through `openContextMenu(on:until:)`; a `Form` row below the fold is not in the accessibility tree
-  (`scrollUntilHittable`, `dragUpUntilExists`); a `confirmationDialog` is `app.sheets.firstMatch`; menu items are
+  (`scrollUntilHittable`, `dragUpUntilExists`); a destructive confirmation is a centered alert (`app.alerts.firstMatch`, the `confirm(_:)` helper); menu items are
   found by identifier; the iPad's tabs are plain buttons (`openTab(titled:)` handles both); map annotations are queried
   from `app`, not `app.maps`; a `Toggle` in a `Form` is one element whose `tap()` lands on the label; `typeText`
   bypasses autocorrect and inline predictions, so a test that needs them taps `app.keys[...]`.

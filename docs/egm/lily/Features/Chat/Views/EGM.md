@@ -250,7 +250,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[ChatView.swift:ChatView]` `viewModel.appear()` on task, `cancel()` on disappear, `sceneDidEnterBackground()` on
   `.background`, `loadHistory()`; builds `ViewerHero(logger:)`; `hidesTabBarOnCompact()`.
 - `[ChatTranscript.swift:ChatTranscript]` Presents the viewer cover, QuickLook, `PollVotersSheet`, `ReportSheet`
-  (`makeReportViewModel(for:title:)`) and the block dialog (`viewModel.block(senderOf:)`); `openViewer` runs
+  (`makeReportViewModel(for:title:)`) and the block confirmation — a centered `.alert(item:)` with an explicit
+  Cancel since 2026-11-29, a `.confirmationDialog(item:)` before (`viewModel.block(senderOf:)`); `openViewer` runs
   `KeyboardDismissal.dismissAndWait(atMost: AppConfig.Chat.viewerKeyboardWait)` alongside `hero.preload`; `reveal`
   scrolls (`scrollTo(id:anchor: .center)`) and highlights for `DesignTokens.Duration.messageHighlight`;
   `loadOlderPage` calls `viewModel.loadOlder()` and `policy.didNotLoadOlder()` on false; geometry writes `tracker`

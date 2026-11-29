@@ -85,6 +85,16 @@ nonisolated extension AppConfig.API.Paths {
         "\(tournamentEntryMembers(id: id, entryID: entryID))/\(userID)"
     }
 
+    /// `POST` adds a player by name alone (the captain or the organiser), with no account behind them.
+    static func tournamentEntryManualMembers(id: String, entryID: String) -> String {
+        "\(tournamentEntryMembers(id: id, entryID: entryID))/manual"
+    }
+
+    /// `PUT` hands the team's captaincy to a member (the captain or the organiser).
+    static func tournamentEntryCaptain(id: String, entryID: String) -> String {
+        "\(tournamentEntry(id: id, entryID: entryID))/captain"
+    }
+
     static func tournamentStart(id: String) -> String {
         "\(tournament(id: id))/start"
     }

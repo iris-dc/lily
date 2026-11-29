@@ -111,9 +111,12 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   the mark `DesignTokens.Symbols.deletion…` in `Color.lilyAccent` and `accessibilityHidden` beside ink text; the view
   appends the always-true `DeleteAccount.messagesSentence` as the same list's last row (`consequences`); then
   `DeleteAccount.approximate` only when rows show and the `irreversible` note, both `.subheadline` `.secondary`
-  (`footnotes`); and the prominent confirm button `deleteAccountConfirm` opening a `confirmationDialog`
-  (`dialogTitle` / destructive `confirmAction` / `irreversible` as the message) whose destructive action runs
-  `viewModel.confirmDeletion()`); `deleting` (a spinner with `DeleteAccount.deleting`); `acknowledgment` (an
+  (`footnotes`); and the prominent confirm button `deleteAccountConfirm` opening a centered `.alert`
+  (`dialogTitle` / destructive `confirmAction` / an explicit Cancel / `irreversible` as the message; 2026-11-29, a
+  `confirmationDialog` before) whose destructive action runs
+  `viewModel.confirmDeletion()`, the sheet wearing `.tint(Color.lilyInk)` after it so Cancel stays visibly the plain
+  way out (the sheet's own content re-tints itself accent inside its `NavigationStack`)); `deleting` (a spinner with
+  `DeleteAccount.deleting`); `acknowledgment` (an
   `EmptyStateView` with `Tombstone.symbol`, `deletedTitle`, `deletedMessage` and the prominent `acknowledgeAction`
   button `deleteAccountAcknowledge` running `viewModel.acknowledge()`). The toolbar's Cancel (`deleteAccountCancel`)
   exists only while `!viewModel.isLocked`; `.task` runs `viewModel.prepare()`.
@@ -201,7 +204,7 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 
 - `session.signOut()` in a `Task` from Settings' Sign out `[lily/Features/Profile/Views/SettingsScreen.swift:signOutButton]`.
 - The delete flow's network and session effects run through `DeleteAccountViewModel` (`../ViewModels/EGM.md`): the
-  plan load on the sheet's `.task`, the `DELETE` and the poll from the dialog's destructive action, the
+  plan load on the sheet's `.task`, the `DELETE` and the poll from the alert's destructive action, the
   account-deleted session end from the acknowledge tap `[lily/Features/Profile/Views/DeleteAccountSheet.swift:DeleteAccountSheet]`.
 - Sheets: `SignInSheet` (a guest's Sign in, or feedback asked for as a guest), `DisplayNameSheet` from
   `dependencies.makeDisplayNameViewModel()` and `AboutSheet` from `dependencies.makeAboutViewModel()`

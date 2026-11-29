@@ -22,7 +22,8 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
     var lostAnswerError: (any Error)?
     let hold = RequestHold()
     var organizerUserID = "host"
-    private var entrySequence = 10
+    /// Shared with the `+Team` file, hence not `private`.
+    var entrySequence = 10
     private(set) var requestedScopes: [TournamentScope] = []
     private(set) var requestedPositions: [Coordinate?] = []
     private(set) var fetchedIDs: [String] = []
@@ -38,6 +39,9 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
         let userID: String
     }
     private(set) var removedEntries: [(id: String, entryID: String)] = []
+    /// Recorded by the `+Team` file, hence not `private(set)`.
+    var addedMembers: [AddedMember] = []
+    var captainChanges: [CaptainChange] = []
     private(set) var cancelledIDs: [String] = []
     private(set) var startedIDs: [String] = []
     private(set) var schedules: [(matchID: String, schedule: MatchSchedule)] = []
@@ -130,7 +134,9 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
         var entries = detail.entries
         let remaining = entries[index].removing(userID: userID)
         if let remaining { entries[index] = remaining } else { entries.remove(at: index) }
-        let tournament = detail.tournament.updatingEntries(count: entries.count, myEntryId: nil, at: .now)
+        // Only the caller's own exit clears their entry; a captain's removal of a teammate leaves it standing.
+        let myEntryId = userID == TestFixtures.user.id ? nil : detail.tournament.myEntryId
+        let tournament = detail.tournament.updatingEntries(count: entries.count, myEntryId: myEntryId, at: .now)
         store(detail.replacing(entries: entries).replacing(tournament: tournament))
         try throwLostAnswer()
         return remaining

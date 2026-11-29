@@ -130,7 +130,7 @@ final class LilyChatTests: LilyUITestCase {
         let delete = app.buttons["chat-clear"]
         openContextMenu(on: marta, until: delete)
         delete.tap()
-        confirmAlert("Delete chat")
+        confirm("Delete chat")
 
         XCTAssertTrue(marta.waitForNonExistence(timeout: 5), "the conversation left the Chats tab")
         let kickers = app.buttons[MockIDs.kickersRow]

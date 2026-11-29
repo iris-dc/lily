@@ -87,11 +87,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   private `UIViewRepresentable`.
 - `extension Binding { func isPresent<Wrapped>() -> Binding<Bool> where Value == Wrapped? }`
   [`lily/Core/UI/Layout/Binding+IsPresent.swift:Binding.isPresent`];
-  `confirmationDialog(item: Binding<Item?>, title: (Item) -> String, actions:)`,
-  `confirmationDialog(item:title:actions:message:)` and `alert(item:title:actions:message:)`
-  [`lily/Core/UI/Layout/Binding+IsPresent.swift:View.confirmationDialog(item:title:actions:)`,
-  `View.confirmationDialog(item:title:actions:message:)`, `View.alert(item:title:actions:message:)`]: the item-driven
-  forms of SwiftUI's presenters.
+  `alert(item:title:actions:message:)`
+  [`lily/Core/UI/Layout/Binding+IsPresent.swift:View.alert(item:title:actions:message:)`]: the item-driven form of
+  SwiftUI's alert. Since 2026-11-29 every confirmation in the app is this centered `alert(item:)` (each carrying an
+  explicit Cancel button); the two item-driven `confirmationDialog` forms went caller-less in that sweep and were
+  removed the same day.
 - `enum KeyboardDismissal` [`lily/Core/UI/Layout/KeyboardDismissal.swift:KeyboardDismissal`], main-actor:
   `static func dismissAndWait(atMost timeout: Duration) async`, ends editing on the key window and, if a hide began,
   waits for `keyboardDidHideNotification` bounded by `Deadline.within` (`lily/Core/Concurrency`); `static func
@@ -156,9 +156,12 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   controller is the first `UIViewController` up the `UIResponder.next` chain; the reader view has
   `isUserInteractionEnabled = false` [`lily/Core/UI/Layout/ArrivalReader.swift:ArrivalReader.ReaderView.didMoveToWindow`].
 - `Binding.isPresent`: `get` is `wrappedValue != nil`; `set` writes `nil` only on `false`, `true` is a no-op
-  [`lily/Core/UI/Layout/Binding+IsPresent.swift:Binding.isPresent`]. The `item:` presenters pass
-  `isPresented: item.isPresent()`, `presenting: item.wrappedValue` and title `item.wrappedValue.map(title) ?? ""`; the
-  dialogs add `titleVisibility: .visible` [`lily/Core/UI/Layout/Binding+IsPresent.swift:View.confirmationDialog(item:title:actions:)`].
+  [`lily/Core/UI/Layout/Binding+IsPresent.swift:Binding.isPresent`]. The `item:` alert passes
+  `isPresented: item.isPresent()`, `presenting: item.wrappedValue` and title `item.wrappedValue.map(title) ?? ""`;
+  it hosts itself on a zero-size `Color.clear` `background` wearing `.tint(Color.lilyInk)` — the alert takes
+  the tint of the node it is attached to, and the accent would paint a plain action (Cancel, Start) as red as a
+  destructive one (2026-11-29)
+  [`lily/Core/UI/Layout/Binding+IsPresent.swift:View.alert(item:title:actions:message:)`].
 - `KeyboardDismissal.dismissAndWait`: the `keyboardWillHideNotification` observer is added before
   `keyWindow?.endEditing(true)` and removed right after; `guard seen.isGoing else { return }`, so it waits only when a
   hide began during `endEditing`; then it awaits the first `keyboardDidHideNotification` under

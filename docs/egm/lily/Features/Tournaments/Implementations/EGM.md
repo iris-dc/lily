@@ -21,7 +21,7 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
 
 - `[lily/Features/Tournaments/Implementations/RemoteTournamentRepository.swift:RemoteTournamentRepository]`:
   `final class RemoteTournamentRepository: TournamentRepository`, `init(client: any APIClient)`; implements all
-  fifteen protocol requirements, each as one `send(request, failingWith:)`. Private: `send(_:failingWith:)`,
+  seventeen protocol requirements (the team management 2026-11-29), each as one `send(request, failingWith:)`. Private: `send(_:failingWith:)`,
   `static listRequest(for:near:)` (switches on `.group(id)`, `.upcoming`, `.mine`), `static scopeItems(for:)`
   (`scope` query item from `TournamentScope.wireName`, none when nil).
 - `[lily/Features/Tournaments/Implementations/RemoteTournamentInviteRepository.swift:RemoteTournamentInviteRepository]`:
@@ -40,7 +40,8 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   (in registration or in progress), `openOrganizedCount`, `noteInvitee(of:)`, `invited(_:)`. Implements
   `tournaments(in:near:)`, `tournament(id:)`, `create(_:)`, `update(id:_:)`, `cancel(id:)` here.
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.join(id:teamName:)]`:
-  `join`, `joinTeam`, `leave`, `removeEntry`; `openInRoomsCount`; private `requireRoomSlot(_:)`, `requireEnterable`,
+  `join`, `joinTeam`, `addMember`, `makeCaptain` (both 2026-11-29), `leave`, `removeEntry`; `openInRoomsCount`;
+  private `requireManages(_:in:)`, `requireRoomSlot(_:)`, `requireEnterable`,
   `counting(_:entries:departed:)`, `enter(_:logging:)`, `depart(_:userIDs:logging:)`, `nextEntryID(in:)`.
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Matches.swift:MockTournamentRepository.start(id:)]`:
   `start`, `report`, `confirm`, `dispute`, `walkover`, `schedule`; private `runningMatch`, `requireOrganizer`,
@@ -136,6 +137,15 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   caller's cap, `.entryNotFound`, `.alreadyEntered` (same entry), `.teamFull`, then the tournament's own refusals. `leave`: only the player, their captain or the organiser
   (`.insufficientRole`), only during registration (`.registrationClosed`), target must be in the entry
   (`.entryNotFound`).
+- `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.addMember(id:entryID:name:)]`
+  (2026-11-29): refusal order as the backend's transaction reads it: `.sessionExpired`, the read rule, a
+  `TeamNameIssue` in the trimmed name (`.tournamentActionFailed`; Laurel validates the body first), `.entryNotFound`,
+  `requireManages` (the entry's captain or the organiser by the marker, `.insufficientRole`), `.teamFull`, then
+  `.registrationClosed` on any non-registration status; the member is stored as `manual#mock-<n>` with
+  `manual: true`, and no room moves — a hand-added player has no account. `makeCaptain` checks `.sessionExpired`,
+  the read rule, `.entryNotFound`, `requireManages`, then refuses a target not in the entry or hand-added as
+  `.entryNotFound` (the backend's word) and a closed window as `.registrationClosed`; the entry is stored through
+  `transferringCaptain(to:)`, the roster led by the new captain.
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository+Entries.swift:MockTournamentRepository.counting(_:entries:departed:)]`:
   `channelEpoch` increments only when someone other than the organiser departs; new entry ids are
   `entryID(tournamentID:, index: 100 + entrySequence)` and the new seed is the current maximum plus one.
@@ -179,6 +189,8 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
 | `update(id:_:)` | PUT `/api/tournaments/{id}` | `UpdateTournamentPayload` | `TournamentDetail` | `.tournamentUpdateFailed` |
 | `join(id:teamName:)` | POST `/api/tournaments/{id}/entries` | `CreateEntryPayload` | `TournamentEntry` | `.tournamentActionFailed` |
 | `joinTeam(id:entryID:)` | POST `.../entries/{entryID}/members` | none | `TournamentEntry` | `.tournamentActionFailed` |
+| `addMember(id:entryID:name:)` | POST `.../entries/{entryID}/members/manual` | `ManualMemberPayload` | `TournamentEntry` | `.tournamentActionFailed` |
+| `makeCaptain(id:entryID:userID:)` | PUT `.../entries/{entryID}/captain` | `CaptainPayload` | `TournamentEntry` | `.tournamentActionFailed` |
 | `leave(id:entryID:userID:)` | DELETE `.../entries/{entryID}/members/{userID}` | none | `OptionalBody<TournamentEntry>` | `.tournamentActionFailed` |
 | `removeEntry(id:entryID:)` | DELETE `.../entries/{entryID}` | none | `NoContent` | `.tournamentActionFailed` |
 | `start(id:)` | POST `/api/tournaments/{id}/start` | none | `TournamentDetail` | `.tournamentActionFailed` |
@@ -195,11 +207,13 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.create(_:)]`:
   every mock write mutates `details` through `store(_:)` and mirrors the room: `groups.registerRoom` on create,
   `groups.syncRoom` after update, join, leave and removal, `groups.admitToRoom` on join, `groups.leaveRoom` per
-  departing user; `noteInvitee(of:)` mutates `invitedTournamentIDs`; `join` increments `entrySequence`; `create` and
+  departing user (`addMember` and `makeCaptain` move no room member, 2026-11-29); `noteInvitee(of:)` mutates
+  `invitedTournamentIDs`; `join` and `addMember` increment `entrySequence`; `create` and
   `update` write `drafts` (a repeated create with other details is `.createIdReused`).
 - `[lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.tournaments(in:near:)]`:
   logging under `.tournaments`: reads at debug ("Mock tournaments served for scope ...", "Mock tournament ...
-  served"), every write at info (created or replayed, updated, cancelled, joined, left, removed, started, result,
+  served"), every write at info (created or replayed, updated, cancelled, joined, left, removed, added by hand,
+  captaincy moved, started, result,
   confirmed, dispute, walkover, scheduled or cleared, repeated writes, and "completed" when a result ends the
   tournament).
 - `[lily/Features/Tournaments/Implementations/MockTournamentInviteRepository.swift:MockTournamentInviteRepository.invite(groupID:userID:)]`:

@@ -98,11 +98,17 @@ extension LilyTournamentTests {
         XCTAssertTrue(app.navigationBars["Details"].waitForNonExistence(timeout: 10), "the wizard must close once created")
     }
 
-    /// Picks a segment of the detail's picker, scrolling back to it when the segment's content pushed it off screen.
+    /// Picks a segment of the detail's picker, wherever it stands: below the fold while the Your team card sits above
+    /// it (short drags, so it is not flung past the top), above it once a segment's content pushed it off screen.
     @MainActor
     func pickSection(_ title: String) {
         let picker = app.segmentedControls["tournament-section"]
-        scrollUntilHittable(picker, direction: .down, maxSwipes: 4)
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the detail offers its segments")
+        if picker.frame.midY > app.frame.midY {
+            dragUpUntilHittable(picker)
+        } else {
+            scrollUntilHittable(picker, direction: .down, maxSwipes: 4)
+        }
         picker.buttons[title].tap()
     }
 

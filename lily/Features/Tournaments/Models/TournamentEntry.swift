@@ -7,12 +7,18 @@ nonisolated struct EntryMember: Hashable, Codable, Sendable {
     /// The player's account was deleted (the deletion contract's tombstone, mapped by `Tombstone`): the stored
     /// `displayName` is the placeholder. Absent unless true.
     let deleted: Bool?
+    /// Added by hand by the captain, under a name alone: no account behind the id, so no profile and no room row.
+    /// Absent unless true.
+    let manual: Bool?
 
-    init(userId: String, displayName: String, deleted: Bool? = nil) {
+    init(userId: String, displayName: String, deleted: Bool? = nil, manual: Bool? = nil) {
         self.userId = userId
         self.displayName = displayName
         self.deleted = deleted
+        self.manual = manual
     }
+
+    var isManual: Bool { manual == true }
 }
 
 /// One entry of a tournament: a player entered alone (named after themselves, their own captain) or a team its captain
@@ -68,13 +74,25 @@ nonisolated struct TournamentEntry: Identifiable, Hashable, Codable, Sendable {
         return copy
     }
 
-    /// A player left or was removed; the captaincy passes to the next member. `nil` once the entry is empty, which the
-    /// backend deletes outright while registration is open.
+    /// A player left or was removed; the captaincy passes to the next account-holding member, never to a hand-added
+    /// one. `nil` once no account-holding member remains: a team of placeholders has no owner, so the backend deletes
+    /// the entry whole, like an emptied one.
     func removing(userID: String) -> TournamentEntry? {
         var copy = self
         copy.members.removeAll { $0.userId == userID }
-        guard let next = copy.members.first else { return nil }
+        guard let next = copy.members.first(where: { !$0.isManual }) else { return nil }
         if copy.captainUserId == userID { copy.captainUserId = next.userId }
+        return copy
+    }
+
+    /// The captaincy handed to `userID`, who leads the members like a fresh captain would (the backend keeps the
+    /// captain first).
+    func transferringCaptain(to userID: String) -> TournamentEntry {
+        var copy = self
+        copy.captainUserId = userID
+        if let index = copy.members.firstIndex(where: { $0.userId == userID }) {
+            copy.members.insert(copy.members.remove(at: index), at: 0)
+        }
         return copy
     }
 
@@ -84,7 +102,9 @@ nonisolated struct TournamentEntry: Identifiable, Hashable, Codable, Sendable {
         var copy = self
         if captainUserId == marker { copy.captainUserId = userID }
         copy.members = members.map {
-            $0.userId == marker ? EntryMember(userId: userID, displayName: $0.displayName, deleted: $0.deleted) : $0
+            $0.userId == marker
+                ? EntryMember(userId: userID, displayName: $0.displayName, deleted: $0.deleted, manual: $0.manual)
+                : $0
         }
         return copy
     }

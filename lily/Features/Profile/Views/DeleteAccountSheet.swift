@@ -37,13 +37,17 @@ struct DeleteAccountSheet: View {
         .presentationDetents([.large])
         .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isLocked)
         .task { await viewModel.prepare() }
-        .confirmationDialog(Copy.dialogTitle, isPresented: $isConfirming, titleVisibility: .visible) {
+        .alert(Copy.dialogTitle, isPresented: $isConfirming) {
             Button(Copy.confirmAction, role: .destructive) {
                 Task { await viewModel.confirmDeletion() }
             }
+            Button(AppBranding.Forms.cancel, role: .cancel) {}
         } message: {
             Text(Copy.irreversible)
         }
+        // The alert takes this node's tint; ink keeps Cancel visibly the plain way out (the sheet's own content
+        // re-tints itself accent inside its NavigationStack).
+        .tint(Color.lilyInk)
     }
 
     /// What deleting touches, each consequence a marked row: one plural line per non-zero count (zero rows dropped),

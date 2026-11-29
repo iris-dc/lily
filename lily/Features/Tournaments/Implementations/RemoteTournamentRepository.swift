@@ -42,6 +42,18 @@ final class RemoteTournamentRepository: TournamentRepository {
         return try await send(.post(path), failingWith: .tournamentActionFailed)
     }
 
+    func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry {
+        let path = AppConfig.API.Paths.tournamentEntryManualMembers(id: id, entryID: entryID)
+        let request = APIRequest<TournamentEntry>.post(path, body: ManualMemberPayload(name: name))
+        return try await send(request, failingWith: .tournamentActionFailed)
+    }
+
+    func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry {
+        let path = AppConfig.API.Paths.tournamentEntryCaptain(id: id, entryID: entryID)
+        let request = APIRequest<TournamentEntry>.put(path, body: CaptainPayload(userId: userID))
+        return try await send(request, failingWith: .tournamentActionFailed)
+    }
+
     /// A `204` (the entry emptied) decodes as no entry.
     func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry? {
         let path = AppConfig.API.Paths.tournamentEntryMember(id: id, entryID: entryID, userID: userID)
