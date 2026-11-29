@@ -117,7 +117,10 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   while `showsOpenChat`, `.canJoin` a `BusyButton` (join) and `.guest` a sign-in button, both
   `lilyProminentButton()`, `.inviteOnly` a `DetailBarNotice`, `.full` a `BusyButton` reading "Group is full" in the
   prominent style (the join and full `BusyButton`s spinnerless — `showsSpinner: false`, busy only guards the
-  second tap, 2026-11-28); the join, sign-in and full buttons share `groupJoin`
+  second tap, 2026-11-28); the join, sign-in and full buttons share `groupJoin`; the bar wears
+  `.detailBarMorph(on:)` keyed on a private `Equatable` `BarKey` (the `access` plus `canInvite(in:)`,
+  `canCreateEvents(in:)` and `showsOpenChat`) and the two icon circles `.detailBarIconTransition()`, so a landed
+  join cross-fades the primary and scales the circles in as the layout slides (2026-11-29)
   [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.actionBar`].
 - `GroupDetailMenu` items are gated: Invite by `canInvite`, Create tournament by `AppConfig.FeatureFlags.tournaments
   && canCreateEvents`, Edit by `canEdit`, Leave (destructive) by `canLeave`, Report by `viewModel.canReport`, Delete

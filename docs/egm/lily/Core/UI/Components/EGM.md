@@ -4,7 +4,7 @@ Source: `lily/Core/UI/Components/`
 
 ## Overview
 
-The reusable SwiftUI pieces every feature screen is built from, 52 files with no subfolders: the screen scaffold and
+The reusable SwiftUI pieces every feature screen is built from, 53 files with no subfolders: the screen scaffold and
 its aurora (`ContentScreen`, `AuroraBackground`, `FilmGrainOverlay`), the button, chip, picker and field modifiers that give
 the app its one look, the cards, titles, rows, avatars, sport marks (`sportFill`)
 and tiles, the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `AvatarStack`, `PeopleSummaryRow`,
@@ -192,7 +192,11 @@ use the generated `Color.lily*` asset symbols.
   `safeAreaInset(edge: .bottom)` — the quiet icon actions leading, the primary control trailing in a
   `.frame(maxWidth: .infinity)` slot, `Layout.detailMargin`/`Spacing.md` padding under `readableColumn()`,
   transparent over the content — and `DetailBarNotice(text:)` (same file), the caption-on-glass state line standing
-  where a button would be ("You're in", "Invite only").
+  where a button would be ("You're in", "Invite only"). Same file (2026-11-29), the write-morph pair:
+  `View.detailBarMorph(on value: some Equatable)`, the private `DetailBarMorph` modifier — one implicit animation
+  keyed on the caller's standing, so a landed write cross-fades the primary control in place and the layout slides —
+  and `View.detailBarIconTransition()`, worn by a bar's icon circles so they arrive and leave scaling through
+  transparency [`lily/Core/UI/Components/DetailActionBar.swift:View.detailBarMorph(on:)`, `View.detailBarIconTransition`].
 - Carousel: `TileCarousel<Item: Identifiable, SeeAll: Hashable, Tile>(items:, title:, seeAll:, seeAllIdentifier:, identifier:, rows: Int = 1, tileHeight: CGFloat, tile: (Item, _ fillsWidth: Bool) -> Tile)`,
   `TileLink<Value: Hashable, Tile>(value:, identifier:, tile:)`, `TileContent(avatar: AvatarCircle, title:, lines: [String])` (an `HStack` of the avatar, a `CaptionedTitle` and a spacer)
   [`lily/Core/UI/Components/TileCarousel.swift:TileCarousel`, `TileLink`, `TileContent`].
@@ -330,6 +334,10 @@ use the generated `Color.lily*` asset symbols.
   leaves the primary alone [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`]; `DetailBarNotice`
   reads `LilyTheme.Fonts.caption` in `.secondary` on `lilyChip(.regular)` glass, so it stays legible over whatever
   scrolled under the transparent bar [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarNotice`].
+  `DetailBarMorph` animates with `.spring(duration: DesignTokens.Duration.normal)` only while
+  `motion.allowsMovement` (`\.motion`) and passes `nil` otherwise, so the bar snaps under Reduce Motion;
+  `detailBarIconTransition` is `.transition(.scale.combined(with: .opacity))`, run by the bar's one animation
+  (2026-11-29) [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarMorph`].
 - `FilterDropdownButton` stays a popover on compact widths (`presentationCompactAdaptation(.popover)`); since
   2026-11-05 only the Discover type filters use it (Explore's events filter is a form sheet, `EventFilterSheet`);
   `DropdownPanel`

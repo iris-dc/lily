@@ -20,6 +20,30 @@ struct DetailActionBar<Icons: View, Primary: View>: View {
     }
 }
 
+/// The bar's reshuffle after a write (Join turning into Leave, the chat and invite circles arriving): one implicit
+/// animation keyed on the caller's standing, so the primary cross-fades in place and the layout slides instead of
+/// snapping; still under Reduce Motion. The icon circles wear `detailBarIconTransition` so they scale in and out.
+private struct DetailBarMorph<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.motion) private var motion
+
+    func body(content: Content) -> some View {
+        content.animation(motion.allowsMovement ? .spring(duration: DesignTokens.Duration.normal) : nil, value: value)
+    }
+}
+
+extension View {
+    /// On the `DetailActionBar`: animates the bar's buttons whenever `value` moves (the participation, the access).
+    func detailBarMorph(on value: some Equatable) -> some View {
+        modifier(DetailBarMorph(value: value))
+    }
+
+    /// On a bar icon circle: arrives and leaves scaling through transparency, under the bar's one animation.
+    func detailBarIconTransition() -> some View {
+        transition(.scale.combined(with: .opacity))
+    }
+}
+
 /// A state line in the bar where a button would be ("You're in", "Invite only"): quiet ink on glass so it stays
 /// legible over whatever scrolled under the transparent bar.
 struct DetailBarNotice: View {

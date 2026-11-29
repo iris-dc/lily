@@ -139,3 +139,10 @@ A tournament (slice L1 of the tournaments plan, 2026-10-04; debug builds, behind
   refetch); `TournamentDetailLoadTests.openChatRemapsAMissingRoomToTheTournamentsChatCopy` pins the level.
 - 2026-11-27 — Tournament detail redesigned (the dated entry in `design-and-ui.md`): centered header with "format · status" and the winner line under it; the facts card gained the "Hosted in" line; the People card's Organised-by row opens the organiser's profile and the Players/Teams row pushes `TournamentPeopleView` (the entries list, Join team, and the organiser's removals asked there); `TournamentDetailSection` lost `.entries` and the picker defaults to the bracket or standings. Enter/Create team/Leave moved to the pinned bar; `TournamentMenu` keeps Start, Edit, Cancel and Report alone. "You organise this tournament" now shows only once registration closed — while it is open the menu's Start and Edit already say it.
 - 2026-11-28 — The People card is one row (`design-and-ui.md`, same date): "Organised by <organiser>" over the entries count; the pushed list now opens with an "Organised by" section whose row is the organiser's profile. Join and Join team act without the spinner.
+- 2026-11-29 — The team flow made obvious (the owner: "Create team" said nothing, and a fresh team's captain had no
+  idea how to add people): the bar's entry button reads "Join with your team" (the sheet it opens keeps "Create team"
+  as its submit); naming a team opens the invite sheet at once (`TournamentDetailView`'s `onChange(of: presentedSheet)`
+  — a cancelled sheet opens nothing); and the caller's own team's card in the entries list carries "Invite players"
+  while registration is open and the team has a seat (`mayInvitePlayers(to:)`, `tournament-team-invite-<id>`), the
+  sheet hosted by `TournamentPeopleView`. Machine translations for the two new keys; the native read owed since
+  2026-11-27 covers them.

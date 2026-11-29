@@ -16,13 +16,13 @@ nonisolated extension AppConfig {
         static let maxLength = 300
     }
 
-    /// The delete-account flow (the deletion contract).
     /// The caller's own Activity screen.
     enum Activity {
         /// How many rows a section shows at first, and how many each "Show more" reveals.
         static let visibleBatch = 5
     }
 
+    /// The delete-account flow (the deletion contract).
     enum AccountDeletion {
         /// How often the locked sheet re-reads `GET /api/me` until a 401 or `USER_NOT_FOUND` settles the deletion.
         static let pollInterval: Duration = .seconds(2)

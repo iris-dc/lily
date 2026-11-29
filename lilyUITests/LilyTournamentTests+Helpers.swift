@@ -29,6 +29,11 @@ extension LilyTournamentTests {
         assertBecomesEnabled(submit, "two characters make a team name")
         submit.tap()
         XCTAssertTrue(app.navigationBars["Name your team"].waitForNonExistence(timeout: 10), "the sheet must close once entered")
+        // Naming a team opens the invite sheet (adding players is the next step); these walks move on without inviting.
+        let inviteBar = app.navigationBars["Invite people"]
+        XCTAssertTrue(inviteBar.waitForExistence(timeout: 10), "the invite sheet follows a new team")
+        inviteBar.buttons["Done"].tap()
+        XCTAssertTrue(inviteBar.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["tournament-leave"].waitForExistence(timeout: 10), "an entrant may leave")
     }
 

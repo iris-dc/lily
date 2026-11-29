@@ -5,7 +5,7 @@ Source: `lily/Config/`
 ## Overview
 
 Four `nonisolated enum` namespaces, each a root file plus `+Area.swift` files that are `nonisolated extension`s of the
-root or of one of its nested enums (78 files, about 4,100 lines). `AppConfig` is the non-visual configuration: API
+root or of one of its nested enums (80 files, about 4,300 lines). `AppConfig` is the non-visual configuration: API
 paths and base URLs, limits mirrored from the Laurel backend, launch-argument literals, feature flags, Cognito ids.
 `AppBranding` holds every user-facing string as a computed `static var` or `static func` whose body is
 `localized("English text")`, so the English text is the catalog key. `DesignTokens` holds the visual constants and
@@ -288,7 +288,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Kebab-case, area-prefixed `static let` literals: root (`events-filter`, `create-submit`, `auth-email`, `event-action-chat` and `event-action-invite` — the event
   detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) —
   `event-hosted-group`, the detail's group card (2026-11-28), ...),
-  +Groups (`chat-list`, `chat-composer`, `create-group`, ...), +Tournaments (45 literals and 6 builders, e.g. `match-score-a`; `tournament-action-chat` and
+  +Groups (`chat-list`, `chat-composer`, `create-group`, ...), +Tournaments (43 literals and 7 builders, e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
   the menu-era `tournament-open-chat` and `tournament-invite` left with their items), +Polls,
   +Attachments, +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
@@ -325,11 +325,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `inviteSend(_:)`, `inboxItem(_:)`, `inboxAccept(_:)`, `inboxDecline(_:)`, `participantRow(_:)`, `pollOptionField(_: Int)`,
   `pollOption(_: Int)`, `chatAttachment(clientID:)`, `chatAttachmentRemove(clientID:)`, `messageAttachmentImage(id:)`,
   `messageAttachmentVideo(id:)`, `messageAttachmentFile(id:)`, `tournamentRow(_:)`, `entryRow(_:)`,
-  `tournamentJoinTeam(_:)`, `match(_:)`, `matchWalkoverWinner(_:)`, `standing(_:)`.
+  `tournamentJoinTeam(_:)`, `tournamentTeamInvite(_:)` (`tournament-team-invite-<id>`, the own-team Invite players,
+  2026-11-29), `match(_:)`, `matchWalkoverWinner(_:)`, `standing(_:)`.
 
 ## Invariants
 
-- Every top-level declaration in all 77 files is `nonisolated`: the four root enums and every `extension`
+- Every top-level declaration in all 80 files is `nonisolated`: the four root enums and every `extension`
   (`grep -c nonisolated` is 42 across the 15 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
   `grep "^extension\|^enum\|^struct" lily/Config/AppBranding*.swift` returns nothing). No `Sendable`, `@MainActor` or
   other isolation annotation appears in the directory.

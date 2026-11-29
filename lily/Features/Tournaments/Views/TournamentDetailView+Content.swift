@@ -85,7 +85,8 @@ extension TournamentDetailView {
     }
 
     /// Chat and invite as quiet circles, the enter/leave control as the primary; nothing mounts for a guest, who has
-    /// nothing to do here.
+    /// nothing to do here. A landed entry morphs the bar: the primary cross-fades and the circles scale in as the
+    /// layout slides.
     @ViewBuilder var actionBar: some View {
         let permissions = viewModel.permissions
         if permissions.showsActionRow || viewModel.participation != .hidden {
@@ -99,6 +100,7 @@ extension TournamentDetailView {
                     .lilyGlassIconButton()
                     .accessibilityLabel(AppBranding.Groups.openChat)
                     .accessibilityIdentifier(AccessibilityIdentifiers.tournamentActionChat)
+                    .detailBarIconTransition()
                 }
                 if permissions.canInvite {
                     Button {
@@ -109,11 +111,19 @@ extension TournamentDetailView {
                     .lilyGlassIconButton()
                     .accessibilityLabel(AppBranding.Groups.invite)
                     .accessibilityIdentifier(AccessibilityIdentifiers.tournamentActionInvite)
+                    .detailBarIconTransition()
                 }
             } primary: {
                 primaryControl
             }
+            .detailBarMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
+    }
+
+    /// What the bar draws, as one value: a change animates the bar's reshuffle.
+    private struct BarKey: Equatable {
+        let participation: TournamentParticipation
+        let permissions: TournamentPermissions
     }
 
     /// The one thing the caller can do, as `TournamentParticipation` decides it; the states with nothing to do read
@@ -127,7 +137,7 @@ extension TournamentDetailView {
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentJoin)
         case .createTeam:
-            Button(Copy.createTeam) { presentedSheet = .teamName }
+            Button(Copy.joinWithTeam) { presentedSheet = .teamName }
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentCreateTeam)
         case .leave:

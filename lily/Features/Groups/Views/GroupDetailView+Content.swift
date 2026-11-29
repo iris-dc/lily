@@ -55,7 +55,8 @@ extension GroupDetailView {
     }
 
     /// Invite and create-event as quiet circles, then the one thing to do: members open the chat, outsiders join (a
-    /// guest through sign-in), and whoever cannot act is told why in the bar's notice.
+    /// guest through sign-in), and whoever cannot act is told why in the bar's notice. A landed join morphs the bar:
+    /// the primary cross-fades and the circles scale in as the layout slides.
     var actionBar: some View {
         DetailActionBar {
             if viewModel.access.canInvite(in: group) {
@@ -67,6 +68,7 @@ extension GroupDetailView {
                 .lilyGlassIconButton()
                 .accessibilityLabel(Copy.invite)
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupInvite)
+                .detailBarIconTransition()
             }
             if viewModel.access.canCreateEvents(in: group) {
                 Button {
@@ -77,10 +79,23 @@ extension GroupDetailView {
                 .lilyGlassIconButton()
                 .accessibilityLabel(Copy.createGame)
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupCreateEvent)
+                .detailBarIconTransition()
             }
         } primary: {
             primaryControl
         }
+        .detailBarMorph(on: BarKey(access: viewModel.access,
+                                   canInvite: viewModel.access.canInvite(in: group),
+                                   canCreate: viewModel.access.canCreateEvents(in: group),
+                                   showsChat: viewModel.showsOpenChat))
+    }
+
+    /// What the bar draws, as one value: a change animates the bar's reshuffle.
+    private struct BarKey: Equatable {
+        let access: GroupAccess
+        let canInvite: Bool
+        let canCreate: Bool
+        let showsChat: Bool
     }
 
     @ViewBuilder private var primaryControl: some View {

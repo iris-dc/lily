@@ -4,7 +4,7 @@ import XCTest
 /// the type-body limit, like the event and tournament classes.
 extension LilyGroupsTests {
     /// A tab switch is no pop: with the chat open in place, leaving for Explore (⌘2 — the hidden bar offers no tap
-    /// target) and coming back finds the chat still covering the bar; the detail hides the bar itself (2026-11-24),
+    /// target) and coming back finds the chat still covering the bar; the detail hides the bar itself,
     /// so only the pop to the stack's root brings it back.
     @MainActor
     func testTabSwitchKeepsTheBarHiddenOverTheChatOpenedInPlace() {

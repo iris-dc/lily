@@ -14,9 +14,12 @@ struct TournamentPeopleView: View {
     /// which would replace the loaded entries; the first one survives.
     @State private var viewModel: TournamentDetailViewModel
     @State private var confirmation: TournamentConfirmation?
+    @State private var isInviting = false
+    private let dependencies: AppDependencies
 
-    init(viewModel: TournamentDetailViewModel) {
+    init(viewModel: TournamentDetailViewModel, dependencies: AppDependencies) {
         _viewModel = State(initialValue: viewModel)
+        self.dependencies = dependencies
     }
 
     private typealias Copy = AppBranding.Tournaments
@@ -27,7 +30,10 @@ struct TournamentPeopleView: View {
                 if let detail = viewModel.shownDetail, !viewModel.isPreviewing {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                         organiserSection(detail.tournament)
-                        TournamentEntriesSegment(viewModel: viewModel, detail: detail) { confirmation = .removeEntry($0) }
+                        TournamentEntriesSegment(viewModel: viewModel,
+                                                 detail: detail,
+                                                 onInvite: { isInviting = true },
+                                                 onRemove: { confirmation = .removeEntry($0) })
                     }
                     .padding(DesignTokens.Layout.detailMargin)
                     .readableColumn()
@@ -42,6 +48,10 @@ struct TournamentPeopleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
         .task { await viewModel.loadIfNeeded() }
+        .sheet(isPresented: $isInviting) {
+            InvitePeopleSheet(viewModel: dependencies.makeTournamentInvitePeopleViewModel(for: viewModel.destination.id),
+                              errorCenter: dependencies.errorCenter)
+        }
         .confirmationDialog(item: $confirmation,
                             title: { $0.title(name: viewModel.name) },
                             actions: { confirmationButton(for: $0) })
@@ -79,6 +89,7 @@ struct TournamentPeopleView: View {
     let dependencies = AppDependencies.makeMock()
     let destination = MockTournamentFixtures.make(now: .now)[1].tournament.destination
     NavigationStack {
-        TournamentPeopleView(viewModel: dependencies.makeTournamentDetailViewModel(for: destination) { _ in })
+        TournamentPeopleView(viewModel: dependencies.makeTournamentDetailViewModel(for: destination) { _ in },
+                             dependencies: dependencies)
     }
 }

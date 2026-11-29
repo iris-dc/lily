@@ -140,6 +140,27 @@ struct TournamentDetailViewModelTests {
         #expect(fresh.state == .notFound && !fresh.isGone, "a stale row's 404 keeps the empty state")
     }
 
+    /// "Invite players" is the caller's own team's and only while it has a seat; another team offers Join instead.
+    @Test func invitePlayersIsForTheCallersOwnTeamWithRoom() async {
+        let you = EntryMember(userId: TestFixtures.user.id, displayName: "You", deleted: nil)
+        let second = EntryMember(userId: "m2", displayName: "A", deleted: nil)
+        let mine = TournamentEntry.fixture(id: "e-mine", members: [you])
+        let full = TournamentEntry.fixture(id: "e-full", members: [you, second], seed: 2)
+        let other = TournamentEntry.fixture(id: "e-other", seed: 3)
+        harness.repository.details["t"] = .fixture(tournament: .fixture(teamSize: 2, myEntryId: "e-mine"),
+                                                   entries: [mine, full, other])
+        let viewModel = harness.makeDetailViewModel(for: destination)
+        await viewModel.load()
+
+        #expect(viewModel.mayInvitePlayers(to: mine), "the caller's team has a seat left")
+        #expect(!viewModel.mayInvitePlayers(to: other), "someone else's team offers Join, never invites")
+
+        harness.repository.details["t"] = .fixture(tournament: .fixture(teamSize: 2, myEntryId: "e-full"),
+                                                   entries: [mine, full, other])
+        await viewModel.load()
+        #expect(!viewModel.mayInvitePlayers(to: full), "a full team has nobody left to bring")
+    }
+
     @Test func theOrganiserGetsEditCancelAndTheMenuUntilTheTournamentIsOver() async {
         harness.repository.details["t"] = .fixture(tournament: .fixture(organizerUserId: TestFixtures.user.id))
         let viewModel = harness.makeDetailViewModel(for: destination)

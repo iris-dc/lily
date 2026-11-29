@@ -15,7 +15,8 @@ conformers ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) behind the draft she
 (`TournamentRepository`, `IdentityProvider`, `LocationService`, `ListSnapshotStore`, `Logging`, `PushOptIn`,
 `GroupRepository`, `InteractionRecorder`) or a shared store (`ChangeTracker`, `ErrorCenter`,
 `MyGroupsStore`); the models they manipulate are in [`../Models/EGM.md`](../Models/EGM.md). None
-of the seven files sends invites; the invite sheet is the shared one built by `AppDependencies`.
+of the seven files sends invites; the invite sheet is the shared one built by `AppDependencies`, and
+`mayInvitePlayers(to:)` (2026-11-29) only gates the entries list's invite button.
 
 ## Interface
 
@@ -66,7 +67,8 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   popup names the tournament's chat, never a group; sets `openedRoom`),
   `cancel() async`: the actions shared by the menu and the in-body action row that write no entry and no match.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.join]`:
-  `canJoin(_ entry:) -> Bool`, `join() async`, `@discardableResult createTeam(named:onEntered: () -> Void = {}) async -> Bool`,
+  `canJoin(_ entry:) -> Bool`, `mayInvitePlayers(to entry:) -> Bool` (2026-11-29), `join() async`,
+  `@discardableResult createTeam(named:onEntered: () -> Void = {}) async -> Bool`,
   `joinTeam(_ entry:) async`, `leave() async`, `removeEntry(_ entry:) async`.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.report]`:
   `hasMatches`, `actions(for:) -> MatchActions`, `entryName(_:) -> String`, `start() async`, and the
@@ -151,7 +153,9 @@ of the seven files sends invites; the invite sheet is the shared one built by `A
   transaction; `pushOptIn.offerReminders()` runs only after a landed enter, outside the gate; `createTeam` runs
   `onEntered` first, before the Mine reload and the offer, and answers whether the team exists. `leave` needs `myEntryId` and a caller, and drops the room from `myGroups` only for a
   non-organiser. `canJoin` needs `permissions.canJoinTeams`, a registered entry and a free seat; a full tournament is
-  no bar.
+  no bar. `mayInvitePlayers(to:)` is true only for the caller's own entry (`tournament.myEntryId == entry.id`) under
+  `permissions.canInvite`, registered and not `isFull(teamSize:)` — the entries list's "Invite players" gate, pinned
+  by `TournamentDetailViewModelTests` (2026-11-29).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch]`:
   only `.network` and `.tournamentActionFailed` (`leavesTournamentWriteOutcomeUnknown`, the same rule as the entry
   writes') leave a match write's outcome unknown and trigger `readBack`; a refusal propagates as the backend's word. `readBack` refetches the detail and asks `MatchWrite.landed(on:callerID:)`:

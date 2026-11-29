@@ -32,6 +32,13 @@ extension TournamentDetailViewModel {
         await enter("Join team") { [self] in try await repository.joinTeam(id: destination.id, entryID: entry.id) }
     }
 
+    /// Whether the caller may bring players into this team: it is their own, invites are open (the bar's rule), and
+    /// the team still has a seat. The entries list offers "Invite players" on it.
+    func mayInvitePlayers(to entry: TournamentEntry) -> Bool {
+        guard permissions.canInvite, let tournament, tournament.myEntryId == entry.id else { return false }
+        return entry.isRegistered && !entry.isFull(teamSize: tournament.teamSize)
+    }
+
     /// The caller leaves their entry.
     func leave() async {
         guard let entryID = tournament?.myEntryId, let userID = identity.currentUserID else { return }

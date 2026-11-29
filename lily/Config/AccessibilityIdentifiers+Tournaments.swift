@@ -70,6 +70,11 @@ nonisolated extension AccessibilityIdentifiers {
         "tournament-join-team-\(entryID)"
     }
 
+    /// "Invite players" on the caller's own team in the entries list.
+    static func tournamentTeamInvite(_ entryID: String) -> String {
+        "tournament-team-invite-\(entryID)"
+    }
+
     /// A match's cell in the bracket and its row in the list.
     static func match(_ id: String) -> String {
         "match-\(id)"

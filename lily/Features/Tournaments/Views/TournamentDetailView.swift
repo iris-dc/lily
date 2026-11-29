@@ -52,11 +52,11 @@ struct TournamentDetailView: View {
         // at once; another tournament's push (two details on one stack) builds a fresh one from the value.
         .navigationDestination(for: TournamentPeopleDestination.self) { people in
             if people.destination.id == viewModel.destination.id {
-                TournamentPeopleView(viewModel: viewModel)
+                TournamentPeopleView(viewModel: viewModel, dependencies: dependencies)
             } else {
                 TournamentPeopleView(viewModel: dependencies.makeTournamentDetailViewModel(for: people.destination) { _ in
                     dependencies.tournamentChanges.recordChange()
-                })
+                }, dependencies: dependencies)
             }
         }
         .toolbar {
@@ -89,6 +89,13 @@ struct TournamentDetailView: View {
         // Deleted while on screen: there is nothing left to show here (a first load's 404 keeps its empty state).
         .onChange(of: viewModel.isGone) {
             if viewModel.isGone { dismiss() }
+        }
+        // Naming a team enters the caller alone, so the invite sheet follows: adding players is the next step, not a
+        // hunt. A cancelled sheet (nothing entered) opens nothing.
+        .onChange(of: presentedSheet) { previous, current in
+            if previous == .teamName, current == nil, viewModel.tournament?.hasEntered == true {
+                presentedSheet = .invite
+            }
         }
         .chatDestination(item: $viewModel.openedRoom, dependencies: dependencies)
         .sheet(item: $presentedSheet) { sheet($0) }

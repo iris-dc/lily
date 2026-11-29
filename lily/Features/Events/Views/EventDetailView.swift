@@ -128,7 +128,8 @@ struct EventDetailView: View {
     }
 
     /// Chat and invite as quiet circles, the join/leave control as the primary; nothing mounts when the caller has
-    /// nothing to do here (a guest on a started game).
+    /// nothing to do here (a guest on a started game). A landed write morphs the bar: the primary cross-fades (Join
+    /// into Leave) and the circles scale in as the layout slides.
     @ViewBuilder private var actionBar: some View {
         let permissions = viewModel.permissions
         if permissions.showsActionRow || viewModel.participation != .hidden {
@@ -142,6 +143,7 @@ struct EventDetailView: View {
                     .lilyGlassIconButton()
                     .accessibilityLabel(AppBranding.Groups.openChat)
                     .accessibilityIdentifier(AccessibilityIdentifiers.eventActionChat)
+                    .detailBarIconTransition()
                 }
                 if permissions.canInvite {
                     Button {
@@ -152,11 +154,19 @@ struct EventDetailView: View {
                     .lilyGlassIconButton()
                     .accessibilityLabel(AppBranding.Groups.invite)
                     .accessibilityIdentifier(AccessibilityIdentifiers.eventActionInvite)
+                    .detailBarIconTransition()
                 }
             } primary: {
                 participationControl
             }
+            .detailBarMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
+    }
+
+    /// What the bar draws, as one value: a change animates the bar's reshuffle.
+    private struct BarKey: Equatable {
+        let participation: Participation
+        let permissions: EventPermissions
     }
 
     private var inviteSheet: some View {

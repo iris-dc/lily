@@ -30,8 +30,12 @@ nonisolated extension AppBranding {
         static var registrationClosed: String { localized("Registration closed") }
         /// The participation control and the entry rows.
         static var join: String { localized("Join tournament") }
+        /// The bar's entry button of a team tournament; the sheet it opens keeps "Create team" as its submit.
+        static var joinWithTeam: String { localized("Join with your team") }
         static var createTeam: String { localized("Create team") }
         static var joinTeam: String { localized("Join team") }
+        /// On the caller's own team in the entries list, while registration is open and the team has room.
+        static var invitePlayers: String { localized("Invite players") }
         static var leave: String { localized("Leave tournament") }
         static var captain: String { localized("Captain") }
         static var noEntries: String { localized("Nobody has entered yet") }

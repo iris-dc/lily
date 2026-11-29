@@ -226,7 +226,7 @@ final class LilyGroupsTests: LilyUITestCase {
     }
 
     /// "Open chat" on a group's detail opens the room in place, on the same stack, so Back returns to the detail
-    /// rather than to the Chats root; the room hides the tab bar and the detail keeps it hidden (2026-11-24), so the
+    /// rather than to the Chats root; the room hides the tab bar and the detail keeps it hidden, so the
     /// bar returns at Home's root, and the Chats tab still lists the room.
     @MainActor
     func testOpenChatFromGroupDetailComesBackToTheDetail() {

@@ -19,7 +19,7 @@ extension LilyTournamentTests {
         XCTAssertTrue(app.descendants(matching: .any)["people-row"].waitForExistence(timeout: 10),
                       "Back returns to the tournament's detail, not to the Chats list")
 
-        // The detail hides the tab bar (2026-11-24), so Chats is reached by its shortcut; the detail stays up on Home.
+        // The detail hides the tab bar, so Chats is reached by its shortcut; the detail stays up on Home.
         let room = app.buttons[MockIDs.kickersCupRoomRow]
         selectTabByShortcut(3, until: room)
         XCTAssertTrue(room.label.contains("Tournament"), "the Chats tab lists the room: \(room.label)")
