@@ -81,6 +81,16 @@ final class DiscoverGroupsViewModel {
         groups = snapshots.load([SportGroup].self, for: Self.snapshotKey(for: identity.currentUserID)) ?? []
     }
 
+    /// A screen built on a push starts from what a plain browse already shows (Explore's carousel behind "See all"):
+    /// its first page and its position, a hint for the first frame like the snapshot, so the screen opens on content
+    /// and the first appearance still searches. Nothing is taken from a narrowed or empty browse, nor once this one
+    /// has pages of its own.
+    func start(from shown: DiscoverGroupsViewModel) {
+        guard isInitialLoad, shown.effectiveQuery == nil, shown.typeFilter == nil, !shown.groups.isEmpty else { return }
+        groups = shown.groups
+        userLocation = shown.userLocation
+    }
+
     /// "Joined" on a card is one caller's answer, so the snapshot is kept under the caller it shows to.
     private static func snapshotKey(for userID: String?) -> ListSnapshotKey {
         ListSnapshotKey(list: AppConfig.Lists.discoverGroupsSnapshot, userID: userID)

@@ -14,7 +14,8 @@ iPad sidebar) are subtracted; `FlowArrangement` is the pure row-packing arithmet
 sizing shape the regular widths; and the tab bar's hide-and-show across a `NavigationStack` is owned by `TabBarHiding`
 (`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`). Two UIKit seams: `onArrival` (a screen's navigation transition
 has finished) and `KeyboardDismissal` (end editing and wait for the keyboard to be gone). `withoutAnimation(_:)`
-runs a state change with implicit animations disabled (2026-11-26). Nothing here looks at the
+runs a state change with implicit animations disabled (2026-11-26); `segmentFade(on:)` cross-fades the pane under a
+segmented picker when the selection changes (2026-11-30). Nothing here looks at the
 device; the mode is the only switch. Widths, counts and durations come from `DesignTokens` in `lily/Config`.
 
 ## Interface
@@ -40,6 +41,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `struct Row: Equatable, Sendable { var indices: [Int]; var width: CGFloat; var height: CGFloat }`;
   `static func proposedWidth(ideal: CGFloat, lineWidth: CGFloat) -> CGFloat?`;
   `static func rows(for sizes: [CGSize], in width: CGFloat, spacing: CGFloat) -> [Row]`;
+  `static func leadingInset(of row: Row, in width: CGFloat, centered: Bool) -> CGFloat` (2026-11-30, how far a row
+  starts from the line's leading edge; `FlowLayout(centersRows:)` reads it);
   `static func height(of rows: [Row], rowSpacing: CGFloat) -> CGFloat`.
 - `struct AdaptiveCardGrid<Data: RandomAccessCollection, Content: View>: View where Data.Element: Identifiable`
   [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid`]: `data`, `singleColumn = false`,
@@ -99,6 +102,12 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 - `func withoutAnimation(_ change: () -> Void)` [`lily/Core/UI/Layout/WithoutAnimation.swift:withoutAnimation`]
   (2026-11-26): runs the change in a `Transaction` with `disablesAnimations` set, so everything it moves lands in the
   same frame (Activity's fold, the compact type pickers' expand and collapse).
+- `func segmentFade(on selection: some Hashable) -> some View`
+  [`lily/Core/UI/Layout/SegmentFade.swift:View.segmentFade(on:)`] (2026-11-30), backed by the private `SegmentFade`
+  modifier: on the pane under a segmented picker, the leaving segment's content fades out while the chosen one fades
+  in, both in place, whatever the two are built of. Callers: Home's segment content (`HomeOverview`), a group's
+  segment (`GroupDetailView`), a tournament's segment (`TournamentDetailView`) and Explore's switchable list-or-map
+  content (`EventListView`).
 
 ## Invariants
 
@@ -124,7 +133,9 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   yields one row, empty input `[]` [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.rows`]. `proposedWidth`
   returns `nil` unless `lineWidth.isFinite && ideal > lineWidth`
   [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.proposedWidth`]; `height` is the row heights plus
-  `rowSpacing * max(rows.count - 1, 0)` [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.height`].
+  `rowSpacing * max(rows.count - 1, 0)` [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.height`];
+  `leadingInset` is `0` unless `centered && width.isFinite`, then `max(0, (width - row.width) / 2)`, never negative
+  for a row wider than its line [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.leadingInset`].
 - `AdaptiveCardGrid.columns(for:)`: one `.flexible()` top-aligned column unless `sizeClass == .regular`, then one
   `.adaptive(minimum: cardMinWidth, maximum: cardMaxWidth)`; `singleColumn` forces the compact branch
   (`singleColumn ? .compact : sizeClass`) [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid.columns(for:)`].
@@ -168,6 +179,13 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `try? await Deadline.within(timeout)` (a timeout is swallowed); the key window is the first `isKeyWindow` across
   `UIApplication.shared.connectedScenes`, and with none `endEditing` is not called
   [`lily/Core/UI/Layout/KeyboardDismissal.swift:KeyboardDismissal.dismissAndWait`].
+- `SegmentFade` wraps the content in its own `VStack(spacing: 0)`, gives the content `.transition(.opacity)` and
+  `.id(selection)`, and puts `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: selection)` on
+  that `VStack`: the container that holds a view carries out its removal and insertion, so the modifier brings its
+  own and animates it (an animation on the content alone would leave the swap to the caller's stack, unanimated),
+  and the per-selection identity makes the switch a swap even where both segments draw one view type. It does not
+  read `\.motion`: nothing moves, so the fade runs under either preference
+  [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding` and
   `KeyboardDismissal` are main-actor isolated.
@@ -201,4 +219,6 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`, `TabBarHidingTests.swift`,
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
-  `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01).
+  `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
+  the segment cross-fade by film (`docs/notes/design-and-ui.md`, 2026-11-30). `FlowArrangementTests`'
+  `aCentredRowStartsHalfTheLeftoverInAndALeadingOneAtTheEdge` pins `leadingInset`.

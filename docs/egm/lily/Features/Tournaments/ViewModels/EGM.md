@@ -37,7 +37,8 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.loadIfStale]`:
   `loadIfStale() async`, `load() async` (pull to refresh), `loadIfStaleNearTheUser() async` (position head start
   then `loadIfStale`), `loadUserLocation() async`, `replace(_ tournament:)`, `add(_ tournament:)`, `clear()`,
-  `distanceText(for:) -> String?`.
+  `distanceText(for:) -> String?`; `start(from shown: TournamentListViewModel)` (2026-11-30), which a list built on
+  a push calls once to open on what a list of the same scope already shows (Explore's carousel behind "See all").
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.init]`:
   `init(destination: TournamentDestination, repository:, groupRepository: any GroupRepository, myGroups:
   MyGroupsStore, identity:, changes: ChangeTracker, errorCenter: ErrorCenter,
@@ -85,6 +86,8 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `myTeam: TournamentEntry?` (the caller's own team, `nil` on an individual tournament or before they entered),
   `isRegistrationOpen: Bool` (status and deadline against `now()`), `mayRemovePlayers(from entry:) -> Bool` and
   `mayManage(_ entry:) -> Bool` (two gates since the round's review pass, 2026-11-29),
+  `captainCandidates(in entry:) -> [EntryMember]` (2026-11-30, who the captaincy may go to, for the card's "Change
+  captain"),
   `@discardableResult addPlayer(named:to:onAdded: () -> Void = {}) async -> Bool`,
   `makeCaptain(_ member:in entry:) async` and `removePlayer(_ member:from entry:) async` (a teammate's removal
   through `repository.leave`; the caller's own exit stays `leave()`).
@@ -115,10 +118,17 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   a hint, never an answer: `freshness` stays `ContentFreshness.standard` after seeding, so the first `loadIfStale`
   still requests; `isInitialLoad` is `!startedFromSnapshot && !hasLoaded && !loadFailed`, false when any snapshot
   (even an empty one) was found.
+- `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.start(from:)]`
+  (2026-11-30): takes the shown list's `tournaments` and `userLocation` and sets `startedFromSnapshot`, only while
+  this list `isInitialLoad` and the shown one has the same `scope`, is past its own initial load and has not
+  failed; otherwise it changes nothing (a list with nothing to show, another scope's, or a list that already has an
+  answer or a snapshot of its own). A hint for the first frame like a snapshot: `freshness` is untouched, so the
+  first `loadIfStale` still requests, and nothing is saved to the snapshot store
+  (`lilyTests/Tournaments/TournamentListViewModelTests.swift`, `aPushedListStartsFromWhatTheCarouselShows`).
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.keep]`: every list
   write goes through `keep(_:for:)`, which sets `tournaments` and saves the snapshot in one step; a load saves under
-  the caller captured before the request, `replace`/`add` under the current caller; `clear()` and the guest `.mine`
-  branch save nothing.
+  the caller captured before the request, `replace`/`add` under the current caller; `clear()`, the guest `.mine`
+  branch and `start(from:)` save nothing.
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.loadIfStale]`: a
   guest's `.mine` is answered empty with no request; otherwise one `switch` on
   `freshness.decision(now:version:userID:position: requestPosition)`: `.waitAfterFailure` (`AppConfig.Lists.retryAfterFailure`)
@@ -202,6 +212,10 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   is none to the backend's leave — and `mayManage(_:)` is that and `isRegistrationOpen`, the deadline included: the
   window add-by-name and the captaincy share (one gate, `mayManage`, for all three until the round's review pass;
   `TournamentTeamTests`, `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot`, 2026-11-29).
+  `captainCandidates(in:)` (2026-11-30) is empty unless `mayManage(entry)`, and then the entry's members that are
+  not hand-added (`!isManual`), not a deleted account (`deleted != true`) and not the captain, in roster order: a
+  hand-added player and a deleted account can captain nothing, and a caller who manages nothing hands nothing over
+  (`TournamentTeamTests`, `theCaptaincyCanGoToARealTeammateOnly`).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch]`:
   only `.network` and `.tournamentActionFailed` (`leavesTournamentWriteOutcomeUnknown`, the same rule as the entry
   writes') leave a match write's outcome unknown and trigger `readBack`; a refusal propagates as the backend's word. `readBack` refetches the detail and asks `MatchWrite.landed(on:callerID:)`:
@@ -241,8 +255,9 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `repository.tournament(id:)`, also as the read-back after a lost or refused entry write (one per failure);
   `cache.detail(id:)` in `init` and at the start of a load with no detail, `cache.store(_:)` for every fresh detail
   shown to a signed-in caller and `cache.remove(id:)` on a 404 (2026-11-29; in memory), with one `.cache` debug line
-  from `init`: "Tournament <id> opens on its cached detail" or "Tournament <id> opens with no cached detail to
-  show";
+  per opened screen, from the first `loadIfNeeded()` (`announceOpening()`; never from `init`, which a destination
+  closure runs on every re-render): "Tournament <id> opens on its cached detail" or "Tournament <id> opens with no
+  cached detail to show";
   `recorder.record(.tournamentViewed(...))` once per instance; `myGroups.remove(id:)`
   and `changes.recordChange()` when the tournament is gone; `onChange(detail.tournament)` from `accept`;
   `errorCenter.report` on a reported failure. Logs under `.tournaments`: info on a 404, error on a failed load,
@@ -284,4 +299,6 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `CreateTournamentOutcomeTests`, `TournamentTeamTests` and `TournamentDetailCacheTests` (both 2026-11-29)
   included; the last pins the cached first frame, the newer preview winning, the removal of a gone tournament, a
   cached first frame's 404 as the empty state, the guest's read left out, and the list's offer to the preloader
-  through `TournamentHarness`'s `cache:` and `preloader:` parameters).
+  through `TournamentHarness`'s `cache:` and `preloader:` parameters). Since 2026-11-30
+  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly` pins `captainCandidates(in:)` and
+  `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows` pins `start(from:)`.

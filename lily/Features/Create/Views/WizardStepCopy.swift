@@ -5,6 +5,15 @@ import Foundation
 nonisolated extension CreationStep {
     private typealias Copy = AppBranding.Create
 
+    /// What the flow creates, shown in the bar on every step so the user is never unsure which kind they are in.
+    var wizardKindTitle: String {
+        switch self {
+        case .event, .eventMap: AppBranding.Events.Create.title
+        case .group, .groupMap: AppBranding.Groups.Create.title
+        case .tournament, .tournamentMap: AppBranding.Tournaments.Create.title
+        }
+    }
+
     /// The step's navigation title; the map cases are never scaffolded (the picker draws its own screen) and answer
     /// their place step's title for exhaustiveness alone.
     var wizardTitle: String {

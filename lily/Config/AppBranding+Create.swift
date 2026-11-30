@@ -6,8 +6,9 @@ nonisolated extension AppBranding {
     /// final step's button reuses each kind's submit. Captions are plain sentences in the app's voice — no jargon,
     /// no semicolons, one under every step title.
     enum Create {
-        /// The event steps' navigation titles, one idea per page.
-        static var eventName: String { localized("Name") }
+        /// The event steps' navigation titles, one idea per page; the first names the kind, so the flow opens on
+        /// what is being created.
+        static var eventName: String { localized("Event name") }
         static var eventType: String { localized("Type") }
         static var eventWhen: String { localized("When") }
         static var eventGroup: String { localized("Hosting group") }
@@ -36,7 +37,7 @@ nonisolated extension AppBranding {
         }
 
         /// The group steps' navigation titles; the names shared with the event flow reuse its copy.
-        static var groupName: String { eventName }
+        static var groupName: String { localized("Group name") }
         static var groupDescription: String { localized("Description") }
         static var groupType: String { eventType }
         static var groupVisibility: String { Groups.Create.visibility }
@@ -63,7 +64,7 @@ nonisolated extension AppBranding {
         }
 
         /// The tournament steps' navigation titles; the names shared with other flows reuse their copy.
-        static var tournamentName: String { eventName }
+        static var tournamentName: String { localized("Tournament name") }
         static var tournamentType: String { eventType }
         static var tournamentFormat: String { Tournaments.Create.format }
         static var tournamentSchedule: String { localized("Schedule") }

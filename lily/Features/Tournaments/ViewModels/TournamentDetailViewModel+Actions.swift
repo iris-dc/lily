@@ -24,6 +24,18 @@ extension TournamentDetailViewModel {
         }
     }
 
+    /// What the screen's first frame showed, logged once per opened screen: on its first load, never from `init`,
+    /// since a destination closure builds a model on every re-run and keeps only the first.
+    func announceOpening() {
+        guard !hasAnnouncedOpening else { return }
+        hasAnnouncedOpening = true
+        if detail != nil {
+            logger.debug(.cache, "Tournament \(destination.id) opens on its cached detail")
+        } else {
+            logger.debug(.cache, "Tournament \(destination.id) opens with no cached detail to show")
+        }
+    }
+
     /// The chat opener shared with the event detail: fetch, remap a missing room, place a member room in Mine.
     private var roomOpener: RoomChatOpener {
         RoomChatOpener(groupRepository: groupRepository, myGroups: myGroups)

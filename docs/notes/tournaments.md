@@ -191,3 +191,20 @@ app sends the new routes.
   (status `registration`, as Laurel's leave asks), while Add player and Make captain follow `mayManage` (registration
   open, the deadline included, as Laurel's add and hand-over ask). The mock's add and hand-over now refuse past the
   deadline and stamp the root, like the backend.
+
+## 2026-11-30: the Your team card's actions, and Change captain
+
+The owner's seventh round: the hand-over was hidden in each member's "…" menu, the card's buttons hugged the leading
+edge and read too heavy.
+
+- **Change captain is a button of its own.** Under the roster, beside Invite players and Add player: a menu listing
+  the teammates the captaincy can go to (`TournamentDetailViewModel.captainCandidates(in:)`: members with an account,
+  not deleted, not the captain, and only while the caller manages the team); picking one raises the existing
+  "Make … the captain?" alert. The member's "…" menu keeps Remove from team alone, so the hand-over lives in one
+  place. Identifiers: `tournament-change-captain`, `tournament-make-captain-<userId>`.
+- **The actions sit on centred rows in a lighter face.** `FlowLayout(centersRows:)`
+  (`FlowArrangement.leadingInset`) wraps the capsules and centres each row, whatever the language's label lengths;
+  the labels are `.subheadline` at regular weight instead of the semibold button face, since they sit among the
+  roster's body text.
+- Tests: `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, `FlowArrangementTests`, and the UI walk
+  `LilyTournamentTests.testChangeCaptainHandsTheTeamOver` on the Tempelhof Sevens.

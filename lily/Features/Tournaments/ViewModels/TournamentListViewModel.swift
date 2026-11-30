@@ -66,6 +66,17 @@ final class TournamentListViewModel {
         startedFromSnapshot = snapshot != nil
     }
 
+    /// A list built on a push starts from what a list of the same scope already shows (Explore's carousel behind
+    /// "See all"): its tournaments and its position, a hint for the first frame like a snapshot, so the screen opens
+    /// on content and the first appearance still loads. Nothing is taken from a list with nothing to show, nor once
+    /// this one has an answer of its own.
+    func start(from shown: TournamentListViewModel) {
+        guard isInitialLoad, shown.scope == scope, !shown.isInitialLoad, !shown.loadFailed else { return }
+        tournaments = shown.tournaments
+        userLocation = shown.userLocation
+        startedFromSnapshot = true
+    }
+
     /// The list and its snapshot, under the caller the content belongs to (see `EventListViewModel.keep`).
     private func keep(_ next: [Tournament], for userID: String?) {
         tournaments = next

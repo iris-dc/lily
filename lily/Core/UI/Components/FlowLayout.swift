@@ -6,6 +6,8 @@ struct FlowLayout: Layout {
     var spacing: CGFloat = DesignTokens.Spacing.sm
     /// Gap between lines; separate because subviews with a tall hit area already keep lines apart.
     var rowSpacing: CGFloat = DesignTokens.Spacing.sm
+    /// Each row centred on the line instead of starting at its leading edge (a card's actions).
+    var centersRows = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
@@ -18,7 +20,7 @@ struct FlowLayout: Layout {
         let measured = sizes(of: subviews, fitting: bounds.width)
         var y = bounds.minY
         for row in FlowArrangement.rows(for: measured, in: bounds.width, spacing: spacing) {
-            var x = bounds.minX
+            var x = bounds.minX + FlowArrangement.leadingInset(of: row, in: bounds.width, centered: centersRows)
             for index in row.indices {
                 subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(measured[index]))
                 x += measured[index].width + spacing

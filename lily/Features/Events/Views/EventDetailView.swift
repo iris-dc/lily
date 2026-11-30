@@ -129,14 +129,17 @@ struct EventDetailView: View {
         }
     }
 
-    /// Chat and invite as quiet circles, the join/leave control as the primary; nothing mounts when the caller has
-    /// nothing to do here (a guest on a started game). A landed write morphs the bar: the primary cross-fades (Join
-    /// into Leave) and the circles scale in as the layout slides.
+    /// The join/leave control as the primary with chat and invite as quiet circles; where the caller has nothing to
+    /// join or leave (the host, a player of a game that started) the chat takes the primary slot as "Open chat",
+    /// the invite where the chat is not offered (`DetailBarPrimary`), the same for a past game and a coming one, and
+    /// the host's line sits centred above. Nothing mounts when the caller has nothing to do here (a guest on a
+    /// started game). A landed write morphs the bar: the primary cross-fades (Join into Leave) and the circles scale
+    /// in as the layout slides.
     @ViewBuilder private var actionBar: some View {
         let permissions = viewModel.permissions
         if permissions.showsActionRow || viewModel.participation != .hidden {
-            DetailActionBar {
-                if permissions.canOpenChat {
+            DetailActionBar(notice: viewModel.participation == .hosting ? AppBranding.hostingNotice : nil) {
+                if permissions.canOpenChat, barPrimary != .chat {
                     Button {
                         Task { await viewModel.openChat() }
                     } label: {
@@ -147,7 +150,7 @@ struct EventDetailView: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.eventActionChat)
                     .detailBarIconTransition()
                 }
-                if permissions.canInvite {
+                if permissions.canInvite, barPrimary != .invite {
                     Button {
                         isInviting = true
                     } label: {
@@ -159,10 +162,45 @@ struct EventDetailView: View {
                     .detailBarIconTransition()
                 }
             } primary: {
-                participationControl
+                switch barPrimary {
+                case .action: participationControl
+                case .chat: openChatButton
+                case .invite: inviteButton
+                case .none: EmptyView()
+                }
             }
             .detailMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
+    }
+
+    private var barPrimary: DetailBarPrimary {
+        DetailBarPrimary(offersAction: viewModel.participation.offersAction,
+                         canOpenChat: viewModel.permissions.canOpenChat,
+                         canInvite: viewModel.permissions.canInvite)
+    }
+
+    /// The chat as the bar's primary; it keeps the circle's identifier, being the same action in the other slot.
+    private var openChatButton: some View {
+        Button {
+            Task { await viewModel.openChat() }
+        } label: {
+            DetailBarPrimaryLabel(title: AppBranding.Groups.openChat, systemImage: DesignTokens.Symbols.chat)
+        }
+        .lilyProminentButton()
+        .accessibilityLabel(AppBranding.Groups.openChat)
+        .accessibilityIdentifier(AccessibilityIdentifiers.eventActionChat)
+    }
+
+    /// The invite as the bar's primary, where neither a join nor the chat is offered (the detail opened from the chat).
+    private var inviteButton: some View {
+        Button {
+            isInviting = true
+        } label: {
+            DetailBarPrimaryLabel(title: AppBranding.Groups.invite, systemImage: DesignTokens.Symbols.invite)
+        }
+        .lilyProminentButton()
+        .accessibilityLabel(AppBranding.Groups.invite)
+        .accessibilityIdentifier(AccessibilityIdentifiers.eventActionInvite)
     }
 
     /// What the bar draws, as one value: a change animates the bar's reshuffle.
@@ -185,7 +223,7 @@ struct EventDetailView: View {
 
     @ViewBuilder private var participationControl: some View {
         switch viewModel.participation {
-        case .hidden:
+        case .hidden, .hosting:
             EmptyView()
         case .join:
             AsyncButton(AppBranding.joinAction) { await viewModel.join() }
@@ -196,8 +234,6 @@ struct EventDetailView: View {
         case .full:
             AsyncButton(AppBranding.eventFullAction)
                 .lilyProminentButton()
-        case .hosting:
-            DetailBarNotice(text: AppBranding.hostingNotice)
         }
     }
 }

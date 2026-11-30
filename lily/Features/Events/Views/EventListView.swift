@@ -91,7 +91,7 @@ struct EventListView<Header: View>: View {
     private var screen: some View {
         switch layout {
         case .switchable:
-            withCreateButton(content)
+            withCreateButton(content.segmentFade(on: showsMapAlone))
         case .sideBySide:
             HStack(spacing: 0) {
                 withCreateButton(listContent)

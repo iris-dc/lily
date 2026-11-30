@@ -11,6 +11,15 @@ nonisolated enum Participation: Equatable, Sendable {
     /// The host is in for good; neither join nor leave applies.
     case hosting
 
+    /// Whether the control is a button of its own (join, leave, the full notice's disabled one); without one the
+    /// detail's bar gives the primary slot to the chat.
+    var offersAction: Bool {
+        switch self {
+        case .join, .leave, .full: true
+        case .hidden, .hosting: false
+        }
+    }
+
     init(event: SportEvent, userID: String?, now: Date = .now) {
         guard let userID else {
             self = .hidden

@@ -44,7 +44,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the destination closure with a fresh model); the detail
   pushes `viewModel.openedRoom`'s chat in place through the shared `chatDestination(item:dependencies:)`
   (2026-11-15); the join/leave control sits in the pinned `DetailActionBar` (`safeAreaInset(edge: .bottom)`) beside
-  the chat and invite icon shortcuts, and the toolbar holds `EventMenu` under `canEdit` (2026-11-29: the host's Edit
+  the chat and invite icon shortcuts — the chat takes the primary slot as "Open chat" where the caller has nothing
+  to join or leave, and the host's line is the bar's `notice` (2026-11-30) — and the toolbar holds `EventMenu` under
+  `canEdit` (2026-11-29: the host's Edit
   inside the "…" menu, the same bar-and-menu split as a group's and a tournament's; a `lilyToolbarTextButton()` Edit
   item, the private `editButton`, before); wears `.hidesTabBarOnCompact()` right after its inline title (2026-11-24,
   the detail-subpage rule):
@@ -224,7 +226,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `ProfileCornerButton` at `.topBarLeading` (Explore's stack root; `lily/Features/Shell/Views`, 2026-11-07), the
   trailing items unchanged; `.switchable` draws one column with the
   create button floating over it and a segmented list/map `Picker` in the toolbar under
-  `.sharedBackgroundVisibility(.hidden)`; `.sideBySide` draws the content column at
+  `.sharedBackgroundVisibility(.hidden)`, its `content` wearing `.segmentFade(on: showsMapAlone)` so the list and
+  the map cross-fade in place when the picker flips (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`);
+  `.sideBySide` draws the content column at
   `DesignTokens.Layout.exploreContentFraction` beside a permanent map pane (`accessibilityElement(children:
   .contain)` before `AccessibilityIdentifiers.exploreMapPane`) with no picker.
 - `listContent` (`EventListView+Content`) switches on `viewModel.screenState` (the view model's own
@@ -251,14 +255,24 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (`noteClosed()`, the abandoned log, before the model is dropped), and the wizard mounts its own popup and
   dismissal rules, so the presenter adds sizing only. The detail destination is built with `onChange: viewModel.replace`.
 - Detail (`EventDetailView`, 2026-11-27): the pinned bar mounts only when `permissions.showsActionRow ||
-  participation != .hidden` (a guest on a started game gets none); in it the chat icon shows under `canOpenChat`
-  (`event-action-chat`, running `openChat()` in a `Task`), the invite icon under `canInvite` (`event-action-invite`,
-  presenting the invite sheet), both `lilyGlassIconButton()`, and `participationControl` switches on
-  `viewModel.participation`: `.hidden` nothing, `.join` a prominent `AsyncButton` → `join()`, `.leave` a glass
-  `AsyncButton` → `leave()`, `.full` a prominent `AsyncButton` with no action, so disabled (none of the three
-  draws a spinner or dims in flight, the view model's `isBusy` guarding the second tap; spinnerless `BusyButton`s
-  2026-11-28, `AsyncButton`s since 2026-11-29), `.hosting` a `DetailBarNotice`
-  (`AppBranding.hostingNotice`). The bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey`
+  participation != .hidden` (a guest on a started game gets none); in it the chat icon shows under `canOpenChat &&
+  barPrimary != .chat` (`event-action-chat`, running `openChat()` in a `Task`), the invite icon under `canInvite &&
+  barPrimary != .invite` (`event-action-invite`, presenting the invite sheet), both `lilyGlassIconButton()`, and `participationControl`
+  switches on `viewModel.participation`: `.hidden` and `.hosting` nothing, `.join` a prominent `AsyncButton` →
+  `join()`, `.leave` a glass `AsyncButton` → `leave()`, `.full` a prominent `AsyncButton` with no action, so
+  disabled (none of the three draws a spinner or dims in flight, the view model's `isBusy` guarding the second tap;
+  spinnerless `BusyButton`s 2026-11-28, `AsyncButton`s since 2026-11-29). Since 2026-11-30 the primary slot follows
+  `DetailBarPrimary(offersAction: participation.offersAction, canOpenChat:, canInvite:)`
+  ([Components](../../../Core/UI/Components/EGM.md)): `.action` draws `participationControl`, `.invite` draws
+  `inviteButton` (a prominent "Invite" under `event-action-invite`, for a detail opened from its chat, where no
+  chat is offered) and `.none` nothing; `.chat` (nothing to join or leave: the host, a player of a game that
+  started; see [Models](../Models/EGM.md)) means
+  the primary slot holds `openChatButton` — a `lilyProminentButton()` labelled
+  `DetailBarPrimaryLabel(title: AppBranding.Groups.openChat, systemImage: DesignTokens.Symbols.chat)` under the
+  circle's own `event-action-chat` identifier, running the same `openChat()` — and the circle of whichever action took the slot is not
+  drawn, so the action is never in two slots. The host's line is the bar's `notice` (`AppBranding.hostingNotice` exactly
+  while `participation == .hosting`, `nil` otherwise), centred above the buttons (a `DetailBarNotice` in the
+  primary slot before 2026-11-30). The bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey`
   (`viewModel.participation` plus `EventPermissions`) and the two icon circles `.detailBarIconTransition()`, so a
   landed write cross-fades the primary (Join into Leave) and scales the circles in and out as the layout slides;
   the scroll content wears `.detailMorph(on:)` too, keyed on a private `ContentKey` (the event plus

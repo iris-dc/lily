@@ -13,7 +13,8 @@ reading a `TournamentListViewModel`. The detail (redesigned 2026-11-27): `Tourna
 in its place while a previewed detail of an entered team tournament loads), the About card, a results |
 matches picker over `TournamentResultsSegment`
 (bracket, standings or matches) and the pinned `DetailActionBar` (chat and invite icons beside the
-join/create-team/leave control) — hosting the edit, team-name, add-player, match, invite and report sheets and the
+join/create-team/leave control; since 2026-11-30 the chat is the primary and the state line the bar's notice where
+there is nothing to enter or leave) — hosting the edit, team-name, add-player, match, invite and report sheets and the
 confirmations (centered `.alert`s since 2026-11-29; `.confirmationDialog` bottom sheets before), around a
 `TournamentDetailViewModel`; who entered is the pushed `TournamentPeopleView` (an "Organised by"
 row over `TournamentEntriesSegment`, 2026-11-28), and `TournamentMenu` keeps the organiser's Start and Edit, Report
@@ -39,7 +40,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `.sport` tint, the maroon-to-accent fill and white glyph, since 2026-11-06; amber glass before), name and entries
   caption [`lily/Features/Tournaments/Views/TournamentCarousel.swift:TournamentTile`].
 - `[lily/Features/Tournaments/Views/DiscoverTournamentsView.swift:DiscoverTournamentsView]`: `init(dependencies:
-  AppDependencies)`, owns a `@State` `TournamentListViewModel` for `scope: .upcoming`; `ContentScreen` with a
+  AppDependencies)`, owns a `@State` `TournamentListViewModel` for `scope: .upcoming`, started in `init` from what
+  Explore's carousel shows (`viewModel.start(from: dependencies.lists.exploreTournaments)`, 2026-11-30), so the push
+  lands on content; `ContentScreen` with a
   `TypeFilterButton` (`tournamentsTypeFilter`) in the toolbar, a `ProgressView` while `isInitialLoad`, else a
   refreshable `TournamentCardList` (the cards nearest first around a position, like the backend's ranked answer, and
   by start without one) or an `EmptyStateView` (`EmptyStateView.loadFailed` after a failed load, as in
@@ -80,7 +83,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   description card, only when one exists), `sectionPicker` (`tournamentSection`), `segment`, `loadingSlot`
   (`tournamentLoading` on an `.accessibilityElement(children: .contain)` container, so Try again keeps its own
   element; in the shared `TournamentSegmentSlot`), `bracketInset` and `actionBar`; the scroll content wears
-  `.detailMorph(on: detail)`, so a landed write slides the cards' reshuffle instead of snapping it (2026-11-29).
+  `.detailMorph(on: detail)`, so a landed write slides the cards' reshuffle instead of snapping it (2026-11-29),
+  and the loaded `segment` wears `.segmentFade(on: section)`, so the picker's panes cross-fade in place
+  (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`).
 - `[lily/Features/Tournaments/Views/TournamentFacts.swift:TournamentFacts]` (its own file since 2026-11-27): start,
   registration close (only while `status == .registration`), place, the shared `HostedInLine` when hosted in a
   group, team size, `EntriesBar`. Same file: `TournamentOutcomeLine(tournament:, winnerName: String?)` — the winner
@@ -93,12 +98,15 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   team's name and seed chip, the "N of M players" caption, the roster (a real member is a `PersonRow` with their
   profile and the captain chip on the captain; a hand-added member (`isManual`) draws the same shape —
   `participantRow(userId)` — with no link), a management `Menu` beside every non-self member while
-  `viewModel.mayRemovePlayers(from: entry)` (`tournamentMemberMenu(userID)`: Make captain, `tournamentMakeCaptain`,
-  only under `viewModel.mayManage(entry)` for a real non-captain member, and the destructive Remove from team,
-  `tournamentRemovePlayer`, each running `onConfirm`),
-  and, while the caller manages (`mayManage`) and the team has a seat left, the "Invite players"
-  (`tournamentTeamInvite(id)`, under `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`)
-  glass buttons; the card is an
+  `viewModel.mayRemovePlayers(from: entry)` (`tournamentMemberMenu(userID)`: the destructive Remove from team,
+  `tournamentRemovePlayer`, alone since 2026-11-30, running `onConfirm`),
+  and under the roster the team's actions on centred rows (`FlowLayout(centersRows: true)`, 2026-11-30; a leading
+  `HStack` before), each a fitted glass capsule with a `.subheadline` label: while the caller manages (`mayManage`)
+  and the team has a seat left, "Invite players" (`tournamentTeamInvite(id)`, under
+  `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`), and, while
+  `viewModel.captainCandidates(in: entry)` is not empty, the "Change captain" `Menu` (`Copy.changeCaptain`,
+  `tournamentChangeCaptain`) listing those teammates by name (`tournamentMakeCaptain(userId)` each), a pick running
+  `onConfirm(.makeCaptain(...))` — the hand-over was an item of the member menu before 2026-11-30; the card is an
   `.accessibilityElement(children: .contain)` container under `tournamentTeamCard`. Same file (2026-11-29):
   `TournamentTeamPlaceholder()`, no parameters — the same "Your team" `DetailSection` over a `GlassCard` holding a
   `ProgressView` in a `.frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)` (112,
@@ -162,7 +170,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `viewModel.participation` into Join (`tournamentJoin`), Join with your team (`Copy.joinWithTeam`,
   `tournamentCreateTeam`; retitled from "Create team" 2026-11-29 — the team-name sheet keeps "Create team" as its
   submit), Leave
-  (`tournamentLeave`, asking the leave confirmation), `DetailBarNotice`s or a disabled Full button (`tournamentJoin`);
+  (`tournamentLeave`, asking the leave confirmation), a disabled Full button (`tournamentJoin`), or nothing for
+  `.hidden`, `.entered` and `.registrationClosed` (their state lines are the bar's `notice` since 2026-11-30;
+  `DetailBarNotice`s in the primary slot before);
   the Join and Full buttons are `AsyncButton`s (2026-11-29; spinnerless `BusyButton`s the day before): no spinner
   and no dimming in flight, the view model's `isBusy` guarding the second tap; Full passes no action, so it is
   disabled.
@@ -221,10 +231,19 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   segment slot below offers Try again then, never an endless spinner).
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.actionBar]`
   (2026-11-27): the bar mounts only when `permissions.showsActionRow || participation != .hidden`; the chat icon
-  shows under `canOpenChat` (`tournamentActionChat`, running `openChat()` in a `Task`), the invite icon under
-  `canInvite` (`tournamentActionInvite`, presenting the invite sheet), both `lilyGlassIconButton()`; the organiser's
-  notice (`Copy.organizingNotice`) draws only in the `.registrationClosed` case, by `role.isOrganizer` — everyone
-  else reads the registration-closed notice there — and `.entered` reads "You're in" (`DetailBarNotice`s all). The
+  shows under `canOpenChat && barPrimary != .chat` (`tournamentActionChat`, running `openChat()` in a `Task`), the
+  invite icon under `canInvite && barPrimary != .invite` (`tournamentActionInvite`, presenting the invite sheet), both `lilyGlassIconButton()`.
+  Since 2026-11-30 the state lines are the bar's `notice` (the private `barNotice`), centred above the buttons:
+  `.entered` reads `Copy.enteredNotice` ("You're in"), `.registrationClosed` reads the organiser's
+  `Copy.organizingNotice` by `role.isOrganizer` and `Copy.registrationClosed` for everyone else, every other state
+  `nil` (`DetailBarNotice`s in the primary slot before). And the primary slot follows
+  `DetailBarPrimary(offersAction: participation.offersAction, canOpenChat:, canInvite:)`: `.action` draws
+  `primaryControl`, `.invite` draws `inviteButton` (a prominent "Invite" under `tournamentActionInvite`), `.none`
+  nothing, and `.chat` (nothing to enter or leave; see [`../Models/EGM.md`](../Models/EGM.md)) means the primary
+  slot holds `openChatButton` — a
+  `lilyProminentButton()` labelled `DetailBarPrimaryLabel(title: AppBranding.Groups.openChat, systemImage:
+  DesignTokens.Symbols.chat)` under the circle's own `tournamentActionChat` identifier, running the same
+  `openChat()` — and the circle of whichever action took the slot is not drawn, so the action is never in two slots. The
   bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey` (`participation` plus
   `TournamentPermissions`) and both icon circles `.detailBarIconTransition()`, so a landed entry cross-fades the
   primary and scales the circles in as the layout slides (2026-11-29).
@@ -249,6 +268,11 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   sheet (nothing entered) opens nothing (2026-11-29; the UI tests' createTeam walk dismisses the auto-opened sheet).
 - `[lily/Features/Tournaments/Views/DiscoverTournamentsView.swift:DiscoverTournamentsView.content]`: spinner while
   `isInitialLoad`; empty-state precedence is load failure, then an active `typeFilter`, then the plain empty copy.
+  Since 2026-11-30 the screen's view model starts from `dependencies.lists.exploreTournaments` (the carousel's
+  list and position, a first-frame hint — the rule is `TournamentListViewModel.start(from:)`'s,
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), so the spinner remains only for a screen opened with nothing to
+  start from, the `.task` still loads, and the states cross-fade under
+  `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: viewModel.listState)` on `content`.
 - `[lily/Features/Tournaments/Views/BracketView.swift:BracketView.body]`: `.accessibilityElement(children:
   .contain)` precedes every container identifier (`tournamentBracket`, `tournamentMatches`, `tournamentStandings`,
   the team `entryRow`); a later round's cell is framed to `BracketLayout.slotHeight` so it spans its feeders.
@@ -298,13 +322,17 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   only for `viewModel.myTeam` (the caller's own team on a team tournament); the management menu sits beside every
   member but the caller and only while `viewModel.mayRemovePlayers(from: entry)` (the captain or the organiser, the
   entry registered, the tournament still in registration — the deadline is no bar, so Remove from team stays until
-  the tournament starts, as the backend's leave allows); Make captain is offered only while
-  `viewModel.mayManage(entry)` (the same people while registration is open, the deadline included) and only for a
-  real non-captain member — never a hand-added one, whose row also opens no profile; Invite players (under
+  the tournament starts, as the backend's leave allows) and holds Remove from team alone (2026-11-30); the
+  hand-over is the card's Change captain menu, drawn only while `viewModel.captainCandidates(in: entry)` is not
+  empty — the caller manages the team (`mayManage`: the same people while registration is open, the deadline
+  included) and a teammate with an account, not deleted and not the captain, can take it — never listing a
+  hand-added member, whose row also opens no profile; Invite players (under
   `mayInvitePlayers(to:)`) and Add player show only under `mayManage` and
-  while the team is not `isFull(teamSize:)`; the member actions only set `onConfirm`, the write runs from the
+  while the team is not `isFull(teamSize:)`; the actions row draws only when a seat or a candidate gives it
+  something to hold, so a caller who manages nothing sees none; the member menu and the Change captain menu only
+  set `onConfirm`, the write runs from the
   detail's alert. One gate, `mayManage`, covered the menu and both buttons until the round's review pass
-  (2026-11-29): past the deadline the menu now keeps Remove alone.
+  (2026-11-29): past the deadline the menu keeps Remove and the card's actions are gone.
   `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]`: Add is enabled only while
   `TeamNameIssue.issue(in:) == nil` (the backend judges a hand-added name by the team-name limits); the sheet
   dismisses through `addPlayer(named:to:onAdded:)`'s `onAdded`, as soon as the fresh detail lists the player.
@@ -337,7 +365,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   with `dismiss` as `onEntered`;
   focuses the field on appear. `EntryRow` calls `viewModel.joinTeam(entry)`; the
   bar's Join calls `viewModel.join()`. The team card's buttons present the detail's `.invite` and
-  `.addPlayer(entryID:)` sheets and its member menu sets `confirmation` (2026-11-29); `AddPlayerSheet` calls
+  `.addPlayer(entryID:)` sheets and its member menu and Change captain menu set `confirmation` (2026-11-29, the
+  captain menu 2026-11-30); `AddPlayerSheet` calls
   `viewModel.addPlayer(named:to:onAdded:)`.
 - `[lily/Features/Tournaments/Views/TournamentDraftForm.swift:TournamentDraftForm]`: writes `viewModel.draft` fields
   through `@Bindable`, in the form and its standalone section views (`name`, `type`, `select(format:)`, `teamSize`, `maxEntries`, `allowsDraws`, `startsAt`,
@@ -352,6 +381,11 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`,
   the team card's rules in `TournamentTeamTests` — the two gates in
   `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot` — and the cached first frame behind the placeholder's
-  rule in `TournamentDetailCacheTests`, both 2026-11-29). The card's add-and-remove walk runs on a simulator in
-  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`). The placeholder, the menu's order and the
-  spinner-free buttons have no test of their own: check them as rendered.
+  rule in `TournamentDetailCacheTests`, both 2026-11-29; since 2026-11-30 the Change captain menu's list in
+  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, the bar's chat-as-primary rule in
+  `TournamentParticipationTests.onlyAStateWithAButtonOffersAnAction` and Discover's start in
+  `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows`). The card's add-and-remove walk and the
+  hand-over walk (`testChangeCaptainHandsTheTeamOver`, on the mock Tempelhof Sevens) run on a simulator in
+  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`). The placeholder, the menu's order, the
+  spinner-free buttons, the centred action rows and the cross-fades have no test of their own: check them as
+  rendered.

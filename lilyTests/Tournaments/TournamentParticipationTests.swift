@@ -58,6 +58,13 @@ struct TournamentParticipationTests {
         #expect(participation == testCase.expected)
     }
 
+    /// Where there is nothing to enter or leave, the detail's bar gives its primary slot to the chat.
+    @Test func onlyAStateWithAButtonOffersAnAction() {
+        let offering: [TournamentParticipation] = [.join, .createTeam, .leave, .full]
+        let notOffering: [TournamentParticipation] = [.hidden, .entered, .registrationClosed]
+        #expect(offering.allSatisfy(\.offersAction) && !notOffering.contains(where: \.offersAction))
+    }
+
     @Test func rolesPutTheOrganiserFirst() {
         let tournament = Tournament.fixture(organizerUserId: "org", myEntryId: "e1")
         #expect(TournamentRole(tournament: tournament, userID: nil) == .guest)

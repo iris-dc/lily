@@ -97,7 +97,7 @@ extension LilyUITestCase {
     /// steps, the place picked from its suggestion on Place (typed text alone is no place since round 5).
     @MainActor
     func walkEventWizardToPlayers(title: String, place: String) {
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
         enter(title, into: app.textFields["create-title"])
         walkWizardNameToPlace()
         enterPlaceAndPickSuggestion(place, into: app.textFields["create-location-name"])

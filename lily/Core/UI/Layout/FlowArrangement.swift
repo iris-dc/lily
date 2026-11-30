@@ -38,6 +38,13 @@ nonisolated enum FlowArrangement {
         return rows
     }
 
+    /// How far a row starts from the line's leading edge: nothing, or half of what the row leaves when rows are
+    /// centred (never negative, for a row wider than its line).
+    static func leadingInset(of row: Row, in width: CGFloat, centered: Bool) -> CGFloat {
+        guard centered, width.isFinite else { return 0 }
+        return max(0, (width - row.width) / 2)
+    }
+
     /// The rows' heights plus `rowSpacing` between them; zero for none.
     static func height(of rows: [Row], rowSpacing: CGFloat) -> CGFloat {
         rows.map(\.height).reduce(0, +) + rowSpacing * CGFloat(max(rows.count - 1, 0))

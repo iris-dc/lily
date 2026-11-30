@@ -122,7 +122,9 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `ProgressView`; `.failed` the quiet `segment.failedMessage` note; `.empty` an `EmptyStateView(symbolName:
   segment.symbolName, title: segment.emptyTitle, message: segment.emptyMessage)` — the copy all carried by
   `HomeSegment` ([`../Models/EGM.md`](../Models/EGM.md)). The segment switch animates
-  `.snappy(DesignTokens.Duration.fast)` only while `motion.allowsMovement`.
+  `.snappy(DesignTokens.Duration.fast)` only while `motion.allowsMovement`, and `segmentContent` wears
+  `.segmentFade(on: segment)` (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`): the leaving pane fades out as
+  the chosen one fades in, in place, under either motion preference.
 - `[ExploreTab.swift:ExploreTab]`: `dependencies`; `discover = dependencies.lists.discover`, `tournaments =
   dependencies.lists.exploreTournaments`; body is `EventListView(listTitle:, viewModel: dependencies.lists.exploreEvents,
   dependencies:, refreshHeader: refreshCarousels, header: carousels)` with `listTitle = AppBranding.Events.eventsSection`

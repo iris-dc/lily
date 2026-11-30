@@ -868,3 +868,50 @@ the asset catalog.
   item last (Leave group, Delete, Cancel tournament). No action lives in both: the group's menu lost Invite and Create
   tournament (the latter is now the bar's trophy circle beside the calendar one), and the event's lone Edit text button
   became the same "…" menu (`EventMenu`). `GroupDetailViewModel.showsMenu` now follows the menu's own items.
+
+## 2026-11-30: the wizard says what it creates, one state line over the bar, cross-fading segments, See all on content
+
+The owner's seventh round on the detail redesign. Checked on the iPhone 17 Pro simulator by screenshot and film
+(throwaway `LilyShotTests`, deleted before the gate); logic in `lilyTests`, the captain walk in `lilyUITests`.
+
+- **The wizard names its kind.** The first step's title is "Event name" / "Group name" / "Tournament name"
+  (`AppBranding.Create`), and every step carries the kind ("New event", "New group", "New tournament",
+  `CreationStep.wizardKindTitle`) as a quiet principal item in the bar's centre, so no step leaves the user guessing
+  what they are making. UI tests look the first step up by its new title.
+- **The wizard's bar no longer moves on submit.** The flow used to hide Back while a submit was out
+  (`navigationBarBackButtonHidden`), so the chevron vanished and Cancel jumped into its place. The lock is now
+  `allowsHitTesting(!model.isSubmitting)` on the wizard's `NavigationStack`: Back, Cancel and the fields keep their
+  place and look, and take no touches. Proved by forcing the lock on the second step in a throwaway build: the back
+  button, the edge swipe and Cancel all did nothing; the submit's film shows the bar unchanged until the wizard closes.
+  The lock is a touch lock: the keyboard of a focused field and an accessibility escape are not stopped, and need
+  not be, since the close is still refused (`requestClose`, `interactiveDismissDisabled`) and the answer lands on
+  whichever step is up (not tried with VoiceOver on a device).
+- **One state line, centred over the bar's buttons** (`DetailActionBar(notice:)`). "You host this event", "You're in",
+  "Registration closed" / "You organise this tournament" and a group's "Invite only" used to stand in the primary
+  slot, centred between the icon circles and the trailing edge, so the line sat off the screen's centre and the chat
+  was a lone circle beside it. The line now spans the bar above the buttons, and where the caller has nothing to join
+  or leave (`Participation.offersAction`, `TournamentParticipation.offersAction` false) and may chat, the chat is the
+  primary button "Open chat" under the circle's identifier; the circle is not drawn then, so the action is never in
+  two places. Where the chat is not offered either (a detail opened from its chat), the invite takes the slot the
+  same way, so no bar ends on a lone circle under the line (`DetailBarPrimary`: action, else chat, else invite;
+  the review's find). The same bar draws for a coming and a past game: the difference the owner saw was host
+  against participant, not past against active.
+- **Segmented panes cross-fade** (`segmentFade(on:)`, `Core/UI/Layout/SegmentFade.swift`): Home's
+  Events | Tournaments | Groups, a group's Events | Tournaments, a tournament's Standings or Bracket | Matches and
+  Explore's list | map. The leaving pane fades out as the chosen one fades in, in place, `Duration.normal`, under
+  either motion preference (nothing moves). Trap, filmed: `content.id(selection).animation(..., value: selection)`
+  does nothing, because an identity change is carried out by the container that holds the view; the modifier brings
+  its own `VStack` and animates that. The value pickers inside forms (player limit, draws, deadline, feedback kind)
+  switch no pane and are left alone.
+- **"See all" opens on content.** Discover's two screens built a fresh view model on the push and spun until its
+  first answer: a spinner on the dark aurora, then the list popping in, read as a black blink. Each now starts from
+  what Explore's carousel shows (`TournamentListViewModel.start(from:)`, `DiscoverGroupsViewModel.start(from:)`:
+  the list and the position, a first-frame hint like a snapshot, the load still made), so the push slides in filled,
+  distances included, and a later state change cross-fades. The spinner remains only for a screen opened with
+  nothing to start from.
+- **From the review of the branch** (same day, beyond this round's diff): a roster pushed from a group's detail is
+  re-identified when an access change rebuilds the detail's `MembersViewModel` (it kept the old role's menus);
+  the tournament detail's "opens on its cached detail" line is logged on the first load, not from `init` (a
+  destination closure builds a model per re-render); the filter slider's kilometre factor is
+  `AppConfig.Events.metersPerKilometer`. Left for the owner: the push-mute flip during a registration in flight
+  (`PushCoordinator.register`), and a kept "Anywhere" or 2 km radius that the 5...150 km slider cannot show.

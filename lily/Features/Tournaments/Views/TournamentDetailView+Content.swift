@@ -38,6 +38,7 @@ extension TournamentDetailView {
                         loadingSlot
                     } else {
                         segment(detail)
+                            .segmentFade(on: section)
                     }
                 }
             }
@@ -101,14 +102,16 @@ extension TournamentDetailView {
         }
     }
 
-    /// Chat and invite as quiet circles, the enter/leave control as the primary; nothing mounts for a guest, who has
-    /// nothing to do here. A landed entry morphs the bar: the primary cross-fades and the circles scale in as the
-    /// layout slides.
+    /// The enter/leave control as the primary with chat and invite as quiet circles; where the caller has nothing
+    /// to enter or leave (playing, or registration closed) the chat takes the primary slot as "Open chat", the
+    /// invite where the chat is not offered (`DetailBarPrimary`), and the state reads centred above. Nothing mounts
+    /// for a guest, who has nothing to do here. A landed entry morphs the bar: the primary cross-fades and the
+    /// circles scale in as the layout slides.
     @ViewBuilder var actionBar: some View {
         let permissions = viewModel.permissions
         if permissions.showsActionRow || viewModel.participation != .hidden {
-            DetailActionBar {
-                if permissions.canOpenChat {
+            DetailActionBar(notice: barNotice) {
+                if permissions.canOpenChat, barPrimary != .chat {
                     Button {
                         Task { await viewModel.openChat() }
                     } label: {
@@ -119,7 +122,7 @@ extension TournamentDetailView {
                     .accessibilityIdentifier(AccessibilityIdentifiers.tournamentActionChat)
                     .detailBarIconTransition()
                 }
-                if permissions.canInvite {
+                if permissions.canInvite, barPrimary != .invite {
                     Button {
                         presentedSheet = .invite
                     } label: {
@@ -131,10 +134,54 @@ extension TournamentDetailView {
                     .detailBarIconTransition()
                 }
             } primary: {
-                primaryControl
+                switch barPrimary {
+                case .action: primaryControl
+                case .chat: openChatButton
+                case .invite: inviteButton
+                case .none: EmptyView()
+                }
             }
             .detailMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
+    }
+
+    private var barPrimary: DetailBarPrimary {
+        DetailBarPrimary(offersAction: viewModel.participation.offersAction,
+                         canOpenChat: viewModel.permissions.canOpenChat,
+                         canInvite: viewModel.permissions.canInvite)
+    }
+
+    /// Why there is nothing to enter or leave: the caller plays, or registration closed (the organiser reads theirs).
+    private var barNotice: String? {
+        switch viewModel.participation {
+        case .entered: Copy.enteredNotice
+        case .registrationClosed: viewModel.role.isOrganizer ? Copy.organizingNotice : Copy.registrationClosed
+        case .hidden, .join, .createTeam, .leave, .full: nil
+        }
+    }
+
+    /// The chat as the bar's primary; it keeps the circle's identifier, being the same action in the other slot.
+    private var openChatButton: some View {
+        Button {
+            Task { await viewModel.openChat() }
+        } label: {
+            DetailBarPrimaryLabel(title: AppBranding.Groups.openChat, systemImage: DesignTokens.Symbols.chat)
+        }
+        .lilyProminentButton()
+        .accessibilityLabel(AppBranding.Groups.openChat)
+        .accessibilityIdentifier(AccessibilityIdentifiers.tournamentActionChat)
+    }
+
+    /// The invite as the bar's primary, where neither an entry nor the chat is offered.
+    private var inviteButton: some View {
+        Button {
+            presentedSheet = .invite
+        } label: {
+            DetailBarPrimaryLabel(title: AppBranding.Groups.invite, systemImage: DesignTokens.Symbols.invite)
+        }
+        .lilyProminentButton()
+        .accessibilityLabel(AppBranding.Groups.invite)
+        .accessibilityIdentifier(AccessibilityIdentifiers.tournamentActionInvite)
     }
 
     /// What the bar draws, as one value: a change animates the bar's reshuffle.
@@ -144,10 +191,10 @@ extension TournamentDetailView {
     }
 
     /// The one thing the caller can do, as `TournamentParticipation` decides it; the states with nothing to do read
-    /// why in the bar's notice, the organiser theirs once registration closed.
+    /// why in the bar's notice.
     @ViewBuilder private var primaryControl: some View {
         switch viewModel.participation {
-        case .hidden:
+        case .hidden, .entered, .registrationClosed:
             EmptyView()
         case .join:
             AsyncButton(Copy.join) { await viewModel.join() }
@@ -161,10 +208,6 @@ extension TournamentDetailView {
             Button(Copy.leave) { confirmation = .leave }
                 .lilyGlassButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.tournamentLeave)
-        case .entered:
-            DetailBarNotice(text: Copy.enteredNotice)
-        case .registrationClosed:
-            DetailBarNotice(text: viewModel.role.isOrganizer ? Copy.organizingNotice : Copy.registrationClosed)
         case .full:
             AsyncButton(Copy.full)
                 .lilyProminentButton()

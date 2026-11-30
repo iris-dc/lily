@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Every public tournament open for entries, pushed from the carousel's "See all": the cards nearest first around a
 /// position, like the backend's ranked answer, and by start without one, with distances, and a type dropdown in the
-/// toolbar. Works for guests; a card opens the tournament's detail.
+/// toolbar. It opens on what the carousel shows, so the push lands on content, and its states cross-fade. Works for
+/// guests; a card opens the tournament's detail.
 struct DiscoverTournamentsView: View {
     @State private var viewModel: TournamentListViewModel
     private let dependencies: AppDependencies
@@ -11,13 +12,16 @@ struct DiscoverTournamentsView: View {
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
-        _viewModel = State(initialValue: dependencies.makeTournamentListViewModel(scope: .upcoming))
+        let viewModel = dependencies.makeTournamentListViewModel(scope: .upcoming)
+        viewModel.start(from: dependencies.lists.exploreTournaments)
+        _viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
         @Bindable var viewModel = viewModel
         ContentScreen {
             content
+                .animation(.easeInOut(duration: DesignTokens.Duration.normal), value: viewModel.listState)
         }
         .navigationTitle(Copy.discoverTitle)
         .navigationBarTitleDisplayMode(.inline)

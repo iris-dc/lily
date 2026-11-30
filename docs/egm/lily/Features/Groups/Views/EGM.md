@@ -52,7 +52,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 - `GroupLoaderView(viewModel: GroupLoaderViewModel, dependencies:)` switching on `GroupLoaderViewModel.State`,
   wearing `.hidesTabBarOnCompact()` like the detail (2026-11-24)
   [`lily/Features/Groups/Views/GroupLoaderView.swift`:`GroupLoaderView`].
-- `DiscoverGroupsView(dependencies:)` owning a `DiscoverGroupsViewModel` from `makeDiscoverGroupsViewModel()`, binding
+- `DiscoverGroupsView(dependencies:)` owning a `DiscoverGroupsViewModel` from `makeDiscoverGroupsViewModel()`,
+  started in `init` from what Explore's carousel shows (`viewModel.start(from: dependencies.lists.discover)`,
+  2026-11-30), so the push lands on content, binding
   `$viewModel.query` (searchable) and `$viewModel.typeFilter` (identifier `groupsTypeFilter`)
   [`lily/Features/Groups/Views/DiscoverGroupsView.swift`:`DiscoverGroupsView`]; `DiscoverGroupList(viewModel:)`
   [`lily/Features/Groups/Views/DiscoverGroupList.swift`:`DiscoverGroupList`]; `GroupCarousel(viewModel:)` (identifiers
@@ -97,7 +99,10 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `AppBranding.Groups.membersSection`, wearing `.hidesTabBarOnCompact()`; it owns the remove/ban confirmation — a
   centered `.alert(item:)` with an explicit Cancel since 2026-11-29, a `.confirmationDialog(item:)` before (its
   `run` ignores `.leave` and `.delete`, which stay with the detail) — and reads the
-  detail's own members model, so a change made here reaches the People card on the way back.
+  detail's own members model, so a change made here reaches the People card on the way back. The detail's
+  destination closure gives it `.id(ObjectIdentifier(members))` (2026-11-30): the screen keeps the model it was
+  built with in `@State`, so when an access change rebuilds the detail's model the roster on top is re-identified
+  onto the new one instead of drawing the old role's menus.
 - `ReportSheet(viewModel: ReportViewModel, errorCenter:)` (identifiers `reportComment`, `reportDone`, `reportSubmit`;
   Done and Cancel are `lilyToolbarTextButton()`) [`lily/Features/Groups/Views/ReportSheet.swift`:`ReportSheet`].
 - `GroupRow(group:, hasUnread:)`, `GroupRowContent(name:, visibility:, caption:, hasUnread:, isPerson:,
@@ -127,7 +132,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   then the glyph alone, so three circles beside it never wrap the capsule to two lines) with the button itself
   carrying `Copy.openChat` as its accessibility label, whichever form is drawn (2026-11-29; a plain `Label`
   before); `.canJoin` an `AsyncButton` (join) and `.guest` a sign-in button, both
-  `lilyProminentButton()`, `.inviteOnly` a `DetailBarNotice`, `.full` an action-less (so disabled) `AsyncButton`
+  `lilyProminentButton()`, `.inviteOnly` nothing in the slot — its line is the bar's `notice` (`Copy.inviteOnly`
+  exactly while `access == .inviteOnly`, `nil` otherwise), centred above the buttons row (2026-11-30; a
+  `DetailBarNotice` in the primary slot before) — `.full` an action-less (so disabled) `AsyncButton`
   reading "Group is full" in the prominent style (no spinner and no dimming in flight, the view model's `isBusy`
   guarding the second tap; spinnerless `BusyButton`s 2026-11-28, `AsyncButton`s since 2026-11-29); the join,
   sign-in and full buttons share `groupJoin`; the bar wears
@@ -152,7 +159,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   picker shows only for more than one section, and a selection that disappears falls back to `.events` (an
   `onChange(of: sections)` resets it): the private `shownSection` (`.tournaments` only when `sections` offers it,
   else `.events`) drives both `segment` and the pull-to-refresh `refresh()`, which also reloads the members model
-  behind the People card, so the two cannot drift
+  behind the People card, so the two cannot drift; `segment` wears `.segmentFade(on: shownSection)`, so the
+  picker's panes cross-fade in place (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`)
   [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
 - Leave, Delete, Remove and Ban never run directly: each sets a `confirmation` and runs only from the destructive
   button of a centered `.alert(item:)` titled by `GroupConfirmation.title(groupName:)` and carrying an explicit
@@ -189,9 +197,15 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   hands `draft.placeChosen` and the detail binding to `PlaceFields`); the form uses
   `readableColumn()` [`lily/Features/Groups/Views/GroupDraftForm.swift`:`GroupDraftForm`].
 - `DiscoverGroupList` shows a `ProgressView` while `isInitialLoad`, an `EmptyStateView` in a refreshable scroll when
-  `nothingMatched`, else an `AdaptiveCardGrid`; `loadMore` fires only when the appearing card is the last and
+  `nothingMatched`, else an `AdaptiveCardGrid`; one state cross-fades into the next under
+  `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: [isInitialLoad, nothingMatched])`
+  (2026-11-30); `loadMore` fires only when the appearing card is the last and
   `canLoadMore`; `DiscoverGroupsView` roots in `ContentScreen` with an always-shown navigation-drawer search
-  [`lily/Features/Groups/Views/DiscoverGroupList.swift`:`DiscoverGroupList`].
+  [`lily/Features/Groups/Views/DiscoverGroupList.swift`:`DiscoverGroupList`]. Since 2026-11-30 the screen's view
+  model starts from `dependencies.lists.discover` (the carousel's groups and position, a first-frame hint — the
+  rule is `DiscoverGroupsViewModel.start(from:)`'s, [ViewModels](../ViewModels/EGM.md)), so the spinner remains
+  only for a screen opened with nothing to start from, and the `.task` still searches
+  [`lily/Features/Groups/Views/DiscoverGroupsView.swift`:`DiscoverGroupsView.init`].
 - `GroupLoaderView` maps `.loading` to a `ContentScreen { ProgressView }`, `.loaded` to `GroupDetailView(context:
   .standalone)`, `.notFound` and `.failed` to `EmptyStateView`s (the latter with a retry)
   [`lily/Features/Groups/Views/GroupLoaderView.swift`:`GroupLoaderView`].
@@ -260,5 +274,7 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the view models these screens drive are covered under
-  `lilyTests/Groups`). The rendered screens are exercised by `./scripts/ci.sh ui` (`lilyUITests/LilyGroupsTests`) and
-  checked by screenshot on a simulator per `AGENTS.md`.
+  `lilyTests/Groups`; Discover's start from the carousel in
+  `DiscoverGroupsSnapshotTests.aPushedScreenStartsFromWhatTheCarouselShows`). The rendered screens are exercised by
+  `./scripts/ci.sh ui` (`lilyUITests/LilyGroupsTests`) and checked by screenshot on a simulator per `AGENTS.md`; the
+  cross-fades have no test of their own.

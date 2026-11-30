@@ -61,7 +61,8 @@ engineering notes are in
   dependency is a protocol or a shared store.
 - Views: [`./Views/EGM.md`](./Views/EGM.md) - the carousel, Discover, group segment and cards; the detail screen with
   its centered header, facts and People cards, the caller's Your team card (roster management: invite, add by name,
-  make captain, remove; 2026-11-29; a placeholder of its height while a previewed detail loads), bracket or standings
+  Change captain, remove; 2026-11-29, the captain's menu 2026-11-30; a placeholder of its height while a previewed
+  detail loads), bracket or standings
   and matches, the pinned action bar (chat and
   invite beside the join/create-team/leave control; redesigned 2026-11-27), the pushed entries list and the menu
   (Start, Edit, Report, Cancel: it manages the tournament, the bar holds what an entrant does; 2026-11-29); the match,

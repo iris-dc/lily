@@ -59,7 +59,7 @@ extension GroupDetailView {
     /// whoever cannot act is told why in the bar's notice. None of it repeats in the toolbar menu, which manages the
     /// group. A landed join morphs the bar: the primary cross-fades and the circles scale in as the layout slides.
     var actionBar: some View {
-        DetailActionBar {
+        DetailActionBar(notice: viewModel.access == .inviteOnly ? Copy.inviteOnly : nil) {
             if viewModel.access.canInvite(in: group) {
                 Button {
                     presentedSheet = .invite
@@ -137,7 +137,7 @@ extension GroupDetailView {
                 .lilyProminentButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.groupJoin)
         case .inviteOnly:
-            DetailBarNotice(text: Copy.inviteOnly)
+            EmptyView()
         case .full:
             AsyncButton(Copy.groupFull)
                 .lilyProminentButton()

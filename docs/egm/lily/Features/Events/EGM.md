@@ -36,7 +36,8 @@ by every layer. Contracts live out of tree under `docs/egm/` because `lily/` may
   id-and-name push),
   `CreateEventViewModel` (`CreateFlow` keyed on `clientId`) and `EditEventViewModel` (`WriteGate`).
 - Views: [./Views/EGM.md](./Views/EGM.md) - the Explore screen and its states, the detail with its centered header,
-  People card and pinned action bar (join/leave beside the chat and invite shortcuts; redesigned 2026-11-27), the
+  People card and pinned action bar (join/leave beside the chat and invite shortcuts, the chat or the invite as
+  the primary where there is nothing to join; redesigned 2026-11-27, the primary rule 2026-11-30), the
   host's Edit in the toolbar's "…" menu (`EventMenu`, 2026-11-29; a toolbar text button before) and the
   pushed "Who's in" list (`EventPeopleView`), the generic `EventDraftForm` and sheets, the filter sheet, the events map and location picker, and the
   cards and rows reused by Groups and Tournaments.

@@ -81,7 +81,8 @@ nothing here performs I/O or touches shared state. Limits come from
   and the team-management bodies `ManualMemberPayload(name)` and `CaptainPayload(userId)` (2026-11-29).
 - `[lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentRole]`: `enum { guest, organizer,
   entrant(entryID:), outsider }` from `(tournament, userID)`; `TournamentParticipation { hidden, join, createTeam,
-  leave, entered, registrationClosed, full }` from `(tournament, userID, now)`.
+  leave, entered, registrationClosed, full }` from `(tournament, userID, now)`, with `offersAction: Bool`
+  (2026-11-30).
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions]`: `canEdit`, `canCancel`,
   `canRemoveEntries`, `canOpenChat`, `canInvite`, `canReport`, `showsEntries`, `showsStart`, `canStart`,
   `canJoinTeams`, `startBlockedReason?`, `showsMenu`, `showsActionRow`
@@ -168,7 +169,10 @@ nothing here performs I/O or touches shared state. Limits come from
   open. `isReadyForResult = hasBothSides && (status.isOpen || status == .reported)`.
 - `[lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentRole.init]`: nil user is `.guest`; the
   organiser wins over an own entry. `TournamentParticipation` precedence: hidden, leave or entered (by registration
-  open), registrationClosed, full, createTeam or join (by `isTeam`).
+  open), registrationClosed, full, createTeam or join (by `isTeam`). `offersAction` is `true` for `join`,
+  `createTeam`, `leave` and `full` (the control is a button of its own, the full one disabled) and `false` for
+  `hidden`, `entered` and `registrationClosed`; without one the detail's bar gives the primary slot to the chat
+  (`[lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentParticipation.offersAction]`).
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions.init]`: `canEdit = canCancel =
   organiser && !isOver`; `canRemoveEntries = organiser && .registration`; `canOpenChat = chatEnabled && involved && context ==
   .standalone` (2026-11-23: from the room's own chat there is no chat to open); `canInvite = involved && registration
@@ -212,4 +216,5 @@ nothing here performs I/O or touches shared state. Limits come from
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`).
+- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`;
+  `TournamentParticipationTests.onlyAStateWithAButtonOffersAnAction` pins `offersAction`).

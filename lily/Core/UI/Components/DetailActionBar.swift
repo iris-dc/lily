@@ -3,16 +3,27 @@ import SwiftUI
 /// The pinned bar at the bottom of a detail screen, mounted via `safeAreaInset(edge: .bottom)`: quiet icon actions
 /// (chat, invite) leading and the primary control trailing, transparent over the content like the wizard's bar, so
 /// the one thing to do is always in reach. The detail decides what stands in each slot; an uninvolved reader may get
-/// the primary button alone.
+/// the primary button alone. The primary slot holds the caller's main action: join or leave where they apply, else
+/// the chat, else the invite (`DetailBarPrimary`), so a bar never ends on a lone icon. A state line ("You host this
+/// event") sits above the buttons, centred on the screen whatever stands beside them.
 struct DetailActionBar<Icons: View, Primary: View>: View {
+    /// Why there is nothing to join or leave, or what the caller is here; `nil` for none.
+    var notice: String?
     @ViewBuilder let icons: () -> Icons
     @ViewBuilder let primary: () -> Primary
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            icons()
-            primary()
-                .frame(maxWidth: .infinity)
+        VStack(spacing: DesignTokens.Spacing.sm) {
+            if let notice {
+                DetailBarNotice(text: notice)
+                    .frame(maxWidth: .infinity)
+                    .transition(.opacity)
+            }
+            HStack(spacing: DesignTokens.Spacing.md) {
+                icons()
+                primary()
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(.horizontal, DesignTokens.Layout.detailMargin)
         .padding(.vertical, DesignTokens.Spacing.md)
@@ -64,8 +75,8 @@ struct DetailBarPrimaryLabel: View {
     }
 }
 
-/// A state line in the bar where a button would be ("You're in", "Invite only"): quiet ink on glass so it stays
-/// legible over whatever scrolled under the transparent bar.
+/// The bar's state line ("You're in", "Invite only", "You host this event"): quiet ink on glass so it stays legible
+/// over whatever scrolled under the transparent bar.
 struct DetailBarNotice: View {
     let text: String
 

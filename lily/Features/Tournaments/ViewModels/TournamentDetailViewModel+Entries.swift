@@ -63,6 +63,13 @@ extension TournamentDetailViewModel {
         mayRemovePlayers(from: entry) && isRegistrationOpen
     }
 
+    /// Who the captaincy may go to, for the card's "Change captain": the team's other members with an account, while
+    /// the caller manages the team; none otherwise. A hand-added player and a deleted account can captain nothing.
+    func captainCandidates(in entry: TournamentEntry) -> [EntryMember] {
+        guard mayManage(entry) else { return [] }
+        return entry.members.filter { !$0.isManual && $0.deleted != true && !entry.isCaptain($0.userId) }
+    }
+
     /// The captain adds a teammate who has no account, by name; the sheet closes when the fresh detail lists them.
     /// Landed means a member of that name beyond the ones already there: bare containment would read a namesake who
     /// was on the roster before the write as success after a refusal the race earned.

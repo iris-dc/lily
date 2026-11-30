@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The chrome every wizard step shares: the step title as the navigation title with the animated progress mark under
+/// The chrome every wizard step shares: what is being created in the bar's centre on every step ("New group"), the
+/// step title as the navigation title with the animated progress mark under
 /// it (the plural-safe "Step n of m" stays as the mark's accessibility label), one short caption under every step
 /// title (the owner's third design round, 2026-11-11), the page's fields easing in over the aurora with a reader that
 /// brings the focused field into view, Cancel in the toolbar, and a transparent bottom bar carrying the one primary
@@ -42,7 +43,15 @@ struct WizardStepScaffold<Content: View>: View {
         .containerBackground(Color.clear, for: .navigation)
         .navigationTitle(step.wizardTitle)
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { WizardCancelItem(isDisabled: wizard.isSubmitting, action: onCancel) }
+        .toolbar {
+            WizardCancelItem(action: onCancel)
+            ToolbarItem(placement: .principal) {
+                Text(step.wizardKindTitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.createKind)
+            }
+        }
     }
 
     /// The caption and the page's fields ease in together on entry; the progress mark above them stays put and
@@ -118,17 +127,15 @@ struct WizardStepScaffold<Content: View>: View {
     }
 }
 
-/// The wizard's Cancel, shared by every step: a plain toolbar text action under the existing identifier, disabled
-/// while a submit is in flight (the locked-while-busy contract).
+/// The wizard's Cancel, shared by every step: a plain toolbar text action under the existing identifier. It keeps
+/// its look while a submit is in flight: the shell takes no touches then, and the close it asks for is refused.
 struct WizardCancelItem: ToolbarContent {
-    let isDisabled: Bool
     let action: () -> Void
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(AppBranding.Forms.cancel, role: .cancel, action: action)
                 .lilyToolbarTextButton()
-                .disabled(isDisabled)
                 .accessibilityIdentifier(AccessibilityIdentifiers.createCancel)
         }
     }

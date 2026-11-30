@@ -30,6 +30,31 @@ struct DiscoverGroupsSnapshotTests {
         #expect(snapshots.load([SportGroup].self, for: key) == fresh && snapshots.saveCount == 1)
     }
 
+    /// "See all" opens on the carousel's page: cards on the first frame, the browse still made; a narrowed or empty
+    /// browse gives nothing to start from.
+    @Test func aPushedScreenStartsFromWhatTheCarouselShows() async {
+        harness.repository.result = .success(held)
+        let carousel = makeViewModel()
+        let early = harness.makeDiscoverGroupsViewModel()
+        early.start(from: carousel)
+        #expect(early.isInitialLoad, "an empty carousel shows nothing to start from")
+
+        await carousel.loadIfStale()
+        let screen = harness.makeDiscoverGroupsViewModel()
+        screen.start(from: carousel)
+        #expect(screen.groups == held && !screen.isInitialLoad && !screen.hasSearched)
+
+        harness.repository.result = .success(fresh)
+        await screen.loadIfStale()
+        #expect(screen.groups == fresh && screen.hasSearched)
+
+        carousel.typeFilter = .tennis
+        let afterFilter = harness.makeDiscoverGroupsViewModel()
+        afterFilter.start(from: carousel)
+        #expect(afterFilter.isInitialLoad, "a narrowed browse is not the plain page")
+        carousel.cancel()
+    }
+
     @Test func aFilteredBrowseIsNoSnapshot() async {
         harness.repository.result = .success(fresh)
         let viewModel = makeViewModel()

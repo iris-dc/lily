@@ -42,6 +42,7 @@ nonisolated extension AppBranding {
         static var playerNamePlaceholder: String { localized("Player name") }
         static var addPlayerNote: String { localized("For a teammate who isn't on iskra; they count toward the team's size.") }
         static var makeCaptainAction: String { localized("Make captain") }
+        static var changeCaptain: String { localized("Change captain") }
         static var removeFromTeam: String { localized("Remove from team") }
         static var leave: String { localized("Leave tournament") }
         static var captain: String { localized("Captain") }

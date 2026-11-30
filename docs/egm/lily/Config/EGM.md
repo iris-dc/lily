@@ -152,7 +152,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `hostedBy(name:)`, `organisedBy(name:)` and the `%lld` plural `going(_:)`),
   `Legal` (the shared `Section` and `Paragraph` structs of the legal reading screens and
   the shared `changesTitle`; 2026-11-08), `Privacy` and `Terms` (the data-driven policy and terms over `Legal`'s
-  types; 2026-11-08), `Settings`, `Tournaments` (+ `Create`, `Schedule`, `Match`, `Standings`).
+  types; 2026-11-08), `Settings`, `Tournaments` (+ `Create`, `Schedule`, `Match`, `Standings`; `changeCaptain`
+  "Change captain", the Your team card's hand-over menu, 2026-11-30, beside `makeCaptainAction` "Make captain", now
+  the hand-over confirmation's button alone).
 - Representative functions: `Events.spotsLeft(_:)`, `Events.joined(_:of:)`, `Events.Create.capacity(_:needed:)`,
   `Events.Create.name(for: PlayerLimit)`, `Events.Create.message(for: EventDraft.Issue)`, `Events.Create.coordinateText(_:)`,
   `Groups.members(_:)`, `Groups.caption(_:)`, `Groups.Create.message(for: GroupDraft.Issue)`, `Chat.replyingTo(_:)`,
@@ -198,10 +200,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `AccessibilityIdentifiers.termsAccept`, `termsSignOut`, `termsDeleteAccount`. The privacy `changes` paragraph reads
   agreement-by-use (changed together with laurel's page). `SignUpAgreementTests` pins the key in all seven languages.
 - The creation wizard's chrome (2026-11-10, reworked with the owner's third design round 2026-11-11;
-  `lily/Config/AppBranding+Create.swift`): `Create` — the one-idea step titles (`eventName` "Name", `eventType`
+  `lily/Config/AppBranding+Create.swift`): `Create` — the one-idea step titles (`eventName` "Event name",
+  `groupName` "Group name" and `tournamentName` "Tournament name", three keys of their own since 2026-11-30 so the
+  first step names the kind — one shared "Name" before, the group's and the tournament's aliasing `eventName` —
+  `eventType`
   "Type", `eventWhen` "When", `eventGroup` "Hosting group", `eventPlace` "Place", `eventPlayers` "Players",
   `eventDetails` "Details", `groupDescription` "Description", `groupPermissions` "Permissions",
-  `tournamentSchedule` "Schedule"; the group and tournament titles alias these and the kinds' existing keys), one
+  `tournamentSchedule` "Schedule"; the other group and tournament titles alias these and the kinds' existing keys), one
   caption under every step title (the third round's correction: `eventNameCaption`, the shared `typeCaption`,
   `eventWhenCaption` naming the optional finish, `eventGroupCaption`, `eventPlaceCaption` aliasing `whereHint`,
   `eventPlayersCaption`, `eventDetailsCaption`, `groupNameCaption`, `groupDescriptionCaption`, `groupTypeCaption`,
@@ -304,10 +309,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   before), ...),
   +Groups (`chat-list`, `chat-composer`, `create-group`, `group-create-tournament`, the group detail's pinned-bar
   create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (49
-  literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and
+  literals and 9 builders, e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
   the Your team card's `tournament-team-card`, `tournament-add-player`, `tournament-player-name`,
-  `tournament-player-submit`, `tournament-make-captain` and `tournament-remove-player` (2026-11-29);
+  `tournament-player-submit`, `tournament-change-captain` and `tournament-remove-player` (2026-11-29;
+  `tournament-change-captain`, the card's Change captain menu, took the place of the member menu's
+  `tournament-make-captain` literal 2026-11-30, when that name became a per-teammate builder);
   the menu-era `tournament-open-chat` and `tournament-invite` left with their items), +Polls,
   +Attachments, +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
   button; 2026-11-14), +Inbox, +Feedback, +Moderation, +People (`profile-message`, `profile-bio`,
@@ -328,7 +335,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   and adds `create-type-search`, the type grid's search field, while the optional finish time's
   `create-ends-at-add` / `create-ends-at` / `create-ends-at-remove` join the create fields in the root file; the
   edit form's compact type picker adds `draft-type-search`, `draft-type-expand` and `draftType(_: EventType)`
-  (`draft-type-<wireName>`) to the root file (2026-11-15); the
+  (`draft-type-<wireName>`) to the root file (2026-11-15); `create-kind` (`createKind`, 2026-11-30) is what the
+  flow creates ("New group"), in the bar on every step — unrelated to the removed kind page's cards; the
   final step keeps its kind's submit identifier — `create-submit`,
   `create-group-submit`, `tournament-submit`).
 - Round 5 (2026-11-12, `Events.Create`): `whereHint` reworded to "Pick a suggested place or set the spot on the
@@ -344,7 +352,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `pollOption(_: Int)`, `chatAttachment(clientID:)`, `chatAttachmentRemove(clientID:)`, `messageAttachmentImage(id:)`,
   `messageAttachmentVideo(id:)`, `messageAttachmentFile(id:)`, `tournamentRow(_:)`, `entryRow(_:)`,
   `tournamentJoinTeam(_:)`, `tournamentTeamInvite(_:)` (`tournament-team-invite-<id>`, the Your team card's own-team
-  Invite players, 2026-11-29), `tournamentMemberMenu(_:)` (`tournament-member-menu-<userID>`, the Your team card's member menu,
+  Invite players, 2026-11-29), `tournamentMakeCaptain(_:)` (`tournament-make-captain-<userID>`, a teammate in the
+  Your team card's Change captain menu; a function since 2026-11-30, one constant before),
+  `tournamentMemberMenu(_:)` (`tournament-member-menu-<userID>`, the Your team card's member menu,
   2026-11-29), `match(_:)`, `matchWalkoverWinner(_:)`, `standing(_:)`.
 
 ## Invariants
@@ -406,7 +416,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   switch the segment and open the wizard by them; 2026-11-14); the report sheet's reason rows and the feedback kind picker carry no identifiers and are
   found by label; the inbox's "Load earlier" button and the profile's shared-group rows container carry none (no
   test read them); the Your team card's ids and `tournament-member-menu-<id>` are mirrored by `LilyTournamentTests`'
-  `+Team` walk (2026-11-29); the People card's `people-row` is mirrored by `LilyRosterTests`,
+  `+Team` walk (2026-11-29), `tournament-change-captain` and `tournament-make-captain-<userID>` by its
+  `testChangeCaptainHandsTheTeamOver` (2026-11-30); `create-kind` is mirrored by no test; the People card's
+  `people-row` is mirrored by `LilyRosterTests`,
   `LilyPeopleTests` and `LilyTournamentTests` (the detail redesign 2026-11-27; the one row 2026-11-28); the event Edit
   sheet reuses the create identifiers and mirrors its compact type picker's `draft-type-*` ids in `LilyEventEditTests`
   (2026-11-15), which reaches the sheet through `event-more` then `event-edit` (2026-11-29; `group-create-tournament`

@@ -32,7 +32,7 @@ final class LilyDiscoverTests: LilyUITestCase {
         tapCreateMenuItem("New group")
 
         let name = "Thursday Runners"
-        waitForWizardStep("Name")
+        waitForWizardStep("Group name")
         enter(name, into: app.textFields["create-group-name"])
         tapNext()
         waitForWizardStep("Description")

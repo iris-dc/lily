@@ -60,20 +60,20 @@ final class LilySmokeTests: LilyUITestCase {
         let create = app.buttons[HomeIDs.create]
         XCTAssertTrue(create.waitForExistence(timeout: 10), "the create button heads the default segment")
         create.tap()
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
         XCTAssertTrue(app.textFields["create-title"].waitForExistence(timeout: 5),
                       "the Events segment seeds the event flow")
         app.buttons["create-cancel"].tap()
-        XCTAssertTrue(app.navigationBars["Name"].waitForNonExistence(timeout: 5), "a clean wizard closes silently")
+        XCTAssertTrue(app.navigationBars["Event name"].waitForNonExistence(timeout: 5), "a clean wizard closes silently")
 
         selectHomeSegment("Tournaments")
         XCTAssertTrue(create.waitForExistence(timeout: 10), "every segment keeps the create button")
         create.tap()
-        waitForWizardStep("Name")
+        waitForWizardStep("Tournament name")
         XCTAssertTrue(app.textFields["tournament-name"].waitForExistence(timeout: 5),
                       "the Tournaments segment seeds the tournament flow")
         app.buttons["create-cancel"].tap()
-        XCTAssertTrue(app.navigationBars["Name"].waitForNonExistence(timeout: 5), "a clean wizard closes silently")
+        XCTAssertTrue(app.navigationBars["Tournament name"].waitForNonExistence(timeout: 5), "a clean wizard closes silently")
     }
 
     @MainActor
@@ -195,7 +195,7 @@ final class LilySmokeTests: LilyUITestCase {
         tapCreateMenuItem("New event")
 
         XCTAssertTrue(app.buttons["Continue with Apple"].waitForExistence(timeout: 5), "a guest must be asked to sign in first")
-        XCTAssertFalse(app.navigationBars["Name"].exists, "the wizard must not open for a guest")
+        XCTAssertFalse(app.navigationBars["Event name"].exists, "the wizard must not open for a guest")
     }
 
     /// The guest's "+" menu offers every kind, and each item substitutes sign-in: no kind opens its wizard for a guest.
@@ -211,7 +211,7 @@ final class LilySmokeTests: LilyUITestCase {
         group.tap()
 
         XCTAssertTrue(app.buttons["Continue with Apple"].waitForExistence(timeout: 5), "a guest must be asked to sign in first")
-        XCTAssertFalse(app.navigationBars["Name"].exists, "the group wizard must not open for a guest")
+        XCTAssertFalse(app.navigationBars["Group name"].exists, "the group wizard must not open for a guest")
     }
 
     /// The "+" menu's "New event" opens the wizard seeded, straight on Name; the title and the place picked from
@@ -225,7 +225,7 @@ final class LilySmokeTests: LilyUITestCase {
         tapCreateMenuItem("New event")
 
         let title = "Thursday five-a-side"
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
         enter(title, into: app.textFields["create-title"])
         walkWizardNameToPlace { self.assertFinishTimeAddsAndRemoves() }
         openWizardMapAndReturn()
@@ -263,7 +263,7 @@ final class LilySmokeTests: LilyUITestCase {
         tapWizardBack(from: "Place", to: "Hosting group")
         tapWizardBack(from: "Hosting group", to: "When")
         tapWizardBack(from: "When", to: "Type")
-        tapWizardBack(from: "Type", to: "Name")
+        tapWizardBack(from: "Type", to: "Event name")
         XCTAssertEqual(app.textFields["create-title"].value as? String, title, "back must preserve the typed title")
     }
 }

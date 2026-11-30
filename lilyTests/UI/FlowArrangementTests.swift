@@ -57,6 +57,14 @@ struct FlowArrangementTests {
         #expect(FlowArrangement.height(of: [two[0]], rowSpacing: 8) == 40)
     }
 
+    @Test func aCentredRowStartsHalfTheLeftoverInAndALeadingOneAtTheEdge() {
+        let row = Row(indices: [0], width: 100, height: 20)
+        #expect(FlowArrangement.leadingInset(of: row, in: 300, centered: true) == 100)
+        #expect(FlowArrangement.leadingInset(of: row, in: 300, centered: false) == 0)
+        #expect(FlowArrangement.leadingInset(of: row, in: 80, centered: true) == 0, "never pulled out of the line")
+        #expect(FlowArrangement.leadingInset(of: row, in: .infinity, centered: true) == 0)
+    }
+
     private func size(_ width: CGFloat, _ height: CGFloat = 20) -> CGSize {
         CGSize(width: width, height: height)
     }

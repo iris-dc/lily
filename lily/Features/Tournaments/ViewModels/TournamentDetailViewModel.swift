@@ -48,6 +48,8 @@ final class TournamentDetailViewModel {
     /// Tournament changes made anywhere; the screen reloads when it moved past the version it last agreed with.
     private let changes: ChangeTracker
     private var acknowledgedVersion: Int?
+    /// Written by the `+Actions` file: the first-frame log line goes out once per opened screen.
+    @ObservationIgnored var hasAnnouncedOpening = false
     /// The backend answered this screen with the detail at least once: a later 404 then means it was deleted
     /// meanwhile. A cached first frame alone does not count: its 404 is a stale opener's, shown as the empty state.
     private var hasFreshAnswer = false
@@ -78,13 +80,7 @@ final class TournamentDetailViewModel {
          onChange: @escaping @MainActor (Tournament) -> Void) {
         self.destination = destination
         self.cache = cache
-        let initial = Self.initialState(for: destination, cached: cache.detail(id: destination.id))
-        state = initial
-        if case .loaded = initial {
-            logger.debug(.cache, "Tournament \(destination.id) opens on its cached detail")
-        } else {
-            logger.debug(.cache, "Tournament \(destination.id) opens with no cached detail to show")
-        }
+        state = Self.initialState(for: destination, cached: cache.detail(id: destination.id))
         self.repository = repository
         self.groupRepository = groupRepository
         self.myGroups = myGroups
@@ -132,6 +128,7 @@ final class TournamentDetailViewModel {
     /// nothing more. A reload the keyed task cancelled (a push over the detail) settled nothing, so the change is
     /// heard again on return; a reported failure stays acknowledged (Try again and the pull cover it).
     func loadIfNeeded() async {
+        announceOpening()
         let version = changes.version
         guard !isGone, detail == nil || acknowledgedVersion != version else { return }
         let previous = acknowledgedVersion

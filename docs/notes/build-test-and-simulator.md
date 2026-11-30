@@ -140,3 +140,14 @@ account out of that simulator).
   (`-test-iterations 4`, 25 s each).** Again no chat code in the change under test. Two suite-only failures in two
   days make it worth a look the next time chat is touched: pull the runner's recording for the failing run before
   rerunning (`xcresulttool export attachments`), to see whether the tap on Send landed at all.
+
+## 2026-11-30: a recording's clock is not the wall clock
+
+`xcrun simctl io <udid> recordVideo` writes no frames while the screen is still, and the film closes the gap: a map
+that stood for five seconds took 0.3 s of film, which read as "the map flips back to the list" until the app's log
+showed the selection held. Cut a film by what its frames show, never by wall-clock offsets from a test's timestamps,
+and settle a "did the state change" question from a log line, not from frame counts.
+
+The same day's gate: `LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed once in the suite (the sent bubble never
+showed; 118 other UI tests green) and passed three times of three alone, the chat-send flake again; the iPad stage,
+which `ci.sh all` did not reach after the failure, was run on its own and passed.

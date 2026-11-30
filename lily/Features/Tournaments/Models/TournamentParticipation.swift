@@ -43,6 +43,15 @@ nonisolated enum TournamentParticipation: Equatable, Sendable {
     /// Every place is taken and the caller is not in.
     case full
 
+    /// Whether the control is a button of its own (enter, name a team, leave, the full notice's disabled one);
+    /// without one the detail's bar gives the primary slot to the chat.
+    var offersAction: Bool {
+        switch self {
+        case .join, .createTeam, .leave, .full: true
+        case .hidden, .entered, .registrationClosed: false
+        }
+    }
+
     init(tournament: Tournament, userID: String?, now: Date) {
         guard userID != nil else {
             self = .hidden

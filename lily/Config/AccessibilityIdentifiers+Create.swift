@@ -21,4 +21,6 @@ nonisolated extension AccessibilityIdentifiers {
     static let createNext = "create-next"
     /// A step page's content container, a container element so children keep their own identifiers.
     static let createStep = "create-step"
+    /// What the flow creates ("New group"), in the bar on every step.
+    static let createKind = "create-kind"
 }

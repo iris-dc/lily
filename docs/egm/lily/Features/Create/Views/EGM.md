@@ -7,7 +7,8 @@ Source: `lily/Features/Create/Views/` (the step pages: [./Event/EGM.md](./Event/
 
 The creation wizard's chrome: `CreationWizardView` owns the `NavigationStack` whose root is the seeded kind's first
 step (the kind page left with the owner's third design round, 2026-11-11 — the "+" menu names the kind), with every
-Next pushing the next step; `WizardStepScaffold` is the chrome every step shares (title, the animated progress mark
+Next pushing the next step; `WizardStepScaffold` is the chrome every step shares (what is being created in the bar's
+centre, 2026-11-30, the step title, the animated progress mark
 with the plural-safe counter as its accessibility label, one caption under every step title, the entrance motion,
 Cancel, the transparent bottom bar with the one primary button, the scroll reader and the final-gate hint), with
 `WizardCancelItem`, `WizardIssueHint`, `WizardProgressBar`, `WizardChoiceCard`, the searchable `WizardTypePicker`
@@ -52,7 +53,9 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
 - `WizardStepScaffold<Content>` (`lily/Features/Create/Views/WizardStepScaffold.swift:WizardStepScaffold`):
   `wizard: any CreationWizardControlling`, `step`, optional `scrollTarget: AnyHashable?`, `onCancel`,
   `@ViewBuilder content`. Renders the step title (`.navigationTitle`, large; `step.wizardTitle`) with
-  `WizardProgressBar` under it, one short `.subheadline` `.secondary` caption under every step title
+  `WizardProgressBar` under it, what the flow creates as a `.principal` toolbar item on every step
+  (`step.wizardKindTitle` in `.subheadline` `.secondary`, identifier `AccessibilityIdentifiers.createKind` =
+  "create-kind"; 2026-11-30), one short `.subheadline` `.secondary` caption under every step title
   (`step.wizardCaption`; the third design round, 2026-11-11), the caption and fields easing in together through
   `wizardEntrance()`, the content scrolling transparently inside the readable column over the shell's aurora
   (`.containerBackground(Color.clear, for: .navigation)` clears the navigation hosting's opaque page background,
@@ -61,10 +64,13 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
   (the same round's supersession of the opaque-bar pin); the scroll content pads its own bottom by
   `DesignTokens.Layout.wizardBarClearance`, because the keyboard's safe area swallows the bar's inset and the last
   rows must stay able to scroll clear of the transparent capsule (round-5 fix pass, 2026-11-12).
-- `WizardStepCopy.swift` (`nonisolated extension CreationStep`): `wizardTitle`, `wizardCaption?`,
+- `WizardStepCopy.swift` (`nonisolated extension CreationStep`): `wizardKindTitle` (2026-11-30: each kind's
+  existing `Create.title` — `AppBranding.Events.Create.title`, `Groups.Create.title`, `Tournaments.Create.title` —
+  the kind's map case answering like its steps), `wizardTitle`, `wizardCaption?`,
   `wizardSubmitTitle` (each kind's existing submit copy) and `wizardSubmitIdentifier` (`create-submit`,
   `create-group-submit`, `tournament-submit` — the wizard and the edit sheets agree); the map cases answer their
-  place step's title for exhaustiveness alone.
+  place step's title for exhaustiveness alone. The first step's `wizardTitle` names the kind since 2026-11-30
+  (`AppBranding.Create.eventName` / `groupName` / `tournamentName`: "Event name", "Group name", "Tournament name").
 - `WizardPlaceMapRow(mapStep:identifier:placeChosen:hasSpot:)`
   (`lily/Features/Create/Views/WizardPlaceMapRow.swift:WizardPlaceMapRow`, 2026-11-12): the place pages' shared
   pick-on-map `GlassNavigationRow`; until `placeChosen` the label is the explicit alternative (`orPickOnMap`, "Or
@@ -90,8 +96,9 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
 - `wizardEntrance()` (`lily/Features/Create/Views/WizardEntrance.swift`): the step content's entrance — a fade with
   a `wizardEntranceOffset` slide-up over `Duration.fast`, the slide dropped under reduced motion, state reset on
   disappear so a pop-return eases in again.
-- `WizardCancelItem` (`WizardStepScaffold.swift`): the shared Cancel toolbar item, `AppBranding.Forms.cancel` under
-  the existing `create-cancel` identifier, disabled while submitting. `WizardIssueHint` (same file): takes
+- `WizardCancelItem(action:)` (`WizardStepScaffold.swift`): the shared Cancel toolbar item, `AppBranding.Forms.cancel`
+  under the existing `create-cancel` identifier; it keeps its look while submitting (its `isDisabled` input and the
+  `.disabled` it drove left 2026-11-30 — the shell takes no touches then). `WizardIssueHint` (same file): takes
   `message: String?` (`wizard.blockingMessage(on:)`) and renders it in the shared `ValidationHint` look, nothing
   when clean.
 
@@ -99,9 +106,12 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
 
 - One-way kind, trivially: the kind's first step is the stack root (2026-11-11), so back stops there and no kind
   choice exists inside the wizard to revisit — a mispick is corrected by cancelling and reopening from the menu.
-  While a submit is in flight the back button hides on every step (`CreationWizardView.hidesBack`), which also
-  disables the pop gesture — the locked-while-busy contract's third lock,
-  beside the disabled Cancel and the refused interactive dismissal.
+  While a submit is in flight the shell's `NavigationStack` is `.allowsHitTesting(!model.isSubmitting)`
+  (`CreationWizardView.body`): the whole flow takes no touches, so Back, Cancel and the fields stay where they are
+  and as they look, and nothing pages back or edits the draft under the request — the locked-while-busy contract,
+  beside `requestClose`'s `guard !model.isSubmitting` and the refused interactive dismissal. (Before 2026-11-30 the
+  lock was `navigationBarBackButtonHidden` on every step, `CreationWizardView.hidesBack`, with a disabled Cancel:
+  the chevron vanished and the bar moved on submit.)
 - The step container rule: the scaffold marks its screen `.accessibilityElement(children: .contain)` *before*
   stamping `create-step`, so children keep their own identifiers; every pre-existing create field identifier is
   unchanged across all three kinds, the final step keeps its kind's submit identifier, Next carries `create-next`.
@@ -109,7 +119,8 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
   the whole-draft rule through `DraftSubmitButton(isEnabled: wizard.canSubmit || wizard.isSubmitting)` — disabled
   while the draft is blocked, and unchanged through its own request since 2026-11-29: no spinner, the title stays,
   and the `|| isSubmitting` keeps it enabled-looking while the active view model's `canSubmit` is false in flight
-  (the model drops a second submit; spinner-and-disabled before). Cancel and Back are what the request locks. When the final gate is blocked by an
+  (the model drops a second submit; spinner-and-disabled before). The request locks the flow by touch alone, with
+  no control changing its look (the first invariant above). When the final gate is blocked by an
   earlier step's stale issue, the hint names that step
   (`wizard.blockingMessage(on:)` plus `blocked.wizardTitle`) and tapping it pops back
   (`WizardStepScaffold.blockedHint(step:message:)` over `wizard.pop(to:)`).
@@ -120,7 +131,8 @@ its own presenters over its six-case sheet enum, `GroupDetailView+Create.swift`)
   red as Discard — the fourth round, 2026-11-11, `round4/discard-dialog.png`)
   only when `model.isDirty`, closing silently otherwise; interactive dismissal is refused while a submit is in
   flight *or* the draft is dirty, so a dirty draft is never swiped away silently and a write's outcome is never
-  unknown (`CreationWizardView.body`); Cancel is disabled while submitting.
+  unknown (`CreationWizardView.body`); while submitting Cancel takes no touch and the close it asks for is refused
+  (`CreationWizardView.requestClose` returns early), its look unchanged.
 - Lifecycle: `.task(id: model.kind)` runs `model.prepare()` when a kind is entered; `.onChange(of: model.draft)`
   (one `CreationDraft` value for every kind) reports edits to `model.noteDraftChanged()`; the view dismisses itself
   when `model.isDone` turns true. The flow's close is booked by the presenter after the real dismissal

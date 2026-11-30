@@ -3,7 +3,8 @@ import SwiftUI
 /// The creation wizard's shell: a `NavigationStack` whose root is the seeded kind's first step — the "+" menu and
 /// every other entry point name the kind, so there is no kind page (the owner's third design round, 2026-11-11) —
 /// with every Next pushing the next step. Cancel asks before discarding a draft the user edited and closes silently
-/// otherwise; close, paging back and interactive dismissal are locked while a submit is in flight; the error popup is
+/// otherwise; close, paging back and interactive dismissal are locked while a submit is in flight (the flow takes no
+/// touches then, its bar unchanged); the error popup is
 /// mounted here, and the view dismisses itself once the view model reports done. Presentation-agnostic: the
 /// presenting screen chooses cover or sheet. The shell draws the flow's one `ContentScreen` aurora under the stack;
 /// the step pages render transparent content over it, so a push never composites two live auroras (the third
@@ -32,6 +33,10 @@ struct CreationWizardView<EventModel: EventDraftEditing,
                         stepPage(for: step)
                     }
             }
+            // While a submit is out the whole flow takes no touches: Back and Cancel stay where they are and as
+            // they look instead of leaving the bar. Whatever still gets through (the keyboard, an accessibility
+            // escape) cannot lose the outcome: the close is refused and the answer lands on any step.
+            .allowsHitTesting(!model.isSubmitting)
         }
         .tint(Color.lilyAccent)
         .errorPopup(errorCenter)
@@ -71,28 +76,21 @@ struct CreationWizardView<EventModel: EventDraftEditing,
         }
     }
 
-    /// Hiding the back button while a submit is out also disables the pop gesture (the locked-while-busy contract).
-    /// The one-way kind rule needs nothing here any more: the kind's first step is the stack root.
-    private var hidesBack: Bool { model.isSubmitting }
-
     @ViewBuilder private func eventStepPage(_ step: CreationStep.EventStep) -> some View {
         if let viewModel = model.eventModel {
             eventPage(step, viewModel: viewModel)
-                .navigationBarBackButtonHidden(hidesBack)
         }
     }
 
     @ViewBuilder private func groupStepPage(_ step: CreationStep.GroupStep) -> some View {
         if let viewModel = model.groupModel {
             groupPage(step, viewModel: viewModel)
-                .navigationBarBackButtonHidden(hidesBack)
         }
     }
 
     @ViewBuilder private func tournamentStepPage(_ step: CreationStep.TournamentStep) -> some View {
         if let viewModel = model.tournamentModel {
             tournamentPage(step, viewModel: viewModel)
-                .navigationBarBackButtonHidden(hidesBack)
         }
     }
 

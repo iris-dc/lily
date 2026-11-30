@@ -151,7 +151,7 @@ final class LilyIPadTests: LilyUITestCase {
         tapSignInWithApple()
         openExploreTab()
         tapCreateMenuItem("New event")
-        XCTAssertTrue(app.navigationBars["Name"].waitForExistence(timeout: 10), "the wizard opens on its Name step")
+        XCTAssertTrue(app.navigationBars["Event name"].waitForExistence(timeout: 10), "the wizard opens on its Name step")
         let title = app.textFields["create-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), app.debugDescription)
         let window = app.windows.firstMatch.frame
@@ -168,7 +168,7 @@ final class LilyIPadTests: LilyUITestCase {
         let create = app.buttons[HomeIDs.create]
         XCTAssertTrue(create.waitForExistence(timeout: 10), "the create button heads the segment")
         create.tap()
-        XCTAssertTrue(app.navigationBars["Name"].waitForExistence(timeout: 10), "the wizard opens on its Name step")
+        XCTAssertTrue(app.navigationBars["Event name"].waitForExistence(timeout: 10), "the wizard opens on its Name step")
         let title = app.textFields["create-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), app.debugDescription)
         let window = app.windows.firstMatch.frame

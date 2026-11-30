@@ -102,8 +102,9 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeMultiCompactPicker`] (2026-11-26), the filter's
   multi-select over the same rule and search (`filter-type-search`, expander `filter-type-expand`), led by the
   "Any type" chip that clears the selection.
-- Layout pieces: `FlowLayout: Layout` (`spacing`, `rowSpacing`, both `DesignTokens.Spacing.sm`)
-  [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout`]; `GlassCard<Content>(content:)`
+- Layout pieces: `FlowLayout: Layout` (`spacing`, `rowSpacing`, both `DesignTokens.Spacing.sm`; `centersRows =
+  false`, each row centred on the line instead of starting at its leading edge — the Your team card's actions,
+  2026-11-30) [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout`]; `GlassCard<Content>(content:)`
   [`lily/Core/UI/Components/GlassCard.swift:GlassCard`] (`DesignTokens.Spacing.lg` padding, glass rect of
   `DesignTokens.Radius.card`, `.contentShape(.rect)`); `glassTile(fixedWidth: CGFloat, height: CGFloat, fillsWidth: Bool)`
   [`lily/Core/UI/Components/TileCarousel.swift:View.glassTile(fixedWidth:height:fillsWidth:)`];
@@ -193,15 +194,21 @@ use the generated `Color.lily*` asset symbols.
   account's tombstone), over the optional `caption` count line in `Fonts.caption` `.secondary` ("5 going"), with
   the `AvatarStack` trailing and the chevron when the row opens the full list (the trailing `detail`/`detailMark`
   text pair left with the one-row card) — generic over the destination so Core/UI
-  stays free of the feature models; `DetailActionBar<Icons, Primary>(icons:, primary:)`
+  stays free of the feature models; `DetailActionBar<Icons, Primary>(notice: String? = nil, icons:, primary:)`
   [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`], the pinned bottom bar a detail mounts via
   `safeAreaInset(edge: .bottom)` — the quiet icon actions leading, the primary control trailing in a
   `.frame(maxWidth: .infinity)` slot, `Layout.detailMargin`/`Spacing.md` padding under `readableColumn()`,
-  transparent over the content — and `DetailBarNotice(text:)` (same file), the caption-on-glass state line standing
-  where a button would be ("You're in", "Invite only") — and `DetailBarPrimaryLabel(title:, systemImage:)` (same
+  transparent over the content; the optional `notice` (2026-11-30) is the state line, drawn centred above the
+  buttons row — and `DetailBarNotice(text:)` (same file), the caption-on-glass state line the bar draws for its
+  `notice` ("You're in", "Invite only", "You host this event"; it stood in the primary slot, where a button would
+  be, before 2026-11-30) — and `DetailBarPrimaryLabel(title:, systemImage:)` (same
   file, 2026-11-29), the primary's label where icon circles may crowd it (a group's bar holds three): the title with
   its glyph, else the title alone, else the glyph alone
-  [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarPrimaryLabel`]. Same file (2026-11-29), the write-morph pair:
+  [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarPrimaryLabel`]. `DetailBarPrimary(offersAction:canOpenChat:canInvite:)`
+  [`lily/Core/UI/Components/DetailBarPrimary.swift:DetailBarPrimary`] (2026-11-30) names what takes the primary
+  slot: `.action` when the caller has a join/leave control, else `.chat`, else `.invite`, else `.none`; the event
+  and tournament details draw the slot from it and leave out the circle of the action that took it
+  (`lilyTests/UI/DetailBarPrimaryTests.swift`). Same file (2026-11-29), the write-morph pair:
   `View.detailMorph(on value: some Equatable)`, the private `DetailMorph` modifier (renamed from `detailBarMorph` /
   `DetailBarMorph` the same day, when the three details' scroll content joined the bars in wearing it) — one
   implicit animation keyed on what the subtree draws, so a landed write cross-fades changed views in place and the
@@ -294,7 +301,9 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeChipSubset`].
 - `FlowLayout`: line width `proposal.width ?? .infinity`; a subview is measured at `.unspecified` and re-measured at the
   line width only when `FlowArrangement.proposedWidth` returns one (an over-wide label truncates within the line);
-  placement advances by `measured.width + spacing` and `row.height + rowSpacing` from `bounds.minX`/`minY`; no cache
+  placement advances by `measured.width + spacing` and `row.height + rowSpacing` from `bounds.minY` and, per row,
+  `bounds.minX + FlowArrangement.leadingInset(of: row, in: bounds.width, centered: centersRows)` — zero unless
+  `centersRows`, then half of what the row leaves of the line; no cache
   [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout.sizeThatFits`, `FlowLayout.placeSubviews`, `FlowLayout.sizes(of:fitting:)`].
 - `GrowingTextView`: `Metrics.height` = `min(max(contentHeight, lineHeight), lineHeight * CGFloat(max(maxLines, 1)))`
   [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.Metrics.height`]; `updateUIView` replaces the UIKit
@@ -350,7 +359,10 @@ use the generated `Color.lily*` asset symbols.
   `Layout.controlHeight` tall [`lily/Core/UI/Components/PeopleSummaryRow.swift:PeopleSummaryRow`]. `DetailHeader`
   draws the caption line only `if let caption` [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`];
   `DetailActionBar` fixes no slot's content — the detail decides what stands in each, and an empty icons builder
-  leaves the primary alone [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`]; `DetailBarNotice`
+  leaves the primary alone; the notice row draws only `if let notice`, a `DetailBarNotice` in a
+  `.frame(maxWidth: .infinity)` over the icons-and-primary `HStack` (a `VStack` at `Spacing.sm`), so the line is
+  centred on the bar whatever stands in the slots, and it arrives and leaves by `.transition(.opacity)`
+  [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`]; `DetailBarNotice`
   reads `LilyTheme.Fonts.caption` in `.secondary` on `lilyChip(.regular)` glass, so it stays legible over whatever
   scrolled under the transparent bar [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarNotice`].
   `DetailBarPrimaryLabel` is a `ViewThatFits(in: .horizontal)` over three forms in order — `Label(title,

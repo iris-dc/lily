@@ -17,7 +17,7 @@ extension LilyGroupsTests {
     @MainActor
     func createGame(titled title: String) {
         app.buttons["group-create-event"].tap()
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
         enter(title, into: app.textFields["create-title"])
         tapNext()
         pickWizardEventType()

@@ -42,6 +42,13 @@ struct EventDetailViewModelTests {
         #expect(Participation(event: hostedEnded, userID: "u-1") == .hosting, "the host keeps their quiet notice")
     }
 
+    /// Where there is nothing to join or leave (the host, a started game), the bar gives its primary slot to the chat.
+    @Test func onlyAStateWithAButtonOffersAnAction() {
+        let offering: [Participation] = [.join, .leave, .full]
+        let notOffering: [Participation] = [.hidden, .hosting]
+        #expect(offering.allSatisfy(\.offersAction) && !notOffering.contains(where: \.offersAction))
+    }
+
     @Test func viewModelReadsTheIdentityLive() {
         let harness = EventDetailHarness(event: Self.makeEvent(capacity: 4, participants: 1))
         #expect(harness.viewModel.participation == .join)

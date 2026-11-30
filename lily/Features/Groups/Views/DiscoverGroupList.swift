@@ -1,11 +1,17 @@
 import SwiftUI
 
-/// Discover's cards with cursor paging, and the empty state around them. Scrolling and pull-to-refresh live here;
-/// the screen owns the search field and the toolbar.
+/// Discover's cards with cursor paging, and the empty state around them, one state cross-fading into the next.
+/// Scrolling and pull-to-refresh live here; the screen owns the search field and the toolbar.
 struct DiscoverGroupList: View {
     let viewModel: DiscoverGroupsViewModel
 
     var body: some View {
+        states
+            .animation(.easeInOut(duration: DesignTokens.Duration.normal),
+                       value: [viewModel.isInitialLoad, viewModel.nothingMatched])
+    }
+
+    @ViewBuilder private var states: some View {
         if viewModel.isInitialLoad {
             ProgressView()
         } else if viewModel.nothingMatched {

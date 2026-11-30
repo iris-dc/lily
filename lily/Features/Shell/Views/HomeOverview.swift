@@ -25,6 +25,7 @@ struct HomeOverview: View {
                 createButton
                     .padding(.top, DesignTokens.Spacing.xl)
                 segmentContent
+                    .segmentFade(on: segment)
             }
             .padding(.top, DesignTokens.Spacing.sm)
             .padding(.bottom, DesignTokens.Spacing.xxl)

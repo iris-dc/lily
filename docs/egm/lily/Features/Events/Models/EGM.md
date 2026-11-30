@@ -124,7 +124,8 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `end`; `contains(_:)`, `days(from:to:calendar:)`, `proposal(from:calendar:)`.
 - Decision types: `EventListScreenState` (`loading`, `failed`, `empty`, `filteredOut`, `list`;
   `resolve(isInitialLoad:loadFailed:hasEvents:isEverythingFilteredOut:awaitsAnswerForPosition:)`), `Participation`
-  (`hidden`, `join`, `leave`, `full`, `hosting`; `init(event:userID:)`), `EventPermissions`
+  (`hidden`, `join`, `leave`, `full`, `hosting`; `init(event:userID:)`; `offersAction: Bool`, 2026-11-30),
+  `EventPermissions`
   (`canOpenChat`, `canInvite`; `none`, `showsActionRow`; `init(event:userID:now:chatEnabled:context:)`; 2026-11-15),
   `EventDestination` (`id`, `name`, `context: GroupDetailContext = .standalone`: an event pushed by id, the event
   room's info-button value, which passes `.fromChat`; 2026-11-15, context 2026-11-23),
@@ -185,7 +186,10 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   else `loading` while `awaitsAnswerForPosition`, else `filteredOut`.
 - `Participation.init` precedence: `userID == nil` → `hidden`; hosted by the user → `hosting`; `startsAt <= now` →
   `hidden` (2026-11-26: a started game offers nothing to join or leave; the signature gained `now: Date = .now`);
-  `participates` → `leave`; `isFull` → `full`; else `join`.
+  `participates` → `leave`; `isFull` → `full`; else `join`. `offersAction` is `true` for `join`, `leave` and `full`
+  (the control is a button of its own, the full one disabled) and `false` for `hidden` and `hosting`; without one
+  the detail's bar gives the primary slot to the chat
+  (`lily/Features/Events/Models/Participation.swift:Participation.offersAction`).
 - `EventPermissions.init` (2026-11-15): involved = a signed-in caller hosting or joined; `canOpenChat = chatEnabled
   && involved && context == .standalone` (2026-11-23: from the room's own chat there is no chat to open — the path
   would cycle), `canInvite = involved && startsAt > now`; `showsActionRow = canOpenChat || canInvite`; `.none` is
@@ -226,7 +230,8 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `SkillLevelTests.swift`, `EventListScreenStateTests.swift`, `CreateIntentPolicyTests.swift`,
   `PickerSettlePolicyTests.swift`, `MapFramingTests.swift`, `PlaceDraftTests.swift`, `CreateEventPayloadTests.swift`,
   `EventMapStackTests.swift`, `MapCardListEdgesTests.swift`, `EventDraftPlaceTests.swift`,
-  `EventPermissionsTests.swift` (2026-11-15)).
+  `EventPermissionsTests.swift` (2026-11-15)). `Participation.offersAction` is pinned by
+  `lilyTests/Events/EventDetailViewModelTests.swift` (`onlyAStateWithAButtonOffersAnAction`).
 - `MapCardListEdgesTests` (`lilyTests/Events/MapCardListEdgesTests.swift`): `aListThatFitsHasNothingBeyondEitherEdge`,
   `aTallListAtItsTopHasMoreBelowOnly`, `midwayThereIsMoreOnBothSides`,
   `atTheEndOnlyAboveRemainsAndRoundingDoesNotCount`, `oneCardTallerThanTheListStillHasMoreBelow`,

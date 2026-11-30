@@ -95,6 +95,33 @@ struct TournamentListViewModelTests {
         #expect(!discover.isInitialLoad && discover.tournaments.count == 1)
     }
 
+    /// "See all" opens on what the carousel shows: the list and the position on the first frame, no spinner, and the
+    /// first appearance still loads; a list with nothing to show, or of another scope, gives nothing.
+    @Test func aPushedListStartsFromWhatTheCarouselShows() async {
+        harness.repository.result = .success([.fixture(id: "shown")])
+        let location = MockLocationService(coordinate: AppConfig.Location.mockCenter)
+        let carousel = harness.makeListViewModel(scope: .upcoming, locationService: location)
+        let unloaded = harness.makeListViewModel(scope: .upcoming)
+        unloaded.start(from: carousel)
+        #expect(unloaded.isInitialLoad, "a carousel still loading shows nothing to start from")
+
+        await carousel.loadUserLocation()
+        await carousel.loadIfStale()
+        let page = harness.makeListViewModel(scope: .upcoming)
+        page.start(from: carousel)
+        #expect(!page.isInitialLoad && page.tournaments.map(\.id) == ["shown"] && page.listState == .content)
+        #expect(page.distanceText(for: .fixture()) != nil, "the distances come with the list")
+
+        let requests = harness.repository.requestedScopes.count
+        harness.repository.result = .success([.fixture(id: "fresh")])
+        await page.loadIfStale()
+        #expect(harness.repository.requestedScopes.count == requests + 1 && page.tournaments.map(\.id) == ["fresh"])
+
+        let mine = harness.makeListViewModel(scope: .mine)
+        mine.start(from: carousel)
+        #expect(mine.tournaments.isEmpty, "another scope's list is not this one's content")
+    }
+
     @Test func aFailedFirstLoadEndsTheSpinner() async {
         harness.repository.result = .failure(.network)
         let viewModel = harness.makeListViewModel(scope: .upcoming)

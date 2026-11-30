@@ -33,7 +33,8 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
   width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
-  `FlowArrangement` row packing; `AdaptiveCardGrid`, `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
+  `FlowArrangement` row packing; `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
+  `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout); `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
   2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`.

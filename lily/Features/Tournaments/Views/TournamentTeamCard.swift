@@ -15,11 +15,11 @@ struct TournamentTeamPlaceholder: View {
 }
 
 /// The caller's own team on the tournament detail, with everything its captain needs in one card: the name with the
-/// seed, the roster count, the members (the captain marked, a real teammate's row opening their profile), a
-/// management menu on every other member for the captain or the organiser (remove from team until the tournament
-/// starts; make captain while registration is open), and the invite and add-by-name buttons while registration is
-/// open and the team has room. A hand-added member has no account: their row opens no
-/// profile and never takes the captaincy.
+/// seed, the roster count, the members (the captain marked, a real teammate's row opening their profile), a menu on
+/// every other member for the captain or the organiser (remove from team, until the tournament starts), and under
+/// the roster the team's actions, each a quiet capsule on centred rows while registration is open: invite and add by
+/// name while the team has room, and Change captain, which lists the teammates the captaincy can go to. A hand-added
+/// member has no account: their row opens no profile and never takes the captaincy.
 struct TournamentTeamCard: View {
     let entry: TournamentEntry
     let viewModel: TournamentDetailViewModel
@@ -99,16 +99,9 @@ struct TournamentTeamCard: View {
         }
     }
 
-    /// Make captain for a real non-captain member while registration is open, remove for anyone but the caller
-    /// until the tournament starts; each asks first.
+    /// Remove, for anyone but the caller until the tournament starts; it asks first.
     private func menu(for member: EntryMember) -> some View {
         Menu {
-            if manages, !member.isManual, !entry.isCaptain(member.userId) {
-                Button(Copy.makeCaptainAction, systemImage: DesignTokens.Symbols.captain) {
-                    onConfirm(.makeCaptain(member, entryID: entry.id))
-                }
-                .accessibilityIdentifier(AccessibilityIdentifiers.tournamentMakeCaptain)
-            }
             Button(Copy.removeFromTeam, systemImage: DesignTokens.Symbols.delete, role: .destructive) {
                 onConfirm(.removePlayer(member, entryID: entry.id))
             }
@@ -123,20 +116,56 @@ struct TournamentTeamCard: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.tournamentMemberMenu(member.userId))
     }
 
-    /// Invite and add-by-name while the caller manages the team and it has a seat left; the captain chip on a full
-    /// team says why they are gone.
+    /// What the caller can do with the team, on centred rows under the roster: invite and add by name while it has
+    /// a seat left, and the captaincy's hand-over while a teammate can take it. Nothing draws for a caller who
+    /// manages nothing here.
     @ViewBuilder private var actions: some View {
-        if manages, !entry.isFull(teamSize: teamSize) {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                if viewModel.mayInvitePlayers(to: entry) {
-                    Button(Copy.invitePlayers, action: onInvite)
-                        .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+        let candidates = viewModel.captainCandidates(in: entry)
+        let hasSeat = manages && !entry.isFull(teamSize: teamSize)
+        if hasSeat || !candidates.isEmpty {
+            FlowLayout(centersRows: true) {
+                if hasSeat, viewModel.mayInvitePlayers(to: entry) {
+                    Button(action: onInvite) { actionLabel(Copy.invitePlayers) }
+                        .teamAction()
                         .accessibilityIdentifier(AccessibilityIdentifiers.tournamentTeamInvite(entry.id))
                 }
-                Button(Copy.addPlayer, action: onAddPlayer)
-                    .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.tournamentAddPlayer)
+                if hasSeat {
+                    Button(action: onAddPlayer) { actionLabel(Copy.addPlayer) }
+                        .teamAction()
+                        .accessibilityIdentifier(AccessibilityIdentifiers.tournamentAddPlayer)
+                }
+                if !candidates.isEmpty {
+                    captainMenu(candidates)
+                }
             }
+            .frame(maxWidth: .infinity)
+            .padding(.top, DesignTokens.Spacing.sm)
         }
+    }
+
+    /// The teammates the captaincy can go to; picking one asks first.
+    private func captainMenu(_ candidates: [EntryMember]) -> some View {
+        Menu {
+            ForEach(candidates, id: \.userId) { member in
+                Button(member.displayName) { onConfirm(.makeCaptain(member, entryID: entry.id)) }
+                    .accessibilityIdentifier(AccessibilityIdentifiers.tournamentMakeCaptain(member.userId))
+            }
+        } label: {
+            actionLabel(Copy.changeCaptain)
+        }
+        .teamAction()
+        .accessibilityIdentifier(AccessibilityIdentifiers.tournamentChangeCaptain)
+    }
+
+    /// A card action's title, lighter than a screen's button: the capsule sits among the roster's body text.
+    private func actionLabel(_ title: String) -> some View {
+        Text(title).font(.subheadline)
+    }
+}
+
+private extension View {
+    /// A quiet capsule that hugs its label, the size of a row's control.
+    func teamAction() -> some View {
+        lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
     }
 }

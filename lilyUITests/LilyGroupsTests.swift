@@ -114,7 +114,7 @@ final class LilyGroupsTests: LilyUITestCase {
         tapSignInWithApple()
         openKickersDetail()
         app.buttons["group-create-event"].tap()
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
 
         enter("Locked walk", into: app.textFields["create-title"])
         tapNext()
@@ -135,12 +135,12 @@ final class LilyGroupsTests: LilyUITestCase {
     func testCreatingFromExploreOffersTheGroupChoice() {
         tapSignInWithApple()
         tapCreateMenuItem("New event")
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
         app.buttons["create-cancel"].tap()
-        XCTAssertTrue(app.navigationBars["Name"].waitForNonExistence(timeout: 5), "a clean wizard closes silently")
+        XCTAssertTrue(app.navigationBars["Event name"].waitForNonExistence(timeout: 5), "a clean wizard closes silently")
 
         tapCreateMenuItem("New event")
-        waitForWizardStep("Name")
+        waitForWizardStep("Event name")
         enter("Group pick", into: app.textFields["create-title"])
         tapNext()
         pickWizardEventType()

@@ -4,6 +4,7 @@ nonisolated extension AppConfig.Events {
     /// The distance slider's reach, in kilometres, and the notch it moves by.
     static let filterRadiusRangeKilometers: ClosedRange<Double> = 5...150
     static let filterRadiusStepKilometers: Double = 5
+    static let metersPerKilometer: Double = 1_000
     /// The attendee floors the filter offers: "at least this many already in".
     static let filterAttendeeChoices = [2, 5, 10, 20]
     /// Where the filter's afternoon begins and where its evening begins, in the user's calendar.

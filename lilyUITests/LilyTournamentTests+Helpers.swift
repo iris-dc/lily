@@ -69,7 +69,7 @@ extension LilyTournamentTests {
     /// its suggestion (typed text alone is no place since round 5), then Entries and Who can join on their defaults.
     @MainActor
     func walkTournamentWizard(name: String, place: String) {
-        waitForWizardStep("Name")
+        waitForWizardStep("Tournament name")
         enter(name, into: app.textFields["tournament-name"])
         tapNext()
         pickWizardCard("create-type-football", on: "Type")

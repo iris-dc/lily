@@ -81,12 +81,14 @@ struct EventFilterSheet: View {
 
     /// What the slider shows: the filter's radius, or its far end standing in for "anywhere" (a kept older filter).
     private var distanceMeters: Double {
-        viewModel.filter.maxDistanceMeters ?? AppConfig.Events.filterRadiusRangeKilometers.upperBound * 1_000
+        viewModel.filter.maxDistanceMeters
+            ?? AppConfig.Events.filterRadiusRangeKilometers.upperBound * AppConfig.Events.metersPerKilometer
     }
 
     private var distanceKilometers: Binding<Double> {
-        Binding(get: { distanceMeters / 1_000 },
-                set: { kilometers in viewModel.updateFilter { $0.maxDistanceMeters = kilometers * 1_000 } })
+        let perKilometer = AppConfig.Events.metersPerKilometer
+        return Binding(get: { distanceMeters / perKilometer },
+                       set: { kilometers in viewModel.updateFilter { $0.maxDistanceMeters = kilometers * perKilometer } })
     }
 
     /// One floor at a time: how many people are already in; "Any" lifts it, as does tapping the chosen floor again.

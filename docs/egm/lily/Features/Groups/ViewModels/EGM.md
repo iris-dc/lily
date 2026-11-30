@@ -37,7 +37,8 @@ them are in [Views](../Views/EGM.md).
   `searchedScope: GroupScope?`; computed
   `isInitialLoad`, `nothingMatched`, `canLoadMore`, `effectiveQuery: String?`, `browsePosition: Coordinate?`; methods
   `loadIfStale()`, `loadIfStaleNearTheUser()`, `loadUserLocation()`, `search()` (pull-to-refresh calls it too), `loadMore()`,
-  `cancel()`, `clear()`, `distanceText(for:) -> String?`; `init(changes: ChangeTracker, repository:, identity:,
+  `cancel()`, `clear()`, `distanceText(for:) -> String?`, `start(from shown: DiscoverGroupsViewModel)` (2026-11-30,
+  a screen built on a push opening on what a plain browse already shows); `init(changes: ChangeTracker, repository:, identity:,
   locationService:, errorCenter:, recorder: any InteractionRecorder, logger:, sleep: @escaping Sleep = systemSleep,
   now:, snapshots: any ListSnapshotStore = NoOpListSnapshotStore())`
   [`lily/Features/Groups/ViewModels/DiscoverGroupsViewModel.swift`:`DiscoverGroupsViewModel.search`].
@@ -115,6 +116,13 @@ them are in [Views](../Views/EGM.md).
   `AppConfig.Lists.discoverGroupsSnapshot` (`"groups-discover"`) and the caller; a seeded snapshot leaves
   `hasSearched` false [`lily/Features/Groups/ViewModels/DiscoverGroupsViewModel.swift`:`DiscoverGroupsViewModel.snapshotKey`]
   [`lily/Config/AppConfig.swift`:`AppConfig.Lists.discoverGroupsSnapshot`].
+- Discover start (2026-11-30): `start(from:)` takes the shown model's `groups` and `userLocation`, only while this
+  one `isInitialLoad` and the shown one is a plain browse with something to show (`effectiveQuery == nil`,
+  `typeFilter == nil`, `groups` not empty); otherwise it changes nothing (a narrowed or empty browse, or a screen
+  that already holds groups or whose own search answered or failed). A hint for the first frame like the snapshot:
+  `hasSearched` stays false and no searched mark or cursor is taken, so the first appearance still searches, and
+  nothing is written to the snapshot store
+  [`lily/Features/Groups/ViewModels/DiscoverGroupsViewModel.swift`:`DiscoverGroupsViewModel.start(from:)`].
 - Detail writes: dropped while `isBusy` or for a guest; one `TRY_AGAIN` repeat through `LostRace.attemptTwice`; on a
   failure with `needsGroupRefresh` the group is refetched, and the failure is suppressed only when the outcome was
   unknown (`.groupActionFailed`, `.network`, or `.notAMember` on a leave) and the fresh group already shows the intent
@@ -199,3 +207,4 @@ them are in [Views](../Views/EGM.md).
   `DiscoverGroupsMidSearchTests`, `DiscoverGroupsStalenessTests`, `DiscoverGroupsSnapshotTests`,
   `GroupDetailViewModelTests`, `GroupDetailCallerTests`, `GroupDetailRefreshTests`, `GroupLoaderViewModelTests`, `InvitePeopleViewModelTests`,
   `MembersViewModelTests`, `MembersViewModelGroupTests`, `ReportViewModelTests`).
+  `DiscoverGroupsSnapshotTests.aPushedScreenStartsFromWhatTheCarouselShows` pins `start(from:)`.
