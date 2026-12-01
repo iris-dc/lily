@@ -886,7 +886,8 @@ The owner's seventh round on the detail redesign. Checked on the iPhone 17 Pro s
   The lock is a touch lock: the keyboard of a focused field and an accessibility escape are not stopped, and need
   not be, since the close is still refused (`requestClose`, `interactiveDismissDisabled`) and the answer lands on
   whichever step is up (not tried with VoiceOver on a device).
-- **One state line, centred over the bar's buttons** (`DetailActionBar(notice:)`). "You host this event", "You're in",
+- **One state line, centred over the bar's buttons** (`DetailActionBar(notice:)`; superseded 2026-12-01: the line
+  moved to the header and the bar lost its `notice`). "You host this event", "You're in",
   "Registration closed" / "You organise this tournament" and a group's "Invite only" used to stand in the primary
   slot, centred between the icon circles and the trailing edge, so the line sat off the screen's centre and the chat
   was a lone circle beside it. The line now spans the bar above the buttons, and where the caller has nothing to join
@@ -899,7 +900,7 @@ The owner's seventh round on the detail redesign. Checked on the iPhone 17 Pro s
 - **Segmented panes cross-fade** (`segmentFade(on:)`, `Core/UI/Layout/SegmentFade.swift`): Home's
   Events | Tournaments | Groups, a group's Events | Tournaments, a tournament's Standings or Bracket | Matches and
   Explore's list | map. The leaving pane fades out as the chosen one fades in, in place, `Duration.normal`, under
-  either motion preference (nothing moves). Trap, filmed: `content.id(selection).animation(..., value: selection)`
+  either motion preference (nothing moves; `Duration.fast` since 2026-12-01). Trap, filmed: `content.id(selection).animation(..., value: selection)`
   does nothing, because an identity change is carried out by the container that holds the view; the modifier brings
   its own `VStack` and animates that. The value pickers inside forms (player limit, draws, deadline, feedback kind)
   switch no pane and are left alone.
@@ -915,3 +916,26 @@ The owner's seventh round on the detail redesign. Checked on the iPhone 17 Pro s
   destination closure builds a model per re-render); the filter slider's kilometre factor is
   `AppConfig.Events.metersPerKilometer`. Left for the owner: the push-mute flip during a registration in flight
   (`PushCoordinator.register`), and a kept "Anywhere" or 2 km radius that the 5...150 km slider cannot show.
+
+## 2026-12-01: the state line moves to the header, a quicker cross-fade
+
+The owner's eighth round, a day after the seventh. Checked on the iPhone 17 Pro simulator by screenshot and film.
+
+- **What the caller is here reads in the header, not over the bar.** Centred above the buttons (2026-11-30) the line
+  still read "very off" to the owner: a pill floating over whatever scrolled under the transparent bar. It is now
+  `DetailHeader(status:)`: a quiet chip under the title and caption ("You host this event"; a tournament's "You're
+  in", "Registration closed", "You organise this tournament"; a group's "Invite only"). `DetailActionBar` lost its
+  `notice` and `DetailBarNotice` is gone: the bar holds buttons alone, and a detail with nothing to do mounts none
+  (the event's and the tournament's bars mount on `DetailBarPrimary != .none`, which replaced
+  `showsActionRow || participation != .hidden`; an invite-only group mounts none).
+- **The segment cross-fade runs at `Duration.fast`** (0.2 s, was `Duration.normal`): the owner found the first cut
+  slow on Home's Events | Tournaments | Groups. One constant in `SegmentFade`, so every segmented pane follows.
+- A recording note for the day: the Mac's CoreSimulatorService dropped its connections after six days up (every
+  `simctl` and `xcodebuild` call, the asset catalog step of a device build included, failed with "connection
+  became invalid"); opening Simulator.app and a device shutdown/boot did not bring it back, the owner's reboot did.
+- **From the review** (same day): the group's bar follows `GroupDetailViewModel.showsActionBar` (a member reaching
+  the detail from its chat with nothing to invite or create mounted an empty strip); each bar's mount and unmount
+  sit inside its own `detailMorph`, so the bar fades when it comes or goes instead of popping; the tournament's
+  chip is `TournamentCallerStanding` (the organiser whatever the state, a player from the day they entered, "Registration
+  closed" for an outsider, nothing but the organiser's once it is over: the bar's old rule had read "You're in"
+  over a cancelled tournament); the chip centres a wrapped line.

@@ -36,7 +36,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
 - `GroupDetailView+Content.swift` (2026-11-27, replacing `GroupHeader` and `GroupActionRow`): the detail's blocks as
   an extension — `header` (`DetailHeader`: the sport's mark, or the generic groups mark in the `.secondary` tint for
-  a group without a type, the name, and visibility · member count as the caption), `detailsSection` (a `GlassCard`
+  a group without a type, the name, visibility · member count as the caption, and since 2026-12-01 the `status`
+  chip `Copy.inviteOnly` exactly while `access == .inviteOnly`), `detailsSection` (a `GlassCard`
   `PlaceLine` with the distance from `events.userLocation`, only when the group has a location), `peopleSection`
   (the People card: one `PeopleSummaryRow` since 2026-11-28 — title `AppBranding.People.organisedBy(name:
   group.ownerName)`, caption `AppBranding.Groups.members(group.memberCount)`, the stack the roster's first names,
@@ -132,9 +133,14 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   then the glyph alone, so three circles beside it never wrap the capsule to two lines) with the button itself
   carrying `Copy.openChat` as its accessibility label, whichever form is drawn (2026-11-29; a plain `Label`
   before); `.canJoin` an `AsyncButton` (join) and `.guest` a sign-in button, both
-  `lilyProminentButton()`, `.inviteOnly` nothing in the slot — its line is the bar's `notice` (`Copy.inviteOnly`
-  exactly while `access == .inviteOnly`, `nil` otherwise), centred above the buttons row (2026-11-30; a
-  `DetailBarNotice` in the primary slot before) — `.full` an action-less (so disabled) `AsyncButton`
+  `lilyProminentButton()`, `.inviteOnly` nothing in the slot (`EmptyView`) and, since 2026-12-01, no bar at all:
+  `actionBar` mounts the private `buttonsBar` (the `DetailActionBar`) only while `viewModel.showsActionBar`
+  (see [ViewModels](../ViewModels/EGM.md): never for `.inviteOnly`, nor for a member with no chat, invite or
+  create button), inside a `Group` wearing the bar's `detailMorph(on: BarKey)`, so the bar fades when it comes or
+  goes, and the
+  line reads in the header — `DetailHeader`'s `status` is `Copy.inviteOnly` exactly while `access == .inviteOnly`,
+  `nil` otherwise (the bar's `notice`, centred above the buttons row, 2026-11-30; a `DetailBarNotice` in the
+  primary slot before that) — `.full` an action-less (so disabled) `AsyncButton`
   reading "Group is full" in the prominent style (no spinner and no dimming in flight, the view model's `isBusy`
   guarding the second tap; spinnerless `BusyButton`s 2026-11-28, `AsyncButton`s since 2026-11-29); the join,
   sign-in and full buttons share `groupJoin`; the bar wears
@@ -142,7 +148,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `canCreateEvents(in:)` and `showsOpenChat`; the tournament circle follows `canCreateEvents(in:)`, the flag being
   constant) and the three icon circles `.detailBarIconTransition()`, so a landed
   join cross-fades the primary and scales the circles in as the layout slides (2026-11-29)
-  [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.actionBar`]; the detail's scroll
+  [`lily/Features/Groups/Views/GroupDetailView+Content.swift`:`GroupDetailView.actionBar`,
+  `GroupDetailView.buttonsBar`, `GroupDetailView.header`]; the detail's scroll
   content wears `.detailMorph(on:)` keyed on a private `ContentKey` (the group plus the roster's display names), so
   the People stack and the header's count slide too (2026-11-29)
   [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].

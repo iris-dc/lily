@@ -11,7 +11,8 @@ extension GroupDetailView {
         DetailHeader(symbolName: group.type?.symbolName ?? DesignTokens.Symbols.groups,
                      tint: group.type == nil ? .secondary : .sport,
                      title: group.name,
-                     caption: Copy.caption([group.visibility.displayName, Copy.members(group.memberCount)]))
+                     caption: Copy.caption([group.visibility.displayName, Copy.members(group.memberCount)]),
+                     status: viewModel.access == .inviteOnly ? Copy.inviteOnly : nil)
     }
 
     /// Where the group plays, with the distance when the position is known; a group without a place has no card.
@@ -56,10 +57,23 @@ extension GroupDetailView {
 
     /// Everything a member does in the group, each its own button: invite, create a game and create a tournament as
     /// quiet circles, then the one main thing: members open the chat, outsiders join (a guest through sign-in), and
-    /// whoever cannot act is told why in the bar's notice. None of it repeats in the toolbar menu, which manages the
-    /// group. A landed join morphs the bar: the primary cross-fades and the circles scale in as the layout slides.
+    /// whoever cannot act is told why in the header (a group with no button for the caller mounts no bar). None of
+    /// it repeats in the toolbar menu, which manages the group. A landed join morphs the bar: the primary
+    /// cross-fades, the circles scale in as the layout slides, and the bar itself fades when it comes or goes.
     var actionBar: some View {
-        DetailActionBar(notice: viewModel.access == .inviteOnly ? Copy.inviteOnly : nil) {
+        Group {
+            if viewModel.showsActionBar {
+                buttonsBar
+            }
+        }
+        .detailMorph(on: BarKey(access: viewModel.access,
+                                canInvite: viewModel.access.canInvite(in: group),
+                                canCreate: viewModel.access.canCreateEvents(in: group),
+                                showsChat: viewModel.showsOpenChat))
+    }
+
+    private var buttonsBar: some View {
+        DetailActionBar {
             if viewModel.access.canInvite(in: group) {
                 Button {
                     presentedSheet = .invite
@@ -96,10 +110,6 @@ extension GroupDetailView {
         } primary: {
             primaryControl
         }
-        .detailMorph(on: BarKey(access: viewModel.access,
-                                canInvite: viewModel.access.canInvite(in: group),
-                                canCreate: viewModel.access.canCreateEvents(in: group),
-                                showsChat: viewModel.showsOpenChat))
     }
 
     /// Whoever may create games here may host a tournament here, while the feature is on.

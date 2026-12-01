@@ -65,6 +65,27 @@ struct TournamentParticipationTests {
         #expect(offering.allSatisfy(\.offersAction) && !notOffering.contains(where: \.offersAction))
     }
 
+    /// The header's chip: the organiser whatever the state, a player while the tournament runs, an outsider once
+    /// entries closed; nobody else, and nobody but the organiser once it is over.
+    @Test func standingNamesWhatTheCallerIsHere() {
+        func standing(_ tournament: Tournament, as userID: String?) -> TournamentCallerStanding? {
+            let participation = TournamentParticipation(tournament: tournament, userID: userID, now: Self.now)
+            return TournamentCallerStanding(tournament: tournament,
+                                            role: TournamentRole(tournament: tournament, userID: userID),
+                                            participation: participation)
+        }
+        let open = Tournament.fixture(startsAt: Self.ahead, organizerUserId: "org")
+        #expect(standing(open, as: "org") == .organizing && standing(open, as: "u") == nil && standing(open, as: nil) == nil)
+        let entered = Tournament.fixture(startsAt: Self.ahead, organizerUserId: "org", myEntryId: "e")
+        #expect(standing(entered, as: "u") == .entered, "a player is in from the day they entered")
+        #expect(standing(entered, as: "org") == .organizing, "the organiser's line wins over their own entry")
+        let running = Tournament.fixture(status: .inProgress, organizerUserId: "org")
+        #expect(standing(running, as: "u") == .registrationClosed)
+        let cancelled = Tournament.fixture(status: .cancelled, startsAt: Self.ahead, organizerUserId: "org", myEntryId: "e")
+        #expect(standing(cancelled, as: "u") == nil, "the outcome line speaks once it is over")
+        #expect(standing(cancelled, as: "org") == .organizing)
+    }
+
     @Test func rolesPutTheOrganiserFirst() {
         let tournament = Tournament.fixture(organizerUserId: "org", myEntryId: "e1")
         #expect(TournamentRole(tournament: tournament, userID: nil) == .guest)

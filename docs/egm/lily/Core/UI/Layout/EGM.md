@@ -180,8 +180,9 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `UIApplication.shared.connectedScenes`, and with none `endEditing` is not called
   [`lily/Core/UI/Layout/KeyboardDismissal.swift:KeyboardDismissal.dismissAndWait`].
 - `SegmentFade` wraps the content in its own `VStack(spacing: 0)`, gives the content `.transition(.opacity)` and
-  `.id(selection)`, and puts `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: selection)` on
-  that `VStack`: the container that holds a view carries out its removal and insertion, so the modifier brings its
+  `.id(selection)`, and puts `.animation(.easeInOut(duration: DesignTokens.Duration.fast), value: selection)` on
+  that `VStack` (`Duration.fast` since 2026-12-01; `Duration.normal` before): the container that holds a view
+  carries out its removal and insertion, so the modifier brings its
   own and animates it (an animation on the content alone would leave the swap to the caller's stack, unanimated),
   and the per-selection identity makes the switch a swap even where both segments draw one view type. It does not
   read `\.motion`: nothing moves, so the fade runs under either preference

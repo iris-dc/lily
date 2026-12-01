@@ -20,6 +20,6 @@ private struct SegmentFade<Selection: Hashable>: ViewModifier {
                 // An identity per segment makes the switch a swap even where both segments draw one view type.
                 .id(selection)
         }
-        .animation(.easeInOut(duration: DesignTokens.Duration.normal), value: selection)
+        .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: selection)
     }
 }

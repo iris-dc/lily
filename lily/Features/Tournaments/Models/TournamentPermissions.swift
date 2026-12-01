@@ -37,8 +37,6 @@ nonisolated struct TournamentPermissions: Equatable, Sendable {
 
     /// Chat and invite live in the pinned bar, so the menu shows only when one of its own items does.
     var showsMenu: Bool { showsStart || canEdit || canCancel || canReport }
-    /// The pinned bar's chat and invite circles, drawn only when either has something to offer.
-    var showsActionRow: Bool { canOpenChat || canInvite }
 }
 
 /// The rule itself; in an extension so the memberwise init above stays synthesized.

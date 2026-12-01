@@ -197,7 +197,8 @@ app sends the new routes.
 The owner's seventh round: the hand-over was hidden in each member's "…" menu, the card's buttons hugged the leading
 edge and read too heavy.
 
-- **Change captain is a button of its own.** Under the roster, beside Invite players and Add player: a menu listing
+- **Change captain is a button of its own** (superseded 2026-12-01: "Make captain" on the teammate's row; the
+  menu, `captainCandidates(in:)`, `tournament-change-captain` and `testChangeCaptainHandsTheTeamOver` are gone). Under the roster, beside Invite players and Add player: a menu listing
   the teammates the captaincy can go to (`TournamentDetailViewModel.captainCandidates(in:)`: members with an account,
   not deleted, not the captain, and only while the caller manages the team); picking one raises the existing
   "Make … the captain?" alert. The member's "…" menu keeps Remove from team alone, so the hand-over lives in one
@@ -208,3 +209,16 @@ edge and read too heavy.
   roster's body text.
 - Tests: `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, `FlowArrangementTests`, and the UI walk
   `LilyTournamentTests.testChangeCaptainHandsTheTeamOver` on the Tempelhof Sevens.
+
+## 2026-12-01: Make captain sits on the teammate's row
+
+The "Change captain" menu under the roster (2026-11-30) was still not where the owner looked: the hand-over belongs
+on the person it goes to. Every teammate who can take the captaincy now carries a "Make captain" capsule on their own
+row (`TournamentDetailViewModel.mayMakeCaptain(_:in:)`: an account, not deleted, not the captain, while the caller
+manages the team; it replaced `captainCandidates(in:)`), which raises the same "Make … the captain?" alert. The menu
+under the roster, its copy ("Change captain") and its identifier are gone, so the action lives in one place; the
+member's "…" menu still only removes. Where the name, the button and the menu do not fit on one line (a long
+name, Russian's "Сделать капитаном", a large text size) the button drops under the name (`ViewThatFits`; the
+review's find: a fixed-size capsule squeezed the name out), and VoiceOver hears whose button it is. Tests:
+`TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, the UI walk
+`LilyTournamentTests.testMakeCaptainHandsTheTeamOver`.

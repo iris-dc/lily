@@ -178,11 +178,14 @@ use the generated `Color.lily*` asset symbols.
   `motion.allowsMovement`; at least the capsule's round end once anyone is in), the `CapacityMeter` colours by
   `isFull`/`isNearlyFull`; callers gate on `playerLimit.hasCapacity` — a game without a limit shows a plain caption.
 - Detail screens (2026-11-27, the event/group/tournament detail redesign): `DetailHeader(symbolName:, tint:
-  AvatarCircle.Tint = .sport, title:, caption: String? = nil)`
+  AvatarCircle.Tint = .sport, title:, caption: String? = nil, status: String? = nil)`
   [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`], the centered top of a detail screen — the subject's
   mark as an `AvatarCircle(systemImage:, size: Layout.avatarSize, tint:)` over the title in
   `LilyTheme.Fonts.screenTitle` with `Typography.titleTracking` and an optional `.subheadline` `.secondary` caption,
-  centered in a `.frame(maxWidth: .infinity)`; `DetailSection<Content>(title:, content:)`
+  centered in a `.frame(maxWidth: .infinity)`; the optional `status` (2026-12-01) is what the caller is here, or why
+  there is nothing to join ("You host this event", "You're in", "Registration closed", "Invite only"), a quiet
+  chip under the title and caption (the bar's `notice` until then; with the line in the header the pinned bar
+  holds buttons alone); `DetailSection<Content>(title:, content:)`
   [`lily/Core/UI/Components/DetailSection.swift:DetailSection`], the quiet caption-font `.secondary` title over the
   card or text it names; `AvatarStack(names: [String], size: CGFloat = Layout.avatarSmall)`
   [`lily/Core/UI/Components/AvatarStack.swift:AvatarStack`], the first few people of a list as overlapping initials
@@ -194,20 +197,23 @@ use the generated `Color.lily*` asset symbols.
   account's tombstone), over the optional `caption` count line in `Fonts.caption` `.secondary` ("5 going"), with
   the `AvatarStack` trailing and the chevron when the row opens the full list (the trailing `detail`/`detailMark`
   text pair left with the one-row card) — generic over the destination so Core/UI
-  stays free of the feature models; `DetailActionBar<Icons, Primary>(notice: String? = nil, icons:, primary:)`
+  stays free of the feature models; `DetailActionBar<Icons, Primary>(icons:, primary:)`
   [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`], the pinned bottom bar a detail mounts via
   `safeAreaInset(edge: .bottom)` — the quiet icon actions leading, the primary control trailing in a
   `.frame(maxWidth: .infinity)` slot, `Layout.detailMargin`/`Spacing.md` padding under `readableColumn()`,
-  transparent over the content; the optional `notice` (2026-11-30) is the state line, drawn centred above the
-  buttons row — and `DetailBarNotice(text:)` (same file), the caption-on-glass state line the bar draws for its
-  `notice` ("You're in", "Invite only", "You host this event"; it stood in the primary slot, where a button would
-  be, before 2026-11-30) — and `DetailBarPrimaryLabel(title:, systemImage:)` (same
-  file, 2026-11-29), the primary's label where icon circles may crowd it (a group's bar holds three): the title with
+  transparent over the content; it holds buttons alone since 2026-12-01 (removed that day: the `notice: String? =
+  nil` parameter of 2026-11-30, a state line centred above the buttons row, and `DetailBarNotice(text:)`, the
+  caption-on-glass view that drew it and that stood in the primary slot, where a button would be, before
+  2026-11-30; the line — "You're in", "Invite only", "You host this event" — reads in `DetailHeader`'s `status`,
+  and the callers mount no bar where there is nothing to do: the event and tournament details on
+  `DetailBarPrimary.none`, the group detail for `.inviteOnly`) — and
+  `DetailBarPrimaryLabel(title:, systemImage:)` (same file, 2026-11-29), the primary's label where icon circles may crowd it (a group's bar holds three): the title with
   its glyph, else the title alone, else the glyph alone
   [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarPrimaryLabel`]. `DetailBarPrimary(offersAction:canOpenChat:canInvite:)`
   [`lily/Core/UI/Components/DetailBarPrimary.swift:DetailBarPrimary`] (2026-11-30) names what takes the primary
   slot: `.action` when the caller has a join/leave control, else `.chat`, else `.invite`, else `.none`; the event
-  and tournament details draw the slot from it and leave out the circle of the action that took it
+  and tournament details draw the slot from it, leave out the circle of the action that took it and, since
+  2026-12-01, mount the bar only while it is not `.none`
   (`lilyTests/UI/DetailBarPrimaryTests.swift`). Same file (2026-11-29), the write-morph pair:
   `View.detailMorph(on value: some Equatable)`, the private `DetailMorph` modifier (renamed from `detailBarMorph` /
   `DetailBarMorph` the same day, when the three details' scroll content joined the bars in wearing it) — one
@@ -357,14 +363,15 @@ use the generated `Color.lily*` asset symbols.
   draws the chevron, and the caption line and the title's mark draw only when set; either shape is one combined
   accessibility element carrying `identifier`, at least
   `Layout.controlHeight` tall [`lily/Core/UI/Components/PeopleSummaryRow.swift:PeopleSummaryRow`]. `DetailHeader`
-  draws the caption line only `if let caption` [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`];
+  draws the caption line only `if let caption` and the status chip only `if let status` (2026-12-01): a `Text` in
+  `.secondary` on `lilyChip(.regular)` glass (the chip's caption font), under the title-and-caption stack in the
+  header's `VStack` at `Spacing.md`, arriving and leaving by `.transition(.opacity)`
+  [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`];
   `DetailActionBar` fixes no slot's content — the detail decides what stands in each, and an empty icons builder
-  leaves the primary alone; the notice row draws only `if let notice`, a `DetailBarNotice` in a
-  `.frame(maxWidth: .infinity)` over the icons-and-primary `HStack` (a `VStack` at `Spacing.sm`), so the line is
-  centred on the bar whatever stands in the slots, and it arrives and leaves by `.transition(.opacity)`
-  [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`]; `DetailBarNotice`
-  reads `LilyTheme.Fonts.caption` in `.secondary` on `lilyChip(.regular)` glass, so it stays legible over whatever
-  scrolled under the transparent bar [`lily/Core/UI/Components/DetailActionBar.swift:DetailBarNotice`].
+  leaves the primary alone; its body is the icons-and-primary `HStack` at `Spacing.md` alone (2026-12-01; the
+  notice row of 2026-11-30, a `DetailBarNotice` centred over that `HStack` in a `VStack` at `Spacing.sm`, left
+  with the `notice` parameter and the view)
+  [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`].
   `DetailBarPrimaryLabel` is a `ViewThatFits(in: .horizontal)` over three forms in order — `Label(title,
   systemImage:)`, `Text(title)`, `Image(systemName:)`, the first two `.lineLimit(1)` — so the capsule never wraps to
   two lines; it sets no accessibility label itself, the button that wears it carries the title whichever form is

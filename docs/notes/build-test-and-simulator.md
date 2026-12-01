@@ -151,3 +151,13 @@ and settle a "did the state change" question from a log line, not from frame cou
 The same day's gate: `LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed once in the suite (the sent bubble never
 showed; 118 other UI tests green) and passed three times of three alone, the chat-send flake again; the iPad stage,
 which `ci.sh all` did not reach after the failure, was run on its own and passed.
+
+## 2026-12-01: a mid-page target needs a measured drag
+
+`dragUpUntilHittable` flicks about 410 pt per drag and asks hittability through a one-second predicate wait. For a
+row at the end of a page that is fine (the content stops at its end); for a button with a screenful below it (the
+team card's "Make captain") the first flick landed it mid-screen, the ask timed out while the scroll settled, and
+the next flick carried it under the navigation bar: "element never dragged into a hittable position", three times
+of three and in the gate. `dragToMiddle(_:)` (`LilyUITestCase+Elements`) reads the element's frame and drags it
+to the middle slowly with a hold, so nothing coasts; three of three after. The gate's other 118 UI tests were
+green on the same tree; the iPad stage, which `ci.sh all` did not reach, was run on its own.

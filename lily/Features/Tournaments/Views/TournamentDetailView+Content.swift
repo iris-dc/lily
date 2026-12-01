@@ -62,7 +62,8 @@ extension TournamentDetailView {
             DetailHeader(symbolName: tournament.type.symbolName,
                          title: tournament.name,
                          caption: AppBranding.Groups.caption([tournament.format.displayName,
-                                                              tournament.status.displayName]))
+                                                              tournament.status.displayName]),
+                         status: callerStatus(in: tournament))
             TournamentOutcomeLine(tournament: tournament, winnerName: viewModel.winnerName)
         }
     }
@@ -104,13 +105,19 @@ extension TournamentDetailView {
 
     /// The enter/leave control as the primary with chat and invite as quiet circles; where the caller has nothing
     /// to enter or leave (playing, or registration closed) the chat takes the primary slot as "Open chat", the
-    /// invite where the chat is not offered (`DetailBarPrimary`), and the state reads centred above. Nothing mounts
-    /// for a guest, who has nothing to do here. A landed entry morphs the bar: the primary cross-fades and the
-    /// circles scale in as the layout slides.
-    @ViewBuilder var actionBar: some View {
+    /// invite where the chat is not offered (`DetailBarPrimary`); the state reads in the header. Nothing mounts
+    /// for a caller with nothing to do here (a guest, an outsider once registration closed). A landed entry morphs
+    /// the bar: the primary cross-fades, the circles scale in as the layout slides, and the bar itself fades when
+    /// it comes or goes.
+    var actionBar: some View {
+        barButtons
+            .detailMorph(on: BarKey(participation: viewModel.participation, permissions: viewModel.permissions))
+    }
+
+    @ViewBuilder private var barButtons: some View {
         let permissions = viewModel.permissions
-        if permissions.showsActionRow || viewModel.participation != .hidden {
-            DetailActionBar(notice: barNotice) {
+        if barPrimary != .none {
+            DetailActionBar {
                 if permissions.canOpenChat, barPrimary != .chat {
                     Button {
                         Task { await viewModel.openChat() }
@@ -141,7 +148,6 @@ extension TournamentDetailView {
                 case .none: EmptyView()
                 }
             }
-            .detailMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
     }
 
@@ -151,12 +157,16 @@ extension TournamentDetailView {
                          canInvite: viewModel.permissions.canInvite)
     }
 
-    /// Why there is nothing to enter or leave: the caller plays, or registration closed (the organiser reads theirs).
-    private var barNotice: String? {
-        switch viewModel.participation {
+    /// The header's chip: what the caller is to the tournament (`TournamentCallerStanding`).
+    private func callerStatus(in tournament: Tournament) -> String? {
+        let standing = TournamentCallerStanding(tournament: tournament,
+                                                role: viewModel.role,
+                                                participation: viewModel.participation)
+        return switch standing {
+        case .organizing: Copy.organizingNotice
         case .entered: Copy.enteredNotice
-        case .registrationClosed: viewModel.role.isOrganizer ? Copy.organizingNotice : Copy.registrationClosed
-        case .hidden, .join, .createTeam, .leave, .full: nil
+        case .registrationClosed: Copy.registrationClosed
+        case nil: nil
         }
     }
 
@@ -191,7 +201,7 @@ extension TournamentDetailView {
     }
 
     /// The one thing the caller can do, as `TournamentParticipation` decides it; the states with nothing to do read
-    /// why in the bar's notice.
+    /// why in the header.
     @ViewBuilder private var primaryControl: some View {
         switch viewModel.participation {
         case .hidden, .entered, .registrationClosed:

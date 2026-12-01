@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import lily
 
-/// Who gets the event detail's action row: the host and participants chat (behind the flag) and invite while the
+/// Who gets the event detail's chat and invite: the host and participants chat (behind the flag) and invite while the
 /// event has not started; guests and outsiders get nothing.
 struct EventPermissionsTests {
     private let me = TestFixtures.user.id
@@ -41,23 +41,23 @@ struct EventPermissionsTests {
         #expect(host.canOpenChat && !host.canInvite)
     }
 
-    @Test func theActionRowShowsOnlyWithSomethingToOffer() {
-        #expect(!EventPermissions.none.showsActionRow)
-        #expect(permissions(for: .fixture(startsAt: upcoming, isJoined: true), as: me).showsActionRow)
-        #expect(!permissions(for: .fixture(startsAt: now), as: me).showsActionRow, "a started game's outsider")
+    @Test func aStartedGamesOutsiderIsOfferedNothing() {
+        let joined = permissions(for: .fixture(startsAt: upcoming, isJoined: true), as: me)
+        #expect(joined.canOpenChat && joined.canInvite)
+        #expect(permissions(for: .fixture(startsAt: now), as: me) == .none, "a started game's outsider")
     }
 
     /// From the room's own chat the detail offers no way back into it; invites stand, and standalone keeps the chat.
     @Test func aDetailReachedFromItsChatOffersNoChat() {
         let event = SportEvent.fixture(startsAt: upcoming, isJoined: true)
         let fromChat = EventPermissions(event: event, userID: me, now: now, chatEnabled: true, context: .fromChat)
-        #expect(!fromChat.canOpenChat && fromChat.canInvite && fromChat.showsActionRow)
+        #expect(!fromChat.canOpenChat && fromChat.canInvite)
         let started = EventPermissions(event: .fixture(startsAt: now, isJoined: true),
                                        userID: me,
                                        now: now,
                                        chatEnabled: true,
                                        context: .fromChat)
-        #expect(!started.showsActionRow, "no chat from the chat and no invites after the start: nothing to offer")
+        #expect(started == .none, "no chat from the chat and no invites after the start: nothing to offer")
         #expect(permissions(for: event, as: me).canOpenChat, "standalone keeps the chat")
     }
 }

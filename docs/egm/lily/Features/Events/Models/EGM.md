@@ -126,7 +126,8 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `resolve(isInitialLoad:loadFailed:hasEvents:isEverythingFilteredOut:awaitsAnswerForPosition:)`), `Participation`
   (`hidden`, `join`, `leave`, `full`, `hosting`; `init(event:userID:)`; `offersAction: Bool`, 2026-11-30),
   `EventPermissions`
-  (`canOpenChat`, `canInvite`; `none`, `showsActionRow`; `init(event:userID:now:chatEnabled:context:)`; 2026-11-15),
+  (`canOpenChat`, `canInvite`; `none`; `init(event:userID:now:chatEnabled:context:)`; 2026-11-15; `showsActionRow`
+  removed 2026-12-01),
   `EventDestination` (`id`, `name`, `context: GroupDetailContext = .standalone`: an event pushed by id, the event
   room's info-button value, which passes `.fromChat`; 2026-11-15, context 2026-11-23),
   `CreateIntentPolicy`
@@ -192,8 +193,10 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   (`lily/Features/Events/Models/Participation.swift:Participation.offersAction`).
 - `EventPermissions.init` (2026-11-15): involved = a signed-in caller hosting or joined; `canOpenChat = chatEnabled
   && involved && context == .standalone` (2026-11-23: from the room's own chat there is no chat to open — the path
-  would cycle), `canInvite = involved && startsAt > now`; `showsActionRow = canOpenChat || canInvite`; `.none` is
-  all false (the guest's and the outsider's row).
+  would cycle), `canInvite = involved && startsAt > now`; `.none` is all false (the guest's and the outsider's
+  row). `showsActionRow` (`canOpenChat || canInvite`) was removed 2026-12-01: the detail's bar mounts by
+  `DetailBarPrimary` (`lily/Core/UI/Components`), `.none` when neither a join/leave control, the chat nor the
+  invite is offered (`lily/Features/Events/Models/EventPermissions.swift:EventPermissions`).
 - `CreateIntentPolicy.decide`: no intent → not consumed; an intent while a sheet is up → consumed, nothing presented;
   otherwise consumed with `sheet(for:isSignedIn:)`, which substitutes `.signIn` for a guest. The guest substitution
   and the consume-without-presenting invariant are this policy's sole property; `CreationWizardPolicy` never sees
@@ -230,7 +233,9 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `SkillLevelTests.swift`, `EventListScreenStateTests.swift`, `CreateIntentPolicyTests.swift`,
   `PickerSettlePolicyTests.swift`, `MapFramingTests.swift`, `PlaceDraftTests.swift`, `CreateEventPayloadTests.swift`,
   `EventMapStackTests.swift`, `MapCardListEdgesTests.swift`, `EventDraftPlaceTests.swift`,
-  `EventPermissionsTests.swift` (2026-11-15)). `Participation.offersAction` is pinned by
+  `EventPermissionsTests.swift` (2026-11-15; since 2026-12-01 its `aStartedGamesOutsiderIsOfferedNothing` and
+  `aDetailReachedFromItsChatOffersNoChat` compare with `.none` where they read `showsActionRow`)).
+  `Participation.offersAction` is pinned by
   `lilyTests/Events/EventDetailViewModelTests.swift` (`onlyAStateWithAButtonOffersAnAction`).
 - `MapCardListEdgesTests` (`lilyTests/Events/MapCardListEdgesTests.swift`): `aListThatFitsHasNothingBeyondEitherEdge`,
   `aTallListAtItsTopHasMoreBelowOnly`, `midwayThereIsMoreOnBothSides`,

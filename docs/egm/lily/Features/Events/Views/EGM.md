@@ -34,8 +34,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   hide would have popped the bar in one frame).
 - `EventDetailView` (`lily/Features/Events/Views/EventDetailView.swift`, rewritten 2026-11-27, the detail redesign):
   `init(viewModel: EventDetailViewModel, dependencies: AppDependencies)`; a `ContentScreen { ScrollView }` of
-  `DetailHeader` (the sport's mark, the title, and the start — joined with "Until …" when the finish is known — as
-  the caption), the Details section (`EventFactsCard`), the hosting group's `HostedInCard` when `event.group` is set
+  `DetailHeader` (the sport's mark, the title, the start — joined with "Until …" when the finish is known — as
+  the caption, and since 2026-12-01 the host's line as the `status` chip), the Details section (`EventFactsCard`),
+  the hosting group's `HostedInCard` when `event.group` is set
   (2026-11-28), the People card, the About section and `EventLocationMap`,
   under `detailMargin` padding and `readableColumn()`; hosts `EditEventSheet` and the invite sheet
   (`InvitePeopleSheet` over `makeEventInvitePeopleViewModel(for: event.id)`) in `.sheet(isPresented:)`; the People
@@ -45,7 +46,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   pushes `viewModel.openedRoom`'s chat in place through the shared `chatDestination(item:dependencies:)`
   (2026-11-15); the join/leave control sits in the pinned `DetailActionBar` (`safeAreaInset(edge: .bottom)`) beside
   the chat and invite icon shortcuts — the chat takes the primary slot as "Open chat" where the caller has nothing
-  to join or leave, and the host's line is the bar's `notice` (2026-11-30) — and the toolbar holds `EventMenu` under
+  to join or leave (2026-11-30); the host's line reads in the header and the bar holds buttons alone (2026-12-01;
+  the bar's `notice` the day before) — and the toolbar holds `EventMenu` under
   `canEdit` (2026-11-29: the host's Edit
   inside the "…" menu, the same bar-and-menu split as a group's and a tournament's; a `lilyToolbarTextButton()` Edit
   item, the private `editButton`, before); wears `.hidesTabBarOnCompact()` right after its inline title (2026-11-24,
@@ -254,8 +256,10 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `wizardDismissed()` only when `presentedSheet` is nil, never on a re-host), which also books the flow's close
   (`noteClosed()`, the abandoned log, before the model is dropped), and the wizard mounts its own popup and
   dismissal rules, so the presenter adds sizing only. The detail destination is built with `onChange: viewModel.replace`.
-- Detail (`EventDetailView`, 2026-11-27): the pinned bar mounts only when `permissions.showsActionRow ||
-  participation != .hidden` (a guest on a started game gets none); in it the chat icon shows under `canOpenChat &&
+- Detail (`EventDetailView`, 2026-11-27): the pinned bar mounts only when `barPrimary != .none` — a join/leave
+  control, the chat or the invite is offered (2026-12-01; `permissions.showsActionRow || participation != .hidden`
+  before, which also mounted a bar for a host with neither chat nor invite, for the notice alone) — so a guest on
+  a started game gets none; in it the chat icon shows under `canOpenChat &&
   barPrimary != .chat` (`event-action-chat`, running `openChat()` in a `Task`), the invite icon under `canInvite &&
   barPrimary != .invite` (`event-action-invite`, presenting the invite sheet), both `lilyGlassIconButton()`, and `participationControl`
   switches on `viewModel.participation`: `.hidden` and `.hosting` nothing, `.join` a prominent `AsyncButton` →
@@ -270,9 +274,11 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the primary slot holds `openChatButton` — a `lilyProminentButton()` labelled
   `DetailBarPrimaryLabel(title: AppBranding.Groups.openChat, systemImage: DesignTokens.Symbols.chat)` under the
   circle's own `event-action-chat` identifier, running the same `openChat()` — and the circle of whichever action took the slot is not
-  drawn, so the action is never in two slots. The host's line is the bar's `notice` (`AppBranding.hostingNotice` exactly
-  while `participation == .hosting`, `nil` otherwise), centred above the buttons (a `DetailBarNotice` in the
-  primary slot before 2026-11-30). The bar wears `.detailMorph(on:)` keyed on a private `Equatable` `BarKey`
+  drawn, so the action is never in two slots. The host's line is the header's `status` chip
+  (`AppBranding.hostingNotice` exactly while `participation == .hosting`, `nil` otherwise) since 2026-12-01, and the
+  bar passes no notice (the bar's `notice`, centred above the buttons, 2026-11-30; a `DetailBarNotice` in the
+  primary slot before that). The bar's mount (`barButtons`, the `if barPrimary != .none`) sits inside `actionBar`'s `.detailMorph(on:)`
+  (2026-12-01), so the bar fades when it comes or goes; it is keyed on a private `Equatable` `BarKey`
   (`viewModel.participation` plus `EventPermissions`) and the two icon circles `.detailBarIconTransition()`, so a
   landed write cross-fades the primary (Join into Leave) and scales the circles in and out as the layout slides;
   the scroll content wears `.detailMorph(on:)` too, keyed on a private `ContentKey` (the event plus

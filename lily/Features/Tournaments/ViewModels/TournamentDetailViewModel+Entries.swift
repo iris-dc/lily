@@ -63,11 +63,11 @@ extension TournamentDetailViewModel {
         mayRemovePlayers(from: entry) && isRegistrationOpen
     }
 
-    /// Who the captaincy may go to, for the card's "Change captain": the team's other members with an account, while
-    /// the caller manages the team; none otherwise. A hand-added player and a deleted account can captain nothing.
-    func captainCandidates(in entry: TournamentEntry) -> [EntryMember] {
-        guard mayManage(entry) else { return [] }
-        return entry.members.filter { !$0.isManual && $0.deleted != true && !entry.isCaptain($0.userId) }
+    /// Whether the caller may hand the captaincy to this member, for the row's "Make captain": a teammate with an
+    /// account who is not the captain, while the caller manages the team. A hand-added player and a deleted account
+    /// can captain nothing.
+    func mayMakeCaptain(_ member: EntryMember, in entry: TournamentEntry) -> Bool {
+        mayManage(entry) && !member.isManual && member.deleted != true && !entry.isCaptain(member.userId)
     }
 
     /// The captain adds a teammate who has no account, by name; the sheet closes when the fresh detail lists them.

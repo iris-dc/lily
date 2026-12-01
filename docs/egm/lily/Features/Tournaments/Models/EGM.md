@@ -85,9 +85,10 @@ nothing here performs I/O or touches shared state. Limits come from
   (2026-11-30).
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions]`: `canEdit`, `canCancel`,
   `canRemoveEntries`, `canOpenChat`, `canInvite`, `canReport`, `showsEntries`, `showsStart`, `canStart`,
-  `canJoinTeams`, `startBlockedReason?`, `showsMenu`, `showsActionRow`
-  (the pinned bar's chat and invite since 2026-11-27; the in-body row of 2026-11-15), `static none`;
-  `init(tournament:userID:now:chatEnabled:)`. (`organizerProfile` removed 2026-11-28: the pushed entries list's
+  `canJoinTeams`, `startBlockedReason?`, `showsMenu`, `static none`;
+  `init(tournament:userID:now:chatEnabled:)`. (`showsActionRow` — the pinned bar's chat and invite since
+  2026-11-27, the in-body row of 2026-11-15 — removed 2026-12-01: the bar's mount rule is `DetailBarPrimary`.)
+  (`organizerProfile` removed 2026-11-28: the pushed entries list's
   organiser `PersonRow` owns the profile link and its self/tombstone refusals.)
 - `[lily/Features/Tournaments/Models/MatchActions.swift:MatchActions]`: `canReport`, `canConfirm`, `canDispute`,
   `canRecord`, `canWalkover`, `canSchedule`, `awaitsOtherSide`; `none`, `isEmpty`, `takesScore`;
@@ -167,6 +168,13 @@ nothing here performs I/O or touches shared state. Limits come from
   `confirming` is a no-op without both scores; `disputing()` clears the report, returns to `.scheduled`/`.pending` and
   sets `isDisputed`, which nothing resets; `walkover` leaves scores nil; `scheduling` recomputes the status only while
   open. `isReadyForResult = hasBothSides && (status.isOpen || status == .reported)`.
+- `[lily/Features/Tournaments/Models/TournamentCallerStanding.swift:TournamentCallerStanding]` (2026-12-01):
+  `enum { organizing, entered, registrationClosed }` with a failable `init?(tournament:role:participation:)` for
+  the detail header's chip: `.organizing` whenever `role.isOrganizer`, whatever the state; otherwise `nil` once
+  `tournament.status.isOver`; then `.entered` while `tournament.hasEntered` (from the day of the entry, a
+  cancelled or completed tournament excepted), `.registrationClosed` when `participation == .registrationClosed`,
+  and `nil` for everyone else (a guest, a caller who can still enter)
+  [`lilyTests/Tournaments/TournamentParticipationTests.swift`:`standingNamesWhatTheCallerIsHere`].
 - `[lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentRole.init]`: nil user is `.guest`; the
   organiser wins over an own entry. `TournamentParticipation` precedence: hidden, leave or entered (by registration
   open), registrationClosed, full, createTeam or join (by `isTeam`). `offersAction` is `true` for `join`,
@@ -179,8 +187,8 @@ nothing here performs I/O or touches shared state. Limits come from
   open`; `canReport = signed in && !organiser`; `canStart = showsStart &&
   tournament.canStart`, else `startBlockedReason` from `AppBranding.Tournaments.startNeeds`;
   `showsMenu = showsStart || canEdit || canCancel || canReport` (2026-11-27: chat and invite live in the pinned bar,
-  so they open no menu);
-  `showsActionRow = canOpenChat || canInvite` (the bar's circles; the in-body row of 2026-11-15).
+  so they open no menu). `showsActionRow` (`canOpenChat || canInvite`: the bar's circles; the in-body row of
+  2026-11-15) was removed 2026-12-01: the detail's bar mounts by `DetailBarPrimary` (`lily/Core/UI/Components`).
 - `[lily/Features/Tournaments/Models/MatchActions.swift:MatchActions.init]`: `.none` unless the tournament is
   `.inProgress` and the user is known; an entrant acts only on a match containing their entry; the organiser may
   confirm a reported match, record or give a walkover while `isReadyForResult`, and schedule while undecided; a side

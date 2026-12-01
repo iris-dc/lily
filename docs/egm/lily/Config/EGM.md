@@ -152,9 +152,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `hostedBy(name:)`, `organisedBy(name:)` and the `%lld` plural `going(_:)`),
   `Legal` (the shared `Section` and `Paragraph` structs of the legal reading screens and
   the shared `changesTitle`; 2026-11-08), `Privacy` and `Terms` (the data-driven policy and terms over `Legal`'s
-  types; 2026-11-08), `Settings`, `Tournaments` (+ `Create`, `Schedule`, `Match`, `Standings`; `changeCaptain`
-  "Change captain", the Your team card's hand-over menu, 2026-11-30, beside `makeCaptainAction` "Make captain", now
-  the hand-over confirmation's button alone).
+  types; 2026-11-08), `Settings`, `Tournaments` (+ `Create`, `Schedule`, `Match`, `Standings`; `makeCaptainAction`
+  "Make captain" is the button on a teammate's row of the Your team card and the hand-over confirmation's button
+  since 2026-12-01 — `changeCaptain` "Change captain", the card's hand-over menu of 2026-11-30, was removed that
+  day with its catalog key).
 - Representative functions: `Events.spotsLeft(_:)`, `Events.joined(_:of:)`, `Events.Create.capacity(_:needed:)`,
   `Events.Create.name(for: PlayerLimit)`, `Events.Create.message(for: EventDraft.Issue)`, `Events.Create.coordinateText(_:)`,
   `Groups.members(_:)`, `Groups.caption(_:)`, `Groups.Create.message(for: GroupDraft.Issue)`, `Chat.replyingTo(_:)`,
@@ -308,13 +309,14 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   to the host, beside its item `event-edit` (2026-11-29; `event-edit` was the toolbar's Edit text button
   before), ...),
   +Groups (`chat-list`, `chat-composer`, `create-group`, `group-create-tournament`, the group detail's pinned-bar
-  create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (49
+  create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (48
   literals and 9 builders, e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
   the Your team card's `tournament-team-card`, `tournament-add-player`, `tournament-player-name`,
-  `tournament-player-submit`, `tournament-change-captain` and `tournament-remove-player` (2026-11-29;
+  `tournament-player-submit` and `tournament-remove-player` (2026-11-29;
   `tournament-change-captain`, the card's Change captain menu, took the place of the member menu's
-  `tournament-make-captain` literal 2026-11-30, when that name became a per-teammate builder);
+  `tournament-make-captain` literal 2026-11-30, when that name became a per-teammate builder, and was removed
+  with the menu 2026-12-01, 49 literals before);
   the menu-era `tournament-open-chat` and `tournament-invite` left with their items), +Polls,
   +Attachments, +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
   button; 2026-11-14), +Inbox, +Feedback, +Moderation, +People (`profile-message`, `profile-bio`,
@@ -352,8 +354,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `pollOption(_: Int)`, `chatAttachment(clientID:)`, `chatAttachmentRemove(clientID:)`, `messageAttachmentImage(id:)`,
   `messageAttachmentVideo(id:)`, `messageAttachmentFile(id:)`, `tournamentRow(_:)`, `entryRow(_:)`,
   `tournamentJoinTeam(_:)`, `tournamentTeamInvite(_:)` (`tournament-team-invite-<id>`, the Your team card's own-team
-  Invite players, 2026-11-29), `tournamentMakeCaptain(_:)` (`tournament-make-captain-<userID>`, a teammate in the
-  Your team card's Change captain menu; a function since 2026-11-30, one constant before),
+  Invite players, 2026-11-29), `tournamentMakeCaptain(_:)` (`tournament-make-captain-<userID>`, "Make captain" on a
+  teammate's row of the Your team card since 2026-12-01, a teammate in the card's Change captain menu before; a
+  function since 2026-11-30, one constant before),
   `tournamentMemberMenu(_:)` (`tournament-member-menu-<userID>`, the Your team card's member menu,
   2026-11-29), `match(_:)`, `matchWalkoverWinner(_:)`, `standing(_:)`.
 
@@ -416,8 +419,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   switch the segment and open the wizard by them; 2026-11-14); the report sheet's reason rows and the feedback kind picker carry no identifiers and are
   found by label; the inbox's "Load earlier" button and the profile's shared-group rows container carry none (no
   test read them); the Your team card's ids and `tournament-member-menu-<id>` are mirrored by `LilyTournamentTests`'
-  `+Team` walk (2026-11-29), `tournament-change-captain` and `tournament-make-captain-<userID>` by its
-  `testChangeCaptainHandsTheTeamOver` (2026-11-30); `create-kind` is mirrored by no test; the People card's
+  `+Team` walk (2026-11-29), `tournament-make-captain-<userID>` by its `testMakeCaptainHandsTheTeamOver`
+  (2026-12-01; `testChangeCaptainHandsTheTeamOver` of 2026-11-30 before, which also mirrored the removed
+  `tournament-change-captain`); `create-kind` is mirrored by no test; the People card's
   `people-row` is mirrored by `LilyRosterTests`,
   `LilyPeopleTests` and `LilyTournamentTests` (the detail redesign 2026-11-27; the one row 2026-11-28); the event Edit
   sheet reuses the create identifiers and mirrors its compact type picker's `draft-type-*` ids in `LilyEventEditTests`

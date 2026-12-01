@@ -135,6 +135,12 @@ them are in [Views](../Views/EGM.md).
   `GroupDetailViewModel.refetch`].
 - A create answered for a previous caller is dropped before `store.add` and `onCreated`: no `createdGroup`, nothing
   in Mine, no navigation [`lily/Features/Groups/ViewModels/CreateGroupViewModel.swift`:`CreateGroupViewModel.submit`].
+- The pinned bar's mount rule (2026-12-01): `showsActionBar` is `false` for `.inviteOnly`, `true` for `.guest`,
+  `.canJoin` and `.full` (a join to ask for), and for `.member`, `.conversation` and `.room`
+  `showsOpenChat || access.canInvite(in: group) || access.canCreateEvents(in: group)`, so a member reaching the
+  detail from its chat with nothing to invite or create mounts no bar
+  [`lily/Features/Groups/ViewModels/GroupDetailViewModel+Bar.swift`:`GroupDetailViewModel.showsActionBar`;
+  `lilyTests/Groups/GroupDetailBarTests.swift`:`theBarMountsOnlyWithAButtonToHold`].
 - Detail gating: `showsRoster = access.canSeeMembers(in:)`; `showsOpenChat = access.canChat && context == .standalone
   && AppConfig.FeatureFlags.chat`; `canReport = access.canReport(in:)`; `showsMenu = access.canEdit ||
   access.canLeave || access.canDelete || canReport` — the menu shows while it has an item (2026-11-29, when Invite

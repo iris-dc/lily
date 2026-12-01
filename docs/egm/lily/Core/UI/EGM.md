@@ -25,8 +25,9 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `ChoiceChip`, `lilyField`, `GlassCard`, `FlowLayout`, titles, `ChevronLink`, `ValidationHint`, `AvatarCircle`
   (accent, secondary or sport tint; the sport mark a maroon-to-accent `sportFill` with a white glyph),
   `ConversationRow`, `TileCarousel`,
-  the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `AvatarStack`, `PeopleSummaryRow`,
-  `DetailActionBar` with `DetailBarNotice` and `DetailBarPrimaryLabel`; 2026-11-27),
+  the detail screens' shared pieces (`DetailHeader` with the caller's `status` chip, `DetailSection`,
+  `AvatarStack`, `PeopleSummaryRow`, `DetailActionBar` with `DetailBarPrimaryLabel`; 2026-11-27; the bar's
+  `DetailBarNotice` was removed 2026-12-01, when the state line moved to the header),
   `EntriesBar` over `CapacityMeter`,
   `EmptyStateView`, `ListSegment`, `FilterDropdownButton`, `ErrorPopupView` and `errorPopup(_:)`
   (the topmost mount draws, auto- and swipe-dismiss), `DraftSheet`, `GrowingTextView` with `PlaceholderTextView`.

@@ -28,7 +28,8 @@ struct EventDetailView: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     DetailHeader(symbolName: event.type.symbolName,
                                  title: event.title,
-                                 caption: headerCaption)
+                                 caption: headerCaption,
+                                 status: viewModel.participation == .hosting ? AppBranding.hostingNotice : nil)
                     DetailSection(title: Copy.detailsSection) {
                         EventFactsCard(event: event)
                     }
@@ -131,14 +132,19 @@ struct EventDetailView: View {
 
     /// The join/leave control as the primary with chat and invite as quiet circles; where the caller has nothing to
     /// join or leave (the host, a player of a game that started) the chat takes the primary slot as "Open chat",
-    /// the invite where the chat is not offered (`DetailBarPrimary`), the same for a past game and a coming one, and
-    /// the host's line sits centred above. Nothing mounts when the caller has nothing to do here (a guest on a
-    /// started game). A landed write morphs the bar: the primary cross-fades (Join into Leave) and the circles scale
-    /// in as the layout slides.
-    @ViewBuilder private var actionBar: some View {
+    /// the invite where the chat is not offered (`DetailBarPrimary`), the same for a past game and a coming one.
+    /// The host's line reads in the header, and nothing mounts when the caller has nothing to do here (a guest on
+    /// a started game). A landed write morphs the bar: the primary cross-fades (Join into Leave), the circles scale
+    /// in as the layout slides, and the bar itself fades when it comes or goes.
+    private var actionBar: some View {
+        barButtons
+            .detailMorph(on: BarKey(participation: viewModel.participation, permissions: viewModel.permissions))
+    }
+
+    @ViewBuilder private var barButtons: some View {
         let permissions = viewModel.permissions
-        if permissions.showsActionRow || viewModel.participation != .hidden {
-            DetailActionBar(notice: viewModel.participation == .hosting ? AppBranding.hostingNotice : nil) {
+        if barPrimary != .none {
+            DetailActionBar {
                 if permissions.canOpenChat, barPrimary != .chat {
                     Button {
                         Task { await viewModel.openChat() }
@@ -169,7 +175,6 @@ struct EventDetailView: View {
                 case .none: EmptyView()
                 }
             }
-            .detailMorph(on: BarKey(participation: viewModel.participation, permissions: permissions))
         }
     }
 

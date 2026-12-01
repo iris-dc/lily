@@ -86,8 +86,9 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `myTeam: TournamentEntry?` (the caller's own team, `nil` on an individual tournament or before they entered),
   `isRegistrationOpen: Bool` (status and deadline against `now()`), `mayRemovePlayers(from entry:) -> Bool` and
   `mayManage(_ entry:) -> Bool` (two gates since the round's review pass, 2026-11-29),
-  `captainCandidates(in entry:) -> [EntryMember]` (2026-11-30, who the captaincy may go to, for the card's "Change
-  captain"),
+  `mayMakeCaptain(_ member:in entry:) -> Bool` (2026-12-01, whether the captaincy may go to this member, for the
+  row's "Make captain"; it replaced `captainCandidates(in entry:) -> [EntryMember]` of 2026-11-30, the list
+  behind the card's "Change captain" menu),
   `@discardableResult addPlayer(named:to:onAdded: () -> Void = {}) async -> Bool`,
   `makeCaptain(_ member:in entry:) async` and `removePlayer(_ member:from entry:) async` (a teammate's removal
   through `repository.leave`; the caller's own exit stays `leave()`).
@@ -212,10 +213,11 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   is none to the backend's leave — and `mayManage(_:)` is that and `isRegistrationOpen`, the deadline included: the
   window add-by-name and the captaincy share (one gate, `mayManage`, for all three until the round's review pass;
   `TournamentTeamTests`, `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot`, 2026-11-29).
-  `captainCandidates(in:)` (2026-11-30) is empty unless `mayManage(entry)`, and then the entry's members that are
-  not hand-added (`!isManual`), not a deleted account (`deleted != true`) and not the captain, in roster order: a
-  hand-added player and a deleted account can captain nothing, and a caller who manages nothing hands nothing over
-  (`TournamentTeamTests`, `theCaptaincyCanGoToARealTeammateOnly`).
+  `mayMakeCaptain(_:in:)` (2026-12-01) is `mayManage(entry) && !member.isManual && member.deleted != true &&
+  !entry.isCaptain(member.userId)`: a hand-added player and a deleted account can captain nothing, the captain is
+  never offered their own place, and a caller who manages nothing hands nothing over (`TournamentTeamTests`,
+  `theCaptaincyCanGoToARealTeammateOnly`; the same rule as the list `captainCandidates(in:)` of 2026-11-30, which
+  it replaced, asked per member).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch]`:
   only `.network` and `.tournamentActionFailed` (`leavesTournamentWriteOutcomeUnknown`, the same rule as the entry
   writes') leave a match write's outcome unknown and trigger `readBack`; a refusal propagates as the backend's word. `readBack` refetches the detail and asks `MatchWrite.landed(on:callerID:)`:
@@ -300,5 +302,6 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   included; the last pins the cached first frame, the newer preview winning, the removal of a gone tournament, a
   cached first frame's 404 as the empty state, the guest's read left out, and the list's offer to the preloader
   through `TournamentHarness`'s `cache:` and `preloader:` parameters). Since 2026-11-30
-  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly` pins `captainCandidates(in:)` and
+  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly` pins the captaincy's rule (`mayMakeCaptain(_:in:)`
+  since 2026-12-01, `captainCandidates(in:)` before) and
   `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows` pins `start(from:)`.

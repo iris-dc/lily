@@ -60,9 +60,10 @@ engineering notes are in
   and the `CreateTournamentViewModel` and `EditTournamentViewModel` draft sheets (`CreateFlow`, `WriteGate`). Every
   dependency is a protocol or a shared store.
 - Views: [`./Views/EGM.md`](./Views/EGM.md) - the carousel, Discover, group segment and cards; the detail screen with
-  its centered header, facts and People cards, the caller's Your team card (roster management: invite, add by name,
-  Change captain, remove; 2026-11-29, the captain's menu 2026-11-30; a placeholder of its height while a previewed
-  detail loads), bracket or standings
+  its centered header (the caller's state as its status chip since 2026-12-01, the bar's notice before), facts and
+  People cards, the caller's Your team card (roster management: invite, add by name, Make captain, remove;
+  2026-11-29; the hand-over is a button on the teammate's own row since 2026-12-01, the card's Change captain menu
+  of 2026-11-30 before; a placeholder of its height while a previewed detail loads), bracket or standings
   and matches, the pinned action bar (chat and
   invite beside the join/create-team/leave control; redesigned 2026-11-27), the pushed entries list and the menu
   (Start, Edit, Report, Cancel: it manages the tournament, the bar holds what an entrant does; 2026-11-29); the match,

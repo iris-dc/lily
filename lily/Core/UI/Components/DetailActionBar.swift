@@ -4,26 +4,18 @@ import SwiftUI
 /// (chat, invite) leading and the primary control trailing, transparent over the content like the wizard's bar, so
 /// the one thing to do is always in reach. The detail decides what stands in each slot; an uninvolved reader may get
 /// the primary button alone. The primary slot holds the caller's main action: join or leave where they apply, else
-/// the chat, else the invite (`DetailBarPrimary`), so a bar never ends on a lone icon. A state line ("You host this
-/// event") sits above the buttons, centred on the screen whatever stands beside them.
+/// the chat, else the invite (`DetailBarPrimary`), so a bar never ends on a lone icon. The bar holds buttons alone:
+/// what the caller is here ("You host this event") reads in the screen's header, and a detail with nothing to do
+/// mounts no bar.
 struct DetailActionBar<Icons: View, Primary: View>: View {
-    /// Why there is nothing to join or leave, or what the caller is here; `nil` for none.
-    var notice: String?
     @ViewBuilder let icons: () -> Icons
     @ViewBuilder let primary: () -> Primary
 
     var body: some View {
-        VStack(spacing: DesignTokens.Spacing.sm) {
-            if let notice {
-                DetailBarNotice(text: notice)
-                    .frame(maxWidth: .infinity)
-                    .transition(.opacity)
-            }
-            HStack(spacing: DesignTokens.Spacing.md) {
-                icons()
-                primary()
-                    .frame(maxWidth: .infinity)
-            }
+        HStack(spacing: DesignTokens.Spacing.md) {
+            icons()
+            primary()
+                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, DesignTokens.Layout.detailMargin)
         .padding(.vertical, DesignTokens.Spacing.md)
@@ -72,18 +64,5 @@ struct DetailBarPrimaryLabel: View {
                 .lineLimit(1)
             Image(systemName: systemImage)
         }
-    }
-}
-
-/// The bar's state line ("You're in", "Invite only", "You host this event"): quiet ink on glass so it stays legible
-/// over whatever scrolled under the transparent bar.
-struct DetailBarNotice: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(LilyTheme.Fonts.caption)
-            .foregroundStyle(.secondary)
-            .lilyChip(.regular)
     }
 }
