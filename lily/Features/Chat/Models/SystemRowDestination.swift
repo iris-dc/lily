@@ -10,7 +10,8 @@ nonisolated enum SystemRowDestination: Hashable, Sendable {
 }
 
 extension SystemRowDestination {
-    /// Every chat is on the Chats stack, which registers both destinations; the row pushes there.
+    /// The Chats stack registers both destinations, so the row pushes there; from a chat opened elsewhere (in
+    /// place on another tab, inside the profile sheet) the tab switches and the sheet yields.
     func open(through navigation: AppNavigation) {
         switch self {
         case .event(let event): navigation.openInChat(event)

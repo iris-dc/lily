@@ -29,14 +29,18 @@ final class AppNavigation: SessionObserver {
     /// (the crossfade never shows its screens turning into a guest's) and a new one is built under the landing.
     private(set) var shellGeneration = 0
 
-    /// Shows the Home tab with `destination` pushed onto its stack.
+    /// Shows the Home tab with `destination` pushed onto its stack. The profile sheet yields: a screen asked for
+    /// from inside it (a create from a group's detail, a chat's system row) would otherwise land out of sight.
     func openInHome(_ destination: some Hashable) {
+        isProfilePresented = false
         selectedTab = .home
         homePath.append(destination)
     }
 
-    /// Shows the Chats tab with `destination` pushed onto its stack (the detail column's stack on a regular width).
+    /// Shows the Chats tab with `destination` pushed onto its stack (the detail column's stack on a regular width);
+    /// the profile sheet yields here too.
     func openInChat(_ destination: some Hashable) {
+        isProfilePresented = false
         selectedTab = .chat
         chatPath.append(destination)
     }
@@ -136,6 +140,7 @@ final class AppNavigation: SessionObserver {
     /// Shows the Chats tab with the detail column at its root on `selection`; a screen pushed over the previous
     /// conversation would otherwise hide the new one.
     private func select(_ selection: ConversationSelection) {
+        isProfilePresented = false
         selectedTab = .chat
         popChatToRoot()
         selectedConversation = selection

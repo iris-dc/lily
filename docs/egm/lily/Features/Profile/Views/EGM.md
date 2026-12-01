@@ -30,7 +30,8 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   Activity's event and tournament rows — never resolves inside an `isPresented` push, so the sheet pushes by value on
   an explicit path now, `navigationDestination(for:)` each); the stack's root also registers
   `.groupDestinations(dependencies:)` (2026-11-25), so the history's rows push `EventDestination` and
-  `TournamentDestination` in place; guest: `AppBranding.guestProfileTitle`, `guestProfileMessage` and a
+  `TournamentDestination` in place, and `navigationDestination(for: SportEvent.self)` like every tab root
+  (2026-12-01: a group reached from the history lists its games, and a card there pushed nothing on this stack); guest: `AppBranding.guestProfileTitle`, `guestProfileMessage` and a
   prominent Sign in, then `LanguageRow`, `CurrencyRow` and `FeedbackRow(action:)` inline; sheets
   `SignInSheet(session:errorCenter:)`, `DisplayNameSheet(viewModel:errorCenter:)` over
   `dependencies.makeDisplayNameViewModel()` and `AboutSheet(viewModel:errorCenter:)` over `dependencies.makeAboutViewModel()`.

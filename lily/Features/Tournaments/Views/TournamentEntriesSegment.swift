@@ -68,15 +68,9 @@ struct EntryRow: View {
                     .font(LilyTheme.Fonts.caption)
                     .foregroundStyle(.secondary)
                 ForEach(entry.members, id: \.userId) { member in
-                    PersonRow(userID: member.userId,
-                              displayName: member.displayName,
-                              isSelf: viewModel.isSelf(member.userId),
-                              identifier: AccessibilityIdentifiers.participantRow(member.userId),
-                              deleted: member.deleted) {
-                        if entry.isCaptain(member.userId) {
-                            Label(Copy.captain, systemImage: DesignTokens.Symbols.captain).lilyChip(.regular)
-                        }
-                    }
+                    TeamMemberRow(member: member,
+                                  isSelf: viewModel.isSelf(member.userId),
+                                  isCaptain: entry.isCaptain(member.userId))
                 }
                 if viewModel.canJoin(entry) {
                     joinButton

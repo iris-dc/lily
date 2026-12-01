@@ -22,6 +22,20 @@ struct AppNavigationTests {
         #expect(navigation.selectedTab == .chat && navigation.chatPath.count == 1 && navigation.homePath.count == 1)
     }
 
+    /// A screen asked for from inside the profile sheet (a create from a group's detail there, a chat's system row)
+    /// lands on a tab under it: the sheet yields, or the push happens out of sight.
+    @Test func openingAScreenOnATabTakesTheProfileSheetDown() {
+        let navigation = AppNavigation()
+
+        navigation.isProfilePresented = true
+        navigation.openInHome("destination")
+        #expect(!navigation.isProfilePresented && navigation.selectedTab == .home)
+
+        navigation.isProfilePresented = true
+        navigation.openInChat("destination")
+        #expect(!navigation.isProfilePresented && navigation.selectedTab == .chat)
+    }
+
     @Test func poppingToRootEmptiesOneStackAndLeavesTheOther() {
         let navigation = AppNavigation()
         navigation.openInHome("one")

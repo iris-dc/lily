@@ -59,6 +59,12 @@ struct ProfileView: View {
             // The history's rows push the shared destinations, which the sheet's stack registers like every tab root.
             // Settings and Activity ride the path as values: a value link never resolves inside an `isPresented` push.
             .groupDestinations(dependencies: dependencies)
+            // A group reached from the history lists its games, and a card there pushes the game itself.
+            .navigationDestination(for: SportEvent.self) { event in
+                EventDetailView(viewModel: dependencies.makeEventDetailViewModel(for: event) { _ in
+                    dependencies.eventChanges.recordChange()
+                }, dependencies: dependencies)
+            }
         }
         .errorPopup(dependencies.errorCenter)
         .sheet(isPresented: $isSignInPresented) {

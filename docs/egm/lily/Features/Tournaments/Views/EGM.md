@@ -98,7 +98,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   teamSize, onInvite: () -> Void, onAddPlayer: () -> Void, onConfirm: (TournamentConfirmation) -> Void)` — the
   "Your team" `DetailSection` (`Copy.yourTeam`) the detail draws for `viewModel.myTeam`: a `GlassCard` with the
   team's name and seed chip, the "N of M players" caption, the roster (one private `row(for:)` per member, the
-  person and the management menu side by side: a real member is a `PersonRow` with their
+  person and the management menu side by side: the person is the shared `TeamMemberRow(member:isSelf:isCaptain:)`
+  [`lily/Features/Tournaments/Views/TeamMemberRow.swift:TeamMemberRow`] (2026-12-01; the card's private rows
+  before), where a real member is a `PersonRow` with their
   profile and the captain chip on the captain; a hand-added member (`isManual`) draws the same shape —
   `participantRow(userId)` — with no link), a management `Menu` beside every non-self member while
   `viewModel.mayRemovePlayers(from: entry)` (`tournamentMemberMenu(userID)`: the destructive Remove from team,
@@ -132,7 +134,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   is managed on the detail's `TournamentTeamCard` now) lists
   `detail.registeredEntries` as `EntryRow(entry:viewModel:teamSize:)`
   (each member's `PersonRow` takes the per-member `deleted` flag, so a deleted player shows the tombstone and opens
-  no profile, 2026-11-07):
+  no profile, 2026-11-07; a team's members are `TeamMemberRow`s since 2026-12-01, so a hand-added player's row
+  leads nowhere here too: it pushed a profile that does not exist before, the merge review's find, pinned by
+  `LilyTournamentTests.testHandAddedPlayerOpensNoProfileFromTheTeamsList`):
   a `PersonRow` for singles, a `GlassCard` team with seed chip, members, captain chip and a Join team `AsyncButton`
   (`tournamentJoinTeam(id)`; a spinnerless `BusyButton` 2026-11-28, the shared spinner-free type since 2026-11-29);
   identifiers `entryRow(id)`,

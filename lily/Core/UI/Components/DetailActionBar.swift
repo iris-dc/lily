@@ -3,8 +3,8 @@ import SwiftUI
 /// The pinned bar at the bottom of a detail screen, mounted via `safeAreaInset(edge: .bottom)`: quiet icon actions
 /// (chat, invite) leading and the primary control trailing, transparent over the content like the wizard's bar, so
 /// the one thing to do is always in reach. The detail decides what stands in each slot; an uninvolved reader may get
-/// the primary button alone. The primary slot holds the caller's main action: join or leave where they apply, else
-/// the chat, else the invite (`DetailBarPrimary`), so a bar never ends on a lone icon. The bar holds buttons alone:
+/// the primary button alone. On an event and a tournament the primary slot holds the caller's main action: join
+/// or leave where they apply, else the chat, else the invite (`DetailBarPrimary`). The bar holds buttons alone:
 /// what the caller is here ("You host this event") reads in the screen's header, and a detail with nothing to do
 /// mounts no bar.
 struct DetailActionBar<Icons: View, Primary: View>: View {

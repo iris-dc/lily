@@ -60,50 +60,16 @@ struct TournamentTeamCard: View {
     /// A member's row with the management menu beside it, outside the row's link.
     private func row(for member: EntryMember) -> some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
-            person(member)
+            TeamMemberRow(member: member,
+                          isSelf: viewModel.isSelf(member.userId),
+                          isCaptain: entry.isCaptain(member.userId))
             removalMenu(for: member)
-        }
-    }
-
-    /// A real member is the shared person row (their profile behind it); a hand-added one draws the same shape with
-    /// nowhere to go.
-    @ViewBuilder private func person(_ member: EntryMember) -> some View {
-        if member.isManual {
-            manualRow(for: member)
-        } else {
-            PersonRow(userID: member.userId,
-                      displayName: member.displayName,
-                      isSelf: viewModel.isSelf(member.userId),
-                      identifier: AccessibilityIdentifiers.participantRow(member.userId),
-                      deleted: member.deleted) {
-                captainChip(for: member)
-            }
         }
     }
 
     @ViewBuilder private func removalMenu(for member: EntryMember) -> some View {
         if viewModel.mayRemovePlayers(from: entry), !viewModel.isSelf(member.userId) {
             menu(for: member)
-        }
-    }
-
-    private func manualRow(for member: EntryMember) -> some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            AvatarCircle(initials: member.displayName.initials, size: DesignTokens.Layout.avatarMedium)
-            Text(member.displayName)
-                .font(.body)
-                .lineLimit(1)
-            Spacer(minLength: DesignTokens.Spacing.sm)
-        }
-        .padding(.vertical, DesignTokens.Spacing.xs)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityIdentifiers.participantRow(member.userId))
-    }
-
-    @ViewBuilder private func captainChip(for member: EntryMember) -> some View {
-        if entry.isCaptain(member.userId) {
-            Label(Copy.captain, systemImage: DesignTokens.Symbols.captain)
-                .lilyChip(.regular)
         }
     }
 

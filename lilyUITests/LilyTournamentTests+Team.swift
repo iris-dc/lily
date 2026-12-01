@@ -56,4 +56,22 @@ extension LilyTournamentTests {
         confirm("Remove from team")
         XCTAssertTrue(sam.waitForNonExistence(timeout: 10), "the teammate left the card")
     }
+
+    /// In the pushed Teams list a hand-added player's row leads nowhere: they have no account, so no profile.
+    @MainActor
+    func testHandAddedPlayerOpensNoProfileFromTheTeamsList() {
+        tapSignInWithApple()
+        openFromHome(app.buttons[MockIDs.tempelhofSevensRow], segment: "Tournaments")
+        XCTAssertTrue(app.navigationBars["Tempelhof Sevens"].waitForExistence(timeout: 10))
+        let people = app.descendants(matching: .any)["people-row"]
+        XCTAssertTrue(people.waitForExistence(timeout: 10))
+        people.tap()
+
+        let handAdded = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'participant-row-manual#'")).firstMatch
+        scrollUntilHittable(handAdded)
+        handAdded.tap()
+        XCTAssertFalse(app.navigationBars["Kuba"].waitForExistence(timeout: 2), "no profile behind a hand-added player")
+        XCTAssertTrue(handAdded.exists, "the Teams list stays up")
+    }
 }

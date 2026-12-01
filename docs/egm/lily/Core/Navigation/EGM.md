@@ -35,7 +35,9 @@ sign-out resets every per-user path.
 ## Invariants
 
 - `openInHome` sets `selectedTab = .home` then appends to `homePath`; `openInChat` sets `.chat` then appends to
-  `chatPath`; `open(group:)`, `open(event:)` and `open(tournament:)` go through `openInHome`
+  `chatPath`; both, and the split view's `select(_:)`, first clear `isProfilePresented` (2026-12-01): a screen asked
+  for from inside the profile sheet (a create from a group's detail there, a chat's system row) must not land
+  under it (`AppNavigationTests.openingAScreenOnATabTakesTheProfileSheetDown`); `open(group:)`, `open(event:)` and `open(tournament:)` go through `openInHome`
   [`AppNavigation.swift:AppNavigation.openInHome(_:)`, `AppNavigation.swift:AppNavigation.openInChat(_:)`].
 - `open(chat:)`: with `AppConfig.FeatureFlags.chat` off it opens the group on Home instead; with `usesSplitChats` it
   selects `.room(id: group.id)` in the split view's detail; otherwise it pushes `ChatDestination(group:)` on Chats

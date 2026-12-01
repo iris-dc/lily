@@ -77,7 +77,7 @@ nonisolated extension AccessibilityIdentifiers {
         "tournament-join-team-\(entryID)"
     }
 
-    /// "Invite players" on the caller's own team in the entries list.
+    /// "Invite players" on the caller's Your team card.
     static func tournamentTeamInvite(_ entryID: String) -> String {
         "tournament-team-invite-\(entryID)"
     }

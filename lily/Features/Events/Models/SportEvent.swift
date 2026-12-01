@@ -133,8 +133,7 @@ nonisolated struct SportEvent: Identifiable, Hashable, Codable, Sendable {
     /// groups; a private group's game is found under its group and on Home only.
     var isListed: Bool { !(group?.isPrivate ?? false) }
     /// "Free" or the per-person amount; the one formatter for every surface that shows a price. Surfaces check `isFree`
-    /// first and show nothing for free games, so "Free" is the model fallback, not screen copy (the filter's price cap
-    /// treats 0 as free only).
+    /// first and show nothing for free games, so "Free" is the model fallback, not screen copy.
     var priceText: String { price?.text ?? AppBranding.Events.free }
 
     func isHosted(by userId: String?) -> Bool {

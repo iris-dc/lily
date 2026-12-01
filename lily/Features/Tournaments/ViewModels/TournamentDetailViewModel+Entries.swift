@@ -33,7 +33,7 @@ extension TournamentDetailViewModel {
     }
 
     /// Whether the caller may bring players into this team: it is their own, invites are open (the bar's rule), and
-    /// the team still has a seat. The entries list offers "Invite players" on it.
+    /// the team still has a seat. The Your team card offers "Invite players" on it.
     func mayInvitePlayers(to entry: TournamentEntry) -> Bool {
         guard permissions.canInvite, let tournament, tournament.myEntryId == entry.id else { return false }
         return entry.isRegistered && !entry.isFull(teamSize: tournament.teamSize)
