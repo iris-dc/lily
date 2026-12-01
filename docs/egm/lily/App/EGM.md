@@ -24,20 +24,32 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   callbacks forward to `PushEventRelay.shared.deliver(token:)` and `.fail(_:)`; the `nonisolated` notification-center
   methods answer `[.banner, .sound, .list]` and route `PushPayload.tap(from:)` to `PushEventRelay.shared.notificationTapped(_:)`.
 - `AppRootView` (`lily/App/AppRootView.swift:AppRootView`): `init(dependencies:)` seeds `@State sync`;
-  body is `MainTabView(dependencies:, showsContent: showsShell)` (the terms sheet and its yield machinery were removed
-  2026-11-08 — owner decision: the app never prompts to accept terms) keyed by `navigation.shellGeneration` under `LandingView`
-  keyed by `language.language` while `!showsShell`, with `.errorPopup(dependencies.errorCenter)`,
+  body is `MainTabView(dependencies:, showsContent: showsShell && !showsInterests)` (the terms sheet and its yield
+  machinery were removed 2026-11-08 — owner decision: the app never prompts to accept terms) keyed by
+  `navigation.shellGeneration`, under
+  `InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(), prompt: dependencies.interestsPrompt)`
+  while `showsInterests` (2026-12-01: `showsShell && dependencies.interestsPrompt.isDue`; the shell's tabs hold
+  nothing under the page, as under the landing), under `LandingView`
+  keyed by `language.language` while `!showsShell` (`showsShell` is
+  `session.state.showsShell && !dependencies.interestsPrompt.holdsLanding` since 2026-12-01, and the landing takes
+  touches only while `!session.state.isSignedIn`), with `.errorPopup(dependencies.errorCenter)`,
   then `.motionProvider()` outermost (`lily/Core/UI/Layout/MotionPreference.swift`), so every sheet reads `\.motion` too;
   `private struct SyncKey { phase; userID; language }` keys `.task(id:) { await sync.run(active:user:) }`.
 - `ShellCommands` (`lily/App/ShellCommands.swift:ShellCommands`): new event Cmd-N (`navigation.requestCreate(.game)`),
   new group Cmd-Shift-N (only if `AppConfig.FeatureFlags.groups`), new tournament Cmd-Shift-T (only if
-  `AppConfig.FeatureFlags.tournaments`), Cmd-1 to Cmd-N select `AppTab.shown`; `private func inShell(_:)` gates every action.
+  `AppConfig.FeatureFlags.tournaments`), Cmd-1 to Cmd-N select `AppTab.shown`; `private func inShell(_:)` gates every action
+  (the session's shell showing and, since 2026-12-01, `interestsPrompt.coversShell` false: no interests page and no
+  landing held for a sign-in's check).
 - `AppDependencies` (`lily/App/AppDependencies.swift:AppDependencies`): `final class` storing the services typed by their
   protocols and the stores and controllers by their concrete types: the session (`authService`, `tokenProvider?`, `sessionController`, `identity`), the data
   layer (`eventRepository`, `profileRepository`, `profile: ProfileStore`, `feedbackRepository`, `interactionRecorder`, `locationService`, `geocoder` (`GeocodingService`, default `MockGeocodingService()` so tests need no wiring),
   `eventFilterStore`, `eventChanges`, `listSnapshots: any ListSnapshotStore`), `logger`, `errorCenter`, `freezesAurora`, `language: LanguageStore`,
   `currency: CurrencyStore`, `groups: GroupDependencies`, `push: PushDependencies`, `navigation = AppNavigation()`,
-  `private(set) lazy var lists: ShellLists`. The `sessionStore` parameter feeds `SessionController` and is not stored.
+  `private(set) lazy var lists: ShellLists`, `private(set) lazy var interestsPrompt: InterestsPrompt` (2026-12-01,
+  over `profile`, `identity` and `logger`; lazy like `lists`, first built in `finishWiring`, where it registers as a
+  session observer, so it exists from `init` on: it reads the user the app launched signed in as and that user's
+  profile snapshot there, which is how the page can be on the first frame, and it hears of every later sign-in in
+  the turn the state changes). The `sessionStore` parameter feeds `SessionController` and is not stored.
 - `init(logger:sessionStore:authService:tokenProvider:sessionExpiry:identity:eventRepository:profileRepository:feedbackRepository:interactionRecorder:locationService:geocoder:groupRepositories:pushRegistrar:deviceRepository:language:currency:eventFilterStore:listSnapshots:errorCenter:freezesAurora:defaults:)`
   (`lily/App/AppDependencies.swift:AppDependencies.init`): optionals default to `nil`, the stores to the `NoOp*` types;
   builds `SessionController`, sets `identity.session`, builds `ProfileStore`, `GroupDependencies` and `PushDependencies`, calls `finishWiring(recorder:expiry:)`.
@@ -51,7 +63,9 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - `struct Repositories` (`lily/App/AppDependencies+Repositories.swift:Repositories`): `events`, `profile`, `feedback`, `interactions`,
   `groups: GroupRepositories`, `devices`, `pushRegistrar`. `remote(baseURL:realtimeEndpoint:identity:tokenProvider:logger:)`
   binds the `Remote*` set over one `URLSessionAPIClient` plus `SystemPushRegistrar`;
-  `mock(identity:logger:autoReplies:mockPicker:systemPush:eventsFailFirst:deletedUser:)` binds the `Mock*` set,
+  `mock(identity:logger:autoReplies:mockPicker:systemPush:eventsFailFirst:deletedUser:asksInterests:)` binds the `Mock*` set
+  (`asksInterests`, 2026-12-01, builds `MockProfileRepository(asksInterests:)`: a mock profile that has never
+  answered what it is into),
   `NoOpInteractionRecorder()` and `SystemPushRegistrar` only when `systemPush`, else `MockPushRegistrar`.
 - `GroupRepositories` (`lily/App/AppDependencies+Groups.swift:GroupRepositories`): `groups`, `invites`, `inbox`, `me`,
   `moderation`, `chat`, `users`, `groupChats: any GroupChatRepository` (2026-12-01: what only a group chat has —
@@ -90,7 +104,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - Static store factories, each honouring `startsFresh`: `makeSessionStore` (`+Session.swift`, beside `startsFresh(arguments:logger:)`
   and the instance method `wireSessionExpiry(_ reporter: (any SessionExpiryReporter)?)`), `makeLanguageStore`
   (`+Localization.swift`), `makeCurrencyStore` (`+Currency.swift`), `makeEventFilterStore` (`+Events.swift`),
-  `makeListSnapshotStore(arguments:startsFresh:directory:logger:)`; instance factories `makeShellSync()` and
+  `makeListSnapshotStore(arguments:startsFresh:directory:logger:)`; instance factories `makeShellSync()` (hands
+  `ShellSync` the stores, `lists` and, since 2026-12-01, `interestsPrompt`) and
   `makeShellLists()` (`lily/App/AppDependencies+Shell.swift:AppDependencies.makeShellLists`).
 - View-model factories, one per screen: `makeEventListViewModel(scope:snapshots:)`, `makeLandingViewModel`, `makeEventDetailViewModel` (hands the detail
   `myGroups` and the group repository for its room seams, 2026-11-15), `makeEventLoaderViewModel(for:
@@ -118,7 +133,10 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   lists of `ShellLists`, Discover's and a group's segment alike — is handed
   `groups.tournamentPreloader`, and every detail the second builds `groups.tournamentDetails`, so all lists fill and
   all details read the one session cache); `makeInboxViewModel`, `makeUserProfileViewModel`,
-  `makeFeedbackViewModel`, `makeDisplayNameViewModel`, `makeAboutViewModel`, `makeDeleteAccountViewModel`,
+  `makeFeedbackViewModel`, `makeDisplayNameViewModel`, `makeAboutViewModel`, `makeInterestsViewModel` (2026-12-01:
+  `InterestsViewModel` over `profile`, for the interests page and Profile's editor alike, one per presentation; its
+  `onSaved` closure calls `recordChange()` on `eventChanges`, `groupChanges` and `tournamentChanges`),
+  `makeDeleteAccountViewModel`,
   the group chat screens' four (`lily/App/AppDependencies+GroupChats.swift`, 2026-12-01):
   `makeNewGroupChatViewModel(onCreated:)` (over `groupChatRepository`, `groupRepository`, `identity` and
   `myGroups`; `onCreated` opens the chat, which is in Mine by then), `makeGroupChatInfoViewModel(for:context:)`
@@ -148,7 +166,7 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 | `-mock-user-id <sub>` | the mock sign-in's user id (mock auth only) | `makeAuthService` |
 | `-mock-location` | `MockLocationService` and `MockGeocodingService` (deterministic geocoding) | `makeLocationService`, `makeGeocoder` |
 | `-mock-events` | `Repositories.mock` and `NoOpListSnapshotStore` | `makeRepositories`, `makeListSnapshotStore` |
-| `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push` | knobs of `Repositories.mock` | `makeRepositories` |
+| `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push`, `-mock-deleted-user`, `-mock-interests` | knobs of `Repositories.mock` (`-mock-interests`, 2026-12-01: the mock profile starts without an answer about interests, so the interests page is due after a sign-in) | `makeRepositories` |
 | `-api-base-url <url>` | replaces `AppConfig.API.baseURL` | `apiBaseURL(from:logger:)` |
 | `-realtime-endpoint <url>` | `RemoteRealtimeEndpointProvider(override:)` | `realtimeEndpoint(from:logger:)` |
 | `-hold-popups` | `ErrorCenter(autoDismissDelay: nil)` | `makeErrorCenter` |
@@ -166,7 +184,7 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   (`lily/App/AppDependencies.swift:AppDependencies.init`, `lily/App/AppDependencies+Groups.swift:GroupDependencies.init`).
 - `finishWiring` sets `navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)` from the cached
   state, then registers observers in the order `groups.sessionObservers`, `navigation`, `push.coordinator`, the
-  recorder, `profile`, `lists`, `listSnapshots`: the loader drains its downloads before the cache sweeps, the
+  recorder, `profile`, `interestsPrompt` (2026-12-01), `lists`, `listSnapshots`: the loader drains its downloads before the cache sweeps, the
   recorder flushes before the session ends, the snapshots clear last; then `wireSessionExpiry(expiry)` sets the
   reporter's `onSessionExpired` to a closure that holds the controller weakly (the controller owns the service that
   fires it) (`lily/App/AppDependencies.swift:AppDependencies.finishWiring`,
@@ -193,9 +211,28 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - `AppRootView` builds the shell once under the landing, keyed by `navigation.shellGeneration`; the landing is keyed
   by `language.language`; one `sync.run`
   per `SyncKey` (`lily/App/AppRootView.swift:AppRootView.body`, `AppRootView.SyncKey`).
+  The interests page (2026-12-01) is drawn in the same `ZStack`, over the shell, never
+  presented: a cover on the root would compete with whatever sheet the sign-in was started from and UIKit drops the
+  second presentation. It shows only while `showsShell && interestsPrompt.isDue`, so a sign-out takes it away with
+  the session and so does an answer saved anywhere (`isDue` reads the profile store); the shell's tabs hold nothing
+  under it (`MainTabView.showsContent`), as under the landing, since nothing is presented over the shell and it has
+  to leave the accessibility tree by itself (`accessibilityHidden` on the shell left its bars' buttons reachable);
+  its failures reach the root's `.errorPopup`, which draws above it; and when it goes, however it went, the root
+  calls `sync.interestsDidSettle(active: scenePhase != .background)`
+  (`lily/App/AppRootView.swift:AppRootView.showsInterests`, `AppRootView.body`).
+  A user who just signed in on the landing stays on it until their interests check has answered: the root's
+  `showsShell` is the session's `showsShell` and not `interestsPrompt.holdsLanding`, so what follows the landing is
+  the page or the shell, never the shell and then the page (the shell shown for the length of the read was long
+  enough for Explore to raise the position alert, which then sat on the page). The landing stays mounted meanwhile
+  and takes no touches (`.allowsHitTesting(!session.state.isSignedIn)`); the prompt bounds the hold by
+  `AppConfig.Interests.entryCheckDeadline`, and a guest who signs in inside the shell is never held
+  (`lily/App/AppRootView.swift:AppRootView.showsShell`).
   The root is the one place `motionProvider()` and `layoutModeProvider()` are applied; the layout provider sits inside
   the sheet modifier, the motion provider outside it (`lily/App/AppRootView.swift:AppRootView.body`).
-- Every shell command is a no-op outside the shell and the group and tournament commands exist only under their
+- Every shell command is a no-op outside the shell and, since 2026-12-01, while the interests prompt covers it
+  (`!dependencies.interestsPrompt.coversShell`: under the page, where a wizard asked for would pop up the moment
+  it closes, and on the landing held for a sign-in's check), and
+  the group and tournament commands exist only under their
   feature flags (`lily/App/ShellCommands.swift:ShellCommands.inShell`); both notification-center callbacks are
   `nonisolated` and only a `PushTap` crosses to the main actor (`lily/App/LilyAppDelegate.swift:LilyAppDelegate`);
   one `AppDependencies` per process (`lily/App/LilyApp.swift:LilyApp`).
@@ -211,7 +248,11 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - Scene phase: `.background` runs `Task { await dependencies.interactionRecorder.flush() }`; `.task` runs
   `sync.restore()` and, per `SyncKey`, `sync.run(active:user:)`; a change of `myGroups.groups` calls
   `realtime.syncRooms()` and a bump of `myGroups.loadVersion` (a load, never a local change) calls
-  `unreadCenter.apply(groups:)` (`lily/App/AppRootView.swift:AppRootView.body`, `lily/App/AppDependencies+Chat.swift`).
+  `unreadCenter.apply(groups:)`; `showsInterests` turning false spawns
+  `Task { await sync.interestsDidSettle(active: scenePhase != .background) }`
+  (Explore's loads and the notification permission offer the sync held back while the page was due, 2026-12-01;
+  nothing starts in the background)
+  (`lily/App/AppRootView.swift:AppRootView.body`, `lily/App/AppDependencies+Chat.swift`).
 - Network clients: one `URLSessionAPIClient` (`lily/App/AppDependencies+Repositories.swift:Repositories.remote`);
   `URLSession(configuration: .default)`, `URLSessionAttachmentUploader`, `DeviceMediaPreparer`
   (`lily/App/AppDependencies+Groups.swift:GroupRepositories.remote`); the mock set registers
@@ -225,9 +266,12 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - State: `finishWiring` sets `navigation.selectedTab`, registers observers on `sessionController` and sets the expiry
   reporter's hook, which spawns `Task { await controller?.endExpiredSession() }` over a weak controller when the pool
   refuses to refresh the token (`lily/App/AppDependencies+Session.swift`); `makeShellLists`
-  mutates the new view models' failure-reporting flags.
+  mutates the new view models' failure-reporting flags; a saved interests choice bumps the event, group and
+  tournament `ChangeTracker`s, so every list of the three reloads into the backend's new order
+  (`lily/App/AppDependencies+Profile.swift:AppDependencies.makeInterestsViewModel`).
 - Logging through `OSLogLogger()`: `.auth` for `-reset-session`, mock auth, the mock user id and guest mode;
-  `.events`, `.chat`, `.push`, `.groups` for each mock knob (`AppDependencies.makeRepositories`); `.network` for a
+  `.events`, `.chat`, `.push`, `.groups` and `.auth` for each mock knob (`AppDependencies.makeRepositories`; the
+  `.auth` info line is `-mock-interests`' "Launch argument left the mock profile's interests unanswered"); `.network` for a
   base-URL override or a malformed URL; `.chat` for a realtime-endpoint override; `.localization` for the language
   argument; `.ui` for `-hold-popups` and `-freeze-aurora` (`lily/App/AppDependencies+Knobs.swift`).
 

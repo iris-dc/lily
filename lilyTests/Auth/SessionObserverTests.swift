@@ -19,6 +19,27 @@ struct SessionObserverTests {
         #expect(stateWhenTold == .signedOut)
     }
 
+    /// Observers hear of a sign-in in the turn the state changes, with where it happened: on the landing, or inside the
+    /// app for a guest. A sign-in that fails tells nobody.
+    @Test func aSignInTellsObserversWhetherTheShellWasAlreadyShowing() async {
+        let harness = SessionHarness()
+        let observer = SpySessionObserver()
+        harness.controller.addObserver(observer)
+
+        await harness.controller.signIn(with: .apple)
+        #expect(observer.signInsOverShell == [false], "signed in on the landing")
+
+        await harness.controller.signOut()
+        harness.controller.continueAsGuest()
+        await harness.controller.signIn(with: .apple)
+        #expect(observer.signInsOverShell == [false, true], "a guest was already inside")
+
+        await harness.controller.signOut()
+        harness.auth.signInResult = .failure(.network)
+        await harness.controller.signIn(with: .apple)
+        #expect(observer.signInsOverShell.count == 2 && harness.controller.state == .signedOut)
+    }
+
     /// A device is unregistered while the Bearer still goes out, so the warning comes with the user still signed in.
     @Test func signOutTellsObserversBeforeTheStateChangesToo() async {
         let harness = SessionHarness()

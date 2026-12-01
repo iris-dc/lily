@@ -31,8 +31,9 @@ struct ShellCommands: Commands {
         }
     }
 
+    /// Not under the interests page either: a wizard asked for there would pop up the moment it closes.
     private func inShell(_ action: (AppNavigation) -> Void) {
-        guard dependencies.sessionController.state.showsShell else { return }
+        guard dependencies.sessionController.state.showsShell, !dependencies.interestsPrompt.coversShell else { return }
         action(navigation)
     }
 }

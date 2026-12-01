@@ -228,7 +228,9 @@ final class SessionController {
         do {
             let session = try await authService.signIn(with: provider)
             logger.info(.auth, "Sign-in succeeded \(via) for user \(session.user.id)")
+            let overShell = state.showsShell
             state = .signedIn(session.user)
+            notifyObservers { $0.sessionDidSignIn(overShell: overShell) }
             return .signedIn
         } catch AppError.emailNotConfirmed {
             logger.info(.auth, "Sign-in needs email confirmation")

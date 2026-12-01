@@ -16,8 +16,9 @@ module and bundle id (`iris.lily`) keep it; the home screen says iskra.
   inside the group.
 - **Tournaments**: single elimination or round robin, players or teams, self-reported results that the
   other side confirms, schedules and reminders.
-- **People**: profiles with a display name you choose on Profile (a new account starts as "Player") and a few words
-  about yourself, showing another player what you share with them (groups, games, tournaments); direct conversations,
+- **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a few words
+  about yourself and the sports you are into (asked once after sign-in; matching events, groups and tournaments come
+  first), showing another player what you share with them (groups, games, tournaments); direct conversations,
   group chats of 3 to 50 people started from the Chats tab, an inbox for invites, reminders and account notices, push
   notifications once the Apple Developer account exists.
 - **Seven languages** (en, ru, es, fr, uk, pl, pt), prices in your currency, iPhone and iPad layouts.
@@ -104,7 +105,7 @@ GitHub Actions runs the same script on every push and pull request to `main`. Lo
 ```
 lily/           the app: App (entry, composition root), Config (constants, copy, tokens), Core (networking,
                 auth, realtime, localisation, UI components), Features (Landing, SignIn, Shell, Events, Groups,
-                Chat, Inbox, People, Tournaments, Profile, Feedback, Moderation)
+                Chat, Inbox, People, Tournaments, Profile, Interests, Feedback, Moderation)
 lilyTests/      unit tests (Swift Testing) with fakes for every interface
 lilyUITests/    end-to-end tests against the real app in a simulator
 scripts/        ci.sh (lint, build, tests), the localisation check, the app-icon renderer

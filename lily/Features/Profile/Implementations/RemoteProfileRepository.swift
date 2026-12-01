@@ -20,4 +20,9 @@ final class RemoteProfileRepository: ProfileRepository {
         let request = APIRequest<Profile>.put(AppConfig.API.Paths.profile, body: ProfileUpdateRequest(bio: bio))
         return try await client.send(request, failingWith: .aboutUpdateFailed)
     }
+
+    func updateInterests(_ interests: [EventType]) async throws -> Profile {
+        let request = APIRequest<Profile>.put(AppConfig.API.Paths.profile, body: ProfileUpdateRequest(interests: interests))
+        return try await client.send(request, failingWith: .interestsUpdateFailed)
+    }
 }

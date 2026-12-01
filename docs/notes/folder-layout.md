@@ -21,8 +21,8 @@ lily/
                  (the session store settled from the launch arguments; -reset-session decided and logged once as startsFresh and handed to
                  the session, language, currency and filter stores; wireSessionExpiry, the hook that ends the session when the pool
                  refuses to refresh the token) + AppDependencies+Shell (makeShellSync) + AppDependencies+Currency
-                 + AppDependencies+Feedback + AppDependencies+Profile (the display name editor's view model over the root's
-                 ProfileStore; 2026-10-31) + AppDependencies+LaunchArguments (the value-taking arguments' URL helpers)
+                 + AppDependencies+Feedback + AppDependencies+Profile (the display name, bio and interests editors' view models over the root's
+                 ProfileStore, the interests one bumping the three change trackers on a save; 2026-10-31, 2026-12-01) + AppDependencies+LaunchArguments (the value-taking arguments' URL helpers)
   Localizable.xcstrings, InfoPlist.xcstrings   the string catalogs: every line of copy in seven languages, and the usage descriptions
   PrivacyInfo.xcprivacy   the privacy manifest: the two required-reason API categories the app calls (UserDefaults, file timestamps),
                  shipped at the bundle root by the synchronized group (2026-11-01)
@@ -56,8 +56,8 @@ lily/
     Concurrency/ Sleep (the injectable pause timers and debounces wait on; systemSleep is Task.sleep), SingleFlight (one run of a
                  load at a time in a task of its own; callers made while it runs join it; the per-user stores' load), DetachedWork (work off the main
                  actor that dies with its caller: the media preparers' one hop), SlotGate (at most N at once, the rest in order, a
-                 cancelled waiter handing its slot on: the upload cap), Deadline (two unstructured tasks, the first outcome wins, the loser
-                 cancelled but not awaited: the sign-out's caps on the device removal and the statistics flush), HeadStart (work given
+                 cancelled waiter handing its slot on: the upload cap and, one at a time, the profile's interests writes; 2026-12-01), Deadline (two unstructured tasks, the first outcome wins, the loser
+                 cancelled but not awaited: the sign-out's caps on the device removal and the statistics flush, and the interests check a sign-in on the landing waits for; 2026-12-01), HeadStart (work given
                  a head start of at most a timeout before the next step runs, and left to finish: Explore's lists and the position lookup)
     Foundation/  String+Trimming (trimmed and nonBlankTrimmed, how every typed field is read)
     Realtime/    Interfaces (RealtimeTransport, RealtimeEndpointProvider, EventsSocket: the raw WebSocket under the AppSync transport;
@@ -191,10 +191,11 @@ lily/
                  WizardCancelItem and WizardIssueHint), WizardStepCopy (per-step titles, captions, submit copy and identifiers),
                  WizardChoiceCard, WizardTypePicker (the searchable compact type grid, 2026-11-11), WizardProgressBar, WizardEntrance), Views/Event, Views/Group and Views/Tournament (the event,
                  group and tournament flows' 7 + 6 + 9 one-idea glass pages)
-    Profile/     Guest and signed-in profile; Interfaces (ProfileRepository: GET and PUT /api/profile, the name or the bio;
-                 ProfileFieldDraft, what the two editors' drafts share), remote and mock implementations, Models (Profile with
-                 its bio, ProfileUpdateRequest with one field per request, DisplayNameDraft and AboutDraft with their issues),
-                 State (ProfileStore: the caller's name and bio, loaded once per session, cleared with it), ViewModels
+    Profile/     Guest and signed-in profile; Interfaces (ProfileRepository: GET and PUT /api/profile, the name, the bio or
+                 the interests (2026-12-01); ProfileFieldDraft, what the two text editors' drafts share), remote and mock
+                 implementations, Models (Profile with its bio and interests, ProfileUpdateRequest with one field per request,
+                 DisplayNameDraft and AboutDraft with their issues),
+                 State (ProfileStore: the caller's name, bio and interests, loaded once per session, cleared with it), ViewModels
                  (ProfileFieldViewModel<Draft>, as DisplayNameViewModel and AboutViewModel; DeleteAccountViewModel, the delete
                  flow's state machine), Views (ProfileView, SettingsScreen (the pushed
                  settings: language, currency, contact, the legal rows, Sign out, Delete account; 2026-11-07),
@@ -203,6 +204,13 @@ lily/
                  (the delete flow: summary, destructive confirm, locked wait, one-time acknowledgment), DisplayNameRow
                  and DisplayNameSheet, AboutRow and AboutSheet, the Language and Currency rows, SettingsChoiceRow (the popover
                  card the Language and Currency rows share)) (updated 2026-11-07)
+    Interests/   The sports a user says they are into, kept in the profile and written through ProfileStore (2026-12-01):
+                 State (InterestsPrompt: whether the page is due, once per account, for a profile with no interests and
+                 only while the shell is not in use: after a sign-in on the landing, held while the profile is read, or
+                 on the first frame of a launch on the profile snapshot's word), ViewModels (InterestsViewModel: the ticked sports, Save for a changed choice,
+                 Continue for a non-empty one, Skip closing at once and storing the answer none), Views (InterestsPicker
+                 (the one picker the page and the editor share), InterestsOnboardingScreen (the page the root draws over
+                 the shell), InterestsSheet (the editor Profile opens), InterestsRow (the card on Profile))
     Feedback/    The contact form: Models (FeedbackKind, FeedbackDraft with its issues and the one payload builder,
                  FeedbackEnvironment: app version, OS version, device model, language), FeedbackRepository interface, remote
                  (POST /api/feedback) and mock implementations, FeedbackViewModel, Views (FeedbackRow on Settings and the guest profile, FeedbackSheet)
@@ -328,12 +336,12 @@ lily/
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
-                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06, with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01)); Support/ holds fakes
+                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06, with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01)); Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
                  TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
                  group chat fixtures and contract JSON; 2026-12-01), LocationDoubles, PushDoubles, FeedbackDoubles,
-                 ProfileDoubles (FakeProfileRepository and the Profile fixture), AttachmentDoubles, CreateEventHarness, CreationWizardHarness, EventDetailHarness,
+                 ProfileDoubles (FakeProfileRepository, the Profile fixture and InterestsPrompt.make), AttachmentDoubles, CreateEventHarness, CreationWizardHarness, EventDetailHarness,
                  FakeTournamentRepository (+ Matches), TournamentHarness, PollFixtures and ChatPollDoubles (the poll samples and fakes; 2026-10-24)), the
                  shared test tools (RequestHold with the HoldsRequests protocol, Recorded, ScriptedAttempt, SpyLogger, TestFixtureFiles,
                  ImageFiles) and fixtures (TestFixtures,

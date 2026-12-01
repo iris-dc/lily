@@ -11,7 +11,8 @@ extension AppDependencies {
                   inbox: inbox,
                   blocks: blocks,
                   push: pushCoordinator,
-                  lists: lists)
+                  lists: lists,
+                  interests: interestsPrompt)
     }
 
     /// The Home and Explore lists over the app's snapshot store. The carousels' view models keep a failure to the log:

@@ -10,6 +10,14 @@ extension View {
             .glassEffect(glass, in: .capsule)
     }
 
+    /// The chip a size up, for a screen that is all chips (the interests picker).
+    func lilyLargeChip(_ glass: Glass) -> some View {
+        font(.system(.subheadline, weight: .medium))
+            .padding(.horizontal, DesignTokens.Layout.largeChipHorizontalPadding)
+            .padding(.vertical, DesignTokens.Layout.largeChipVerticalPadding)
+            .glassEffect(glass, in: .capsule)
+    }
+
     /// Gives a text-only button a finger-sized hit area without changing how it looks.
     func tappableLabel(minHeight: CGFloat = DesignTokens.Layout.controlHeight) -> some View {
         frame(minHeight: minHeight)

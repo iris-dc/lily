@@ -31539,42 +31539,42 @@
         }
       }
     },
-    "Your email address and password are held by our sign-in provider, AWS Cognito; our own servers see only your account identifier, never your password. We store the display name you choose and, if you write one, a short \"about you\" text; the list of users you block; the terms version you accepted and when; and per-sport counters derived from what you view, join and host, which help order your feed by relevance. We need this to run your account (performance of our contract with you), and all of it is deleted with your account.": {
+    "Your email address and password are held by our sign-in provider, AWS Cognito; our own servers see only your account identifier, never your password. We store the display name you choose and, if you write one, a short \"about you\" text; the sports you pick as your interests; the list of users you block; the terms version you accepted and when; and per-sport counters derived from what you view, join and host. Your interests and those counters together order what you see by relevance. We need this to run your account (performance of our contract with you), and all of it is deleted with your account.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваш адрес электронной почты и пароль хранятся у нашего провайдера входа, AWS Cognito; наши собственные серверы видят только идентификатор вашего аккаунта и никогда — пароль. Мы храним выбранное вами отображаемое имя и, если вы его написали, короткий текст «о себе»; список заблокированных вами пользователей; версию условий, которую вы приняли, и когда; а также счётчики по видам спорта, выведенные из того, что вы просматриваете, к чему присоединяетесь и что проводите, — они помогают упорядочивать вашу ленту по релевантности. Это нужно нам для работы вашего аккаунта (исполнение нашего договора с вами), и всё это удаляется вместе с аккаунтом."
+            "value": "Ваш адрес электронной почты и пароль хранятся у нашего провайдера входа, AWS Cognito; наши собственные серверы видят только идентификатор вашего аккаунта и никогда — пароль. Мы храним выбранное вами отображаемое имя и, если вы его написали, короткий текст «о себе»; виды спорта, которые вы выбрали как свои интересы; список заблокированных вами пользователей; версию условий, которую вы приняли, и когда; а также счётчики по видам спорта, выведенные из того, что вы просматриваете, к чему присоединяетесь и что проводите. Ваши интересы и эти счётчики вместе упорядочивают то, что вы видите, по релевантности. Это нужно нам для работы вашего аккаунта (исполнение нашего договора с вами), и всё это удаляется вместе с аккаунтом."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu dirección de correo y tu contraseña las guarda nuestro proveedor de inicio de sesión, AWS Cognito; nuestros propios servidores solo ven el identificador de tu cuenta, nunca tu contraseña. Guardamos el nombre visible que eliges y, si lo escribes, un breve texto «sobre ti»; la lista de usuarios que bloqueas; la versión de las condiciones que aceptaste y cuándo; y contadores por deporte derivados de lo que ves, a lo que te unes y lo que organizas, que ayudan a ordenar tu feed por relevancia. Lo necesitamos para gestionar tu cuenta (ejecución de nuestro contrato contigo), y todo ello se elimina con tu cuenta."
+            "value": "Tu dirección de correo y tu contraseña las guarda nuestro proveedor de inicio de sesión, AWS Cognito; nuestros propios servidores solo ven el identificador de tu cuenta, nunca tu contraseña. Guardamos el nombre visible que eliges y, si lo escribes, un breve texto «sobre ti»; los deportes que eliges como tus intereses; la lista de usuarios que bloqueas; la versión de las condiciones que aceptaste y cuándo; y contadores por deporte derivados de lo que ves, a lo que te unes y lo que organizas. Tus intereses y esos contadores ordenan juntos lo que ves por relevancia. Lo necesitamos para gestionar tu cuenta (ejecución de nuestro contrato contigo), y todo ello se elimina con tu cuenta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre adresse e-mail et votre mot de passe sont conservés par notre fournisseur de connexion, AWS Cognito ; nos propres serveurs ne voient que l’identifiant de votre compte, jamais votre mot de passe. Nous conservons le nom d’affichage que vous choisissez et, si vous en écrivez un, un court texte « à propos de vous » ; la liste des utilisateurs que vous bloquez ; la version des conditions que vous avez acceptée et quand ; ainsi que des compteurs par sport dérivés de ce que vous consultez, rejoignez et organisez, qui aident à classer votre fil par pertinence. Nous en avons besoin pour faire fonctionner votre compte (exécution de notre contrat avec vous), et tout cela est supprimé avec votre compte."
+            "value": "Votre adresse e-mail et votre mot de passe sont conservés par notre fournisseur de connexion, AWS Cognito ; nos propres serveurs ne voient que l’identifiant de votre compte, jamais votre mot de passe. Nous conservons le nom d’affichage que vous choisissez et, si vous en écrivez un, un court texte « à propos de vous » ; les sports que vous choisissez comme centres d’intérêt ; la liste des utilisateurs que vous bloquez ; la version des conditions que vous avez acceptée et quand ; ainsi que des compteurs par sport dérivés de ce que vous consultez, rejoignez et organisez. Vos centres d’intérêt et ces compteurs classent ensemble ce que vous voyez par pertinence. Nous en avons besoin pour faire fonctionner votre compte (exécution de notre contrat avec vous), et tout cela est supprimé avec votre compte."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваша електронна адреса та пароль зберігаються в нашого провайдера входу, AWS Cognito; наші власні сервери бачать лише ідентифікатор вашого акаунта й ніколи — пароль. Ми зберігаємо вибране вами видиме ім’я і, якщо ви його написали, короткий текст «про себе»; список заблокованих вами користувачів; версію умов, яку ви прийняли, і коли; а також лічильники за видами спорту, виведені з того, що ви переглядаєте, до чого долучаєтеся і що проводите, — вони допомагають упорядковувати вашу стрічку за релевантністю. Це потрібно нам для роботи вашого акаунта (виконання нашого договору з вами), і все це видаляється разом з акаунтом."
+            "value": "Ваша електронна адреса та пароль зберігаються в нашого провайдера входу, AWS Cognito; наші власні сервери бачать лише ідентифікатор вашого акаунта й ніколи — пароль. Ми зберігаємо вибране вами видиме ім’я і, якщо ви його написали, короткий текст «про себе»; види спорту, які ви вибрали як свої інтереси; список заблокованих вами користувачів; версію умов, яку ви прийняли, і коли; а також лічильники за видами спорту, виведені з того, що ви переглядаєте, до чого долучаєтеся і що проводите. Ваші інтереси та ці лічильники разом упорядковують те, що ви бачите, за релевантністю. Це потрібно нам для роботи вашого акаунта (виконання нашого договору з вами), і все це видаляється разом з акаунтом."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twój adres e-mail i hasło przechowuje nasz dostawca logowania, AWS Cognito; nasze własne serwery widzą tylko identyfikator Twojego konta, nigdy hasło. Przechowujemy wybraną przez Ciebie nazwę i, jeśli go napiszesz, krótki tekst „o Tobie”; listę zablokowanych przez Ciebie użytkowników; wersję zaakceptowanych przez Ciebie warunków i moment akceptacji; oraz liczniki według dyscyplin, wyprowadzone z tego, co przeglądasz, do czego dołączasz i co prowadzisz — pomagają one porządkować Twój feed według trafności. Potrzebujemy tego do obsługi Twojego konta (wykonanie naszej umowy z Tobą), a wszystko to jest usuwane razem z kontem."
+            "value": "Twój adres e-mail i hasło przechowuje nasz dostawca logowania, AWS Cognito; nasze własne serwery widzą tylko identyfikator Twojego konta, nigdy hasło. Przechowujemy wybraną przez Ciebie nazwę i, jeśli go napiszesz, krótki tekst „o Tobie”; dyscypliny, które wybierasz jako swoje zainteresowania; listę zablokowanych przez Ciebie użytkowników; wersję zaakceptowanych przez Ciebie warunków i moment akceptacji; oraz liczniki według dyscyplin, wyprowadzone z tego, co przeglądasz, do czego dołączasz i co prowadzisz. Twoje zainteresowania i te liczniki razem porządkują to, co widzisz, według trafności. Potrzebujemy tego do obsługi Twojego konta (wykonanie naszej umowy z Tobą), a wszystko to jest usuwane razem z kontem."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O seu endereço de e-mail e a sua palavra-passe ficam guardados no nosso fornecedor de início de sessão, a AWS Cognito; os nossos próprios servidores veem apenas o identificador da sua conta, nunca a palavra-passe. Guardamos o nome que escolhe mostrar e, se o escrever, um breve texto «sobre si»; a lista de utilizadores que bloqueia; a versão dos termos que aceitou e quando; e contadores por desporto derivados do que vê, do que se junta e do que organiza, que ajudam a ordenar o seu feed por relevância. Precisamos disto para gerir a sua conta (execução do nosso contrato consigo), e tudo isto é apagado com a sua conta."
+            "value": "O seu endereço de e-mail e a sua palavra-passe ficam guardados no nosso fornecedor de início de sessão, a AWS Cognito; os nossos próprios servidores veem apenas o identificador da sua conta, nunca a palavra-passe. Guardamos o nome que escolhe mostrar e, se o escrever, um breve texto «sobre si»; os desportos que escolhe como os seus interesses; a lista de utilizadores que bloqueia; a versão dos termos que aceitou e quando; e contadores por desporto derivados do que vê, do que se junta e do que organiza. Os seus interesses e esses contadores ordenam em conjunto o que vê por relevância. Precisamos disto para gerir a sua conta (execução do nosso contrato consigo), e tudo isto é apagado com a sua conta."
           }
         }
       }
@@ -32339,42 +32339,42 @@
         }
       }
     },
-    "You can delete your account in the app at any time: Settings → Delete account. It cannot be undone. Your account is disabled and signed out everywhere at once and can never be used again; the erasure then completes in the background, normally within minutes. It deletes your profile (name, about text, preference counters, blocked list, home area) and your notification devices, and removes your sign-in identity (email and password) from the sign-in provider as its final step. Groups you own pass to their longest-standing member or are deleted; upcoming games you host are cancelled and the players notified; your upcoming tournament entries are withdrawn and tournaments you organise are cancelled.": {
+    "You can delete your account in the app at any time: Settings → Delete account. It cannot be undone. Your account is disabled and signed out everywhere at once and can never be used again; the erasure then completes in the background, normally within minutes. It deletes your profile (name, about text, interests, preference counters, blocked list, home area) and your notification devices, and removes your sign-in identity (email and password) from the sign-in provider as its final step. Groups you own pass to their longest-standing member or are deleted; upcoming games you host are cancelled and the players notified; your upcoming tournament entries are withdrawn and tournaments you organise are cancelled.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы можете удалить аккаунт в приложении в любой момент: «Настройки» → «Удалить аккаунт». Это нельзя отменить. Аккаунт сразу отключается и выходит из системы на всех устройствах и больше никогда не может быть использован; затем стирание завершается в фоне, обычно за несколько минут. Удаляются ваш профиль (имя, текст «о себе», счётчики предпочтений, список заблокированных, домашняя область) и ваши устройства для уведомлений, а последним шагом данные входа (адрес и пароль) удаляются у провайдера входа. Группы, которыми вы владеете, переходят участнику с самым долгим стажем или удаляются; предстоящие игры, которые вы проводите, отменяются с уведомлением игроков; ваши предстоящие турнирные заявки отзываются, а турниры, которые вы организуете, отменяются."
+            "value": "Вы можете удалить аккаунт в приложении в любой момент: «Настройки» → «Удалить аккаунт». Это нельзя отменить. Аккаунт сразу отключается и выходит из системы на всех устройствах и больше никогда не может быть использован; затем стирание завершается в фоне, обычно за несколько минут. Удаляются ваш профиль (имя, текст «о себе», интересы, счётчики предпочтений, список заблокированных, домашняя область) и ваши устройства для уведомлений, а последним шагом данные входа (адрес и пароль) удаляются у провайдера входа. Группы, которыми вы владеете, переходят участнику с самым долгим стажем или удаляются; предстоящие игры, которые вы проводите, отменяются с уведомлением игроков; ваши предстоящие турнирные заявки отзываются, а турниры, которые вы организуете, отменяются."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puedes eliminar tu cuenta en la app en cualquier momento: Ajustes → Eliminar cuenta. No se puede deshacer. Tu cuenta se desactiva y se cierra la sesión en todas partes a la vez, y no puede volver a usarse nunca; el borrado se completa después en segundo plano, normalmente en minutos. Elimina tu perfil (nombre, texto sobre ti, contadores de preferencias, lista de bloqueados, zona de residencia) y tus dispositivos de notificaciones, y como último paso retira tu identidad de inicio de sesión (correo y contraseña) del proveedor de inicio de sesión. Los grupos que posees pasan a su miembro más antiguo o se eliminan; los partidos próximos que organizas se cancelan y se avisa a los jugadores; tus inscripciones próximas a torneos se retiran y los torneos que organizas se cancelan."
+            "value": "Puedes eliminar tu cuenta en la app en cualquier momento: Ajustes → Eliminar cuenta. No se puede deshacer. Tu cuenta se desactiva y se cierra la sesión en todas partes a la vez, y no puede volver a usarse nunca; el borrado se completa después en segundo plano, normalmente en minutos. Elimina tu perfil (nombre, texto sobre ti, intereses, contadores de preferencias, lista de bloqueados, zona de residencia) y tus dispositivos de notificaciones, y como último paso retira tu identidad de inicio de sesión (correo y contraseña) del proveedor de inicio de sesión. Los grupos que posees pasan a su miembro más antiguo o se eliminan; los partidos próximos que organizas se cancelan y se avisa a los jugadores; tus inscripciones próximas a torneos se retiran y los torneos que organizas se cancelan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous pouvez supprimer votre compte dans l’app à tout moment : Réglages → Supprimer le compte. C’est irréversible. Votre compte est désactivé et déconnecté partout à la fois et ne peut plus jamais être utilisé ; l’effacement s’achève ensuite en arrière-plan, normalement en quelques minutes. Il supprime votre profil (nom, texte à propos de vous, compteurs de préférences, liste des bloqués, zone de résidence) et vos appareils de notification, et retire en dernier votre identité de connexion (e-mail et mot de passe) du fournisseur de connexion. Les groupes que vous possédez passent à leur membre le plus ancien ou sont supprimés ; les matchs à venir que vous organisez sont annulés et les joueurs prévenus ; vos inscriptions à venir aux tournois sont retirées et les tournois que vous organisez sont annulés."
+            "value": "Vous pouvez supprimer votre compte dans l’app à tout moment : Réglages → Supprimer le compte. C’est irréversible. Votre compte est désactivé et déconnecté partout à la fois et ne peut plus jamais être utilisé ; l’effacement s’achève ensuite en arrière-plan, normalement en quelques minutes. Il supprime votre profil (nom, texte à propos de vous, centres d’intérêt, compteurs de préférences, liste des bloqués, zone de résidence) et vos appareils de notification, et retire en dernier votre identité de connexion (e-mail et mot de passe) du fournisseur de connexion. Les groupes que vous possédez passent à leur membre le plus ancien ou sont supprimés ; les matchs à venir que vous organisez sont annulés et les joueurs prévenus ; vos inscriptions à venir aux tournois sont retirées et les tournois que vous organisez sont annulés."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ви можете видалити акаунт у застосунку будь-коли: «Налаштування» → «Видалити акаунт». Це неможливо скасувати. Акаунт одразу вимикається й виходить із системи всюди та більше ніколи не може бути використаний; стирання потім завершується у фоні, зазвичай за кілька хвилин. Видаляються ваш профіль (ім’я, текст «про себе», лічильники вподобань, список заблокованих, домашня область) і ваші пристрої для сповіщень, а останнім кроком дані входу (адреса й пароль) видаляються в провайдера входу. Групи, якими ви володієте, переходять до учасника з найдовшим стажем або видаляються; майбутні ігри, які ви проводите, скасовуються зі сповіщенням гравців; ваші майбутні турнірні заявки відкликаються, а турніри, які ви організовуєте, скасовуються."
+            "value": "Ви можете видалити акаунт у застосунку будь-коли: «Налаштування» → «Видалити акаунт». Це неможливо скасувати. Акаунт одразу вимикається й виходить із системи всюди та більше ніколи не може бути використаний; стирання потім завершується у фоні, зазвичай за кілька хвилин. Видаляються ваш профіль (ім’я, текст «про себе», інтереси, лічильники вподобань, список заблокованих, домашня область) і ваші пристрої для сповіщень, а останнім кроком дані входу (адреса й пароль) видаляються в провайдера входу. Групи, якими ви володієте, переходять до учасника з найдовшим стажем або видаляються; майбутні ігри, які ви проводите, скасовуються зі сповіщенням гравців; ваші майбутні турнірні заявки відкликаються, а турніри, які ви організовуєте, скасовуються."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Możesz usunąć konto w aplikacji w każdej chwili: Ustawienia → Usuń konto. Nie da się tego cofnąć. Konto zostaje od razu wyłączone i wylogowane wszędzie naraz i nigdy nie może zostać użyte ponownie; wymazywanie dokańcza się potem w tle, zwykle w kilka minut. Usuwa ono Twój profil (nazwę, tekst o Tobie, liczniki preferencji, listę zablokowanych, obszar domowy) i Twoje urządzenia powiadomień, a na końcu usuwa Twoją tożsamość logowania (e-mail i hasło) u dostawcy logowania. Grupy, które posiadasz, przechodzą na członka z najdłuższym stażem albo są usuwane; nadchodzące mecze, które prowadzisz, są odwoływane z powiadomieniem graczy; Twoje nadchodzące zgłoszenia turniejowe są wycofywane, a turnieje, które organizujesz, są odwoływane."
+            "value": "Możesz usunąć konto w aplikacji w każdej chwili: Ustawienia → Usuń konto. Nie da się tego cofnąć. Konto zostaje od razu wyłączone i wylogowane wszędzie naraz i nigdy nie może zostać użyte ponownie; wymazywanie dokańcza się potem w tle, zwykle w kilka minut. Usuwa ono Twój profil (nazwę, tekst o Tobie, zainteresowania, liczniki preferencji, listę zablokowanych, obszar domowy) i Twoje urządzenia powiadomień, a na końcu usuwa Twoją tożsamość logowania (e-mail i hasło) u dostawcy logowania. Grupy, które posiadasz, przechodzą na członka z najdłuższym stażem albo są usuwane; nadchodzące mecze, które prowadzisz, są odwoływane z powiadomieniem graczy; Twoje nadchodzące zgłoszenia turniejowe są wycofywane, a turnieje, które organizujesz, są odwoływane."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pode apagar a sua conta na app a qualquer momento: Definições → Apagar conta. Não pode ser desfeito. A sua conta é desativada e a sessão é terminada em todo o lado de uma vez, e nunca mais pode ser usada; o apagamento conclui-se depois em segundo plano, normalmente em minutos. Apaga o seu perfil (nome, texto sobre si, contadores de preferências, lista de bloqueados, zona de residência) e os seus dispositivos de notificações, e remove a sua identidade de início de sessão (e-mail e palavra-passe) do fornecedor de início de sessão como passo final. Os grupos que possui passam para o membro mais antigo ou são apagados; os jogos futuros que organiza são cancelados e os jogadores avisados; as suas inscrições futuras em torneios são retiradas e os torneios que organiza são cancelados."
+            "value": "Pode apagar a sua conta na app a qualquer momento: Definições → Apagar conta. Não pode ser desfeito. A sua conta é desativada e a sessão é terminada em todo o lado de uma vez, e nunca mais pode ser usada; o apagamento conclui-se depois em segundo plano, normalmente em minutos. Apaga o seu perfil (nome, texto sobre si, interesses, contadores de preferências, lista de bloqueados, zona de residência) e os seus dispositivos de notificações, e remove a sua identidade de início de sessão (e-mail e palavra-passe) do fornecedor de início de sessão como passo final. Os grupos que possui passam para o membro mais antigo ou são apagados; os jogos futuros que organiza são cancelados e os jogadores avisados; as suas inscrições futuras em torneios são retiradas e os torneios que organiza são cancelados."
           }
         }
       }
@@ -38615,6 +38615,326 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os jogadores participam individualmente, uma inscrição cada."
+          }
+        }
+      }
+    },
+    "What are you into?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что вам интересно?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué te gusta?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qu’est-ce qui vous plaît ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що вам цікаво?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co Cię interesuje?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que lhe interessa?"
+          }
+        }
+      }
+    },
+    "Pick a few. The events, groups and tournaments you care about come first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите несколько. События, группы и турниры по вашим интересам будут показываться первыми."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige algunos. Los eventos, grupos y torneos que te interesan aparecen primero."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez-en quelques-uns. Les événements, groupes et tournois qui vous intéressent passent en premier."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть кілька. Події, групи й турніри за вашими інтересами показуватимуться першими."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz kilka. Wydarzenia, grupy i turnieje, które Cię interesują, pojawiają się jako pierwsze."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha alguns. Os eventos, grupos e torneios que lhe interessam aparecem primeiro."
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустить"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passer"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустити"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pomiń"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продовжити"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontynuuj"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
+    "Interests": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интересы"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intereses"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centres d’intérêt"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інтереси"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zainteresowania"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interesses"
+          }
+        }
+      }
+    },
+    "Pick the sports you are into": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите виды спорта, которые вам интересны"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige los deportes que te gustan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez les sports qui vous plaisent"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть види спорту, які вам цікаві"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz dyscypliny, które Cię interesują"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha os desportos de que gosta"
+          }
+        }
+      }
+    },
+    "Events, groups and tournaments of these sports come first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "События, группы и турниры по этим видам спорта будут показываться первыми."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los eventos, grupos y torneos de estos deportes aparecen primero."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les événements, groupes et tournois de ces sports passent en premier."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Події, групи й турніри з цих видів спорту показуватимуться першими."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wydarzenia, grupy i turnieje z tych dyscyplin pojawiają się jako pierwsze."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os eventos, grupos e torneios destes desportos aparecem primeiro."
+          }
+        }
+      }
+    },
+    "Couldn't save your interests": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить интересы"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron guardar tus intereses"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’enregistrer vos centres d’intérêt"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося зберегти інтереси"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zapisać zainteresowań"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível guardar os seus interesses"
           }
         }
       }

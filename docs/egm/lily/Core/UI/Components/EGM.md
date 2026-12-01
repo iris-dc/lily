@@ -65,11 +65,16 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`, `ProviderGlyph`] (`AppBranding.signInButtonTitle(for:)`;
   the glyph stays while `isLoading`, which only disables and sets the accessibility value — the spinner that stood in
   the glyph's frame left 2026-11-29).
-- Chips: `lilyChip(_ glass: Glass)` (caption font, `glassEffect(glass, in: .capsule)`) and
+- Chips: `lilyChip(_ glass: Glass)` (caption font, `glassEffect(glass, in: .capsule)`),
+  `lilyLargeChip(_ glass: Glass)` (2026-12-01, the chip a size up for a screen that is all chips: medium
+  `.subheadline`, `DesignTokens.Layout.largeChipHorizontalPadding` 14 and `largeChipVerticalPadding` 10, the same
+  capsule glass) and
   `tappableLabel(minHeight: CGFloat = DesignTokens.Layout.controlHeight)`
-  [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChip`, `View.tappableLabel`];
-  `ChoiceChip(title:, systemImage: String? = nil, isSelected:, action:)` [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`]
-  (`LilyTheme.selectionGlass(isSelected:).interactive()`, `selectionLabelColor`); `EventTypeChip(type: EventType)`
+  [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChip`, `View.lilyLargeChip`, `View.tappableLabel`];
+  `ChoiceChip(title:, systemImage: String? = nil, isSelected:, size: Size = .regular, action:)` [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`]
+  (`LilyTheme.selectionGlass(isSelected:).interactive()`, `selectionLabelColor`; nested `Size`, 2026-12-01:
+  `regular`, caption-sized for forms and panels, on `lilyChip`, and `large` on `lilyLargeChip`, which the interests
+  picker uses); `EventTypeChip(type: EventType)`
   [`lily/Core/UI/Components/EventTypeChip.swift:EventTypeChip`] (a `@ScaledMetric` `DesignTokens.Layout.chipMarkSize`
   (16) mark, the white glyph in `LilyTheme.Fonts.sportGlyph(size:)` over `sportFill(in: .circle)`, the name in
   `Color.lilyInk`, on `lilyChip` glass tinted `Color.lilyAccentDeep` at `DesignTokens.Opacity.sportGlassTint`; amber
@@ -293,9 +298,10 @@ use the generated `Color.lily*` asset symbols.
   `ProviderButton` is `.disabled(isDisabled || isLoading)`, always draws `ProviderGlyph`, carries the title as its
   accessibility label and `AppBranding.signingInStatus` as its accessibility value while `isLoading` (empty
   otherwise), the one thing that says a sign-in is running [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`].
-- Chips: `lilyChip` is always a glass capsule and `tappableLabel` a minimum, not fixed, height
-  [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChip`, `View.tappableLabel`]; `ChoiceChip` is
-  `.buttonStyle(.plain)` with the `.isSelected` trait when selected [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`];
+- Chips: `lilyChip` and `lilyLargeChip` are always a glass capsule and `tappableLabel` a minimum, not fixed, height
+  [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChip`, `View.lilyLargeChip`, `View.tappableLabel`]; `ChoiceChip` is
+  `.buttonStyle(.plain)` with the `.isSelected` trait when selected, in the same selection look, hit area and trait
+  at either size (`size` changes the capsule's font and padding alone) [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`];
   `EventTypeChips` shows the "any" chip only `if let anyTitle`, iterates exactly `types` (`EventType.known` unless a
   caller narrows it; only the compact picker does) and shows the fold toggle only `if let expandTitle`
   [`lily/Core/UI/Components/EventTypeChips.swift:EventTypeChips`, `TypeFoldToggle`]; `EventTypeChipSubset.visible`

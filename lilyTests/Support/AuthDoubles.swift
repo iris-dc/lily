@@ -125,6 +125,8 @@ final class SpySessionObserver: SessionObserver {
     private(set) var willEndCount = 0
     private(set) var endCount = 0
     private(set) var restoreCount = 0
+    /// Each sign-in the controller told of, as whether the shell was already showing.
+    private(set) var signInsOverShell: [Bool] = []
     var onSessionWillEnd: () -> Void = {}
     var onSessionEnd: () -> Void = {}
     var onSessionRestore: () -> Void = {}
@@ -147,6 +149,10 @@ final class SpySessionObserver: SessionObserver {
     func sessionDidRestore() {
         restoreCount += 1
         onSessionRestore()
+    }
+
+    func sessionDidSignIn(overShell: Bool) {
+        signInsOverShell.append(overShell)
     }
 
     func sessionDidEnd() {

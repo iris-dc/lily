@@ -4,7 +4,7 @@ Source: `lily/Features/`
 
 ## Overview
 
-The thirteen user-facing features of iskra, one folder each, every folder split by layer
+The fourteen user-facing features of iskra, one folder each, every folder split by layer
 (`Models`, `Interfaces`, `Implementations`, `ViewModels`, `Views`, and where needed `State` and `Services`).
 This folder holds no source files of its own. Within a feature, data flows Views -> ViewModels -> Interfaces ->
 Implementations -> Laurel, with Models shared by every layer; callers depend on the protocols in `Interfaces`, and
@@ -75,7 +75,19 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   players see (chosen on a card and sheet; the backend's "Player" until the user picks one) and the "About you" bio
   (a card and sheet of its own) with a link into `SettingsScreen` (language, currency, the contact card, the legal
   links and Sign out; 2026-11-07), or the guest prompt with the language, currency and contact rows inline;
-  `ProfileStore` is the one source of that profile over `ProfileRepository` (`GET` and `PUT /api/profile`).
+  `ProfileStore` is the one source of that profile over `ProfileRepository` (`GET` and `PUT /api/profile`); the
+  profile also holds the caller's interests, shown and edited on a card of the Interests feature.
+- Interests: [`./Interests/EGM.md`](./Interests/EGM.md) - the sports a user says they are into (2026-12-01): asked
+  once per account on a page the root draws over the shell, its tabs emptied under it (`InterestsPrompt` decides
+  when: a profile with no `interests`, and only while the shell is not in use — after a sign-in on the landing,
+  which it holds while the profile is read, on the backend's answer, or on the first frame of a launch, on the
+  profile snapshot's word; a guest who signs in inside the shell is never interrupted; `ShellSync` waits for that
+  check before anything loads, and holds Explore's preload and the notification permission offer until the page
+  goes),
+  changed from the "Interests" card and sheet on Profile;
+  one picker serves both. No data layer of its own: the choice is read and written through Profile's `ProfileStore`
+  (`PUT /api/profile` with the interests alone), and a saved change makes the events, groups and tournaments lists
+  reload, since Laurel orders them by it.
 - Feedback: [`./Feedback/EGM.md`](./Feedback/EGM.md) - the contact form (reached from Settings when signed in, from
   the guest profile root otherwise): a question, feedback or bug report posted once to `POST /api/feedback`.
 - Moderation: removed 2026-11-08 (owner decision: the app never prompts to accept terms) — the folder held only

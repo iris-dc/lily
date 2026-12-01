@@ -5,7 +5,7 @@ Source: `lily/Config/`
 ## Overview
 
 Four `nonisolated enum` namespaces, each a root file plus `+Area.swift` files that are `nonisolated extension`s of the
-root or of one of its nested enums (83 files, about 4,500 lines). `AppConfig` is the non-visual configuration: API
+root or of one of its nested enums (87 files, about 4,600 lines). `AppConfig` is the non-visual configuration: API
 paths and base URLs, limits mirrored from the Laurel backend, launch-argument literals, feature flags, Cognito ids.
 `AppBranding` holds every user-facing string as a computed `static var` or `static func` whose body is
 `localized("English text")`, so the English text is the catalog key. `DesignTokens` holds the visual constants and
@@ -28,7 +28,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `placeSearchRegionMeters` 100,000 (the side of the region the geocoder and the suggestions favour around the draft's
   spot or the user; a hint only, so a city name still lands on the city); 2026-11-06;
   `placeSuggestionTimeout` 8 s (how long a type-ahead ask may wait for MapKit's completer, 2026-11-12); plus `Creation.proposedDuration` = `.hour`, the finish time proposed when the host adds one, 2026-11-11), `Build`, `FeatureFlags`, `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22 for the circle guard),
-  `Feedback`, `GroupChats` (2026-12-01), `Groups`, `Inbox`, `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`.
+  `Feedback`, `GroupChats` (2026-12-01), `Groups`, `Inbox`, `Interests` (`lily/Config/AppConfig+Interests.swift`,
+  2026-12-01), `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`.
 - `API` (`lily/Config/AppConfig.swift:AppConfig.API`): `localBaseURL = http://localhost:8080`,
   `productionBaseURL = https://api.iskra.red`; `baseURL` is `localBaseURL` under `#if DEBUG && targetEnvironment(simulator)`,
   else `productionBaseURL`; `sendsLocalUserHeader` is `true` under `#if DEBUG`; `requestTimeout = 15`,
@@ -57,7 +58,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - `LaunchArguments` (`lily/Config/AppConfig.swift:AppConfig.LaunchArguments`): `isHonored` is `true` under `#if DEBUG`;
   `flagPrefix = "-"`. Flags: `-reset-session`, `-mock-location`, `-start-as-guest`, `-mock-auth`, `-mock-auth-confirm`,
   `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`, `-hold-popups`, `-freeze-aurora`, `-mock-attachment-picker`,
-  `-mock-chat-replies`, `-system-push`, `-mock-deleted-user` (2026-11-07, the deleted-flagged mock fixtures). Value-taking: `-api-base-url`, `-mock-user-id`,
+  `-mock-chat-replies`, `-system-push`, `-mock-deleted-user` (2026-11-07, the deleted-flagged mock fixtures),
+  `-mock-interests` (`mockInterests`, 2026-12-01, declared in `lily/Config/AppConfig+Interests.swift`: with the mock
+  events a new account's profile has never answered what it is into, as on the backend, so the interests page can be
+  walked; without it the mock profile starts with the answer "none" and nothing is asked). Value-taking: `-api-base-url`, `-mock-user-id`,
   `-app-language`, `-realtime-endpoint`. `static func value(following: String, in: [String]) -> String?`;
   `static func appLanguage(from: [String]) -> AppLanguage?` (`lily/Config/AppConfig+Localization.swift`).
 - `FeatureFlags` (`lily/Config/AppConfig+FeatureFlags.swift:AppConfig.FeatureFlags`): `groups`, `chat`, and
@@ -115,7 +119,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`2...49`, how many the creator picks: everyone in `memberRange` but themselves), `maxChats = 100` (Laurel's
   `group-chats.max-per-user`, counted over the chats a person owns; the copy of `GROUP_CHAT_LIMIT` names it). A chat's name takes `Groups.nameLength`.
 - Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
-  `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Feedback`
+  `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Interests.offered: [EventType]` (`lily/Config/AppConfig+Interests.swift`, 2026-12-01: the sports the interests picker offers, `EventType.known` without `.other`, which says nothing about what to put first — 33 types in the known order — and `Interests.entryCheckDeadline: Duration = .seconds(3)`, how long the landing stays up after a sign-in on it while the profile is read; past it the shell shows and the account is asked on its next launch); `Feedback`
   (`messageMaxLength = 2000`, `replyEmailMaxLength = 254`, `detailMaxLength = 80`); `Currency` (`defaultCode = "EUR"`,
   `offered`, 14 codes); `Push` (`reregisterInterval = 24 * 60 * 60`, `tokenTimeout = .seconds(10)`, `platform = "ios"`, `mutedKindsKey = "push.mutedKinds"` (2026-11-26),
   `redactedToken = "<token>"`, `Payload` keys `kind`, `eventId`, `event_reminder`, `match_reminder`, `tournamentId`,
@@ -157,7 +161,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   %@ from the chat?"; and `hint(for: GroupChatDraft.Issue)`), `Chats`, `Inbox`, `Intro` (+ `Chat`), `Feedback`, `DisplayName`, `About`
   (`lily/Config/AppBranding+Profile.swift`: `title`, `subtitle`, `defaultSubtitle`, `placeholder`, `footer`, `save`,
   `tooLong(limit:)`), `DeletedUser` (same file, 2026-11-07: `name`, the localized "Deleted user" the `Tombstone`
-  helper shows over a deleted account's snapshots), `Notifications` (`AppBranding+Notifications.swift`, 2026-11-26: the Settings row, the permission states, the
+  helper shows over a deleted account's snapshots), `Interests` (`lily/Config/AppBranding+Interests.swift`,
+  2026-12-01: the interests page's `question` ("What are you into?"), `caption`, `skip` and `proceed` ("Continue");
+  the Profile card's and the editor's `title` ("Interests"), `emptySubtitle` ("Pick the sports you are into"),
+  `footer` and `save` (aliasing `Events.Edit.save`); and `summary(of: [EventType]) -> String`, the card's line: the
+  given sports' `displayName`s joined as a list in the app's locale), `Notifications` (`AppBranding+Notifications.swift`, 2026-11-26: the Settings row, the permission states, the
   per-kind switch titles and captions), `History` (same file, 2026-11-25: the history row and screen's copy — `title`, `rowSubtitle`, `pastGamesTitle`,
   `noPastGames`, `pastTournamentsTitle`, `noPastTournaments`, `loadFailedTitle`), `DeleteAccount` (same file, 2026-11-07: the delete flow's copy —
   `title`, `approximate`, `messagesSentence` (the always-true "Your messages will show as Deleted user."),
@@ -204,7 +212,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   31 keys mirroring Laurel's `src/main/resources/pages/privacy.html` section for section and fact for fact — the
   in-app copy and the served page change together, in the same change. The page's date line and self-referencing
   footer stay on the page alone: `Privacy.updated` and `Privacy.alsoAt` left with their catalog keys (owner decision
-  2026-11-08). `PrivacyConfigTests` pins the shape and that every key resolves in all seven languages.
+  2026-11-08). `PrivacyConfigTests` pins the shape and that every key resolves in all seven languages. Since
+  2026-12-01 the `storage` section's account paragraph and the `deletion` section's first paragraph name the
+  interests (stored with the profile, ordering what the user sees together with the per-sport counters, deleted with
+  the account): two keys replaced, the count unchanged, Laurel's page carrying the same sentences.
 - The in-app terms of use (2026-11-08, owner decision: agreement is by use, the app never prompts to accept terms;
   `lily/Config/AppBranding+Terms.swift`): `Terms.sections` — six `Legal.Section`s (`service`, `conduct`,
   `moderation`, `account`, `changes`, `contact`) of one lead-less paragraph each, 11 new keys plus the shared
@@ -319,6 +330,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   "square.and.pencil"` (the Chats tab's compose button), `Symbols.addPeople = invite` (putting people into a chat
   wears the invite's glyph, since both bring a person in), and `Symbols.picked = pollChosen` with
   `Symbols.pickable = pollChoice` (a picked and a pickable row of a people picker, as a poll marks its choices).
+  The interests (2026-12-01, `lily/Config/DesignTokens+Interests.swift`): `Symbols.interests = "heart"` (the
+  "Interests" card's mark on Profile) and `Layout.pinnedBarFadeHeight` 32 (how far above the page's pinned Continue
+  the picker's list fades out); the large chip the picker is drawn with takes `Layout.largeChipHorizontalPadding` 14
+  and `largeChipVerticalPadding` 10 from `DesignTokens.swift` (`lilyLargeChip`, `ChoiceChip`'s `.large` size, a size
+  up from the caption chips' `chipVerticalPadding` 6).
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -357,7 +373,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `settings-privacy`, `settings-terms`, `settings-privacy-policy` and `settings-terms-of-use` (the pushed policy
   and terms screens, 2026-11-08), `legal-close` (Close on the legal sheets the sign-up footnote presents, 2026-11-08), and the
   delete flow's `settings-delete-account`,
-  `delete-account-confirm`, `delete-account-cancel`, `delete-account-acknowledge`; 2026-11-07), +Currency, +Layout, +Landing (`intro-pager`), +Localization,
+  `delete-account-confirm`, `delete-account-cancel`, `delete-account-acknowledge`; 2026-11-07), +Interests
+  (2026-12-01: `interests-page`, the page's content container, with its actions `interests-continue` and
+  `interests-skip`; `profile-interests`, the card on Profile, with its editor's `profile-interests-save` and
+  `profile-interests-cancel`; and the builder `interest(_ wireName:)`, below), +Currency, +Layout, +Landing (`intro-pager`), +Localization,
   +Create (2026-11-10, the creation wizard: `create-next`, the bottom bar's Next, `createEventType(_ wireName:)`
   (`create-type-<wireName>`, the type pages' cards), and `create-step`, a step page's
   container, a container element so children keep their own identifiers; slice 3 (2026-11-11) adds `create-type-any`,
@@ -376,7 +395,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   nothing is chosen yet); `locationDetailPlaceholder` "Apartment, floor or entrance" (the optional detail line's
   caption). Identifiers `createLocationDetail`, `createGroupLocationDetail` and `tournamentLocationDetail` join the
   create fields.
-- Builders: `filterType(_: EventType)` (`filter-type-<wireName>`), `draftType(_: EventType)` (`draft-type-<wireName>`), `createPlaceSuggestion(_ index: Int)`
+- Builders: `filterType(_: EventType)` (`filter-type-<wireName>`), `draftType(_: EventType)` (`draft-type-<wireName>`),
+  `interest(_ wireName: String)` (`interest-<wireName>`, one sport in the interests picker, on the page and in the
+  editor alike; 2026-12-01), `createPlaceSuggestion(_ index: Int)`
   (`create-place-suggestion-<index>`), `introSlide(_: IntroSlide)`, `groupRow(_:)`,
   `message(clientID:)` (`message-client-<id>`), `message(id:)`, `messageQuote(id:)`, `memberRow(_:)`, `inviteCandidate(_:)`,
   `inviteSend(_:)`, `peoplePick(_ userID: String)` (`people-pick-<userID>`, a row of a group chat's people picker,
@@ -392,8 +413,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Invariants
 
-- Every top-level declaration in all 83 files is `nonisolated`: the four root enums and every `extension`
-  (`grep -c nonisolated` is 42 across the 15 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
+- Every top-level declaration in all 84 files is `nonisolated`: the four root enums and every `extension`
+  (`grep -c nonisolated` is 44 across the 16 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
   `grep "^extension\|^enum\|^struct" lily/Config/AppBranding*.swift` returns nothing). No `Sendable`, `@MainActor` or
   other isolation annotation appears in the directory.
 - `AppConfig` is only `static let` constants and pure `static func` builders (`lily/Config/AppConfig.swift:AppConfig`).
@@ -467,7 +488,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   chat identifiers it walks (2026-12-01: `chats-new-chat`, `new-chat-name`, `new-chat-create`, `group-chat-more`,
   `group-chat-add-people`, `add-people-submit`, `group-chat-rename`, `rename-chat-name`, `rename-chat-save`,
   `group-chat-leave`, `group-chat-delete` and `people-pick-<userID>`; the three Cancel identifiers,
-  `new-chat-status` and `group-chat-open-chat` are mirrored by no test); `createGroup` is the group row of both the event
+  `new-chat-status` and `group-chat-open-chat` are mirrored by no test); the interests' `interests-continue`,
+  `interests-skip`, `interest-<wireName>`, `profile-interests` and `profile-interests-save` are mirrored by
+  `LilySignInTests`' two interests walks, as is the `-mock-interests` argument (2026-12-01; `interests-page` and
+  `profile-interests-cancel` are mirrored by no test); `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
 
 ## Side Effects
@@ -476,7 +500,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   the only runtime environment read in the directory (`lily/Config/AppConfig.swift:AppConfig.Logging`).
 - Every `AppBranding` member performs a catalog lookup at access time: `localized(_:)` reads the process-global
   `AppLocale.current` and calls `String(localized:bundle:locale:)` (`lily/Core/Localization/Localized.swift:localized`).
-  No file in the directory touches `Locale`, `UserDefaults`, `FileManager`, `ProcessInfo`, `CommandLine`, `Date()` or a formatter.
+  No file in the directory touches `UserDefaults`, `FileManager`, `ProcessInfo`, `CommandLine` or `Date()`; the one
+  formatter is `AppBranding.Interests.summary(of:)`, which joins the sports' names through Foundation's list format
+  style in `AppLocale.locale` (2026-12-01; `lily/Config/AppBranding+Interests.swift:AppBranding.Interests.summary(of:)`),
+  and nothing else reads a `Locale`.
 - `DesignTokens` and `AccessibilityIdentifiers`: none; `TabBar.symbolWeight` and the badge constants are plain values, not built `UIImage`s (building is `TabBadgeRenderer`'s).
   `#if DEBUG`, `#if DEBUG && targetEnvironment(simulator)`, `#if DEBUG || STAGING` and `Build`'s
   `#if DEBUG` / `#elseif STAGING` / `#else` select values at build time only.

@@ -32,9 +32,9 @@ nonisolated enum ErrorMessageMapper {
             attachmentMessage(for: error)
         case .reportFailed, .blockLimitReached, .userNotFound, .accountSuspended, .termsRequired, .feedbackFailed:
             moderationMessage(for: error)
-        case .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed, .conversationFailed, .conversationLimit,
-             .deletionPlanUnavailable, .accountDeletionFailed, .groupChatCreationFailed, .groupChatUpdateFailed,
-             .groupChatPeopleUnavailable, .groupChatLimit, .groupChatFull:
+        case .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed, .interestsUpdateFailed, .conversationFailed,
+             .conversationLimit, .deletionPlanUnavailable, .accountDeletionFailed, .groupChatCreationFailed,
+             .groupChatUpdateFailed, .groupChatPeopleUnavailable, .groupChatLimit, .groupChatFull:
             peopleMessage(for: error)
         case .tournamentsUnavailable, .tournamentNotFound, .tournamentCreationFailed, .tournamentUpdateFailed,
              .tournamentActionFailed, .registrationClosed, .tournamentFull, .alreadyEntered, .teamFull, .entryNotFound,

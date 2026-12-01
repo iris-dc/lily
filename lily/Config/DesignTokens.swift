@@ -35,6 +35,8 @@ nonisolated enum DesignTokens {
         static let controlHeight: CGFloat = 44
         static let swipeDismissDistance: CGFloat = 20
         static let chipVerticalPadding: CGFloat = 6
+        static let largeChipHorizontalPadding: CGFloat = 14
+        static let largeChipVerticalPadding: CGFloat = 10
         /// Width reserved for the glyph of stacked fact rows at the default type size (scaled with Dynamic Type by the
         /// label style), so their text shares one edge whatever the glyph width.
         static let labelIconColumn: CGFloat = 24

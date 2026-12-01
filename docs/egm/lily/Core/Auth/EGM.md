@@ -63,8 +63,13 @@ implementations in `Implementations/`.
   refusal only logged); it reports nothing to `ErrorCenter` and always lifts the stand-down, with-nobody-signed-in
   included (a debug line). The changed-hands guard stands down like `endLocalSession`'s. The three methods
   are the `AccountDeletionSession` protocol (2026-11-07), so `DeleteAccountViewModel` never names the concrete controller.
-- `performSignIn`: success sets `state = .signedIn` and nothing else (the name other players see is the backend
-  profile's, `lily/Features/Profile/State`, chosen by the user; nothing is derived or synced here);
+- `performSignIn`: success reads `state.showsShell` before the change, sets `state = .signedIn` and, in the same
+  turn, tells observers `sessionDidSignIn(overShell:)` with what it read (true for a guest signing in inside the
+  app, false on the landing; 2026-12-01), and nothing else (the name other players see is the backend
+  profile's, `lily/Features/Profile/State`, chosen by the user; nothing is derived or synced here). Every sign-in
+  goes through it (a provider's, the email form's, the one after a sign-up or its confirmation); a sign-in that
+  fails or needs confirmation tells nobody, and a session the pool restores is told as `sessionDidRestore()`, never
+  as a sign-in;
   `AppError.emailNotConfirmed` returns `.confirmationRequired` with no popup; anything else goes through `report`.
 - `report`: a `CancellationError` is logged at info and shown nowhere; `.providerUnavailable` logs at warning, other
   errors at error; the popup receives `AppError.wrapping(error)`, or `fallback` when that is `.unknown`; always `.failed`.
@@ -81,7 +86,7 @@ implementations in `Implementations/`.
 - `ErrorCenter.report(_:)` from `report(_:during:fallback:)`; `ErrorCenter.report(.sessionExpired)` from `endExpiredSession()`.
 - Spawned tasks: `restoreCheck` (in `restore()`).
 - Observer callbacks: `sessionWillEnd()` (awaited), `sessionWillEndWithoutNetwork()` (awaited, the account-deleted end
-  only), `sessionDidEnd()`, `sessionDidRestore()`.
+  only), `sessionDidEnd()`, `sessionDidRestore()`, `sessionDidSignIn(overShell:)`.
 - Network through `authService` (`restoreSession`, `signIn`, `signUp`, `confirmSignUp`, `resendConfirmationCode`,
   `signOut`) only.
 - Logging under `.auth`: sign-in started, succeeded (with user id) or needing confirmation, signed out, session

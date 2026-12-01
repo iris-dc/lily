@@ -11,9 +11,9 @@ ship every other file inside the app bundle, which is why these contracts live
 under `docs/egm/` and not beside the code. Four top-level folders: `App` is the composition root and the only place
 that knows concrete types; `Config` holds every constant, string, token and identifier as `nonisolated` enum
 namespaces; `Core` is the shared machinery (auth, networking, realtime, changes and freshness, localisation, UI
-components); `Features` holds the thirteen user-facing features, each split by layer; the nine that own a data layer
-keep protocols in `Interfaces/` and concrete types in `Implementations/` (Landing, Shell and SignIn have
-neither).
+components); `Features` holds the fourteen user-facing features, each split by layer; the nine that own a data layer
+keep protocols in `Interfaces/` and concrete types in `Implementations/` (Landing, Shell, SignIn and Interests have
+neither; Interests reads and writes through Profile's store).
 
 The target compiles with default `@MainActor` isolation; plain data types are `nonisolated` so they stay `Sendable`,
 and every `extension AppConfig/AppBranding/DesignTokens/AccessibilityIdentifiers/ErrorMessageMapper/String` in its
@@ -42,7 +42,7 @@ plain `true` in every configuration since the AppSync transport landed. Everythi
   currency and preference stores, location, logging, statistics, validation, the `Foundation` string helpers, system
   seams, and the shared SwiftUI layer (UI: `ContentScreen`, `LayoutMode`, the aurora).
 - Features: [`./Features/EGM.md`](./Features/EGM.md) - Landing, SignIn, Shell, Events, Create, Groups, GroupChats,
-  Chat, Inbox, People, Tournaments, Profile, Feedback; data flows Views -> ViewModels -> Interfaces -> Implementations ->
+  Chat, Inbox, People, Tournaments, Profile, Interests, Feedback; data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
   gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`) and, for the chat flag,
   by `TournamentDetailViewModel`.

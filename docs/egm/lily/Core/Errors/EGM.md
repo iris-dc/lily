@@ -5,7 +5,7 @@ Source: `lily/Core/Errors/`
 ## Overview
 
 The app's single typed failure and the one funnel that shows it. `AppError` is the `nonisolated`, `Equatable`, `Sendable`
-enum every repository and service throws (108 cases), with `wrapping(_:)` to normalise any thrown error and
+enum every repository and service throws (109 cases), with `wrapping(_:)` to normalise any thrown error and
 `isCancellation(_:)` to tell a caller leaving mid-request from a fault. `ErrorMessageMapper` turns every case into a
 localized `ErrorMessage` through one exhaustive switch that routes to per-area `nonisolated extension` files, each
 chaining to the next and ending in `unknownMessage`. `ErrorCenter`, an `@Observable` main-actor class mounted once on
@@ -38,8 +38,9 @@ draws.
   - moderation and people: `reportFailed`, `blockLimitReached`, `userNotFound`, `accountSuspended`, `termsRequired`
     (a tolerant decode of the `TERMS_REQUIRED` refusal laurel retired 2026-11-08; its copy is transitional — "The
     terms of use changed" / the shared retry body — never an acceptance prompt),
-    `feedbackFailed`, `profileUnavailable`, `profileUpdateFailed`, `aboutUpdateFailed`, `conversationFailed`,
-    `conversationLimit`, `deletionPlanUnavailable` (the deletion-plan preview failed without a code of its own) and
+    `feedbackFailed`, `profileUnavailable`, `profileUpdateFailed`, `aboutUpdateFailed`, `interestsUpdateFailed`
+    (2026-12-01: saving the caller's interests failed without a code of its own; the choice stays for a repeat),
+    `conversationFailed`, `conversationLimit`, `deletionPlanUnavailable` (the deletion-plan preview failed without a code of its own) and
     `accountDeletionFailed` (`DELETE /api/me` failed before the job was claimed; a 401 instead means it landed,
     `DeletionSettle`);
   - group chats (2026-12-01): `groupChatCreationFailed` (a create failed without a code of its own, an id someone
@@ -82,7 +83,7 @@ draws.
 
 ## Invariants
 
-- `message(for:)` is an exhaustive `switch` over all 108 cases with no `default`, so a new `AppError` case that is not
+- `message(for:)` is an exhaustive `switch` over all 109 cases with no `default`, so a new `AppError` case that is not
   routed is a compile error; `.network`, `.rateLimited` and `.requestTooLarge` go to `transportMessage(for:)` (the
   `retryAfter` value is not used in the copy; `.requestTooLarge` reads "Couldn't send that / It's larger than the server
   accepts."), every other case goes to an area function (`ErrorMessageMapper.swift:message(for:)`).
@@ -90,7 +91,9 @@ draws.
   `eventMessage -> hostMessage -> eventInviteMessage` (`.eventStarted`, `.inviteeAlreadyJoined`,
   `.cannotInviteToEvent`, `.eventInviteLimit`; 2026-11-15; `hostMessage` also answers `.eventChatUnavailable` —
   "Chat unavailable" over "The chat isn't available for this event."), `groupMessage -> groupWriteMessage -> inviteMessage`, `chatMessage -> pollAndPinMessage`,
-  `peopleMessage -> groupChatMessage -> accountMessage` (2026-12-01: the group chat cases ride the people arm of
+  `peopleMessage -> groupChatMessage -> accountMessage` (`peopleMessage` itself answers the profile saves,
+  `.interestsUpdateFailed` among them since 2026-12-01: "Couldn't save your interests" over "Please try again in a
+  moment."; 2026-12-01: the group chat cases ride the people arm of
   `message(for:)`, because one more arm broke SwiftLint's complexity limit; `groupChatMessage` answers "Couldn't
   create the chat", "Couldn't update the chat" and "Couldn't load people", each over "Please try again in a
   moment.", `.groupChatLimit` as "Too many group chats / You can own at most 100 group chats. Delete one to start

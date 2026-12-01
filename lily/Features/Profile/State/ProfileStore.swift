@@ -1,18 +1,20 @@
 import Foundation
 import Observation
 
-/// The caller's `GET /api/profile`: the name other players see and the bio, loaded once per signed-in session when
-/// Profile opens and replaced by the answer of a write; a read that answers after a write is dropped, the write being
-/// the newer state. A failed load is logged, never shown: the header draws a placeholder and the editors still work,
-/// since a write does not need the read. The last profile shown is kept on the device (`ListSnapshotStore`, swept with
-/// the session) and is the first frame of the next launch, so the header does not turn from a glyph into the name once
-/// per launch; a hint only, the load still runs once.
+/// The caller's `GET /api/profile`: the name other players see, the bio and the interests, loaded once per signed-in
+/// session (when Profile opens, or by the interests check) and replaced by the answer of a write; a read that answers
+/// after a write is dropped, the write being the newer state. A failed load is logged, never shown: the header draws a
+/// placeholder and the editors still work, since a write does not need the read. The last profile shown is kept on the
+/// device (`ListSnapshotStore`, swept with the session) and is the first frame of the next launch, so the header does
+/// not turn from a glyph into the name once per launch; a hint only, the load still runs once.
 @Observable
 final class ProfileStore: SessionObserver {
     private(set) var profile: Profile?
     /// The user the profile was loaded for; `nil` while it is the snapshot's.
     private var loadedUserID: String?
     private let load = SingleFlight()
+    /// One interests write on the wire at a time, in the order they were asked for, so the last choice is the stored one.
+    private let interestsWrites = SlotGate(limit: 1)
 
     private let repository: any ProfileRepository
     private let identity: any IdentityProvider
@@ -41,6 +43,10 @@ final class ProfileStore: SessionObserver {
     var displayName: String? { profile?.displayName }
     /// What the user wrote about themselves; `nil` until they did, or while the profile is unknown.
     var bio: String? { profile?.bio }
+    /// The sports the user said they are into; `nil` until they answered, or while the profile is unknown.
+    var interests: [EventType]? { profile?.interests }
+    /// Whether the profile held is the backend's answer for the signed-in user, not the device's snapshot of an earlier one.
+    var isLoaded: Bool { loadedUserID != nil && loadedUserID == identity.currentUserID }
     /// Whether the name is still the one the backend gave the account; the card nudges to pick one while it is.
     var isDefaultName: Bool { profile?.displayName == AppConfig.DisplayName.backendDefault }
     var isLoading: Bool { load.isRunning }
@@ -92,6 +98,16 @@ final class ProfileStore: SessionObserver {
         try await write(Write(verb: "Bio update", done: "Bio updated"),
                         landed: { $0.bio == text.nonBlankTrimmed },
                         send: { try await repository.updateBio(text) })
+    }
+
+    /// The one write of the interests, replacing the stored ones; the backend stores each once in its own order, so a
+    /// lost answer is recognised as landed by the same set, and an empty one by an answer being there at all.
+    func updateInterests(to interests: [EventType]) async throws -> Profile {
+        try await interestsWrites.acquire()
+        defer { interestsWrites.release() }
+        return try await write(Write(verb: "Interests update", done: "Interests updated"),
+                               landed: { $0.interests.map(Set.init) == Set(interests) },
+                               send: { try await repository.updateInterests(interests) })
     }
 
     /// How a write names itself in the log: the verb of its settling lines and the line of its success.
@@ -162,5 +178,7 @@ final class ProfileStore: SessionObserver {
 
 private extension AppError {
     /// A lost connection, or a route's fallback (what a 5xx without a code maps to): the PUT may have landed.
-    var leavesWriteOutcomeUnknown: Bool { self == .network || self == .profileUpdateFailed || self == .aboutUpdateFailed }
+    var leavesWriteOutcomeUnknown: Bool {
+        self == .network || self == .profileUpdateFailed || self == .aboutUpdateFailed || self == .interestsUpdateFailed
+    }
 }

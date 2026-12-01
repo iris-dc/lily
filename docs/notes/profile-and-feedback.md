@@ -1,9 +1,15 @@
 # Profile and the contact form
 
-> The contact form on Profile; the Language row is in `localization.md`, the Currency row in `events.md`. Moved out of `README.md` and `CLAUDE.md` on 2026-10-17 and kept as written. The reference part describes the feature as the README did; the dated notes record decisions, lessons and the evidence behind them, newest last, so an older sentence can be superseded by a later one or by a marker such as "(removed 2026-10-14)". Read this file before touching the area; the rules that apply everywhere are in `AGENTS.md`.
+> The contact form on Profile and the interests (the page an account sees once, the card and its editor); the Language row is in `localization.md`, the Currency row in `events.md`. Moved out of `README.md` and `CLAUDE.md` on 2026-10-17 and kept as written. The reference part describes the feature as the README did; the dated notes record decisions, lessons and the evidence behind them, newest last, so an older sentence can be superseded by a later one or by a marker such as "(removed 2026-10-14)". Read this file before touching the area; the rules that apply everywhere are in `AGENTS.md`.
 
 ## Reference (from the README)
 
+- Interests (2026-12-01): an account that never said what it is into sees one page after signing in, "What are you
+  into?": the sports to pick, Skip in the bar and a pinned Continue. The choice goes to the backend, which puts events,
+  groups and tournaments of those sports first, beside what the user views and joins. An "Interests" card on Profile
+  names the choice and opens the same picker in a sheet. Skip is the answer "none", so the page shows once per account,
+  on whichever device signs in first. `-mock-events` keeps the choice in memory and asks nothing; `-mock-interests`
+  leaves a mock account unanswered so the page can be walked.
 - About you (2026-11-04): an "About you" card under the display name opens a sheet with one growing field (up to 300
   characters, counted as the backend counts them; a blank clears) and Save; the card then shows the text (two lines at
   most), "Tell other players about yourself" while nothing is written. The bio is public: it shows on your profile as
@@ -206,3 +212,68 @@
   and Activity as values on an explicit `NavigationPath` (`ProfileDestinations.swift`: `SettingsDestination`,
   `ActivityDestination`), like the tab stacks; `isPresented` chains (Settings → Notifications) keep working inside a
   value push.
+
+- **Interests (2026-12-01).** The owner asked for Meetup-like interests at registration that later prioritise events,
+  groups and tournaments, and for the statistics-fed order to be reviewed and consolidated with them (the backend half
+  is Laurel's `docs/notes/statistics-and-relevance.md`, same date: one type term over what the user declared and what
+  they did). **Wire:** `Profile.interests: [EventType]?`, absent until the account answered and `[]` for the answer
+  none; `PUT /api/profile {"interests": [...]}` replaces them (`ProfileRepository.updateInterests`,
+  `AppError.interestsUpdateFailed`, "Couldn't save your interests"). `ProfileStore.updateInterests(to:)` sends one
+  interests write at a time, in the order asked (`SlotGate`), so a Skip still on the wire cannot land after the pick
+  that followed it. **When the page is due** is `InterestsPrompt`'s (`Features/Interests/State`): a signed-in user
+  whose profile has no `interests`, and only at a moment the shell is not in use, because the page empties the tabs
+  under it (below) and a page raised mid-session would take a creation wizard's draft or a typed message with them
+  (two review rounds, same day). There are two such moments. A launch into a cached session whose profile snapshot has
+  no answer: the page is the first frame, and the profile read that follows confirms it or, when the account answered
+  elsewhere, drops it. A sign-in on the landing: `SessionController` tells its observers of a sign-in in the turn the
+  state changes (`SessionObserver.sessionDidSignIn(overShell:)`, new), the prompt holds the landing
+  (`holdsLanding`; the root's `showsShell` is the session's and not that, and the landing takes no touches meanwhile)
+  while it reads the profile, for at most `AppConfig.Interests.entryCheckDeadline` (3 s), and then the landing gives
+  way to the page or to the shell, never to the shell and then the page; the first cut showed the shell for the
+  length of the read, long enough for Explore to raise the position alert that then sat on the page. A guest who signs
+  in inside the shell (to join or to create, with the wizard about to open) and a session the pool restored are never
+  interrupted: their profile is read alongside the run, so the next launch asks on its first frame; the same goes for
+  a check that failed or outlasted its deadline, and for an account that predates the feature and has no snapshot. The
+  backend's profile decides, not the sign-up form, so the page survives a kill between the confirmation code and the
+  first frame, is shown once whichever device signs in first and will cover Apple and Google sign-in unchanged. An
+  answer already in the snapshot costs no request; `isDue` is "raised and the profile still has no answer", so an
+  answer saved anywhere takes the page away; closing the page settles it
+  for the session, so a Skip whose write was lost asks again on the next launch, never twice in one. **Drawn, not
+  presented:** `AppRootView` puts `InterestsOnboardingScreen` in its `ZStack` over the shell, as it does the landing,
+  and the shell's tabs hold nothing under it (`MainTabView.showsContent`, the landing's own rule; the first cut used
+  `accessibilityHidden` on the shell, which left the navigation bar's corner button reachable, as the UI test showed);
+  a `fullScreenCover` on the root would compete with whatever sheet the sign-in was started from, and UIKit drops the
+  second presentation. The keyboard shortcuts (`ShellCommands.inShell`) do nothing under the page. **Both permission
+  alerts wait for the page:** `ShellSync.run` checks the interests first, before anything loads; while the page is due
+  it holds Explore's preload (whose lists ask for the position) and the notifications offer, and
+  `interestsDidSettle(active:)`, which the root calls when the page goes, starts the preload and makes the offer a run
+  held; a page closed before the run reached its push step held no offer and the run asks, so the user is asked once
+  either way, and a page that goes in the background starts nothing there (the next active run does). **Skip** closes the page at once, reads the profile if the backend has not answered yet (a first-frame page is
+  on the device's word and may be behind an answer given elsewhere) and writes `[]` only for an account the backend
+  says never answered (warning on failure, no popup); **Continue** needs a pick, reports a failure in the root's popup and keeps the
+  choice. The page's picker scrolls above the pinned button and fades out at its edge, so no chip sits invisible but
+  tappable behind the bar; the mask reaches under the navigation bar, where the list scrolls on. The editor on Profile (`InterestsSheet` over `DraftSheet`, the `InterestsRow` card naming
+  the sports the picker offers) saves a changed choice only, and Profile's column scrolls now that it holds five cards
+  (`.scrollBounceBehavior(.basedOnSize)`, so it moves only when they outgrow the sheet). A saved change bumps the
+  three `ChangeTracker`s (`AppDependencies.makeInterestsViewModel`), so every events, groups and tournaments list on
+  screen reloads into the new order. The picker offers `AppConfig.Interests.offered` (every known type but Other) as
+  `ChoiceChip`s at the new `.large` size; a stored type this build does not offer is kept on save, since the user
+  cannot untick it here. **Mocks:** a mock profile starts with the answer none so no UI test that signs in meets the
+  page; `-mock-interests` (`MockProfileRepository(asksInterests:)`) leaves it unanswered, as the backend does.
+  **Privacy copy:** the account and deletion paragraphs name the interests (the keys changed, all six translations
+  patched; Laurel's served page carries the same sentences and its date). **Known limit:** a signed-in user with no
+  position and no stored home area gets tournaments in start order and groups newest first (Laurel ranks those two only
+  on the area read), so the interests reorder their events alone. Deploy Laurel first: against an older one the save
+  answers 400 and the page returns on every launch. The eight new strings were translated here and are owed a native
+  read. **Design round:** four pickers were rendered on the simulator for the owner to choose from (chips, tiles,
+  bubbles, cards with search; `/tmp/interests-shots/index.html` at the time); the chips are what is built until the
+  choice is made. Checked as rendered on an iPhone 17 Pro simulator: the page empty and with picks, after Continue,
+  Profile's card, the editor, the page in Russian and Polish and at the largest accessibility text size; and the page
+  on an iPad Pro 13-inch (the picker and the button in the readable column); the page scrolled (the list passes
+  under the navigation bar); and, with the real location service and its permission reset, the page with no alert on
+  it and the position alert over Explore once the page was skipped. Tests:
+  `InterestsPromptTests`, `InterestsViewModelTests`, `ProfileStoreInterestsTests`, `ShellSyncInterestsTests`,
+  `AppDependenciesInterestsTests`, the interests cases in `MockProfileRepositoryTests` and
+  `RemoteProfileRepositoryTests`, and the UI tests
+  `LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile` and
+  `testSkippingTheInterestsPageLeavesThemToProfile`.

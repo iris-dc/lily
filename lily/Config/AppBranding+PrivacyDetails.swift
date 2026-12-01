@@ -17,10 +17,10 @@ nonisolated extension AppBranding.Privacy {
         Paragraph(lead: localized("Your account."), body: localized("""
             Your email address and password are held by our sign-in provider, AWS Cognito; our own servers see only \
             your account identifier, never your password. We store the display name you choose and, if you write \
-            one, a short "about you" text; the list of users you block; the terms version you accepted and when; \
-            and per-sport counters derived from what you view, join and host, which help order your feed by \
-            relevance. We need this to run your account (performance of our contract with you), and all of it is \
-            deleted with your account.
+            one, a short "about you" text; the sports you pick as your interests; the list of users you block; the \
+            terms version you accepted and when; and per-sport counters derived from what you view, join and host. \
+            Your interests and those counters together order what you see by relevance. We need this to run your \
+            account (performance of our contract with you), and all of it is deleted with your account.
             """))
     }
 
@@ -93,8 +93,8 @@ nonisolated extension AppBranding.Privacy {
             You can delete your account in the app at any time: Settings → Delete account. It cannot be undone. \
             Your account is disabled and signed out everywhere at once and can never be used again; the erasure \
             then completes in the background, normally within minutes. It deletes your profile (name, about text, \
-            preference counters, blocked list, home area) and your notification devices, and removes your sign-in \
-            identity (email and password) from the sign-in provider as its final step. Groups you own pass to \
+            interests, preference counters, blocked list, home area) and your notification devices, and removes \
+            your sign-in identity (email and password) from the sign-in provider as its final step. Groups you own pass to \
             their longest-standing member or are deleted; upcoming games you host are cancelled and the players \
             notified; your upcoming tournament entries are withdrawn and tournaments you organise are cancelled.
             """))

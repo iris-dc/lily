@@ -7,18 +7,32 @@ struct ChoiceChip: View {
     let title: String
     var systemImage: String?
     let isSelected: Bool
+    var size: Size = .regular
     let action: () -> Void
+
+    enum Size {
+        /// Caption-sized, for forms and panels.
+        case regular
+        /// A size up, for a screen that is all chips.
+        case large
+    }
 
     var body: some View {
         Button(action: action) {
-            label
-                .foregroundStyle(LilyTheme.selectionLabelColor(isSelected: isSelected))
-                .lilyChip(LilyTheme.selectionGlass(isSelected: isSelected).interactive())
-                .tappableLabel()
+            chip.tappableLabel()
         }
         .buttonStyle(.plain)
         .lilyHoverable()
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var chip: some View {
+        let glass = LilyTheme.selectionGlass(isSelected: isSelected).interactive()
+        let inked = label.foregroundStyle(LilyTheme.selectionLabelColor(isSelected: isSelected))
+        switch size {
+        case .regular: inked.lilyChip(glass)
+        case .large: inked.lilyLargeChip(glass)
+        }
     }
 
     /// The style is explicit because a `Form` row restyles labels for its icon column, which squeezed chip titles to

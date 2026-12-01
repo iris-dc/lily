@@ -2,23 +2,34 @@ import Foundation
 
 /// Mirrors Laurel's profile rules in memory, so previews, UI tests and `-mock-events` runs see what a new account sees:
 /// a profile created with the default name on the first read, a rename trimmed and cut to the cap, a blank name falling
-/// back to the default, a bio trimmed and cut to its cap and cleared by a blank. No word filter, since no mock has one.
+/// back to the default, a bio trimmed and cut to its cap and cleared by a blank, interests stored each once in the
+/// backend's order. No word filter, since no mock has one. A new account has never answered what it is into, as on
+/// the backend, when `asksInterests` is set (`-mock-interests`); otherwise it starts with the answer "none", so a UI
+/// test or demo that signs in is not stopped by the interests page.
 final class MockProfileRepository: ProfileRepository {
     private var profiles: [String: Profile] = [:]
     private let identity: any IdentityProvider
     private let logger: any Logging
+    private let asksInterests: Bool
     private let now: () -> Date
 
-    init(identity: any IdentityProvider, logger: any Logging, now: @escaping () -> Date = { .now }) {
+    init(identity: any IdentityProvider,
+         logger: any Logging,
+         asksInterests: Bool = false,
+         now: @escaping () -> Date = { .now }) {
         self.identity = identity
         self.logger = logger
+        self.asksInterests = asksInterests
         self.now = now
     }
 
     func profile() async throws -> Profile {
         let userID = try caller()
         if let profile = profiles[userID] { return profile }
-        let created = Profile(userId: userID, displayName: AppConfig.DisplayName.backendDefault, createdAt: now())
+        let created = Profile(userId: userID,
+                              displayName: AppConfig.DisplayName.backendDefault,
+                              createdAt: now(),
+                              interests: asksInterests ? nil : [])
         profiles[userID] = created
         logger.debug(.auth, "Mock profile created for user \(userID)")
         return created
@@ -29,7 +40,8 @@ final class MockProfileRepository: ProfileRepository {
         return store(Profile(userId: current.userId,
                              displayName: Self.normalized(name),
                              createdAt: current.createdAt,
-                             bio: current.bio))
+                             bio: current.bio,
+                             interests: current.interests))
     }
 
     func updateBio(_ bio: String) async throws -> Profile {
@@ -37,7 +49,17 @@ final class MockProfileRepository: ProfileRepository {
         return store(Profile(userId: current.userId,
                              displayName: current.displayName,
                              createdAt: current.createdAt,
-                             bio: Self.normalizedBio(bio)))
+                             bio: Self.normalizedBio(bio),
+                             interests: current.interests))
+    }
+
+    func updateInterests(_ interests: [EventType]) async throws -> Profile {
+        let current = try await profile()
+        return store(Profile(userId: current.userId,
+                             displayName: current.displayName,
+                             createdAt: current.createdAt,
+                             bio: current.bio,
+                             interests: Self.normalizedInterests(interests)))
     }
 
     private func store(_ updated: Profile) -> Profile {
@@ -56,6 +78,12 @@ final class MockProfileRepository: ProfileRepository {
     private static func normalized(_ name: String) -> String {
         guard let trimmed = name.nonBlankTrimmed else { return AppConfig.DisplayName.backendDefault }
         return trimmed.prefix(codePoints: AppConfig.DisplayName.length.upperBound)
+    }
+
+    /// Laurel's `interestsValue`: each chosen type once, in the enum's order, which `EventType.known` repeats. Laurel
+    /// refuses a type its enum does not have; the app never offers one, so here it is left out.
+    private static func normalizedInterests(_ interests: [EventType]) -> [EventType] {
+        EventType.known.filter(Set(interests).contains)
     }
 
     /// Laurel's `normalizeBio`: stripped, nothing for a blank, the first `maxLength` code points.

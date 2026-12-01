@@ -121,6 +121,8 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case profileUpdateFailed
     /// Saving the caller's bio failed for a reason without a code of its own; the draft stays for a repeat.
     case aboutUpdateFailed
+    /// Saving the caller's interests failed for a reason without a code of its own; the choice stays for a repeat.
+    case interestsUpdateFailed
     /// Starting a direct conversation failed for a reason without a code of its own; repeating is safe (one id per pair).
     case conversationFailed
     /// The caller holds `AppConfig.People.maxConversations` conversations already (`CONVERSATION_LIMIT`).

@@ -5,7 +5,8 @@ Source: `lily/Features/Profile/Views/`
 ## Overview
 
 The profile sheet (`MainTabView` presents it from the corner button on every tab root since 2026-11-07; before that a
-tab): the caller's name and bio as the backend holds them (each with the card and sheet that change it) with
+tab): the caller's name, bio and interests as the backend holds them (each with the card and sheet that change it;
+the interests' card and editor are `lily/Features/Interests/Views`, 2026-12-01) with
 a link row into `SettingsScreen` (the language and currency dropdown cards, the contact (feedback) card, the privacy
 policy and the terms of use pushed in place (2026-11-08) and Sign out), or the guest prompt with Sign in and the language, currency and contact rows inline — a guest
 gets no Settings screen (2026-11-07). `ProfileView` and the pushed `SettingsScreen` re-render in place when the language
@@ -16,11 +17,14 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 
 - `ProfileView(dependencies: AppDependencies, language: AppLanguage)` `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`:
   the profile sheet's content — a `NavigationStack` (the sheet's stack) with `ContentScreen`, title
-  `AppBranding.profileTitle`; the root content carries `.accessibilityElement(children: .contain)` then
+  `AppBranding.profileTitle`; the column of cards sits in a `ScrollView` with `.scrollBounceBehavior(.basedOnSize)`
+  (2026-12-01: five cards outgrow the sheet with a long bio or a large text size; they scroll then, and only then);
+  the root content carries `.accessibilityElement(children: .contain)` then
   `AccessibilityIdentifiers.profileSheet`, and the stack mounts `.errorPopup(dependencies.errorCenter)` itself (the
   topmost mount draws; the app root's popup sits below the sheet) (2026-11-07); signed in: an `AvatarCircle` of the
   profile name's initials (a glyph while the name is unknown), the name from `dependencies.profile` (a small spinner
-  while the first load runs) and the email, then `DisplayNameRow(store:action:)`, `AboutRow(store:action:)`, the
+  while the first load runs) and the email, then `DisplayNameRow(store:action:)`, `AboutRow(store:action:)`,
+  `InterestsRow(store:action:)` (2026-12-01, the Interests feature's card), the
   history link row (2026-11-25: a `SettingsLinkRow` titled `AppBranding.Activity.title` with `Activity.rowSubtitle`,
   `DesignTokens.Symbols.activity` and identifier `AccessibilityIdentifiers.profileActivity`) appending
   `ActivityDestination()` to the sheet's `NavigationPath`, and the
@@ -34,7 +38,8 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   (2026-12-01: a group reached from the history lists its games, and a card there pushed nothing on this stack); guest: `AppBranding.guestProfileTitle`, `guestProfileMessage` and a
   prominent Sign in, then `LanguageRow`, `CurrencyRow` and `FeedbackRow(action:)` inline; sheets
   `SignInSheet(session:errorCenter:)`, `DisplayNameSheet(viewModel:errorCenter:)` over
-  `dependencies.makeDisplayNameViewModel()` and `AboutSheet(viewModel:errorCenter:)` over `dependencies.makeAboutViewModel()`.
+  `dependencies.makeDisplayNameViewModel()`, `AboutSheet(viewModel:errorCenter:)` over `dependencies.makeAboutViewModel()`
+  and `InterestsSheet(viewModel:errorCenter:)` over `dependencies.makeInterestsViewModel()` (2026-12-01).
 - `ActivityScreen(viewModel: ActivityViewModel)` `[lily/Features/Profile/Views/ActivityScreen.swift:ActivityScreen]`
   (2026-11-25): the caller's own history pushed from the profile root — inline title `AppBranding.Activity.title`, a
   `ContentScreen` `ScrollView` whose content follows the view model's state (one spinner; one retry with
@@ -158,15 +163,16 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 - Feedback needs an account: a guest tapping the contact card gets the sign-in sheet instead, logged at info under
   `.auth` `[lily/Features/Profile/Views/ProfileView.swift:openFeedback]`; a signed-in caller reaches the form from
   Settings, whose row presents the sheet directly `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
-- The signed-in root holds exactly the header, the name and bio cards and the Settings link; language, currency, the
+- The signed-in root holds exactly the header, the name, bio and interests cards, the Activity link and the Settings
+  link; language, currency, the
   contact card and Sign out moved into `SettingsScreen`, whose list ends in Sign out then Delete account (2026-11-07,
   the relocation contract's session-state matrix and its pinned summary-rendering and teardown rules: zero-count
   summary lines are dropped, the messages sentence always renders, the sheet stays locked from the confirm on, the
   acknowledgment is hosted by `DeleteAccountSheet` itself and only its tap triggers the account-deleted session end),
   and the guest root keeps the three rows inline — guests get no Settings screen. The rows keep their identifiers
   (`profile-language`, `profile-currency`, `profile-feedback`) wherever they sit, so UI tests change navigation only.
-- `FeedbackRow` (on the guest root and on Settings), `DisplayNameRow` and `AboutRow` (the last two also take the store
-  object) are given `.id(language)` because a closure input is not a change SwiftUI counts, so they would keep the old
+- `FeedbackRow` (on the guest root and on Settings), `DisplayNameRow`, `AboutRow` and `InterestsRow` (the last three
+  also take the store object) are given `.id(language)` because a closure input is not a change SwiftUI counts, so they would keep the old
   copy `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`; the Settings link row and the legal rows take
   their copy as plain inputs, which the language re-render recomputes.
 - The in-app documents mirror the pages Laurel serves at `AppConfig.Moderation.privacyURL` / `termsURL` — the
@@ -179,7 +185,12 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   `[lily/Features/Profile/Views/LegalSheet.swift:LegalSheet]`.
 - The profile loads lazily, once per session, from the `.task(id: session.state.user?.id) { await
   profile.loadIfNeeded() }` on `ProfileView`'s `NavigationStack` — the sheet's content, so it runs only while the
-  sheet is up and a user who never opens the profile costs no request (the corner button reads the snapshot alone);
+  sheet is up (the corner button reads the snapshot alone). Since 2026-12-01 the store has a second caller, the
+  interests prompt (`InterestsPrompt`: the check a sign-in on the landing starts, and the read its `refresh()` starts
+  beside every active sync run), which reads the profile
+  only while the store holds no answer about interests: a user whose snapshot carries an answer and who never opens
+  the profile still costs no request, one with no answer on the device costs one read per session (a later run
+  repeats it only after a failure), and this task is then a no-op;
   the header shows the backend's name,
   a spinner only while the first load runs and nothing when it failed (the cards below still write)
   `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`, `[lily/Features/Profile/Views/ProfileView.swift:signedIn]`.
@@ -208,7 +219,8 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   plan load on the sheet's `.task`, the `DELETE` and the poll from the alert's destructive action, the
   account-deleted session end from the acknowledge tap `[lily/Features/Profile/Views/DeleteAccountSheet.swift:DeleteAccountSheet]`.
 - Sheets: `SignInSheet` (a guest's Sign in, or feedback asked for as a guest), `DisplayNameSheet` from
-  `dependencies.makeDisplayNameViewModel()` and `AboutSheet` from `dependencies.makeAboutViewModel()`
+  `dependencies.makeDisplayNameViewModel()`, `AboutSheet` from `dependencies.makeAboutViewModel()` and
+  `InterestsSheet` from `dependencies.makeInterestsViewModel()`
   `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`; `FeedbackSheet` from
   `dependencies.makeFeedbackViewModel()` on Settings `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
 - No browser round trips: the privacy and terms rows push `PrivacyPolicyScreen` and `TermsScreen` in place
@@ -231,7 +243,9 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   launch-argument literal — `PrivacyConfigTests` and `TermsConfigTests` — the two documents' shapes, every key resolving in all
   seven languages, the terms' agreement-by-use framing — `DeleteAccountViewModelTests` and `ActivityViewModelTests`, the history screen's model); `./scripts/ci.sh ui`
   (`LilyProfileTests` walks the display name and the "About you" cards and sheets and opens "Activity" from
-  its row — `testActivityOnProfileListsPastGames`, 2026-11-25; the notification switches flip and flip back —
+  its row — `testActivityOnProfileListsPastGames`, 2026-11-25; the "Interests" card and its editor are walked by
+  `LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile` and
+  `testSkippingTheInterestsPageLeavesThemToProfile`, 2026-12-01; the notification switches flip and flip back —
   `LilySettingsTests.testNotificationSwitchesFlipInSettings`, 2026-11-26; `LilySettingsTests` the Settings
   push, the guest root, a language pick inside Settings, the privacy policy and the terms pushed in place with their
   first sections rendered, Sign out, the delete flow end to end on the mock backend and

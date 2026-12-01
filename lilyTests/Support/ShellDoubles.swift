@@ -3,17 +3,26 @@ import Foundation
 
 extension ShellSync {
     /// The sync over the harnesses' stores and coordinators, with the tabs' lists over the realtime harness' fakes
-    /// (`events`, `tournaments`, `groups`), so a run's Explore loads are observable there.
+    /// (`events`, `tournaments`, `groups`), so a run's Explore loads are observable there. Without `interests` the
+    /// account has answered what it is into, so no page holds the run's permission offer back.
     @MainActor
-    static func make(session: SessionController, realtime: RealtimeHarness, push: PushHarness) -> ShellSync {
-        ShellSync(session: session,
-                  me: realtime.me,
-                  realtime: realtime.controller,
-                  myGroups: realtime.store,
-                  inbox: realtime.inbox,
-                  blocks: realtime.blocks,
-                  push: push.coordinator,
-                  lists: ShellLists.make(realtime: realtime))
+    static func make(session: SessionController,
+                     realtime: RealtimeHarness,
+                     push: PushHarness,
+                     interests: InterestsPrompt? = nil) -> ShellSync {
+        let answered = FakeProfileRepository()
+        answered.profileResult = .success(.fixture(interests: []))
+        let interests = interests
+            ?? InterestsPrompt.make(profiles: answered, identity: realtime.identity, logger: realtime.logger)
+        return ShellSync(session: session,
+                         me: realtime.me,
+                         realtime: realtime.controller,
+                         myGroups: realtime.store,
+                         inbox: realtime.inbox,
+                         blocks: realtime.blocks,
+                         push: push.coordinator,
+                         lists: ShellLists.make(realtime: realtime),
+                         interests: interests)
     }
 }
 

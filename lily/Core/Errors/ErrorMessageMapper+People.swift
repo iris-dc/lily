@@ -1,7 +1,8 @@
 import Foundation
 
-/// Copy for profiles (a person's, and the caller's own name and bio) and direct conversations; `message(for:)` routes
-/// those cases here with the group chat and delete-account ones, which fall through to `groupChatMessage(for:)`.
+/// Copy for profiles (a person's, and the caller's own name, bio and interests) and direct conversations;
+/// `message(for:)` routes those cases here with the group chat and delete-account ones, which fall through to
+/// `groupChatMessage(for:)`.
 nonisolated extension ErrorMessageMapper {
     static func peopleMessage(for error: AppError) -> ErrorMessage {
         switch error {
@@ -11,6 +12,8 @@ nonisolated extension ErrorMessageMapper {
             ErrorMessage(title: localized("Couldn't save your name"), body: localized("Please try again in a moment."))
         case .aboutUpdateFailed:
             ErrorMessage(title: localized("Couldn't save your description"), body: localized("Please try again in a moment."))
+        case .interestsUpdateFailed:
+            ErrorMessage(title: localized("Couldn't save your interests"), body: localized("Please try again in a moment."))
         case .conversationFailed:
             ErrorMessage(title: localized("Couldn't start the conversation"), body: localized("Please try again in a moment."))
         case .conversationLimit:

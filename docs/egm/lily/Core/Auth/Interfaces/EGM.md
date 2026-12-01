@@ -38,7 +38,9 @@ small roles other layers read the session through. The protocols are main-actor 
 - `SessionObserver` (`lily/Core/Auth/Interfaces/SessionObserver.swift:SessionObserver`): `AnyObject` protocol with
   `sessionWillEnd() async`, `sessionWillEndWithoutNetwork() async` (the account-deleted end: the backend's deletion
   job erased everything server-side and the tokens are dead, so an observer does only the local part of its last
-  word), `sessionDidEnd()`, `sessionDidRestore()`; the extension gives `sessionWillEnd` and `sessionDidRestore` empty
+  word), `sessionDidEnd()`, `sessionDidRestore()` and `sessionDidSignIn(overShell: Bool)` (2026-12-01: a sign-in
+  landed; `overShell` is whether the user was already inside the app as a guest, rather than on the landing); the
+  extension gives `sessionWillEnd`, `sessionDidRestore` and `sessionDidSignIn` empty
   defaults and forwards `sessionWillEndWithoutNetwork` to `sessionWillEnd` (right for an observer whose last word
   never touches the network; the network observers, `PushCoordinator` and `RemoteInteractionRecorder`, override it),
   so `sessionDidEnd` is the one member a conformer must write.
@@ -65,8 +67,11 @@ small roles other layers read the session through. The protocols are main-actor 
   after a sign-out or a switch the answer belongs to whoever asked (`IdentityProvider.swift:isStillCaller`).
 - `SessionObserver.sessionWillEnd()` runs while the user is still signed in, for a last request on their behalf;
   `sessionWillEndWithoutNetwork()` likewise, but on the account-deleted end, where nothing may go out on the dead
-  account's behalf; `sessionDidEnd()` after the state ended; `sessionDidRestore()` in the same turn as the state
-  change, so nothing renders the state without it (`SessionObserver.swift:SessionObserver`).
+  account's behalf; `sessionDidEnd()` after the state ended; `sessionDidRestore()` and `sessionDidSignIn(overShell:)`
+  in the same turn as the state change, so nothing renders the state without them: the first for a user the launch's
+  check against the pool signed in, the second for every sign-in the user made, with where it happened (the landing,
+  or inside the app as a guest), which `InterestsPrompt` (`lily/Features/Interests/State`) holds the landing on
+  (`SessionObserver.swift:SessionObserver`).
 - `SessionStore` is a hint, never the source of truth (`SessionStore.swift:SessionStore`); `CognitoClientError` carries
   none of Amplify's types, so the service and its tests never import them (`CognitoClient.swift:CognitoClientError`).
 

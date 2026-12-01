@@ -31,7 +31,7 @@ without a token, and a bad token on a public route is still a 401.
    |          ErrorCenter / AppError . ContentFreshness / ChangeTracker / ListSnapshotStore (Caches/)
    |          AppLocale / localized(_:) . AppNavigation . LayoutMode and the shared SwiftUI components
    '- Features: Landing, SignIn, Shell -> Events, Create, Groups, GroupChats, Chat, Inbox, People, Tournaments,
-                Profile, Feedback   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
+                Profile, Interests, Feedback   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
  scripts/ci.sh: lint, build, unit, release-build, ui, ui-ipad, all, build-and-unit, archive-products,
                 restore-products, ui-shard N|ipad, release-archive N   (GitHub Actions: build-and-unit,
                 release-build, archive-products, then restore-products and ui-shard in every shard job)
@@ -41,7 +41,7 @@ without a token, and a bad token on a public route is still a 401.
 
 - lily (the app target): [`./docs/egm/lily/EGM.md`](./docs/egm/lily/EGM.md) - the whole app: `App` (composition
   root, the only place that knows concrete types), `Config` (every constant and string), `Core` (eighteen shared
-  areas) and `Features` (thirteen features split by layer). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
+  areas) and `Features` (fourteen features split by layer). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
   [`Config`](./docs/egm/lily/Config/EGM.md), [`Core`](./docs/egm/lily/Core/EGM.md),
   [`Features`](./docs/egm/lily/Features/EGM.md).
 - scripts: [`./scripts/EGM.md`](./scripts/EGM.md) - `ci.sh` (the local and CI entry point: lint, build-for-testing,
@@ -64,7 +64,8 @@ without a token, and a bad token on a public route is still a 401.
   tournament and event rooms and group chats are groups of kind `direct`, `tournament`, `event` and `group_chat`;
   its `communities` leave them out), `InboxStore` of the
   inbox, `ProfileStore` of the caller's own profile (the display name, chosen by the user, never derived from the
-  email), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write; `AppNavigation` the
+  email; the bio; the interests), `InterestsPrompt` of whether the interests page is due (once per account, for a
+  profile with no `interests`, raised only while the shell is not in use), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write; `AppNavigation` the
   one navigation state; `AppLocale` the one process-wide locale.
 - **Session first.** The first frame shows the cached session from `SessionStore`; `restore()` verifies it with Cognito
   once per process, and `ShellSync.run` and the tab loads join that check before loading anything for a user.

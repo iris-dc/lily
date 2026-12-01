@@ -20,8 +20,11 @@ struct MockProfileRepositoryTests {
         let profile = try await repository.profile()
         let again = try await repository.profile()
 
-        let expected = Profile(userId: TestFixtures.user.id, displayName: AppConfig.DisplayName.backendDefault, createdAt: now)
-        #expect(profile == expected)
+        let expected = Profile(userId: TestFixtures.user.id,
+                               displayName: AppConfig.DisplayName.backendDefault,
+                               createdAt: now,
+                               interests: [])
+        #expect(profile == expected, "a mock account starts with the answer none, so nothing asks it")
         #expect(again == profile, "the second read answers the same profile")
         #expect(logger.count(in: .auth, at: .debug, mentioning: "Mock profile created", TestFixtures.user.id) == 1)
     }
@@ -83,5 +86,30 @@ struct MockProfileRepositoryTests {
         let other = try await repository.profile()
 
         #expect(other.userId == "someone-else" && other.displayName == AppConfig.DisplayName.backendDefault)
+    }
+
+    /// `-mock-interests`: a new account has never answered what it is into, as on the backend.
+    @Test func aMockThatAsksStartsTheProfileWithoutAnAnswer() async throws {
+        let repository = MockProfileRepository(identity: identity, logger: logger, asksInterests: true, now: { now })
+
+        let profile = try await repository.profile()
+
+        #expect(profile.interests == nil)
+    }
+
+    /// Laurel stores each chosen type once, in its enum's order, and an empty list as the answer none; the name and
+    /// the bio never touch them.
+    @Test func interestsAreStoredOnceInTheBackendsOrderAndKeptByTheOtherWrites() async throws {
+        let repository = MockProfileRepository(identity: identity, logger: logger, asksInterests: true, now: { now })
+
+        let updated = try await repository.updateInterests([.padel, .football, .padel, .unknown("quidditch")])
+        #expect(updated.interests == [.football, .padel])
+
+        let renamed = try await repository.updateDisplayName("Alex Kim")
+        let described = try await repository.updateBio("Padel on Sundays.")
+        #expect(renamed.interests == [.football, .padel] && described.interests == [.football, .padel])
+
+        let cleared = try await repository.updateInterests([])
+        #expect(cleared.interests?.isEmpty == true && cleared.displayName == "Alex Kim" && cleared.bio == "Padel on Sundays.")
     }
 }

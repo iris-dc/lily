@@ -40,19 +40,21 @@ struct Repositories {
 
     /// `systemPush` keeps the real permission prompt and token (`-system-push`); the registry stays in memory.
     /// `eventsFailFirst` makes the events mock refuse its first list load (`-mock-events-fail`); `deletedUser` makes
-    /// the chat, event, tournament and inbox mocks serve the deleted-flagged fixtures (`-mock-deleted-user`).
+    /// the chat, event, tournament and inbox mocks serve the deleted-flagged fixtures (`-mock-deleted-user`);
+    /// `asksInterests` starts a mock profile without an answer about interests (`-mock-interests`).
     static func mock(identity: any IdentityProvider,
                      logger: any Logging,
                      autoReplies: Bool = false,
                      mockPicker: Bool = false,
                      systemPush: Bool = false,
                      eventsFailFirst: Bool = false,
-                     deletedUser: Bool = false) -> Repositories {
+                     deletedUser: Bool = false,
+                     asksInterests: Bool = false) -> Repositories {
         let events = MockEventRepository(identity: identity,
                                          logger: logger,
                                          failsFirstLoad: eventsFailFirst,
                                          deletedHost: deletedUser)
-        let profiles = MockProfileRepository(identity: identity, logger: logger)
+        let profiles = MockProfileRepository(identity: identity, logger: logger, asksInterests: asksInterests)
         let groups = GroupRepositories.mock(identity: identity,
                                             logger: logger,
                                             events: events,
@@ -138,12 +140,15 @@ extension AppDependencies {
         if eventsFailFirst { logger.info(.events, "Launch argument made the first mock events load fail") }
         let deletedUser = arguments.contains(AppConfig.LaunchArguments.mockDeletedUser)
         if deletedUser { logger.info(.groups, "Launch argument requested the deleted-user fixtures") }
+        let asksInterests = arguments.contains(AppConfig.LaunchArguments.mockInterests)
+        if asksInterests { logger.info(.auth, "Launch argument left the mock profile's interests unanswered") }
         return .mock(identity: identity,
                      logger: logger,
                      autoReplies: autoReplies,
                      mockPicker: mockPicker,
                      systemPush: systemPush,
                      eventsFailFirst: eventsFailFirst,
-                     deletedUser: deletedUser)
+                     deletedUser: deletedUser,
+                     asksInterests: asksInterests)
     }
 }

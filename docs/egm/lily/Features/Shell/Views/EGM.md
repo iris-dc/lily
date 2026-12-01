@@ -141,7 +141,8 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 
 - `[MainTabView.swift:MainTabView.body]`: the Chats tab exists only `if AppConfig.FeatureFlags.chat`; while
   `!showsContent` every tab's content is `Color.clear.toolbarVisibility(.hidden, for: .tabBar)`, so no screen loads or
-  asks for the position behind the landing and the bar stays built but hidden; `.animation(nil, value: showsContent)`
+  asks for the position behind the landing or, since 2026-12-01, under the interests page (`AppRootView` passes
+  `showsShell && !showsInterests`), and the bar stays built but hidden; `.animation(nil, value: showsContent)`
   keeps the bar from sliding in.
 - `[MainTabView.swift:MainTabView.body]`: `.onChange(of: layoutMode.isRegular, initial: true)` writes
   `dependencies.navigation.usesSplitChats`; the navigation model never reads size classes itself.

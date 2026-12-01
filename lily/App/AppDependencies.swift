@@ -12,8 +12,11 @@ final class AppDependencies {
     let identity: any IdentityProvider
     let eventRepository: any EventRepository
     let profileRepository: any ProfileRepository
-    /// The caller's public name, loaded when Profile opens; see `AppDependencies+Profile.swift`.
+    /// The caller's profile (name, bio, interests), loaded once per session; see `AppDependencies+Profile.swift`.
     let profile: ProfileStore
+    /// Whether the interests page is due for the signed-in account; lazy like `lists`, built where it registers as a
+    /// session observer.
+    private(set) lazy var interestsPrompt = InterestsPrompt(profile: profile, identity: identity, logger: logger)
     /// Where the contact form on Profile sends its messages; see `AppDependencies+Feedback.swift`.
     let feedbackRepository: any FeedbackRepository
     /// Where the event screens report their taps; the root view flushes it when the app goes to the background.
@@ -118,7 +121,7 @@ final class AppDependencies {
     private func finishWiring(recorder: any SessionObserver, expiry: (any SessionExpiryReporter)?) {
         navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)
         let observers: [any SessionObserver] = groups.sessionObservers
-            + [navigation, push.coordinator, recorder, profile, lists, listSnapshots]
+            + [navigation, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
         wireSessionExpiry(expiry)
     }

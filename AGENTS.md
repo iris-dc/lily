@@ -129,7 +129,7 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `FileManager.removeItemIfPresent`, `TimeInterval.hour`/`.day`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
   how every typed field is read), `UI` (`Components`, `Layout`, `Effects`, `Theme`, `Interfaces`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
-  `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Profile`, `Feedback`.
+  `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Profile`, `Interests`, `Feedback`.
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
   `StubBackend`, `GroupHarness`, `RealtimeHarness`, `TournamentHarness`, `PushHarness`, `SpyLogger`, `HeldSleep`,
   `DateClock`, `RequestHold`).
@@ -151,8 +151,10 @@ and `ShellSync.run` loads Explore's right after launch, so a tab never opens emp
 `EventDetailViewModel` owns the event on screen and the join/leave rules (`Participation`). `MyGroupsStore` is the one
 source of the caller's groups (rooms, conversations and group chats are groups of kind `tournament`, `event`, `direct`
 and `group_chat`; `communities` leaves them out). The chat room cache (`ChatHistoryCache`) is the truth the realtime
-controller and `ChatViewModel` both write. `InboxStore` is the one source for the inbox. `LayoutMode` (compact,
-regular, wide) is how every adaptive view decides, never the device.
+controller and `ChatViewModel` both write. `InboxStore` is the one source for the inbox. `InterestsPrompt` decides the
+interests page: once per account whose profile was never asked (`Profile.interests` absent), drawn by the root over
+the shell and raised only while the shell is not in use (a sign-in on the landing, which it holds for the read, or a
+launch's first frame). `LayoutMode` (compact, regular, wide) is how every adaptive view decides, never the device.
 
 ## Conventions that bite
 
@@ -195,7 +197,7 @@ regular, wide) is how every adaptive view decides, never the device.
   default a missing key.
 - **Launch arguments** (`AppConfig.LaunchArguments`, debug builds only): `-reset-session`, `-start-as-guest`,
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
-  `-mock-chat-replies`, `-mock-attachment-picker`, `-hold-popups`, `-freeze-aurora`,
+  `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-hold-popups`, `-freeze-aurora`,
   `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`, `-mock-user-id <sub>`,
   `-realtime-endpoint <url>`. UI tests launch with `-reset-session -mock-location -mock-auth -mock-events
   -freeze-aurora -app-language en` and must keep passing without a backend.
@@ -304,6 +306,6 @@ regular, wide) is how every adaptive view decides, never the device.
 - `tournaments.md`: entries and teams, brackets, standings, results and disputes, scheduling, invites, contract checks.
 - `localization.md`: the seven languages, the catalog rules, the Russian register pass.
 - `ipad.md`: `LayoutMode`, the split Chats view, grids, readable columns, form sheets, the wide landing.
-- `profile-and-feedback.md`: the contact form.
+- `profile-and-feedback.md`: the contact form, the interests page and when it is due.
 - `deep-review-2026-10.md`: the October 2026 review passes, cluster by cluster (what moved where and why).
 - `folder-layout.md`: the full folder tree with a line per file group.

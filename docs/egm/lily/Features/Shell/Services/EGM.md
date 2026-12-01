@@ -6,9 +6,12 @@ Source: `lily/Features/Shell/Services/`
 
 Two app-lifetime services and one renderer behind the shell. `ShellLists` owns the Home and Explore list view models so a tab never opens
 empty (each starts from its disk snapshot) and clears them when the session ends. `ShellSync` runs the per-user work
-once per scene phase and user in a load-bearing order: the session check against the pool, the account, the realtime
-connection, the caller's groups, the inbox, the block list, then the push offer and registration, with Explore's loads
-alongside. Both classes are main-actor isolated by the app target's default and depend on collaborators injected by
+once per scene phase and user in a load-bearing order: the session check against the pool, then the interests check
+(2026-12-01: ahead of everything else; a sign-in's check on the landing is waited for, so the run knows whether the
+interests page is up before anything loads), the account, the realtime connection, the caller's groups, the inbox, the block list, then the push offer and
+registration, with Explore's loads alongside; the two permission alerts (the position Explore's lists ask for, the
+notifications offer) wait for the interests page to close instead of landing on top of it.
+Both classes are main-actor isolated by the app target's default and depend on collaborators injected by
 `AppDependencies`. `TabBadgeRenderer` (2026-11-12) draws the Chats tab's unread count for `MainTabView` — the iOS 26
 floating bar honours only a label's title and `UIImage` and never moves its own badge — composited into the glyph
 image, cached per count and colour (the in-bar capsule overlay was reverted 2026-11-22; the composite is the one
@@ -20,8 +23,8 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 ## Interface
 
 - `[ShellLists.swift:ShellLists]`: `final class ShellLists: SessionObserver` (the protocol is declared in
-  `lily/Core/Auth/Interfaces/SessionObserver.swift` with `sessionDidEnd()` required and `sessionDidRestore()`
-  defaulted). Stored: `let homeEvents: EventListViewModel`, `let homeTournaments: TournamentListViewModel`,
+  `lily/Core/Auth/Interfaces/SessionObserver.swift` with `sessionDidEnd()` required and `sessionDidRestore()` and
+  `sessionDidSignIn(overShell:)` defaulted). Stored: `let homeEvents: EventListViewModel`, `let homeTournaments: TournamentListViewModel`,
   `let exploreEvents: EventListViewModel`, `let discover: DiscoverGroupsViewModel`,
   `let exploreTournaments: TournamentListViewModel`.
 - `[ShellLists.swift:ShellLists.init]`: `init(homeEvents:homeTournaments:exploreEvents:discover:exploreTournaments:)`
@@ -31,9 +34,17 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 - `[ShellLists.swift:ShellLists.sessionDidEnd]`: `func sessionDidEnd()` calls `clear()` on all five view models.
 - `[ShellSync.swift:ShellSync]`: `final class ShellSync`; `init(session: SessionController, me: MeStore, realtime:
   RealtimeSessionController, myGroups: MyGroupsStore, inbox: InboxStore, blocks: BlockListStore, push: PushCoordinator,
-  lists: ShellLists)`.
+  lists: ShellLists, interests: InterestsPrompt)` (the prompt is `lily/Features/Interests/State`, 2026-12-01).
 - `[ShellSync.swift:ShellSync.restore]`: `func restore() async` awaits `session.restore()` then `push.openPendingTap()`.
-- `[ShellSync.swift:ShellSync.run]`: `func run(active: Bool, user: AuthUser?) async`, the per-phase sync chain.
+- `[ShellSync.swift:ShellSync.run]`: `func run(active: Bool, user: AuthUser?) async`, the per-phase sync chain;
+  private `enter(active:) async -> Bool` (the session check, then the interests prompt's `refresh()`; false when the
+  run was cancelled meanwhile), `offerAndRegisterPush()` (the permission offer unless the interests page is due, then the
+  registration) and `loadExploreIfStale(active:)`; private `holdsPushOffer`, whether a run reached its push step
+  under the interests page and left the offer for the page's closing.
+- `[ShellSync.swift:ShellSync.interestsDidSettle]`: `func interestsDidSettle(active: Bool) async` (2026-12-01),
+  called by `AppRootView` when the interests page goes, with whether the scene is out of the background: starts
+  Explore's loads, which the page held, and makes the permission offer a run held back, if one did; does nothing
+  when not active.
 - `[TabBadgeRenderer.swift:TabBadgeRenderer]`: `final class`. `static func label(for count: Int) -> String` — the
   count, or "99+" above `DesignTokens.TabBar.badgeCountCap`. `func icon(symbol: String, count: Int, glyphColor:
   UIColor, badgeColor: UIColor) -> UIImage?` — the symbol's glyph (built at `DesignTokens.TabBar.badgeGlyphPointSize`
@@ -50,20 +61,42 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   AppConfig.FeatureFlags.groups`, the tournaments only `if AppConfig.FeatureFlags.tournaments`.
 - `[ShellLists.swift:ShellLists.sessionDidEnd]`: every list is cleared on session end so one account's lists never show
   for the next; the comment notes the snapshot store is registered after this observer and sweeps what clearing wrote.
-- `[ShellSync.swift:ShellSync.run]`: order is fixed: `session.restore()`, then `async let explore`, `me.loadIfNeeded()`
-  (active only), `realtime.setDesired(active:user:)`, `myGroups.loadIfStale()`, `inbox.loadIfStale()`,
-  `blocks.loadIfNeeded()` (each active only), then `push.offerReminders()` and `push.sync()` (active only), then
-  `await explore`. The file's comment gives the reasons: the account before the connection (the endpoint comes from
-  `me`), the connection before Mine (a connection that opens reloads Mine), the inbox after Mine, the block list after
-  the inbox.
-- `[ShellSync.swift:ShellSync.run]`: `guard !Task.isCancelled else { return }` sits between every step and `guard
+- `[ShellSync.swift:ShellSync.run]`: order is fixed: `enter(active:)` (`session.restore()`, then, active only,
+  `interests.refresh()`), then `async let explore`, `me.loadIfNeeded()` (active only),
+  `realtime.setDesired(active:user:)`, `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `blocks.loadIfNeeded()` (each
+  active only), then `offerAndRegisterPush()` (active only: `push.offerReminders()` unless the interests page is due,
+  then `push.sync()`), then `await explore`. The file's comment gives the reasons: the interests check ahead of all
+  of it (whether the page is up is known before anything loads or asks for a permission, and the rest of the run
+  goes on under it), the account before the connection (the endpoint comes from `me`), the connection before Mine (a connection
+  that opens reloads Mine), the inbox after Mine, the block list after the inbox.
+- `[ShellSync.swift:ShellSync.enter]`: `interests.refresh()` runs before the account, the connection and Explore's
+  loads start. It waits only for the check a sign-in on the landing started (the prompt bounds that by
+  `AppConfig.Interests.entryCheckDeadline`), so the run sees the check's answer; in every other case it returns at
+  once, with the profile read started alongside when no answer is known, and the run is not held (a launch into a
+  cached session, a guest who signed in inside the shell, a restored session). A run cancelled during the session
+  check or the interests check returns false, so it loads nothing.
+- `[ShellSync.swift:ShellSync.offerAndRegisterPush]`: every run that reaches the push step sets `holdsPushOffer` to
+  `interests.isDue`; while it is due the run skips `push.offerReminders()`, so a new account's first screen is never
+  the permission alert on top of the interests page; `push.sync()` still runs.
+  `[ShellSync.swift:ShellSync.interestsDidSettle]` makes the held offer (`push.offerReminders()`, which itself asks
+  only a signed-in user whose authorization is undetermined and registers the device on a grant) once `AppRootView`
+  reports the page gone, whether it was closed or left with a sign-out, and clears the flag; a page closed before
+  the run reached its push step held nothing, so the closing asks nothing and the run makes the offer itself: the
+  user is asked once either way. `interestsDidSettle(active: false)`, a page that went while the app was in the
+  background, starts nothing and leaves the flag: the next active run loads Explore and, its push step reading
+  `interests.isDue` afresh, makes the offer.
+- `[ShellSync.swift:ShellSync.run]`: `guard !Task.isCancelled else { return }` sits between every step (inside
+  `enter(active:)` too, between the session check and the interests check and after it) and `guard
   !Task.isCancelled, active` before the push steps, so a cancelled run never applies a stale phase; the check before
   `setDesired` keeps a stale run from reopening a connection the background run closed. An early return also cancels
   the `explore` child.
 - `[ShellSync.swift:ShellSync.run]`: an inactive run (`active == false`) only verifies the session and tells the realtime
-  connection to close; every load is skipped.
-- `[ShellSync.swift:ShellSync.loadExploreIfStale]`: `guard active, session.state != .signedOut else { return }`, read
-  after `session.restore()`, so a signed-out visitor on the landing loads nothing and asks for no position.
+  connection to close; every load is skipped, the interests check with them.
+- `[ShellSync.swift:ShellSync.loadExploreIfStale]`: `guard active, session.state != .signedOut, !interests.isDue else
+  { return }`, read after `session.restore()` and the interests check, so a signed-out visitor on the landing loads
+  nothing and asks for no position, and neither does a run under the interests page (the position alert would land
+  on it); `interestsDidSettle(active:)` starts those loads through the same guard when the page goes, so a page
+  that went with a sign-out starts none.
 - `[ShellSync.swift:ShellSync.run]`: every run first joins `session.restore()`, so nothing loads for a user the pool
   has not confirmed.
 - `[TabBadgeRenderer.swift:TabBadgeRenderer.icon]`: `nil` for `count <= 0` (the caller keeps the plain template
@@ -77,9 +110,15 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 ## Side Effects
 
 - Network and state through collaborators, in `[ShellSync.swift:ShellSync.run]`: `session.restore()` (the Cognito
-  check), `me.loadIfNeeded()`, `realtime.setDesired(active:user:)` (opens or closes the realtime connection),
+  check), `interests.refresh()` (waits for a landing sign-in's check, which may raise the interests page the root
+  then draws, or starts a `GET /api/profile` read through `ProfileStore` alongside), `me.loadIfNeeded()`, `realtime.setDesired(active:user:)`
+  (opens or closes the realtime connection),
   `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `blocks.loadIfNeeded()`, `push.offerReminders()` (may show the
-  notification permission prompt), `push.sync()` (device registration), and `lists.loadExploreIfStale()`.
+  notification permission prompt; skipped while the interests page is due), `push.sync()` (device registration), and
+  `lists.loadExploreIfStale()` (skipped while the interests page is due).
+- `[ShellSync.swift:ShellSync.interestsDidSettle]`, when active: `lists.loadExploreIfStale()` (asks for the position
+  and may hit the backend), and `push.offerReminders()` when a run held the offer (may show the notification
+  permission prompt, and registers the device on a grant).
 - `[ShellSync.swift:ShellSync.restore]`: `push.openPendingTap()` may navigate to the screen a tapped notification
   named.
 - `[ShellLists.swift:ShellLists.loadExploreIfStale]`: `loadIfStaleNearTheUser()` on the three Explore view models (each
@@ -92,5 +131,9 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites are `lilyTests/Shell/ShellListsTests.swift`,
-  `lilyTests/Shell/ShellSyncTests.swift`, `lilyTests/Shell/ShellSyncExploreTests.swift` and
-  `lilyTests/Shell/TabBadgeRendererTests.swift`).
+  `lilyTests/Shell/ShellSyncTests.swift`, `lilyTests/Shell/ShellSyncExploreTests.swift`,
+  `lilyTests/Shell/ShellSyncInterestsTests.swift` (a landing sign-in's check waited for before the account, a run
+  cancelled during it loading nothing, Explore's loads and the permission offer held back until the page closes,
+  the offer made once whether the page closed before or after the push step, a page closed in the background left
+  to the next active run, a sign-in inside the shell running as usual, no alert after a sign-out under the page,
+  nothing asked on a background run) and `lilyTests/Shell/TabBadgeRendererTests.swift`).

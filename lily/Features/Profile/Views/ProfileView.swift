@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The caller's profile (the name other players see and the bio, with the cards that edit them) and the way into
+/// The caller's profile (the name other players see, the bio and the interests, with the cards that edit them) and the way into
 /// Settings, or the guest prompt with the language, the currency and the contact card inline (a guest has no Settings
 /// screen). The content of the profile sheet `MainTabView` presents from the corner button: it owns the sheet's
 /// `NavigationStack` and mounts its own `.errorPopup` (the topmost mount draws; the root's popup sits below the
@@ -14,6 +14,7 @@ struct ProfileView: View {
     @State private var isSignInPresented = false
     @State private var isNamePresented = false
     @State private var isAboutPresented = false
+    @State private var isInterestsPresented = false
     /// The sheet's own pushes ride this path as values (`ProfileDestinations`).
     @State private var path = NavigationPath()
 
@@ -23,28 +24,33 @@ struct ProfileView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ContentScreen {
-                VStack(spacing: DesignTokens.Spacing.xl) {
-                    if let user = session.state.user {
-                        signedIn(user)
-                        DisplayNameRow(store: profile) { isNamePresented = true }
-                            .id(language)
-                        AboutRow(store: profile) { isAboutPresented = true }
-                            .id(language)
-                        activityRow
-                        settingsRow
-                    } else {
-                        guest
-                        LanguageRow(language: dependencies.language)
-                        CurrencyRow(currency: dependencies.currency)
-                        // Its only input is a closure, which SwiftUI does not count as a change, so it would keep the old copy.
-                        FeedbackRow(action: openFeedback)
-                            .id(language)
+                // The cards outgrow the sheet with a long bio or a large text size; they scroll then, and only then.
+                ScrollView {
+                    VStack(spacing: DesignTokens.Spacing.xl) {
+                        if let user = session.state.user {
+                            signedIn(user)
+                            DisplayNameRow(store: profile) { isNamePresented = true }
+                                .id(language)
+                            AboutRow(store: profile) { isAboutPresented = true }
+                                .id(language)
+                            InterestsRow(store: profile) { isInterestsPresented = true }
+                                .id(language)
+                            activityRow
+                            settingsRow
+                        } else {
+                            guest
+                            LanguageRow(language: dependencies.language)
+                            CurrencyRow(currency: dependencies.currency)
+                            // Its only input is a closure, which SwiftUI does not count as a change, so it would keep the old copy.
+                            FeedbackRow(action: openFeedback)
+                                .id(language)
+                        }
                     }
-                    Spacer()
+                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                    .padding(.vertical, DesignTokens.Spacing.xl)
+                    .readableColumn()
                 }
-                .padding(.horizontal, DesignTokens.Layout.screenMargin)
-                .padding(.vertical, DesignTokens.Spacing.xl)
-                .readableColumn()
+                .scrollBounceBehavior(.basedOnSize)
             }
             // `.contain` first, or the identifier stamps every child and overrides theirs.
             .accessibilityElement(children: .contain)
@@ -76,7 +82,10 @@ struct ProfileView: View {
         .sheet(isPresented: $isAboutPresented) {
             AboutSheet(viewModel: dependencies.makeAboutViewModel(), errorCenter: dependencies.errorCenter)
         }
-        // Lazily, once per session: nothing else needs the name, so a user who never opens Profile costs no request.
+        .sheet(isPresented: $isInterestsPresented) {
+            InterestsSheet(viewModel: dependencies.makeInterestsViewModel(), errorCenter: dependencies.errorCenter)
+        }
+        // Once per session, and a no-op when the interests check already read it after the sign-in.
         .task(id: session.state.user?.id) { await profile.loadIfNeeded() }
     }
 

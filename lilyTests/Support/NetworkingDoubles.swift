@@ -164,9 +164,11 @@ enum ContractSamples {
     "location":{"name":"Park","coordinate":{"latitude":52.5,"longitude":13.4}},"capacity":2,"participantCount":1,"hostName":"Dev"}
     """
 
-    static func profile(createdAt: String = "2026-09-11T10:00:00Z", bio: String? = nil) -> String {
+    /// `interests` is the JSON array as the wire shows it (`["padel"]`), absent for an account never asked.
+    static func profile(createdAt: String = "2026-09-11T10:00:00Z", bio: String? = nil, interests: String? = nil) -> String {
         let written = bio.map { #","bio":"\#($0)""# } ?? ""
-        return #"{"userId":"u-1","displayName":"Apple Tester","createdAt":"\#(createdAt)"\#(written)}"#
+        let chosen = interests.map { #","interests":\#($0)"# } ?? ""
+        return #"{"userId":"u-1","displayName":"Apple Tester","createdAt":"\#(createdAt)"\#(written)\#(chosen)}"#
     }
 
     static func decode<T: Decodable>(_ type: T.Type, from json: String) throws -> T {

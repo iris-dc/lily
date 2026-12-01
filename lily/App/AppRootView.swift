@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// Shows the landing over the main shell while signed out, on the session state (which starts from the cache, so the
-/// first frame is already one of the two), and ties `ShellSync` to the scene phase and the user (the restore once, a
-/// run whenever either changes). Wiring only: what a run does, and in which order, is `ShellSync`'s. The shell is
-/// built once, under the landing, since an iOS 26 tab bar built in view slides its pill in from the first tab and
-/// draws heavy glyphs; its tabs hold nothing while covered (`MainTabView.showsContent`), a sign-out builds the next
-/// shell under the landing again (`AppNavigation.shellGeneration`), and UIKit's animations stay off until the first
-/// frame has committed (`LaunchAnimations`), so the bar a cold launch shows at once places its pill rather than
-/// sliding it.
+/// first frame is already one of the two), the interests page over it for an account that was never asked, and ties
+/// `ShellSync` to the scene phase and the user (the restore once, a run whenever either changes). Wiring only: what a
+/// run does, and in which order, is `ShellSync`'s. The shell is built once, under the landing, since an iOS 26 tab bar
+/// built in view slides its pill in from the first tab and draws heavy glyphs; its tabs hold nothing while covered by
+/// the landing or the page (`MainTabView.showsContent`), a sign-out builds the next shell under the landing again
+/// (`AppNavigation.shellGeneration`), and UIKit's animations stay off until the first frame has committed
+/// (`LaunchAnimations`), so the bar a cold launch shows at once places its pill rather than sliding it.
 struct AppRootView: View {
     let dependencies: AppDependencies
     @State private var sync: ShellSync
@@ -23,19 +23,32 @@ struct AppRootView: View {
 
     var body: some View {
         ZStack {
-            MainTabView(dependencies: dependencies, showsContent: showsShell)
+            // Under the interests page the tabs hold nothing, as under the landing: the page is drawn over the shell,
+            // not presented, so the shell has to leave the accessibility tree by itself.
+            MainTabView(dependencies: dependencies, showsContent: showsShell && !showsInterests)
                 .id(dependencies.navigation.shellGeneration)
+            if showsInterests {
+                InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(),
+                                          prompt: dependencies.interestsPrompt)
+                    .transition(.opacity)
+            }
             if !showsShell {
                 // Copy is read into views as plain strings, so a new language needs the tree rebuilt, not re-rendered;
                 // the shell rebuilds each tab's tree itself and keeps its bar.
                 LandingView(dependencies: dependencies)
                     .id(language.language)
+                    // Kept up for the instant a sign-in's interests check is out; nothing on it may be tapped then.
+                    .allowsHitTesting(!session.state.isSignedIn)
             }
         }
         .environment(\.locale, language.locale)
         .environment(\.auroraFrozen, dependencies.freezesAurora)
         .layoutModeProvider()
         .animation(.smooth(duration: DesignTokens.Duration.slow), value: showsShell)
+        .animation(.smooth(duration: DesignTokens.Duration.normal), value: showsInterests)
+        .onChange(of: showsInterests) {
+            if !showsInterests { Task { await sync.interestsDidSettle(active: scenePhase != .background) } }
+        }
         .onAppear { LaunchAnimations.resumeAfterFirstFrame() }
         .task { await sync.restore() }
         // Going to the background is the last moment a small batch is sure to be sent.
@@ -53,7 +66,12 @@ struct AppRootView: View {
         .motionProvider()
     }
 
-    private var showsShell: Bool { session.state.showsShell }
+    /// A user who just signed in on the landing stays on it until their interests check has answered, so what follows
+    /// is the page or the shell, never the shell and then the page.
+    private var showsShell: Bool { session.state.showsShell && !dependencies.interestsPrompt.holdsLanding }
+
+    /// Only inside the app: a sign-out takes the page away with the session that was asked.
+    private var showsInterests: Bool { showsShell && dependencies.interestsPrompt.isDue }
 
     /// What one run of the sync is for; a new key cancels the run still going for the old one. The language is part of
     /// it so a change registers the device again, in the new language.

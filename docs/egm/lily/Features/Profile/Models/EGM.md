@@ -13,10 +13,13 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
 ## Interface
 
 - `Profile: Codable, Hashable, Sendable` `[lily/Features/Profile/Models/Profile.swift:Profile]`: `userId`,
-  `displayName`, `createdAt: Date`, `bio: String?` (absent until written); `init(userId:displayName:createdAt:bio: = nil)`.
+  `displayName`, `createdAt: Date`, `bio: String?` (absent until written), `interests: [EventType]?` (the sports the
+  user said they are into: absent until the account answered, empty when the answer was none);
+  `init(userId:displayName:createdAt:bio: = nil, interests: = nil)`.
 - `ProfileUpdateRequest: Codable, Hashable, Sendable` `[lily/Features/Profile/Models/Profile.swift:ProfileUpdateRequest]`:
-  `displayName: String?`, `bio: String?`; `init(displayName:)` and `init(bio:)`, one field each; the body of
-  `PUT /api/profile`.
+  `displayName: String?`, `bio: String?`, `interests: [EventType]?`; `init(displayName:)`, `init(bio:)` and
+  `init(interests:)` (replaces the interests as a whole; an empty list is the answer "none"), one field each; the
+  body of `PUT /api/profile`.
 - `SettingsDestination: Hashable` and `ActivityDestination: Hashable`
   `[lily/Features/Profile/Models/ProfileDestinations.swift:SettingsDestination]` (2026-11-26): empty value types the
   profile sheet appends to its `NavigationPath` — a value link never resolves inside a screen pushed through
@@ -30,9 +33,13 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
 ## Invariants
 
 - `Profile` and `ProfileUpdateRequest` are `nonisolated`, `Sendable`, `let`-only, with synthesized `Codable`; the
-  request's absent field is left out of the JSON (synthesized `encodeIfPresent`), never sent as `null`, so the backend
-  changes one thing `[lily/Features/Profile/Models/Profile.swift:Profile]`,
+  request's absent fields are left out of the JSON (synthesized `encodeIfPresent`), never sent as `null`, so the backend
+  changes one thing; an empty `interests` list is sent as `[]`, not left out `[lily/Features/Profile/Models/Profile.swift:Profile]`,
   `[lily/Features/Profile/Models/Profile.swift:ProfileUpdateRequest]`.
+- `Profile.interests` absent and `Profile.interests` empty are two answers: an account that was never asked and one
+  that answered none, which is what the interests page is decided on (`InterestsPrompt`,
+  `lily/Features/Interests/State`). The elements are `EventType`, a tolerant wire kind, so a type this build does not
+  know decodes as `.unknown` and the profile still reads `[lily/Features/Profile/Models/Profile.swift:Profile]`.
 - The drafts and their nested `Issue`s are `nonisolated` as well
   `[lily/Features/Profile/Models/DisplayNameDraft.swift:DisplayNameDraft]`, `[lily/Features/Profile/Models/AboutDraft.swift:AboutDraft]`.
 - `DisplayNameDraft.issues` is `[.nameMissing]` for a blank trimmed text, `[.nameTooLong]` when
@@ -51,4 +58,5 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Profile/DisplayNameDraftTests.swift`, `lilyTests/Profile/AboutDraftTests.swift`;
-  `RemoteProfileRepositoryTests` pins the request's JSON)
+  `RemoteProfileRepositoryTests` pins the request's JSON, the interests alone and the empty list included, and how
+  the contract's profile decodes its interests: absent, empty, and with a type this build does not know)
