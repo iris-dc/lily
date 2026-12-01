@@ -94,11 +94,6 @@ nonisolated extension AppConfig.API.Paths {
         "\(tournamentEntryMembers(id: id, entryID: entryID))/manual"
     }
 
-    /// `PUT` hands the team's captaincy to a member (the captain or the organiser).
-    static func tournamentEntryCaptain(id: String, entryID: String) -> String {
-        "\(tournamentEntry(id: id, entryID: entryID))/captain"
-    }
-
     static func tournamentStart(id: String) -> String {
         "\(tournament(id: id))/start"
     }

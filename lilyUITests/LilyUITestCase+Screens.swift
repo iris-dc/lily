@@ -45,6 +45,17 @@ extension LilyUITestCase {
         return row
     }
 
+    /// Types `text` into the chat composer and makes sure all of it arrived: now and then the keyboard drops a
+    /// keystroke while it is still sliding in ("Se you at seven"), and a bubble is looked up by its exact text.
+    @MainActor
+    @discardableResult
+    func enterMessage(_ text: String) -> XCUIElement {
+        let composer = app.descendants(matching: .any)["chat-composer"]
+        enter(text, into: composer)
+        if composer.value as? String != text { replaceText(in: composer, with: text) }
+        return composer
+    }
+
     /// Opens the room behind the Chats row `rowID` and waits for its title.
     @MainActor
     func openRoom(_ rowID: String, titled title: String) {

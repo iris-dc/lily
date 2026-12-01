@@ -15,11 +15,10 @@ struct TournamentTeamPlaceholder: View {
 }
 
 /// The caller's own team on the tournament detail, with everything its captain needs in one card: the name with the
-/// seed, the roster count, the members (the captain marked, a real teammate's row opening their profile), on every
-/// teammate who can take it a "Make captain" button while registration is open, a menu on every other member for
-/// the captain or the organiser (remove from team, until the tournament starts), and under the roster the invite
-/// and add-by-name buttons, quiet capsules on centred rows while the team has room. A hand-added member has no
-/// account: their row opens no profile and never takes the captaincy.
+/// seed, the roster count, the members (the captain marked, a real teammate's row opening their profile), a menu
+/// on every other member for the captain or the organiser (remove from team, until the tournament starts), and
+/// under the roster the invite and add-by-name buttons, quiet capsules on centred rows while the team has room.
+/// A hand-added member has no account: their row opens no profile.
 struct TournamentTeamCard: View {
     let entry: TournamentEntry
     let viewModel: TournamentDetailViewModel
@@ -46,7 +45,9 @@ struct TournamentTeamCard: View {
                     Text(Copy.players(entry.memberCount, of: teamSize))
                         .font(LilyTheme.Fonts.caption)
                         .foregroundStyle(.secondary)
-                    roster
+                    ForEach(entry.members, id: \.userId) { member in
+                        row(for: member)
+                    }
                     actions
                 }
             }
@@ -56,40 +57,11 @@ struct TournamentTeamCard: View {
         }
     }
 
-    /// The members, each with what the caller may do to them beside the row, outside its link: "Make captain" on a
-    /// teammate who can take it, then the management menu. Where a name, the button and the menu do not fit on one
-    /// line (a long name, a longer language, a large text size) the button drops under the name on every row, so
-    /// the roster keeps one shape and no name is squeezed out.
-    private var roster: some View {
-        ViewThatFits(in: .horizontal) {
-            rows(captainButtonBeside: true)
-            rows(captainButtonBeside: false)
-        }
-    }
-
-    private func rows(captainButtonBeside beside: Bool) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            ForEach(entry.members, id: \.userId) { member in
-                row(for: member, captainButtonBeside: beside)
-            }
-        }
-    }
-
-    @ViewBuilder private func row(for member: EntryMember, captainButtonBeside beside: Bool) -> some View {
-        let offersCaptaincy = viewModel.mayMakeCaptain(member, in: entry)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                person(member)
-                if offersCaptaincy, beside {
-                    // At its own width: the line was chosen because everything fits on it.
-                    makeCaptainButton(for: member).fixedSize()
-                }
-                removalMenu(for: member)
-            }
-            if offersCaptaincy, !beside {
-                makeCaptainButton(for: member)
-                    .padding(.leading, DesignTokens.Layout.avatarMedium + DesignTokens.Spacing.md)
-            }
+    /// A member's row with the management menu beside it, outside the row's link.
+    private func row(for member: EntryMember) -> some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            person(member)
+            removalMenu(for: member)
         }
     }
 
@@ -113,20 +85,6 @@ struct TournamentTeamCard: View {
         if viewModel.mayRemovePlayers(from: entry), !viewModel.isSelf(member.userId) {
             menu(for: member)
         }
-    }
-
-    /// The hand-over, on the person it goes to; it asks first. VoiceOver hears whose button it is.
-    private func makeCaptainButton(for member: EntryMember) -> some View {
-        Button {
-            onConfirm(.makeCaptain(member, entryID: entry.id))
-        } label: {
-            Text(Copy.makeCaptainAction)
-                .font(.footnote)
-                .lineLimit(1)
-        }
-        .lilyGlassButton(sizing: .fitted, controlSize: .small, labelColor: .lilyInk)
-        .accessibilityLabel("\(Copy.makeCaptainAction), \(member.displayName)")
-        .accessibilityIdentifier(AccessibilityIdentifiers.tournamentMakeCaptain(member.userId))
     }
 
     private func manualRow(for member: EntryMember) -> some View {

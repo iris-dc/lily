@@ -185,10 +185,6 @@ struct TournamentDetailView: View {
             if let entry = viewModel.detail?.entry(id: entryID) {
                 await viewModel.removePlayer(member, from: entry)
             }
-        case .makeCaptain(let member, let entryID):
-            if let entry = viewModel.detail?.entry(id: entryID) {
-                await viewModel.makeCaptain(member, in: entry)
-            }
         }
     }
 }

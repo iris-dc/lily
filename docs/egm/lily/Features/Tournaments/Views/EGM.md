@@ -97,23 +97,23 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 - `[lily/Features/Tournaments/Views/TournamentTeamCard.swift:TournamentTeamCard]` (2026-11-29): `(entry, viewModel,
   teamSize, onInvite: () -> Void, onAddPlayer: () -> Void, onConfirm: (TournamentConfirmation) -> Void)` — the
   "Your team" `DetailSection` (`Copy.yourTeam`) the detail draws for `viewModel.myTeam`: a `GlassCard` with the
-  team's name and seed chip, the "N of M players" caption, the roster (a real member is a `PersonRow` with their
+  team's name and seed chip, the "N of M players" caption, the roster (one private `row(for:)` per member, the
+  person and the management menu side by side: a real member is a `PersonRow` with their
   profile and the captain chip on the captain; a hand-added member (`isManual`) draws the same shape —
-  `participantRow(userId)` — with no link), a "Make captain" button beside the row of every teammate
-  `viewModel.mayMakeCaptain(member, in: entry)` allows (2026-12-01; the private `makeCaptainButton(for:)`:
-  `Copy.makeCaptainAction` in `.footnote` on a small fitted glass capsule, `tournamentMakeCaptain(userId)`,
-  its accessibility label the action and the member's name, running `onConfirm(.makeCaptain(...))`; the private
-  `roster` is a `ViewThatFits(in: .horizontal)` over two forms of the same rows, the button beside the name or,
-  where a row would not fit on one line, under the name on every row), a management `Menu` beside every non-self member while
+  `participantRow(userId)` — with no link), a management `Menu` beside every non-self member while
   `viewModel.mayRemovePlayers(from: entry)` (`tournamentMemberMenu(userID)`: the destructive Remove from team,
   `tournamentRemovePlayer`, alone since 2026-11-30, running `onConfirm`),
   and under the roster the team's actions on centred rows (`FlowLayout(centersRows: true)`, 2026-11-30; a leading
   `HStack` before), each a fitted glass capsule with a `.subheadline` label, while the caller manages (`mayManage`)
   and the team has a seat left: "Invite players" (`tournamentTeamInvite(id)`, under
-  `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`) — the hand-over was an item of the
-  member menu before 2026-11-30 and, from then until 2026-12-01, a third action there, the "Change captain" `Menu`
-  (`Copy.changeCaptain`, `tournamentChangeCaptain`, both removed) listing `viewModel.captainCandidates(in:)` by
-  name; the card is an
+  `viewModel.mayInvitePlayers(to:)`) and "Add player" (`tournamentAddPlayer`). The card hands no captaincy over
+  (the hand-over was removed 2026-12-01: the team's creator is its captain). It was an item of the member menu
+  before 2026-11-30; from then a third action under the roster, the "Change captain" `Menu` (`Copy.changeCaptain`,
+  `tournamentChangeCaptain`) listing `viewModel.captainCandidates(in:)` by name; and, earlier on 2026-12-01, a
+  "Make captain" button beside the row of every teammate `viewModel.mayMakeCaptain(member, in: entry)` allowed
+  (the private `makeCaptainButton(for:)` — `Copy.makeCaptainAction`, `tournamentMakeCaptain(userId)`, running
+  `onConfirm(.makeCaptain(...))` — in a private `roster`, a `ViewThatFits(in: .horizontal)` over two forms of the
+  rows); all of these are gone. The card is an
   `.accessibilityElement(children: .contain)` container under `tournamentTeamCard`. Same file (2026-11-29):
   `TournamentTeamPlaceholder()`, no parameters — the same "Your team" `DetailSection` over a `GlassCard` holding a
   `ProgressView` in a `.frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)` (112,
@@ -263,10 +263,12 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `TournamentPermissions`) and both icon circles `.detailBarIconTransition()`, so a landed entry cross-fades the
   primary and scales the circles in as the layout slides (2026-11-29).
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.run]`: cancel, leave, start,
-  remove-entry and the team card's remove-player and make-captain run only from the confirmation — a centered
+  remove-entry and the team card's remove-player run only from the confirmation (make-captain too from 2026-11-29
+  until its removal 2026-12-01) — a centered
   `.alert(item:)` with an explicit Cancel since 2026-11-29 (a bottom-sheet dialog before); callbacks set
   `confirmation`, never call the view model directly; the action button is destructive iff
-  `confirmation.isDestructive`; the two member cases re-read the entry from `viewModel.detail` before running;
+  `confirmation.isDestructive`; the member case, remove-player, re-reads the entry from `viewModel.detail` before
+  running;
   after a start the section switches to results only when `hasMatches`.
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.segment]`: the bracket
   escapes the readable column only for `.results` with `drawsBracket` and matches, using `bracketInset =
@@ -337,21 +339,19 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   only for `viewModel.myTeam` (the caller's own team on a team tournament); the management menu sits beside every
   member but the caller and only while `viewModel.mayRemovePlayers(from: entry)` (the captain or the organiser, the
   entry registered, the tournament still in registration — the deadline is no bar, so Remove from team stays until
-  the tournament starts, as the backend's leave allows) and holds Remove from team alone (2026-11-30); the
-  hand-over is a "Make captain" button on the teammate's own row (2026-12-01), between the row and the member
-  menu and outside the row's profile link, drawn only while `viewModel.mayMakeCaptain(member, in: entry)` — the
-  caller manages the team (`mayManage`: the same people while registration is open, the deadline included) and
-  the member has an account, is not deleted and is not the captain — so never on a hand-added member, whose row
-  also opens no profile; beside the name the button is `.fixedSize()` (that form is chosen only when every row
-  fits on one line), under the name it may truncate to one line
-  (the card's Change captain menu under the roster, drawn while `viewModel.captainCandidates(in: entry)` was not
-  empty, from 2026-11-30 until then); Invite players (under
-  `mayInvitePlayers(to:)`) and Add player show only under `mayManage` and
+  the tournament starts, as the backend's leave allows) and holds Remove from team alone (2026-11-30); nothing
+  on the card hands the captaincy over (2026-12-01: the team's creator is its captain, and the captain chip
+  follows `entry.isCaptain(_:)`) — the "Make captain" button on the teammate's own row (earlier on 2026-12-01,
+  drawn while `viewModel.mayMakeCaptain(member, in: entry)`) and before it the card's Change captain menu under
+  the roster (from 2026-11-30, drawn while `viewModel.captainCandidates(in: entry)` was not empty) were removed;
+  a hand-added member's row opens no profile; Invite players (under
+  `mayInvitePlayers(to:)`) and Add player show only under `mayManage` (the same people while registration is
+  open, the deadline included) and
   while the team is not `isFull(teamSize:)`, and the actions row draws only then, so a caller who manages nothing
-  and a full team see none (a captain candidate also kept the row until 2026-12-01); the Make captain button and
-  the member menu only set `onConfirm`, the write runs from the
+  and a full team see none (a captain candidate also kept the row until 2026-12-01); the
+  member menu only sets `onConfirm`, the write runs from the
   detail's alert. One gate, `mayManage`, covered the menu and both buttons until the round's review pass
-  (2026-11-29): past the deadline the menu keeps Remove and the card's actions and the Make captain buttons are
+  (2026-11-29): past the deadline the menu keeps Remove and the card's actions are
   gone.
   `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]`: Add is enabled only while
   `TeamNameIssue.issue(in:) == nil` (the backend judges a hand-added name by the team-name limits); the sheet
@@ -372,8 +372,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `.onChange(of: presentedSheet)` presents `.invite` after a `.teamName` dismissal that entered (2026-11-29); the bar's
   Open chat runs
   `viewModel.openChat()`, whose `openedRoom` the view pushes through the shared `chatDestination(item:dependencies:)` (2026-11-15);
-  the bar's Invite presents the invite sheet; the alert runs `cancel()`, `leave()`, `start()`,
-  `removePlayer(_:from:)` or `makeCaptain(_:in:)` (the remove-entry
+  the bar's Invite presents the invite sheet; the alert runs `cancel()`, `leave()`, `start()` or
+  `removePlayer(_:from:)` (`makeCaptain(_:in:)` too from 2026-11-29 until its removal 2026-12-01; the remove-entry
   question moved to `TournamentPeopleView`, 2026-11-27, whose alert runs `removeEntry(_:)`).
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.sheet]`: presenting a sheet
   builds view models through the container: `dependencies.makeEditTournamentViewModel(for:onChange:
@@ -385,8 +385,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   with `dismiss` as `onEntered`;
   focuses the field on appear. `EntryRow` calls `viewModel.joinTeam(entry)`; the
   bar's Join calls `viewModel.join()`. The team card's buttons present the detail's `.invite` and
-  `.addPlayer(entryID:)` sheets and its member menu and Make captain buttons set `confirmation` (2026-11-29; the
-  hand-over through the row's button since 2026-12-01, the Change captain menu of 2026-11-30 before);
+  `.addPlayer(entryID:)` sheets and its member menu sets `confirmation` (2026-11-29; the hand-over set it too —
+  the Change captain menu of 2026-11-30, then the row's Make captain button — until its removal 2026-12-01);
   `AddPlayerSheet` calls `viewModel.addPlayer(named:to:onAdded:)`.
 - `[lily/Features/Tournaments/Views/TournamentDraftForm.swift:TournamentDraftForm]`: writes `viewModel.draft` fields
   through `@Bindable`, in the form and its standalone section views (`name`, `type`, `select(format:)`, `teamSize`, `maxEntries`, `allowsDraws`, `startsAt`,
@@ -400,14 +400,18 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`,
   the team card's rules in `TournamentTeamTests` — the two gates in
-  `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot` — and the cached first frame behind the placeholder's
-  rule in `TournamentDetailCacheTests`, both 2026-11-29; since 2026-11-30 who the captaincy may go to in
-  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly` (the rows' `mayMakeCaptain` since 2026-12-01, the
-  Change captain menu's list before), the bar's chat-as-primary rule in
+  `removalOutlivesTheDeadlineWhileAddingDoesNot` (named `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot`
+  before 2026-12-01) — and the cached first frame behind the placeholder's
+  rule in `TournamentDetailCacheTests`, both 2026-11-29; since 2026-11-30 the bar's chat-as-primary rule in
   `TournamentParticipationTests.onlyAStateWithAButtonOffersAnAction` and Discover's start in
-  `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows`). The card's add-and-remove walk and the
-  hand-over walk (`testMakeCaptainHandsTheTeamOver` since 2026-12-01, `testChangeCaptainHandsTheTeamOver` before,
-  on the mock Tempelhof Sevens) run on a simulator in
-  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`). The placeholder, the menu's order, the
+  `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows`;
+  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, who the captaincy may go to, also of 2026-11-30, was
+  removed 2026-12-01 with the hand-over). The card's add-and-remove walk
+  (`testOwnTeamCardAddsAndRemovesAHandAddedPlayer`) and the walk on the mock Tempelhof Sevens' standing team, a
+  captain removing a teammate with an account through the row's menu
+  (`testCaptainRemovesATeammateFromAStandingTeam`, 2026-12-01), run on a simulator in
+  `./scripts/ci.sh ui` (`lilyUITests/LilyTournamentTests+Team.swift`); the hand-over walk on the mock Tempelhof
+  Sevens (`testChangeCaptainHandsTheTeamOver` of 2026-11-30, `testMakeCaptainHandsTheTeamOver` earlier on
+  2026-12-01) was removed 2026-12-01 with the hand-over. The placeholder, the menu's order, the
   spinner-free buttons, the centred action rows and the cross-fades have no test of their own: check them as
   rendered.

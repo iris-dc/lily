@@ -70,27 +70,6 @@ extension MockTournamentRepository {
         return entries[index].replacingUser(MockTournamentFixtures.callerMarker, with: identity.currentUserID)
     }
 
-    /// The captain or the organiser hands the captaincy to a member while registration is open; a hand-added player
-    /// cannot hold it (the backend refuses them as not in the entry). The root is stamped, as the backend touches it.
-    func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry {
-        try requireCaller()
-        let detail = try readable(id)
-        guard let index = detail.entries.firstIndex(where: { $0.id == entryID }) else { throw AppError.entryNotFound }
-        let entry = detail.entries[index]
-        try requireManages(entry, in: detail)
-        let caller = MockTournamentFixtures.callerMarker
-        let target = userID == identity.currentUserID ? caller : userID
-        guard let member = entry.members.first(where: { $0.userId == target }), !member.isManual else {
-            throw AppError.entryNotFound
-        }
-        guard detail.tournament.isRegistrationOpen(now: now()) else { throw AppError.registrationClosed }
-        var entries = detail.entries
-        entries[index] = entry.transferringCaptain(to: target)
-        store(counting(detail.replacing(entries: entries), entries: detail.tournament.entryCount))
-        logger.info(.tournaments, "Tournament \(id): captaincy of entry \(entryID) moved")
-        return entries[index].replacingUser(caller, with: identity.currentUserID)
-    }
-
     /// The captain of the entry or the organiser; the backend's FORBIDDEN for anyone else.
     private func requireManages(_ entry: TournamentEntry, in detail: TournamentDetail) throws {
         let caller = MockTournamentFixtures.callerMarker

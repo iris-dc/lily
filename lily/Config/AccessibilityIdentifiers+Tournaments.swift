@@ -82,11 +82,6 @@ nonisolated extension AccessibilityIdentifiers {
         "tournament-team-invite-\(entryID)"
     }
 
-    /// "Make captain" on a teammate's row of the Your team card.
-    static func tournamentMakeCaptain(_ userID: String) -> String {
-        "tournament-make-captain-\(userID)"
-    }
-
     /// A member's management menu on the Your team card.
     static func tournamentMemberMenu(_ userID: String) -> String {
         "tournament-member-menu-\(userID)"

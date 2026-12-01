@@ -6,7 +6,7 @@ Source: `lily/Features/Tournaments/Interfaces/`
 
 The protocol boundary of the Tournaments feature. `TournamentRepository` is the contract every caller depends on for
 tournament reads and writes (lists, detail, create and edit, entries, teams and their management — a member added by
-name, the captaincy handed over (2026-11-29) — the match lifecycle, start and
+name (2026-11-29; the captaincy hand-over of the same day was removed 2026-12-01) — the match lifecycle, start and
 cancel); its concrete types live in [`../Implementations/EGM.md`](../Implementations/EGM.md) (`RemoteTournamentRepository`
 over the API client, `MockTournamentRepository` for the simulator and UI tests). `TournamentDraftEditing` refines the
 shared sheet contract `DraftSubmitting` (`lily/Core/UI/Interfaces/DraftSubmitting.swift`) with what the tournament
@@ -19,7 +19,8 @@ are plain declarations under the app target's default `@MainActor` isolation.
 ## Interface
 
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository]`: `protocol TournamentRepository`,
-  no inherited protocols or associated types; every requirement is `async throws`:
+  no inherited protocols or associated types; every requirement is `async throws` (sixteen;
+  `makeCaptain(id:entryID:userID:)` of 2026-11-29, the seventeenth, was removed 2026-12-01):
 
 ```swift
 func tournaments(in scope: TournamentScope, near position: Coordinate?) async throws -> [Tournament]
@@ -29,7 +30,6 @@ func update(id: String, _ draft: TournamentDraft) async throws -> TournamentDeta
 func join(id: String, teamName: String?) async throws -> TournamentEntry
 func joinTeam(id: String, entryID: String) async throws -> TournamentEntry
 func addMember(id: String, entryID: String, name: String) async throws -> TournamentEntry
-func makeCaptain(id: String, entryID: String, userID: String) async throws -> TournamentEntry
 func leave(id: String, entryID: String, userID: String) async throws -> TournamentEntry?
 func removeEntry(id: String, entryID: String) async throws
 func start(id: String) async throws -> TournamentDetail
@@ -121,8 +121,10 @@ honour them.
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.addMember]` (2026-11-29):
   the captain or the organiser adds a player by name alone — no account behind them, the team's count grows and no
   room moves; the backend judges the name by the team-name limits.
-- `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.makeCaptain]` (2026-11-29):
-  the captain or the organiser hands the captaincy to a member of the entry, never to a hand-added player.
+- `TournamentRepository.makeCaptain` (2026-11-29; removed 2026-12-01): the captain or the organiser handed the
+  captaincy to a member of the entry, never to a hand-added player. The protocol has no hand-over now: the team's
+  creator is its captain, and the captaincy moves only when the captain leaves or is removed (the backend's
+  succession, mirrored by `[lily/Features/Tournaments/Models/TournamentEntry.swift:TournamentEntry.removing]`).
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.leave]`: returns `nil` when
   the entry emptied and is gone; the caller may be the player, their captain or the organiser.
 - `[lily/Features/Tournaments/Interfaces/TournamentRepository.swift:TournamentRepository.removeEntry]`:

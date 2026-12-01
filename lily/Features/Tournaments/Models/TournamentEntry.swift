@@ -85,17 +85,6 @@ nonisolated struct TournamentEntry: Identifiable, Hashable, Codable, Sendable {
         return copy
     }
 
-    /// The captaincy handed to `userID`, who leads the members like a fresh captain would (the backend keeps the
-    /// captain first).
-    func transferringCaptain(to userID: String) -> TournamentEntry {
-        var copy = self
-        copy.captainUserId = userID
-        if let index = copy.members.firstIndex(where: { $0.userId == userID }) {
-            copy.members.insert(copy.members.remove(at: index), at: 0)
-        }
-        return copy
-    }
-
     /// The entry with `marker` read as `userID` wherever a fixture names them; the mock stores the caller as a marker.
     func replacingUser(_ marker: String, with userID: String?) -> TournamentEntry {
         guard let userID else { return self }

@@ -45,7 +45,7 @@ extension TournamentDetailViewModel {
         return detail?.entry(id: entryID)
     }
 
-    /// Whether entries may still grow: the window add-by-name and the captaincy share (status and deadline).
+    /// Whether entries may still grow: add-by-name's window (status and deadline).
     var isRegistrationOpen: Bool {
         tournament?.isRegistrationOpen(now: now()) == true
     }
@@ -57,17 +57,10 @@ extension TournamentDetailViewModel {
         return role.isOrganizer || entry.isCaptain(identity.currentUserID)
     }
 
-    /// Whether the caller may still add a player or hand the captaincy over: the same people, while registration is
-    /// open, the deadline included.
+    /// Whether the caller may still add a player: the same people, while registration is open, the deadline
+    /// included.
     func mayManage(_ entry: TournamentEntry) -> Bool {
         mayRemovePlayers(from: entry) && isRegistrationOpen
-    }
-
-    /// Whether the caller may hand the captaincy to this member, for the row's "Make captain": a teammate with an
-    /// account who is not the captain, while the caller manages the team. A hand-added player and a deleted account
-    /// can captain nothing.
-    func mayMakeCaptain(_ member: EntryMember, in entry: TournamentEntry) -> Bool {
-        mayManage(entry) && !member.isManual && member.deleted != true && !entry.isCaptain(member.userId)
     }
 
     /// The captain adds a teammate who has no account, by name; the sheet closes when the fresh detail lists them.
@@ -91,16 +84,6 @@ extension TournamentDetailViewModel {
                                       })
         if added { onAdded() }
         return added
-    }
-
-    /// The captaincy goes to `member`: the fresh detail shows the chip moved.
-    func makeCaptain(_ member: EntryMember, in entry: TournamentEntry) async {
-        await settleEntry("Make captain",
-                          writing: { [self] in
-                              _ = try await repository.makeCaptain(id: destination.id, entryID: entry.id, userID: member.userId)
-                              logger.info(.tournaments, "Tournament \(destination.id): entry \(entry.id) captaincy moved")
-                          },
-                          landedWhen: { $0.entry(id: entry.id)?.captainUserId == member.userId })
     }
 
     /// The captain or the organiser takes a player out of the team; the caller's own exit is `leave()`.

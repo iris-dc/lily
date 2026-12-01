@@ -41,7 +41,6 @@ nonisolated extension AppBranding {
         static var addPlayer: String { localized("Add player") }
         static var playerNamePlaceholder: String { localized("Player name") }
         static var addPlayerNote: String { localized("For a teammate who isn't on iskra; they count toward the team's size.") }
-        static var makeCaptainAction: String { localized("Make captain") }
         static var removeFromTeam: String { localized("Remove from team") }
         static var leave: String { localized("Leave tournament") }
         static var captain: String { localized("Captain") }
@@ -93,10 +92,6 @@ nonisolated extension AppBranding {
 
         static func removePlayerConfirmation(name: String) -> String {
             localized("Remove \(name) from your team?")
-        }
-
-        static func makeCaptainConfirmation(name: String) -> String {
-            localized("Make \(name) the captain?")
         }
 
         static func leaveConfirmation(name: String) -> String {

@@ -41,7 +41,6 @@ final class FakeTournamentRepository: TournamentRepository, HoldsRequests {
     private(set) var removedEntries: [(id: String, entryID: String)] = []
     /// Recorded by the `+Team` file, hence not `private(set)`.
     var addedMembers: [AddedMember] = []
-    var captainChanges: [CaptainChange] = []
     private(set) var cancelledIDs: [String] = []
     private(set) var startedIDs: [String] = []
     private(set) var schedules: [(matchID: String, schedule: MatchSchedule)] = []

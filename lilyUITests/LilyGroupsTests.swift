@@ -196,8 +196,7 @@ final class LilyGroupsTests: LilyUITestCase {
                       "the fixture history shows")
 
         let text = "See you at seven"
-        let composer = app.descendants(matching: .any)["chat-composer"]
-        enter(text, into: composer)
+        let composer = enterMessage(text)
         let send = app.buttons["chat-send"]
         assertBecomesEnabled(send, "text enables Send")
         send.tap()

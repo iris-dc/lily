@@ -147,16 +147,17 @@ A tournament (slice L1 of the tournaments plan, 2026-10-04; debug builds, behind
   sheet hosted by `TournamentPeopleView`. Machine translations for the two new keys; the native read owed since
   2026-11-27 covers them.
 
-## 2026-11-29 (second round): the Your team card, hand-added players and the captaincy
+## 2026-11-29 (second round): the Your team card, hand-added players and the captaincy (the hand-over removed 2026-12-01)
 
 The owner: team management was concealed in the People push and a team's captain had no way to fill it. The caller's
 own team now manages itself on the detail (`TournamentTeamCard`, under People): the roster with the captain chip,
 "Invite players" and "Add player" while a seat is free, and a menu beside every other member (make captain for real
-members, remove from team; both ask through the shared confirmation, now a centered alert). The entries list dropped
+members (removed 2026-12-01), remove from team; both ask through the shared confirmation, now a centered alert). The entries list dropped
 last round's own-team "Invite players": the People push reads and joins, the card manages. Wire: members carry
 `manual: true` for a hand-added player (`POST .../entries/{entryId}/members/manual {name}`, judged by the team-name
 limits), and `PUT .../entries/{entryId}/captain {userId}` moves the captaincy (never to a manual member, who has no
-account, no profile and no room row); Laurel grew both endpoints the same day. `mayManage` = captain or organiser,
+account, no profile and no room row; the route and its client call removed 2026-12-01); Laurel grew both endpoints
+the same day. `mayManage` = captain or organiser,
 while the entry stands and registration is open; writes settle on the fresh detail like every entry write
 (`TournamentTeamTests`, the card walk in `LilyTournamentTests+Team`). Deploy Laurel before shipping this build: the
 app sends the new routes.
@@ -180,8 +181,8 @@ app sends the new routes.
   preload) draws `TournamentTeamPlaceholder`, a card of a short roster's height, so the page starts close to where it
   will stand. A guest's rosterless read is not cached. Tests: `TournamentDetailCacheTests`.
 - **Tempelhof Sevens** (`MockTournamentFixtures+TempelhofSevens`): a fifth fixture, Aiko's, in which the caller captains
-  "Night Owls", six of seven in, five with accounts and "Kuba" added by hand, registration open, so add / make captain /
-  remove are a tap away on a mock run. The mock now keeps hand-added players out of the room (roster, member count,
+  "Night Owls", six of seven in, five with accounts and "Kuba" added by hand, registration open, so add / make captain
+  (removed 2026-12-01) / remove are a tap away on a mock run. The mock now keeps hand-added players out of the room (roster, member count,
   no departure and no epoch bump when one is removed), as Laurel does (`MockTempelhofSevensTests`).
 - **Team requirements at creation** (the owner asked whether a team's maximum size can be set): it can, on the
   wizard's Entries page: "Teams of N" (1 to 11, fixed once the tournament exists) is the most players a team may hold,
@@ -190,14 +191,16 @@ app sends the new routes.
 - **Removal outlives the deadline** (review): the Your team card's member menu follows `mayRemovePlayers(from:)`
   (status `registration`, as Laurel's leave asks), while Add player and Make captain follow `mayManage` (registration
   open, the deadline included, as Laurel's add and hand-over ask). The mock's add and hand-over now refuse past the
-  deadline and stamp the root, like the backend.
+  deadline and stamp the root, like the backend. (Make captain and the hand-over removed 2026-12-01; the rule stands
+  for Add player.)
 
 ## 2026-11-30: the Your team card's actions, and Change captain
 
 The owner's seventh round: the hand-over was hidden in each member's "…" menu, the card's buttons hugged the leading
 edge and read too heavy.
 
-- **Change captain is a button of its own** (superseded 2026-12-01: "Make captain" on the teammate's row; the
+- **Change captain is a button of its own** (superseded 2026-12-01, then the hand-over was removed altogether the
+  same day: "Make captain" on the teammate's row; the
   menu, `captainCandidates(in:)`, `tournament-change-captain` and `testChangeCaptainHandsTheTeamOver` are gone). Under the roster, beside Invite players and Add player: a menu listing
   the teammates the captaincy can go to (`TournamentDetailViewModel.captainCandidates(in:)`: members with an account,
   not deleted, not the captain, and only while the caller manages the team); picking one raises the existing
@@ -210,7 +213,7 @@ edge and read too heavy.
 - Tests: `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, `FlowArrangementTests`, and the UI walk
   `LilyTournamentTests.testChangeCaptainHandsTheTeamOver` on the Tempelhof Sevens.
 
-## 2026-12-01: Make captain sits on the teammate's row
+## 2026-12-01: Make captain sits on the teammate's row (removed the same day, see the next note)
 
 The "Change captain" menu under the roster (2026-11-30) was still not where the owner looked: the hand-over belongs
 on the person it goes to. Every teammate who can take the captaincy now carries a "Make captain" capsule on their own
@@ -222,3 +225,19 @@ name, Russian's "Сделать капитаном", a large text size) the butt
 review's find: a fixed-size capsule squeezed the name out), and VoiceOver hears whose button it is. Tests:
 `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, the UI walk
 `LilyTournamentTests.testMakeCaptainHandsTheTeamOver`.
+
+## 2026-12-01 (second change): no captaincy hand-over; the creator is the captain
+
+The owner tried the row button on a real tournament whose only teammate was hand-added (no account, so no button)
+and decided the function is not worth its confusion: "the creator is a captain". The hand-over is gone from the
+app and from Laurel: the "Make captain" button, its alert and copy, `mayMakeCaptain` / `makeCaptain`, the
+repository call, `CaptainPayload`, the path, the mock's and the fake's versions and their tests; in Laurel the
+`PUT /api/tournaments/{id}/entries/{entryId}/captain` route with its request, service method and tests. What stays:
+the captain chip, the captain's rights (invite, add by name, remove a player, report results), and the automatic
+succession when a captain leaves (the next member with an account, never a hand-added one; a team with none left
+is deleted), with the leave's pin on the captain it read. The hand-added players of 2026-11-29 are untouched. The
+order of deploys does not matter: an app build that still shows the button would get a refusal from a Laurel
+without the route, and only the owner's development builds ever had it.
+The UI suite keeps a walk over the Tempelhof Sevens' standing team in the hand-over's place
+(`testCaptainRemovesATeammateFromAStandingTeam`: teammates with accounts beside a hand-added one, a removal through
+the row's menu), so a roster of real teammates is still rendered by a test.

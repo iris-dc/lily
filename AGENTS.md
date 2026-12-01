@@ -107,7 +107,9 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
    constants in config files; logic covered by passing tests; no memory or connection leaks; distributed-systems safety;
    errors reach the shared popup; key events logged; everything runs locally; **every UI change checked as rendered on a
    simulator**, not only by reading the code; `README.md` and the `docs/notes/` file of the area reflect the change.
-3. Refactor and re-run until the review passes, then run `./scripts/ci.sh all`.
+3. Refactor and re-run until the review passes. On `staging` the checks are lint, build, the unit tests and the UI
+   tests of what changed; the full `./scripts/ci.sh all` is required before `staging` is merged into `main`, not
+   before a `staging` commit.
 4. Only then commit, and only when the user asks.
 
 ## Where things live

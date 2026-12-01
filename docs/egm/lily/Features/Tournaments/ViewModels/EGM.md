@@ -86,12 +86,13 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `myTeam: TournamentEntry?` (the caller's own team, `nil` on an individual tournament or before they entered),
   `isRegistrationOpen: Bool` (status and deadline against `now()`), `mayRemovePlayers(from entry:) -> Bool` and
   `mayManage(_ entry:) -> Bool` (two gates since the round's review pass, 2026-11-29),
-  `mayMakeCaptain(_ member:in entry:) -> Bool` (2026-12-01, whether the captaincy may go to this member, for the
-  row's "Make captain"; it replaced `captainCandidates(in entry:) -> [EntryMember]` of 2026-11-30, the list
-  behind the card's "Change captain" menu),
-  `@discardableResult addPlayer(named:to:onAdded: () -> Void = {}) async -> Bool`,
-  `makeCaptain(_ member:in entry:) async` and `removePlayer(_ member:from entry:) async` (a teammate's removal
-  through `repository.leave`; the caller's own exit stays `leave()`).
+  `@discardableResult addPlayer(named:to:onAdded: () -> Void = {}) async -> Bool` and
+  `removePlayer(_ member:from entry:) async` (a teammate's removal
+  through `repository.leave`; the caller's own exit stays `leave()`). The captaincy hand-over was removed
+  2026-12-01 (the team's creator is its captain): `makeCaptain(_ member:in entry:) async` (2026-11-29) and its
+  gate `mayMakeCaptain(_ member:in entry:) -> Bool` (earlier that day, for the row's "Make captain"; it had
+  replaced `captainCandidates(in entry:) -> [EntryMember]` of 2026-11-30, the list behind the card's "Change
+  captain" menu) are gone.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.report]`:
   `hasMatches`, `actions(for:) -> MatchActions`, `entryName(_:) -> String`, `start() async`, and the
   `@discardableResult ... async -> Bool` writes `report(_:scoreA:scoreB:)`, `confirm(_:)`, `dispute(_:)`,
@@ -194,12 +195,12 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `.termsRequired`; they are shown, never swallowed.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.settleEntry]`:
   entry writes answer an entry only, so `join`, `createTeam`, `joinTeam`, `leave`, `removeEntry` and the team
-  management (`addPlayer`, `makeCaptain`, `removePlayer`; 2026-11-29) refetch with
-  `load(reportingFailures: false)` after an answer; a `.network` or `.tournamentActionFailed`
+  management (`addPlayer`, `removePlayer`; 2026-11-29 — `makeCaptain` too until its removal 2026-12-01) refetch
+  with `load(reportingFailures: false)` after an answer; a `.network` or `.tournamentActionFailed`
   (`leavesTournamentWriteOutcomeUnknown`), and every `isTournamentRefusal` except `.termsRequired` and `.tryAgain`, read the
   detail back through `LostAnswer<TournamentDetail>` (`repository.tournament(id:)` applied through `accept`); a lost
   answer whose fresh detail shows the intent (`hasEntered`, `!hasEntered`, the entry gone, the named player listed,
-  the captaincy on the member, the removed player out) counts as landed and reports
+  the removed player out) counts as landed and reports
   nothing. `join`, `createTeam`, `joinTeam` and `leave` reload Mine when the write landed, because the backend moves
   the caller's room in the same transaction (the team-management writes move no room);
   `pushOptIn.offerReminders()` runs only after a landed enter, outside the gate; `createTeam` runs
@@ -210,14 +211,15 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `permissions.canInvite`, registered and not `isFull(teamSize:)` — the Your team card's "Invite players" gate,
   pinned by `TournamentDetailViewModelTests` (2026-11-29); `mayRemovePlayers(from:)` needs a registered entry, the
   tournament's status `.registration` and the caller its captain or the organiser — the deadline is no bar, as it
-  is none to the backend's leave — and `mayManage(_:)` is that and `isRegistrationOpen`, the deadline included: the
-  window add-by-name and the captaincy share (one gate, `mayManage`, for all three until the round's review pass;
-  `TournamentTeamTests`, `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot`, 2026-11-29).
-  `mayMakeCaptain(_:in:)` (2026-12-01) is `mayManage(entry) && !member.isManual && member.deleted != true &&
-  !entry.isCaptain(member.userId)`: a hand-added player and a deleted account can captain nothing, the captain is
-  never offered their own place, and a caller who manages nothing hands nothing over (`TournamentTeamTests`,
-  `theCaptaincyCanGoToARealTeammateOnly`; the same rule as the list `captainCandidates(in:)` of 2026-11-30, which
-  it replaced, asked per member).
+  is none to the backend's leave — and `mayManage(_:)` is that and `isRegistrationOpen`, the deadline included:
+  add-by-name's window (the captaincy hand-over shared it until its removal 2026-12-01; one gate, `mayManage`, for
+  adding, the hand-over and removal until the round's review pass, 2026-11-29; `TournamentTeamTests`,
+  `removalOutlivesTheDeadlineWhileAddingDoesNot`, named `removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot`
+  before 2026-12-01).
+  `mayMakeCaptain(_:in:)` (earlier on 2026-12-01: `mayManage(entry) && !member.isManual && member.deleted != true
+  && !entry.isCaptain(member.userId)`, pinned by `theCaptaincyCanGoToARealTeammateOnly`; the same rule as the list
+  `captainCandidates(in:)` of 2026-11-30, which it replaced, asked per member) was removed 2026-12-01 with the
+  hand-over and its test: the view model moves no captaincy.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.writeMatch]`:
   only `.network` and `.tournamentActionFailed` (`leavesTournamentWriteOutcomeUnknown`, the same rule as the entry
   writes') leave a match write's outcome unknown and trigger `readBack`; a refusal propagates as the backend's word. `readBack` refetches the detail and asks `MatchWrite.landed(on:callerID:)`:
@@ -272,10 +274,11 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `navigationDestination(item:)` pushes the chat on the detail's own stack, so Back returns here; no `AppNavigation`
   mutation since 2026-11-15; `cancel` calls `repository.cancel(id:)` and logs "Tournament ... cancelled".
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.enter]`:
-  `repository.join`, `joinTeam`, `leave` (also for a teammate's removal), `removeEntry`, `addMember` and
-  `makeCaptain` (2026-11-29); `myGroups.reload()`; `pushOptIn.offerReminders()`; info
-  logs "joined as entry", "left (entry ...)", "entry ... removed", "player added to entry ...", "entry ...
-  captaincy moved", "... removed from entry ...".
+  `repository.join`, `joinTeam`, `leave` (also for a teammate's removal), `removeEntry` and `addMember`
+  (2026-11-29; `makeCaptain` of the same day removed 2026-12-01); `myGroups.reload()`;
+  `pushOptIn.offerReminders()`; info
+  logs "joined as entry", "left (entry ...)", "entry ... removed", "player added to entry ...", "... removed from
+  entry ..." ("entry ... captaincy moved" left with `makeCaptain` 2026-12-01).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Matches.swift:TournamentDetailViewModel.report]`:
   `repository.start`, `report`, `confirm`, `dispute`, `walkover`, `schedule`, plus one extra
   `repository.tournament(id:)` read-back after an unknown outcome; info logs per match ("Match ... of tournament
@@ -302,6 +305,7 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   included; the last pins the cached first frame, the newer preview winning, the removal of a gone tournament, a
   cached first frame's 404 as the empty state, the guest's read left out, and the list's offer to the preloader
   through `TournamentHarness`'s `cache:` and `preloader:` parameters). Since 2026-11-30
-  `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly` pins the captaincy's rule (`mayMakeCaptain(_:in:)`
-  since 2026-12-01, `captainCandidates(in:)` before) and
-  `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows` pins `start(from:)`.
+  `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows` pins `start(from:)`
+  (`TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, which pinned the hand-over's rule from the same
+  day, was removed 2026-12-01 with `mayMakeCaptain(_:in:)`; `theCaptaincyMovesAndARemovedPlayerLeavesTheRoster`
+  became `aRemovedPlayerLeavesTheRoster`).

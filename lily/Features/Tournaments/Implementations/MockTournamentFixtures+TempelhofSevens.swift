@@ -2,7 +2,7 @@ import Foundation
 
 /// The fifth fixture: Aiko's "Tempelhof Sevens", a public seven-a-side round robin in registration in which the
 /// caller captains a team, "Night Owls": six of seven in, five with accounts and one the captain added by name, so
-/// every team-management path is a tap away on a mock run (add a player, hand the captaincy over, remove someone,
+/// every team-management path is a tap away on a mock run (add a player, remove someone,
 /// invite into the last seat). Two other teams are in. It lists after the others on Explore and Home (it starts last
 /// and sits furthest from the demo centre). Everyone in it is someone the caller already shares an earlier-listed
 /// group with, so the invite pool names nobody through this room. A file of its own so the fixture enum stays under

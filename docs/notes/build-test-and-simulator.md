@@ -152,7 +152,7 @@ The same day's gate: `LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed onc
 showed; 118 other UI tests green) and passed three times of three alone, the chat-send flake again; the iPad stage,
 which `ci.sh all` did not reach after the failure, was run on its own and passed.
 
-## 2026-12-01: a mid-page target needs a measured drag
+## 2026-12-01: a mid-page target needs a measured drag (the helper left with its one test the same day)
 
 `dragUpUntilHittable` flicks about 410 pt per drag and asks hittability through a one-second predicate wait. For a
 row at the end of a page that is fine (the content stops at its end); for a button with a screenful below it (the
@@ -161,3 +161,14 @@ the next flick carried it under the navigation bar: "element never dragged into 
 of three and in the gate. `dragToMiddle(_:)` (`LilyUITestCase+Elements`) reads the element's frame and drags it
 to the middle slowly with a hold, so nothing coasts; three of three after. The gate's other 118 UI tests were
 green on the same tree; the iPad stage, which `ci.sh all` did not reach, was run on its own.
+
+## 2026-12-01: the chat-send flake was a dropped keystroke
+
+`LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed again in a gate (three of the last five), always green
+alone. The result bundle's failure-time hierarchy (`xcrun xcresulttool export attachments --path
+build/results/ui-tests.xcresult --output-path <dir> --test-id "LilyGroupsTests/testOpenChatSendShowsOwnBubble()"`,
+the "App UI hierarchy" text) showed the sent bubble reading "Se you at seven": the keyboard, still sliding in,
+dropped the second keystroke, and the bubble is looked up by its exact text. The product was right; the typing
+was not. `enterMessage(_:)` (`LilyUITestCase+Screens`) types into the composer, reads the field back and replaces
+the text when it differs; the three tests that send a message and look for its bubble use it. Read the hierarchy
+attachment before calling a UI failure a flake.

@@ -35,22 +35,25 @@ extension LilyTournamentTests {
         XCTAssertTrue(labelled("Ola Zimna").waitForNonExistence(timeout: 10), "the player left the card")
     }
 
-    /// On the caller's own team in the Tempelhof Sevens every teammate with an account carries a Make captain
-    /// button; it asks first, and the hand-over takes the team's management with it.
+    /// The Tempelhof Sevens opens on the caller's standing team: teammates with accounts beside a hand-added one,
+    /// and the captain takes a real teammate out through the row's menu.
     @MainActor
-    func testMakeCaptainHandsTheTeamOver() {
+    func testCaptainRemovesATeammateFromAStandingTeam() {
         tapSignInWithApple()
         openFromHome(app.buttons[MockIDs.tempelhofSevensRow], segment: "Tournaments")
         XCTAssertTrue(app.navigationBars["Tempelhof Sevens"].waitForExistence(timeout: 10))
-        let jonas = app.buttons["tournament-make-captain-mock-user-jonas"]
-        XCTAssertTrue(jonas.waitForExistence(timeout: 10), "the captain can hand the team to a teammate")
-        dragToMiddle(jonas)
-        let handAdded = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tournament-make-captain-manual#'"))
-        XCTAssertFalse(handAdded.firstMatch.exists, "a hand-added player can captain nothing")
-        jonas.tap()
-        confirm("Make captain")
+        // The card's last control: with it on screen the lower rows of the roster are too.
+        let add = app.buttons["tournament-add-player"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "the captain's card offers its management")
+        dragUpUntilHittable(add)
 
-        XCTAssertTrue(jonas.waitForNonExistence(timeout: 10), "the team's management went with the captaincy")
-        XCTAssertFalse(app.buttons["tournament-add-player"].exists, "a plain member adds nobody")
+        let sam = app.descendants(matching: .any)["participant-row-mock-user-sam"]
+        XCTAssertTrue(sam.waitForExistence(timeout: 5), "a teammate with an account has a row")
+        app.buttons["tournament-member-menu-mock-user-sam"].tap()
+        let remove = app.buttons["tournament-remove-player"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        confirm("Remove from team")
+        XCTAssertTrue(sam.waitForNonExistence(timeout: 10), "the teammate left the card")
     }
 }

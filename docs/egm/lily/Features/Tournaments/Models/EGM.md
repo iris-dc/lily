@@ -49,7 +49,8 @@ nothing here performs I/O or touches shared state. Limits come from
   tombstone and the hand-added flag — a player the captain named with no account behind the `manual#<ulid>` id,
   read as `isManual`; both absent unless true, the latter 2026-11-29), seed, status: EntryStatus, createdAt)`;
   `memberCount`, `isRegistered`, `isFull(teamSize:)`, `contains(userID:)`, `isCaptain(_:)`; copy-returning
-  `adding(_:)`, `removing(userID:)`, `transferringCaptain(to:)` (2026-11-29), `replacingUser(_:with:)`.
+  `adding(_:)`, `removing(userID:)`, `replacingUser(_:with:)` (`transferringCaptain(to:)` of 2026-11-29 removed
+  2026-12-01 with the captaincy hand-over).
 - `[lily/Features/Tournaments/Models/TournamentFormat.swift:TournamentFormat]`: five `WireNamedKind` enums, each
   with `known`, `wireName` and a `case unknown(String)` (no `CaseIterable`): `TournamentFormat` (`single_elimination`,
   `round_robin`; `displayName`, `entriesRange`, `minimumEntriesToStart`, `drawsBracket`), `TournamentStatus`
@@ -78,7 +79,8 @@ nothing here performs I/O or touches shared state. Limits come from
 - `[lily/Features/Tournaments/Models/TournamentPayloads.swift:CreateTournamentPayload]`: `Encodable`-only bodies
   `CreateTournamentPayload` and `UpdateTournamentPayload` (failable `init?(draft:)`), `CreateEntryPayload(name?)`,
   `MatchResultPayload(scoreA, scoreB)`, `WalkoverPayload(winnerEntryId)`, `MatchSchedulePayload(init(schedule:))`,
-  and the team-management bodies `ManualMemberPayload(name)` and `CaptainPayload(userId)` (2026-11-29).
+  and the team-management body `ManualMemberPayload(name)` (2026-11-29; `CaptainPayload(userId)` of the same day
+  removed 2026-12-01).
 - `[lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentRole]`: `enum { guest, organizer,
   entrant(entryID:), outsider }` from `(tournament, userID)`; `TournamentParticipation { hidden, join, createTeam,
   leave, entered, registrationClosed, full }` from `(tournament, userID, now)`, with `offersAction: Bool`
@@ -104,8 +106,9 @@ nothing here performs I/O or touches shared state. Limits come from
   `slotHeight(round:cellHeight:spacing:)`, `roundTitle(round:of:format:)`. Both are caseless namespaces.
 - `[lily/Features/Tournaments/Models/TeamNameIssue.swift:TeamNameIssue]`: `enum { tooShort, tooLong }`, `issue(in:)`.
   `[lily/Features/Tournaments/Models/TournamentConfirmation.swift:TournamentConfirmation]`: `enum { cancel, leave,
-  start, removeEntry(TournamentEntry), removePlayer(EntryMember, entryID:), makeCaptain(EntryMember, entryID:) }`
-  (the member cases 2026-11-29) with `title(name:)`, `message(entries:)`, `buttonTitle`, `isDestructive`.
+  start, removeEntry(TournamentEntry), removePlayer(EntryMember, entryID:) }` (`removePlayer` 2026-11-29;
+  `makeCaptain(EntryMember, entryID:)` of the same day removed 2026-12-01) with `title(name:)`,
+  `message(entries:)`, `buttonTitle`, `isDestructive`.
 - `[lily/Features/Tournaments/Models/TournamentSchedule.swift:TournamentSchedule]`: namespace with nested `Pairing`;
   `pairings(format:seeds:)`, `matchID(round:position:)`.
 
@@ -159,10 +162,12 @@ nothing here performs I/O or touches shared state. Limits come from
   inits return nil without a coordinate; `visibility` is sent only for a standalone tournament; an update never
   carries `type`, `format`, `teamSize`, `group` or `visibility`; a `MatchSchedulePayload` with both fields nil clears
   the schedule.
-- `[lily/Features/Tournaments/Models/TournamentEntry.swift:TournamentEntry.removing(userID:)]`: nil when no member
-  remains; when the captain is removed, the captaincy passes to the first remaining member in join order.
-  `transferringCaptain(to:)` sets `captainUserId` and moves that member to the head of `members`, as the backend
-  keeps the captain first (2026-11-29).
+- `[lily/Features/Tournaments/Models/TournamentEntry.swift:TournamentEntry.removing(userID:)]`: nil once no
+  account-holding member remains (a team of hand-added players has no owner, so the entry goes whole; 2026-11-29);
+  when the captain is removed, the captaincy passes to the first remaining account-holding member in join order,
+  never to a hand-added one. This succession is the only way the captaincy moves: `transferringCaptain(to:)`
+  (2026-11-29: it set `captainUserId` and moved that member to the head of `members`, as the backend keeps the
+  captain first) was removed 2026-12-01 with the captaincy hand-over.
 - `[lily/Features/Tournaments/Models/TournamentMatch.swift:TournamentMatch.settled]`: a settled score sets
   `.confirmed`, the confirmer stamps, and `winnerEntryId` nil on a draw; `reporting` only overwrites the report;
   `confirming` is a no-op without both scores; `disputing()` clears the report, returns to `.scheduled`/`.pending` and
@@ -213,8 +218,9 @@ nothing here performs I/O or touches shared state. Limits come from
   seed N, byes fall to top seeds and advance at once); round robin is the circle method, no `nextMatchId`.
 - `[lily/Features/Tournaments/Models/TeamNameIssue.swift:TeamNameIssue.issue(in:)]`: trimmed `wireLength` against
   `AppConfig.Tournaments.teamNameLength` (`2...40`; a hand-added player's name is judged by the same limits,
-  2026-11-29). `TournamentConfirmation`: every case but `.start` and `.makeCaptain` is destructive (2026-11-29)
-  and only `.start` has a message. `TournamentDetailSection.title(for:)` reads bracket or standings by
+  2026-11-29). `TournamentConfirmation`: every case but `.start` is destructive and only `.start` has a message
+  (`.makeCaptain`, the other non-destructive case of 2026-11-29, removed 2026-12-01).
+  `TournamentDetailSection.title(for:)` reads bracket or standings by
   `format.drawsBracket` (the teams-or-players title is the pushed entries list's, 2026-11-27).
 
 ## Side Effects

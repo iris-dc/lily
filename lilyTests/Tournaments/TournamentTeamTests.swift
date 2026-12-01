@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The Your team card's rules and writes: who manages the caller's team, adding a player by hand, the captaincy
-/// moving and a removal, each settled by the fresh detail like every entry write.
+/// The Your team card's rules and writes: who manages the caller's team, adding a player by hand and a removal,
+/// each settled by the fresh detail like every entry write.
 @MainActor
 struct TournamentTeamTests {
     private let harness = TournamentHarness()
@@ -65,8 +65,8 @@ struct TournamentTeamTests {
     }
 
     /// Past the deadline and before the start the captain may still take a player out (the backend's leave asks for
-    /// the status alone), but no longer add one or hand the captaincy over.
-    @Test func removalOutlivesTheDeadlineWhileAddingAndTheCaptaincyDoNot() async throws {
+    /// the status alone), but no longer add one.
+    @Test func removalOutlivesTheDeadlineWhileAddingDoesNot() async throws {
         let closed = TournamentHarness.now.addingTimeInterval(-60)
         let start = TournamentHarness.now.addingTimeInterval(86_400)
         let you = EntryMember(userId: TestFixtures.user.id, displayName: "You")
@@ -82,7 +82,7 @@ struct TournamentTeamTests {
         let entry = try #require(viewModel.detail?.entry(id: "e-mine"))
 
         #expect(viewModel.mayRemovePlayers(from: entry), "the status alone gates a removal")
-        #expect(!viewModel.mayManage(entry), "the deadline closes adding and the captaincy")
+        #expect(!viewModel.mayManage(entry), "the deadline closes adding")
     }
 
     /// The name goes out trimmed, the sheet's closure runs on the landed write, and the fresh detail lists the
@@ -101,38 +101,13 @@ struct TournamentTeamTests {
         #expect(viewModel.myTeam?.members.contains { $0.displayName == "Ola Zimna" && $0.isManual } == true)
     }
 
-    /// Make captain shows on the teammates who can take it: never the captain, a hand-added player or a deleted
-    /// account, and on nobody for a caller who manages nothing.
-    @Test func theCaptaincyCanGoToARealTeammateOnly() async throws {
-        let members = [EntryMember(userId: TestFixtures.user.id, displayName: "You"),
-                       EntryMember(userId: "m2", displayName: "Jonas"),
-                       EntryMember(userId: "manual#1", displayName: "Ola", manual: true),
-                       EntryMember(userId: "m3", displayName: "Gone", deleted: true)]
-        let team = TournamentEntry.fixture(id: "e-mine", captainUserId: TestFixtures.user.id, members: members)
-        let tournament = Tournament.fixture(id: "t", teamSize: 5, organizerUserId: "seed-marta", myEntryId: "e-mine")
-        harness.repository.details["t"] = .fixture(tournament: tournament, entries: [team])
-        let asCaptain = harness.makeDetailViewModel(for: destination)
-        await asCaptain.load()
-        #expect(team.members.filter { asCaptain.mayMakeCaptain($0, in: team) }.map(\.userId) == ["m2"])
-
-        harness.repository.details["t"] = teamDetail(captain: "m2")
-        let asMember = harness.makeDetailViewModel(for: destination)
-        await asMember.load()
-        let underM2 = try #require(asMember.detail?.entry(id: "e-mine"))
-        #expect(!underM2.members.contains { asMember.mayMakeCaptain($0, in: underM2) }, "a plain member hands nothing over")
-    }
-
-    /// The captaincy moves to the member, who leads the roster; a removal drops them from the fresh detail.
-    @Test func theCaptaincyMovesAndARemovedPlayerLeavesTheRoster() async throws {
+    /// A removed player leaves the roster of the fresh detail.
+    @Test func aRemovedPlayerLeavesTheRoster() async throws {
         harness.repository.details["t"] = teamDetail()
         let viewModel = harness.makeDetailViewModel(for: destination)
         await viewModel.load()
         let entry = try #require(viewModel.detail?.entry(id: "e-mine"))
         let mate = try #require(entry.members.first { $0.userId == "m2" })
-
-        await viewModel.makeCaptain(mate, in: entry)
-        #expect(harness.repository.captainChanges.map(\.userID) == ["m2"])
-        #expect(viewModel.myTeam?.captainUserId == "m2" && viewModel.myTeam?.members.first?.userId == "m2")
 
         await viewModel.removePlayer(mate, from: entry)
         #expect(harness.repository.leaves.last == .init(id: "t", entryID: "e-mine", userID: "m2"))

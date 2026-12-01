@@ -38,7 +38,7 @@ final class LilyChatTests: LilyUITestCase {
         XCTAssertEqual(rooms.firstMatch.identifier, MockIDs.kickersRow, "the busiest room comes first")
 
         openRoom(MockIDs.runnersRow, titled: "Tempelhof Runners")
-        enter("Anyone running Sunday?", into: app.descendants(matching: .any)["chat-composer"])
+        enterMessage("Anyone running Sunday?")
         app.buttons["chat-send"].tap()
         XCTAssertTrue(app.staticTexts["Anyone running Sunday?"].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
@@ -160,7 +160,7 @@ final class LilyChatTests: LilyUITestCase {
         XCTAssertTrue(preview.staticTexts[original].exists, "the preview quotes the original")
 
         let text = "Thursday works for me too"
-        enter(text, into: app.descendants(matching: .any)["chat-composer"])
+        enterMessage(text)
         app.buttons["chat-send"].tap()
 
         XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 10), "the reply shows as a bubble")

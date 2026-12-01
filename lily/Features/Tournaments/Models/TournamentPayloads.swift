@@ -92,8 +92,3 @@ nonisolated struct MatchSchedulePayload: Encodable, Equatable, Sendable {
 nonisolated struct ManualMemberPayload: Encodable, Equatable, Sendable {
     let name: String
 }
-
-/// Body of `PUT .../entries/{entryId}/captain`: the member the team's captaincy goes to.
-nonisolated struct CaptainPayload: Encodable, Equatable, Sendable {
-    let userId: String
-}
