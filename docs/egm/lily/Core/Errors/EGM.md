@@ -5,7 +5,7 @@ Source: `lily/Core/Errors/`
 ## Overview
 
 The app's single typed failure and the one funnel that shows it. `AppError` is the `nonisolated`, `Equatable`, `Sendable`
-enum every repository and service throws (103 cases), with `wrapping(_:)` to normalise any thrown error and
+enum every repository and service throws (108 cases), with `wrapping(_:)` to normalise any thrown error and
 `isCancellation(_:)` to tell a caller leaving mid-request from a fault. `ErrorMessageMapper` turns every case into a
 localized `ErrorMessage` through one exhaustive switch that routes to per-area `nonisolated extension` files, each
 chaining to the next and ending in `unknownMessage`. `ErrorCenter`, an `@Observable` main-actor class mounted once on
@@ -42,6 +42,12 @@ draws.
     `conversationLimit`, `deletionPlanUnavailable` (the deletion-plan preview failed without a code of its own) and
     `accountDeletionFailed` (`DELETE /api/me` failed before the job was claimed; a 401 instead means it landed,
     `DeletionSettle`);
+  - group chats (2026-12-01): `groupChatCreationFailed` (a create failed without a code of its own, an id someone
+    else owns included), `groupChatUpdateFailed` (adding people or renaming failed without a code of its own),
+    `groupChatPeopleUnavailable` (the people a chat may take could not be loaded), `groupChatLimit`
+    (`GROUP_CHAT_LIMIT`: the caller owns `AppConfig.GroupChats.maxChats` group chats already) and `groupChatFull`
+    (`GROUP_FULL` on a chat's add, restated by `AppError.inAGroupChat(fallback:)` in
+    `lily/Features/GroupChats/Implementations` so the popup speaks of the chat and its size, not of a group);
   - tournaments: `tournamentsUnavailable`, `tournamentNotFound`, `tournamentCreationFailed`, `tournamentUpdateFailed`,
     `tournamentActionFailed`, `registrationClosed`, `tournamentFull`, `alreadyEntered`, `teamFull`, `entryNotFound`,
     `notOrganizer`, `tournamentLocked`, `notEnoughEntries`, `notInMatch`, `matchNotReady`, `matchNotFound`,
@@ -61,8 +67,9 @@ draws.
   2026-11-15); `groupMessage(for:)` and `moderationMessage(for:)` (`+Groups.swift`, private
   `groupWriteMessage`, `inviteMessage`, `membershipLimitMessage`, `accountSuspendedMessage`); `chatMessage(for:)` and
   `attachmentMessage(for:)` (`+Chat.swift`, private `attachmentCapsBody(_:)`); `pollAndPinMessage(for:)` (`+Polls.swift`);
-  `peopleMessage(for:)` (`+People.swift`, chaining to `accountMessage(for:)` in `+Profile.swift` for the
-  delete-account cases); `tournamentMessage(for:)` (`+Tournaments.swift`, its own arm of `message(for:)`, private `entryMessage`,
+  `peopleMessage(for:)` (`+People.swift`, chaining to `groupChatMessage(for:)` in `+GroupChats.swift` for the five
+  group chat cases, with a private `groupChatLimitMessage`, 2026-12-01, which chains on to `accountMessage(for:)` in
+  `+Profile.swift` for the delete-account cases); `tournamentMessage(for:)` (`+Tournaments.swift`, its own arm of `message(for:)`, private `entryMessage`,
   `matchMessage`, `tournamentInviteMessage`, `tournamentLimitMessage`, `tournamentMembershipLimitMessage`); private
   `transportMessage(for:)` in `ErrorMessageMapper.swift` for `.network`, `.rateLimited` and `.requestTooLarge`.
 - `PresentedError` (`lily/Core/Errors/ErrorCenter.swift:PresentedError`): `struct: Identifiable, Equatable` (main-actor);
@@ -75,7 +82,7 @@ draws.
 
 ## Invariants
 
-- `message(for:)` is an exhaustive `switch` over all 103 cases with no `default`, so a new `AppError` case that is not
+- `message(for:)` is an exhaustive `switch` over all 108 cases with no `default`, so a new `AppError` case that is not
   routed is a compile error; `.network`, `.rateLimited` and `.requestTooLarge` go to `transportMessage(for:)` (the
   `retryAfter` value is not used in the copy; `.requestTooLarge` reads "Couldn't send that / It's larger than the server
   accepts."), every other case goes to an area function (`ErrorMessageMapper.swift:message(for:)`).
@@ -83,7 +90,13 @@ draws.
   `eventMessage -> hostMessage -> eventInviteMessage` (`.eventStarted`, `.inviteeAlreadyJoined`,
   `.cannotInviteToEvent`, `.eventInviteLimit`; 2026-11-15; `hostMessage` also answers `.eventChatUnavailable` —
   "Chat unavailable" over "The chat isn't available for this event."), `groupMessage -> groupWriteMessage -> inviteMessage`, `chatMessage -> pollAndPinMessage`,
-  `peopleMessage -> accountMessage` ("Couldn't check your account" / "Couldn't delete your account", both over
+  `peopleMessage -> groupChatMessage -> accountMessage` (2026-12-01: the group chat cases ride the people arm of
+  `message(for:)`, because one more arm broke SwiftLint's complexity limit; `groupChatMessage` answers "Couldn't
+  create the chat", "Couldn't update the chat" and "Couldn't load people", each over "Please try again in a
+  moment.", `.groupChatLimit` as "Too many group chats / You can own at most 100 group chats. Delete one to start
+  another." and `.groupChatFull` as "This chat is full" over `AppBranding.GroupChats.hint(for: .tooManyPeople)`, "A
+  chat holds at most 50 people"; `accountMessage` answers "Couldn't check your account" / "Couldn't delete your
+  account", both over
   "Please try again in a moment."; the flow's settled outcomes — 401, `USER_NOT_FOUND` — never reach copy,
   `DeletionSettle` lands them), `tournamentMessage -> entryMessage -> matchMessage -> tournamentInviteMessage` (which also answers
   `.tournamentInviteLimit`: "Can't invite more people / This tournament has invited as many people as it can.";
@@ -93,6 +106,7 @@ draws.
   `attachmentMessage` and `moderationMessage` fall straight to `unknownMessage` (`ErrorMessageMapper*.swift`).
 - Every title and body is read through `localized(_:)` (`lily/Core/Localization/Localized.swift`); the limits in the copy
   come from `AppConfig` (`Groups.maxMemberships`, `Moderation.supportEmail`, `People.maxConversations`,
+  `GroupChats.maxChats` and, through the shared hint, `GroupChats.memberRange`,
   `Tournaments.maxOrganizedOpen`, `Tournaments.maxPerUser`, `Chat.Attachments.videoMaxDurationSeconds`); the
   attachment-too-large body is computed from the `AttachmentCaps` carried in the error, bytes to MiB (1024 x 1024) by integer division
   (`ErrorMessageMapper+Chat.swift:attachmentCapsBody`).
@@ -113,11 +127,11 @@ draws.
   (`ErrorCenter.swift:beginPresenting`, `isTopPresenter`).
 - `autoDismissDelay` is only stored: `nil` keeps the popup up until dismissed (`-hold-popups`); the view schedules the
   dismissal, nothing in this directory does (`ErrorCenter.swift:autoDismissDelay`).
-- `AppError`, `ErrorMessage` and `ErrorMessageMapper` are `nonisolated`, and all seven per-area files are
+- `AppError`, `ErrorMessage` and `ErrorMessageMapper` are `nonisolated`, and all eight per-area files are
   `nonisolated extension ErrorMessageMapper`, so copy can be read from any isolation; `PresentedError` and `ErrorCenter`
   are main-actor. The main switch has ten arms: nine area functions (`authMessage`, `transportMessage` and
-  `eventMessage` in the root file, the other six in the `+Area` files; `accountMessage` in `+Profile.swift` is chained
-  from `peopleMessage`, not an arm) plus `.unknown`; the chained files keep each
+  `eventMessage` in the root file, the other six in the `+Area` files; `groupChatMessage` in `+GroupChats.swift` and
+  `accountMessage` in `+Profile.swift` are chained from `peopleMessage`, not arms) plus `.unknown`; the chained files keep each
   area switch under SwiftLint's complexity limit.
 
 ## Side Effects
@@ -130,4 +144,6 @@ draws.
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Errors`).
+- Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Errors`; the group chat
+  copy and its limits are also pinned by
+  `lilyTests/GroupChats/RemoteGroupChatRepositoryTests.theNewErrorsNameTheChatAndItsLimits`).

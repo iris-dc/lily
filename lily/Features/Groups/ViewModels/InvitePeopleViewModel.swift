@@ -7,9 +7,7 @@ import Observation
 @Observable
 final class InvitePeopleViewModel {
     /// What the sheet shows under its title.
-    enum Content: Equatable {
-        case loading, failed, nobody, noMatches, people
-    }
+    typealias Content = CandidateListContent
 
     let target: InviteTarget
     private(set) var candidates: [InviteCandidate] = []
@@ -40,17 +38,11 @@ final class InvitePeopleViewModel {
                          report: { errorCenter.report($0) })
     }
 
-    /// The candidates whose name contains the query (case and diacritics aside), every one while the query is blank.
-    var visible: [InviteCandidate] {
-        let needle = query.trimmingCharacters(in: .whitespaces)
-        guard !needle.isEmpty else { return candidates }
-        return candidates.filter { $0.displayName.localizedStandardContains(needle) }
-    }
+    /// The candidates whose name contains the query, every one while the query is blank.
+    var visible: [InviteCandidate] { candidates.matching(query) }
 
     var content: Content {
-        guard hasLoaded else { return loadFailed ? .failed : .loading }
-        guard !candidates.isEmpty else { return .nobody }
-        return visible.isEmpty ? .noMatches : .people
+        Content(hasLoaded: hasLoaded, loadFailed: loadFailed, isEmpty: candidates.isEmpty, hasMatches: !visible.isEmpty)
     }
 
     /// The search field is worth showing once there is someone to search among.

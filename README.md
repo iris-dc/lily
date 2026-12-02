@@ -18,7 +18,8 @@ module and bundle id (`iris.lily`) keep it; the home screen says iskra.
   other side confirms, schedules and reminders.
 - **People**: profiles with a display name you choose on Profile (a new account starts as "Player") and a few words
   about yourself, showing another player what you share with them (groups, games, tournaments); direct conversations,
-  an inbox for invites, reminders and account notices, push notifications once the Apple Developer account exists.
+  group chats of 3 to 50 people started from the Chats tab, an inbox for invites, reminders and account notices, push
+  notifications once the Apple Developer account exists.
 - **Seven languages** (en, ru, es, fr, uk, pl, pt), prices in your currency, iPhone and iPad layouts.
 
 Every configuration ships the full set: groups, chat (with conversations and the inbox) and tournaments are on in

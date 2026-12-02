@@ -172,9 +172,9 @@ nonisolated enum MockChatFixtures {
         return decorated(rows, groupID: groupID)
     }
 
-    /// The rooms whose threads are scripted, not generated: Marta's conversation, the table-tennis tournament and
-    /// the event rooms (the sunset thread; every other starts empty, keyed on the room's kind so a game created in
-    /// the run gets no fixture lines either); nil for an ordinary group room.
+    /// The rooms whose threads are scripted, not generated: Marta's conversation, the table-tennis tournament, the
+    /// event rooms and the group chats (the sunset thread and the fixture chat's; every other starts empty, keyed on
+    /// the room's kind so one created in the run gets no fixture lines either); nil for an ordinary group room.
     private static func scriptedMessages(in group: SportGroup,
                                          callerID: String,
                                          callerName: String,
@@ -188,6 +188,9 @@ nonisolated enum MockChatFixtures {
         }
         if group.isEventRoom {
             return eventRoomMessages(groupID: group.id, callerID: callerID, callerName: callerName, lastMessageAt: lastMessageAt)
+        }
+        if group.isGroupChat {
+            return groupChatMessages(groupID: group.id, callerID: callerID, callerName: callerName, lastMessageAt: lastMessageAt)
         }
         return nil
     }
@@ -215,6 +218,7 @@ nonisolated enum MockChatFixtures {
         if groupID == MockTournamentFixtures.tableTennisID { return tournamentLineCount }
         if groupID == MockTournamentFixtures.badmintonOpenID { return 0 }
         if groupID == MockEventFixtures.sunsetEventID { return eventRoomLines.count }
+        if groupID == MockGroupChatFixtures.fridayPadelID { return groupChatLines.count }
         if groupID.hasPrefix(MockEventFixtures.eventIDPrefix) { return 0 }
         return AppConfig.Chat.mockMessagesPerRoom + (createdEvents[groupID] == nil ? 0 : 1)
     }

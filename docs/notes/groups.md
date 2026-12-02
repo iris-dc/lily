@@ -127,3 +127,83 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   `~/.claude/projects/-Users-makshr-lily/groups-plan/corrections-2026-11-19/item1-tabbar/`.
 - 2026-11-27 — Group detail redesigned (the dated entry in `design-and-ui.md`): centered header ("Public · N members" caption), a place card, the People card (Organised by + Members with the first three initials) whose rows push `GroupMembersView`, which owns the remove/ban dialog (leave/delete stay with the detail); `GroupDetailSection` lost `.members`. The roster loads with the detail now — the card's stack needs names — not with a segment, and reloads on pull-to-refresh. The bar carries invite and create-event icons with Open chat (members) or Join (outsiders; guests through the sign-in sheet) as the primary; `GroupHeader` and `GroupActionRow` are gone.
 - 2026-11-28 — The People card is one row (`design-and-ui.md`, same date): "Organised by <owner>" over the member count, the roster's first circles beside it (the owner leads); Join acts without the spinner.
+- 2026-12-01 — **Group chats are groups of kind `group_chat`** (on the owner's "add an ability to create group
+  chats … with 3-50 members"; the contract with Laurel is `groups-plan/group-chats-plan.md`). A group chat is a
+  private, named room on the Chats tab only: `GroupKind.groupChat`, `SportGroup.isGroupChat`, the caption
+  "Group chat · N members" with the bubbles as its mark and no lock after the name (it is always private), never in
+  `communities` (Home, the event and tournament pickers), Discover or a profile's groups in common. It starts with 3
+  to 50 people (`AppConfig.GroupChats.memberRange`: the creator picks 2 to 49) who are **added directly, no invite to
+  answer**, picked from the caller's invite candidates (the people they share a group, a room or a game with; no
+  account search). Roles are the owner (the creator) and members, nothing between: `GroupAccess.groupChat(role)`
+  gives the owner rename, removal and delete, a member leave, both adding people (`canAddPeople`), polls and the
+  roster; invites, bans, role changes and hosted games are off (`canInvite`, `canBan`, `canChangeRoles`,
+  `canCreateEvents` answer false for it), so `MembersViewModel.showsBans` now reads `canBan(.member)` rather than
+  `canEdit` — a chat's owner edits but loads no banned list, which the backend would refuse. The owner cannot leave
+  (the group rule); deleting is their way out.
+  **Data.** `Features/GroupChats`: `GroupChatRepository` (create, candidates, add, rename; `/api/group-chats…`,
+  `AppConfig+GroupChats`), remote and mock; leaving, removing a member and deleting stay on `GroupRepository`, which
+  the backend opens to this kind. The create is idempotent by `clientChatId` through `CreateFlow`: a lost answer is
+  read back under the id. A chat the create itself answers was made from the draft; one found another way (`GROUP_ID_REUSED`,
+  or the lookup after an unknown outcome while an earlier such attempt asked for something else) may be an earlier
+  attempt's and is **aligned** to what the sheet now says (`NewGroupChatViewModel.aligned`, one `WriteGate` run:
+  rename, remove who an earlier attempt picked and the draft dropped, then add who is missing; people another
+  member put in stay, and a failed aligning leaves the chat listed in Mine as it stands), so the chat that opens is
+  the one on screen;
+  `GROUP_ID_TAKEN` reads as the chat's own creation failure. `USER_NOT_FOUND` reloads the people and lets go of the
+  picks the fresh list no longer names. Adding people has the same care: an unknown outcome reads the roster back
+  (`LostAnswer`: every picked person in it means it landed), and `GROUP_FULL` or `USER_NOT_FOUND` refetches the chat,
+  lowers the picker's limit to the free places and reloads the candidates (`catchUp`). Refusals Laurel words for
+  groups are restated for a chat in one place (`AppError.inAGroupChat(fallback:)`: `groupFull` → `groupChatFull`
+  "This chat is full", a group's creation failure or `insufficientRole` → the call's own fallback). New refusal
+  `GROUP_CHAT_LIMIT` (`AppError.groupChatLimit`: 100 chats **owned**; chats other people put the caller into do
+  not count, or one account could lock another out of creating) and the fallbacks `groupChatCreationFailed`,
+  `groupChatUpdateFailed`, `groupChatPeopleUnavailable`; their copy rides `peopleMessage`'s chain
+  (`ErrorMessageMapper+GroupChats`), because one more branch in `ErrorMessageMapper.message(for:)` broke the
+  complexity limit.
+  **Screens.** The Chats roots (compact and split) carry a compose button (`newChatComposer`, signed-in callers
+  only) opening `NewGroupChatSheet` ("New chat"): the name, one status line (`NewGroupChatViewModel.Status`: a typed
+  name's issue, then "Pick at least 2 people", then the missing name, then "N picked", and the 50 cap once the
+  picker is full) and `PeoplePickList`, a searchable multi-select over `PeoplePicker` (picks in order, a limit that
+  can drop, picks a reload no longer names let go; a picked row carries the selected trait). The created chat
+  enters Mine and opens on the Chats stack. The chat's info button pushes `GroupChatInfoView` (through
+  `GroupDestinations`, like every other kind's detail): header, the roster (`MembersList`, the owner's rows offering
+  Remove), a pinned bar whose primary is Add people (Open chat when the screen was not reached from the chat), and
+  the menu with Rename (a half-height sheet, the field focused), Report, Leave and Delete ("Delete this chat for
+  everyone?"). `GroupChatInfoViewModel` wraps the group detail's view model for the reads, the leave and the delete.
+  **The chat under the info screen** (two faults the first review found, both invisible to a walk that only looked
+  at the list). A covered chat's task is cancelled, so a `group_deleted` delivered to it is lost and its re-appear
+  reloaded a room that was gone: "Group not found" over the Chats list. Now `RoomEnding.endRoomLocally` (the
+  realtime controller) records the id (`locallyEndedRoomIDs`, pruned when Mine names the room again, cleared with
+  the session), tells an open chat as the room's own `group_deleted` would and drops the room from Mine, the cache
+  and the subscriptions; `ChatViewModel.appear()` starts with `resumeFromMine()`, which closes the chat when the
+  room ended locally (`hasEndedLocally`) and otherwise adopts Mine's copy when its name, count or epoch moved since
+  the chat last looked (`RoomStanding`), so a rename, an add or a removal made on the info screen is in the chat's
+  bar on Back. The invite sheet and the picker share `CandidateListView` and `CandidateListContent` (the search
+  field and the five states) and `[InviteCandidate].matching(_:)`, extracted from `InvitePeopleSheet` and
+  `InvitePeopleViewModel`.
+  **Mock.** `MockGroupChatRepository` works on the group mock's rooms in Laurel's order (validation; then a held id
+  is judged at once: a replay is the same name and the same set of people, anything else `GROUP_ID_REUSED`, another
+  room `GROUP_ID_TAKEN`; then the cap on owned chats; then the people; on the member routes a non-member is refused
+  before the kind is looked at);
+  `MockGroupRepository.requireGroupRoute` refuses a chat on the group-only routes, `requireGroupOrChatRoute` lets it
+  through for leave and delete, and a member's re-join is forbidden; the fixtures gain "Friday padel"
+  (`mock-chat-friday`, Noor's, with Tom, Ines and the caller, read, 96 h quiet, under Sunday Padel Crew in Mine)
+  with a scripted thread voiced by its four people (`MockChatFixtures+GroupChats`), so Mine grew 10 → 11 rooms and
+  the order, role and count pins in `MockGroupRepositoryTests`, `MockGroupRepositoryRefusalTests` and
+  `AppDependenciesTests` moved with it on purpose; a chat made in the run starts with an empty thread.
+  **Tests.** `lilyTests/GroupChats/*` (models and access, the remote and mock repositories, the picker, the three
+  sheets' view models incl. the aligned create and the add's read-back, the info view model, the room rules,
+  `endRoomLocally` and the resume), `AppDependenciesGroupChatTests`, the `GROUP_CHAT_LIMIT` rows in
+  `BackendErrorCodeTests`; UI: `LilyGroupChatTests` in shard 3 (create and find on Chats and not on Home; the owner
+  adds, renames, goes Back to a chat that follows, removes and deletes; a member leaves; the last two run with
+  `-hold-popups` and assert no "Group not found"). On an iPad: `LilyIPadTests.testANewChatFromTheSplitListOpensInTheDetailColumn`. New catalog keys in the seven languages; a native read is owed
+  with the other recent keys. A sheet's title sits between two capsules and holds about 14 characters: the add sheet
+  and the rename sheet have role keys ("Add people (title)", "Rename (title)") so French, Portuguese, Russian and
+  Ukrainian can say it shorter there than on a button (four truncated titles in the second capture round,
+  `/tmp/gc-shots-2`). Seen in that round and left, all shared and older than this feature: a medium-detent sheet
+  with the keyboard up rides to full height and shows the presenter's bar buttons at its top corners (the rename
+  sheet, like `TeamNameSheet`), the roster's "You" row loses its name to the Owner chip at the largest text size,
+  Chats rows and people rows keep one-line captions there, and the confirm capsule's label is dark on the accent.
+  Open: system rows ("X added Y"), an ownership hand-over when the owner wants to
+  leave, direct-conversation counterparts as a candidate source, `PeoplePicker` and `InvitePeopleViewModel` still
+  hold the same load-and-search state twice.

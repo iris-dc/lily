@@ -22,7 +22,7 @@ UI_BASE_CLASS="LilyUITestCase"
 UI_SHARDS=(
   "LilyChatTests LilyProfileTests LilyDiscoverTests"
   "LilyTournamentTests LilySignInTests LilyStateTests"
-  "LilyEventEditTests LilyRosterTests LilyLanguageTests"
+  "LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests"
   "LilySmokeTests LilyGroupsTests LilyPeopleTests LilySettingsTests"
 )
 RESULTS_DIR="${RESULTS_DIR:-build/results}"

@@ -3,8 +3,8 @@ import SwiftUI
 /// The group destinations every `NavigationStack` root registers, so a "Hosted in" link works from Explore as well as
 /// from Home: a group, a group reached from its chat, a group reference that still has to be fetched, a chat, the
 /// Discover screens, a person's profile, a tournament and an event named by id. A direct conversation pushed as a
-/// group shows the other person's profile, a tournament's room its tournament and an event's room its event: none has
-/// a group detail of its own.
+/// group shows the other person's profile, a tournament's room its tournament, an event's room its event and a group
+/// chat its info screen: none has a group detail of its own.
 private struct GroupDestinations: ViewModifier {
     let dependencies: AppDependencies
     /// What a tournament detail pushed on this stack hands back after a write.
@@ -60,6 +60,9 @@ private struct GroupDestinations: ViewModifier {
             tournamentDetail(for: TournamentDestination(id: group.id, name: group.name, context: context))
         } else if group.isEventRoom {
             eventDetail(for: EventDestination(id: group.id, name: group.name, context: context))
+        } else if group.isGroupChat {
+            GroupChatInfoView(viewModel: dependencies.makeGroupChatInfoViewModel(for: group, context: context),
+                              dependencies: dependencies)
         } else {
             // Home draws Mine from the store and Discover searches again on `groupChanges`, so the detail hands
             // nothing back.

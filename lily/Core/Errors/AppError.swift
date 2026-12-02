@@ -125,6 +125,17 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case conversationFailed
     /// The caller holds `AppConfig.People.maxConversations` conversations already (`CONVERSATION_LIMIT`).
     case conversationLimit
+    /// Creating a group chat failed for a reason without a code of its own, including an id someone else owns.
+    case groupChatCreationFailed
+    /// Adding people to a group chat or renaming it failed for a reason without a code of its own.
+    case groupChatUpdateFailed
+    /// The people a chat may take could not be loaded.
+    case groupChatPeopleUnavailable
+    /// The caller owns `AppConfig.GroupChats.maxChats` group chats already (`GROUP_CHAT_LIMIT`).
+    case groupChatLimit
+    /// The people do not fit under a chat's size (`GROUP_FULL` on a chat's add); restated so the popup speaks of the
+    /// chat and its size, not of a group.
+    case groupChatFull
     /// The deletion-plan preview failed for a reason without a code of its own (a 500, an unreadable body).
     case deletionPlanUnavailable
     /// `DELETE /api/me` failed before the backend claimed the job; a 401 instead means it landed (`DeletionSettle`).

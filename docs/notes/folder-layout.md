@@ -11,7 +11,8 @@ lily/
                  repositories, MyGroupsStore, MeStore, InboxStore, the chat cache, UnreadCenter, the realtime controller,
                  the pasteboard, the group and tournament change trackers, ChatOutbox, BlockListStore, the session observers to register; the
                  factories of every groups view model, the invite sheets' included) + AppDependencies+GroupMocks (GroupRepositories.mock and its shared data mocks, split under the file-length limit; 2026-11-15) + AppDependencies+Chat, +Inbox and +People (the
-                 chat, inbox and profile factories) + AppDependencies+Events (the event view-model factories, the event loader's included) + AppDependencies+Push
+                 chat, inbox and profile factories) + AppDependencies+GroupChats (the group chat screens' factories: the compose
+                 sheet, the info screen and its add-people and rename sheets; 2026-12-01) + AppDependencies+Events (the event view-model factories, the event loader's included) + AppDependencies+Push
                  (PushDependencies: the registrar and device repository the data layer chose, EventOpener,
                  PushCoordinator) + AppDependencies+Repositories (Repositories, Auth and the data-layer factories; 2026-11-02)
                  + AppDependencies+Localization (the language store built from the stored choice and the launch arguments)
@@ -33,7 +34,9 @@ lily/
                  suggestions, 2026-11-06) / +SportMarks (the sport marks' and the map cards' tokens; 2026-11-06) / +EventsMap
                  (the map list's "N events here" header and "+N more" pill; 2026-11-06) / +EventRooms (an event room's caption and the event-invite copy; 2026-11-15) / +HomeSegments and +Home (the segmented
                  Home's copy and identifiers; 2026-11-14) / +Polls, +ChatPolls and +ChatPins
-                 (the polls' and pins' constants, copy, tokens and identifiers; 2026-10-24) and one `+Area` file per feature beyond these
+                 (the polls' and pins' constants, copy, tokens and identifiers; 2026-10-24) / +GroupChats (AppConfig+GroupChats: the
+                 group chats' sizes, cap and routes; AppBranding+GroupChats: their copy; AccessibilityIdentifiers+GroupChats: their
+                 identifiers; the glyphs joined DesignTokens+Groups; 2026-12-01) and one `+Area` file per feature beyond these
                  (`ls lily/Config` is the list; 2026-11-02) extension files so SwiftLint's type_body_length never trips on the four main types
   Core/
     Auth/        Models (AuthUser, AuthSession + StoredSession (guest, signed in, or signing out: a sign-out the pool has not confirmed yet),
@@ -57,7 +60,9 @@ lily/
                  cancelled but not awaited: the sign-out's caps on the device removal and the statistics flush), HeadStart (work given
                  a head start of at most a timeout before the next step runs, and left to finish: Explore's lists and the position lookup)
     Foundation/  String+Trimming (trimmed and nonBlankTrimmed, how every typed field is read)
-    Realtime/    Interfaces (RealtimeTransport, RealtimeEndpointProvider, EventsSocket: the raw WebSocket under the AppSync transport),
+    Realtime/    Interfaces (RealtimeTransport, RealtimeEndpointProvider, EventsSocket: the raw WebSocket under the AppSync transport;
+                 RoomEnding: told that the caller left or deleted a room on this device, and asked about it by a screen that was
+                 covered meanwhile, 2026-12-01),
                  Models (RealtimeChannel, RealtimeEnvelope, RealtimeConnectionState,
                  RealtimeTransportError, Backoff + RenewalDelay (the pure reconnect and renewal waits), EventsFrame
                  (the AppSync wire frames), AppSyncEndpoints, EventsSocketFailure), Implementations
@@ -75,9 +80,9 @@ lily/
                  PushPayload + PushTap (what a tapped notification opens: a game, or a tournament's match)), Interfaces (PushRegistrar, DeviceRepository, PushOptIn), Implementations (SystemPushRegistrar over
                  UNUserNotificationCenter and the relay, MockPushRegistrar, RemoteDeviceRepository, MockDeviceRepository,
                  PushEventRelay, NoPushOptIn), PushCoordinator (registration sync, the permission ask, the tapped reminder)
-    Errors/      AppError, ErrorMessageMapper (single copy source; the groups, chat, moderation, people, tournament, poll and
-                 account-deletion copy in ErrorMessageMapper+Groups / +Chat / +Events / +People / +Tournaments / +Polls /
-                 +Profile), ErrorCenter (drives the popup)
+    Errors/      AppError, ErrorMessageMapper (single copy source; the groups, chat, moderation, people, tournament, poll,
+                 account-deletion and group chat copy in ErrorMessageMapper+Groups / +Chat / +Events / +People / +Tournaments / +Polls /
+                 +Profile / +GroupChats (2026-12-01)), ErrorCenter (drives the popup)
     Localization/ AppLanguage (the seven languages, the system's pick), LanguagePreference (system or fixed, a StoredChoice), AppLocale
                  (the process-wide language for lookups and formats; the region read per call), localized(_:) (the one lookup every
                  line of copy goes through), LanguageStore (the user's choice, persisted and published)
@@ -205,7 +210,8 @@ lily/
                  conversation is a group of kind direct), GroupMember,
                  GroupMembership, GroupVisibility, MemberRole, GroupAccess, GroupDraft and the create/update payloads, GroupScope (with
                  the Discover query's searchPrefix), GroupDetailSection, GroupConfirmation (the detail's leave / delete / remove / ban
-                 dialogs), InviteCandidate (with its source and caption), SentInvite (with the
+                 dialogs), InviteCandidate (with its source and caption), CandidateList (CandidateListContent,
+                 the states of a people sheet's list, and the candidates' name search; 2026-12-01), SentInvite (with the
                  send payload; into a group, a tournament or an event), InviteTarget (what the invite sheet invites into), EventGroupRef, MembershipChange, RoomSubscription, GroupDetailContext,
                  Account, DeletionPlan (+ DeletionSettle, the delete flow's landed check),
                  Report models), Interfaces (GroupRepository, InviteRepository, MeRepository, ModerationRepository, GroupDraftEditing),
@@ -224,7 +230,8 @@ lily/
                  a thin wrapper over GroupDraftSheet over the shared DraftSheet around GroupDraftForm, whose permissions
                  section content is the standalone GroupPermissionToggles (2026-11-10; the visibility section and
                  GroupVisibilityChoice deleted 2026-11-11 — the wizard's cards own the create pick), InvitePeopleSheet over
-                 InviteCandidateRow, ReportSheet (a reason, a comment, Send, thanks; a group, a tournament or a message), GroupDestinations)
+                 InviteCandidateRow and CandidateListView (the search field and the list's states, shared with a group chat's
+                 people picker; 2026-12-01), ReportSheet (a reason, a comment, Send, thanks; a group, a tournament or a message), GroupDestinations)
     Chat/        Interfaces (ChatRepository, ChatHistoryCache, AttachmentUploader, AttachmentCache, MediaPreparer, GalleryItem, FrameClock), Models (ChatMessage,
                  MessageKind (text, event_created, the four tournament notes; an unknown kind decodes as `unknown(name)` and the
                  transcript hides it), MessagePage/SentMessage/ReadMarker/ClearedHistory, MessageDraft, PendingMessage, ReplyQuote (the quote a
@@ -242,7 +249,7 @@ lily/
                  ViewerLayer (pure: where the moving picture is at each moment and which side of the composer line a layer draws),
                  MovingPicture (the picture on its way), Poll + PollOptionDisplay (a poll message and how an option draws) and
                  PinnedMessage + PinnedBarPosition (the room's pins and where the bar sits; 2026-10-24)), Implementations (RemoteChatRepository, MockChatRepository
-                 (+ Attachments + Polls) + MockChatFixtures (+ Polls + Events, the sunset event room's thread, + Tournament, the table-tennis thread; 2026-11-15), InMemoryChatHistoryCache, URLSessionAttachmentUploader, DiskAttachmentCache (+ AttachmentCacheFiles, the
+                 (+ Attachments + Polls) + MockChatFixtures (+ Polls + Events, the sunset event room's thread, + Tournament, the table-tennis thread; 2026-11-15; + GroupChats, the fixture group chat's thread; 2026-12-01), InMemoryChatHistoryCache, URLSessionAttachmentUploader, DiskAttachmentCache (+ AttachmentCacheFiles, the
                  byte-moving steps off the main actor), DeviceMediaPreparer over ImagePreparer (+ ImageEncoding), VideoPreparer (+ VideoEncoding)
                  and FilePreparer (+ FileCopying), all off the main actor through DetachedWork, MockMediaPreparer (the picker stand-in), MockAttachmentStore + MockAttachmentURLProtocol,
                  MockAttachmentUploader, DisplayLinkFrameClock: the FrameClock on Core Animation's display link), Services (ChatCatchUp: the REST catch-up shared by the chat and the realtime controller;
@@ -251,7 +258,9 @@ lily/
                  timing; ImageFile: the one decode of a picture file for a view, capped at the header and downsampled to the side the
                  view needs, the upload side downsampling through it too; RoomChatOpener: the event and tournament details' chat opener — the room fetched, a missing or unreadable one remapped to the surface's error, a member room placed in Mine), State (UnreadCenter, ChatOutbox: every room's unsent and failed bubbles, ViewerHero: what the tiles,
                  the viewer and the composer share for the viewer's moves, ViewerMoveDriver: the moves a frame at a time on a FrameClock), ViewModels
-                 (ChatViewModel + History + Send + Live + Events + Conversation + Clear + Reply + Attachments + Moderation + Pins + Polls, AttachmentComposerModel
+                 (ChatViewModel + History + Send + Live + Events + Conversation + Clear + Reply + Attachments + Moderation + Pins + Polls + Resume
+                 (coming back from a screen that covered the chat: a room ended on this device closes it, a rename or a changed
+                 roster is adopted from Mine, over RoomStanding; 2026-12-01), AttachmentComposerModel
                  (+ Picking: the items picked for one message and every way in; + Upload: AttachmentWork, one item's prepare, ticket and
                  PUTs, holding the model weakly so a closed room cancels and cleans up)), Views (ChatsView (the Chats root:
                  the inbox row over the rooms), ChatDestinations (the shared in-place room push from a group's, tournament's or profile's detail), ChatView over ChatTranscript (the anchored list) over ChatRowView (one row, drawing its arrival) + MessageArrival (a row's removal transition), MessageBubble + PendingMessageBubble over
@@ -266,6 +275,12 @@ lily/
                  confirmation; the room's own menu was removed 2026-11-03), PollBubble + PollOptionPill + PollComposerSheet + PollVotersSheet (polls; 2026-10-24), PinnedBar +
                  ChatTranscript+Pins (the pinned bar over the transcript), ChatTranscript+Scrolling, BubbleInk (the ink colour a bubble's small
                  text reads in; 2026-10-27, reworked 2026-11-01), RowReveal, TranscriptWidth, ChatsSplitView (the Chats tab on a regular width; 2026-10-08))
+    GroupChats/  Group chats, groups of kind group_chat (2026-12-01): Models (GroupChatDraft, the create, add and rename
+                 payloads), Interfaces (GroupChatRepository), Implementations (RemoteGroupChatRepository,
+                 MockGroupChatRepository over the group mock, MockGroupChatFixtures (the "Friday padel" chat)), ViewModels
+                 (PeoplePicker, NewGroupChatViewModel, AddGroupChatPeopleViewModel, RenameGroupChatViewModel,
+                 GroupChatInfoViewModel), Views (NewGroupChatSheet, PeoplePickList + PeoplePickRow, AddGroupChatPeopleSheet,
+                 RenameGroupChatSheet, GroupChatInfoView, NewChatComposer (the Chats roots' compose button and its sheet))
     People/      Profiles and direct conversations: Models (UserProfile with its bio and shared lists, GroupSummary, EventSummary,
                  TournamentSummary, UserProfileDestination, StartConversationPayload, Tombstone (the deleted-account name and
                  mark, 2026-11-07)), Interfaces (UserRepository), Implementations
@@ -313,10 +328,11 @@ lily/
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
-                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06, with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22)); Support/ holds fakes
+                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06, with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01)); Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
-                 TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, LocationDoubles, PushDoubles, FeedbackDoubles,
+                 TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
+                 group chat fixtures and contract JSON; 2026-12-01), LocationDoubles, PushDoubles, FeedbackDoubles,
                  ProfileDoubles (FakeProfileRepository and the Profile fixture), AttachmentDoubles, CreateEventHarness, CreationWizardHarness, EventDetailHarness,
                  FakeTournamentRepository (+ Matches), TournamentHarness, PollFixtures and ChatPollDoubles (the poll samples and fakes; 2026-10-24)), the
                  shared test tools (RequestHold with the HoldsRequests protocol, Recorded, ScriptedAttempt, SpyLogger, TestFixtureFiles,
@@ -331,7 +347,8 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  + LilyUITestCase+Wizard (the creation wizard's walk: step waits, Next, submit, discard; 2026-11-10)
                  + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests, LilySignInTests,
                  LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
-                 LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests, LilyIPadTests: end-to-end
+                 LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests,
+                 LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01), LilyIPadTests: end-to-end
                  walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer

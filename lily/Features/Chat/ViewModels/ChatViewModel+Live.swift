@@ -25,6 +25,7 @@ extension ChatViewModel {
             noteRead()
         case .memberJoined(_, _, let memberCount, let epoch):
             group = group.updatingMembership(group.membership, memberCount: memberCount, channelEpoch: epoch)
+            noteMineSeen()
             await adoptEpoch(epoch)
         case .memberLeft(_, let userID, let epoch, let memberCount):
             guard userID != identity.currentUserID else {
@@ -32,9 +33,11 @@ extension ChatViewModel {
                 return
             }
             group = group.updatingMembership(group.membership, memberCount: memberCount, channelEpoch: epoch)
+            noteMineSeen()
             await adoptEpoch(epoch)
         case .groupUpdated(let updated):
             group = updated.keepingMembership(of: group)
+            noteMineSeen()
             await adoptEpoch(updated.channelEpoch)
         case .groupDeleted:
             isGone = true

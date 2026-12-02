@@ -24,6 +24,7 @@ struct ChatsSplitView: View {
             .navigationTitle(AppBranding.chatsTitle)
             // The corner control belongs to the sidebar column, the tab's root; the detail column gets none.
             .toolbar { ProfileCornerButton(dependencies: dependencies) }
+            .newChatComposer(dependencies: dependencies)
             .navigationSplitViewColumnWidth(min: DesignTokens.Layout.chatsSidebarMinWidth,
                                             ideal: DesignTokens.Layout.chatsSidebarIdealWidth,
                                             max: DesignTokens.Layout.chatsSidebarMaxWidth)

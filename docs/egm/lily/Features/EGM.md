@@ -4,7 +4,7 @@ Source: `lily/Features/`
 
 ## Overview
 
-The twelve user-facing features of iskra, one folder each, every folder split by layer
+The thirteen user-facing features of iskra, one folder each, every folder split by layer
 (`Models`, `Interfaces`, `Implementations`, `ViewModels`, `Views`, and where needed `State` and `Services`).
 This folder holds no source files of its own. Within a feature, data flows Views -> ViewModels -> Interfaces ->
 Implementations -> Laurel, with Models shared by every layer; callers depend on the protocols in `Interfaces`, and
@@ -44,13 +44,21 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   wizard shell model (`CreationWizardModel`, `State/`) and the chrome with the per-kind one-idea glass pages
   (`Views/`, `Views/Event|Group|Tournament/`). Every create entry — Explore's "+", the ⌘ shortcuts, a group
   screen's buttons and Home's per-segment create button (2026-11-14) — walks it; the single-page forms stay for edit.
-- Groups: [`./Groups/EGM.md`](./Groups/EGM.md) - communities a user founds, discovers, joins and runs, plus the two
-  other things the backend keeps as groups of another kind, direct conversations (`direct`) and tournament rooms
-  (`tournament`); `MyGroupsStore` is the one source of the caller's groups; every screen reports failures to the shared
+- Groups: [`./Groups/EGM.md`](./Groups/EGM.md) - communities a user founds, discovers, joins and runs, plus the
+  other things the backend keeps as groups of another kind: direct conversations (`direct`), tournament rooms
+  (`tournament`), event rooms (`event`) and group chats (`group_chat`, 2026-12-01); `MyGroupsStore` is the one source
+  of the caller's groups; every screen reports failures to the shared
   `ErrorCenter` (the `GroupErrorReporter` seam went with the terms gate, 2026-11-08).
+- GroupChats: [`./GroupChats/EGM.md`](./GroupChats/EGM.md) - group chats (2026-12-01): private, named rooms of 3 to
+  50 people started from the Chats tab's compose button, the people added directly from the caller's invite
+  candidates; a chat is a group of kind `group_chat`, so this folder holds only what a chat has of its own —
+  `GroupChatRepository` (create, candidates, add, rename over `/api/group-chats`), the compose, add-people and
+  rename sheets and the info screen — while the room itself is Chat's and leaving, removing and deleting stay on
+  `GroupRepository`; no feature flag of its own.
 - Chat: [`./Chat/EGM.md`](./Chat/EGM.md) - the Chats tab and one open room: transcript, composer, replies, polls, pins,
   attachments and the full-screen viewer; the room cache (`ChatHistoryCache`) is the truth the realtime controller and
-  `ChatViewModel` both write.
+  `ChatViewModel` both write; a chat coming back on screen reads what its info screen did to the room from Mine
+  (`resumeFromMine`, 2026-12-01).
 - Inbox: [`./Inbox/EGM.md`](./Inbox/EGM.md) - the iskra conversation pinned on the Chats tab with group and tournament
   invites and game and match reminders, from `/api/me/inbox` into `InboxStore`, the one source, cleared on sign-out.
 - People: [`./People/EGM.md`](./People/EGM.md) - every person named in the app opens a profile with a Message button,

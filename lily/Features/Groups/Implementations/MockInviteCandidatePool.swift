@@ -8,7 +8,8 @@ struct MockInviteCandidatePool {
     let now: () -> Date
 
     /// Everyone not in `seen`, by name; `seen` grows with every candidate taken, and `isInvited` answers per target.
-    func candidates(excludingGroup groupID: String,
+    /// `groupID` is the room invited into, whose own roster is no source; `nil` when there is none yet (a new chat).
+    func candidates(excludingGroup groupID: String?,
                     seen: inout Set<String>,
                     isInvited: (String) -> Bool) async throws -> [InviteCandidate] {
         var candidates = try await groupCandidates(excludingGroup: groupID, seen: &seen, isInvited: isInvited)
@@ -18,7 +19,7 @@ struct MockInviteCandidatePool {
 
     /// Every live member of the caller's groups and tournament rooms but the one invited into, each with the first
     /// group they share; a direct conversation is the one membership that yields nobody, as on the backend.
-    private func groupCandidates(excludingGroup groupID: String,
+    private func groupCandidates(excludingGroup groupID: String?,
                                  seen: inout Set<String>,
                                  isInvited: (String) -> Bool) async throws -> [InviteCandidate] {
         var candidates: [InviteCandidate] = []

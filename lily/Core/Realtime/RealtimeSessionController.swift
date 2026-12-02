@@ -40,6 +40,8 @@ final class RealtimeSessionController: SessionObserver {
     var subscriptions: [RealtimeChannel: Subscription] = [:]
     var pendingResubscribes: [String: Task<Void, Never>] = [:]
     var consumers: [UUID: Consumer] = [:]
+    /// Rooms the caller left or deleted on this device: a chat coming back on screen reads it (`hasEndedLocally`).
+    var locallyEndedRoomIDs: Set<String> = []
     var lastExpiry: Date?
     /// The reconnect wait; a renewal scheduled from a good token starts it over.
     var backoff = Backoff()
@@ -144,6 +146,8 @@ final class RealtimeSessionController: SessionObserver {
 
     func setRooms(_ rooms: [RoomSubscription]) {
         wantedRooms = rooms
+        // An answer asked for before the room ended may list it once more; only a settled Mine clears the record.
+        if !store.isLoading { locallyEndedRoomIDs.subtract(rooms.map(\.groupID)) }
         rooms.forEach { noteEpoch($0.epoch, for: $0.groupID) }
         reconcileSubscriptions()
     }
@@ -210,6 +214,7 @@ final class RealtimeSessionController: SessionObserver {
 
     private func resetSessionState() {
         knownEpochs = [:]
+        locallyEndedRoomIDs = []
         lastOpenRoomID = nil
         lastExpiry = nil
         backoff.reset()

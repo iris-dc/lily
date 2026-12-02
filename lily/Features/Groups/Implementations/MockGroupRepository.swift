@@ -71,14 +71,18 @@ final class MockGroupRepository: GroupRepository {
     func delete(id: String) async throws -> SportGroup {
         let group = try readable(id)
         guard group.role == .owner else { throw AppError.insufficientRole }
-        try requireGroupRoute(group)
+        try requireGroupOrChatRoute(group)
         return store(group.markingDeleted(at: now()))
     }
 
     func join(id: String) async throws -> SportGroup {
         let group = try readable(id)
-        // Like the backend, a member joining again is answered before the group's rules are consulted.
-        if group.isMember { return group }
+        // Like the backend, a member joining again is answered before the group's rules are consulted; a group chat's
+        // member is told the chat takes no joins.
+        if group.isMember {
+            guard !group.isGroupChat else { throw AppError.insufficientRole }
+            return group
+        }
         guard group.isPublic else { throw AppError.groupNotFound }
         try requireGroupRoute(group)
         return try admit(group, via: "public")
@@ -93,7 +97,7 @@ final class MockGroupRepository: GroupRepository {
     func leave(id: String) async throws -> SportGroup {
         let group = try readable(id)
         guard let role = group.role else { throw AppError.notAMember }
-        try requireGroupRoute(group)
+        try requireGroupOrChatRoute(group)
         guard role != .owner else { throw AppError.ownerCannotLeave }
         logger.info(.groups, "Left group \(id)")
         return store(group.dropping())
@@ -188,9 +192,15 @@ final class MockGroupRepository: GroupRepository {
     }
 
     /// The backend's `requireGroupKind`: a conversation, a tournament's room and an event's room are entered and left
-    /// through the person, the tournament or the event, so the group routes answer FORBIDDEN; an unknown kind passes,
-    /// as there.
+    /// through the person, the tournament or the event, and a group chat has its own routes, so the group routes
+    /// answer FORBIDDEN; an unknown kind passes, as there.
     private func requireGroupRoute(_ group: SportGroup) throws {
+        try requireGroupOrChatRoute(group)
+        guard !group.isGroupChat else { throw AppError.insufficientRole }
+    }
+
+    /// The routes a group chat shares with a group: leaving and deleting here, removing a member through `GroupAccess`.
+    private func requireGroupOrChatRoute(_ group: SportGroup) throws {
         guard !group.isDirect, !group.isTournamentRoom, !group.isEventRoom else { throw AppError.insufficientRole }
     }
 

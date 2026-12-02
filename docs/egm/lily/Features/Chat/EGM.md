@@ -37,7 +37,8 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   and all are `Sendable` but `MovingPicture`.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteChatRepository` over
   `/api/groups/{id}` chat paths with a fixed fallback `AppError` per route; `MockChatRepository` (rooms above a
-  per-caller history floor, echoing writes over the mock realtime bus) built from the pure `MockChatFixtures`;
+  per-caller history floor, echoing writes over the mock realtime bus) built from the pure `MockChatFixtures`
+  (the fixture group chat's scripted thread in `MockChatFixtures+GroupChats`, 2026-12-01);
   `InMemoryChatHistoryCache` and `DiskAttachmentCache` (Caches/Attachments, LRU within 200 MiB, both cleared on
   sign-out); the attachment pipeline (`DeviceMediaPreparer` over image, video and file preparers,
   `URLSessionAttachmentUploader`) with its mocks; `DisplayLinkFrameClock`.
@@ -54,10 +55,14 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   `ViewerHero` and `ViewerMoveDriver`, which runs the viewer's open and close move one frame at a time on one
   `FrameClock` so both hierarchies draw the same frame.
 - ViewModels: [`./ViewModels/EGM.md`](./ViewModels/EGM.md) - `ChatViewModel` (one open room: draft, composer, roster,
-  read marker, system rows, history paging, live subscription; messages live in the shared cache and outbox) and
+  read marker, system rows, history paging, live subscription; messages live in the shared cache and outbox;
+  `appear()` starts with `resumeFromMine()`, which closes a chat whose room the caller ended on this device and
+  adopts a name, size or epoch another screen changed, 2026-12-01) and
   `AttachmentComposerModel` (each picked attachment going from preparing to uploading to uploaded or failed on its own
   task), split into `+Area` extension files.
-- Views: [`./Views/EGM.md`](./Views/EGM.md) - `ChatsView` and `ChatsSplitView` (compact and regular Chats tab roots),
+- Views: [`./Views/EGM.md`](./Views/EGM.md) - `ChatsView` and `ChatsSplitView` (compact and regular Chats tab roots,
+  both wearing the compose button that starts a group chat, `newChatComposer` from `lily/Features/GroupChats`,
+  2026-12-01),
   `ConversationList`, `ChatView` with `ChatTranscript` over `MessageComposer`, bubbles, quotes, polls, pins,
   galleries and `AttachmentViewerSheet`; scroll decisions are delegated to `TranscriptScrollPolicy` through a
   reference-type `ScrollTracker`.

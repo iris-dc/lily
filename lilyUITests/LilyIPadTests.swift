@@ -133,6 +133,31 @@ final class LilyIPadTests: LilyUITestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
     }
 
+    /// The split view's list carries the compose button too: the chat it creates opens in the detail column, with
+    /// the list, now naming it, still beside it.
+    @MainActor
+    func testANewChatFromTheSplitListOpensInTheDetailColumn() {
+        tapSignInWithApple()
+        openChatsTab()
+        let compose = app.buttons["chats-new-chat"]
+        XCTAssertTrue(compose.waitForExistence(timeout: 10), "the split view's list starts a chat")
+        compose.tap()
+        let marta = app.buttons["people-pick-mock-user-marta"]
+        XCTAssertTrue(marta.waitForExistence(timeout: 10))
+        marta.tap()
+        app.buttons["people-pick-mock-user-jonas"].tap()
+        enter("Sunday five", into: app.textFields["new-chat-name"])
+        let create = app.buttons["new-chat-create"]
+        assertBecomesEnabled(create, "a name and two people make a chat")
+        create.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["chat-composer"].waitForExistence(timeout: 10),
+                      "the chat opens in the detail column")
+        XCTAssertTrue(app.otherElements["chats-sidebar"].exists, "the list stays beside it")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'group-row-' AND label CONTAINS 'Sunday five'"))
+        XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 10), "and names the new chat")
+    }
+
     /// The inbox is a conversation like the rooms: picked in the list, read in the detail column.
     @MainActor
     func testInboxOpensInTheDetailColumn() {

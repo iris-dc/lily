@@ -65,8 +65,8 @@ final class MembersViewModel {
 
     var access: GroupAccess { GroupAccess(group: group, userID: identity.currentUserID) }
 
-    /// The banned section is for those who can ban.
-    var showsBans: Bool { access.canEdit }
+    /// The banned section is for those who can ban; a group chat keeps no bans, so its owner is never shown one.
+    var showsBans: Bool { access.canBan(.member) }
 
     func isSelf(_ member: GroupMember) -> Bool {
         member.userId == identity.currentUserID

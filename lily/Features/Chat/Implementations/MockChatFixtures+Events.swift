@@ -12,19 +12,27 @@ nonisolated extension MockChatFixtures {
         ("Ayşe", "Perfect. See everyone at sunset."),
     ]
 
-    /// The sunset room's rows, nine minutes apart like every room's, ending at the room's `lastMessageAt`; any other
-    /// event room answers no rows.
+    /// The sunset room's rows, ending at the room's `lastMessageAt`; any other event room answers no rows.
     static func eventRoomMessages(groupID: String,
                                   callerID: String,
                                   callerName: String,
                                   lastMessageAt: Date) -> [ChatMessage] {
         guard groupID == MockEventFixtures.sunsetEventID else { return [] }
-        let start = lastMessageAt.addingTimeInterval(-Double(eventRoomLines.count - 1) * secondsBetweenMessages)
-        return eventRoomLines.enumerated().map { index, line in
+        return scriptedRows(eventRoomLines, in: groupID, caller: (callerID, callerName), lastMessageAt: lastMessageAt)
+    }
+
+    /// A scripted thread as a room's rows, nine minutes apart like every room's and ending at `lastMessageAt`; a line
+    /// without a sender is the caller's and carries a client id like every message the caller sent.
+    static func scriptedRows(_ lines: [(sender: String?, text: String)],
+                             in groupID: String,
+                             caller: (id: String, name: String),
+                             lastMessageAt: Date) -> [ChatMessage] {
+        let start = lastMessageAt.addingTimeInterval(-Double(lines.count - 1) * secondsBetweenMessages)
+        return lines.enumerated().map { index, line in
             ChatMessage(id: messageID(groupID: groupID, index: index),
                         groupId: groupID,
-                        senderUserId: line.sender.map(MockGroupFixtures.memberID(for:)) ?? callerID,
-                        senderName: line.sender ?? callerName,
+                        senderUserId: line.sender.map(MockGroupFixtures.memberID(for:)) ?? caller.id,
+                        senderName: line.sender ?? caller.name,
                         text: line.text,
                         clientMessageId: line.sender == nil ? "mock-client-\(index)" : nil,
                         sentAt: start.addingTimeInterval(Double(index) * secondsBetweenMessages))

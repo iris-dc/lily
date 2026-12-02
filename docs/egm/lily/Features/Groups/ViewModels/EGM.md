@@ -53,7 +53,8 @@ them are in [Views](../Views/EGM.md).
 - `GroupLoaderViewModel`: `enum State: Equatable { loading, loaded(SportGroup), notFound, failed }`; `let ref:
   EventGroupRef`, `private(set) state`; `loadIfNeeded()`, `load()`; `init(ref:, repository:, errorCenter:, logger:)`
   [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.State`].
-- `InvitePeopleViewModel`: `enum Content { loading, failed, nobody, noMatches, people }`; `let target: InviteTarget`,
+- `InvitePeopleViewModel`: `typealias Content = CandidateListContent` (`loading`, `failed`, `nobody`, `noMatches`,
+  `people`; the enum moved to [Models](../Models/EGM.md) 2026-12-01, shared with a group chat's picker); `let target: InviteTarget`,
   `private(set)` `candidates`, `isLoading`, `loadFailed`, `sendingUserIDs: Set<String>`, settable `query`; computed
   `visible`, `content`, `showsSearch`; `isSending(_:)` (no view reads it since 2026-11-29, when the invite row lost
   its spinner; `invite` still guards the second tap on `sendingUserIDs`), `load()`, `invite(_:)`; `init(target:,
@@ -136,7 +137,9 @@ them are in [Views](../Views/EGM.md).
 - A create answered for a previous caller is dropped before `store.add` and `onCreated`: no `createdGroup`, nothing
   in Mine, no navigation [`lily/Features/Groups/ViewModels/CreateGroupViewModel.swift`:`CreateGroupViewModel.submit`].
 - The pinned bar's mount rule (2026-12-01): `showsActionBar` is `false` for `.inviteOnly`, `true` for `.guest`,
-  `.canJoin` and `.full` (a join to ask for), and for `.member`, `.conversation` and `.room`
+  `.canJoin` and `.full` (a join to ask for), and for `.member`, `.conversation`, `.room` and `.groupChat` (the last
+  joined the arm 2026-12-01; its two `can*` terms are always false, and `GroupChatInfoView` mounts its own bar
+  without reading this)
   `showsOpenChat || access.canInvite(in: group) || access.canCreateEvents(in: group)`, so a member reaching the
   detail from its chat with nothing to invite or create mounts no bar
   [`lily/Features/Groups/ViewModels/GroupDetailViewModel+Bar.swift`:`GroupDetailViewModel.showsActionBar`;
@@ -160,14 +163,21 @@ them are in [Views](../Views/EGM.md).
   a non-`groupNotFound` failure; `.groupNotFound` always gives `.notFound`
   [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.load`].
 - Invite: `load()` is dropped while loading; `invite` is dropped for an unknown, already invited or in-flight
-  candidate; `visible` filters by `localizedStandardContains` with no debounce; `content` is `.failed`/`.loading`
+  candidate; `visible` is `candidates.matching(query)` (`localizedStandardContains`, no debounce) and `content` is
+  `CandidateListContent(hasLoaded:loadFailed:isEmpty:hasMatches:)`, both shared with `PeoplePicker` since 2026-12-01:
+  `.failed`/`.loading`
   before the first answer, `.nobody` without candidates, `.noMatches` when the filter empties them, else `.people`
-  [`lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift`:`InvitePeopleViewModel.content`].
+  [`lily/Features/Groups/ViewModels/InvitePeopleViewModel.swift`:`InvitePeopleViewModel.content`]
+  [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`].
 - Members: `actions(for:)` is empty unless the caller is a member and the row is not the caller; `makeAdmin`/
   `removeAdmin` need `canChangeRoles` and a `.member`/`.admin` target; `remove` and `ban` follow `GroupAccess.canRemove`/
   `canBan`; `perform` re-checks the action is allowed; `load()` sends nothing unless `canSeeMembers`, and fetches bans
-  only when `showsBans = access.canEdit`; one write at a time through `WriteGate`; `update(group:)` ignores another id
-  [`lily/Features/Groups/ViewModels/MembersViewModel.swift`:`MembersViewModel.allows`].
+  only when `showsBans = access.canBan(.member)` (2026-12-01; `access.canEdit` before): the banned section is for
+  those who can ban, so a group's owner and admins still load it, and a group chat's owner, who edits but keeps no
+  bans, never asks the backend for a list it would refuse; a chat owner's `actions(for:)` on a member is `remove`
+  alone, a chat member's nothing; one write at a time through `WriteGate`; `update(group:)` ignores another id
+  [`lily/Features/Groups/ViewModels/MembersViewModel.swift`:`MembersViewModel.allows`,
+  `MembersViewModel.showsBans`].
 - Report: `canSubmit = reason != nil && !isSubmitting && trimmedComment.wireLength <= AppConfig.Moderation.commentMaxLength`
   (500); nothing is retried [`lily/Features/Groups/ViewModels/ReportViewModel.swift`:`ReportViewModel.canSubmit`]
   [`lily/Config/AppConfig+Moderation.swift`:`AppConfig.Moderation.commentMaxLength`].
@@ -214,3 +224,5 @@ them are in [Views](../Views/EGM.md).
   `GroupDetailViewModelTests`, `GroupDetailCallerTests`, `GroupDetailRefreshTests`, `GroupLoaderViewModelTests`, `InvitePeopleViewModelTests`,
   `MembersViewModelTests`, `MembersViewModelGroupTests`, `ReportViewModelTests`).
   `DiscoverGroupsSnapshotTests.aPushedScreenStartsFromWhatTheCarouselShows` pins `start(from:)`.
+  `lilyTests/GroupChats/GroupChatRoomTests` pins the roster's group chat rules
+  (`theOwnersRosterOffersRemovalsAloneAndLoadsNoBans`, `aMembersRosterOffersNothing`, `aGroupsAdminLoadsTheBans`).

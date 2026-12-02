@@ -25,7 +25,8 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel.swift:ChatViewModel]` Observed state: `group`, `draft: MessageDraft`, `attachments`,
   `private(set) members: [GroupMember]`, `isLoadingHistory`, `historyLoadsFinished`, `hasLoadedHistory`,
   `historyLoadFailed`, `olderPageTask: Task<Bool, Never>?`, `cooldownUntil: Date?`, `isGone`, `liveTask`,
-  `subscribedEpoch`, `hasRecordedOpen`. Derived: `room: ChatRoomState` (the cache's or an empty stub),
+  `subscribedEpoch`, `hasRecordedOpen`, `seenInMine: RoomStanding?` (2026-12-01: what Mine said of the room when
+  this screen last looked). Derived: `room: ChatRoomState` (the cache's or an empty stub),
   `pending: [PendingMessage]` (get and set on the outbox), `blockedUserIDs`, `rows: [ChatRow]` (through an
   `@ObservationIgnored` `ChatTimeline.Memo`, rebuilt only when the inputs change; the inputs are still read on every
   access, so the observations that re-run a body are unchanged, 2026-11-13), `hasOlder`, `isCoolingDown`,
@@ -39,6 +40,10 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   `discard(_:)`, `delete(_ message: ChatMessage) async`, `updatePending(_ clientMessageID:, _ change:)`,
   `perform(_ draft: MessageDraft) async`.
 - `[ChatViewModel+Live.swift:ChatViewModel]` `startLive()`, `handle(_ envelope: RealtimeEnvelope) async`.
+- `[ChatViewModel+Resume.swift:ChatViewModel]` (2026-12-01) `resumeFromMine() -> Bool`, the first step of
+  `appear()`. Same file: `[ChatViewModel+Resume.swift:RoomStanding]` `nonisolated struct RoomStanding: Equatable,
+  Sendable` (`name`, `memberCount`, `channelEpoch`; `init(_ group: SportGroup)`): what of a room another screen can
+  change while it covers the chat.
 - `[ChatViewModel+Attachments.swift:ChatViewModel]` `attachmentsEnabled` (from `MeStore`), `outgoingDraft`,
   `confirmPending(clientMessageID:with:) async`.
 - `[ChatViewModel+Conversation.swift:ChatViewModel]`
@@ -80,11 +85,27 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel.swift:ChatViewModel.room]` The cache is the truth: reads go through `cache.room(for:)`, writes
   through `mutateRoom`, which answers `nil` when the room is not cached so a late answer never re-creates a room
   dropped meanwhile (`ChatCatchUp.loadNewest` caches the stub). `pending` is a view on the `ChatOutbox`, never a copy.
-- `[ChatViewModel.swift:ChatViewModel.appear]` Order: record the open once, `setOpenRoom` and `ensureSubscribed`,
+- `[ChatViewModel.swift:ChatViewModel.appear]` Order: `resumeFromMine()` (2026-12-01; `false` returns at once,
+  nothing recorded, subscribed or requested), record the open once, `setOpenRoom` and `ensureSubscribed`,
   `loadHistory()`, then only if neither `Task.isCancelled` nor `isGone`: `startLive()`, `readMarker.opened()`,
   the roster. `cancel()` ends the live task, cancels the older page in flight, closes the open room through
   `RealtimeSessionController.closeRoom` (only while it is still this screen's) and flushes the marker; it never
   compacts, the controller does once another room opens.
+- `[ChatViewModel+Resume.swift:ChatViewModel.resumeFromMine]` Coming back on screen after another screen covered
+  this one (the room's info, a profile), when the live task was not listening: a room the caller ended on this
+  device meanwhile (`realtime.hasEndedLocally(group.id)`) sets `isGone` and answers `false`, so the screen leaves
+  without asking the backend for a room that is no longer theirs. Otherwise Mine's copy
+  (`realtime.roomInMine(group.id)`) replaces `group` only when this screen has looked before (`seenInMine` set) and
+  its `RoomStanding` (name, member count, epoch) differs from the one seen then; a copy that only moved with a
+  message is left alone, since this screen's own count may be the fresher one; `seenInMine` is then set to the
+  current standing (`nil` when Mine does not hold the room), so the first appearance adopts nothing. A live
+  `member_joined`, `member_left` or `group_updated` this screen handles sets `seenInMine` to Mine's standing at that
+  moment (`noteMineSeen()`), so an older Mine never replaces the live count on the way back.
+- `[ChatViewModel+Resume.swift:ChatViewModel.closesAsEndedLocally]` True, with `isGone` set and an info line, when
+  `realtime.hasEndedLocally(group.id)`. Asked by `resumeFromMine()`, again by `appear()` once the page is in, and by
+  `report(_:during:)` before anything is shown: a leave confirmed on the info screen may answer while this screen
+  is already loading, with no live task to hear it, and neither the page's refusal nor an open chat on a dropped
+  room may follow.
 - `[ChatViewModel+History.swift:ChatViewModel.adoptEpoch]` `subscribedEpoch` only grows (`guard epoch >
   subscribedEpoch`); a newer epoch moves the controller, resubscribes and catches up once, and re-registers the open
   room at the new epoch only while the live task runs and `realtime.openRoom` is still this room (an iPad switch where
@@ -153,7 +174,7 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel]` Network through `ChatRepository` (`send`, `delete`, `older`, `pin`, `unpin`, `vote`, `voters`,
   `polls`), `GroupRepository.members`, `ChatCatchUp.catchUp` and `loadNewest`, `BlockListStore.block`.
 - `[ChatViewModel]` Realtime: `RealtimeSessionController.setOpenRoom`, `closeRoom`, `ensureSubscribed`, `moveEpoch`,
-  `removeGroupLocally`, and `envelopes(for:)` consumed by `liveTask`. Cache: `ChatHistoryCache.update`, `room`.
+  `removeGroupLocally`, the reads `hasEndedLocally` and `roomInMine` (2026-12-01), and `envelopes(for:)` consumed by `liveTask`. Cache: `ChatHistoryCache.update`, `room`.
   Outbox writes through `pending`. Read marker through `ReadMarkerFlusher.opened`, `flush`, `noteRead`,
   `reset`. `SystemRowContent.recordChange(for:)` on live messages; `recorder.record(.chatOpened)` once;
   `pasteboard.copy`; `ErrorCenter.report` for the popup.
@@ -161,7 +182,8 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   group", "Send outcome unknown for", "Send landed for", "Blocked user", "pinned in group", "unpinned in group",
   "Vote of", "Vote in poll <id> outcome unknown", "Pinning message <id> outcome unknown", "landed despite", "Could
   not read back after", "Quoted message", "Roster unavailable for group", "Catch-up after",
-  "Older page before", "<step> failed in group <id>" (at `AppError.chatLogLevel(for:)`). Tests pin these as count plus fragment.
+  "Older page before", "<step> failed in group <id>" (at `AppError.chatLogLevel(for:)`), and info "Group <id> was
+  ended on this device; the chat closes" (2026-12-01). Tests pin these as count plus fragment.
 - `[AttachmentComposerModel]` One `Task` per draft in `tasks`, cancelled by `remove`, `reset` and `deinit`. Disk:
   `deleteLocalFiles()`, `FileManager.default.removeItem(at: ownedFile)`, `AttachmentCache.store(copying:for:variant:)`.
   Network: `ChatRepository.requestUpload`, `AttachmentUploader.upload`. Media: `MediaPreparer.prepareImage`,
@@ -174,4 +196,7 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The matching suites live under `lilyTests/Chat`: the
-  sixteen `ChatViewModel*Tests` files, `AttachmentComposerModelTests` and `AttachmentComposerModelKindTests`.
+  sixteen `ChatViewModel*Tests` files, `AttachmentComposerModelTests` and `AttachmentComposerModelKindTests`. The
+  resume is pinned under `lilyTests/GroupChats/GroupChatRoomTests`
+  (`aCoveredChatWhoseRoomWasEndedClosesOnTheWayBackWithoutARequest`, `aCoveredChatAdoptsWhatItsInfoScreenChanged`,
+  `aCoveredChatKeepsItsOwnCountWhenMineOnlyMovedWithAMessage`).

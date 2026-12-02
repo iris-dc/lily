@@ -79,7 +79,9 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
 - `recordChange()` (from `add`, `replace`, `remove`) bumps the shared `ChangeTracker` and immediately acknowledges the
   version on the loader, so the store does not reload for a change it already shows
   [`lily/Features/Groups/State/MyGroupsStore.swift`:`MyGroupsStore.recordChange`].
-- `communities` excludes `.direct` conversations and `.tournament` rooms (`isCommunity` is `kind == .group`)
+- `communities` excludes `.direct` conversations and `.tournament` rooms (`isCommunity` is `kind == .group`), and by
+  the same rule `.event` rooms and, since 2026-12-01, `.groupChat` chats, which `eligibleForEvents` therefore never
+  offers either (`lilyTests/GroupChats/GroupChatRoomTests.communitiesLeaveGroupChatsOut`)
   [`lily/Features/Groups/State/MyGroupsStore.swift`:`MyGroupsStore.communities`].
 - `MeStore.loadIfNeeded` fetches only when `account == nil` or the loaded user differs; the private `clear()` (the
   session's end, and a load or reload with no signed-in user) drops the account

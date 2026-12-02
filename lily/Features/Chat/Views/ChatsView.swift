@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The Chats root on a compact width: the conversations (`ConversationList`), each tap pushing the inbox or a room on
-/// this stack; the rows ask for a clear or delete themselves. A guest is asked to sign in instead, and nothing is
-/// requested for them; the loads run again for whoever signs in from here.
+/// this stack; the rows ask for a clear or delete themselves, and the compose button starts a group chat. A guest is
+/// asked to sign in instead, and nothing is requested for them; the loads run again for whoever signs in from here.
 struct ChatsView: View {
     let dependencies: AppDependencies
 
@@ -26,6 +26,7 @@ struct ChatsView: View {
         }
         .navigationTitle(AppBranding.chatsTitle)
         .toolbar { ProfileCornerButton(dependencies: dependencies) }
+        .newChatComposer(dependencies: dependencies)
         .conversationDestinations(dependencies: dependencies)
         .conversationLoads(dependencies: dependencies)
     }

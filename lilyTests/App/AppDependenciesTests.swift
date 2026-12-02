@@ -71,8 +71,8 @@ struct AppDependenciesTests {
         let dependencies = await makeSignedInMockDependencies()
         await dependencies.myGroups.reload()
         await dependencies.me.loadIfNeeded()
-        #expect(dependencies.myGroups.groups.count == 13 && dependencies.me.account != nil,
-                "the fixtures' rooms, the past games' included")
+        #expect(dependencies.myGroups.groups.count == 14 && dependencies.me.account != nil,
+                "the fixtures' rooms, the past games' and the group chat included")
 
         await dependencies.sessionController.signOut()
 

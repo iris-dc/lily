@@ -6,7 +6,7 @@ extension GroupDetailViewModel {
         switch access {
         case .inviteOnly: false
         case .guest, .canJoin, .full: true
-        case .member, .conversation, .room:
+        case .member, .conversation, .room, .groupChat:
             showsOpenChat || access.canInvite(in: group) || access.canCreateEvents(in: group)
         }
     }

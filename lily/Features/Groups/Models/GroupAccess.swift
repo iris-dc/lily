@@ -6,7 +6,8 @@ import Foundation
 /// roster, nothing a group offers beyond that (the backend refuses those too). A member of a tournament's or an event's room, or
 /// of a room of a kind this build does not know (a newer backend's), gets the same: a tournament is entered and left
 /// through its entries, an event through its participation, and an unknown kind's rules are the backend's, not this
-/// build's to guess.
+/// build's to guess. A group chat keeps the owner and member rungs with a chat's own powers: no admins, bans, invites
+/// or games, every member adds people.
 nonisolated enum GroupAccess: Equatable, Sendable {
     /// Guests see the group; joining needs an account.
     case guest
@@ -21,6 +22,8 @@ nonisolated enum GroupAccess: Equatable, Sendable {
     /// A member of a tournament's or an event's room, or of a room of a kind this build does not know: chat and the
     /// roster, nothing a group offers beyond that.
     case room
+    /// A member of a group chat: the owner renames it, removes people and deletes it, a member leaves, both add people.
+    case groupChat(MemberRole)
 
     init(group: SportGroup, userID: String?) {
         guard userID != nil else {
@@ -31,6 +34,8 @@ nonisolated enum GroupAccess: Equatable, Sendable {
             self = .conversation
         } else if group.isTournamentRoom || group.isEventRoom || group.kind.isUnknown, group.isMember {
             self = .room
+        } else if group.isGroupChat, let role = group.role {
+            self = .groupChat(role)
         } else if let role = group.role {
             self = .member(role)
         } else if group.isFull {
@@ -43,13 +48,20 @@ nonisolated enum GroupAccess: Equatable, Sendable {
     }
 
     private var role: MemberRole? {
-        if case .member(let role) = self { return role }
-        return nil
+        switch self {
+        case .member(let role), .groupChat(let role): role
+        case .guest, .canJoin, .inviteOnly, .full, .conversation, .room: nil
+        }
+    }
+
+    private var isGroupChat: Bool {
+        if case .groupChat = self { return true }
+        return false
     }
 
     var isMember: Bool {
         switch self {
-        case .member, .conversation, .room: true
+        case .member, .conversation, .room, .groupChat: true
         case .guest, .canJoin, .inviteOnly, .full: false
         }
     }
@@ -59,7 +71,10 @@ nonisolated enum GroupAccess: Equatable, Sendable {
     var canLeave: Bool { role.map { $0 != .owner } ?? false }
     var canEdit: Bool { role?.isAdmin ?? false }
     var canDelete: Bool { role == .owner }
-    var canChangeRoles: Bool { role == .owner }
+    /// A group chat has its owner and members, nothing between.
+    var canChangeRoles: Bool { role == .owner && !isGroupChat }
+    /// Every member of a group chat puts people in, up to its size; a group invites instead (`canInvite(in:)`).
+    var canAddPeople: Bool { isGroupChat }
 
     /// Members see the roster of any group; a public group's is open to every signed-in caller, a private group's
     /// stays members-only. Guests see none: the backend answers the roster route with a token only.
@@ -74,13 +89,14 @@ nonisolated enum GroupAccess: Equatable, Sendable {
         canSeeMembers(in: group) && role != .owner
     }
 
-    /// Owners and admins always; members when the group allows it.
+    /// Owners and admins always; members when the group allows it; nobody in a group chat, which hosts nothing.
     func canCreateEvents(in group: SportGroup) -> Bool {
-        allows(group.membersCanCreateEvents)
+        !isGroupChat && allows(group.membersCanCreateEvents)
     }
 
+    /// As above; a group chat takes no invites, its people are added (`canAddPeople`).
     func canInvite(in group: SportGroup) -> Bool {
-        allows(group.membersCanInvite)
+        !isGroupChat && allows(group.membersCanInvite)
     }
 
     /// Admins act on members; owners on members and admins; nobody on the owner.
@@ -92,18 +108,19 @@ nonisolated enum GroupAccess: Equatable, Sendable {
         }
     }
 
+    /// Whoever may remove may ban, except in a group chat, which keeps no bans.
     func canBan(_ other: MemberRole) -> Bool {
-        canRemove(other)
+        !isGroupChat && canRemove(other)
     }
 
-    /// Polls go into a group or a tournament's or an event's room the caller is in, never a conversation, nor a room
-    /// of a kind this build does not know.
+    /// Polls go into a group, a group chat or a tournament's or an event's room the caller is in, never a
+    /// conversation, nor a room of a kind this build does not know.
     func canCreatePolls(in group: SportGroup) -> Bool {
         isMember && !group.isDirect && !group.kind.isUnknown
     }
 
-    /// Either side of a conversation; in a group or a tournament's or an event's room, its admins and owner; never in
-    /// a room of a kind this build does not know, whose rules are the backend's.
+    /// Either side of a conversation; in a group, a group chat or a tournament's or an event's room, its admins and
+    /// owner; never in a room of a kind this build does not know, whose rules are the backend's.
     func canPin(in group: SportGroup) -> Bool {
         self == .conversation || (isMember && group.role?.isAdmin == true && !group.kind.isUnknown)
     }

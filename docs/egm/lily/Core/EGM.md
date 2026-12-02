@@ -37,7 +37,7 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Currency: [`./Currency/EGM.md`](./Currency/EGM.md) - the currency the user types prices in and judges the price cap
   in (`CurrencyStore`: the Profile choice, else the device region's, else the default); prices on events keep their
   own currency, nothing is converted.
-- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (92 cases, `wrapping(_:)`,
+- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (108 cases, `wrapping(_:)`,
   `isCancellation(_:)`); `ErrorCenter`, the one funnel that shows it; `ErrorMessageMapper`, one exhaustive switch
   routing to per-area `nonisolated extension` files.
 - Foundation: [`./Foundation/EGM.md`](./Foundation/EGM.md) - `String.trimmed` and `nonBlankTrimmed`, how every typed
@@ -64,7 +64,8 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Realtime: [`./Realtime/EGM.md`](./Realtime/EGM.md) - `RealtimeSessionController`, the one realtime connection of a
   signed-in foregrounded app: subscribes the user's channel plus the open room and recent groups, applies envelopes
   to the chat room cache and the stores, renews before token expiry, backs off on failures, follows channel epochs and
-  recovers over REST what the socket missed.
+  recovers over REST what the socket missed; as `RoomEnding` it also ends a room the caller left or deleted on this
+  device everywhere at once (2026-12-01).
 - Statistics: [`./Statistics/EGM.md`](./Statistics/EGM.md) - usage statistics buffered on the device and posted in
   batches (`InteractionRecorder`, `RemoteInteractionRecorder`, `NoOpInteractionRecorder`); ids, types and flags only,
   never a guest.

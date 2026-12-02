@@ -50,6 +50,9 @@ final class FakeGroupRepository: GroupRepository, HoldsRequests {
         return Page(items: try result.get(), nextCursor: nextCursor)
     }
 
+    /// Runs when a leave arrives, so a test can change another collaborator while the request is out.
+    var onLeave: () -> Void = {}
+
     /// While true, every `group(id:)` records its call and then suspends until `releaseFetches()`.
     var holdsFetches: Bool {
         get { fetchHold.isEnabled }
@@ -94,6 +97,7 @@ final class FakeGroupRepository: GroupRepository, HoldsRequests {
     }
 
     func leave(id: String) async throws -> SportGroup {
+        onLeave()
         try throwIfScripted()
         let group = try stored(id)
         return group.dropping()

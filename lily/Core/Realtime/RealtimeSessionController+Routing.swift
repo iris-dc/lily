@@ -241,3 +241,25 @@ extension RealtimeSessionController {
         consumers.values.filter { $0.groupID == groupID }.forEach { $0.continuation.yield(envelope) }
     }
 }
+
+extension RealtimeSessionController: RoomEnding {
+    /// An open chat is told as the room's own `group_deleted` would tell it, a covered one finds the room in
+    /// `locallyEndedRoomIDs` on its way back, and the room is dropped; the echo, when a connection delivers one, finds
+    /// nothing left to do.
+    func endRoomLocally(_ groupID: String, reason: String) {
+        locallyEndedRoomIDs.insert(groupID)
+        deliver(.groupDeleted(groupID: groupID), to: groupID)
+        removeGroupLocally(groupID, reason: reason)
+    }
+
+    /// A room Mine lists again (the caller was put back in) is theirs again, whatever was recorded before; a Mine
+    /// that is mid-load may still list it from an answer asked for before the room ended, and is not believed.
+    func hasEndedLocally(_ groupID: String) -> Bool {
+        locallyEndedRoomIDs.contains(groupID) && (roomInMine(groupID) == nil || store.isLoading)
+    }
+
+    /// The room as Mine holds it now, for a chat catching up with what other screens did to it.
+    func roomInMine(_ groupID: String) -> SportGroup? {
+        store.groups.first { $0.id == groupID }
+    }
+}

@@ -35,6 +35,7 @@ struct BackendErrorCodeTests {
             "INVITE_EXPIRED": .inviteExpired, "INVITE_NOT_PENDING": .inviteNotPending,
             "INBOX_ITEM_NOT_FOUND": .inviteNotPending, "ALREADY_MEMBER": .alreadyMember, "CANNOT_INVITE": .cannotInvite,
             "BLOCK_LIMIT": .blockLimitReached, "CONVERSATION_LIMIT": .conversationLimit,
+            "GROUP_CHAT_LIMIT": .groupChatLimit,
             "REPLY_TARGET_NOT_FOUND": .replyTargetNotFound, "ATTACHMENT_NOT_FOUND": .attachmentNotFound,
             "ATTACHMENT_TOO_LARGE": .attachmentTooLarge(caps: .group), "ATTACHMENT_TYPE_NOT_ALLOWED": .attachmentTypeNotAllowed,
             "ATTACHMENTS_DISABLED": .attachmentsDisabled, "TOURNAMENT_NOT_FOUND": .tournamentNotFound,
@@ -55,7 +56,7 @@ struct BackendErrorCodeTests {
                 == .termsRequired)
     }
 
-    /// Laurel's 70 codes are the enum's 62 plus these eight; each falls to the fallback of the route it arrived on, as
+    /// Laurel's 71 codes are the enum's 63 plus these eight; each falls to the fallback of the route it arrived on, as
     /// `REPORT_NOT_FOUND` (the operator's per-report routes, which the app never calls) always has.
     @Test(arguments: codesWithoutACase)
     func laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose(code: String) {
@@ -66,7 +67,7 @@ struct BackendErrorCodeTests {
     }
 
     @Test func theEnumAndTheCodesWithoutACaseAreLaurelsList() {
-        #expect(BackendErrorCode.allCases.count == 62)
+        #expect(BackendErrorCode.allCases.count == 63)
         #expect(Set(Self.codesWithoutACase).isDisjoint(with: BackendErrorCode.allCases.map(\.rawValue)))
     }
 }

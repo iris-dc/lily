@@ -9,14 +9,17 @@ channel (`users/<sub>`) plus the open chat room and the most recently active gro
 shared chat room cache and the stores, and hands every room envelope to whoever listens through `envelopes(for:)`. It
 opens when the app is active with a user and an endpoint, closes on background and sign-out, renews itself with a fresh
 token before the token expires, follows channel epochs (a room is `rooms/<groupId>/<epoch>`, bumped on every leave,
-removal and ban), and recovers over REST whatever the socket missed. The socket carries only what the backend
+removal and ban), and recovers over REST whatever the socket missed. Since 2026-12-01 it is also the `RoomEnding` a
+screen tells that the caller left or deleted a room on this device, so the room goes everywhere at once without
+waiting for the backend's echo. The socket carries only what the backend
 committed; every write is REST. The class is split into the main file (state, desired set, shell inputs),
 `+Connection.swift` (open, renew, back off, close, resume protocol) and `+Routing.swift` (subscriptions and what
 arrives on them).
 
 ## Interface
 
-- Children: [Interfaces](./Interfaces/EGM.md) (`RealtimeTransport`, `RealtimeEndpointProvider`, `EventsSocket`),
+- Children: [Interfaces](./Interfaces/EGM.md) (`RealtimeTransport`, `RealtimeEndpointProvider`, `EventsSocket`,
+  `RoomEnding`),
   [Models](./Models/EGM.md) (`RealtimeEnvelope`, `RealtimeChannel`, `RealtimeConnectionState`,
   `RealtimeTransportError`, `Backoff`, `RenewalDelay`, and the AppSync wire: `EventsIncomingFrame`,
   `EventsOutgoingFrame`, `AppSyncEndpoints`, `EventsSocketFailure`), [Implementations](./Implementations/EGM.md)
@@ -30,7 +33,8 @@ arrives on them).
 - Internal state shared with the extensions: `isActive`, `user: AuthUser?`, `wantedRooms`, `knownEpochs: [String: Int]`,
   `connectionGeneration`, the tasks `connectionTask: Task<Bool, Never>?`, `renewalTask`, `reconnectTask`,
   `subscriptions: [RealtimeChannel: Subscription]`, `pendingResubscribes: [String: Task<Void, Never>]`,
-  `consumers: [UUID: Consumer]`, and `lastExpiry`, `backoff: Backoff`, `reconnectsWithoutToken`,
+  `consumers: [UUID: Consumer]`, `locallyEndedRoomIDs: Set<String>` (2026-12-01: the rooms the caller left or
+  deleted on this device), and `lastExpiry`, `backoff: Backoff`, `reconnectsWithoutToken`,
   `reportedExpiredSession`; nested `Consumer { groupID, continuation }` and `Subscription { id: UUID, task }`
   [`RealtimeSessionController.swift:RealtimeSessionController`].
 - Dependencies (init): `transport: any RealtimeTransport`, `endpointProvider: any RealtimeEndpointProvider`,
@@ -55,6 +59,11 @@ arrives on them).
   `@discardableResult moveEpoch(of groupID: String, to epoch: Int?) -> Bool`,
   `removeGroupLocally(_ groupID: String, reason: String)`
   [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.reconcileSubscriptions()`].
+- Room endings (`+Routing.swift`, 2026-12-01): `extension RealtimeSessionController: RoomEnding` with
+  `endRoomLocally(_ groupID: String, reason: String)`, `hasEndedLocally(_ groupID: String) -> Bool` and, beside the
+  protocol's two, `roomInMine(_ groupID: String) -> SportGroup?` (the room as Mine holds it now, for a chat catching
+  up with what other screens did to it)
+  [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.endRoomLocally(_:reason:)`].
 
 ## Invariants
 
@@ -89,7 +98,8 @@ arrives on them).
   [`+Connection.swift:RealtimeSessionController.runResumeProtocol()`].
 - `resume()` after a suspend with no connection catches up the open room alone over REST and remembers the epoch its
   page answered; an `.active` to `.inactive` flip fetches nothing [`+Connection.swift:RealtimeSessionController.catchUpOpenRoomWithoutConnection()`].
-- A user id change in `setDesired` closes ("session changed") and resets `knownEpochs`, `lastExpiry`, `backoff`,
+- A user id change in `setDesired` closes ("session changed") and resets `knownEpochs`, `locallyEndedRoomIDs`,
+  `lastExpiry`, `backoff`,
   `reconnectsWithoutToken`, `reportedExpiredSession`; `suspend()` closes in a task of its own ("background");
   `sessionDidEnd()` clears user, wanted rooms and open room, resets, and closes ("sign-out")
   [`RealtimeSessionController.swift:RealtimeSessionController.setDesired(active:user:)`, `RealtimeSessionController.swift:RealtimeSessionController.sessionDidEnd()`].
@@ -131,6 +141,15 @@ arrives on them).
   [`+Routing.swift:RealtimeSessionController.moveEpoch(of:to:)`, `+Routing.swift:RealtimeSessionController.removeGroupLocally(_:reason:)`].
 - `ensureSubscribed` waits out every pending resubscribe for the room in a loop before reconciling
   [`RealtimeSessionController.swift:RealtimeSessionController.ensureSubscribed(_:)`].
+- Room endings (2026-12-01): `endRoomLocally` records the id in `locallyEndedRoomIDs`, yields
+  `.groupDeleted(groupID:)` to every consumer of the room (an open chat is told as the room's own `group_deleted`
+  would tell it), then runs `removeGroupLocally`, in that order; the echo, when a connection delivers one, finds
+  nothing left to do. `hasEndedLocally` is true while the id is recorded and Mine does not hold the room
+  (`roomInMine(groupID) == nil`) or is mid-load (`store.isLoading`: an answer asked for before the room ended may
+  list it once more, and is not believed): a room a settled Mine lists again is the caller's again, whatever was
+  recorded. The record is pruned by `setRooms`, which subtracts every listed room's id (`syncRooms()` passes all of
+  Mine) unless Mine is mid-load, and cleared with the session state (a user change, sign-out)
+  [`+Routing.swift:RealtimeSessionController.endRoomLocally(_:reason:)`, `+Routing.swift:RealtimeSessionController.hasEndedLocally(_:)`, `RealtimeSessionController.swift:RealtimeSessionController.setRooms(_:)`].
 
 ## Side Effects
 
@@ -143,6 +162,10 @@ arrives on them).
   `replace`, `remove`, `noteMessage`), `UnreadCenter` (`markUnread`, `markRead`), `InboxStore.apply`,
   `ChangeTracker.recordChange` on both trackers, `ErrorCenter.report(.sessionExpired)`
   [`+Routing.swift:RealtimeSessionController.applyMessage(_:groupID:)`, `+Connection.swift:RealtimeSessionController.reportExpiredSessionOnce()`].
+- Room endings: `endRoomLocally` yields one `groupDeleted` envelope to the room's consumer streams and then makes
+  every write of `removeGroupLocally` (Mine, the cache, the unread dot, the subscription), logging its "Group <id>
+  dropped (<reason>)" line with the caller's reason
+  [`+Routing.swift:RealtimeSessionController.endRoomLocally(_:reason:)`].
 - Tasks and timers: `connectionTask`, `renewalTask`, `reconnectTask`, one `pendingResubscribes` task per group,
   detached close tasks in `suspend()` and `sessionDidEnd()`, a `Task { @MainActor }` per ended consumer stream; all
   waits go through the injected `sleep` [`RealtimeSessionController.swift:RealtimeSessionController.suspend()`].
@@ -159,4 +182,6 @@ arrives on them).
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Realtime`; an unknown
-  membership change kind is pinned by `RealtimeMembershipChangeRoutingTests`)
+  membership change kind is pinned by `RealtimeMembershipChangeRoutingTests`; the room endings by
+  `lilyTests/GroupChats/GroupChatRoomTests`: `endingARoomLocallyClosesItsOpenChatAndDropsItEverywhere`,
+  `aRoomMineListsAgainIsNoLongerEnded`, `endingARoomNobodyHasOpenOnlyDropsIt`)

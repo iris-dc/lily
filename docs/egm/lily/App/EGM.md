@@ -54,7 +54,10 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `mock(identity:logger:autoReplies:mockPicker:systemPush:eventsFailFirst:deletedUser:)` binds the `Mock*` set,
   `NoOpInteractionRecorder()` and `SystemPushRegistrar` only when `systemPush`, else `MockPushRegistrar`.
 - `GroupRepositories` (`lily/App/AppDependencies+Groups.swift:GroupRepositories`): `groups`, `invites`, `inbox`, `me`,
-  `moderation`, `chat`, `users`, `tournaments`, `tournamentInvites`, `eventInvites` (the event-invite seam,
+  `moderation`, `chat`, `users`, `groupChats: any GroupChatRepository` (2026-12-01: what only a group chat has —
+  create, candidates, add, rename; `remote` binds `RemoteGroupChatRepository(client:)`, `mock` binds
+  `MockGroupChatRepository(groups: mocks.groups, identity:, logger:)` over the shared group mock, so a chat made in
+  a mock run is a room in Mine), `tournaments`, `tournamentInvites`, `eventInvites` (the event-invite seam,
   2026-11-15), `realtimeTransport`,
   `makeRealtimeEndpointProvider: @MainActor (MeStore) -> any RealtimeEndpointProvider`, `attachmentUploader`,
   `mediaPreparer`, `attachmentSession: URLSession`. `remote(client:realtimeEndpoint:identity:tokenProvider:logger:)` binds the
@@ -116,13 +119,18 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `groups.tournamentPreloader`, and every detail the second builds `groups.tournamentDetails`, so all lists fill and
   all details read the one session cache); `makeInboxViewModel`, `makeUserProfileViewModel`,
   `makeFeedbackViewModel`, `makeDisplayNameViewModel`, `makeAboutViewModel`, `makeDeleteAccountViewModel`,
+  the group chat screens' four (`lily/App/AppDependencies+GroupChats.swift`, 2026-12-01):
+  `makeNewGroupChatViewModel(onCreated:)` (over `groupChatRepository`, `groupRepository`, `identity` and
+  `myGroups`; `onCreated` opens the chat, which is in Mine by then), `makeGroupChatInfoViewModel(for:context:)`
+  (wraps `makeGroupDetailViewModel(for:context:)` and hands the realtime controller in as its `RoomEnding`),
+  `makeAddGroupChatPeopleViewModel(for:onChange:)` and `makeRenameGroupChatViewModel(for:onChange:)`,
   `makeActivityViewModel` (2026-11-25, the history screen over the events and tournaments repositories),
   `makeNotificationsViewModel` (`+Push.swift`, 2026-11-26, over the registrar, `push.notificationPreferences` — one
   per-device mutes instance `PushDependencies` builds and hands the coordinator — and the coordinator as both
   `PushOptIn` and `PushSyncing`)
   (`+Inbox`, `+People`, `+Feedback`, `+Profile`; the last builds `DeleteAccountViewModel` over
   `meRepository` and `sessionController` as its `AccountDeletionSession`, 2026-11-07). The
-  `+Groups`, `+Chat`, `+Push`, `+Inbox`, `+People` and `+Tournaments` extensions expose their stores and repositories as
+  `+Groups`, `+Chat`, `+Push`, `+Inbox`, `+People`, `+GroupChats` (`groupChatRepository`, 2026-12-01) and `+Tournaments` extensions expose their stores and repositories as
   pass-throughs.
 - `static func makeMock() -> AppDependencies` (`lily/App/AppDependencies+Mock.swift:AppDependencies.makeMock`):
   `Repositories.mock`, `MockAuthService(delay: .zero)` (its default `.succeed` behaviour; a failing or confirming mock is built through
@@ -171,7 +179,9 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   binds `AppSyncRealtimeTransport` over `URLSessionEventsSocket`, its tokens the same `AuthTokenProvider` the API
   client sends (`lily/App/AppDependencies+Groups.swift:GroupRepositories.mock`, `GroupRepositories.remote`);
   `Repositories.mock` builds the event and profile mocks first and hands them to `GroupRepositories.mock(identity:logger:events:profiles:...)`,
-  whose `MockUserRepository` reads them for a profile's shared games and the caller's own bio.
+  whose `MockUserRepository` reads them for a profile's shared games and the caller's own bio; the group chat mock
+  is handed the same `MockGroupRepository` and makes its chats there (2026-12-01,
+  `lily/App/AppDependencies+GroupMocks.swift:GroupRepositories.mock`).
 - Mock-auth precedence is `-mock-auth-fail`, `-mock-auth-confirm`, then `-mock-auth`; `-mock-user-id` counts only with
   mock auth; Cognito doubles as `AuthTokenProvider`, the mock yields `tokenProvider: nil`
   (`lily/App/AppDependencies+Repositories.swift:AppDependencies.makeAuthService`). A URL argument is honoured only when `URL(string:)`
@@ -223,4 +233,4 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (the suites for this directory are `lilyTests/App/AppDependencies*Tests.swift` and `lilyTests/App/PrivacyManifestTests.swift`, which pins `lily/PrivacyInfo.xcprivacy` from the bundle).
+- Run: `./scripts/ci.sh unit` (the suites for this directory are `lilyTests/App/AppDependencies*Tests.swift` and `lilyTests/App/PrivacyManifestTests.swift`, which pins `lily/PrivacyInfo.xcprivacy` from the bundle; the group chat wiring is `AppDependenciesGroupChatTests`: `mockEventsSelectTheMockRepositoryAndTheDefaultTheRemoteOne`, `aChatMadeInTheMockLivesInMineUntilItsOwnerDeletesIt`, `leavingTheFixtureChatTakesItOutOfMine`).

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One of the caller's groups as a conversation row: the group's mark, its name with the visibility glyph, a caption
 /// with the member count, type and recent activity, and the unread dot. A direct conversation is a person row: the
-/// other person's mark and name, no glyph, "Direct message" as the caption.
+/// other person's mark and name, no glyph, "Direct message" as the caption. A group chat wears no glyph either: it is
+/// always private, so a lock would say nothing.
 struct GroupRow: View {
     let group: SportGroup
     /// From `UnreadCenter`, which the live connection and the open chat keep current between Mine loads.
@@ -17,7 +18,7 @@ struct GroupRow: View {
                             isPerson: true)
         } else {
             GroupRowContent(name: group.name,
-                            visibility: group.visibility,
+                            visibility: group.isGroupChat ? nil : group.visibility,
                             caption: caption,
                             hasUnread: hasUnread,
                             avatarSymbol: group.avatarSymbol)

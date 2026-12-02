@@ -127,7 +127,7 @@ extension GroupDetailView {
 
     @ViewBuilder private var primaryControl: some View {
         switch viewModel.access {
-        case .member, .conversation, .room:
+        case .member, .conversation, .room, .groupChat:
             if viewModel.showsOpenChat {
                 Button {
                     viewModel.openChat()

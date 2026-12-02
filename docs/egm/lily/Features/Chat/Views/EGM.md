@@ -26,10 +26,13 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 ### Screens, transcript and composer
 
 - `[ChatsView.swift:ChatsView]` compact tab root over `AppDependencies`; carries the shared `ProfileCornerButton` in
-  its toolbar (a stack root; 2026-11-07); same file: `View.conversationDestinations
+  its toolbar (a stack root; 2026-11-07) and, since 2026-12-01, `.newChatComposer(dependencies:)`
+  (`lily/Features/GroupChats/Views/NewChatComposer.swift`: the compose button that starts a group chat, and its
+  sheet); same file: `View.conversationDestinations
   (dependencies:)` (`groupDestinations`, `InboxDestination`, `SportEvent`) and `View.conversationLoads(dependencies:)`.
 - `[ChatsSplitView.swift:ChatsSplitView]` a `NavigationSplitView`: the list in the sidebar (whose column carries the
-  shared `ProfileCornerButton`; the detail column gets none, 2026-11-07), a detail stack bound to
+  shared `ProfileCornerButton`; the detail column gets none, 2026-11-07; the same column wears
+  `.newChatComposer(dependencies:)` since 2026-12-01), a detail stack bound to
   `navigation.chatPath` showing `InboxView`, a `ChatView` or an `EmptyStateView` for `navigation.selectedConversation`.
 - `[ConversationList.swift:ConversationList]` `dependencies`, `selection: ConversationSelection?`, `onOpenInbox`,
   `onOpenRoom: (SportGroup) -> Void`; `InboxRow` over `GroupRowList`, Clear/Delete long-press item, pull-to-refresh.
@@ -152,7 +155,14 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   when `historyLoadFailed`; `isGone` calls `dismiss()`; the info link is the counterpart's profile, else the
   tournament, else the event (`EventDestination`, for a room of kind `event`; 2026-11-15), else the group, one
   `chat-title` identifier on the `Group` around the four; both room destinations carry `context: .fromChat`
-  (2026-11-23), so the pushed detail offers no Open chat back into the room it came from.
+  (2026-11-23), so the pushed detail offers no Open chat back into the room it came from. A group chat takes the
+  group's branch (2026-12-01): the same `GroupInfoDestination(group:)`, which `groupDestinations` resolves to
+  `GroupChatInfoView` with `.fromChat`, under the label `AppBranding.GroupChats.kind` ("Group chat") where a group's
+  reads `AppBranding.Groups.title`.
+- `[lily/Features/GroupChats/Views/NewChatComposer.swift:NewChatComposer]` The compose button on both Chats roots
+  shows only while `HomeContent(for:) == .overview` (a signed-in caller), the rule `ChatsView` picks its content by;
+  the created chat opens through `navigation.open(chat:)` (2026-12-01; the contract is
+  `docs/egm/lily/Features/GroupChats/Views/EGM.md`).
 - `[ChatTranscript.swift:ChatTranscript]` The end marker is a zero-height view outside the `LazyVStack`, never lazy;
   the position and both default anchors are `.bottom`; rows are invisible until `firstPageReveal.isShown`, true from
   the start only when `room.hasHistory`; the scroll view carries `scrollDismissesKeyboard(.interactively)` and a tap
@@ -243,7 +253,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 ## Side Effects
 
 - `[ChatsView.swift:View.conversationLoads]` `sessionController.restore()`, `myGroups.loadIfStale()`,
-  `inbox.loadIfStale()`. `[ConversationList.swift:ConversationList]` refresh runs `myGroups.reload()`,
+  `inbox.loadIfStale()`. Both roots present `NewGroupChatSheet` from the compose button (2026-12-01).
+  `[ConversationList.swift:ConversationList]` refresh runs `myGroups.reload()`,
   `inbox.reload()`; the alert runs `makeChatHistoryClearer().clear(group)`; the no-rooms button writes
   `navigation.selectedTab = .explore`. Navigation: `openInbox()`, `open(chat:)`, `selectedConversation`, the
   `chatPath` binding, `NavigationLink` values (profiles, tournament, group info, inbox, event).
@@ -300,4 +311,5 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `BubbleFillTests`, `GalleryLayoutTests`, `AttachmentImageLoadTests`, `AttachmentVariantTests`, `ImageFileTests`,
   `FileAttachmentCardTests`,
   `ViewerMotionTests`, `ViewerDismissalTests`, `ViewerGeometryTests`. Rendering: `./scripts/ci.sh ui`
-  (`LilyChatTests` and its `+Area` files in `lilyUITests`).
+  (`LilyChatTests` and its `+Area` files in `lilyUITests`; the compose button, a group chat's info label and the
+  chat following its info screen on Back in `LilyGroupChatTests`).

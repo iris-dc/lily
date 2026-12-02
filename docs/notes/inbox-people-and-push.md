@@ -152,3 +152,6 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
   `LilySettingsTests.testNotificationSwitchesFlipInSettings` (the mock grants on entering the app, so the switches
   show; the test flips a switch and back, since the mutes persist in the simulator's defaults). The seven new catalog
   keys owe a native read like the rest.
+- 2026-12-01 — **The Chats tab starts group chats.** A compose button on the Chats root opens the new-chat sheet;
+  the chat it creates is a group of kind `group_chat`, listed among the rooms as "Group chat · N members". The
+  record is in `groups.md` under the same date.

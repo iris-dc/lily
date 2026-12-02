@@ -118,3 +118,19 @@ status code also settles the last transport checkpoint).
   `SystemRowDestination.open(through:)` routes every system-row destination to the Chats tab even from a chat
   opened in place (pre-existing since the tournament note; a current-stack push is the shape if the owner ever
   reports it).
+- 2026-12-01 — **A room can end in the app, and a covered chat catches up with Mine** (group chats, recorded in
+  `groups.md` under the same date). A chat covered by a pushed screen has its task cancelled, so a live event
+  delivered meanwhile is lost to it. `RoomEnding.endRoomLocally(_:reason:)` on the realtime controller is what a
+  leave or a delete calls: it remembers the id (`locallyEndedRoomIDs`), delivers `group_deleted` to an open chat and
+  drops the room from Mine, the cache and the subscriptions. `ChatViewModel.appear()` now starts with
+  `resumeFromMine()`: a room that ended locally closes the chat without a load (before, the reload answered "Group
+  not found" in the popup), and a room whose name, member count or epoch moved in Mine since the chat last looked
+  (`RoomStanding`) is adopted, so the bar is right on Back. The info button of a group chat reads "Group chat".
+  Second review, same day: the record is also read once the page is in and before any popup
+  (`closesAsEndedLocally`: a leave confirmed on the info screen can answer while the chat underneath is already
+  loading, with no live task to hear it); Mine is not believed about an ended room while it is mid-load (an answer
+  asked for before the leave lists the room once more, then the load repeats); a live member event marks Mine as
+  seen (`noteMineSeen`), so an older Mine never replaces the live count on the way back. Left as it was: a room
+  ended by someone else while its chat is covered still closes through the reload and its "Group not found" popup,
+  which tells the reader why; and the controller still does not write live member counts into Mine.
+  Tests: `GroupChatRoomTests`; UI `LilyGroupChatTests` (Back after a rename; no popup after leave and delete).

@@ -31,6 +31,8 @@ final class ChatViewModel {
     /// The epoch this screen made sure it is subscribed at; epochs only grow, so a newer one is adopted once.
     var subscribedEpoch: Int
     var hasRecordedOpen = false
+    /// What Mine said of the room when this screen last looked; a change since is another screen's and is adopted.
+    var seenInMine: RoomStanding?
 
     let repository: any ChatRepository
     let groups: any GroupRepository
@@ -142,6 +144,7 @@ final class ChatViewModel {
 
     /// Subscribe, then history (the first page, or a catch-up from the watermark), then live events and the marker.
     func appear() async {
+        guard resumeFromMine() else { return }
         recordOpened()
         let subscription = RoomSubscription(groupID: group.id, epoch: room.channelEpoch)
         // Live events move the cache's epoch, never Mine's row that seeded `subscribedEpoch`; left behind, the
@@ -153,6 +156,8 @@ final class ChatViewModel {
         // The screen may have gone (and `cancel()` run) while the page was loading; a live task now would outlive it,
         // and the open room is `cancel()`'s to clear (another screen may hold it by now).
         guard !Task.isCancelled else { return }
+        // The caller may have ended the room from another screen while the page was loading; nobody was listening.
+        guard !closesAsEndedLocally() else { return }
         // The page found the caller out of the room and `report` dropped it everywhere, the open room included: no
         // live task, marker or roster.
         guard !isGone else { return }
@@ -191,10 +196,11 @@ final class ChatViewModel {
         return cache.room(for: group.id)
     }
 
-    /// Cancellation stays quiet; a room the caller lost access to is dropped everywhere (Mine, cache, dot,
-    /// subscription), as when a `member_left` names the caller; everything else reaches the popup.
+    /// Cancellation stays quiet, and so does a failure in a room the caller ended on this device, which closes the
+    /// screen; a room the caller lost access to is dropped everywhere (Mine, cache, dot, subscription), as when a
+    /// `member_left` names the caller; everything else reaches the popup.
     func report(_ error: any Error, during step: String) {
-        guard !AppError.isCancellation(error) else { return }
+        guard !AppError.isCancellation(error), !closesAsEndedLocally() else { return }
         logger.log(AppError.chatLogLevel(for: error), .chat, "\(step) failed in group \(group.id): \(error)")
         if let appError = error as? AppError, appError.endsRoomAccess {
             realtime.removeGroupLocally(group.id, reason: "\(appError)")

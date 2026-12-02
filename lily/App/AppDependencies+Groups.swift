@@ -10,6 +10,8 @@ struct GroupRepositories {
     let moderation: any ModerationRepository
     let chat: any ChatRepository
     let users: any UserRepository
+    /// What only a group chat has (create, candidates, add, rename); the mock works on the group mock's rooms.
+    let groupChats: any GroupChatRepository
     /// Tournaments and their entries; the mock shares the group mock, whose rooms a tournament's players enter.
     let tournaments: any TournamentRepository
     /// Invites into a tournament, behind the same seam as the group invites; the mock reads the tournament mock.
@@ -41,6 +43,7 @@ struct GroupRepositories {
                           moderation: RemoteModerationRepository(client: client),
                           chat: RemoteChatRepository(client: client),
                           users: RemoteUserRepository(client: client),
+                          groupChats: RemoteGroupChatRepository(client: client),
                           tournaments: RemoteTournamentRepository(client: client),
                           tournamentInvites: RemoteTournamentInviteRepository(client: client),
                           eventInvites: RemoteEventInviteRepository(client: client),

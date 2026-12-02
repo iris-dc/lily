@@ -4,12 +4,13 @@ Source: `lily/Features/Groups/Views/`
 
 ## Overview
 
-Twenty-seven SwiftUI files: the Discover screen with its card list, carousel and tiles; the group detail (redesigned
+Twenty-eight SwiftUI files: the Discover screen with its card list, carousel and tiles; the group detail (redesigned
 2026-11-27: the centered `DetailHeader`, the place, People and About cards in `GroupDetailView+Content.swift`, the
 access-driven pinned action bar, the toolbar menu and the Events | Tournaments segments, with the roster pushed from
 the People card onto `GroupMembersView`); the edit draft form and sheet with its standalone visibility and permission section contents
 (extracted 2026-11-10 for the creation wizard's pages; creating walks the wizard since slice 3, 2026-11-11, seeded
-from the detail's create affordances); the invite and report sheets; roster, group and conversation
+from the detail's create affordances); the invite and report sheets, and `CandidateListView`, the list body the
+invite sheet shares with a group chat's people picker (2026-12-01); roster, group and conversation
 rows; and `groupDestinations`, the `View` modifier that registers every typed navigation destination a stack needs
 for groups. Views own or receive the view models of [ViewModels](../ViewModels/EGM.md) through `AppDependencies` and
 call them from `task`, `refreshable`, `onChange` and button actions; role gating comes from `GroupAccess` and
@@ -86,11 +87,18 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   deleted with slice 3, 2026-11-11; the visibility section, `GroupVisibilityChoice`, `allowsVisibilityChoice` and the
   `createGroupVisibility` identifier deleted 2026-11-11 — the visibility is fixed once created and the wizard's
   visibility page owns the create pick as cards, so the form never offers it).
-- `InvitePeopleSheet(viewModel:, errorCenter:)` (identifier `inviteSearch`; Done is `lilyToolbarTextButton()`) and
+- `InvitePeopleSheet(viewModel:, errorCenter:)` (Done is `lilyToolbarTextButton()`; its body is a
+  `CandidateListView` with one `InviteCandidateRow` per candidate since 2026-12-01) and
   `InviteCandidateRow(candidate:, onInvite:)` (identifiers `inviteCandidate(id)`, `inviteSend(id)`; `isSending` and
   the spinner it drew left 2026-11-29)
   [`lily/Features/Groups/Views/InvitePeopleSheet.swift`:`InvitePeopleSheet`]
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
+- `CandidateListView<Row: View>(content: CandidateListContent, candidates: [InviteCandidate], query:
+  Binding<String>, showsSearch: Bool, emptyTitle: String, onRetry: () -> Void, row: (InviteCandidate) -> Row)`
+  (2026-12-01, extracted from `InvitePeopleSheet`): the body of a people sheet under its bar — the name search
+  (identifier `inviteSearch`, prompt `AppBranding.Groups.Invite.searchPrompt`) while `showsSearch`, then the list's
+  state; the invite sheet and `PeoplePickList` ([GroupChats Views](../../GroupChats/Views/EGM.md)) draw their own
+  rows in it [`lily/Features/Groups/Views/CandidateListView.swift`:`CandidateListView`].
 - `MembersList(viewModel: MembersViewModel, confirm: (GroupConfirmation) -> Void)` (identifier `membersList`) and
   `MemberRow(member:, isSelf:)` (identifier `memberRow(id)`) [`lily/Features/Groups/Views/MembersList.swift`:`MembersList`]
   [`lily/Features/Groups/Views/MemberRow.swift`:`MemberRow`].
@@ -128,7 +136,7 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `groupCreateTournament` = "group-create-tournament", running `presentCreateTournament()`; 2026-11-29, the menu's
   item before) under the private `canCreateTournaments`, `AppConfig.FeatureFlags.tournaments &&
   access.canCreateEvents(in:)`, all three `lilyGlassIconButton()`; the primary slot switches
-  exhaustively on `access` — `.member`/`.conversation`/`.room` draw the prominent Open chat (`groupOpenChat`) only
+  exhaustively on `access` — `.member`/`.conversation`/`.room`/`.groupChat` (the last since 2026-12-01) draw the prominent Open chat (`groupOpenChat`) only
   while `showsOpenChat`, its label a `DetailBarPrimaryLabel` (the title with the chat glyph, then the title alone,
   then the glyph alone, so three circles beside it never wrap the capsule to two lines) with the button itself
   carrying `Copy.openChat` as its accessibility label, whichever form is drawn (2026-11-29; a plain `Label`
@@ -191,9 +199,11 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   item push never moves the stack's bound path, so no prune would free the hide after the pop — and since the
   detail hides the bar too (2026-11-24) the pop lands with it still away; a room deleted while open is covered by `ChatView`'s own
   `isGone` dismissal [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
-- `GroupDestinations` never opens `GroupDetailView` for a conversation or a room: a `counterpart` goes to
+- `GroupDestinations` never opens `GroupDetailView` for a conversation, a room or a group chat: a `counterpart` goes to
   `UserProfileView`, `isTournamentRoom` to `TournamentDetailView`, `isEventRoom` to `EventLoaderView` over its
-  `EventDestination`, both carrying the push's own `context` (2026-11-15; forwarded 2026-11-23); a `SportGroup`
+  `EventDestination`, both carrying the push's own `context` (2026-11-15; forwarded 2026-11-23), and `isGroupChat`
+  to `GroupChatInfoView` over `dependencies.makeGroupChatInfoViewModel(for:context:)` with the same `context`
+  (2026-12-01), checked in that order before the group detail; a `SportGroup`
   push is `.standalone`, a
   `GroupInfoDestination` push `.fromChat`; a nil `onTournamentChange` defaults to
   `dependencies.tournamentChanges.recordChange()` [`lily/Features/Groups/Views/GroupDestinations.swift`:`GroupDestinations`].
@@ -221,6 +231,13 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   while the invite is on its way — no spinner and no in-flight disable since 2026-11-29 (`isInvited || isSending`
   with a `BusyLabel` spinner before); `InvitePeopleViewModel.invite` ignores the second tap
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
+- `CandidateListView` switches on `CandidateListContent`: `.loading` a `ProgressView`, `.failed` the failed state
+  with Try again running `onRetry`, `.nobody` an `EmptyStateView` under the caller's `emptyTitle` (the invite
+  sheet's "Nobody to invite yet", the picker's "Nobody to add yet") over the shared
+  `AppBranding.Groups.Invite.emptyMessage`, `.noMatches` the nobody-found state, `.people` a `ScrollView` of rows
+  each followed by `AvatarRowDivider()`, with `scrollDismissesKeyboard(.interactively)`; the search field shows only
+  while `showsSearch`; it wears no `readableColumn()` of its own, the hosting sheet does
+  [`lily/Features/Groups/Views/CandidateListView.swift`:`CandidateListView`].
 - Sheets are forms: `InvitePeopleSheet` and `ReportSheet` root in `NavigationStack { ContentScreen }` and mount their
   own popup; `InvitePeopleSheet` through `.lilyFormSheet()` and `.errorPopup(errorCenter)`, `ReportSheet` through
   `.lilyFormSheet(errorCenter:lockedWhile: viewModel.isSubmitting)` after detents `.medium`/`.large` (the grabber, the
@@ -230,7 +247,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   shows only Done once submitted
   [`lily/Features/Groups/Views/ReportSheet.swift`:`ReportSheet`].
 - Rows: `GroupRow` draws a person row for a `counterpart`, else a group row with the visibility glyph and
-  `avatarSymbol` (in a `markTint` mark; a person's avatar keeps the accent),
+  `avatarSymbol` (in a `markTint` mark; a person's avatar keeps the accent); a group chat's row passes
+  `visibility: nil`, so no lock follows its name (it is always private; 2026-12-01), and its mark is the bubbles
+  through `avatarSymbol`,
   adding "Active today" only when `isActive(on: .now)`; `GroupRowList` attaches a context menu only when
   a `rowMenu` is given; `MemberRow` shows a role chip for owner and admin only; `GroupCard`/`GroupTile` add the joined
   caption only for members; `HostedInLine` links only when `ref.isLinkable`, and the chevron, never a colour, is the
@@ -258,7 +277,7 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `HostedInLine` an `EventGroupRef`, the People card's row a `GroupMembersDestination` (2026-11-27); Open chat sets `viewModel.openedChat`, pushed in place through the shared `chatDestination` (2026-11-15);
   `GroupDestinations`
   builds the destination view models through `AppDependencies` (`makeGroupDetailViewModel`, `makeGroupLoaderViewModel`,
-  `makeChatViewModel`, `makeUserProfileViewModel`, `makeTournamentDetailViewModel`)
+  `makeChatViewModel`, `makeUserProfileViewModel`, `makeTournamentDetailViewModel`, `makeGroupChatInfoViewModel`)
   [`lily/Features/Groups/Views/GroupDestinations.swift`:`GroupDestinations`].
 - Sheets presented from the detail: `InvitePeopleSheet`, `EditGroupSheet` (`onChange: viewModel.accept`),
   `SignInSheet`, `ReportSheet`, each with `dependencies.errorCenter`, and the creation wizard for the two create
@@ -283,5 +302,6 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 - Run: `./scripts/ci.sh unit` (from the repository root; the view models these screens drive are covered under
   `lilyTests/Groups`; Discover's start from the carousel in
   `DiscoverGroupsSnapshotTests.aPushedScreenStartsFromWhatTheCarouselShows`). The rendered screens are exercised by
-  `./scripts/ci.sh ui` (`lilyUITests/LilyGroupsTests`) and checked by screenshot on a simulator per `AGENTS.md`; the
+  `./scripts/ci.sh ui` (`lilyUITests/LilyGroupsTests`; a group chat's row on Chats and its info screen by
+  `LilyGroupChatTests`) and checked by screenshot on a simulator per `AGENTS.md`; the
   cross-fades have no test of their own.

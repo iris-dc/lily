@@ -50,9 +50,9 @@ struct ChatView: View {
         }
     }
 
-    /// The group's detail, the other person's profile in a direct conversation (reached from the chat, so it offers
-    /// no "Message" back into it), the tournament of a tournament's room or the event of an event's room (both fetched
-    /// by id behind their loaders); one identifier either way.
+    /// The group's detail (a group chat's info screen), the other person's profile in a direct conversation (reached
+    /// from the chat, so it offers no "Message" back into it), the tournament of a tournament's room or the event of
+    /// an event's room (both fetched by id behind their loaders); one identifier either way.
     private var infoButton: some View {
         Group {
             if let counterpart = group.counterpart {
@@ -66,7 +66,9 @@ struct ChatView: View {
                     infoLabel(AppBranding.Events.event)
                 }
             } else {
-                NavigationLink(value: GroupInfoDestination(group: group)) { infoLabel(AppBranding.Groups.title) }
+                NavigationLink(value: GroupInfoDestination(group: group)) {
+                    infoLabel(group.isGroupChat ? AppBranding.GroupChats.kind : AppBranding.Groups.title)
+                }
             }
         }
         .accessibilityIdentifier(AccessibilityIdentifiers.chatTitle)

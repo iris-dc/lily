@@ -112,6 +112,8 @@ nonisolated struct SportGroup: Identifiable, Hashable, Codable, Sendable {
     var isTournamentRoom: Bool { kind == .tournament }
     /// An event's room, under the event's id; its detail is the event's.
     var isEventRoom: Bool { kind == .event }
+    /// A group chat: named by its creator, who put the people in; its detail is the chat's info screen.
+    var isGroupChat: Bool { kind == .groupChat }
     /// A community: what "your groups" means on Home and in the event form. Neither a conversation nor a room of a kind
     /// this build does not know.
     var isCommunity: Bool { kind == .group }
@@ -163,6 +165,13 @@ nonisolated struct SportGroup: Identifiable, Hashable, Codable, Sendable {
     /// caller's own stays what the stored copy had.
     func keepingMembership(of stored: SportGroup) -> SportGroup {
         updatingMembership(stored.membership, memberCount: memberCount)
+    }
+
+    /// The same room under another name (a group chat's rename).
+    func renamed(to name: String) -> SportGroup {
+        var copy = self
+        copy.name = name
+        return copy
     }
 
     /// The same group with the editable fields of a draft applied.

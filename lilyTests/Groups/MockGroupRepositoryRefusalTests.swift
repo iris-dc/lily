@@ -62,7 +62,7 @@ extension MockGroupRepositoryTests {
         #expect(joined.memberCount == 6)
         #expect(joined == stored)
         let mine = try await repository.groups(in: .mine, cursor: nil, near: nil).items
-        #expect(mine.count == 10, "a replayed join adds nothing to Mine")
+        #expect(mine.count == 11, "a replayed join adds nothing to Mine")
     }
 
     /// An event's room is entered and left through the event: the group routes refuse its participants, a member's

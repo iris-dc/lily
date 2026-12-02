@@ -4,13 +4,14 @@ Source: `lily/Features/Groups/Models/`
 
 ## Overview
 
-Twenty-seven files of `nonisolated` value types, no logic that reaches outside the process. Three families: the wire
+Twenty-eight files of `nonisolated` value types, no logic that reaches outside the process. Three families: the wire
 types decoded from Laurel's group, member, account, invite and moderation answers (`SportGroup`, `GroupMember`,
 `GroupMembership`, `MembershipChange`, `Account`, `DeletionPlan`, `SentInvite`, `InviteCandidate`,
 `ReportReceipt`, `BlockedUsers`, `UnbanReceipt`) and the request bodies that mirror the backend's DTOs key for key
 (`CreateGroupPayload`, `UpdateGroupPayload`, `RoleChangePayload`, `SendInvitePayload`,
 `ReportPayload`); the on-device rules the screens and their tests share (`GroupDraft` validation, `GroupAccess`,
-`GroupDetailSection`); and small values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
+`GroupDetailSection`, and since 2026-12-01 `CandidateListContent`, the states of a people sheet's list); and small
+values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
 `GroupDetailContext`, `GroupInfoDestination`, `DiscoverGroupsDestination`, `InviteTarget`, `ReportTarget`,
 `RoomSubscription`, `EventGroupRef`, `Counterpart`). The repositories that move these over the wire are in
 [Implementations](../Implementations/EGM.md); the protocols are in [Interfaces](../Interfaces/EGM.md).
@@ -22,15 +23,21 @@ types decoded from Laurel's group, member, account, invite and moderation answer
   `memberCount`, `maxMembers`, `channelEpoch`, `membersCanCreateEvents`, `membersCanInvite`, `lastMessageId?`,
   `lastMessageAt?`, `createdAt`, `deletedAt?`, `membership: GroupMembership?`, `kind: GroupKind`,
   `counterpart: Counterpart?`, `location: EventLocation?`. Computed: `isFull`, `isDirect`, `isTournamentRoom`, `isEventRoom` (2026-11-15),
-  `isCommunity`, `isDeleted`, `isPublic`, `isMember`, `role: MemberRole?`, `hasUnread`, `lastActivityAt`,
+  `isGroupChat` (2026-12-01: `kind == .groupChat`, a chat its creator named and put people into, whose detail is the
+  chat's info screen), `isCommunity`, `isDeleted`, `isPublic`, `isMember`, `role: MemberRole?`, `hasUnread`,
+  `lastActivityAt`,
   `ref: EventGroupRef`; `static mineOrder(_:_:)`, `isActive(on:calendar:)`, `distance(from:)`; copy builders
-  `updatingMembership(_:memberCount:channelEpoch:)`, `dropping(_:)`, `keepingMembership(of:)`, `updating(with:)`,
+  `updatingMembership(_:memberCount:channelEpoch:)`, `dropping(_:)`, `keepingMembership(of:)`, `renamed(to:)` (the
+  same room under another name, a group chat's rename; 2026-12-01), `updating(with:)`,
   `markingDeleted(at:)`, `noting(_:) -> SportGroup?`, `keepingLaterLastMessage(of:)`
   [`lily/Features/Groups/Models/SportGroup.swift`:`SportGroup`].
 - `SportGroup` captions: `caption(suffix:)`, `placeCaption(distance:) -> String?`, `avatarSymbol: String?` (the
-  trophy for a tournament room, the calendar for an event room, whose caption leads "Event · N players"; 2026-11-15)
+  trophy for a tournament room, the calendar for an event room, whose caption leads "Event · N players"; 2026-11-15;
+  the bubbles, `DesignTokens.Symbols.groupChat`, for a group chat, whose caption reads "Group chat · N members";
+  2026-12-01)
   [`lily/Features/Groups/Models/SportGroup+Caption.swift`:`SportGroup.caption`].
-- `GroupKind: WireNamedKind` with `group`, `direct`, `tournament`, `event` (2026-11-15), `unknown(String)`; `known`, `wireName`;
+- `GroupKind: WireNamedKind` with `group`, `direct`, `tournament`, `event` (2026-11-15), `groupChat` (`group_chat`,
+  2026-12-01), `unknown(String)`; `known`, `wireName`;
   `init(wireName:)` and `isUnknown` are `WireNamedKind`'s defaults [`lily/Features/Groups/Models/GroupKind.swift`:`GroupKind`].
 - `GroupVisibility: String` (`public`, `private`; `displayName`, `symbolName`)
   [`lily/Features/Groups/Models/GroupVisibility.swift`:`GroupVisibility`]; `GroupScope` (`mine`,
@@ -75,7 +82,8 @@ types decoded from Laurel's group, member, account, invite and moderation answer
   `.sessionExpired` (any 401; lily maps the status before reading a body) and `.userNotFound`, which mean the deletion
   landed [`lily/Features/Groups/Models/DeletionPlan.swift`:`DeletionPlan`].
 - `GroupAccess: Equatable, Sendable`: `guest`, `canJoin`, `inviteOnly`, `member(MemberRole)`, `full`, `conversation`,
-  `room`; `init(group:userID:)`; `isMember`, `canChat`, `canLeave`, `canEdit`, `canDelete`, `canChangeRoles`,
+  `room`, `groupChat(MemberRole)` (2026-12-01: a member of a group chat); `init(group:userID:)`; `isMember`,
+  `canChat`, `canLeave`, `canEdit`, `canDelete`, `canChangeRoles`, `canAddPeople` (2026-12-01),
   `canSeeMembers(in:)`, `canReport(in:)`, `canCreateEvents(in:)`, `canInvite(in:)`, `canRemove(_:)`, `canBan(_:)`,
   `canCreatePolls(in:)`, `canPin(in:)` [`lily/Features/Groups/Models/GroupAccess.swift`:`GroupAccess`].
 - Detail and dialogs: `GroupDetailSection` (`events`, `tournaments` — `members` left 2026-11-27, the roster pushed
@@ -92,6 +100,10 @@ types decoded from Laurel's group, member, account, invite and moderation answer
   inviteeUserId, inviteeName, status: InviteStatus, createdAt, expiresAt }`
   [`lily/Features/Groups/Models/SentInvite.swift`:`SentInvite`]; `InviteTarget` (`group(id:)`, `tournament(id:)`, `event(id:)` (2026-11-15);
   `id`, `logName`, `logCategory`) [`lily/Features/Groups/Models/InviteTarget.swift`:`InviteTarget`].
+- People sheets (2026-12-01, extracted from `InvitePeopleViewModel` so the invite sheet and a group chat's picker
+  share them): `CandidateListContent: Equatable, Sendable` (`loading`, `failed`, `nobody`, `noMatches`, `people`;
+  `init(hasLoaded:loadFailed:isEmpty:hasMatches:)`) and `[InviteCandidate].matching(_ query: String) ->
+  [InviteCandidate]` [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`].
 - Moderation: `ReportReason: String` (`spam`, `harassment`, `inappropriate`, `other`; `displayName`); `ReportTarget
   { kind: Kind, id, groupID? }` with `Kind` = `message`, `group`, `tournament` (no `user`: the app files no user report;
   Laurel's `USER` stays unused), `logCategory` and the factories `message(id:groupID:)`, `group(id:)`,
@@ -111,12 +123,13 @@ types decoded from Laurel's group, member, account, invite and moderation answer
 - `SportGroup.init(from:)` is hand-written key for key only so a missing `kind` reads as `.group`; `Account.init(from:)`
   only so a missing `attachmentsEnabled` reads as `false` [`lily/Features/Groups/Models/SportGroup.swift`:`SportGroup.init(from:)`]
   [`lily/Features/Groups/Models/Account.swift`:`Account.init(from:)`].
-- `GroupKind` travels as one string (`"group"`, `"direct"`, `"tournament"`, `"event"`); any other name is kept in `unknown`, so a
+- `GroupKind` travels as one string (`"group"`, `"direct"`, `"tournament"`, `"event"`, `"group_chat"`); any other name is kept in `unknown`, so a
   newer backend's kind still decodes; the single-value `Codable` comes from `WireNamedKind`
   [`lily/Features/Groups/Models/GroupKind.swift`:`GroupKind.known`]
   [`lily/Core/Networking/Models/WireNamedKind.swift`:`WireNamedKind`].
 - `SportGroup.role` is `nil` for a `banned` membership, so a banned marker never counts as `isMember`;
-  `isCommunity` is `kind == .group`; `lastActivityAt` is `lastMessageAt ?? createdAt`; `mineOrder` is most recent
+  `isCommunity` is `kind == .group`, so a group chat, like a conversation and a room, is never a community (Home,
+  the event and tournament group pickers, a profile's groups in common); `lastActivityAt` is `lastMessageAt ?? createdAt`; `mineOrder` is most recent
   activity first, ties by name then id (the contract with the backend's `MINE_ORDER`)
   [`lily/Features/Groups/Models/SportGroup.swift`:`SportGroup.mineOrder`].
 - `noting(_:)` answers `nil` unless the message is later than `lastMessageAt`, so an older or repeated message changes
@@ -143,7 +156,8 @@ types decoded from Laurel's group, member, account, invite and moderation answer
   place, since the body is the whole editable state [`lily/Features/Groups/Models/UpdateGroupPayload.swift`:`UpdateGroupPayload`]
   [`lily/Features/Groups/Models/GroupVisibility.swift`:`GroupVisibility`].
 - `GroupAccess.init(group:userID:)` decides in order: no `userID` is `guest`; a direct group the caller is in is
-  `conversation`; a tournament room, an event room (2026-11-15) or an unknown kind the caller is in is `room`; a role is `member(role)`; then
+  `conversation`; a tournament room, an event room (2026-11-15) or an unknown kind the caller is in is `room`; a
+  group chat the caller holds a role in is `groupChat(role)` (2026-12-01); a role is `member(role)`; then
   `full`, then `canJoin` for a public group, else `inviteOnly`
   [`lily/Features/Groups/Models/GroupAccess.swift`:`GroupAccess.init`].
 - `GroupAccess` rules: `canLeave` only for a member who is not the owner; `canEdit` for `isAdmin` roles; `canDelete`
@@ -152,6 +166,24 @@ types decoded from Laurel's group, member, account, invite and moderation answer
   group's flag allows; `canRemove`/`canBan`: owner on member and admin, admin on member, nobody on the owner;
   `canCreatePolls` for members of a non-direct, known kind; `canPin` for either side of a conversation or an admin of a
   known kind [`lily/Features/Groups/Models/GroupAccess.swift`:`GroupAccess.canRemove`].
+- `GroupAccess.groupChat(role)` (2026-12-01) keeps the owner and member rungs with a chat's own powers: `isMember`
+  and `canChat` are true; the role rules above read its role, so the owner has `canEdit` (the rename), `canDelete`
+  and `canRemove` on a member, a member has `canLeave`, and the owner cannot leave; `canAddPeople` is true for every
+  member of a group chat and false for every other case; `canChangeRoles`, `canCreateEvents(in:)`, `canInvite(in:)`
+  and `canBan(_:)` answer false for it whatever the role and the group's flags (no admins, no hosted games, no
+  invites, no bans); `canSeeMembers`, `canReport` (a member, never the owner), `canCreatePolls` and `canPin` (the
+  owner) follow the shared rules [`lily/Features/Groups/Models/GroupAccess.swift`:`GroupAccess.canAddPeople`,
+  `GroupAccess.canBan`].
+- `SportGroup.caption(suffix:)` for a group chat is `AppBranding.GroupChats.kind` then
+  `AppBranding.Groups.members(memberCount)` ("Group chat · 6 members"), the suffix after them; the private
+  `roomCaptionLead` answers the leading parts of every room that is no community (a conversation, a tournament's
+  room, an event's room, a group chat) and `nil` for a group
+  [`lily/Features/Groups/Models/SportGroup+Caption.swift`:`SportGroup.caption`].
+- `CandidateListContent.init(hasLoaded:loadFailed:isEmpty:hasMatches:)`: before the first answer `.failed` after a
+  failure, else `.loading`; then `.nobody` without candidates, `.people` when the typed name matches someone, else
+  `.noMatches`. `matching(_:)` trims the query's whitespace, answers every candidate for a blank one and otherwise
+  those whose `displayName` `localizedStandardContains` it (case and diacritics aside)
+  [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.init`].
 - `GroupDetailSection.available`: `events` always, `tournaments` while `tournamentsEnabled` (default
   `AppConfig.FeatureFlags.tournaments`) and the group is public or the caller is in it; who may see the roster stays
   `access.canSeeMembers(in:)`, read by the detail's `showsRoster` rather than by a segment (2026-11-27)
@@ -192,4 +224,8 @@ types decoded from Laurel's group, member, account, invite and moderation answer
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Groups`, for
   example `GroupModelsTests`, `GroupDraftTests`, `GroupAccessTests`, `GroupPayloadTests`, `GroupScopeTests`,
   `GroupDetailSectionTests`, `GroupConfirmationTests`, `AccountCodingTests`, `DeletionPlanTests` (with
-  `DeletionSettleTests`), `SportGroupCaptionTests`).
+  `DeletionSettleTests`), `SportGroupCaptionTests`). The group chat kind, caption and access rules are pinned by
+  `lilyTests/GroupChats/GroupChatModelsTests` (`theKindTravelsAsGroupChatAndRoundTrips`,
+  `theCaptionNamesTheKindAndTheSizeAndTheMarkIsTheBubbles`, `aChatKeepsTheOwnerAndMemberRungsWithItsOwnPowers`,
+  `anOutsiderOfAChatGetsNoneOfIt`); the candidate list's states and search by `InvitePeopleViewModelTests` and
+  `lilyTests/GroupChats/PeoplePickerTests`.

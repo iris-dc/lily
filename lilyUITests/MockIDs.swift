@@ -1,6 +1,6 @@
 /// The row identifiers of the mock fixtures: `AccessibilityIdentifiers.groupRow/tournamentRow/participantRow/memberRow`
-/// over `MockGroupFixtures`, `MockTournamentFixtures` and the mock users, mirrored once because the target cannot
-/// import the app, like `launchArguments`.
+/// over `MockGroupFixtures`, `MockGroupChatFixtures`, `MockTournamentFixtures` and the mock users, mirrored once
+/// because the target cannot import the app, like `launchArguments`.
 enum MockIDs {
     static let kickersRow = "group-row-mock-group-kickers"
     static let runnersRow = "group-row-mock-group-runners"
@@ -14,6 +14,7 @@ enum MockIDs {
     static let padelOpenRoomRow = "group-row-mock-tournament-padel-open"
     static let kickersCupRoomRow = "group-row-mock-tournament-kickers-cup"
     static let sunsetRoomRow = "group-row-mock-event-0"
+    static let fridayPadelRow = "group-row-mock-chat-friday"
     static let kickersCupRow = "tournament-row-mock-tournament-kickers-cup"
     static let tableTennisRow = "tournament-row-mock-tournament-table-tennis"
     static let padelOpenRow = "tournament-row-mock-tournament-padel-open"
@@ -25,5 +26,7 @@ enum MockIDs {
     static let devMemberRow = "member-row-mock-user-dev"
     static let martaMemberRow = "member-row-mock-user-marta"
     static let lucaMemberRow = "member-row-mock-user-luca"
+    static let aikoMemberRow = "member-row-mock-user-aiko"
+    static let jonasMemberRow = "member-row-mock-user-jonas"
     static let appleMemberRow = "member-row-mock-apple"
 }

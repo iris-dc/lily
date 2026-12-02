@@ -37,7 +37,8 @@ extension GroupRepositories {
                          eventInvites: eventInvites)
     }
 
-    /// The invite mock reads the group mock's rosters, the inbox mock admits into its groups, enters the tournament
+    /// The invite mock reads the group mock's rosters, the group chat mock makes its chats there, the inbox mock admits
+    /// into its groups, enters the tournament
     /// mock's tournaments and joins the event mock's games, the event mock mirrors every create and participation into
     /// the group mock's rooms, the chat mock reads the rosters and the user mock builds profiles from them (and the shared
     /// history from the event and tournament mocks, the caller's own bio from the profile mock), so they share one
@@ -75,6 +76,7 @@ extension GroupRepositories {
                                                            profiles: profiles,
                                                            identity: identity,
                                                            logger: logger),
+                                 groupChats: MockGroupChatRepository(groups: mocks.groups, identity: identity, logger: logger),
                                  tournaments: mocks.tournaments,
                                  tournamentInvites: mocks.tournamentInvites,
                                  eventInvites: mocks.eventInvites,

@@ -1,0 +1,40 @@
+# GroupChats
+
+Source: `lily/Features/GroupChats/`
+
+## Overview
+
+The group chats feature (2026-12-01): a private, named room on the Chats tab that its creator starts with 3 to 50
+people (`AppConfig.GroupChats.memberRange`, the creator included), who are added directly, with no invite to answer.
+A group chat is a group of kind `group_chat` on the wire (`GroupKind.groupChat`, `SportGroup.isGroupChat` and the
+rule set `GroupAccess.groupChat(MemberRole)` live in [Groups Models](../Groups/Models/EGM.md)), so its transcript,
+read marker, unread dot, realtime room, polls and attachments are the [Chat](../Chat/EGM.md) feature's, and reading
+it, leaving it, removing a member and deleting it go through `GroupRepository`. This folder holds what only a chat
+has: `GroupChatRepository` (create, candidates, add, rename over `/api/group-chats`), the compose sheet behind the
+Chats roots' compose button, and the info screen the chat's info button pushes, with its add-people and rename
+sheets. Roles are the owner (the creator) and members, nothing between. Data flows from `GroupChatRepository`
+through the four sheet and screen view models to the views; a created chat goes into `MyGroupsStore` and is opened
+on the Chats stack, and a chat the caller left or deleted is ended everywhere through `RoomEnding`
+(`lily/Core/Realtime/Interfaces`). No source files live at this level; the five subdirectories below hold them, and
+no file here reads a feature flag.
+
+## Subdirectories & Boundaries
+
+- Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `GroupChatRepository` with `create(_:)` (idempotent on
+  `GroupChatDraft.clientId`; the same id with other details throws `AppError.createIdReused`), `candidates(chatID:)`,
+  `add(userIDs:to:)` (ids already in are skipped) and `rename(id:to:)` (owner only).
+- Models: [./Models/EGM.md](./Models/EGM.md) - `GroupChatDraft` (the client id, the name, the picked people; `Issue`,
+  `nameIssues(of:)`, `issues`, `isValid` against `AppConfig.Groups.nameLength` and `AppConfig.GroupChats.pickedRange`)
+  and the three request bodies `CreateGroupChatPayload`, `AddGroupChatMembersPayload`, `RenameGroupChatPayload`.
+- Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteGroupChatRepository` (the five
+  `/api/group-chats` routes, each failure restated through `AppError.inAGroupChat(fallback:)`),
+  `MockGroupChatRepository` over the shared group mock with Laurel's refusals in its order, and
+  `MockGroupChatFixtures` (the "Friday padel" chat and the one spelling of a chat's fixed shape).
+- ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `PeoplePicker` (the candidates, the name search, the
+  picks under a limit), `NewGroupChatViewModel` (the create through `CreateFlow`, a stored chat aligned with a
+  changed draft), `AddGroupChatPeopleViewModel` (the add through `WriteGate` with a `LostAnswer` read-back and a
+  catch-up after a stale refusal), `RenameGroupChatViewModel`, and `GroupChatInfoViewModel` (wraps
+  `GroupDetailViewModel`; ends the room locally once the caller is out).
+- Views: [./Views/EGM.md](./Views/EGM.md) - `View.newChatComposer(dependencies:)` (the compose button and its
+  sheet), `NewGroupChatSheet`, `PeoplePickList` with `PeoplePickRow`, `AddGroupChatPeopleSheet`,
+  `RenameGroupChatSheet` and `GroupChatInfoView` (header, roster, pinned bar, menu, confirmations).

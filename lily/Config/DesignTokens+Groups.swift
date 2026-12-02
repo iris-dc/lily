@@ -24,6 +24,15 @@ nonisolated extension DesignTokens.Symbols {
     static let clearChat = "eraser"
     static let copy = "doc.on.doc"
     static let reply = "arrowshape.turn.up.left"
+    /// A group chat's mark on its Chats row and its info screen.
+    static let groupChat = "bubble.left.and.bubble.right"
+    /// The Chats tab's compose button.
+    static let newChat = "square.and.pencil"
+    /// Putting people into a group chat: the invite's glyph, since both bring a person in.
+    static let addPeople = invite
+    /// A picked and a pickable row of a people picker, as a poll marks its choices.
+    static let picked = pollChosen
+    static let pickable = pollChoice
 }
 
 nonisolated extension DesignTokens.Layout {

@@ -5,7 +5,7 @@ Source: `lily/Config/`
 ## Overview
 
 Four `nonisolated enum` namespaces, each a root file plus `+Area.swift` files that are `nonisolated extension`s of the
-root or of one of its nested enums (80 files, about 4,300 lines). `AppConfig` is the non-visual configuration: API
+root or of one of its nested enums (83 files, about 4,500 lines). `AppConfig` is the non-visual configuration: API
 paths and base URLs, limits mirrored from the Laurel backend, launch-argument literals, feature flags, Cognito ids.
 `AppBranding` holds every user-facing string as a computed `static var` or `static func` whose body is
 `localized("English text")`, so the English text is the catalog key. `DesignTokens` holds the visual constants and
@@ -28,7 +28,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `placeSearchRegionMeters` 100,000 (the side of the region the geocoder and the suggestions favour around the draft's
   spot or the user; a hint only, so a city name still lands on the city); 2026-11-06;
   `placeSuggestionTimeout` 8 s (how long a type-ahead ask may wait for MapKit's completer, 2026-11-12); plus `Creation.proposedDuration` = `.hour`, the finish time proposed when the host adds one, 2026-11-11), `Build`, `FeatureFlags`, `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22 for the circle guard),
-  `Feedback`, `Groups`, `Inbox`, `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`.
+  `Feedback`, `GroupChats` (2026-12-01), `Groups`, `Inbox`, `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`.
 - `API` (`lily/Config/AppConfig.swift:AppConfig.API`): `localBaseURL = http://localhost:8080`,
   `productionBaseURL = https://api.iskra.red`; `baseURL` is `localBaseURL` under `#if DEBUG && targetEnvironment(simulator)`,
   else `productionBaseURL`; `sendsLocalUserHeader` is `true` under `#if DEBUG`; `requestTimeout = 15`,
@@ -49,6 +49,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `tournamentEntryCaptain(id:entryID:)`, `.../captain`, of the same day removed 2026-12-01 with the captaincy
   hand-over), `groupTournaments(id:)`,
   `eventInvitees(id:)` and `eventInvites(id:)` (`/api/events/{id}/invitees`, `/invites`; `AppConfig+Events.swift`, 2026-11-15).
+  The group chat routes (`lily/Config/AppConfig+GroupChats.swift`, 2026-12-01): the root `groupChats` =
+  `/api/group-chats` (`POST` creates a chat or answers the one already under the client id), `groupChatCandidates` =
+  `/api/group-chats/candidates`, and `groupChat(id:)` (`/api/group-chats/{id}`, `PUT` renames),
+  `groupChatCandidates(id:)` (`.../candidates`), `groupChatMembers(id:)` (`.../members`, `POST` adds people), each
+  nested path derived from its parent.
 - `LaunchArguments` (`lily/Config/AppConfig.swift:AppConfig.LaunchArguments`): `isHonored` is `true` under `#if DEBUG`;
   `flagPrefix = "-"`. Flags: `-reset-session`, `-mock-location`, `-start-as-guest`, `-mock-auth`, `-mock-auth-confirm`,
   `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`, `-hold-popups`, `-freeze-aurora`, `-mock-attachment-picker`,
@@ -104,6 +109,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   bound);
   `maxEntries(for:)`, `minEntries(for:)`, `entriesRange(for: TournamentFormat) -> ClosedRange<Int>` (an unknown
   format takes single elimination's bounds; Laurel validates the real ones).
+- `GroupChats` (`lily/Config/AppConfig+GroupChats.swift:AppConfig.GroupChats`, 2026-12-01; limits mirrored from
+  the backend's `group-chats` knobs): `memberRange = 3...50` (how many people a chat holds, its creator included: the
+  fewest it starts with and the most it ever has), `pickedRange = (memberRange.lowerBound - 1)...(memberRange.upperBound - 1)`
+  (`2...49`, how many the creator picks: everyone in `memberRange` but themselves), `maxChats = 100` (Laurel's
+  `group-chats.max-per-user`, counted over the chats a person owns; the copy of `GROUP_CHAT_LIMIT` names it). A chat's name takes `Groups.nameLength`.
 - Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
   `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Feedback`
   (`messageMaxLength = 2000`, `replyEmailMaxLength = 254`, `detailMaxLength = 80`); `Currency` (`defaultCode = "EUR"`,
@@ -135,7 +145,16 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`groupsSection`, `gamesSection`, `noGroups`, `emptyTitle`, `emptyMessage`, `exploreAction`, `loadFailedTitle` and
   `Tournaments.mineSection`) were deleted the same day, `Inbox.emptyTitle` now holding its "Nothing here yet" key
   directly), `Events` (+ `Filter`, `Create`, `Edit`), `Chat` (+ `Attachments`, `Pins`, `Polls`),
-  `Groups` (+ `Create`, `Invite`), `Chats`, `Inbox`, `Intro` (+ `Chat`), `Feedback`, `DisplayName`, `About`
+  `Groups` (+ `Create`, `Invite`), `GroupChats` (`lily/Config/AppBranding+GroupChats.swift`, 2026-12-01: the
+  compose sheet on Chats, the people picker and the chat's info screen — `kind` "Group chat", leading a chat's
+  caption and labelling the chat's info button; `newChat` "New chat", the compose button and its sheet's title;
+  `namePrompt` "Chat name"; `create`, aliasing `Events.Create.menu`; `pickAtLeast(_:)` "Pick at least %lld people"
+  and `picked(_:)` "%lld picked", the status line; `emptyTitle` "Nobody to add yet"; `addPeople` "Add people", its sheet's
+  title `addPeopleTitle` (role key "Add people (title)") and `add` "Add"; `rename` "Rename chat" with the sheet's
+  short title `renameTitle` (role key "Rename (title)"); `save`, aliasing
+  `Events.Edit.save`; `leave` "Leave chat"; `delete`, aliasing `Chat.deleteChat`; `report` "Report chat"; `more`
+  "Chat actions"; `deleteConfirmation` "Delete this chat for everyone?"; `removeConfirmation(memberName:)` "Remove
+  %@ from the chat?"; and `hint(for: GroupChatDraft.Issue)`), `Chats`, `Inbox`, `Intro` (+ `Chat`), `Feedback`, `DisplayName`, `About`
   (`lily/Config/AppBranding+Profile.swift`: `title`, `subtitle`, `defaultSubtitle`, `placeholder`, `footer`, `save`,
   `tooLong(limit:)`), `DeletedUser` (same file, 2026-11-07: `name`, the localized "Deleted user" the `Tombstone`
   helper shows over a deleted account's snapshots), `Notifications` (`AppBranding+Notifications.swift`, 2026-11-26: the Settings row, the permission states, the
@@ -295,7 +314,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `DesignTokens.swift`, beside `capacityBarHeight` 6). The tournament detail's Your team stand-in:
   `Layout.teamCardPlaceholderHeight` 112 (2026-11-29, `lily/Config/DesignTokens+Tournaments.swift`: the minimum
   height of `TournamentTeamPlaceholder`'s card while a previewed detail loads — the name, count and first member's
-  lines).
+  lines). The group chat glyphs (2026-12-01, `lily/Config/DesignTokens+Groups.swift`): `Symbols.groupChat =
+  "bubble.left.and.bubble.right"` (a group chat's mark on its Chats row and its info screen), `Symbols.newChat =
+  "square.and.pencil"` (the Chats tab's compose button), `Symbols.addPeople = invite` (putting people into a chat
+  wears the invite's glyph, since both bring a person in), and `Symbols.picked = pollChosen` with
+  `Symbols.pickable = pollChoice` (a picked and a pickable row of a people picker, as a poll marks its choices).
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -320,7 +343,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   with the menu 2026-12-01, 49 literals before; the builder, `tournamentMakeCaptain(_:)`, left the same day with
   the captaincy hand-over, 9 builders before);
   the menu-era `tournament-open-chat` and `tournament-invite` left with their items), +Polls,
-  +Attachments, +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
+  +Attachments, +GroupChats (2026-12-01, 16 literals and one builder: `chats-new-chat`, the Chats roots' compose
+  button; the compose sheet's `new-chat-name`, `new-chat-create`, `new-chat-cancel` and `new-chat-status`; the info
+  screen's `group-chat-more`, `group-chat-open-chat`, `group-chat-add-people`, `group-chat-rename`,
+  `group-chat-leave` and `group-chat-delete`; the add-people sheet's `add-people-submit` and `add-people-cancel`;
+  the rename sheet's `rename-chat-name`, `rename-chat-save` and `rename-chat-cancel`; `peoplePick(_:)`), +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
   button; 2026-11-14), +Inbox, +Feedback, +Moderation, +People (`profile-message`, `profile-bio`,
   `sharedEventRow(_:)`; `peopleRow` = `people-row`, the detail screens' one People-card row, 2026-11-28 —
   replacing the 2026-11-27 redesign's `people-hosting-row` / `people-going-row` pair),
@@ -352,7 +379,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Builders: `filterType(_: EventType)` (`filter-type-<wireName>`), `draftType(_: EventType)` (`draft-type-<wireName>`), `createPlaceSuggestion(_ index: Int)`
   (`create-place-suggestion-<index>`), `introSlide(_: IntroSlide)`, `groupRow(_:)`,
   `message(clientID:)` (`message-client-<id>`), `message(id:)`, `messageQuote(id:)`, `memberRow(_:)`, `inviteCandidate(_:)`,
-  `inviteSend(_:)`, `inboxItem(_:)`, `inboxAccept(_:)`, `inboxDecline(_:)`, `participantRow(_:)`, `pollOptionField(_: Int)`,
+  `inviteSend(_:)`, `peoplePick(_ userID: String)` (`people-pick-<userID>`, a row of a group chat's people picker,
+  2026-12-01), `inboxItem(_:)`, `inboxAccept(_:)`, `inboxDecline(_:)`, `participantRow(_:)`, `pollOptionField(_: Int)`,
   `pollOption(_: Int)`, `chatAttachment(clientID:)`, `chatAttachmentRemove(clientID:)`, `messageAttachmentImage(id:)`,
   `messageAttachmentVideo(id:)`, `messageAttachmentFile(id:)`, `tournamentRow(_:)`, `entryRow(_:)`,
   `tournamentJoinTeam(_:)`, `tournamentTeamInvite(_:)` (`tournament-team-invite-<id>`, the Your team card's own-team
@@ -364,7 +392,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Invariants
 
-- Every top-level declaration in all 80 files is `nonisolated`: the four root enums and every `extension`
+- Every top-level declaration in all 83 files is `nonisolated`: the four root enums and every `extension`
   (`grep -c nonisolated` is 42 across the 15 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
   `grep "^extension\|^enum\|^struct" lily/Config/AppBranding*.swift` returns nothing). No `Sendable`, `@MainActor` or
   other isolation annotation appears in the directory.
@@ -377,7 +405,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Limits mirror Laurel's, counted in UTF-16 units, so a draft that passes here never earns a 400: `Events.Creation`,
   `Chat.Attachments` (every image leaves as JPEG, every video as `video/mp4` at 1280x720), `Chat.Polls`,
   `Chat.replyExcerptLength = 120`, `Auth.emailLocalPartMaxLength = 64`, `Statistics.maxFilterTypes = 48` (Laurel's
-  `FilterSummaryDto.MAX_TYPES`, raised from 32 with the 14 new types, 2026-11-11, so `EventType.known` (34) fits whole); `Groups.locationNameMaxLength` aliases `Events.Creation`'s (`lily/Config/AppConfig+Groups.swift`).
+  `FilterSummaryDto.MAX_TYPES`, raised from 32 with the 14 new types, 2026-11-11, so `EventType.known` (34) fits whole); `Groups.locationNameMaxLength` aliases `Events.Creation`'s (`lily/Config/AppConfig+Groups.swift`); `GroupChats.pickedRange` is derived from `memberRange`, never written twice (`lily/Config/AppConfig+GroupChats.swift`, 2026-12-01).
 - `Tournaments.entriesRange(for:)` is always `minEntries(for:)...maxEntries(for:)`: single elimination and an unknown
   format `2...64`, round robin `3...12` (`lily/Config/AppConfig+Tournaments.swift`). `Chat.tournamentStarted(format:)`
   answers the generic "The tournament started" for `nil` and for an unknown format; `Tournaments.Match.status(_:)`
@@ -404,6 +432,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   its facts are separate views; `PlaceLine` draws the bare `separatorGlyph`).
   `Events.Create` has no `cancel` alias: every sheet reads `Forms.cancel`.
 - Validation copy never hard-codes a limit: `Events.Create.message(for:)`, `Groups.Create.message(for:)`,
+  `GroupChats.hint(for:)` (2026-12-01: `.nameTooShort` "Give the chat a name of at least %lld characters" over
+  `Groups.nameLength.lowerBound`, `.nameTooLong` the shared `Forms.nameTooLong(limit:)` over its upper bound,
+  `.tooFewPeople` `pickAtLeast(GroupChats.pickedRange.lowerBound)`, `.tooManyPeople` "A chat holds at most %lld
+  people" over `GroupChats.memberRange.upperBound`; `ErrorMessageMapper`'s "This chat is full" body reuses the last),
   `Tournaments.teamNameMessage(for:)`, `Tournaments.playerNameMessage(for:)` (the add-player field, over the same
   team-name limits; 2026-11-29) and `Tournaments.Create.message(for:format:)` interpolate `AppConfig` values; the
   `valueMessage` helpers end in `default: ""`. The hints shared by the three forms and the contact sheet are declared once in
@@ -411,7 +443,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `startTooSoon(minutes:)`, `tooLong(limit:)`; `lily/Config/AppBranding+Forms.swift`) and `Feedback.kindContact` aliases
   `Chat.Polls.question`, so every catalog key has one declaration. `+Capacity`, `+Intro`, `+TournamentInvites` and
   `+TournamentResults` split `AppBranding` and `AppBranding.Tournaments` under SwiftLint's type-body limit.
-- `DesignTokens` aliases keep one source: `Layout.tournamentTileWidth = groupTileWidth`, `Symbols.currency = Symbols.price`. `Symbols.fileGlyphs` is ordered,
+- `DesignTokens` aliases keep one source: `Layout.tournamentTileWidth = groupTileWidth`, `Symbols.currency = Symbols.price`, and since 2026-12-01 `Symbols.addPeople = invite`, `Symbols.picked = pollChosen`, `Symbols.pickable = pollChoice`. `Symbols.fileGlyphs` is ordered,
   first match wins, `Symbols.file` for the rest. `Aurora.driftPeriods` are pairwise incommensurate, `driftWeights` sum
   to one, `grainSeed` is deterministic so every launch and test sees the same grain (`lily/Config/DesignTokens.swift:DesignTokens.Aurora`).
   `TabBar.symbolWeight` exists because the iOS 26 tab bar ignores `symbolVariants` and `fontWeight`; the `TabBar` badge constants (2026-11-12) exist because the bar also never moves its own badge (`badgePositionAdjustment` probed at zero effect), so the Chats count is drawn into the glyph image (`TabBadgeRenderer`), and a drawn bitmap must name its own symbol size and colours (`badgeGlyphPointSize`, `unselectedGlyphColor`) since the bar neither resizes nor tints it; the minimized bar's 48 pt circle draws bitmaps unscaled (and scales template symbols to its own bounds), so `TabBarBareCircle` swaps the mirrored composite for the plain template glyph there — the count fades with the menu, the owner-approved follow-up to the 2026-11-22 revert (the Shell Views contract; `docs/notes/design-and-ui.md`).
@@ -431,7 +463,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (2026-11-15), which reaches the sheet through `event-more` then `event-edit` (2026-11-29; `group-create-tournament`
   is mirrored by no test) and whose `+Rooms` walks also mirror `event-action-chat`,
   `event-action-invite` and the sunset event room's row id (the same day); `event-hosted-group` is mirrored by
-  `LilyChatTests`, `LilyGroupsTests` and the `+Rooms` walks (2026-11-28); `createGroup` is the group row of both the event
+  `LilyChatTests`, `LilyGroupsTests` and the `+Rooms` walks (2026-11-28); `LilyGroupChatTests` mirrors the group
+  chat identifiers it walks (2026-12-01: `chats-new-chat`, `new-chat-name`, `new-chat-create`, `group-chat-more`,
+  `group-chat-add-people`, `add-people-submit`, `group-chat-rename`, `rename-chat-name`, `rename-chat-save`,
+  `group-chat-leave`, `group-chat-delete` and `people-pick-<userID>`; the three Cancel identifiers,
+  `new-chat-status` and `group-chat-open-chat` are mirrored by no test); `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
 
 ## Side Effects
@@ -447,6 +483,6 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (suites `lilyTests/Config/AppBrandingTests.swift`, `GroupsConfigTests.swift`, `LaunchArgumentsTests.swift`).
+- Run: `./scripts/ci.sh unit` (suites `lilyTests/Config/AppBrandingTests.swift`, `GroupsConfigTests.swift`, `LaunchArgumentsTests.swift`; the group chat hints through `lilyTests/GroupChats/GroupChatModelsTests.everyDraftIssueHasAHint`).
 - Run: `./scripts/ci.sh lint` (`scripts/l10n-check.py` checks every `localized("...")` literal against
   `lily/Localizable.xcstrings`: one key per literal, every key used, every language present).

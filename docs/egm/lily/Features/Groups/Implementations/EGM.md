@@ -8,10 +8,11 @@ The concrete types behind the protocols in [Interfaces](../Interfaces/EGM.md). F
 `APIRequest` from `AppConfig.API.Paths` and call `client.send(request, failingWith:)` with a per-route fallback
 `AppError`; they perform no retry of their own (the one `TRY_AGAIN` repeat belongs to the callers in
 [ViewModels](../ViewModels/EGM.md)) and emit no log lines. Four `Mock*` repositories replay Laurel's refusals and
-orders in memory, over six fixture communities around Berlin, one direct conversation with Marta and the fixture
-tournament and event rooms (a room per fixture event, 2026-11-15), so the simulator and the UI tests run without a backend. `MockInviteCandidatePool` and
+orders in memory, over six fixture communities around Berlin, one direct conversation with Marta, the fixture
+tournament and event rooms (a room per fixture event, 2026-11-15) and the fixture group chat (2026-12-01), so the simulator and the UI tests run without a backend. `MockInviteCandidatePool` and
 `MockInviteLedger` are shared by the group, tournament and event invite mocks (event rooms never enter the pool,
-2026-11-15). The value types they move are in
+2026-11-15); the pool also serves the group chat mock's candidates (2026-12-01,
+[GroupChats Implementations](../../GroupChats/Implementations/EGM.md)). The value types they move are in
 [Models](../Models/EGM.md).
 
 ## Interface
@@ -44,9 +45,11 @@ tournament and event rooms (a room per fixture event, 2026-11-15), so the simula
   2026-11-15 [`lily/Features/Groups/Implementations/MockGroupRepository+Events.swift`:`MockGroupRepository.registerEventRoom`].
 - `nonisolated enum MockGroupFixtures`: ids `kickersID`, `runnersID`, `padelID`, `basketballID`, `volleyID`,
   `climbingID` (`"mock-group-<name>"`), `conversationCounterpart` (Marta) and `martaConversationID`;
-  `make(now:) -> [SportGroup]` (the six templates, Marta's conversation, `MockTournamentFixtures.rooms(now:)` and
-  `MockEventFixtures.rooms(now:)`, 2026-11-15),
-  `roster(for:now:)` (an event-prefixed id answers `MockEventFixtures.roster(for:now:)`), `memberID(for:)` (`"mock-user-<lowercased name>"`), `directConversationID(for:)`
+  `make(now:) -> [SportGroup]` (the six templates, Marta's conversation, `MockTournamentFixtures.rooms(now:)`,
+  `MockEventFixtures.rooms(now:)`, 2026-11-15, and `MockGroupChatFixtures.fridayPadel(now:)`, the fixture group chat
+  "Friday padel", 2026-12-01),
+  `roster(for:now:)` (an event-prefixed id answers `MockEventFixtures.roster(for:now:)`; the fixture chat's id
+  answers `MockGroupChatFixtures.fridayPadelRoster(now:)`, 2026-12-01), `memberID(for:)` (`"mock-user-<lowercased name>"`), `directConversationID(for:)`
   (`"mock-dm-<userID>"`), `ref(for:) -> EventGroupRef?`
   [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.make`]; the `Template` and
   `Place` structs that describe a fixture
@@ -56,7 +59,8 @@ tournament and event rooms (a room per fixture event, 2026-11-15), so the simula
   Basketball (public, no role), Spree Volley (public, 12 of 12, full), Climbing Buddies (private, no role); each with a
   Berlin place [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.templates`].
 - `MockInviteCandidatePool { groups: MockGroupRepository, now }` with
-  `candidates(excludingGroup: String, seen:isInvited:) async throws -> [InviteCandidate]`; `MockInviteLedger` with
+  `candidates(excludingGroup: String?, seen:isInvited:) async throws -> [InviteCandidate]` (the id is optional since
+  2026-12-01: `nil` when there is no room yet, a new group chat); `MockInviteLedger` with
   `isInvited(_:into:)` (`existing(for:into:) != nil`) and `send(to:among:into:now:logger:) throws -> SentInvite`
   [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteLedger.send`].
 - `MockInviteRepository: InviteRepository`, `init(groups: MockGroupRepository, identity:, logger:, now:)`;
@@ -90,11 +94,19 @@ tournament and event rooms (a room per fixture event, 2026-11-15), so the simula
   [`lily/Config/AppConfig+Groups.swift`:`AppConfig.Groups.discoverPageSize`].
 - Mock readability gate `readable(id)`: an unknown or deleted id, or a private group the caller is not in, throws
   `AppError.groupNotFound`; `requireGroupRoute` throws `.insufficientRole` for a direct conversation, a tournament
-  room or an event room (2026-11-15; unknown kinds pass) [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.readable`].
+  room or an event room (2026-11-15; unknown kinds pass) and, since 2026-12-01, for a group chat, which has its own
+  routes: `update`, `bans`, `unban` and a non-member's `join` go through it. `requireGroupOrChatRoute` (2026-12-01)
+  refuses the first three kinds and lets a chat through: `leave` and `delete`, the routes a chat shares with a
+  group; removing a chat's member is judged by `GroupAccess.canRemove` alone, and `setRole` on a chat is refused by
+  `canBan` and `canChangeRoles`, both false for it
+  [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.readable`,
+  `MockGroupRepository.requireGroupRoute`, `MockGroupRepository.requireGroupOrChatRoute`].
 - Mock role rules: `update`, `bans`, `unban` need `isAdmin`; `delete` needs the owner; `remove` needs
   `GroupAccess.canRemove(target.role)`; `setRole(.banned)` needs `canBan`, other roles `canChangeRoles`; a target not on
   the roster throws `.notAMember` [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.setRole`].
-- Mock join and leave: a member joining again is answered unchanged; a private group throws `.groupNotFound`, a full
+- Mock join and leave: a member joining again is answered unchanged, except a group chat's member, who is told the
+  chat takes no joins (`.insufficientRole`, 2026-12-01); a private group throws `.groupNotFound` (a group chat's
+  non-member included), a full
   one `.groupFull`; leaving without a membership throws `.notAMember`, as the owner `.ownerCannotLeave`; `remove` of
   the caller's own id is a leave [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.join`].
 - Mock orders: `.mine` is the caller's live groups minus hidden conversations in `SportGroup.mineOrder`; `members` is
@@ -117,7 +129,8 @@ tournament and event rooms (a room per fixture event, 2026-11-15), so the simula
   [`lily/Features/Groups/Implementations/MockInviteRepository.swift`:`MockInviteRepository.invite`]; not a candidate
   `.userNotFound` [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteLedger.send`].
 - Mock candidates are the live members of the caller's other non-direct groups and rooms (event rooms left out,
-  2026-11-15), then the hosts of the mock event feed, deduplicated through `seen` (seeded with the target roster and the caller), sorted by display name
+  2026-11-15; a group chat's roster is a source like a group's, and with a `nil` room every such membership counts,
+  2026-12-01), then the hosts of the mock event feed, deduplicated through `seen` (seeded with the target roster and the caller), sorted by display name
   [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteCandidatePool.candidates`].
 - `MockMeRepository.me()` throws `.sessionExpired` without a user, marks the Apple mock user as operator (mirroring the
   backend's operators group; lily has no operator UI) with the terms stamped accepted, as Laurel stamps them at
@@ -171,4 +184,7 @@ tournament and event rooms (a room per fixture event, 2026-11-15), so the simula
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Groups`, for
   example `RemoteGroupRepositoryTests`, `RemoteInviteRepositoryTests`, `RemoteMeRepositoryTests`,
   `RemoteModerationRepositoryTests`, `MockGroupRepositoryTests` (refusal cases in `MockGroupRepositoryRefusalTests.swift`),
-  `MockGroupRepositoryOrderTests`, `MockInviteRepositoryTests`, `MockMeAndModerationRepositoryTests`).
+  `MockGroupRepositoryOrderTests`, `MockInviteRepositoryTests`, `MockMeAndModerationRepositoryTests`). The fixture
+  chat moved Mine's order, role and count pins in `MockGroupRepositoryTests` and `MockGroupRepositoryRefusalTests`
+  (2026-12-01); the routes a chat keeps and loses are pinned by
+  `lilyTests/GroupChats/MockGroupChatRepositoryTests.aChatKeepsOnlyTheGroupRoutesItShares`.
