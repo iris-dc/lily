@@ -23,6 +23,25 @@ nonisolated struct TranscriptArrivals: Equatable, Sendable {
         starts[id]
     }
 
+    /// Whether a row is still growing in at `now`: one arrived less than `lasting` ago.
+    func isArriving(at now: Date, lasting: TimeInterval) -> Bool {
+        starts.values.contains { now.timeIntervalSince($0) < lasting }
+    }
+
+    /// When the time under a row starts to leave, by row id: a bubble, stored or unsent, that runs on into a row
+    /// arriving after it was the last of its run until that row came, so its time line goes on that arrival's clock
+    /// rather than in one frame, and the rows above never step down while the new row comes in. Rows that arrived
+    /// together (one page, one catch-up) never showed a time between them.
+    func retiringTimes(in rows: [ChatRow]) -> [String: Date] {
+        guard !starts.isEmpty else { return [:] }
+        var retiring: [String: Date] = [:]
+        for (row, next) in zip(rows, rows.dropFirst()) {
+            guard row.runsOn, let start = starts[next.id], starts[row.id] != start else { continue }
+            retiring[row.id] = start
+        }
+        return retiring
+    }
+
     /// Brings the log up to `ids`, the rows as the transcript now draws them, at `now`. Arrivals older than `lasting`
     /// are over and forgotten.
     mutating func update(to ids: [String], at now: Date, history: HistoryLoads, lasting: TimeInterval) {

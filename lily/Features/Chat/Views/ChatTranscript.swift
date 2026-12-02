@@ -21,7 +21,11 @@ struct ChatTranscript: View {
     /// Bound to the bottom edge until the first pin; a pin binds it to the end marker.
     @State var position = ScrollPosition(edge: .bottom)
     @State var tracker = ScrollTracker()
-    @State private var arrivals = ArrivalTracker()
+    @State var arrivals = ArrivalTracker()
+    /// The room the composer gave back under a row still growing in, kept under the rows while that row comes.
+    @State var slack: ComposerSlack?
+    /// What the composer said a sent draft gives back, so the keyboard's going is not taken for it.
+    let giveBack: ComposerGiveBack
     /// The message a tapped quote led to, while its wash shows.
     @State var highlightedMessageID: String?
     /// The scroll to a quoted original; cancelled with `opening` when the screen leaves, so a lookup still paging asks
@@ -50,10 +54,11 @@ struct ChatTranscript: View {
     @State var shownPinIndex: Int?
     @Environment(\.motion) var motion
 
-    init(viewModel: ChatViewModel, dependencies: AppDependencies, hero: ViewerHero) {
+    init(viewModel: ChatViewModel, dependencies: AppDependencies, hero: ViewerHero, giveBack: ComposerGiveBack) {
         self.viewModel = viewModel
         self.dependencies = dependencies
         self.hero = hero
+        self.giveBack = giveBack
         _firstPageReveal = State(initialValue: FirstPageReveal(isShown: viewModel.room.hasHistory))
     }
 
@@ -61,6 +66,7 @@ struct ChatTranscript: View {
         let rows = viewModel.rows
         let arrived = noteArrivals(in: rows)
         let lastRowArrived = rows.last.map { arrived.start(of: $0.id) != nil } ?? false
+        let retiringTimes = arrived.retiringTimes(in: rows)
         ScrollView {
             // No spacing, so the end marker is the content's end and pins leave the last row where the padding puts it.
             VStack(spacing: 0) {
@@ -77,7 +83,8 @@ struct ChatTranscript: View {
                                     onReport: { reporting = $0 },
                                     onBlock: { blocking = $0 },
                                     onShowVoters: { votersOf = $0 },
-                                    arrivedAt: arrived.start(of: row.id))
+                                    arrivedAt: arrived.start(of: row.id),
+                                    timeRetiresAt: retiringTimes[row.id])
                             .equatable()
                             .transition(MessageRemovalTransition(for: row, motion: motion))
                     }
@@ -85,6 +92,7 @@ struct ChatTranscript: View {
                 .scrollTargetLayout()
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 .padding(.vertical, DesignTokens.Spacing.md)
+                ComposerSlackSpace(slack: slack)
                 // The content's end, which pins bring to the bottom and whose place says whether the reader is there:
                 // never lazy, so the scroll view always knows where it is.
                 Color.clear
@@ -142,6 +150,7 @@ struct ChatTranscript: View {
         .task(id: rows.last?.id) { [id = rows.last?.id] in
             await summarizeArrival(of: id)
         }
+        .task(id: slack) { await closeSlack() }
         .fullScreenCover(item: $viewing) { selection in
             AttachmentViewerSheet(selection: selection, loader: viewModel.attachmentLoader, hero: hero)
         }
@@ -168,7 +177,9 @@ struct ChatTranscript: View {
                                       history: .init(isInFlight: viewModel.isLoadingHistory,
                                                      finished: viewModel.historyLoadsFinished))
         if let last = rows.last, arrived.start(of: last.id) != nil, tracker.watch(last.id) {
-            tracker.policy.rowArrived(last)
+            var landing = tracker.geometry
+            landing.isAtBottom = tracker.endHasLanded
+            tracker.policy.rowArrived(last, at: landing)
         }
         return arrived
     }
@@ -226,72 +237,5 @@ extension TranscriptScrollPolicy.Snapshot {
                   visibleHeight: geometry.containerSize.height,
                   isAtBottom: false,
                   isNearTop: distanceFromTop <= DesignTokens.Layout.olderPageTriggerDistance)
-    }
-}
-
-/// The scroll state every geometry report mutates, held by reference so a tick never re-runs body (a value in `@State`
-/// would), and the motion of the rows arriving, for the log.
-@MainActor final class ScrollTracker {
-    var policy = TranscriptScrollPolicy()
-    var geometry = TranscriptScrollPolicy.Snapshot.empty
-    /// The top of the end marker and of the composer, in the scroll view's frame: the content's end is on the composer
-    /// when the marker is no lower than the composer's top.
-    var endMarkerY: CGFloat = 0
-    var composerLine: CGFloat = 0
-
-    /// Whether the content's end is on screen above the composer, within `atBottomThreshold`.
-    var endIsOnComposer: Bool {
-        endMarkerY <= composerLine + DesignTokens.Layout.atBottomThreshold
-    }
-    /// The arrivals being watched, by row id; at most the newest and one it cut short.
-    private(set) var motions: [String: ArrivalMotion] = [:]
-    /// The newest row watched, so a later run of body does not watch it again once its summary is out.
-    private var watchedRowID: String?
-    /// Every report until then is logged: the transcript's first moments on screen, when estimates and insets settle.
-    private var logsEveryReportUntil = Date.distantPast
-
-    func logsEveryReport(for window: TimeInterval) {
-        logsEveryReportUntil = .now + window
-    }
-
-    /// Whether this report goes to the log in full: a row is arriving, or the transcript has only just appeared.
-    var logsThisReport: Bool {
-        !motions.isEmpty || Date.now < logsEveryReportUntil
-    }
-
-    /// Starts watching the newest row's arrival from the geometry the transcript last reported. Called from body, which
-    /// is the first to know a row arrived (the geometry report of its first layout may come before any `onChange`);
-    /// repeated runs change nothing and answer false; true means the row is new to the watch.
-    func watch(_ rowID: String) -> Bool {
-        guard rowID != watchedRowID else { return false }
-        watchedRowID = rowID
-        motions[rowID] = ArrivalMotion(rowID: rowID, offset: geometry.offsetY, contentHeight: geometry.contentHeight)
-        return true
-    }
-
-    func record(_ snapshot: TranscriptScrollPolicy.Snapshot) {
-        let now = Date.now
-        for id in motions.keys {
-            motions[id]?.record(offset: snapshot.offsetY, contentHeight: snapshot.contentHeight, at: now)
-        }
-    }
-
-    func finishWatching(_ rowID: String) -> ArrivalMotion? {
-        motions.removeValue(forKey: rowID)
-    }
-}
-
-/// The arrivals, held by reference and brought up to date while body runs: the first frame that draws an appended row
-/// must already know when it arrived, and an `onChange` would run only after that frame, so the row would flash at full
-/// strength before its fade. Unchanged rows leave the log as it is, so a second run of body changes nothing.
-@MainActor private final class ArrivalTracker {
-    private var log = TranscriptArrivals()
-
-    func update(to rows: [ChatRow], history: TranscriptArrivals.HistoryLoads) -> TranscriptArrivals {
-        log.update(to: rows.map(\.id),
-                   at: .now,
-                   history: history,
-                   lasting: MessageArrivalCurve.standard.settlingDuration)
-        return log
     }
 }

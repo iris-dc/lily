@@ -45,6 +45,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   layer (`eventRepository`, `profileRepository`, `profile: ProfileStore`, `feedbackRepository`, `interactionRecorder`, `locationService`, `geocoder` (`GeocodingService`, default `MockGeocodingService()` so tests need no wiring),
   `eventFilterStore`, `eventChanges`, `listSnapshots: any ListSnapshotStore`), `logger`, `errorCenter`, `freezesAurora`, `language: LanguageStore`,
   `currency: CurrencyStore`, `groups: GroupDependencies`, `push: PushDependencies`, `navigation = AppNavigation()`,
+  `private(set) lazy var inviteLinks: InviteLinkRouter` (2026-12-02: the group chat invite link the app was opened
+  with; built over `navigation` and `logger` when `finishWiring` registers it),
   `private(set) lazy var lists: ShellLists`, `private(set) lazy var interestsPrompt: InterestsPrompt` (2026-12-01,
   over `profile`, `identity` and `logger`; lazy like `lists`, first built in `finishWiring`, where it registers as a
   session observer, so it exists from `init` on: it reads the user the app launched signed in as and that user's
@@ -139,9 +141,15 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `makeDeleteAccountViewModel`,
   the group chat screens' four (`lily/App/AppDependencies+GroupChats.swift`, 2026-12-01):
   `makeNewGroupChatViewModel(onCreated:)` (over `groupChatRepository`, `groupRepository`, `identity` and
-  `myGroups`; `onCreated` opens the chat, which is in Mine by then), `makeGroupChatInfoViewModel(for:context:)`
+  `myGroups`; its `startRoom` is `chatHistory.startEmpty(groupID: chat.id, channelEpoch: chat.channelEpoch)`, so
+  the room of a chat the create answered is cached empty and loaded; `onCreated` opens the chat, which is in Mine
+  by then, on its empty state with no first page to wait for), `makeGroupChatInfoViewModel(for:context:)`
   (wraps `makeGroupDetailViewModel(for:context:)` and hands the realtime controller in as its `RoomEnding`),
-  `makeAddGroupChatPeopleViewModel(for:onChange:)` and `makeRenameGroupChatViewModel(for:onChange:)`,
+  `makeAddGroupChatPeopleViewModel(for:onChange:)` and `makeRenameGroupChatViewModel(for:onChange:)`, and the
+  invite link's two (2026-12-02): `makeGroupChatInviteLinkViewModel(for:)` (over `groupChatRepository` and
+  `groups.pasteboard`) and `makeJoinGroupChatViewModel(for:onJoined:)` (over `groupChatRepository`, `identity` and
+  `myGroups`, with `sessionController.restore()` as its session check; `onJoined` opens the chat, which is in Mine
+  by then); `openingLaunchURL(from:) -> AppDependencies` hands `-open-url`'s value to `inviteLinks.receive(_:)`,
   `makeActivityViewModel` (2026-11-25, the history screen over the events and tournaments repositories),
   `makeNotificationsViewModel` (`+Push.swift`, 2026-11-26, over the registrar, `push.notificationPreferences` — one
   per-device mutes instance `PushDependencies` builds and hands the coordinator — and the coordinator as both
@@ -170,6 +178,7 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 | `-api-base-url <url>` | replaces `AppConfig.API.baseURL` | `apiBaseURL(from:logger:)` |
 | `-realtime-endpoint <url>` | `RemoteRealtimeEndpointProvider(override:)` | `realtimeEndpoint(from:logger:)` |
 | `-hold-popups` | `ErrorCenter(autoDismissDelay: nil)` | `makeErrorCenter` |
+| `-open-url <url>` | `inviteLinks.receive(url)`: a group chat invite link waits for its sheet; any other URL is ignored (2026-12-02) | `openingLaunchURL(from:)` |
 | `-freeze-aurora` | `freezesAurora`, published as `\.auroraFrozen` | `freezesAurora(arguments:logger:)` |
 
 ## Invariants
@@ -183,7 +192,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `GroupDependencies` is built, since the stores read the caller for their starting snapshot
   (`lily/App/AppDependencies.swift:AppDependencies.init`, `lily/App/AppDependencies+Groups.swift:GroupDependencies.init`).
 - `finishWiring` sets `navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)` from the cached
-  state, then registers observers in the order `groups.sessionObservers`, `navigation`, `push.coordinator`, the
+  state, then registers observers in the order `groups.sessionObservers`, `navigation`, `inviteLinks`
+  (2026-12-02), `push.coordinator`, the
   recorder, `profile`, `interestsPrompt` (2026-12-01), `lists`, `listSnapshots`: the loader drains its downloads before the cache sweeps, the
   recorder flushes before the session ends, the snapshots clear last; then `wireSessionExpiry(expiry)` sets the
   reporter's `onSessionExpired` to a closure that holds the controller weakly (the controller owns the service that
@@ -229,6 +239,14 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   (`lily/App/AppRootView.swift:AppRootView.showsShell`).
   The root is the one place `motionProvider()` and `layoutModeProvider()` are applied; the layout provider sits inside
   the sheet modifier, the motion provider outside it (`lily/App/AppRootView.swift:AppRootView.body`).
+- The root wears `inviteLinkSheets(dependencies:)` (2026-12-02) directly on its `ZStack`, under the locale, the
+  frozen-aurora flag and the layout provider, so the sign-in and join sheets a group chat invite link asks for read
+  all three; the modifier owns `.onOpenURL`, `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` and both
+  sheets, the root only mounts it. There is no custom URL scheme: any app could claim one and take the token
+  (`lily/App/AppRootView.swift:AppRootView.body`,
+  `lily/Features/GroupChats/Views/InviteLinkPresenter.swift:View.inviteLinkSheets(dependencies:)`).
+- `makeDefault` ends in `.openingLaunchURL(from: arguments)`: a release build's argument list is empty, so the link
+  can only arrive as a universal link there (`lily/App/AppDependencies+GroupChats.swift:AppDependencies.openingLaunchURL(from:)`).
 - Every shell command is a no-op outside the shell and, since 2026-12-01, while the interests prompt covers it
   (`!dependencies.interestsPrompt.coversShell`: under the page, where a wizard asked for would pop up the moment
   it closes, and on the landing held for a sign-in's check), and
@@ -277,4 +295,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (the suites for this directory are `lilyTests/App/AppDependencies*Tests.swift` and `lilyTests/App/PrivacyManifestTests.swift`, which pins `lily/PrivacyInfo.xcprivacy` from the bundle; the group chat wiring is `AppDependenciesGroupChatTests`: `mockEventsSelectTheMockRepositoryAndTheDefaultTheRemoteOne`, `aChatMadeInTheMockLivesInMineUntilItsOwnerDeletesIt`, `leavingTheFixtureChatTakesItOutOfMine`).
+- Run: `./scripts/ci.sh unit` (the suites for this directory are `lilyTests/App/AppDependencies*Tests.swift` and `lilyTests/App/PrivacyManifestTests.swift`, which pins `lily/PrivacyInfo.xcprivacy` from the bundle; the group chat wiring is `AppDependenciesGroupChatTests`: `mockEventsSelectTheMockRepositoryAndTheDefaultTheRemoteOne`, `aChatMadeInTheMockLivesInMineUntilItsOwnerDeletesIt`, `leavingTheFixtureChatTakesItOutOfMine`). The new chat's `startRoom` closure has no suite of its own under `lilyTests/App`; its two halves are pinned under `lilyTests/GroupChats`: when it is called by `NewGroupChatViewModelTests` (`submitCreatesTheChatPutsItInMineAndHandsItOn`, `aCreateAnsweredAfterAnUnknownOutcomeStartsNoEmptyRoom`), what `startEmpty` stores by `GroupChatRoomTests` (`aNewChatsRoomStartsEmptyAndLoaded`).
+- Invite links (2026-12-02): `AppDependenciesInviteLinkTests` in `lilyTests/App/AppDependenciesGroupChatTests.swift`
+  (`openURLKeepsAnInviteLinkAndIgnoresAnythingElse`, `theLinkWaitsThroughASignInAndGoesWithTheSession`,
+  `aLinkToTheFixtureChatJoinsItAndOpensIt`, `theOwnersLinkSheetReadsAndResetsTheLink`); the root's two sheets are
+  walked by `lilyUITests/LilyGroupChatTests+Invites.swift`.

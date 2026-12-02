@@ -4,14 +4,15 @@ Source: `lily/Features/Chat/State/`
 
 ## Overview
 
-Five main-actor objects, four of them `@Observable` (`ViewerMoveDriver` is not), that live beside or outlive a `ChatViewModel` (`../ViewModels/EGM.md`) and are read by the
+Six main-actor objects, four of them `@Observable` (`ViewerMoveDriver` and `ComposerGiveBack` are not), that live beside or outlive a `ChatViewModel` (`../ViewModels/EGM.md`) and are read by the
 chat views (`../Views/EGM.md`). Two are process-wide and session-bound: `ChatOutbox` keeps every room's unsent and
 failed messages so a send that fails after Back is still a failed bubble on the next open, and `UnreadCenter` says
-which rooms hold messages the caller has not seen (the Chats tab badge and the row dots). Three are per screen:
+which rooms hold messages the caller has not seen (the Chats tab badge and the row dots). Four are per screen:
 `FirstPageReveal` decides when a transcript shows its rows, `ViewerHero` is what a chat and its attachment viewer
-share for the viewer's open and close move, and `ViewerMoveDriver` runs that move one frame at a time on one clock
-so both hierarchies draw the same frame. The app target's default isolation is `@MainActor`; the two
-`SessionObserver`s rely on it, the other three are marked explicitly.
+share for the viewer's open and close move, `ViewerMoveDriver` runs that move one frame at a time on one clock
+so both hierarchies draw the same frame, and `ComposerGiveBack` is what a room's composer tells its transcript a
+sent draft gives back, so the transcript can tell that fall of its bottom from the keyboard's. The app target's
+default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the other four are marked explicitly.
 
 ## Interface
 
@@ -43,6 +44,10 @@ so both hierarchies draw the same frame. The app target's default isolation is `
   (`lily/Features/Chat/Implementations/DisplayLinkFrameClock.swift`);
   `run(duration:curve:now: = CACurrentMediaTime(), apply: (Double) -> Void, completion: () -> Void)`; `cancel()`;
   `nonisolated static fraction(elapsed:duration:curve:) -> Double`; `step(at timestamp:)`.
+- `[lily/Features/Chat/State/ComposerGiveBack.swift:ComposerGiveBack]` `@MainActor final class ComposerGiveBack`
+  (not observable). `measured(_ height: CGFloat, isAtRest: Bool)`, `draftSent(at date: Date = .now)`,
+  `claims(_ fall: CGFloat, at date: Date = .now, lasting: TimeInterval) -> Bool`. Private `height`,
+  `restingHeight: CGFloat?` and `expected` (a height and when it was announced).
 
 ## Invariants
 
@@ -81,6 +86,16 @@ so both hierarchies draw the same frame. The app target's default isolation is `
   `apply` is called from the next frame on. `[ViewerMoveDriver.swift:ViewerMoveDriver.fraction]` clamps the elapsed
   share to `0...1` and answers 1 for a non-positive duration. `[ViewerMoveDriver.swift:ViewerMoveDriver.step]` applies
   the fraction every frame; the frame at or past the end is exactly 1, and the completion runs once, after `cancel()`.
+- `[ComposerGiveBack.swift:ComposerGiveBack.measured]` Keeps the composer's height as laid out; a height measured
+  `isAtRest` (no text, quote, attachment or caption in the composer) is also the resting height, the last one seen
+  so, and `nil` until one has been. `[ComposerGiveBack.swift:ComposerGiveBack.draftSent]` expects the height above
+  the resting one to come back, from `date`; with no resting height seen yet, or a height not above it (a one-line
+  draft), it expects nothing and drops an earlier expectation.
+- `[ComposerGiveBack.swift:ComposerGiveBack.claims]` True only for a fall within
+  `DesignTokens.Layout.composerGiveBackTolerance` (1 pt) of the expected height, less than `lasting` after the
+  send that announced it; a claim drops the expectation, so a fall is claimed once, and a fall refused (another
+  size: the keyboard's going, which the system animates itself; or a late one) leaves it as it was. Nothing draws
+  from the object: it is held by reference and never observed.
 
 ## Side Effects
 
@@ -97,9 +112,13 @@ so both hierarchies draw the same frame. The app target's default isolation is `
 - `[ViewerMoveDriver.swift:ViewerMoveDriver]` Starts and stops the injected `FrameClock` (`clock.start`,
   `clock.stop`); reads `CACurrentMediaTime()` as the default start; calls `apply` once per frame and `completion`
   once.
+- `[ComposerGiveBack.swift:ComposerGiveBack]` In-memory only; reads `Date.now` as the default `date` of `draftSent`
+  and `claims`. No network, disk or logging.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The matching suites live under `lilyTests/Chat`:
   `ChatViewModelOutboxTests`, `UnreadCenterTests`, `FirstPageRevealTests`, `ViewerHeroTests`,
-  `ViewerMoveDriverTests`.
+  `ViewerMoveDriverTests`, `ComposerGiveBackTests` (`theFallThatMatchesTheSentDraftIsClaimedOnce`,
+  `anotherFallOrALateOneIsNotTheComposers`, `nothingIsExpectedWithoutSomethingToGiveBack`,
+  `theRestIsTheLastEmptyHeight`).

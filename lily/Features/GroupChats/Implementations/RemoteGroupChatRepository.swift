@@ -2,8 +2,9 @@ import Foundation
 
 /// Group chats from the Laurel backend. Failures arrive as `AppError`, ready for the popup. A chat is a group on the
 /// wire, so three of the group table's codes are restated here in a chat's words: an id someone else owns is the
-/// chat's creation failure, a chat that cannot take the people is `groupChatFull`, and a `FORBIDDEN` (a rename by
-/// someone who is not the owner, a room that is no chat) is the route's own failure rather than a line about admins.
+/// chat's creation failure, a chat that cannot take the people (an add, a join by link) is `groupChatFull`, and a
+/// `FORBIDDEN` (a rename or a link reset by someone who is not the owner, a room that is no chat) is the route's own
+/// failure rather than a line about admins.
 final class RemoteGroupChatRepository: GroupChatRepository {
     private let client: any APIClient
 
@@ -32,6 +33,29 @@ final class RemoteGroupChatRepository: GroupChatRepository {
         let request = APIRequest<SportGroup>.put(AppConfig.API.Paths.groupChat(id: id),
                                                  body: RenameGroupChatPayload(name: name))
         return try await send(request, failingWith: .groupChatUpdateFailed)
+    }
+
+    func inviteLink(chatID: String) async throws -> URL {
+        let request = APIRequest<GroupChatInviteLinkAnswer>.post(AppConfig.API.Paths.groupChatInviteLink(id: chatID))
+        return try await send(request, failingWith: .inviteLinkUnavailable).url
+    }
+
+    func resetInviteLink(chatID: String) async throws -> URL {
+        let request = APIRequest<GroupChatInviteLinkAnswer>.post(AppConfig.API.Paths.groupChatInviteLinkReset(id: chatID))
+        return try await send(request, failingWith: .inviteLinkUnavailable).url
+    }
+
+    /// The token rides in the body, never in the path the client logs.
+    func previewInvite(token: String) async throws -> GroupChatInvitePreview {
+        let request = APIRequest<GroupChatInvitePreview>.post(AppConfig.API.Paths.groupChatInvitePreview,
+                                                              body: GroupChatInviteTokenPayload(token: token))
+        return try await send(request, failingWith: .inviteLinkUnavailable)
+    }
+
+    func join(token: String) async throws -> SportGroup {
+        let request = APIRequest<SportGroup>.post(AppConfig.API.Paths.groupChatInviteJoin,
+                                                  body: GroupChatInviteTokenPayload(token: token))
+        return try await send(request, failingWith: .inviteLinkUnavailable)
     }
 
     private func send<Response: Decodable>(_ request: APIRequest<Response>,

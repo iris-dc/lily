@@ -180,6 +180,19 @@ struct GroupChatRoomTests {
         #expect(viewModel.group.memberCount == 5)
     }
 
+    /// A chat just made opens on its empty state: its room is cached as loaded and holding nothing; a room already
+    /// held is left as it is.
+    @Test func aNewChatsRoomStartsEmptyAndLoaded() {
+        let harness = RealtimeHarness()
+        harness.cache.startEmpty(groupID: "c", channelEpoch: 1)
+        let room = harness.cache.room(for: "c")
+        #expect(room?.hasHistory == true && room?.messages.isEmpty == true && room?.channelEpoch == 1)
+
+        harness.cache.update(groupID: "c") { $0.insert(.fixture(id: "m1", groupID: "c")) }
+        harness.cache.startEmpty(groupID: "c", channelEpoch: 1)
+        #expect(harness.cache.room(for: "c")?.messages.count == 1)
+    }
+
     @Test func endingARoomNobodyHasOpenOnlyDropsIt() async {
         let harness = RealtimeHarness()
         harness.groups.result = .success([.groupChatFixture(id: "c", role: .member), .fixture(id: "g", role: .member)])

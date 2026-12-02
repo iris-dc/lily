@@ -199,7 +199,8 @@ launch's first frame). `LayoutMode` (compact, regular, wide) is how every adapti
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
   `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-hold-popups`, `-freeze-aurora`,
   `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`, `-mock-user-id <sub>`,
-  `-realtime-endpoint <url>`. UI tests launch with `-reset-session -mock-location -mock-auth -mock-events
+  `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal link would be: a group
+  chat invite link, `https://api.iskra.red/join#<token>`). UI tests launch with `-reset-session -mock-location -mock-auth -mock-events
   -freeze-aurora -app-language en` and must keep passing without a backend.
 - **Code comments** carry a short "why" only: no dates, review references or "until then" narrative; history: `docs/notes/`.
 - **Mocks mirror the backend's rules** (`MockEventRepository`, `MockGroupRepository`, `MockChatRepository`,
@@ -263,7 +264,9 @@ launch's first frame). `LayoutMode` (compact, regular, wide) is how every adapti
 ## Backend essentials
 
 - `AppConfig.API.baseURL`: debug on the simulator `http://localhost:8080`, everything else `https://api.iskra.red`;
-  `-api-base-url http://<mac-name>.local:8080` points a debug device build at a Laurel on the Mac.
+  `-api-base-url http://<mac-name>.local:8080` points a debug device build at a Laurel on the Mac, which listens on
+  loopback only unless that run opts in (`SERVER_ADDRESS=0.0.0.0 ./gradlew bootRun`, or `LAUREL_PUBLISH_HOST=0.0.0.0
+  docker compose up`): while it does, anyone on the network can act as any local user.
 - A local Laurel (`local` profile, DynamoDB Local) trusts `X-Local-User-Id`, which the app sends in debug builds only
   (`AppConfig.API.sendsLocalUserHeader`), never logged; a debug build signed in through Cognito sends a real Bearer
   too, so start Laurel with `COGNITO_USER_POOL_ID=eu-central-1_JmfE31ODT COGNITO_APP_CLIENT_ID=54dul3essertek166u2st78s4a`.

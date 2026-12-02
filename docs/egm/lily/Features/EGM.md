@@ -52,8 +52,9 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 - GroupChats: [`./GroupChats/EGM.md`](./GroupChats/EGM.md) - group chats (2026-12-01): private, named rooms of 3 to
   50 people started from the Chats tab's compose button, the people added directly from the caller's invite
   candidates; a chat is a group of kind `group_chat`, so this folder holds only what a chat has of its own —
-  `GroupChatRepository` (create, candidates, add, rename over `/api/group-chats`), the compose, add-people and
-  rename sheets and the info screen — while the room itself is Chat's and leaving, removing and deleting stay on
+  `GroupChatRepository` (create, candidates, add, rename and, since 2026-12-02, the invite link's read, reset,
+  preview and join over `/api/group-chats`), the compose, add-people, rename and invite link sheets, the join sheet
+  a link opens from the root and the info screen — while the room itself is Chat's and leaving, removing and deleting stay on
   `GroupRepository`; no feature flag of its own.
 - Chat: [`./Chat/EGM.md`](./Chat/EGM.md) - the Chats tab and one open room: transcript, composer, replies, polls, pins,
   attachments and the full-screen viewer; the room cache (`ChatHistoryCache`) is the truth the realtime controller and

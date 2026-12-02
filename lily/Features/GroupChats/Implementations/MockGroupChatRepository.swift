@@ -6,7 +6,7 @@ import Foundation
 /// is the route's failure; then a held id, where a repeat of the creation answers the chat as it is now, other
 /// details are `GROUP_ID_REUSED` and anything else under the id is taken; the cap on owned chats; an unknown person.
 /// An outsider of a private chat finds none, a room that is no chat and a rename by anyone but the owner are
-/// forbidden, and people who do not fit are refused.
+/// forbidden, and people who do not fit are refused. The invite links are in `+InviteLinks`.
 final class MockGroupChatRepository: GroupChatRepository {
     /// What a repeated create is compared with: the name and the people the chat was created with, whatever it was
     /// renamed to and whoever joined or left since.
@@ -20,12 +20,16 @@ final class MockGroupChatRepository: GroupChatRepository {
         }
     }
 
-    private let groups: MockGroupRepository
+    /// Internal, not private, where the `+InviteLinks` sibling reads it.
+    let groups: MockGroupRepository
     private let pool: MockInviteCandidatePool
     private let identity: any IdentityProvider
-    private let logger: any Logging
+    let logger: any Logging
     private let now: () -> Date
     private var creations: [String: Creation] = [:]
+    /// The invite token of each chat that has one: the fixtures' from the start, any other chat's from the first time
+    /// a member asks for its link.
+    var inviteTokens = MockGroupChatFixtures.inviteTokens
 
     init(groups: MockGroupRepository,
          identity: any IdentityProvider,
@@ -117,7 +121,7 @@ final class MockGroupChatRepository: GroupChatRepository {
     }
 
     /// The group routes' refusals as a chat route words them, like the remote repository.
-    private func restating<Answer>(_ fallback: AppError, _ work: () async throws -> Answer) async throws -> Answer {
+    func restating<Answer>(_ fallback: AppError, _ work: () async throws -> Answer) async throws -> Answer {
         do {
             return try await work()
         } catch let error as AppError {
@@ -125,14 +129,15 @@ final class MockGroupChatRepository: GroupChatRepository {
         }
     }
 
-    private func requireCaller() throws -> String {
+    @discardableResult
+    func requireCaller() throws -> String {
         guard let callerID = identity.currentUserID else { throw AppError.sessionExpired }
         return callerID
     }
 
     /// The chat as one of its members reads it: a private room is not there for an outsider, a readable one the
     /// caller is not in refuses them, and a room that is no group chat is forbidden.
-    private func chat(_ id: String) async throws -> SportGroup {
+    func chat(_ id: String) async throws -> SportGroup {
         let group = try await groups.group(id: id)
         guard group.isMember else { throw AppError.notAMember }
         guard group.isGroupChat else { throw AppError.insufficientRole }

@@ -30,7 +30,7 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   `ChatRepository` (fourteen async routes: newest/older/newer pages, send, delete, markRead, clearHistory, upload
   tickets, attachment refresh, vote, polls, voters, pin and unpin), `ChatHistoryCache`, `AttachmentCache`,
   `MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem`; two extensions supply defaults.
-- Models: [`./Models/EGM.md`](./Models/EGM.md) - 46 files of value types: the wire shapes exchanged with Laurel's chat
+- Models: [`./Models/EGM.md`](./Models/EGM.md) - 49 files of value types: the wire shapes exchanged with Laurel's chat
   routes, `AttachmentCaps` per room kind, drafts, `ChatRoomState` merging pages and live rows in id order, and the
   presentation rules (`ChatTimeline`, `TranscriptScrollPolicy`, gallery layout, viewer geometry and motion, message
   menus); `SystemRowContent`, `SystemRowLinks` and `LinkedContent` are main-actor, every other type is `nonisolated`,
@@ -53,7 +53,8 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
 - State: [`./State/EGM.md`](./State/EGM.md) - `ChatOutbox` (unsent and failed messages per room) and `UnreadCenter`
   (rooms with unseen messages, feeding the tab badge), both `SessionObserver`s cleared on sign-out; `FirstPageReveal`,
   `ViewerHero` and `ViewerMoveDriver`, which runs the viewer's open and close move one frame at a time on one
-  `FrameClock` so both hierarchies draw the same frame.
+  `FrameClock` so both hierarchies draw the same frame; `ComposerGiveBack`, what a room's composer tells its
+  transcript a sent draft gives back.
 - ViewModels: [`./ViewModels/EGM.md`](./ViewModels/EGM.md) - `ChatViewModel` (one open room: draft, composer, roster,
   read marker, system rows, history paging, live subscription; messages live in the shared cache and outbox;
   `appear()` starts with `resumeFromMine()`, which closes a chat whose room the caller ended on this device and

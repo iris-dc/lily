@@ -22,13 +22,16 @@ struct ChatRowView: View, Equatable {
     let onShowVoters: (ChatMessage) -> Void
     /// When the row arrived; `nil` for a row that was there already.
     let arrivedAt: Date?
-    /// Flipped when the arrival is over, so body runs again and the timeline pauses.
-    @State private var hasArrived = false
+    /// When the row after this one arrived and took over its run: the time under this row leaves on that clock.
+    let timeRetiresAt: Date?
+    /// The rest the row has reached, so body runs again and the timeline pauses; a later clock starts it anew.
+    @State private var restedAt: Date?
     @Environment(\.motion) private var motion
 
     /// The closures are the transcript's and act through its state; the view model and the dependencies are the room's.
     nonisolated static func == (lhs: ChatRowView, rhs: ChatRowView) -> Bool {
         lhs.row == rhs.row && lhs.highlightedMessageID == rhs.highlightedMessageID && lhs.arrivedAt == rhs.arrivedAt
+            && lhs.timeRetiresAt == rhs.timeRetiresAt
             && lhs.viewModel === rhs.viewModel && lhs.dependencies === rhs.dependencies
     }
 
@@ -36,42 +39,48 @@ struct ChatRowView: View, Equatable {
     /// paused and the reveal is full.
     private var curve: MessageArrivalCurve { motion.allowsMovement ? .standard : .still }
 
+    private var clock: RowClock { RowClock(arrivedAt: arrivedAt, timeRetiresAt: timeRetiresAt, curve: curve) }
+
     var body: some View {
-        TimelineView(.animation(paused: !isArriving)) { context in
-            let frame = arrivedAt.map { curve.frame(elapsed: context.date.timeIntervalSince($0)) } ?? .resting
+        let clock = clock
+        // A paused timeline's date is its last tick's, a moment short of the end: a row at rest is drawn as it is.
+        let isResting = restedAt == clock.restsAt
+        TimelineView(.animation(paused: isResting || !clock.isMoving(at: .now))) { context in
+            let frame: MessageArrivalCurve.Frame = isResting ? .resting : clock.frame(at: context.date)
             RowReveal(fraction: frame.reveal) {
-                content
+                content(retiringTime: isResting ? nil : clock.retiringTime(at: context.date))
                     .opacity(frame.opacity)
                     .scaleEffect(frame.scale, anchor: row.arrivalCorner)
             }
         }
-        .task(id: arrivedAt) { await waitForTheArrival() }
+        .task(id: clock.restsAt) { await waitForTheRest(clock.restsAt) }
     }
 
-    private var isArriving: Bool {
-        guard let arrivedAt, !hasArrived else { return false }
-        return Date.now.timeIntervalSince(arrivedAt) < curve.settlingDuration
+    private func waitForTheRest(_ restsAt: Date?) async {
+        guard let restsAt else { return }
+        let remaining = restsAt.timeIntervalSinceNow
+        if remaining > 0 {
+            guard (try? await Task.sleep(for: .seconds(remaining))) != nil else { return }
+        }
+        restedAt = restsAt
     }
 
-    private func waitForTheArrival() async {
-        guard let arrivedAt else { return }
-        let remaining = curve.settlingDuration - Date.now.timeIntervalSince(arrivedAt)
-        guard remaining > 0, (try? await Task.sleep(for: .seconds(remaining))) != nil else { return }
-        hasArrived = true
-    }
-
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private func content(retiringTime: Double?) -> some View {
         switch row {
         case .day(let day):
             DaySeparator(day: day, now: viewModel.now())
         case .message(let messageRow):
-            messageBubble(for: messageRow)
+            messageBubble(for: messageRow, retiringTime: retiringTime)
         case .system(let message):
             SystemMessageRow(message: message, viewModel: viewModel, onTap: pinnedMessageTap(for: message)) {
                 $0.open(through: dependencies.navigation)
             }
-        case .pending(let pending):
-            PendingMessageBubble(message: pending, viewModel: viewModel, onTapQuote: onTapQuote)
+        case .pending(let pending, let isLastInRun):
+            PendingMessageBubble(message: pending,
+                                 viewModel: viewModel,
+                                 isLastInRun: isLastInRun,
+                                 retiringTime: retiringTime,
+                                 onTapQuote: onTapQuote)
         }
     }
 
@@ -83,7 +92,7 @@ struct ChatRowView: View, Equatable {
 
     /// The bubble, with a context menu only when `MessageMenuItems` offers something: an empty menu would still open on
     /// a long press, and a tombstone offers nothing.
-    @ViewBuilder private func messageBubble(for messageRow: MessageRow) -> some View {
+    @ViewBuilder private func messageBubble(for messageRow: MessageRow, retiringTime: Double?) -> some View {
         let message = messageRow.message
         let items = MessageMenuItems.items(for: message,
                                            isOwn: messageRow.isOwn,
@@ -95,6 +104,7 @@ struct ChatRowView: View, Equatable {
                                    profile: viewModel.profile(of: messageRow),
                                    loader: viewModel.attachmentLoader,
                                    isQuoteDeleted: message.replyTo.map(viewModel.quoteIsDeleted) ?? false,
+                                   retiringTime: retiringTime,
                                    onTapQuote: onTapQuote,
                                    onTapAttachment: onTapAttachment,
                                    onOpenFile: onOpenFile,

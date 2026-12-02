@@ -2,9 +2,9 @@ import XCTest
 
 /// Group chats against the mock repositories: starting one from the Chats tab's compose button (a name and at least
 /// two of the people the caller knows), the owner's side of its info screen (add people, rename, remove a member,
-/// delete for everyone) and a member's (leave), with Chats following each without a refresh. The caller is a member
-/// of the fixture chat "Friday padel"; ids mirror `MockGroupChatFixtures` and the mock users, identifiers
-/// `AccessibilityIdentifiers+GroupChats`.
+/// delete for everyone) and a member's (leave), with Chats following each without a refresh; the invite links are in
+/// `+Invites`. The caller is a member of the fixture chat "Friday padel"; ids mirror `MockGroupChatFixtures` and the
+/// mock users, identifiers `AccessibilityIdentifiers+GroupChats`.
 final class LilyGroupChatTests: LilyUITestCase {
     private let martaPick = "people-pick-mock-user-marta"
     private let jonasPick = "people-pick-mock-user-jonas"
@@ -14,14 +14,14 @@ final class LilyGroupChatTests: LilyUITestCase {
 
     /// The Chats row of a chat made in the run, whose id is the draft's and so unknown here: found by its name.
     @MainActor
-    private func chatsRow(named name: String) -> XCUIElement {
+    func chatsRow(named name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'group-row-' AND label CONTAINS %@", name)).firstMatch
     }
 
     /// Signs in, opens the compose sheet, picks Marta and Jonas, names the chat and creates it; ends in the open chat.
     /// The people are picked before the name is typed, while no keyboard covers the list.
     @MainActor
-    private func createChat(named name: String) {
+    func createChat(named name: String) {
         tapSignInWithApple()
         openChatsTab()
         let compose = app.buttons["chats-new-chat"]
@@ -54,7 +54,7 @@ final class LilyGroupChatTests: LilyUITestCase {
 
     /// Opens the info screen from the open chat's info button.
     @MainActor
-    private func openInfo() {
+    func openInfo() {
         let info = app.buttons["chat-title"]
         XCTAssertTrue(info.waitForExistence(timeout: 10))
         info.tap()

@@ -50,7 +50,9 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Logging: [`./Logging/EGM.md`](./Logging/EGM.md) - the one log facade (`Logging`, `LogCategory`) and the `os`
   conformer the composition root installs; ids only, never secrets.
 - Navigation: [`./Navigation/EGM.md`](./Navigation/EGM.md) - `AppNavigation`: the selected tab, the Home and Chats
-  paths, the conversation the Chats split view shows; a sign-out resets every per-user path.
+  paths, the conversation the Chats split view shows; a sign-out resets every per-user path. `InviteLinkRouter`
+  (2026-12-02): the group chat invite link the app was opened with, kept behind the sign-in until its join sheet is
+  done with it.
 - Networking: [`./Networking/EGM.md`](./Networking/EGM.md) - the seam to Laurel: `APIClient` and
   `URLSessionAPIClient`, `APIRequest`, `APIFailureMapping.swift` (`BackendErrorCode` exhaustive, 401 to `sessionExpired`,
   429 to `rateLimited`), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat), `LostAnswer` (the read-back after a

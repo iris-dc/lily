@@ -8,6 +8,8 @@ import SwiftUI
 /// On a hardware keyboard Return sends and Shift+Return starts a new line (`ReturnKeyPolicy`).
 struct MessageComposer: View {
     @Bindable var viewModel: ChatViewModel
+    /// Told the composer's height and when a draft goes, for the room the transcript keeps under the sent row.
+    let giveBack: ComposerGiveBack
     /// Advanced once a second while the cooldown runs, so the caption and the button follow the clock.
     @State private var tick = 0
     /// Whether the field holds the keyboard; the field writes it, a reply sets it.
@@ -51,6 +53,7 @@ struct MessageComposer: View {
             }
         }
         .padding(DesignTokens.Spacing.md)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { giveBack.measured($0, isAtRest: isAtRest) }
         .task(id: viewModel.cooldownUntil) { await countDown() }
         .sheet(isPresented: $composesPoll) {
             PollComposerSheet { poll in Task { await viewModel.sendPoll(poll) } }
@@ -74,7 +77,14 @@ struct MessageComposer: View {
     }
 
     private func send() {
+        if viewModel.canSend { giveBack.draftSent() }
         Task { await viewModel.send() }
+    }
+
+    /// Nothing in the composer but the empty field: the height it comes back to after a send.
+    private var isAtRest: Bool {
+        viewModel.draft.text.isEmpty && viewModel.replyTarget == nil && viewModel.attachments.isEmpty
+            && caption(tick: tick) == nil
     }
 
     private var sendButton: some View {
@@ -111,7 +121,8 @@ struct MessageComposer: View {
     ContentScreen {
         VStack {
             Spacer()
-            MessageComposer(viewModel: dependencies.makeChatViewModel(for: MockGroupFixtures.make(now: .now)[0]))
+            MessageComposer(viewModel: dependencies.makeChatViewModel(for: MockGroupFixtures.make(now: .now)[0]),
+                            giveBack: ComposerGiveBack())
         }
     }
 }

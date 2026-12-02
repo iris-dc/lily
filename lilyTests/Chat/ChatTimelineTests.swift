@@ -148,7 +148,7 @@ struct ChatTimelineTests {
         let rows = rows([message("m1", after: 0)], pending: [pending])
 
         #expect(rows.last?.id == "c-1")
-        guard case .pending(let row) = rows.last else { Issue.record("expected a pending row"); return }
+        guard case .pending(let row, _) = rows.last else { Issue.record("expected a pending row"); return }
         #expect(row.text == "on my way" && !row.hasFailed)
     }
 
@@ -189,6 +189,24 @@ struct ChatTimelineTests {
 
         guard case .message(let row) = rows[1] else { Issue.record("expected my message"); return }
         #expect(row.isLastInRun)
+    }
+
+    /// Unsent messages one after the other are a run like stored ones: only the last shows the time. A failed one
+    /// shows its hint, so it takes no time over and the bubble before it keeps its own; a gap ends the run.
+    @Test func unsentMessagesFormARunOfTheirOwn() {
+        func unsent(_ id: String, after offset: TimeInterval, failed: Bool = false) -> PendingMessage {
+            var pending = PendingMessage(draft: MessageDraft(clientMessageID: id), sentAt: Self.noon.addingTimeInterval(offset))
+            if failed { pending.state = .failed }
+            return pending
+        }
+        func lasts(_ pending: [PendingMessage]) -> [Bool] {
+            rows([], pending: pending).compactMap { if case .pending(_, let isLastInRun) = $0 { isLastInRun } else { nil } }
+        }
+
+        #expect(lasts([unsent("c-1", after: 0), unsent("c-2", after: 5), unsent("c-3", after: 9)]) == [false, false, true])
+        #expect(lasts([unsent("c-1", after: 0), unsent("c-2", after: 5, failed: true), unsent("c-3", after: 9)])
+                == [true, true, true])
+        #expect(lasts([unsent("c-1", after: 0), unsent("c-2", after: AppConfig.Chat.groupingWindow + 1)]) == [true, true])
     }
 
     @Test func rowIdsAreStable() {

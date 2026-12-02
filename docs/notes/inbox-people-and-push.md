@@ -23,6 +23,15 @@ Everything for push reminders is in place except Apple's side (2026-10-02). Unti
 4. **Try it.** Debug build on a real iPhone (a simulator gets a token only on Apple silicon with a signed build; `xcrun simctl push` still works for the banner itself), sign in, join a game that starts in one to two hours (the prompt comes up on entering the app), lock the phone, wait for the sweep. Laurel's log shows `Push reminder-<eventId> to user <sub>: 1 of 1 devices`.
 5. Optional follow-ups once this works: pushes for invites and chat messages (one `PushNotifier.notify` call each in Laurel), badge counts, Sign in with Apple on the same account.
 6. (added 2026-11-01) **App Store Connect's App Privacy answers** at submission (email, display name, coarse position, user content, device token, usage statistics): a product statement made in the questionnaire, not in the bundle; the privacy manifest in the bundle covers the required-reason APIs and leaves `NSPrivacyCollectedDataTypes` empty (`docs/notes/build-test-and-simulator.md`, 2026-11-01).
+7. (added 2026-12-02) **Associated Domains, for group chat invite links** (`groups.md`, 2026-12-02). On the App ID
+   `iris.lily`, enable the **Associated Domains** capability beside Push Notifications. `lily.entitlements` already
+   carries `com.apple.developer.associated-domains` = `applinks:api.iskra.red`, and only Release signs with it, so a
+   universal link (`https://api.iskra.red/join#<token>`) opens the app only in a build signed with the paid team,
+   once Laurel serves `/.well-known/apple-app-site-association` with the team's app id (`65T5BZMSP2.iris.lily`).
+   Until then, and always in a Debug or Staging phone build (signed with `lily.debug.entitlements`, which carries
+   no capability so a personal team can install it), the link opens in Safari on Laurel's static page; joining is
+   walked there with the launch argument `-open-url <url>` in a debug build. To try universal links on a device
+   with the paid team, add the same key to `lily.debug.entitlements` locally, as for `aps-environment` in step 3.
 
 ### Chats and inbox
 

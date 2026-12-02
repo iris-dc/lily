@@ -33,6 +33,8 @@ final class NewGroupChatViewModel {
     /// The chat is ours when the caller owns what the backend holds under the draft's id.
     private let flow: CreateFlow<SportGroup>
     private let gate: WriteGate
+    /// Told of a chat the create itself answered, before it opens: nothing has been said in it yet.
+    private let startRoom: @MainActor (SportGroup) -> Void
     private let onCreated: @MainActor (SportGroup) -> Void
     /// The attempts whose outcome stayed unknown. Any of them may have landed, so a chat found under the id may carry
     /// one's name and people instead of the draft's.
@@ -48,6 +50,7 @@ final class NewGroupChatViewModel {
          logger: any Logging,
          clientID: String = UUID().uuidString.lowercased(),
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
+         startRoom: @escaping @MainActor (SportGroup) -> Void = { _ in },
          onCreated: @escaping @MainActor (SportGroup) -> Void) {
         self.clientID = clientID
         self.repository = repository
@@ -55,6 +58,7 @@ final class NewGroupChatViewModel {
         self.identity = identity
         self.store = store
         self.logger = logger
+        self.startRoom = startRoom
         self.onCreated = onCreated
         picker = PeoplePicker(limit: AppConfig.GroupChats.pickedRange.upperBound,
                               purpose: "a new group chat",
@@ -107,9 +111,10 @@ final class NewGroupChatViewModel {
         onCreated(chat)
     }
 
-    /// The chat the backend holds for the draft. One the create itself answered was made from this draft. One found
-    /// another way (a reused id, or the lookup after an unknown outcome) may be an earlier attempt's, with another
-    /// name and other people: it is brought in line with the draft before it opens.
+    /// The chat the backend holds for the draft. One the create itself answered was made from this draft, and its
+    /// room starts empty (`startRoom`) when no earlier attempt may have made it, so it opens without waiting for a
+    /// first page. One found another way (a reused id, or the lookup after an unknown outcome) may be an earlier
+    /// attempt's, with another name and other people: it is brought in line with the draft before it opens.
     private func chat(for draft: GroupChatDraft, sentBy caller: String?) async -> SportGroup? {
         var origin = Origin.found
         let created = await flow.submit(clientID: draft.clientId,
@@ -125,8 +130,14 @@ final class NewGroupChatViewModel {
                                         })
         guard let created else { return nil }
         if let caller, !identity.isStillCaller(caller, orDrop: "Group chat create answer", logger: logger) { return nil }
+        guard origin != .answered else {
+            // After an attempt whose outcome stayed unknown the answer may be that attempt's chat replayed, which
+            // somebody may have written in since.
+            if unsettled.isEmpty { startRoom(created) }
+            return created
+        }
         let asked = Asked(draft)
-        guard origin == .reused || (origin == .found && unsettled.contains { $0 != asked }) else { return created }
+        guard origin == .reused || unsettled.contains(where: { $0 != asked }) else { return created }
         return await aligned(created, with: draft)
     }
 

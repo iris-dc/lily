@@ -13,11 +13,17 @@ extension ChatTranscript {
         current.isAtBottom = tracker.endIsOnComposer
         let previous = tracker.geometry
         tracker.geometry = current
+        keepRoomGivenBack(from: previous, to: current)
         let wasSettled = tracker.policy.hasSettled
         let wasFollowing = tracker.policy.isFollowing
+        // A loaded room that holds nothing has its first page too: settling on it binds the position to the end
+        // marker out of sight, so the first row to arrive is pinned like any later one instead of bringing the first
+        // pin with it, whose landing moved the row for two frames.
+        let hasFirstPage = laidOutRows > 0 || (viewModel.rows.isEmpty && viewModel.room.hasHistory)
+        tracker.policy.isRowArriving = isRowArriving
         let action = tracker.policy.geometryChanged(from: previous,
                                                     to: current,
-                                                    hasRows: laidOutRows > 0,
+                                                    hasRows: hasFirstPage,
                                                     canLoadOlder: viewModel.hasOlder && !viewModel.isLoadingOlder,
                                                     oldestID: viewModel.oldestID)
         if !wasSettled, tracker.policy.hasSettled {
@@ -41,7 +47,40 @@ extension ChatTranscript {
     /// The first page settled out of sight, pinned by every change while it settled: shown, fading in.
     func historyEnded() {
         guard !viewModel.isAwaitingHistory else { return }
-        firstPageReveal.historyEnded(hasRows: !viewModel.rows.isEmpty, loaded: viewModel.hasLoadedHistory) { showFirstPage() }
+        let hasRows = !viewModel.rows.isEmpty
+        firstPageReveal.historyEnded(hasRows: hasRows, loaded: viewModel.holdsHistory) { showFirstPage() }
+        // A page that brought nothing changes no layout, so no report follows it: the policy hears of it here.
+        if !hasRows { geometryChanged(to: tracker.geometry, laidOutRows: 0) }
+    }
+
+    /// Whether a row is growing in right now; under Reduce Motion a row is whole from its first frame.
+    var isRowArriving: Bool { motion.allowsMovement && arrivals.isArriving }
+
+    /// The composer gave a sent draft's lines back under a follower while the row grows in. The scroll view cannot
+    /// rest past its content's end, so it has dropped the rows by that much: the room is kept as content from the next
+    /// layout of this same frame, which the pin answers, and goes as the row comes. A room the fall brought to fit
+    /// keeps only what still fits, so the scroll view's own alignment goes on placing its rows.
+    private func keepRoomGivenBack(from previous: TranscriptScrollPolicy.Snapshot, to current: TranscriptScrollPolicy.Snapshot) {
+        let fall = previous.bottomInset - current.bottomInset
+        let lasting = MessageArrivalCurve.standard.settlingDuration
+        guard fall > 0, tracker.policy.isFollowing, isRowArriving, let rowArrivedAt = arrivals.latestStart,
+              giveBack.claims(fall, lasting: lasting) else { return }
+        let room = current.fitsTheScreen ? min(fall, current.visibleHeight - current.contentHeight) : fall
+        guard room > 0 else { return }
+        let now = Date.now
+        slack = slack?.widened(by: room, at: now, underRowArrivedAt: rowArrivedAt)
+            ?? ComposerSlack(height: room, since: now, rowArrivedAt: rowArrivedAt, curve: .standard)
+        log("keeps \(Int(room)) of \(Int(fall)) pt the composer gave back under the arriving row")
+    }
+
+    /// The row is in and nothing is left of the room: the space goes back to none.
+    func closeSlack() async {
+        guard let slack else { return }
+        let remaining = slack.endsAt.timeIntervalSinceNow
+        if remaining > 0 {
+            guard (try? await Task.sleep(for: .seconds(remaining))) != nil else { return }
+        }
+        self.slack = nil
     }
 
     func screenArrived() {
@@ -67,6 +106,7 @@ extension ChatTranscript {
     func scrollPhaseChanged(from old: ScrollPhase, to new: ScrollPhase) {
         let wasFollowing = tracker.policy.isFollowing
         tracker.geometry.isAtBottom = tracker.endIsOnComposer
+        tracker.policy.isRowArriving = isRowArriving
         let action = tracker.policy.scrollPhaseChanged(to: TranscriptScrollPolicy.Phase(new), at: tracker.geometry)
         log("scroll \(old) to \(new), \(action), \(describe(tracker.geometry))")
         if tracker.policy.isFollowing != wasFollowing { logFollowing() }
@@ -85,9 +125,15 @@ extension ChatTranscript {
             position.scrollTo(id: Self.endMarkerID, anchor: .bottom)
         case .animateToBottom:
             // Asked for from the geometry report of the layout that grew the content, where a scroll lands at once; a
-            // turn later it is a change of its own and the spring applies.
-            Task {
-                withAnimation(.messageArrival(motion)) { position.scrollTo(id: Self.endMarkerID, anchor: .bottom) }
+            // turn later it is a change of its own and the spring applies. Under Reduce Motion it lands at once and
+            // the policy hears it, as for a glide.
+            if let slide = Animation.messageArrival(motion) {
+                Task {
+                    withAnimation(slide) { position.scrollTo(id: Self.endMarkerID, anchor: .bottom) }
+                }
+            } else {
+                tracker.policy.landedAtOnce()
+                position.scrollTo(id: Self.endMarkerID, anchor: .bottom)
             }
         case .glideToBottom:
             // Deferred a turn for the same reason; the keyboard's own spring, so the rows travel with the keyboard.
@@ -98,7 +144,7 @@ extension ChatTranscript {
                     withAnimation(glide) { position.scrollTo(id: Self.endMarkerID, anchor: .bottom) }
                 }
             } else {
-                tracker.policy.glideLandedAtOnce()
+                tracker.policy.landedAtOnce()
                 position.scrollTo(id: Self.endMarkerID, anchor: .bottom)
             }
         case .scrollTo(let y):
@@ -117,6 +163,10 @@ extension ChatTranscript {
             // A second tap or the screen's leaving cancelled this one while the lookup ran: nothing to scroll to.
             guard !Task.isCancelled else { return }
             log("scrolls to a quoted message")
+            if tracker.policy.isFollowing {
+                tracker.policy.leavesTheBottom()
+                logFollowing()
+            }
             let rowID = viewModel.rows.first { $0.messageID == quote.messageId }?.id ?? quote.messageId
             withAnimation(motion.allowsMovement ? Animation.smooth(duration: DesignTokens.Duration.fast) : nil) {
                 position.scrollTo(id: rowID, anchor: .center)

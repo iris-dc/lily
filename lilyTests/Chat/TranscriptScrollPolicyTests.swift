@@ -102,7 +102,7 @@ struct TranscriptScrollPolicyTests {
                                          (note, false), (.day(Date()), false), (nil, false)]
         for (row, follows) in cases {
             var policy = reading()
-            policy.rowArrived(row)
+            policy.rowArrived(row, at: snapshot())
             let action = policy.geometryChanged(from: readingBefore,
                                                 to: readingAfter,
                                                 hasRows: true,
@@ -115,7 +115,7 @@ struct TranscriptScrollPolicyTests {
             #expect(policy.isFollowing == follows, "fetched back, the reader follows once the slide rests")
         }
         var following = settled()
-        following.rowArrived(bubble(isOwn: true))
+        following.rowArrived(bubble(isOwn: true), at: snapshot())
         let grown = snapshot(contentHeight: 2_300)
         #expect(following.geometryChanged(from: snapshot(), to: grown, hasRows: true, canLoadOlder: true, oldestID: oldest)
                 == .scrollToBottom)

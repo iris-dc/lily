@@ -42,6 +42,9 @@ final class AppDependencies {
     /// Shell-wide navigation, read by every feature; a session observer, so the next user never lands on the previous
     /// one's screens.
     let navigation = AppNavigation()
+    /// The group chat invite link the app was opened with, until its sheet is done with it; lazy because it reads the
+    /// navigation and the logger, and built at the end of `init`, where it registers as a session observer.
+    private(set) lazy var inviteLinks = InviteLinkRouter(navigation: navigation, logger: logger)
     /// The Home and Explore lists, kept for the app's lifetime (`ShellLists`); lazy because the factories read the
     /// stores above, built at the end of `init`, where it registers as a session observer.
     private(set) lazy var lists: ShellLists = makeShellLists()
@@ -121,7 +124,7 @@ final class AppDependencies {
     private func finishWiring(recorder: any SessionObserver, expiry: (any SessionExpiryReporter)?) {
         navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)
         let observers: [any SessionObserver] = groups.sessionObservers
-            + [navigation, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
+            + [navigation, inviteLinks, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
         wireSessionExpiry(expiry)
     }
@@ -173,5 +176,6 @@ final class AppDependencies {
                                errorCenter: makeErrorCenter(arguments: arguments, logger: logger),
                                freezesAurora: freezesAurora(arguments: arguments, logger: logger),
                                defaults: defaults)
+            .openingLaunchURL(from: arguments)
     }
 }

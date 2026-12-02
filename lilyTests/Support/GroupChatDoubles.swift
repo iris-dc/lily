@@ -43,11 +43,50 @@ extension ContractSamples {
     {"items":[{"userId":"sub-2","displayName":"Noor","via":"group","viaName":"Kreuzberg Kickers","isInvited":false},\
     {"userId":"sub-3","displayName":"Tom","via":"event","viaName":"Padel after work","isInvited":false}]}
     """
+    /// `200` of `POST /api/group-chats/{chatId}/invite-link` and of its `/reset`, Laurel's `GroupChatLinkControllerIt`
+    /// sample: the chat's link, the token in the fragment.
+    static let groupChatInviteLink = """
+    {"url":"https://api.iskra.red/join#Zm9yLXRlc3RzLW9ubHktMQ"}
+    """
+    /// `200` of `POST /api/group-chats/invite-links/preview`, Laurel's sample: the chat's id, name and size and
+    /// whether the caller is in it.
+    static let groupChatInvitePreview = """
+    {"chatId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Friday padel","memberCount":3,"maxMembers":50,\
+    "isMember":false}
+    """
+    /// `200` of `POST /api/group-chats/invite-links/join`, Laurel's sample: a `Group` of kind `group_chat` with the
+    /// caller's `member` membership.
+    static let groupChatJoined = """
+    {"id":"7c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Friday padel","visibility":"private","ownerName":"Noor",\
+    "memberCount":4,"maxMembers":50,"channelEpoch":1,"membersCanCreateEvents":false,"membersCanInvite":true,\
+    "createdAt":"2026-09-25T10:00:00Z",\
+    "membership":{"role":"member","joinedAt":"2026-09-25T10:00:00Z","hasUnread":false},"kind":"group_chat"}
+    """
+}
+
+extension GroupChatInviteLink {
+    /// A well-formed token no test backend holds, and the link that carries it.
+    static let fixtureToken = "Zm9yLXRlc3RzLW9ubHktMQ"
+
+    static func fixture(token: String = fixtureToken) -> GroupChatInviteLink {
+        // A fixture's token is well formed by construction.
+        GroupChatInviteLink(url: url(carrying: token)!)!
+    }
+}
+
+extension GroupChatInvitePreview {
+    static func fixture(chatId: String = "c",
+                        name: String = "Friday padel",
+                        memberCount: Int = 3,
+                        maxMembers: Int = AppConfig.GroupChats.memberRange.upperBound,
+                        isMember: Bool = false) -> GroupChatInvitePreview {
+        GroupChatInvitePreview(chatId: chatId, name: name, memberCount: memberCount, maxMembers: maxMembers, isMember: isMember)
+    }
 }
 
 /// Scriptable `GroupChatRepository`: a create answers `createResult` or, without one, a chat built from the draft; the
-/// candidates, an add and a rename answer from their results; every call is recorded. `holdsRequests` parks every
-/// request until released.
+/// candidates, an add, a rename and the four invite link calls answer from their results; every call is recorded.
+/// `holdsRequests` parks every request until released.
 @MainActor
 final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
     struct Addition: Equatable {
@@ -68,6 +107,12 @@ final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
     var addResult: Result<SportGroup, AppError> = .success(.groupChatFixture(memberCount: 5))
     /// Answered instead of the fixture under the new name when set.
     var renameResult: Result<SportGroup, AppError>?
+    /// The link reads' answers, one per call, the last one repeated; a reset answers `resetResult`.
+    var linkResults: [Result<URL, AppError>] = [.success(FakeGroupChatRepository.link("first"))]
+    var resetResult: Result<URL, AppError> = .success(FakeGroupChatRepository.link("second"))
+    /// The previews' answers, one per call, the last one repeated.
+    var previewResults: [Result<GroupChatInvitePreview, AppError>] = [.success(.fixture())]
+    var joinResult: Result<SportGroup, AppError> = .success(.groupChatFixture(memberCount: 4))
     /// Thrown instead of a result when set, for errors that are not `AppError` (such as `CancellationError`).
     var thrownError: (any Error)?
     let hold = RequestHold()
@@ -75,6 +120,15 @@ final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
     private(set) var candidateRequests: [String?] = []
     private(set) var additions: [Addition] = []
     private(set) var renames: [Rename] = []
+    private(set) var linkRequests: [String] = []
+    private(set) var resetRequests: [String] = []
+    private(set) var previewedTokens: [String] = []
+    private(set) var joinedTokens: [String] = []
+
+    /// A link whose fragment tells the answers apart; no test parses it.
+    static func link(_ name: String) -> URL {
+        URL(string: "https://api.iskra.red/join#\(name)")!
+    }
 
     func create(_ draft: GroupChatDraft) async throws -> SportGroup {
         createdDrafts.append(draft)
@@ -108,6 +162,39 @@ final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
         if let thrownError { throw thrownError }
         if let renameResult { return try renameResult.get() }
         return .groupChatFixture(id: id, name: name, role: .owner)
+    }
+
+    func inviteLink(chatID: String) async throws -> URL {
+        linkRequests.append(chatID)
+        try await hold.waitOrThrow()
+        if let thrownError { throw thrownError }
+        return try Self.next(of: &linkResults).get()
+    }
+
+    func resetInviteLink(chatID: String) async throws -> URL {
+        resetRequests.append(chatID)
+        try await hold.waitOrThrow()
+        if let thrownError { throw thrownError }
+        return try resetResult.get()
+    }
+
+    func previewInvite(token: String) async throws -> GroupChatInvitePreview {
+        previewedTokens.append(token)
+        try await hold.waitOrThrow()
+        if let thrownError { throw thrownError }
+        return try Self.next(of: &previewResults).get()
+    }
+
+    func join(token: String) async throws -> SportGroup {
+        joinedTokens.append(token)
+        try await hold.waitOrThrow()
+        if let thrownError { throw thrownError }
+        return try joinResult.get()
+    }
+
+    /// The first scripted answer, kept when it is the last one.
+    private static func next<Answer>(of answers: inout [Answer]) -> Answer {
+        answers.count > 1 ? answers.removeFirst() : answers[0]
     }
 }
 

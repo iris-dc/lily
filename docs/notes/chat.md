@@ -134,3 +134,109 @@ status code also settles the last transport checkpoint).
   ended by someone else while its chat is covered still closes through the reload and its "Group not found" popup,
   which tells the reader why; and the controller still does not write live member counts into Mine.
   Tests: `GroupChatRoomTests`; UI `LilyGroupChatTests` (Back after a rename; no popup after leave and delete).
+- 2026-12-02 — **The send, measured frame by frame: the time comes with the bubble, a run hands its time over on the
+  arrival's clock, and rows that fit the screen are left to the scroll view** (on the owner's "the message appears and
+  only after some time the time of the message appears, they should be like one entity" and "message send animation
+  isn't very smooth"; ten recording rounds on the simulator, mock transport, 100–120 raw frames a second measured
+  with their own timestamps; summaries and contact sheets in
+  `~/.claude/projects/-Users-makshr-lily/groups-plan/chat-send-2026-12-02/`). What the first round found, and what
+  each became:
+  (1) **The time.** `PendingMessageBubble` kept its time line hidden until the backend confirmed (2026-10-22: "left
+  as is"); on a phone the bubble stood without a time for the whole round trip. It now shows the device's time from
+  the first frame; the stored message brings the backend's, which reads the same but across a minute's turn.
+  (2) **A run handing its time over.** Every send that continued the caller's run (and every second message of
+  another sender) took the previous bubble's time away in one frame, so all rows above stepped DOWN 8–12 pt and then
+  slid up 49–53 (thirteen of thirteen run-continuing sends). `TranscriptArrivals.retiringTimes(in:)` names the row
+  whose run the arriving row took over (a bubble, stored or unsent, that is no longer last in its run, followed by
+  a row that arrived later than it did); `ChatRowView` draws that row from a `RowClock` (its own arrival and
+  `timeRetiresAt`; the later of the two ends it) and `RunTimeLine`, shared by `MessageBubble` and
+  `PendingMessageBubble`, draws the time in a `RowReveal` whose room goes 1 → 0 as the new row goes 0 → 1, its
+  strength with the square of that, so little is left where the new bubble crosses it. After: largest downward
+  step 0.0 pt in every send, own and incoming; the old time is gone within 40–80 ms.
+  (3) **The keyboard's ride outlives the keyboard.** `keyboardGlide` is UIKit's spring (mass 3, stiffness 1000,
+  damping 500), heavily overdamped: the scroll's phase stays "animating" for seconds, the policy's `isSliding` with
+  it, and a row arriving meanwhile was re-aimed on that spring every frame instead of pinned (the first send after
+  the keyboard rose in a short room crept in over 0.6–0.8 s, its time 250–370 ms behind the bubble).
+  `TranscriptScrollPolicy.rowArrived(_:at:)` ends a ride that has landed (the end within `atBottomThreshold` of
+  where a pin leaves it, `ScrollTracker.endHasLanded`) for a reader who follows, and a bottom that falls under an
+  arriving row (`isRowArriving`; `Snapshot.bottomFell`, since the taller visible area is reported before the
+  smaller inset) starts no new one: 0 `glideToBottom` lines during a send, rest after about 0.2 s; a keyboard
+  dismissed 50–190 ms into an arrival leaves the row at its place above the composer within 0.05–0.17 s (it sat at
+  the composer's edge for 0.2–0.5 s while that fall was ridden). A bottom that rises under an arriving row (the
+  keyboard coming up) is still ridden, and a ride still on its way is not ended by a row: pinning either, tried
+  for a round each, put the rows 300 pt, then 27–58 pt, ahead of the keyboard in one frame. The re-aim on the lazy
+  stack's re-estimates during the ride itself (2026-11-13) stands.
+  (4) **Rows that fit the screen.** The scroll view keeps them on the composer by its own bottom alignment
+  (`defaultScrollAnchor(.bottom, for: .alignment)`, which it does with a top inset), once a first pin has bound the
+  position to the end marker. A pin per growth frame fought that alignment: the first message of an empty room
+  jumped 17 and 30 pt and the room "stopped following"; with following kept, rows zigzagged 7–8 pt per frame. Now
+  `Snapshot.fitsTheScreen` rows are neither pinned nor ridden on a bottom move (`bottomMoved` answers `.none`), a
+  falling offset there is never a scroll up, and a loaded room with no rows settles on its empty page
+  (`hasFirstPage` in `geometryChanged`), so the binding pin happens before any row exists. Two wrong turns on the
+  way, both filmed: never pinning at all left the position bound to the bottom EDGE, which applies growth twice
+  (rows left the screen after five sends); and reading the fall after a pin as the reader's ended following in the
+  send where the rows outgrow the screen (18 pt of 41, then a 63 pt catch-up) until a falling offset stopped
+  counting as a scroll up while a row is arriving (`isRowArriving`, from `ArrivalTracker.isArriving`). A tap on the
+  status bar 3 s after a send still ends following and is not pinned back; the caller's next row brings them down.
+  (5) **A chat just made opens on its empty state.** `ChatHistoryCache.startEmpty` caches the room with an empty
+  first page when the create itself answered (`NewGroupChatViewModel.startRoom`); the catch-up runs behind it (no
+  watermark, so the newest page) and the Chats list's warm-up skips it.
+  (6) **What the code review of the above corrected, before the commit.** A cached room is never awaited
+  (`ChatViewModel.isAwaitingHistory` is false once `room.hasHistory`): on a real backend the chat just made showed
+  the spinner through its catch-up, which the mock never has. `hasFirstPage` is "rows laid out, or an empty room
+  the cache holds", and `historyEnded()` reports to the policy itself, since a page that brought nothing changes no
+  layout. Unsent bubbles form a run (`ChatRow.pending(_, isLastInRun:)`, `ChatTimeline.continuesRun(from:into:)`):
+  two messages sent one after the other showed two times until the first was stored. The row's own arrival clock
+  no longer cuts the time it gives up to a second message sent within the half second (`RowClock.restsAt`), and
+  the retiring bubble stops redrawing at the spring's duration (0.25 s, under a fiftieth of the line left) instead
+  of the settling (0.5 s). The policy: a rest reported between a growing row's frame and its pin keeps following
+  and pins; a rest in a room that fits follows and pins (a drag takes the position from the end marker); a reader
+  of older messages whose room comes to fit (a message deleted, the keyboard gone) follows again on that report;
+  `isRowArriving` is false under Reduce Motion, where a row is whole at once. `startRoom` is skipped when an
+  earlier attempt's outcome stayed unknown: the create that answers may be that attempt's chat replayed, written in
+  since. `TranscriptScrollPolicy.Snapshot` moved to its own file for the length limit. A second review, of the
+  corrections themselves: a tapped quote or pin scrolls without a touch, and with the scroll-up reading off while
+  a row arrives it was pinned back frame by frame, so `reveal` ends following itself
+  (`TranscriptScrollPolicy.leavesTheBottom`; filmed: the transcript travels to the original 50 ms after a send and
+  stays, and the next send fetches the reader in 0.43 s); under Reduce Motion the slide that fetches a reader for
+  their own row lands at once with no rest to follow it, which left the room unfollowed (`landedAtOnce`, as for
+  the glide; older than this round); `ScrollTracker` moved to its own file.
+  (7) **A message of several lines** (found by round 6, in the code since long before): the composer gives the
+  draft's lines back as one fall of the bottom inset, a frame after the row appears, and a scroll view cannot rest
+  past the end of its content, so it dropped every row by those lines (27–28 pt for a three-line message, one
+  frame) before the row had grown into them, then raised them 71. `ComposerSlack` keeps the room as empty content
+  between the rows and the end marker (`ComposerSlackSpace`) from the next layout of the same frame and lets it go
+  on the arriving row's clock, measured against how far the row had come when it opened. Only the composer's own
+  give-back is kept: `MessageComposer` measures its height, remembers the one it has at rest and announces at the
+  send what the draft added (`ComposerGiveBack.draftSent`); the transcript claims a fall that matches within
+  `composerGiveBackTolerance` during that row's arrival (`keepRoomGivenBack`). Round 7 kept every fall: the
+  keyboard leaving inside an arrival, which the system animates itself, then held the rows 300 pt above the
+  composer for two frames, and in a room the fall brought to fit the kept room pushed the content back over the
+  screen's height, switching between the alignment and the pins twice (46 pt up, 35 down); such a room now keeps
+  only what still fits. After (round 8): largest downward step 0.3–0.7 pt in a long room, first send or
+  run-continuing, two and three lines, 0.7–1.3 pt in the send that outgrows the screen; within 2 pt of rest at
+  130–170 ms; a quote bar's 68 pt come back the same way.
+  Left, and why: the first bubble of an empty room is drawn faint and then 29–42 pt further in on its second frame
+  (its first layout comes 50–90 ms after the send in a Debug build); the day chip crosses the corner of the bubble
+  it arrives with for three frames; the 0.39 s between letting go of Create and the first visible change is the
+  chat being built under the sheet in the same commit (the cure is opening the chat on the tap and creating behind
+  it, a change of its own); a drag begun within 100 ms of a send could not be timed by the test. Where the keyboard
+  rises around a row's arrival: a row that lands while the keyboard is on its way up re-aims the ride with every
+  frame of its growth, and a ride re-aimed does not advance (the scroll's animation starts over from rest), so the
+  last rows stay up to 150 pt under the composer for about 0.3 s and rest comes 0.55–0.65 s after the landing
+  instead of 0.39 s (as before this round; the cure is a ride that keeps its speed when its end moves); and in
+  three tries of eighteen over rounds 8–10 the rise itself was pinned or landed at once, the rows 300 pt ahead of
+  the keyboard for a frame, when the report that carried the rise also changed the content's height or came in
+  two parts (the rule `anInsetChangeWithAContentChangePinsAtOnce`, older than this round). `endIsOnComposer`
+  compares the end marker, read from the top of the visible area, with a line measured from the top of the scroll
+  view, so "at the bottom" is wider than `atBottomThreshold` by the top inset (about 116 pt under the bars); left
+  as it is, since following resumes by it everywhere. A kept room larger than what is left of the row's growth
+  must come down: a reply's quote bar in a take whose first layout came late stepped 7 pt once. Under Reduce
+  Motion nothing was filmed (`simctl` cannot set it), and a message of several lines still steps there: the row is
+  whole a frame before the composer gives its lines back. The phone is unchecked: a Debug simulator's timings are
+  not its timings.
+  Tests: `TranscriptArrivalsTests` (the retiring time, `isArriving`), `RowClockTests`, `ComposerSlackTests`,
+  `ComposerGiveBackTests`, `TranscriptScrollPolicyTests+ShortRooms` and `+Arrivals`,
+  `ChatTimelineTests.unsentMessagesFormARunOfTheirOwn`,
+  `ChatViewModelLifecycleTests.aCachedRoomThatHoldsNothingIsNotAwaited`, `NewGroupChatViewModelTests`
+  (`startRoom`), `GroupChatRoomTests.aNewChatsRoomStartsEmptyAndLoaded`.

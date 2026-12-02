@@ -10,6 +10,8 @@ struct ChatView: View {
     @State private var viewModel: ChatViewModel
     /// What the transcript's tiles and the viewer share for the viewer's coming and going.
     @State private var hero: ViewerHero
+    /// What the composer hands back to the transcript when a draft goes.
+    @State private var giveBack = ComposerGiveBack()
     private let dependencies: AppDependencies
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
@@ -24,11 +26,11 @@ struct ChatView: View {
 
     var body: some View {
         ContentScreen {
-            ChatTranscript(viewModel: viewModel, dependencies: dependencies, hero: hero)
+            ChatTranscript(viewModel: viewModel, dependencies: dependencies, hero: hero, giveBack: giveBack)
                 .overlay { placeholder }
                 .overlay { ViewerStage(hero: hero) }
                 .safeAreaInset(edge: .bottom) {
-                    MessageComposer(viewModel: viewModel)
+                    MessageComposer(viewModel: viewModel, giveBack: giveBack)
                         .opacity(ViewerGeometry.chromeOpacity(progress: hero.progress, drag: hero.drag))
                 }
         }

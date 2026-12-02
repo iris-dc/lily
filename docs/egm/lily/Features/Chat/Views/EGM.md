@@ -4,7 +4,7 @@ Source: `lily/Features/Chat/Views/`
 
 ## Overview
 
-The SwiftUI screens and row primitives of the Chats tab and of one open room: 47 files, no subdirectory. The tab is
+The SwiftUI screens and row primitives of the Chats tab and of one open room: 51 files, no subdirectory. The tab is
 `ChatsView` (compact widths) or `ChatsSplitView` (regular widths), both hosting one `ConversationList`, one
 destination set and one load task. A room is `ChatView`: a `ChatTranscript` (a bottom-anchored `ScrollView` whose
 scroll decisions are delegated to `TranscriptScrollPolicy` through a reference-type `ScrollTracker`) over a
@@ -14,7 +14,7 @@ scroll decisions are delegated to `TranscriptScrollPolicy` through a reference-t
 hierarchies draw from one shared `ViewerHero`) complete the set. Views read `ChatViewModel` and
 `AttachmentComposerModel` (`../ViewModels/EGM.md`) and the objects in `../State/EGM.md`; strings come from
 `AppBranding`, numbers from `DesignTokens` and `AppConfig.Chat`, identifiers from `AccessibilityIdentifiers`.
-Explicit isolation is rare: `@MainActor` on `AttachmentImageLoad`, `ScrollTracker`, `ArrivalTracker` (private to `ChatTranscript.swift`) and the
+Explicit isolation is rare: `@MainActor` on `AttachmentImageLoad`, `ScrollTracker`, `ArrivalTracker` and the
 viewer's private `LoadedPictures`; `nonisolated` on `TranscriptScrollPolicy.Snapshot.init` and on the static
 `MessageRemovalTransition.leavingScale(motion:)` and `Animation.messageArrival(_:)`;
 everything else takes the app target's default `@MainActor`.
@@ -45,27 +45,41 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   switch, never under a cover (2026-11-19, closing the nil-override follow-up; the rule lives in
   `lily/Core/UI/Layout`'s EGM).
 - `[ChatView.swift:ChatView]` `init(viewModel: ChatViewModel, dependencies:)` (no `onGone`: the split view's
-  watcher is the one mechanism); owns the view model and a `ViewerHero` as `@State`; transcript, `ViewerStage`
+  watcher is the one mechanism); owns the view model, a `ViewerHero` and a `ComposerGiveBack` (`../State/EGM.md`,
+  handed to the transcript and to the composer) as `@State`; transcript, `ViewerStage`
   overlay, composer inset, toolbar info link (the room offers no menu), empty and failed placeholders through
   `FadingPresence` (`lily/Core/UI/Components/FadingPresence.swift`) on `Animation.firstPageFade`.
-- `[ChatTranscript.swift:ChatTranscript]` `init(viewModel:dependencies:hero:)`; `static let endMarkerID`; `@State`
-  `ScrollPosition`, `ScrollTracker`, `FirstPageReveal`, the presented items, `shownPinIndex`, `highlightedMessageID`,
-  `revealing: Task<Void, Never>?`; `reveal(_ quote:)` (in `+Scrolling.swift`), `loadOlderPage()`. Same file: `nonisolated TranscriptScrollPolicy.Snapshot.init(_: ScrollGeometry)`; `@MainActor
-  final class ScrollTracker` (`policy`, `geometry`, `endMarkerY`, `composerLine`, `endIsOnComposer`, `watch(_: String) -> Bool`,
-  `record`, `finishWatching`, `logsEveryReport(for:)`).
+- `[ChatTranscript.swift:ChatTranscript]` `init(viewModel:dependencies:hero:giveBack:)`; `static let endMarkerID`;
+  `let giveBack: ComposerGiveBack`; `@State`
+  `ScrollPosition`, `ScrollTracker`, `ArrivalTracker` (`arrivals`), `slack: ComposerSlack?`, `FirstPageReveal`, the
+  presented items, `shownPinIndex`, `highlightedMessageID`,
+  `revealing: Task<Void, Never>?`; `reveal(_ quote:)` (in `+Scrolling.swift`), `loadOlderPage()`. Same file:
+  `nonisolated TranscriptScrollPolicy.Snapshot.init(_: ScrollGeometry)`.
+- `[ScrollTracker.swift:ScrollTracker]` `@MainActor final class`: `policy`, `geometry`, `endMarkerY`, `composerLine`,
+  `endIsOnComposer`, `endHasLanded`, `motions` (read-only), `logsThisReport`, `watch(_: String) -> Bool`, `record`,
+  `finishWatching`, `logsEveryReport(for:)`; the scroll state every geometry report mutates, held by reference.
+- `[ArrivalTracker.swift:ArrivalTracker]` `@MainActor final class`: `update(to rows: [ChatRow], history:
+  TranscriptArrivals.HistoryLoads) -> TranscriptArrivals`, `latestStart: Date?`, `isArriving: Bool`; the
+  transcript's `TranscriptArrivals` log, held by reference.
+- `[ComposerSlackSpace.swift:ComposerSlackSpace]` `slack: ComposerSlack?`; the room the slack still holds, an empty
+  space under the rows and above the end marker.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript]` `geometryChanged(to:laidOutRows:)`, `scrollPhaseChanged(from:to:)`,
-  `apply(_: TranscriptScrollPolicy.Action)`, `historyEnded()`, `screenArrived()`, `showFirstPage()`, `spinner` (a
-  `ProgressView` in a `FadingPresence`),
-  `summarizeArrival(of:)`, `log(_:)`; `TranscriptScrollPolicy.Phase.init(_: ScrollPhase)`.
+  `apply(_: TranscriptScrollPolicy.Action)`, `historyEnded()`, `isRowArriving: Bool`, `closeSlack() async`,
+  `screenArrived()`, `showFirstPage()`, `spinner` (a `ProgressView` in a `FadingPresence`),
+  `summarizeArrival(of:)`, `log(_:)`; private `keepRoomGivenBack(from:to:)`;
+  `TranscriptScrollPolicy.Phase.init(_: ScrollPhase)`.
   `[ChatTranscript+Pins.swift:ChatTranscript.pinnedBar]` the `PinnedBar` in the top safe-area bar.
 - `[ChatRowView.swift:ChatRowView]` `row: ChatRow`, `viewModel`, `dependencies`, `highlightedMessageID`, tap
-  callbacks, `arrivedAt: Date?`; one row with its clock-driven arrival and `MessageContextMenu`. `Equatable` on `row`,
-  `highlightedMessageID`, `arrivedAt` and the identity of `viewModel` and `dependencies`; `ChatTranscript` wraps it in
+  callbacks, `arrivedAt: Date?`, `timeRetiresAt: Date?` (when the row after this one arrived and took over its run);
+  one row drawn from a `RowClock` (its own arrival, and its time line leaving), with its `MessageContextMenu`.
+  `Equatable` on `row`, `highlightedMessageID`, `arrivedAt`, `timeRetiresAt` and the identity of `viewModel` and
+  `dependencies`; `ChatTranscript` wraps it in
   `equatable()`, so the body run a pin causes leaves unchanged rows as drawn. Accepted limit: a `.day` row reads
   `viewModel.now()` only when its body runs, so a divider on screen across midnight keeps "Today" until the row is
   rebuilt (the room reopened, the row scrolled out of the lazy stack and back); there is no midnight trigger.
-- `[MessageComposer.swift:MessageComposer]` `@Bindable viewModel`; `ReplyPreviewBar`, `AttachmentStrip`,
-  `AttachmentMenuButton`, a `GrowingTextView` on `draft.text`, send, caption, `PollComposerSheet`.
+- `[MessageComposer.swift:MessageComposer]` `@Bindable viewModel`, `giveBack: ComposerGiveBack`; `ReplyPreviewBar`,
+  `AttachmentStrip`, `AttachmentMenuButton`, a `GrowingTextView` on `draft.text`, send, caption,
+  `PollComposerSheet`.
 - `[ReplyPreviewBar.swift:ReplyPreviewBar]` `quote: ReplyQuote`, `onCancel`; an accent `QuoteBar` with a "Replying to"
   caption in `.primary` and a cancel button, an accessibility container `chatReplyPreview`.
 - `[PinnedBar.swift:PinnedBar]` `pins`, `shownIndex`, `canUnpin`, `onTap`, `onUnpin`; the accent stripe, the title in
@@ -84,14 +98,19 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 ### Bubbles, quotes and polls
 
 - `[MessageBubble.swift:MessageBubble]` `row: MessageRow`, `profile: UserProfileDestination`, `loader`,
-  `isQuoteDeleted`, `onTapQuote`, `onTapAttachment: (AttachmentSelection) -> Void`, `onOpenFile`, `onVote:
+  `isQuoteDeleted`, `retiringTime: Double?` (how much of the time line is left, 1 to 0, while the row arriving after
+  this one takes the run over), `onTapQuote`, `onTapAttachment: (AttachmentSelection) -> Void`, `onOpenFile`, `onVote:
   ([String]) -> Void`, `onShowVoters`; avatar and name are `NavigationLink(value: profile)` — unless the sender's
   account was deleted (`message.deleted == true`, 2026-11-07): then the avatar is `Tombstone.symbol`, the name is
   `Tombstone.displayName` (the localized "Deleted user") and neither links.
 - `[BubbleContent.swift:BubbleContent<Media>]` `text`, `quote`, `isQuoteDeleted`, `own`, `attachmentKinds`,
-  `onTapQuote`, `media`; `View.bubbleFill(own:)`, `View.bubbleRow(side:)`, `MessageTimestamp`.
+  `onTapQuote`, `media`; `View.bubbleFill(own:)`, `View.bubbleRow(side:)`, `MessageTimestamp(date:)` (the time
+  under the last bubble of a sender's run, an unsent bubble's included).
   `[BubbleInk.swift:BubbleInk]` `own` to `primary`, `accent`, `secondary`, `background`.
-- `[PendingMessageBubble.swift:PendingMessageBubble]` `message: PendingMessage`, `viewModel`, `onTapQuote`.
+- `[RunTimeLine.swift:RunTimeLine]` `date`, `isLastInRun`, `retiringTime: Double?`, `side: Alignment`; the time line
+  under a bubble, stored or unsent, shared by `MessageBubble` and `PendingMessageBubble`.
+- `[PendingMessageBubble.swift:PendingMessageBubble]` `message: PendingMessage`, `viewModel`, `isLastInRun = true`,
+  `retiringTime: Double?`, `onTapQuote`.
   `[SystemMessageRow.swift:SystemMessageRow]` `message`, `viewModel`, `onTap`, `onOpen: (SystemRowDestination) ->
   Void`. `[MessageContextMenu.swift:MessageContextMenu]` `items: MessageMenuItems`, `row`, `viewModel`, `onReport`,
   `onBlock`. `[QuoteBlock.swift:QuoteBlock]` `quote`, `isDeleted`, `own`; the bar in `BubbleInk.accent`, the sender's
@@ -164,37 +183,88 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   the created chat opens through `navigation.open(chat:)` (2026-12-01; the contract is
   `docs/egm/lily/Features/GroupChats/Views/EGM.md`).
 - `[ChatTranscript.swift:ChatTranscript]` The end marker is a zero-height view outside the `LazyVStack`, never lazy;
+  `ComposerSlackSpace(slack:)` sits between the padded rows and the marker in the same spacing-less stack, so the
+  marker stays the content's end; `.task(id: slack)` runs `closeSlack()`, which sleeps until `slack.endsAt` and
+  then sets `slack` to `nil` (a widened slack restarts the task, and a cancelled sleep clears nothing);
   the position and both default anchors are `.bottom`; rows are invisible until `firstPageReveal.isShown`, true from
-  the start only when `room.hasHistory`; the scroll view carries `scrollDismissesKeyboard(.interactively)` and a tap
+  the start only when `room.hasHistory`; each row's `arrivedAt` is the arrivals' `start(of:)` and its
+  `timeRetiresAt` comes from `retiringTimes(in: rows)`, both read from the log that run of `body` has just brought
+  up to date; the scroll view carries `scrollDismissesKeyboard(.interactively)` and a tap
   anywhere on it runs `KeyboardDismissal.dismiss()` (2026-11-13: the rows' own controls are descendants and win the
-  tap, long-press menus and the composer are untouched). `[ChatTranscript.swift:ScrollTracker]` is a reference type so geometry
+  tap, long-press menus and the composer are untouched). A last row that arrived and is new to the tracker's watch
+  is told to the policy as `rowArrived(last, at:)`, with a copy of the tracker's geometry whose `isAtBottom` is
+  `tracker.endHasLanded`, so a row ends only a ride that has landed.
+- `[ScrollTracker.swift:ScrollTracker]` A reference type so geometry
   reports never re-run `body`; `endIsOnComposer` is `endMarkerY <= composerLine +
-  DesignTokens.Layout.atBottomThreshold`; `watch` accepts only a new, non-nil row id.
+  DesignTokens.Layout.atBottomThreshold`; `endHasLanded` is `endMarkerY <= geometry.visibleHeight +
+  DesignTokens.Layout.atBottomThreshold`: the marker is read from the top of the visible area, so its resting place
+  is that area's height; it is stricter than `endIsOnComposer`, which also counts an end still under the composer
+  (a ride with that far to go is not over); `watch` accepts only a new, non-nil row id.
+- `[ArrivalTracker.swift:ArrivalTracker]` Brought up to date while `body` runs (`update` at `.now`, lasting
+  `MessageArrivalCurve.standard.settlingDuration`), so the first frame that draws an appended row already knows when
+  it arrived (an `onChange` would run only after that frame); unchanged rows leave the log as it is, so a second run
+  of `body` changes nothing; `isArriving` asks the log at `.now` over the same span; `latestStart` is the latest
+  start the log still holds (the newest row on its way), `nil` with none.
+- `[ComposerSlackSpace.swift:ComposerSlackSpace]` Always in the content, at no height while `slack` is `nil` (its
+  `TimelineView` paused), so its coming and going changes no structure; it draws nothing (`Color.clear`) and takes
+  `slack.height(at:)` of the timeline's date, frame by frame on the arriving row's clock.
 - `[ChatTranscript.swift:TranscriptScrollPolicy.Snapshot.init]` `isAtBottom` is always false from raw geometry
   (`geometryChanged` overwrites it with `endIsOnComposer`); `isNearTop` is `offset + top inset <=
   DesignTokens.Layout.olderPageTriggerDistance`.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript.geometryChanged]` Compares against the last report the policy saw;
+  the policy's `hasRows` is `hasFirstPage`: rows laid out (`laidOutRows > 0`), or an empty room the cache holds
+  (`viewModel.rows.isEmpty && viewModel.room.hasHistory`), so a loaded room that holds nothing settles, its position
+  bound to the end marker, before its first row arrives; `policy.isRowArriving` is set from
+  `[ChatTranscript+Scrolling.swift:ChatTranscript.isRowArriving]` (`motion.allowsMovement && arrivals.isArriving`,
+  false under Reduce Motion, where a row is whole from its first frame) before every report and, in
+  `scrollPhaseChanged`, before every phase;
   `canLoadOlder = hasOlder && !isLoadingOlder`; `.loadOlder` calls `policy.willLoadOlder` before loading;
-  `.animateToBottom` defers the scroll into a task under `withAnimation(.messageArrival(motion))`, `nil` and so
-  instant under Reduce Motion; `.glideToBottom` (2026-11-13) the same a turn later under
+  `.animateToBottom` defers the scroll into a task under `withAnimation(.messageArrival(motion))`;
+  `.glideToBottom` (2026-11-13) the same a turn later under
   `withAnimation(.keyboardGlide(motion))`, the keyboard's own spring (`DesignTokens.KeyboardSpring`), so the rows
-  travel with the keyboard — except under Reduce Motion, where it lands as an instant pin and tells the policy
-  (`glideLandedAtOnce`), since a ride that never moves earns no rest. `Phase.init`:
+  travel with the keyboard — except under Reduce Motion, where either animation is `nil`: the slide and the glide
+  alike then tell the policy (`landedAtOnce`) and land as an instant pin, since a motion that never moves earns no
+  rest. `Phase.init`:
   `.interacting` is `.touched`, `.idle` is `.resting`, else `.moving`.
+- `[ChatTranscript+Scrolling.swift:ChatTranscript.keepRoomGivenBack]` Runs in `geometryChanged` before the policy
+  judges the report. It keeps room only when the bottom inset fell, the policy follows, a row is arriving
+  (`isRowArriving`, with `arrivals.latestStart` as its clock) and `giveBack.claims` the fall within
+  `MessageArrivalCurve.standard.settlingDuration` of the send, so the keyboard's going is never taken for the
+  composer's; the claim is asked last, so a fall that fails an earlier condition leaves the composer's word
+  unclaimed. The room kept is the fall, or, when the fall brought the rows to fit the screen, only what still fits
+  (`min(fall, visibleHeight - contentHeight)`, nothing when that is not positive), so the scroll view's own
+  alignment goes on placing the rows. It becomes `slack` (`ComposerSlack` on the `.standard` curve, opened now; a
+  slack already held is `widened(by:at:underRowArrivedAt:)` with the latest arrival, so what is left of it goes on
+  the later row's clock), which the next layout of the same frame lays out and the policy's pin answers.
+- `[ChatTranscript+Scrolling.swift:ChatTranscript.historyEnded]` Runs on every change of
+  `viewModel.isAwaitingHistory` and does nothing while it is still true; hands `firstPageReveal.historyEnded`
+  `hasRows: !viewModel.rows.isEmpty` and `loaded: viewModel.holdsHistory`; when the room has no rows it also reports
+  the last geometry to the policy (`geometryChanged(to: tracker.geometry, laidOutRows: 0)`), since a page that
+  brought nothing changes no layout and no report follows it.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript.reveal]` Keeps its task in `revealing` (an earlier one cancelled),
   scrolls and highlights only when `viewModel.revealQuoted(id:)` answers true and the task was not cancelled while the
-  lookup ran (`Task.isCancelled` checked after the answer), the scroll under `.smooth` or, with
+  lookup ran (`Task.isCancelled` checked after the answer); a reader who follows is taken off the bottom before the
+  scroll (`policy.leavesTheBottom()`, the change of following logged), since the transcript's own scroll reports no
+  touch and a row still growing in would pin it back; the scroll runs under `.smooth` or, with
   `!motion.allowsMovement`, no animation; `onDisappear` cancels `opening` and `revealing`, so a lookup still paging
   asks for nothing more; `openViewer` cancels an earlier opening task and sets `viewing` only if not cancelled. Each
   row's removal is `MessageRemovalTransition(for: row, motion: motion)` (`\.motion`).
 - `[ChatRowView.swift:ChatRowView]` The curve is `MessageArrivalCurve.standard` while `motion.allowsMovement`, else
   `.still`, whose `settlingDuration` is 0, so under Reduce Motion no row is ever arriving and the reveal is whole from
-  the first frame; the arrival clock runs only while `arrivedAt` is set, not settled and within
-  `MessageArrivalCurve.settlingDuration`; a context menu only when `MessageMenuItems.items(...).hasEnabledItems`; a
+  the first frame; the row is drawn from `RowClock(arrivedAt:timeRetiresAt:curve:)` (`../Models/EGM.md`): its
+  `TimelineView` runs only while `clock.isMoving(at: .now)` and the row has not rested, the rest being noted by a
+  task keyed on `clock.restsAt` that sleeps until then and writes `restedAt`, so a later clock (a row arriving after
+  this one) starts the timeline anew; a rested row is drawn at `.resting` with no retiring time, whatever the paused
+  timeline's last date says; `clock.retiringTime(at:)` goes to `MessageBubble` and `PendingMessageBubble` alone (the
+  latter with the row's `isLastInRun`); a context menu only when `MessageMenuItems.items(...).hasEnabledItems`; a
   system row gets a tap only for `.messagePinned` with a `replyTo`.
 - `[MessageComposer.swift:MessageComposer]` The menu button only when `attachmentsEnabled || canCreatePolls`
   (`onPoll` nil unless `canCreatePolls`); send `.disabled(!canSend)`; the cooldown caption wins over the counter;
-  Return goes through `ReturnKeyPolicy.action(modifiers:canSend:)`; a new `replyTarget` focuses the field.
+  Return goes through `ReturnKeyPolicy.action(modifiers:canSend:)`; a new `replyTarget` focuses the field. Its
+  height, padding included, goes to `giveBack.measured(_:isAtRest:)` on every change, `isAtRest` meaning no draft
+  text, no `replyTarget`, no attachments and no caption; `send()` (the button and a hardware Return) calls
+  `giveBack.draftSent()` before the send, and only when `viewModel.canSend`; a poll, sent from its sheet, announces
+  nothing.
 - `[PinnedBar.swift:PinnedBar]`, `[ChatTranscript+Pins.swift:ChatTranscript.pinnedBar]` The bar exists only with
   pins; the index is normalised by `PinnedBarPosition.shown`; unpin only when `canChangePins`; a tap reveals then
   steps back; the index resets when the pin ids change (`[ChatTranscript.swift:ChatTranscript]`, the `onChange` on
@@ -202,13 +272,22 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[MessageBubble.swift:MessageBubble]` Order: `isDeleted`, else `poll`, else content; the tombstone is italic in
   `BubbleInk(own:).secondary` (white at `DesignTokens.Opacity.secondaryOnAccent` on the caller's bubble, never
   `.secondary`, which turns grey on the accent); avatar column only for others,
-  avatar and name only on the first bubble of a run, timestamp on the last; the identifier prefers `clientMessageId`.
+  avatar and name only on the first bubble of a run, the time (`RunTimeLine`) under the last; the identifier
+  prefers `clientMessageId`.
   A deleted sender (the account tombstone, distinct from `isDeleted`) draws the glyph avatar, the localized name and
   no profile link (2026-11-07).
 - `[BubbleContent.swift:View.bubbleFill]` A plain `BubbleInk.background` colour in a rounded rect; a media-only
   bubble (`BubbleFill.standsAlone`) has no fill and no padding. `[QuoteBlock.swift:QuoteStack]` width is the widest
   subview measured as `min(unconstrained, at the offered width)`; subviews stack top to bottom.
+- `[RunTimeLine.swift:RunTimeLine]` The last bubble of a run shows `MessageTimestamp` under it; a bubble that runs on
+  shows it only while `retiringTime > 0`, inside `RowReveal(fraction: retiringTime)` on its `side` at opacity
+  `retiringTime` squared, so the line gives its room and its strength up together on the arriving row's clock and
+  the rows above never step down in one frame; otherwise nothing. The line carries its own top padding
+  (`DesignTokens.Spacing.xs`; the two bubbles' stacks have no spacing), so its room goes with it.
 - `[PendingMessageBubble.swift:PendingMessageBubble]` Retry, Delete, the failed glyph and the tap gate on `hasFailed`;
+  a failed bubble shows the hint where the time would be, any other its time from the first frame through
+  `RunTimeLine` (`message.sentAt`, the device's clock until the stored message brings the backend's; `isLastInRun`,
+  `retiringTime`), drawn as the stored bubble will be, so the confirmation changes nothing a reader sees;
   a pending poll is `poll.preview`, disabled. `[MessageContextMenu.swift:MessageContextMenu]` renders only
   `items.offers(...)`; role rules live in `MessageMenuItems`.
 - `[PollBubble.swift:PollBubble]` Pills disable once `hasVoted`; single-answer votes on tap, multiple-answer toggles
@@ -259,7 +338,7 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `navigation.selectedTab = .explore`. Navigation: `openInbox()`, `open(chat:)`, `selectedConversation`, the
   `chatPath` binding, `NavigationLink` values (profiles, tournament, group info, inbox, event).
 - `[ChatView.swift:ChatView]` `viewModel.appear()` on task, `cancel()` on disappear, `sceneDidEnterBackground()` on
-  `.background`, `loadHistory()`; builds `ViewerHero(logger:)`; `hidesTabBarOnCompact()`.
+  `.background`, `loadHistory()`; builds `ViewerHero(logger:)` and `ComposerGiveBack()`; `hidesTabBarOnCompact()`.
 - `[ChatTranscript.swift:ChatTranscript]` Presents the viewer cover, QuickLook, `PollVotersSheet`, `ReportSheet`
   (`makeReportViewModel(for:title:)`) and the block confirmation — a centered `.alert(item:)` with an explicit
   Cancel since 2026-11-29, a `.confirmationDialog(item:)` before (`viewModel.block(senderOf:)`); `openViewer` runs
@@ -269,16 +348,22 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   and `hero.viewport`; `.environment(\.viewerHero, hero)`.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript.log]` Debug lines "Transcript ... in group" under `.chat` on
   settle, reports while `tracker.logsThisReport` (`AppConfig.Chat.transcriptOpeningLogWindow` after appear) or on an
-  action, following transitions, first-page reveal, phase changes, arrival summaries; `position.scrollTo(id:
-  endMarkerID, anchor: .bottom)` and `scrollTo(y:)`.
-- `[ChatRowView.swift:ChatRowView]` `Task.sleep` for the arrival's remaining time; `viewModel.vote(in:for:)`;
+  action, following transitions, first-page reveal, phase changes, arrival summaries, and one line per room kept
+  from the composer ("keeps <n> of <m> pt the composer gave back under the arriving row", points and the group id
+  only); `position.scrollTo(id: endMarkerID, anchor: .bottom)` and `scrollTo(y:)`.
+  `[ChatTranscript+Scrolling.swift:ChatTranscript.keepRoomGivenBack]` consumes the composer's word through
+  `giveBack.claims` and writes `slack`; `[ChatTranscript+Scrolling.swift:ChatTranscript.closeSlack]` is a
+  `Task.sleep` until `slack.endsAt`, then the write of `slack = nil`.
+- `[ChatRowView.swift:ChatRowView]` `Task.sleep` until `clock.restsAt` (a `.task(id:)` on it), then the write of
+  `restedAt`; `viewModel.vote(in:for:)`;
   `SystemRowDestination.open(through: navigation)`. `[MessageContextMenu.swift:MessageContextMenu]`,
   `[PendingMessageBubble.swift:PendingMessageBubble]` call `startReply(to:)` and `copy(_:)` directly and spawn
   `Task`s into `pin`, `unpin`, `retractVote`, `delete`, `retry`; `discard` runs synchronously under
   `withAnimation(.messageArrival(motion))` (`\.motion`).
   `[SystemMessageRow.swift:SystemMessageRow]` `loadLinkedContent(for:)` on task, `destination(for:)` on tap.
 - `[MessageComposer.swift:MessageComposer]` A `.task(id: cooldownUntil)` ticking every `AppConfig.Chat.cooldownTick`
-  while cooling down; `send()`, `sendPoll(_:)`, `cancelReply()`; keyboard focus; the poll sheet.
+  while cooling down; `send()`, `sendPoll(_:)`, `cancelReply()`; keyboard focus; the poll sheet; writes to the
+  shared `ComposerGiveBack` (`measured(_:isAtRest:)` from `onGeometryChange`, `draftSent()` on a send).
 - `[AttachmentMenuButton.swift:AttachmentMenuButton]` Presents `PhotosPicker`, the camera cover, `fileImporter`;
   calls `attachments.add(pickerItems:)`, `add(cameraImage:)`, `add(fileURLs:)`, `noteFileImportFailure`, the
   `...WithoutPicker()` fixtures. `[AttachmentStrip.swift:AttachmentStrip]` `attachments.remove`, `retry`.
@@ -305,7 +390,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The logic these views delegate to is pinned under
-  `lilyTests/Chat`: `TranscriptScrollPolicyTests` (+Appends), `TranscriptArrivalsTests`, `MessageArrivalCurveTests`,
+  `lilyTests/Chat`: `TranscriptScrollPolicyTests` (+Appends, +Pages, +ShortRooms, +Arrivals; the last two hold the
+  rules the transcript's `isRowArriving` and its empty loaded room's `hasRows` feed), `TranscriptArrivalsTests`
+  (`isArriving`, `retiringTimes`), `RowClockTests` (the clock `ChatRowView` draws from), `ComposerSlackTests` (the
+  height `ComposerSlackSpace` takes), `ComposerGiveBackTests` (what the composer announces and the transcript
+  claims), `ChatTimelineTests`
+  (`unsentMessagesFormARunOfTheirOwn`: the `isLastInRun` an unsent bubble is handed), `MessageArrivalCurveTests`,
   `MessageArrivalTests` (the removal's scale and the spring under Reduce Motion),
   `ReturnKeyPolicyTests`, `PinnedBarPositionTests`, `ChatClearPromptTests`, `ConversationSelectionTests`,
   `BubbleFillTests`, `GalleryLayoutTests`, `AttachmentImageLoadTests`, `AttachmentVariantTests`, `ImageFileTests`,

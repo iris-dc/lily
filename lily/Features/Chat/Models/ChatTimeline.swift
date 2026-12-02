@@ -2,7 +2,7 @@ import Foundation
 
 /// Turns a room's messages into rows: blocked senders and rows of a kind this build does not know hidden, system
 /// notes centred, day dividers between days, one sender's messages within `groupingWindow` drawn as a run, the
-/// caller's unsent messages at the end, their first one continuing the caller's run and one on a new day behind its
+/// caller's unsent messages at the end, a run of their own that continues the caller's, one on a new day behind its
 /// day divider. Pure, so the rules are tested without a view.
 nonisolated enum ChatTimeline {
     struct Input: Equatable {
@@ -69,11 +69,12 @@ nonisolated enum ChatTimeline {
     private static func unsentRows(_ unsent: [PendingMessage], after lastSentAt: Date?, _ input: Input) -> [ChatRow] {
         var rows: [ChatRow] = []
         var previous = lastSentAt
-        for pending in unsent {
+        for (index, pending) in unsent.enumerated() {
             if startsLaterDay(after: previous, pending.sentAt, input) {
                 rows.append(.day(input.calendar.startOfDay(for: pending.sentAt)))
             }
-            rows.append(.pending(pending))
+            let next = unsent.indices.contains(index + 1) ? unsent[index + 1] : nil
+            rows.append(.pending(pending, isLastInRun: !continuesRun(from: pending, into: next, input)))
             // Never back in time: a send stamped earlier than the row before it leaves the last day opened in place,
             // so a later send cannot open that day a second time.
             previous = max(previous ?? pending.sentAt, pending.sentAt)
@@ -94,6 +95,14 @@ nonisolated enum ChatTimeline {
         guard let unsent, !unsent.hasFailed, !message.isSystem, message.isSent(by: input.currentUserID) else { return false }
         return unsent.sentAt.timeIntervalSince(message.sentAt) < input.groupingWindow
             && input.calendar.isDate(message.sentAt, inSameDayAs: unsent.sentAt)
+    }
+
+    /// Two unsent messages one after the other form a run as they will once stored, so only the last shows the time;
+    /// a failed one shows its hint instead, and neither gives its time up nor takes one over.
+    private static func continuesRun(from unsent: PendingMessage, into next: PendingMessage?, _ input: Input) -> Bool {
+        guard let next, !unsent.hasFailed, !next.hasFailed else { return false }
+        return next.sentAt.timeIntervalSince(unsent.sentAt) < input.groupingWindow
+            && input.calendar.isDate(unsent.sentAt, inSameDayAs: next.sentAt)
     }
 
     /// The first message shown, or the first of a new day, starts a day row.

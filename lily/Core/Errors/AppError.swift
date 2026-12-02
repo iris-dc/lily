@@ -138,6 +138,10 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     /// The people do not fit under a chat's size (`GROUP_FULL` on a chat's add); restated so the popup speaks of the
     /// chat and its size, not of a group.
     case groupChatFull
+    /// The invite link is dead: reset, never issued, or its chat deleted (`INVITE_LINK_NOT_FOUND`, one answer for all).
+    case inviteLinkNotFound
+    /// Reading a chat's invite link, previewing one or joining by one failed for a reason without a code of its own.
+    case inviteLinkUnavailable
     /// The deletion-plan preview failed for a reason without a code of its own (a 500, an unreadable body).
     case deletionPlanUnavailable
     /// `DELETE /api/me` failed before the backend claimed the job; a 401 instead means it landed (`DeletionSettle`).

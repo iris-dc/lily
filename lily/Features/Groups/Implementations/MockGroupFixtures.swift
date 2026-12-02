@@ -5,8 +5,8 @@ import Foundation
 /// place so the carousel's distances read as on a real Explore; plus one direct
 /// conversation, with Marta, unread, so the Chats tab shows a person row from the start; plus the rooms of the
 /// fixture tournaments (`MockTournamentFixtures.rooms`) and of every fixture event (`MockEventFixtures.rooms`, the
-/// caller in the pre-joined ones) and the fixture group chat (`MockGroupChatFixtures`), so Chats lists them like the
-/// backend's Mine does.
+/// caller in the pre-joined ones) and the fixture group chats (`MockGroupChatFixtures`: one the caller is in, two
+/// reachable by invite link alone), so Chats lists the caller's like the backend's Mine does.
 nonisolated enum MockGroupFixtures {
     static let kickersID = "mock-group-kickers"
     static let runnersID = "mock-group-runners"
@@ -108,7 +108,7 @@ nonisolated enum MockGroupFixtures {
 
     static func make(now: Date) -> [SportGroup] {
         templates.map { makeGroup($0, now: now) } + [martaConversation(now: now)] + MockTournamentFixtures.rooms(now: now)
-            + MockEventFixtures.rooms(now: now) + [MockGroupChatFixtures.fridayPadel(now: now)]
+            + MockEventFixtures.rooms(now: now) + MockGroupChatFixtures.chats(now: now)
     }
 
     private static func makeGroup(_ template: Template, now: Date) -> SportGroup {
@@ -180,8 +180,8 @@ nonisolated enum MockGroupFixtures {
     /// The other members of a group (never the caller), oldest first; banned rows included. A conversation's roster is
     /// the other person; a tournament room's its players and organiser.
     static func roster(for groupID: String, now: Date) -> [GroupMember] {
-        if groupID == MockGroupChatFixtures.fridayPadelID {
-            return MockGroupChatFixtures.fridayPadelRoster(now: now)
+        if let chatRoster = MockGroupChatFixtures.roster(for: groupID, now: now) {
+            return chatRoster
         }
         if MockTournamentFixtures.ids.contains(groupID) {
             return MockTournamentFixtures.roster(for: groupID, now: now)

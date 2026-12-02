@@ -47,8 +47,11 @@ draws.
     else owns included), `groupChatUpdateFailed` (adding people or renaming failed without a code of its own),
     `groupChatPeopleUnavailable` (the people a chat may take could not be loaded), `groupChatLimit`
     (`GROUP_CHAT_LIMIT`: the caller owns `AppConfig.GroupChats.maxChats` group chats already) and `groupChatFull`
-    (`GROUP_FULL` on a chat's add, restated by `AppError.inAGroupChat(fallback:)` in
+    (`GROUP_FULL` on a chat's add or a join by link, restated by `AppError.inAGroupChat(fallback:)` in
     `lily/Features/GroupChats/Implementations` so the popup speaks of the chat and its size, not of a group);
+  - invite links (2026-12-02): `inviteLinkNotFound` (`INVITE_LINK_NOT_FOUND`: the link was reset, never issued, or
+    its chat is gone, one answer for all) and `inviteLinkUnavailable` (reading a chat's link, previewing one or
+    joining by one failed without a code of its own);
   - tournaments: `tournamentsUnavailable`, `tournamentNotFound`, `tournamentCreationFailed`, `tournamentUpdateFailed`,
     `tournamentActionFailed`, `registrationClosed`, `tournamentFull`, `alreadyEntered`, `teamFull`, `entryNotFound`,
     `notOrganizer`, `tournamentLocked`, `notEnoughEntries`, `notInMatch`, `matchNotReady`, `matchNotFound`,
@@ -69,7 +72,7 @@ draws.
   `groupWriteMessage`, `inviteMessage`, `membershipLimitMessage`, `accountSuspendedMessage`); `chatMessage(for:)` and
   `attachmentMessage(for:)` (`+Chat.swift`, private `attachmentCapsBody(_:)`); `pollAndPinMessage(for:)` (`+Polls.swift`);
   `peopleMessage(for:)` (`+People.swift`, chaining to `groupChatMessage(for:)` in `+GroupChats.swift` for the five
-  group chat cases, with a private `groupChatLimitMessage`, 2026-12-01, which chains on to `accountMessage(for:)` in
+  group chat cases and the two invite link cases (2026-12-02), with a private `groupChatLimitMessage`, 2026-12-01, which chains on to `accountMessage(for:)` in
   `+Profile.swift` for the delete-account cases); `tournamentMessage(for:)` (`+Tournaments.swift`, its own arm of `message(for:)`, private `entryMessage`,
   `matchMessage`, `tournamentInviteMessage`, `tournamentLimitMessage`, `tournamentMembershipLimitMessage`); private
   `transportMessage(for:)` in `ErrorMessageMapper.swift` for `.network`, `.rateLimited` and `.requestTooLarge`.
@@ -136,6 +139,11 @@ draws.
   `eventMessage` in the root file, the other six in the `+Area` files; `groupChatMessage` in `+GroupChats.swift` and
   `accountMessage` in `+Profile.swift` are chained from `peopleMessage`, not arms) plus `.unknown`; the chained files keep each
   area switch under SwiftLint's complexity limit.
+- Invite link copy (2026-12-02): `.inviteLinkNotFound` reads `AppBranding.GroupChats.InviteLink.deadTitle` over
+  `deadMessage` ("This invite link no longer works" / "Ask someone in the chat for a new one."), the same words the
+  join sheet's dead state draws; `.inviteLinkUnavailable` reads "Invite link unavailable" over "Please try again in
+  a moment."; `.groupChatFull`'s title is `AppBranding.GroupChats.chatFull`, shared with the join sheet's standing
+  [`lily/Core/Errors/ErrorMessageMapper+GroupChats.swift:ErrorMessageMapper.groupChatMessage(for:)`].
 
 ## Side Effects
 
@@ -149,4 +157,5 @@ draws.
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Errors`; the group chat
   copy and its limits are also pinned by
-  `lilyTests/GroupChats/RemoteGroupChatRepositoryTests.theNewErrorsNameTheChatAndItsLimits`).
+  `lilyTests/GroupChats/RemoteGroupChatRepositoryTests.theNewErrorsNameTheChatAndItsLimits`, the invite link copy by
+  `RemoteGroupChatInviteLinkTests.theLinkErrorsSayWhatHappenedToTheLink`).

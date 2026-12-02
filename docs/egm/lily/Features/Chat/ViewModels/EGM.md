@@ -34,8 +34,8 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel.swift:ChatViewModel]` Lifecycle: `appear() async`, `cancel() async`,
   `sceneDidEnterBackground() async`, `noteRead()`, `mutateRoom(_ change:) -> ChatRoomState?`,
   `report(_ error:, during step:)`.
-- `[ChatViewModel+History.swift:ChatViewModel]` `loadHistory() async`, `isAwaitingHistory`, `isLoadingOlder`,
-  `oldestID`, `loadOlder() async -> Bool`, `adoptEpoch(_:) async`.
+- `[ChatViewModel+History.swift:ChatViewModel]` `loadHistory() async`, `isAwaitingHistory`, `holdsHistory`,
+  `isLoadingOlder`, `oldestID`, `loadOlder() async -> Bool`, `adoptEpoch(_:) async`.
 - `[ChatViewModel+Send.swift:ChatViewModel]` `send() async`, `retry(_ message: PendingMessage) async`,
   `discard(_:)`, `delete(_ message: ChatMessage) async`, `updatePending(_ clientMessageID:, _ change:)`,
   `perform(_ draft: MessageDraft) async`.
@@ -112,8 +112,11 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   the next room registered first keeps that room open).
 - `[ChatViewModel+History.swift:ChatViewModel.loadHistory]` A cached room (`room.hasHistory`) catches up from the
   watermark, else the newest page is loaded; `historyLoadFailed` is set only when the error is not a cancellation
-  and does not end room access. `isAwaitingHistory` is `isLoadingHistory || (!hasLoadedHistory &&
-  !historyLoadFailed)`.
+  and does not end room access. `isAwaitingHistory` is false for a room the cache holds (`room.hasHistory`),
+  whatever it holds and while its catch-up runs too, since a catch-up only adds to it: a chat made a moment ago
+  opens on its empty state, not on a spinner; for any other room it is `isLoadingHistory || (!hasLoadedHistory &&
+  !historyLoadFailed)`. `[ChatViewModel+History.swift:ChatViewModel.holdsHistory]` is `room.hasHistory ||
+  hasLoadedHistory`: the cache held the history or a load brought it.
 - `[ChatViewModel+History.swift:ChatViewModel.loadOlder]` One older page in flight at a time: answers `false` while
   `olderPageTask` is set, `hasOlder` is false or the caller is cancelled; the slot is released inside the task, and a
   page cancelled by `cancel()` reports nothing (`report` is quiet for cancellations).
@@ -196,7 +199,9 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The matching suites live under `lilyTests/Chat`: the
-  sixteen `ChatViewModel*Tests` files, `AttachmentComposerModelTests` and `AttachmentComposerModelKindTests`. The
+  sixteen `ChatViewModel*Tests` files, `AttachmentComposerModelTests` and `AttachmentComposerModelKindTests`; what
+  the transcript waits for is pinned in `ChatViewModelLifecycleTests` (`aCachedRoomThatHoldsNothingIsNotAwaited`,
+  `theHistoryIsAwaitedUntilALoadBringsItIn`). The
   resume is pinned under `lilyTests/GroupChats/GroupChatRoomTests`
   (`aCoveredChatWhoseRoomWasEndedClosesOnTheWayBackWithoutARequest`, `aCoveredChatAdoptsWhatItsInfoScreenChanged`,
   `aCoveredChatKeepsItsOwnCountWhenMineOnlyMovedWithAMessage`).

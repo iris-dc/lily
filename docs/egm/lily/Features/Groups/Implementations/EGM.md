@@ -46,10 +46,11 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
 - `nonisolated enum MockGroupFixtures`: ids `kickersID`, `runnersID`, `padelID`, `basketballID`, `volleyID`,
   `climbingID` (`"mock-group-<name>"`), `conversationCounterpart` (Marta) and `martaConversationID`;
   `make(now:) -> [SportGroup]` (the six templates, Marta's conversation, `MockTournamentFixtures.rooms(now:)`,
-  `MockEventFixtures.rooms(now:)`, 2026-11-15, and `MockGroupChatFixtures.fridayPadel(now:)`, the fixture group chat
-  "Friday padel", 2026-12-01),
-  `roster(for:now:)` (an event-prefixed id answers `MockEventFixtures.roster(for:now:)`; the fixture chat's id
-  answers `MockGroupChatFixtures.fridayPadelRoster(now:)`, 2026-12-01), `memberID(for:)` (`"mock-user-<lowercased name>"`), `directConversationID(for:)`
+  `MockEventFixtures.rooms(now:)`, 2026-11-15, and `MockGroupChatFixtures.chats(now:)`: the fixture group chat
+  "Friday padel", 2026-12-01, and since 2026-12-02 two chats the caller is not in, reachable by invite link alone,
+  which carry no membership and so never show in Mine, Discover or the candidate pool),
+  `roster(for:now:)` (an event-prefixed id answers `MockEventFixtures.roster(for:now:)`; a fixture chat's id
+  answers `MockGroupChatFixtures.roster(for:now:)`, 2026-12-02), `memberID(for:)` (`"mock-user-<lowercased name>"`), `directConversationID(for:)`
   (`"mock-dm-<userID>"`), `ref(for:) -> EventGroupRef?`
   [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.make`]; the `Template` and
   `Place` structs that describe a fixture

@@ -63,7 +63,7 @@ extension View {
     }
 }
 
-/// The time under the last bubble of a sender's run; an unsent bubble keeps its line, hidden, for the stored one.
+/// The time under the last bubble of a sender's run, an unsent bubble's included.
 struct MessageTimestamp: View {
     let date: Date
 

@@ -13,7 +13,9 @@ screen: it wraps the group detail's `GroupDetailViewModel` for the reads, the le
 which actions the caller is offered and the ending of the room everywhere once the caller is out of it. The three
 sheet models conform to `DraftSubmitting` (`Issue` is `GroupChatDraft.Issue`), so the shared `DraftSheet` drives
 them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`. The screens are in
-[Views](../Views/EGM.md).
+[Views](../Views/EGM.md). Invite links (2026-12-02) add two more: `GroupChatInviteLinkViewModel` (the link sheet of
+the info screen: the link read once, copied, reset by the owner) and `JoinGroupChatViewModel` (the sheet a link
+opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`; neither logs a link or a token.
 
 ## Interface
 
@@ -24,10 +26,11 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `canToggle(_:)`, `toggle(_:)`, `limit(to:)`, `load() async`.
 - `@Observable final class NewGroupChatViewModel: DraftSubmitting`
   `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:NewGroupChatViewModel]`;
-  `init(repository: any GroupChatRepository, groups: any GroupRepository, identity: any IdentityProvider, store: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, clientID: String = UUID().uuidString.lowercased(), tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, onCreated: @escaping @MainActor (SportGroup) -> Void)`;
+  `init(repository: any GroupChatRepository, groups: any GroupRepository, identity: any IdentityProvider, store: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, clientID: String = UUID().uuidString.lowercased(), tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, startRoom: @escaping @MainActor (SportGroup) -> Void = { _ in }, onCreated: @escaping @MainActor (SportGroup) -> Void)`;
   settable `name`; `let picker: PeoplePicker`; read-only `isSubmitting`, `createdChat: SportGroup?`; computed
   `draft: GroupChatDraft`, `issues`, `canSubmit`, `status: Status`, `isDone` (`createdChat != nil`);
-  `prepare() async`, `submit() async`; private `flow: CreateFlow<SportGroup>`, `gate: WriteGate`, `unsettled`,
+  `prepare() async`, `submit() async`; private `flow: CreateFlow<SportGroup>`, `gate: WriteGate`, `startRoom`
+  (told of a chat the create itself answered, before it opens), `unsettled`,
   `namesUnknownPerson`, `chat(for:sentBy:)`, `create(_:)`, `add(_:to:)`, `reloadPeopleIfUnknown()`,
   `aligned(_:with:)`, `leavesOutcomeUnknown(_:)`; file-private `Origin` and `Asked`.
 - `enum Status: Equatable { nameIssue(GroupChatDraft.Issue), needsPeople, needsName, full, picked(Int) }`
@@ -52,6 +55,22 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `chat: SportGroup` (`detail.group`), `access: GroupAccess` (`detail.access`), `canAddPeople`, `canRename`,
   `canLeave`, `canDelete`, `canReport`, `showsMenu`; `leave() async`, `delete() async`, `accept(_ updated:)`,
   `refreshFromStore()`; private `endIfOut()`.
+- `@Observable final class GroupChatInviteLinkViewModel`
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel]` (2026-12-02);
+  `init(chat: SportGroup, repository: any GroupChatRepository, pasteboard: any Pasteboard, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, sleep: @escaping Sleep = systemSleep)`;
+  read-only `link: URL?`, `isLoading`, `loadFailed`, `isResetting`, `justCopied`; `let canReset: Bool`;
+  `load() async`, `reset() async`, `copy() async`; private `gate: WriteGate`, `copies`, `noteLoadFailure()`,
+  `landed(_:replacing:despite:)`.
+- `@Observable final class JoinGroupChatViewModel`
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:JoinGroupChatViewModel]` (2026-12-02);
+  `init(link: GroupChatInviteLink, repository: any GroupChatRepository, identity: any IdentityProvider, store: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, confirmSession: @escaping () async -> Void = {}, onJoined: @escaping @MainActor (SportGroup) -> Void)`;
+  read-only `state: State`, `isJoining`, `joinedChat: SportGroup?`; computed `canJoin`; `load() async`,
+  `join() async`; private `gate: WriteGate`, `isLoading`, `finish(with:)`, `show(_:)`, `markDead(on:)`,
+  `landed(_:wasMember:despite:)`, `catchUp()`.
+- `enum State: Equatable { loading, ready(GroupChatInvitePreview), dead, failed }`
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:JoinGroupChatViewModel.State]`.
+- `GroupChatInfoViewModel.canShareInviteLink` (2026-12-02): `access.canAddPeople`, every member of the chat
+  `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:canShareInviteLink]`.
 
 ## Invariants
 
@@ -86,8 +105,15 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `[lily/Core/Networking/CreateFlow.swift:CreateFlow.submit(clientID:describing:send:update:)]`.
 - A create refused with `.userNotFound` reloads the picker once after the flow, so a pick the fresh list no longer
   names is let go `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:reloadPeopleIfUnknown]`.
-- An answer for a caller who signed out or changed meanwhile is dropped (`isStillCaller`): no `createdChat`,
-  nothing in Mine, no `onCreated` `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:submit]`.
+- An answer for a caller who signed out or changed meanwhile is dropped (`isStillCaller`): no `startRoom`, no
+  `createdChat`, nothing in Mine, no `onCreated`
+  `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:submit]`.
+- Starting the room: `startRoom(chat)` runs for a chat the create itself answered (`Origin.answered`), and only
+  when no earlier attempt's outcome stayed unknown (`unsettled.isEmpty`), so nothing can have been said in it yet
+  and it may open without a first page to wait for. After an attempt whose outcome stayed unknown the answer may be
+  that attempt's chat replayed, which somebody may have written in since; that chat, one read back under a reused
+  id and one the lookup finds start no room and are loaded like any other
+  `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:chat(for:sentBy:)]`.
 - Aligning: `unsettled` keeps what every attempt with an unknown outcome asked for (`Asked`: the stripped name and
   the set of people; recorded in `create(_:)` on `.network` or `.groupChatCreationFailed`), since any of them may
   have landed. A chat the create itself answered was made from the draft and is never aligned. A chat read back
@@ -100,8 +126,9 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   the next submit aligns again; a `.userNotFound` from its add reloads the picker like a create's
   `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:chat(for:sentBy:)]`,
   `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:aligned]`.
-- Order after a landed create: `createdChat = chat`, `store.add(chat)`, then `onCreated(chat)`,
-  so the chat is in Mine before it opens `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:submit]`.
+- Order after a landed create: `startRoom(chat)` when it is due, `createdChat = chat`, `store.add(chat)`, then
+  `onCreated(chat)`, so the chat is in Mine, its room started, before it opens
+  `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:submit]`.
 - Add people: the picker's limit is the chat's free places, `max(0, maxMembers - memberCount)`, and its people are
   `repository.candidates(chatID: chat.id)`; `canSubmit = !isSubmitting && updatedChat == nil && !picker.pickedIDs.isEmpty`
   `[lily/Features/GroupChats/ViewModels/AddGroupChatPeopleViewModel.swift:AddGroupChatPeopleViewModel.init]`,
@@ -146,7 +173,48 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `report: { errorCenter.report($0) }`; only the add-people gate names expected refusals
   `[lily/Core/Networking/WriteGate.swift:WriteGate.run(_:settling:_:)]`,
   `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
-- Main-actor isolated by the target's default; the `onCreated` and `onChange` callbacks are `@MainActor`.
+- Main-actor isolated by the target's default; the `startRoom`, `onCreated` and `onChange` callbacks are
+  `@MainActor`.
+- Link sheet: `canReset` is `chat.role == .owner`. `load()` is dropped while one is out and once a link is held, so
+  the link is read once; the read makes the link when the chat has none, so it runs in the gate (one `TRY_AGAIN`
+  repeat, a cancellation silent). A failed read sets `loadFailed`, is logged at error and reaches the popup; the
+  next `load()` clears the flag and reads again
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:load]`.
+- `reset()` needs `canReset`, a held link and no reset in flight. A failure that leaves the outcome unknown
+  (`.network`, `.inviteLinkUnavailable`) reads the link back through `LostAnswer` before any popup: the fresh link
+  is shown, and a link other than the old one means the reset landed (nothing reported). A refusal, or a read-back
+  that finds the same link or fails, reaches the popup and keeps the link on screen
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:reset]`,
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:landed]`.
+- `copy()` puts `link.absoluteString` on the pasteboard, sets `justCopied` and clears it after
+  `AppConfig.InviteLinks.copiedDuration` (2 s) unless a later copy started meanwhile (`copies`); without a link it
+  does nothing `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:copy]`.
+- Join sheet: `load()` is single-flight, joins the session check (`confirmSession`, the root's
+  `SessionController.restore()`) and asks nothing with nobody signed in. `INVITE_LINK_NOT_FOUND` sets `.dead` and is
+  logged at warning, never reported; any other failure sets `.failed`, is logged at error and reaches the popup, and
+  the next `load()` goes back through `.loading`; an answer for a previous caller is dropped (`isStillCaller`)
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:load]`.
+- `canJoin` is `.ready`, not joining, not joined, and `!preview.isClosedToCaller`: a member opens a full chat, a
+  newcomer to a full chat is offered nothing `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:canJoin]`.
+- `join()` for someone already in the chat (`preview.isMember`) whose Mine holds `preview.chatId` sends nothing:
+  the held chat is the answer, `joinedChat` is set and `onJoined` runs, so "Open chat" costs no gated,
+  rate-limited write and cannot fail. When Mine does not hold it yet, the same `repository.join(token:)` fetches
+  it (the backend answers a member the chat as it is), and a failure reaches the popup: the read-back is told the
+  caller was a member before the request (`wasMember`), so "still a member" is never read as landed
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:join]`,
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:landed]`.
+- `join()` is single-flight and runs `repository.join(token:)` in the gate (one `TRY_AGAIN` repeat). `.inviteLinkNotFound`
+  turns the sheet `.dead` without a popup; `.groupChatFull` (the gate's `isExpected`, logged at warning) reaches the
+  popup and the preview is read again (`catchUp`), so the sheet says the chat is full; an unknown outcome
+  (`.network`, `.inviteLinkUnavailable`) reads the preview back through `LostAnswer`: it is shown, and for a caller
+  who was not in the chat before, `isMember` means the join landed, leaving the sheet on Open chat with no popup.
+  On an answer: dropped for a previous caller (nothing in Mine, nothing opens); else `store.add(chat)` runs, then
+  `joinedChat` is set and `onJoined(chat)` runs. `isJoining` is true for exactly the request, which is what the
+  sheet's Close and swipe are off for
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:join]`,
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:catchUp]`.
+- Neither model logs the link, the token or a chat's name: the lines name the chat id, and a dead link's line names
+  nothing `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:markDead]`.
 
 ## Side Effects
 
@@ -156,7 +224,9 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `groups.members(id:)` for a read-back and `groups.group(id:)` for a catch-up; `repository.rename(id:to:)`; the
   detail's `leave()` and `delete()` `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:aligned]`,
   `[lily/Features/GroupChats/ViewModels/AddGroupChatPeopleViewModel.swift:standing]`.
-- Store and callbacks: `store.add(chat)` and `onCreated(chat)` after a create; `onChange(chat)` from the add-people
+- Store and callbacks: `startRoom(chat)` (an answered create with nothing unsettled; the composition root hands in
+  `ChatHistoryCache.startEmpty`), `store.add(chat)` and `onCreated(chat)` after a create; `onChange(chat)` from the
+  add-people
   and rename models (the info screen hands them `accept`, which writes Mine through the detail);
   `rooms.endRoomLocally(_:reason:)` once the caller is out
   `[lily/Features/GroupChats/ViewModels/NewGroupChatViewModel.swift:submit]`,
@@ -175,10 +245,35 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `[lily/Core/Auth/Interfaces/IdentityProvider.swift:IdentityProvider.isStillCaller]`.
 - No `Task {}` spawns and no timers of their own beyond the `tryAgainDelay` sleep inside `WriteGate` and
   `CreateFlow`; no `.errorPopup` mounts.
+- Invite links (2026-12-02): `repository.inviteLink(chatID:)` on the first load and on a reset's read-back,
+  `repository.resetInviteLink(chatID:)`, `pasteboard.copy(_:)`, one `sleep` per copy;
+  `repository.previewInvite(token:)` on a load, a read-back and a catch-up, `repository.join(token:)`,
+  `store.add(chat)` and `onJoined(chat)` after a join. Logging under `.groups`: debug "Invite link of group chat
+  <id> loaded" and "... copied", info "Invite link of group chat <id> reset"; the gate's "<what> failed" lines for
+  "Reading the invite link of group chat <id>", "Resetting the invite link of group chat <id>" and "Joining group
+  chat <id> by invite link"; debug "Invite link leads to group chat <id> (<n> members)", warning "An invite link no
+  longer works", error "Reading an invite link failed", info "Group chat <id> entered by invite link (<n>
+  members)" and "Group chat <id> opened from its invite link; the caller is in it already", warning "Could not
+  refresh an invite link's chat after a refused join"; the gate's line for someone already in reads "Fetching group
+  chat <id> by invite link"; under `.cache` debug "Invite
+  link preview for a previous caller dropped" and "Group chat join answer for a previous caller dropped"
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:reset]`,
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:join]`.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/GroupChats/PeoplePickerTests.swift`, `NewGroupChatViewModelTests.swift`
+  (`startRoom` in `submitCreatesTheChatPutsItInMineAndHandsItOn`,
+  `aLostAnswerWhoseChatLandedOpensItWithoutAPopup` and `aCreateAnsweredAfterAnUnknownOutcomeStartsNoEmptyRoom`),
+  `NewGroupChatViewModelTests+Aligning.swift`
   (the aligned create in `aDraftChangedAfterAnUnknownOutcomeIsBroughtInLineWithTheStoredChat` and
   `aFailedAligningKeepsTheSheetAndTheNextSubmitAlignsAgain`), `GroupChatSheetsViewModelTests.swift` (the add's
   read-back and catch-up, the rename), `GroupChatInfoViewModelTests.swift`).
+- Invite links: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift` (`theLinkIsReadOnceForTheChat`,
+  `onlyTheOwnerResets`, `aLostAnswerWhoseResetLandedShowsTheNewLinkWithoutAPopup`,
+  `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`), `JoinGroupChatViewModelTests.swift` (every state,
+  `aChatThatFilledUpReachesThePopupAndTheSheetCatchesUp`, `aLinkResetBeforeTheTapTurnsTheSheetDead`,
+  `aJoinAnswerForAPreviousCallerIsDropped`, `theSheetIsHeldForAsLongAsAJoinIsOut`),
+  `JoinGroupChatViewModelTests+Members.swift` (`someoneAlreadyInOpensTheChatFromMineWithoutARequest`,
+  `someoneAlreadyInWhoseChatMineDoesNotHoldFetchesIt`, `aFailedFetchForSomeoneAlreadyInReachesThePopup`) and
+  `InviteLinkSecrecyTests.swift` (no log line of either model carries a token or a link).

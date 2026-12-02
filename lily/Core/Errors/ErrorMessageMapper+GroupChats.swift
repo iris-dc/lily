@@ -14,7 +14,11 @@ nonisolated extension ErrorMessageMapper {
         case .groupChatLimit:
             groupChatLimitMessage
         case .groupChatFull:
-            ErrorMessage(title: localized("This chat is full"), body: AppBranding.GroupChats.hint(for: .tooManyPeople))
+            ErrorMessage(title: AppBranding.GroupChats.chatFull, body: AppBranding.GroupChats.hint(for: .tooManyPeople))
+        case .inviteLinkNotFound:
+            ErrorMessage(title: AppBranding.GroupChats.InviteLink.deadTitle, body: AppBranding.GroupChats.InviteLink.deadMessage)
+        case .inviteLinkUnavailable:
+            ErrorMessage(title: localized("Invite link unavailable"), body: localized("Please try again in a moment."))
         default:
             accountMessage(for: error)
         }

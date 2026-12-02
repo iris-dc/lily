@@ -44,5 +44,5 @@ plain `true` in every configuration since the AppSync transport landed. Everythi
 - Features: [`./Features/EGM.md`](./Features/EGM.md) - Landing, SignIn, Shell, Events, Create, Groups, GroupChats,
   Chat, Inbox, People, Tournaments, Profile, Interests, Feedback; data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
-  gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`) and, for the chat flag,
+  gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag,
   by `TournamentDetailViewModel`.

@@ -10,7 +10,9 @@ routes through it from elsewhere), on a regular width the conversation the Chats
 profile sheet is up (2026-11-07, the relocation contract). Anything that opens a screen from elsewhere
 (a group detail's "Open chat", an accepted invite, a tapped notification, a keyboard shortcut) selects a tab and goes
 through this type, so the tab bar and the stack roots are the only views that bind to it. It observes the session so a
-sign-out resets every per-user path.
+sign-out resets every per-user path. Beside it (2026-12-02) `InviteLinkRouter` keeps the group chat invite link the
+app was opened with until its sheet is done with it; the root presents the sign-in and join sheets from its state
+(`lily/Features/GroupChats/Views/InviteLinkPresenter.swift`).
 
 ## Interface
 
@@ -31,6 +33,13 @@ sign-out resets every per-user path.
 - Launch: `static func startTab(for state: SessionState) -> AppTab`, `static func startTab(signedIn: Bool) -> AppTab`
   [`AppNavigation.swift:AppNavigation.startTab(signedIn:)`].
 - Session callbacks: `sessionDidRestore()`, `sessionDidEnd()` [`AppNavigation.swift:AppNavigation.sessionDidEnd()`].
+- `@Observable final class InviteLinkRouter: SessionObserver` (main-actor, 2026-12-02)
+  [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter`]: `init(navigation: AppNavigation, logger: any Logging, takesLinks: Bool = AppConfig.FeatureFlags.groups && AppConfig.FeatureFlags.chat)`;
+  `private(set) var pending: Pending?`; `@discardableResult func receive(_ url: URL) -> Bool`;
+  `needsSignIn(in state: SessionState) -> Bool`; `joinable(in state: SessionState) -> Pending?`;
+  `signInDismissed(in state: SessionState)`; `drop()`; `sessionDidEnd()`.
+- `nonisolated struct Pending: Identifiable, Hashable, Sendable { let id: Int; let link: GroupChatInviteLink }`
+  [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.Pending`].
 
 ## Invariants
 
@@ -61,12 +70,32 @@ sign-out resets every per-user path.
   `docs/egm/lily/Features/Shell/Views/EGM.md`) [`AppNavigation.swift:AppNavigation`].
 - `usesSplitChats` is set by the shell from the window's layout; the model never reads a size class
   [`AppNavigation.swift:AppNavigation.usesSplitChats`].
+- `InviteLinkRouter.receive(_:)` keeps a URL only when `GroupChatInviteLink(url:)` parses it; any other URL changes
+  nothing and answers `false`. With `takesLinks` off (the groups or the chat flag off: a group chat needs both, and
+  such a build has no screen to join into) a link is logged and ignored the same way, and nothing yields to it.
+  The link that is already pending answers `true` and changes nothing, since the
+  system may hand one universal link over both as a URL and as a user activity. Another link replaces the pending
+  one under the next `id` (a count of the links kept, never the token) and clears
+  `navigation.isProfilePresented`, since the root cannot present over the profile sheet
+  [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.receive(_:)`].
+- `needsSignIn(in:)` is a pending link with nobody signed in (a guest and a signed-out visitor alike);
+  `joinable(in:)` is the pending link once someone is. `signInDismissed(in:)` drops the link only when the state is
+  still not signed in: the sign-in sheet closing itself after a sign-in keeps it for the join sheet. `drop()` and
+  `sessionDidEnd()` clear it. Nothing here joins a chat
+  [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.signInDismissed(in:)`].
 
 ## Side Effects
 
 - Mutates its own observable state only; no I/O, no logging. Reads `AppConfig.FeatureFlags.chat`
   [`AppNavigation.swift:AppNavigation`].
+- `InviteLinkRouter` writes `navigation.isProfilePresented` and logs under `.groups` without ever naming a URL or a
+  token: info "Invite link received (<n> this run)" and "Invite link dropped: the sign-in was closed", "Invite link ignored: group chats are switched off in this build", debug
+  "Ignored a URL that is no invite link" and "Invite link received again; its sheet stands"; it reads
+  `AppConfig.FeatureFlags.groups` and `.chat` through its `takesLinks` default [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter`].
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Navigation`)
+- `lilyTests/Navigation/InviteLinkRouterTests.swift` (`anyoneElseSignsInFirstAndTheLinkIsKept`,
+  `closingTheSignInDropsTheLink`, `aSecondLinkReplacesTheFirstAndTheSameLinkAgainChangesNothing`,
+  `aBuildWithoutGroupChatsIgnoresTheLink`, `noLineNamesTheLink`).

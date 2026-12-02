@@ -147,7 +147,7 @@ extension TranscriptScrollPolicyTests {
     /// wherever the row left it; the reader's touch during it takes over.
     @Test func theSlidesRestResumesFollowingAndPins() {
         var policy = reading()
-        policy.rowArrived(bubble(isOwn: true))
+        policy.rowArrived(bubble(isOwn: true), at: snapshot())
         let before = snapshot(offsetY: 300, isAtBottom: false)
         let grown = snapshot(offsetY: 300, contentHeight: 2_010, isAtBottom: false)
         #expect(policy.geometryChanged(from: before, to: grown, hasRows: true, canLoadOlder: true, oldestID: oldest)
@@ -156,7 +156,7 @@ extension TranscriptScrollPolicyTests {
                 == .scrollToBottom)
         #expect(policy.isFollowing)
         var touched = reading()
-        touched.rowArrived(bubble(isOwn: true))
+        touched.rowArrived(bubble(isOwn: true), at: snapshot())
         touched.scrollPhaseChanged(to: .touched, at: before)
         #expect(touched.geometryChanged(from: before, to: grown, hasRows: true, canLoadOlder: true, oldestID: oldest)
                 == .none, "the reader's touch cancels the fetch")
@@ -232,13 +232,13 @@ extension TranscriptScrollPolicyTests {
 
     /// Under Reduce Motion the glide is applied as an instant pin and the policy hears it: the ride's flag does not
     /// wait for a rest that never comes, the landing is exempt like any pin's, and a later scroll up is the reader's.
-    @Test func aGlideLandedAtOnceLeavesNoRideBehind() {
+    @Test func aGlideThatLandsAtOnceLeavesNoRideBehind() {
         var policy = settled()
         let keyboardUp = snapshot(offsetY: 1_200, bottomInset: 380)
         let keyboardGone = snapshot(offsetY: 1_200)
         #expect(policy.geometryChanged(from: keyboardUp, to: keyboardGone, hasRows: true, canLoadOlder: true, oldestID: oldest)
                 == .glideToBottom)
-        policy.glideLandedAtOnce()
+        policy.landedAtOnce()
         let landing = snapshot(offsetY: 900)
         #expect(policy.geometryChanged(from: keyboardGone, to: landing, hasRows: true, canLoadOlder: true, oldestID: oldest)
                 == .none)
@@ -262,7 +262,7 @@ extension TranscriptScrollPolicyTests {
     @Test func nothingFollowsBeforeTheFirstSettle() {
         var policy = TranscriptScrollPolicy()
         #expect(!policy.isFollowing)
-        policy.rowArrived(.pending(PendingMessage(draft: MessageDraft(clientMessageID: "c-1"), sentAt: .now)))
+        policy.rowArrived(.pending(PendingMessage(draft: MessageDraft(clientMessageID: "c-1"), sentAt: .now)), at: snapshot())
         policy.scrollPhaseChanged(to: .resting, at: snapshot())
         #expect(!policy.isFollowing)
     }

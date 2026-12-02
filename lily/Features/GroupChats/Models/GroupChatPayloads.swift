@@ -22,3 +22,16 @@ nonisolated struct AddGroupChatMembersPayload: Encodable, Equatable, Sendable {
 nonisolated struct RenameGroupChatPayload: Encodable, Equatable, Sendable {
     let name: String
 }
+
+/// The body of `POST /api/group-chats/invite-links/preview` and `/join`: the token of the link the caller holds. It
+/// travels here and never in a path or a query; the value prints without it.
+nonisolated struct GroupChatInviteTokenPayload: Encodable, Equatable, Sendable, CustomStringConvertible {
+    let token: String
+
+    var description: String { "GroupChatInviteTokenPayload(token: \(AppConfig.InviteLinks.redacted))" }
+}
+
+/// The answer of `POST /api/group-chats/{id}/invite-link` and of its `/reset`: the chat's link.
+nonisolated struct GroupChatInviteLinkAnswer: Decodable, Equatable, Sendable {
+    let url: URL
+}

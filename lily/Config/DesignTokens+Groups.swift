@@ -30,6 +30,10 @@ nonisolated extension DesignTokens.Symbols {
     static let newChat = "square.and.pencil"
     /// Putting people into a group chat: the invite's glyph, since both bring a person in.
     static let addPeople = invite
+    /// A group chat's invite link: its action on the info screen, and the mark of a link that no longer works.
+    static let inviteLink = "link"
+    /// Copy, once the link is on the pasteboard.
+    static let copied = "checkmark"
     /// A picked and a pickable row of a people picker, as a poll marks its choices.
     static let picked = pollChosen
     static let pickable = pollChoice
@@ -59,6 +63,9 @@ nonisolated extension DesignTokens.Layout {
     static let cardDescriptionLines = 2
     /// Within this many points of the end the chat list counts as scrolled to the bottom and follows new messages.
     static let atBottomThreshold: CGFloat = 24
+    /// A fall of the transcript's bottom within this of what the composer said a sent draft gives back is the
+    /// composer's, and the room is kept under the arriving row; any other fall is the keyboard's or the window's.
+    static let composerGiveBackTolerance: CGFloat = 1
     /// Fixed slot above the oldest loaded message; the older-page spinner shows in it, so loading never shifts the rows.
     static let olderPageSlotHeight: CGFloat = 28
     /// Scrolling to within this many points of the top asks for the page before the oldest loaded message.

@@ -11,6 +11,21 @@ nonisolated extension AppConfig {
         /// names it.
         static let maxChats = 100
     }
+
+    /// A group chat's invite link, `https://<host>/join#<token>`. The token rides in the fragment, which no browser
+    /// sends, and is a secret: whoever holds it may join, so it goes into request bodies only and into no log line.
+    enum InviteLinks {
+        static let scheme = "https"
+        /// The one host a link is honoured on, the associated domain of the app's entitlement.
+        static let host = "api.iskra.red"
+        static let path = "/join"
+        /// 128 random bits as base64url without padding, the backend's pattern.
+        static let tokenPattern = "^[A-Za-z0-9_-]{22}$"
+        /// What a link or a token prints as, so an interpolation by mistake discloses nothing.
+        static let redacted = "<redacted>"
+        /// How long the Copy button reads "Copied".
+        static let copiedDuration: Duration = .seconds(2)
+    }
 }
 
 nonisolated extension AppConfig.API.Paths {
@@ -33,4 +48,25 @@ nonisolated extension AppConfig.API.Paths {
     static func groupChatMembers(id: String) -> String {
         "\(groupChat(id: id))/members"
     }
+
+    /// `POST` answers the chat's invite link, made now when it has none.
+    static func groupChatInviteLink(id: String) -> String {
+        "\(groupChat(id: id))/invite-link"
+    }
+
+    /// `POST` ends the chat's invite link and answers a new one; owner only.
+    static func groupChatInviteLinkReset(id: String) -> String {
+        "\(groupChatInviteLink(id: id))/reset"
+    }
+
+    /// `POST {token}` answers what the holder of a link sees before joining.
+    static let groupChatInvitePreview = "\(groupChats)/invite-links/preview"
+    /// `POST {token}` puts the caller into the link's chat.
+    static let groupChatInviteJoin = "\(groupChats)/invite-links/join"
+}
+
+nonisolated extension AppConfig.LaunchArguments {
+    /// Takes the next argument as a link the app was opened with, e.g. `-open-url https://api.iskra.red/join#<token>`:
+    /// a UI test cannot tap a universal link.
+    static let openURL = "-open-url"
 }

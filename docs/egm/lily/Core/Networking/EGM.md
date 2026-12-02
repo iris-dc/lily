@@ -17,20 +17,21 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 - Children: [Interfaces](./Interfaces/EGM.md) (`APIClient`), [Models](./Models/EGM.md) (`APIRequest`, `APIError`,
   `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`),
   [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
-- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 63 cases whose raw values are Laurel's codes
+- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 64 cases whose raw values are Laurel's codes
   (`EVENT_NOT_FOUND`, `EVENT_FULL`, `ALREADY_JOINED`, `NOT_A_PARTICIPANT`, `HOST_CANNOT_LEAVE`, `NOT_HOST`,
   `CAPACITY_TOO_LOW`, `TRY_AGAIN`, `RATE_LIMITED`, `REQUEST_TOO_LARGE`, `CONTENT_REJECTED`, `FORBIDDEN`, `NOT_A_MEMBER`, `BANNED`,
   `ACCOUNT_SUSPENDED`, `TERMS_REQUIRED`, `GROUP_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `USER_NOT_FOUND`, `EVENT_ID_TAKEN`, `EVENT_ID_REUSED`,
   `GROUP_ID_TAKEN`, `GROUP_ID_REUSED`, `GROUP_FULL`, `OWNER_CANNOT_LEAVE`, `MEMBER_BANNED`, `MEMBERSHIP_LIMIT`, `INVITE_EXPIRED`,
   `INVITE_NOT_PENDING`, `INBOX_ITEM_NOT_FOUND`, `ALREADY_MEMBER`, `CANNOT_INVITE`, `INVITE_LIMIT`, `BLOCK_LIMIT`, `CONVERSATION_LIMIT`,
   `GROUP_CHAT_LIMIT` (2026-12-01: the caller owns the maximum number of group chats, `AppError.groupChatLimit`;
-  answered by a group chat's create alone), `REPLY_TARGET_NOT_FOUND`, `ATTACHMENT_NOT_FOUND`, `ATTACHMENT_TOO_LARGE`, `ATTACHMENT_TYPE_NOT_ALLOWED`,
+  answered by a group chat's create alone), `INVITE_LINK_NOT_FOUND` (2026-12-02: a group chat's invite link that
+  is unknown, was reset, or whose chat is gone, `AppError.inviteLinkNotFound`), `REPLY_TARGET_NOT_FOUND`, `ATTACHMENT_NOT_FOUND`, `ATTACHMENT_TOO_LARGE`, `ATTACHMENT_TYPE_NOT_ALLOWED`,
   `ATTACHMENTS_DISABLED`, `POLLS_NOT_ALLOWED`, `NOT_A_POLL`, `POLL_ANONYMOUS`, `NOT_PINNABLE`, `TOO_MANY_PINS`,
   `TOURNAMENT_NOT_FOUND`, `TOURNAMENT_ID_TAKEN`, `TOURNAMENT_ID_REUSED`, `TOURNAMENT_LIMIT`, `NOT_ORGANIZER`,
   `TOURNAMENT_LOCKED`, `REGISTRATION_CLOSED`, `TOURNAMENT_FULL`, `ALREADY_ENTERED`, `TEAM_FULL`, `ENTRY_NOT_FOUND`,
   `NOT_ENOUGH_ENTRIES`, `MATCH_NOT_FOUND`, `NOT_IN_MATCH`, `MATCH_NOT_READY`, `DRAW_NOT_ALLOWED`, `EVENT_STARTED`
   (2026-11-15)); `var appError: AppError`
-  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 71 codes are these 63 plus eight with no case
+  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 71 codes (2026-12-02) are these 64 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case
   on purpose: the framework codes `VALIDATION_FAILED`, `UNAUTHENTICATED`, `INTERNAL_ERROR`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
   `UNSUPPORTED_MEDIA_TYPE` and the operator codes `REPORT_NOT_FOUND`, `FEEDBACK_NOT_FOUND`, which fall to the route's fallback.
 - `extension APIError { func appError(fallback: AppError) -> AppError }` [`lily/Core/Networking/APIFailureMapping.swift:APIError.appError(fallback:)`].
@@ -62,7 +63,7 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 
 - `BackendErrorCode.appError` is an exhaustive switch (a new code without a mapping fails to compile; exhaustive as a
   switch, not as a copy of Laurel's list). Same-named cases map one to one (`groupChatLimit` to `.groupChatLimit`
-  among them, 2026-12-01); the exceptions are `rateLimited` to
+  among them, 2026-12-01, and `inviteLinkNotFound` to `.inviteLinkNotFound`, 2026-12-02); the exceptions are `rateLimited` to
   `.rateLimited(retryAfter: nil)`, `forbidden` to `.insufficientRole`, `banned` to `.bannedFromGroup`, `eventIdTaken` to
   `.eventCreationFailed`, `groupIdTaken` to `.groupCreationFailed`, `eventIdReused`, `groupIdReused` and
   `tournamentIdReused` to `.createIdReused`, `membershipLimit` to `.membershipLimitReached`, `inviteNotPending` and
@@ -131,4 +132,4 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Networking`:
   `SendFailingWithTests`, `LostRaceTests`, `WriteGateTests`, `LostAnswerTests`, `CreateFlowTests`; `BackendErrorCode`'s
-  63 cases, their mappings and the eight Laurel codes without a case are pinned by `lilyTests/Errors/BackendErrorCodeTests`)
+  64 cases, their mappings and the eight Laurel codes without a case are pinned by `lilyTests/Errors/BackendErrorCodeTests`)

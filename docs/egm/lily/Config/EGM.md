@@ -54,7 +54,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `/api/group-chats` (`POST` creates a chat or answers the one already under the client id), `groupChatCandidates` =
   `/api/group-chats/candidates`, and `groupChat(id:)` (`/api/group-chats/{id}`, `PUT` renames),
   `groupChatCandidates(id:)` (`.../candidates`), `groupChatMembers(id:)` (`.../members`, `POST` adds people), each
-  nested path derived from its parent.
+  nested path derived from its parent. The invite link routes (2026-12-02): `groupChatInviteLink(id:)`
+  (`/api/group-chats/{id}/invite-link`, `POST` answers the chat's link, made now when it has none),
+  `groupChatInviteLinkReset(id:)` (`.../invite-link/reset`, `POST`, owner only), `groupChatInvitePreview` =
+  `/api/group-chats/invite-links/preview` and `groupChatInviteJoin` = `/api/group-chats/invite-links/join` (both
+  `POST {token}`: the token rides in the body, never in a path).
 - `LaunchArguments` (`lily/Config/AppConfig.swift:AppConfig.LaunchArguments`): `isHonored` is `true` under `#if DEBUG`;
   `flagPrefix = "-"`. Flags: `-reset-session`, `-mock-location`, `-start-as-guest`, `-mock-auth`, `-mock-auth-confirm`,
   `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`, `-hold-popups`, `-freeze-aurora`, `-mock-attachment-picker`,
@@ -62,7 +66,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `-mock-interests` (`mockInterests`, 2026-12-01, declared in `lily/Config/AppConfig+Interests.swift`: with the mock
   events a new account's profile has never answered what it is into, as on the backend, so the interests page can be
   walked; without it the mock profile starts with the answer "none" and nothing is asked). Value-taking: `-api-base-url`, `-mock-user-id`,
-  `-app-language`, `-realtime-endpoint`. `static func value(following: String, in: [String]) -> String?`;
+  `-app-language`, `-realtime-endpoint`, `-open-url` (2026-12-02, `lily/Config/AppConfig+GroupChats.swift`: a link
+  the app is opened with, as a universal link would be, since a UI test cannot tap one). `static func value(following: String, in: [String]) -> String?`;
   `static func appLanguage(from: [String]) -> AppLanguage?` (`lily/Config/AppConfig+Localization.swift`).
 - `FeatureFlags` (`lily/Config/AppConfig+FeatureFlags.swift:AppConfig.FeatureFlags`): `groups`, `chat`, and
   `tournaments` (`lily/Config/AppConfig+Tournaments.swift`) are plain `true` in every configuration (since 2026-11-13,
@@ -118,6 +123,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   fewest it starts with and the most it ever has), `pickedRange = (memberRange.lowerBound - 1)...(memberRange.upperBound - 1)`
   (`2...49`, how many the creator picks: everyone in `memberRange` but themselves), `maxChats = 100` (Laurel's
   `group-chats.max-per-user`, counted over the chats a person owns; the copy of `GROUP_CHAT_LIMIT` names it). A chat's name takes `Groups.nameLength`.
+- `InviteLinks` (`lily/Config/AppConfig+GroupChats.swift:AppConfig.InviteLinks`, 2026-12-02; a group chat's invite
+  link is `https://<host>/join#<token>`): `scheme = "https"`, `host = "api.iskra.red"` (the associated domain of the
+  app's entitlement: `applinks:api.iskra.red` in `lily.entitlements`, which Release alone signs with;
+  `lily.debug.entitlements` stays empty so a personal team can install Debug and Staging builds, where a link
+  therefore opens in Safari), `path = "/join"`, `tokenPattern =
+  "^[A-Za-z0-9_-]{22}$"` (128 random bits as base64url without padding, the backend's pattern), `redacted =
+  "<redacted>"` (what a link or a token prints as) and `copiedDuration = .seconds(2)` (how long Copy reads "Copied").
 - Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
   `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Interests.offered: [EventType]` (`lily/Config/AppConfig+Interests.swift`, 2026-12-01: the sports the interests picker offers, `EventType.known` without `.other`, which says nothing about what to put first — 33 types in the known order — and `Interests.entryCheckDeadline: Duration = .seconds(3)`, how long the landing stays up after a sign-in on it while the profile is read; past it the shell shows and the account is asked on its next launch); `Feedback`
   (`messageMaxLength = 2000`, `replyEmailMaxLength = 254`, `detailMaxLength = 80`); `Currency` (`defaultCode = "EUR"`,
@@ -158,7 +170,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   short title `renameTitle` (role key "Rename (title)"); `save`, aliasing
   `Events.Edit.save`; `leave` "Leave chat"; `delete`, aliasing `Chat.deleteChat`; `report` "Report chat"; `more`
   "Chat actions"; `deleteConfirmation` "Delete this chat for everyone?"; `removeConfirmation(memberName:)` "Remove
-  %@ from the chat?"; and `hint(for: GroupChatDraft.Issue)`), `Chats`, `Inbox`, `Intro` (+ `Chat`), `Feedback`, `DisplayName`, `About`
+  %@ from the chat?"; `hint(for: GroupChatDraft.Issue)`; and, 2026-12-02, `chatFull` "This chat is full" with the
+  nested `InviteLink`: `action` "Invite link", the sheet's short `title` (role key "Invite link (title)"), `share`
+  and `copy` (aliasing `Chat.Attachments.share` and `Chat.copyMessage`), `copied` "Copied", `note` "Anyone with the
+  link can join this chat.", `reset` "Reset link", `resetConfirmation` "Reset the invite link?", `resetMessage` "The
+  current link stops working, also for people who were removed from the chat.", `join` "Join chat", `open`
+  (aliasing `Groups.openChat`), `deadTitle` "This invite link no longer works" and `deadMessage` "Ask someone in the
+  chat for a new one."), `Chats`, `Inbox`, `Intro` (+ `Chat`), `Feedback`, `DisplayName`, `About`
   (`lily/Config/AppBranding+Profile.swift`: `title`, `subtitle`, `defaultSubtitle`, `placeholder`, `footer`, `save`,
   `tooLong(limit:)`), `DeletedUser` (same file, 2026-11-07: `name`, the localized "Deleted user" the `Tombstone`
   helper shows over a deleted account's snapshots), `Interests` (`lily/Config/AppBranding+Interests.swift`,
@@ -338,6 +356,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `interestBubbleLabelMinimumScale` 0.7; the large chip the picker falls back to at the accessibility text sizes
   takes `Layout.largeChipHorizontalPadding` 14 and `largeChipVerticalPadding` 10 from `DesignTokens.swift`
   (`lilyLargeChip`, `ChoiceChip`'s `.large` size, a size up from the caption chips' `chipVerticalPadding` 6).
+  The invite link glyphs (2026-12-02): `Symbols.inviteLink = "link"` (the link's action on a chat's info screen and
+  the mark of a link that no longer works) and `Symbols.copied = "checkmark"` (Copy, once the link is on the
+  pasteboard). The transcript's give-back tolerance (2026-12-02, `lily/Config/DesignTokens+Groups.swift`):
+  `Layout.composerGiveBackTolerance` 1, beside `atBottomThreshold` 24 — a fall of the transcript's bottom within
+  this many points of what the composer said a sent draft gives back is the composer's
+  (`lily/Features/Chat/State/ComposerGiveBack.swift:ComposerGiveBack.claims`), and the room is kept under the
+  arriving row; any other fall is the keyboard's or the window's.
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -366,7 +391,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   button; the compose sheet's `new-chat-name`, `new-chat-create`, `new-chat-cancel` and `new-chat-status`; the info
   screen's `group-chat-more`, `group-chat-open-chat`, `group-chat-add-people`, `group-chat-rename`,
   `group-chat-leave` and `group-chat-delete`; the add-people sheet's `add-people-submit` and `add-people-cancel`;
-  the rename sheet's `rename-chat-name`, `rename-chat-save` and `rename-chat-cancel`; `peoplePick(_:)`), +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
+  the rename sheet's `rename-chat-name`, `rename-chat-save` and `rename-chat-cancel`; `peoplePick(_:)`; and,
+  2026-12-02, nine more for the invite link: the info screen's `group-chat-invite-link`, the link sheet's
+  `invite-link-value`, `invite-link-share`, `invite-link-copy`, `invite-link-reset` and `invite-link-done`, the
+  join sheet's `join-chat-submit`, `join-chat-close` and `join-chat-dead`; none carries a token), +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
   button; 2026-11-14), +Inbox, +Feedback, +Moderation, +People (`profile-message`, `profile-bio`,
   `sharedEventRow(_:)`; `peopleRow` = `people-row`, the detail screens' one People-card row, 2026-11-28 —
   replacing the 2026-11-27 redesign's `people-hosting-row` / `people-going-row` pair),
@@ -516,3 +544,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Run: `./scripts/ci.sh unit` (suites `lilyTests/Config/AppBrandingTests.swift`, `GroupsConfigTests.swift`, `LaunchArgumentsTests.swift`; the group chat hints through `lilyTests/GroupChats/GroupChatModelsTests.everyDraftIssueHasAHint`).
 - Run: `./scripts/ci.sh lint` (`scripts/l10n-check.py` checks every `localized("...")` literal against
   `lily/Localizable.xcstrings`: one key per literal, every key used, every language present).
+- Invite links (2026-12-02): `lilyTests/GroupChats/GroupChatInviteLinkTests.theHostIsTheProductionAPIs` pins
+  `InviteLinks.host` to the production API's; `lilyTests/App/AppDependenciesGroupChatTests.swift`
+  (`AppDependenciesInviteLinkTests.openURLKeepsAnInviteLinkAndIgnoresAnythingElse`) pins `-open-url`;
+  `LilyGroupChatTests+Invites` mirrors the nine identifiers and the fixture tokens.
+- The give-back tolerance (2026-12-02): `lilyTests/Chat/ComposerGiveBackTests`
+  (`theFallThatMatchesTheSentDraftIsClaimedOnce` claims a fall 0.3 pt off the 40 pt announced;
+  `anotherFallOrALateOneIsNotTheComposers` refuses one of another size).

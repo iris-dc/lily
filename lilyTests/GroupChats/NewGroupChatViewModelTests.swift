@@ -4,13 +4,15 @@ import Testing
 
 @MainActor
 struct NewGroupChatViewModelTests {
-    private let harness = GroupHarness()
-    private let chats = FakeGroupChatRepository()
-    private let opened = Recorded<SportGroup>()
-    private let clientID = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
-    private let marta = InviteCandidate.fixture(userId: "u-2", displayName: "Marta")
-    private let ayse = InviteCandidate.fixture(userId: "u-3", displayName: "Ayşe")
-    private let noor = InviteCandidate.fixture(userId: "u-4", displayName: "Noor")
+    let harness = GroupHarness()
+    let chats = FakeGroupChatRepository()
+    let opened = Recorded<SportGroup>()
+    let clientID = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"
+    let marta = InviteCandidate.fixture(userId: "u-2", displayName: "Marta")
+    let ayse = InviteCandidate.fixture(userId: "u-3", displayName: "Ayşe")
+    let noor = InviteCandidate.fixture(userId: "u-4", displayName: "Noor")
+
+    let started = Recorded<SportGroup>()
 
     private func makeViewModel() -> NewGroupChatViewModel {
         NewGroupChatViewModel(repository: chats,
@@ -21,11 +23,12 @@ struct NewGroupChatViewModelTests {
                               logger: harness.logger,
                               clientID: clientID,
                               tryAgainDelay: .zero,
+                              startRoom: started.record,
                               onCreated: opened.record)
     }
 
     /// A sheet that loaded its people, with a name typed and the first `picks` picked.
-    private func filledSheet(name: String = "Friday padel", picks: Int = 2) async -> NewGroupChatViewModel {
+    func filledSheet(name: String = "Friday padel", picks: Int = 2) async -> NewGroupChatViewModel {
         chats.candidatesResult = .success([marta, ayse, noor])
         let viewModel = makeViewModel()
         await viewModel.prepare()
@@ -61,6 +64,7 @@ struct NewGroupChatViewModelTests {
         let created = try #require(viewModel.createdChat)
         #expect(viewModel.isDone && !viewModel.isSubmitting && created.id == clientID && created.role == .owner)
         #expect(harness.store.groups.map(\.id) == [clientID] && opened.values == [created])
+        #expect(started.values == [created], "a chat the create answered starts with an empty room")
         #expect(harness.presentedError == nil && chats.renames.isEmpty && chats.additions.isEmpty)
         #expect(harness.repository.rosterRequests.isEmpty, "a first attempt's chat can only be this draft's")
         let line = try #require(harness.logs(.info).first { $0.contains("created") })
@@ -120,6 +124,23 @@ struct NewGroupChatViewModelTests {
         #expect(harness.repository.fetchedGroupIDs == [clientID])
         #expect(viewModel.createdChat == landed && opened.values == [landed] && harness.presentedError == nil)
         #expect(harness.repository.rosterRequests.isEmpty && chats.renames.isEmpty, "the same draft needs no aligning")
+        #expect(started.values.isEmpty, "a chat found later may hold messages already")
+    }
+
+    /// After an attempt whose outcome stayed unknown, a create that answers may be that attempt's chat replayed:
+    /// somebody may have written in it since, so its room is loaded like any other.
+    @Test func aCreateAnsweredAfterAnUnknownOutcomeStartsNoEmptyRoom() async {
+        chats.createResult = .failure(.network)
+        let viewModel = await filledSheet()
+        await viewModel.submit()
+        #expect(harness.presentedError == .network && !viewModel.isDone)
+
+        let created = SportGroup.groupChatFixture(id: clientID, memberCount: 3, role: .owner)
+        chats.createResult = .success(created)
+        await viewModel.submit()
+
+        #expect(viewModel.isDone && opened.values == [created])
+        #expect(started.values.isEmpty)
     }
 
     @Test func aLostAnswerWhoseChatDidNotLandOrIsSomeoneElsesKeepsThePopup() async {
@@ -132,97 +153,6 @@ struct NewGroupChatViewModelTests {
         chats.createResult = .failure(.groupChatCreationFailed)
         await viewModel.submit()
         #expect(harness.presentedError == .groupChatCreationFailed && !viewModel.isDone && opened.values.isEmpty)
-    }
-
-    /// An attempt with Marta and Ayşe landed and its answer was lost; the draft then swapped Ayşe for Noor under
-    /// another name. The stored chat is brought in line before it opens: renamed, Ayşe removed, Noor added. Someone
-    /// another member put in meanwhile is not the draft's to remove.
-    @Test func aDraftChangedAfterAnUnknownOutcomeIsBroughtInLineWithTheStoredChat() async throws {
-        chats.createResult = .failure(.network)
-        let viewModel = await filledSheet()
-        await viewModel.submit()
-        #expect(harness.presentedError == .network && !viewModel.isDone)
-
-        let stored = SportGroup.groupChatFixture(id: clientID, memberCount: 3, role: .owner)
-        harness.repository.result = .success([stored])
-        harness.repository.members = [.fixture(userId: TestFixtures.user.id, role: .owner), .fixture(userId: "u-2"),
-                                      .fixture(userId: "u-3"), .fixture(userId: "u-9")]
-        chats.createResult = .failure(.createIdReused)
-        chats.addResult = .success(.groupChatFixture(id: clientID, memberCount: 4, role: .owner))
-        viewModel.name = "Saturday padel"
-        viewModel.picker.toggle(ayse)
-        viewModel.picker.toggle(noor)
-
-        await viewModel.submit()
-
-        #expect(chats.renames == [.init(id: clientID, name: "Saturday padel")])
-        #expect(chats.additions == [.init(chatID: clientID, userIDs: ["u-4"])], "Marta is in already")
-        #expect(harness.repository.removals.map(\.userID) == ["u-3"], "neither the creator nor Marta's guest goes")
-        #expect(viewModel.isDone && opened.values.count == 1 && harness.store.groups.map(\.id) == [clientID])
-        #expect(harness.logs(.info).contains { $0.contains("brought in line with its draft") })
-    }
-
-    /// The same when the later attempt never reached the backend and the lookup finds the earlier attempt's chat.
-    @Test func aChangedDraftIsAlignedWithAChatTheLookupFinds() async {
-        chats.createResult = .failure(.network)
-        let viewModel = await filledSheet()
-        await viewModel.submit()
-
-        harness.repository.result = .success([.groupChatFixture(id: clientID, memberCount: 3, role: .owner)])
-        harness.repository.members = [.fixture(userId: "u-2"), .fixture(userId: "u-3")]
-        viewModel.picker.toggle(ayse)
-        viewModel.picker.toggle(noor)
-
-        await viewModel.submit()
-
-        #expect(chats.additions == [.init(chatID: clientID, userIDs: ["u-4"])])
-        #expect(harness.repository.removals.map(\.userID) == ["u-3"] && chats.renames.isEmpty)
-        #expect(viewModel.isDone)
-    }
-
-    /// Only an attempt that may have landed can leave another chat behind: after a plain refusal, or once the create
-    /// itself answers, the chat is the draft's and nothing is read or changed.
-    @Test func aChatTheCreateAnswersNeedsNoAligning() async {
-        chats.createResult = .failure(.contentRejected)
-        let viewModel = await filledSheet()
-        await viewModel.submit()
-        #expect(harness.presentedError == .contentRejected && !viewModel.isDone)
-
-        chats.createResult = .failure(.network)
-        viewModel.name = "Saturday padel"
-        await viewModel.submit()
-        #expect(!viewModel.isDone, "nothing under the id")
-
-        chats.createResult = nil
-        viewModel.picker.toggle(noor)
-        await viewModel.submit()
-
-        #expect(viewModel.isDone && opened.values.count == 1)
-        #expect(harness.repository.rosterRequests.isEmpty && chats.renames.isEmpty && chats.additions.isEmpty)
-        #expect(harness.repository.removals.isEmpty)
-    }
-
-    /// The chat exists whatever the sheet does next, so Chats lists it as it stands; a person the backend no longer
-    /// knows is let go by a fresh list here too.
-    @Test func aFailedAligningKeepsTheSheetAndTheNextSubmitAlignsAgain() async {
-        chats.createResult = .failure(.network)
-        let viewModel = await filledSheet()
-        await viewModel.submit()
-        harness.repository.result = .success([.groupChatFixture(id: clientID, memberCount: 3, role: .owner)])
-        harness.repository.members = [.fixture(userId: "u-2"), .fixture(userId: "u-3")]
-        viewModel.picker.toggle(ayse)
-        viewModel.picker.toggle(noor)
-        chats.addResult = .failure(.userNotFound)
-        chats.candidatesResult = .success([marta, ayse, noor])
-
-        await viewModel.submit()
-        #expect(!viewModel.isDone && harness.presentedError == .userNotFound && opened.values.isEmpty)
-        #expect(harness.store.groups.map(\.id) == [clientID], "Chats lists the chat that exists")
-        #expect(chats.candidateRequests.count == 2, "the people are read again")
-
-        chats.addResult = .success(.groupChatFixture(id: clientID, memberCount: 4, role: .owner))
-        await viewModel.submit()
-        #expect(viewModel.isDone && chats.additions.count == 2)
     }
 
     /// A pick the backend does not know is let go by a fresh list that no longer names them.

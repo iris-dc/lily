@@ -19,8 +19,8 @@ module and bundle id (`iris.lily`) keep it; the home screen says iskra.
 - **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a few words
   about yourself and the sports you are into (asked once after sign-in; matching events, groups and tournaments come
   first), showing another player what you share with them (groups, games, tournaments); direct conversations,
-  group chats of 3 to 50 people started from the Chats tab, an inbox for invites, reminders and account notices, push
-  notifications once the Apple Developer account exists.
+  group chats of 3 to 50 people started from the Chats tab and joined by an invite link, an inbox for invites,
+  reminders and account notices, push notifications once the Apple Developer account exists.
 - **Seven languages** (en, ru, es, fr, uk, pl, pt), prices in your currency, iPhone and iPad layouts.
 
 Every configuration ships the full set: groups, chat (with conversations and the inbox) and tournaments are on in
@@ -84,7 +84,9 @@ every build from Xcode reports `1.0 (1)`); a release bumps the marketing version
 
 Useful launch arguments (debug builds only): `-mock-events` and `-mock-auth` run the app on in-memory fixtures with
 no backend; `-start-as-guest` skips the landing; `-app-language ru` shows a language; `-api-base-url
-http://<mac-name>.local:8080` points a phone at a Laurel running on your Mac. A debug build on the simulator talks to
+http://<mac-name>.local:8080` points a phone at a Laurel running on your Mac; `-open-url
+https://api.iskra.red/join#MockMorningRunnersLink` opens the app with a group chat's invite link (that one is the
+mock's). A debug build on the simulator talks to
 `http://localhost:8080`; a debug build on a phone and every release build talk to `https://api.iskra.red`.
 
 ## Test it

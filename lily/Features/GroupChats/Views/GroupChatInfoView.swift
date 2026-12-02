@@ -1,21 +1,22 @@
 import SwiftUI
 
 /// A group chat's info screen, reached from the chat's info button: its mark, name and size on top, the members with
-/// the removals the owner has on each row, the people to add in the pinned bar (with Open chat when the screen was
-/// not reached from the chat), and the menu that manages the chat: rename, report, leave, delete. The view model
-/// decides what the caller may do; this draws it and hosts the sheets and confirmations.
+/// the removals the owner has on each row, the people to add and the invite link in the pinned bar (`+Bar`, with
+/// Open chat when the screen was not reached from the chat), and the menu that manages the chat: rename, report,
+/// leave, delete. The view model decides what the caller may do; this draws it and hosts the sheets and confirmations.
 struct GroupChatInfoView: View {
-    @State private var viewModel: GroupChatInfoViewModel
+    /// Internal, not private, where the `+Bar` sibling reads them.
+    @State var viewModel: GroupChatInfoViewModel
     @State private var members: MembersViewModel
-    @State private var presentedSheet: InfoSheet?
+    @State var presentedSheet: InfoSheet?
     @State private var confirmation: GroupConfirmation?
     private let dependencies: AppDependencies
     @Environment(\.dismiss) private var dismiss
 
     private typealias Copy = AppBranding.GroupChats
 
-    private enum InfoSheet: String, Identifiable {
-        case addPeople, rename, report
+    enum InfoSheet: String, Identifiable {
+        case addPeople, inviteLink, rename, report
 
         var id: String { rawValue }
     }
@@ -24,12 +25,6 @@ struct GroupChatInfoView: View {
     private struct StoreKey: Hashable {
         let changes: Int
         let loads: Int
-    }
-
-    /// What the bar draws, as one value: a change animates its reshuffle.
-    private struct BarKey: Equatable {
-        let canAddPeople: Bool
-        let showsChat: Bool
     }
 
     init(viewModel: GroupChatInfoViewModel, dependencies: AppDependencies) {
@@ -88,49 +83,6 @@ struct GroupChatInfoView: View {
                message: { _ in })
     }
 
-    /// What a member does in the chat: add people, and open the chat when this screen was not reached from it. The
-    /// chat is the primary where it shows; else adding people is. A caller offered neither gets no bar.
-    private var actionBar: some View {
-        Group {
-            if viewModel.detail.showsOpenChat {
-                DetailActionBar {
-                    if viewModel.canAddPeople {
-                        Button {
-                            presentedSheet = .addPeople
-                        } label: {
-                            Image(systemName: DesignTokens.Symbols.addPeople)
-                        }
-                        .lilyGlassIconButton()
-                        .accessibilityLabel(Copy.addPeople)
-                        .accessibilityIdentifier(AccessibilityIdentifiers.groupChatAddPeople)
-                        .detailBarIconTransition()
-                    }
-                } primary: {
-                    Button {
-                        viewModel.detail.openChat()
-                    } label: {
-                        DetailBarPrimaryLabel(title: AppBranding.Groups.openChat, systemImage: DesignTokens.Symbols.chat)
-                    }
-                    .lilyProminentButton()
-                    .accessibilityLabel(AppBranding.Groups.openChat)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.groupChatOpenChat)
-                }
-            } else if viewModel.canAddPeople {
-                DetailActionBar {} primary: {
-                    Button {
-                        presentedSheet = .addPeople
-                    } label: {
-                        DetailBarPrimaryLabel(title: Copy.addPeople, systemImage: DesignTokens.Symbols.addPeople)
-                    }
-                    .lilyProminentButton()
-                    .accessibilityLabel(Copy.addPeople)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.groupChatAddPeople)
-                }
-            }
-        }
-        .detailMorph(on: BarKey(canAddPeople: viewModel.canAddPeople, showsChat: viewModel.detail.showsOpenChat))
-    }
-
     /// Managing the chat, the destructive items last; only what the caller may do appears.
     private var menu: some View {
         Menu {
@@ -160,6 +112,9 @@ struct GroupChatInfoView: View {
         case .addPeople:
             AddGroupChatPeopleSheet(viewModel: dependencies.makeAddGroupChatPeopleViewModel(for: chat, onChange: accept),
                                     errorCenter: dependencies.errorCenter)
+        case .inviteLink:
+            GroupChatInviteLinkSheet(viewModel: dependencies.makeGroupChatInviteLinkViewModel(for: chat),
+                                     errorCenter: dependencies.errorCenter)
         case .rename:
             RenameGroupChatSheet(viewModel: dependencies.makeRenameGroupChatViewModel(for: chat, onChange: viewModel.accept),
                                  errorCenter: dependencies.errorCenter)

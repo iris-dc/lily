@@ -9,7 +9,9 @@ the name and the picked people, with the on-device rules that say whether it may
 bodies `CreateGroupChatPayload`, `AddGroupChatMembersPayload` and `RenameGroupChatPayload`. The chat itself is a
 `SportGroup` of kind `group_chat` and the people offered are `InviteCandidate`s, both in
 [Groups Models](../../Groups/Models/EGM.md). All four types are `nonisolated`, `Equatable` and `Sendable`; the
-bodies keep the backend's key names.
+bodies keep the backend's key names. Invite links (2026-12-02) add `GroupChatInviteLink` (a link the app was opened
+with, parsed to its token), `GroupChatInvitePreview` (what a link leads to), the token body
+`GroupChatInviteTokenPayload` and the link answer `GroupChatInviteLinkAnswer`.
 
 ## Interface
 
@@ -30,6 +32,19 @@ bodies keep the backend's key names.
 - `RenameGroupChatPayload: Encodable, Equatable, Sendable`
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:RenameGroupChatPayload]`: `name`; the body of
   `PUT /api/group-chats/{id}`.
+- `GroupChatInviteLink: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible`
+  `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink]` (2026-12-02): `let token: String`;
+  `init?(url: URL)`; `static func url(carrying token: String) -> URL?` (the link as the backend spells one);
+  `static func isToken(_ text: String) -> Bool`; `description` and `debugDescription` without the token.
+- `GroupChatInvitePreview: Decodable, Equatable, Sendable`
+  `[lily/Features/GroupChats/Models/GroupChatInvitePreview.swift:GroupChatInvitePreview]` (2026-12-02): `chatId`,
+  `name`, `memberCount`, `maxMembers`, `isMember`; computed `isFull`, `isClosedToCaller`, `caption`.
+- `GroupChatInviteTokenPayload: Encodable, Equatable, Sendable, CustomStringConvertible`
+  `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:GroupChatInviteTokenPayload]`: `token`; the body of
+  `POST /api/group-chats/invite-links/preview` and `/join`.
+- `GroupChatInviteLinkAnswer: Decodable, Equatable, Sendable`
+  `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:GroupChatInviteLinkAnswer]`: `url: URL`; the answer of
+  `POST /api/group-chats/{id}/invite-link` and of its `/reset`.
 
 ## Invariants
 
@@ -51,6 +66,25 @@ bodies keep the backend's key names.
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:CreateGroupChatPayload.init(draft:)]`.
 - Every type is `nonisolated`; the three bodies are encode-only and `let`-only
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:CreateGroupChatPayload]`.
+- A URL is an invite link only as `https://<AppConfig.InviteLinks.host>/join#<token>`: the scheme and the host
+  compared without case (`https`, `api.iskra.red`), the host as written (`encodedHost`, so `api%2Eiskra.red` is
+  refused), no port, user or password, the path exactly `AppConfig.InviteLinks.path` as written
+  (`percentEncodedPath`, so `/%6Aoin`, `/Join` and `/join/` are refused), and the fragment as written
+  (`percentEncodedFragment`) a token; anything else is `nil`. A query is let through and never read: the
+  association file's `/join` matches whatever query follows, so a link something decorated on its way
+  (`/join?utm=x#<token>`) still reaches the app and is a link, while a token carried in the query alone is none
+  `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.init(url:)]`,
+  `[lily/Config/AppConfig+GroupChats.swift:AppConfig.InviteLinks]`.
+- `isToken(_:)` is true only when the whole text matches `AppConfig.InviteLinks.tokenPattern`
+  (`^[A-Za-z0-9_-]{22}$`): the matched range must be the whole string, so a trailing line break does not pass
+  `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.isToken(_:)]`.
+- The token is a secret: `GroupChatInviteLink` and `GroupChatInviteTokenPayload` print
+  `AppConfig.InviteLinks.redacted` in its place (`"\(link)"`, `String(describing:)`, `String(reflecting:)`); the
+  encoded body alone carries it `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:description]`,
+  `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:GroupChatInviteTokenPayload.description]`.
+- `GroupChatInvitePreview.isFull` is `memberCount >= maxMembers`; `isClosedToCaller` is `isFull && !isMember` (a
+  member opens a full chat all the same); `caption` is "Group chat · N members", the Chats row's
+  `[lily/Features/GroupChats/Models/GroupChatInvitePreview.swift:GroupChatInvitePreview.isClosedToCaller]`.
 
 ## Side Effects
 
@@ -63,3 +97,7 @@ bodies keep the backend's key names.
   `aDraftNeedsANameAndTwoToFortyNinePeople`, `aNewDraftCarriesALowerCaseClientId`,
   `theCreatePayloadCarriesTheIdTheTrimmedNameAndThePeople` and `everyDraftIssueHasAHint` pin the draft and the create
   body; the same suite pins the kind, the caption and `GroupAccess.groupChat`, which live in Groups Models).
+- Invite links: `lilyTests/GroupChats/GroupChatInviteLinkTests.swift` (`theOneShapeIsALinkAndItsFragmentIsTheToken`,
+  `aQueryIsLetThroughAndNeverRead`, `anythingElseIsNoLink` over 31 rejected URLs, three percent-encoded hosts among
+  them, `aTokenIsTwentyTwoBase64URLCharactersAndNothingMore`,
+  `aLinkAndItsBodyPrintWithoutTheToken`, `thePreviewAndTheLinkDecodeLaurelsSamples`).

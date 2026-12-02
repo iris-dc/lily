@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import lily
 
@@ -63,5 +64,112 @@ struct AppDependenciesGroupChatTests {
         await info.leave()
 
         #expect(info.hasEnded && !dependencies.myGroups.groups.contains { $0.id == friday.id })
+    }
+}
+
+/// The invite link wiring: the launch argument a UI test opens the app with, and one walk from a link to the chat.
+@MainActor
+struct AppDependenciesInviteLinkTests {
+    private let flags = AppConfig.LaunchArguments.self
+    private let runnersLink = "https://api.iskra.red/join#\(MockGroupChatFixtures.morningRunnersToken)"
+
+    /// `-open-url` hands the link over as a universal link would; anything that is no invite link is ignored.
+    @Test func openURLKeepsAnInviteLinkAndIgnoresAnythingElse() {
+        let opened = makeMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        #expect(opened.inviteLinks.pending?.link.token == MockGroupChatFixtures.morningRunnersToken)
+        #expect(opened.inviteLinks.needsSignIn(in: opened.sessionController.state), "the launch starts signed out")
+
+        #expect(makeMockDependencies().inviteLinks.pending == nil)
+        #expect(makeMockDependencies(extraArguments: [flags.openURL]).inviteLinks.pending == nil)
+        #expect(makeMockDependencies(extraArguments: [flags.openURL, "not a link"]).inviteLinks.pending == nil)
+        let elsewhere = makeMockDependencies(extraArguments: [flags.openURL, "https://example.com/join#x"])
+        #expect(elsewhere.inviteLinks.pending == nil)
+    }
+
+    /// The link survives the sign-in it waits behind, and a sign-out drops it with the rest of the session.
+    @Test func theLinkWaitsThroughASignInAndGoesWithTheSession() async {
+        let dependencies = makeMockDependencies(extraArguments: [flags.openURL, runnersLink])
+
+        await dependencies.sessionController.signIn(with: .apple)
+        let state = dependencies.sessionController.state
+        #expect(dependencies.inviteLinks.joinable(in: state) != nil && !dependencies.inviteLinks.needsSignIn(in: state))
+
+        await dependencies.sessionController.signOut()
+        #expect(dependencies.inviteLinks.pending == nil)
+    }
+
+    /// The join sheet over the mocks: the fixture chat the caller is not in enters Mine and opens on Chats.
+    @Test func aLinkToTheFixtureChatJoinsItAndOpensIt() async throws {
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        await dependencies.myGroups.reload()
+        let before = dependencies.myGroups.groups.count
+        let pending = try #require(dependencies.inviteLinks.joinable(in: dependencies.sessionController.state))
+        let join = dependencies.makeJoinGroupChatViewModel(for: pending.link) { dependencies.navigation.open(chat: $0) }
+
+        await join.load()
+        #expect(join.state == .ready(.fixture(chatId: MockGroupChatFixtures.morningRunnersID, name: "Morning runners")))
+        #expect(dependencies.myGroups.groups.count == before, "nothing joins without the tap")
+        await join.join()
+
+        let chat = try #require(join.joinedChat)
+        #expect(chat.id == MockGroupChatFixtures.morningRunnersID && chat.role == .member && chat.memberCount == 4)
+        #expect(dependencies.myGroups.groups.count == before + 1 && dependencies.myGroups.groups.contains(chat))
+        #expect(dependencies.navigation.selectedTab == .chat && dependencies.navigation.chatPath.count == 1)
+        await dependencies.myGroups.reload()
+        #expect(dependencies.myGroups.groups.contains { $0.id == chat.id }, "the group mock holds the membership")
+    }
+
+    /// Another link while the join sheet is up is a new presentation for that link: the root keys the sheet's
+    /// content on the pending id, so the view model is built again and the chat shown is the second link's.
+    @Test func aSecondLinkIsPreviewedInPlaceOfTheFirst() async throws {
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        let state = dependencies.sessionController.state
+        let first = try #require(dependencies.inviteLinks.joinable(in: state))
+        let firstSheet = dependencies.makeJoinGroupChatViewModel(for: first.link) { _ in }
+        await firstSheet.load()
+        #expect(firstSheet.state == .ready(.fixture(chatId: MockGroupChatFixtures.morningRunnersID, name: "Morning runners")))
+
+        let fridayLink = try #require(GroupChatInviteLink.url(carrying: MockGroupChatFixtures.fridayPadelToken))
+        dependencies.inviteLinks.receive(fridayLink)
+        let second = try #require(dependencies.inviteLinks.joinable(in: state))
+        let secondSheet = dependencies.makeJoinGroupChatViewModel(for: second.link) { _ in }
+        await secondSheet.load()
+
+        #expect(second.id != first.id && second.link != first.link, "what the sheet's content is keyed on moved")
+        let shown = GroupChatInvitePreview.fixture(chatId: MockGroupChatFixtures.fridayPadelID, memberCount: 4, isMember: true)
+        #expect(secondSheet.state == .ready(shown), "the second link's chat, not the first's")
+    }
+
+    /// Someone already in the link's chat is handed it from Mine: no join is sent, so the chat's count stays.
+    @Test func aLinkToAChatTheCallerIsInOpensItFromMine() async throws {
+        let friday = "https://api.iskra.red/join#\(MockGroupChatFixtures.fridayPadelToken)"
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, friday])
+        await dependencies.myGroups.reload()
+        let before = dependencies.myGroups.groups
+        let pending = try #require(dependencies.inviteLinks.joinable(in: dependencies.sessionController.state))
+        let join = dependencies.makeJoinGroupChatViewModel(for: pending.link) { dependencies.navigation.open(chat: $0) }
+
+        await join.load()
+        await join.join()
+
+        #expect(join.joinedChat?.id == MockGroupChatFixtures.fridayPadelID && dependencies.myGroups.groups == before)
+        #expect(dependencies.navigation.selectedTab == .chat && dependencies.navigation.chatPath.count == 1)
+    }
+
+    /// The link sheet over the mocks: the owner's chat gets a link, and the reset replaces it.
+    @Test func theOwnersLinkSheetReadsAndResetsTheLink() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        let people = [MockGroupFixtures.memberID(for: "Marta"), MockGroupFixtures.memberID(for: "Jonas")]
+        let chat = try await dependencies.groupChatRepository.create(GroupChatDraft(name: "Sunday five", memberIDs: people))
+        let sheet = dependencies.makeGroupChatInviteLinkViewModel(for: chat)
+
+        await sheet.load()
+        let first = try #require(sheet.link)
+        #expect(sheet.canReset && GroupChatInviteLink(url: first) != nil, "the link is one the app opens")
+        await sheet.reset()
+
+        #expect(sheet.link != first && sheet.link.flatMap(GroupChatInviteLink.init(url:)) != nil)
+        let friday = MockGroupChatFixtures.fridayPadel(now: .now)
+        #expect(!dependencies.makeGroupChatInviteLinkViewModel(for: friday).canReset, "a member reads it and resets nothing")
     }
 }

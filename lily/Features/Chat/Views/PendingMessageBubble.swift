@@ -1,29 +1,33 @@
 import SwiftUI
 
-/// The caller's message before the backend confirmed it: drawn as the stored bubble will be, so the confirmation
-/// changes nothing a reader sees while the arrival still fades it in, or marked failed with the glyph, the hint and a
-/// Retry / Delete menu (attached only then; an empty menu would still open on a long press). Its attachments show from
-/// their files on the device. A tap on a failed bubble or its glyph retries, never one on the row's empty space beside
-/// it; its quote finds the original like any bubble's. While it is sending it keeps the line the stored bubble's time
-/// will take, empty, so the confirmation changes no height and the transcript's slide runs on through it.
+/// The caller's message before the backend confirmed it: drawn as the stored bubble will be, the time under the last
+/// of a run from the first frame, so the confirmation changes nothing a reader sees, or marked failed with the glyph,
+/// the hint and a Retry / Delete menu (attached only then; an empty menu would still open on a long press). Its
+/// attachments show from their files on the device. A tap on a failed bubble or its glyph retries, never one on the
+/// row's empty space beside it; its quote finds the original like any bubble's. The time is the device's until the
+/// stored message brings the backend's, which reads the same but across a minute's turn.
 struct PendingMessageBubble: View {
     let message: PendingMessage
     let viewModel: ChatViewModel
+    /// Whether no unsent message of the same run follows this one: only the last shows the time.
+    var isLastInRun = true
+    /// How much of the time line is still there (1 to 0) while the row arriving after this one takes the run over.
+    var retiringTime: Double?
     let onTapQuote: (ReplyQuote) -> Void
     @Environment(\.motion) private var motion
 
     private typealias Copy = AppBranding.Chat
 
     var body: some View {
-        let row = VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
+        let row = VStack(alignment: .trailing, spacing: 0) {
             bubble
             if message.hasFailed {
                 Text(Copy.failedHint)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .padding(.top, DesignTokens.Spacing.xs)
             } else {
-                MessageTimestamp(date: message.sentAt)
-                    .hidden()
+                RunTimeLine(date: message.sentAt, isLastInRun: isLastInRun, retiringTime: retiringTime, side: .trailing)
             }
         }
         .bubbleRow(side: .trailing)

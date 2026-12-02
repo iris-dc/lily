@@ -90,4 +90,60 @@ struct TranscriptArrivalsTests {
         #expect(log.start(of: "m1") == nil)
         #expect(log.start(of: "m2") == Self.start.addingTimeInterval(2))
     }
+
+    private func row(_ id: String, isLastInRun: Bool) -> ChatRow {
+        .message(MessageRow(message: .fixture(id: id),
+                            isOwn: true,
+                            senderName: "You",
+                            isFirstInRun: false,
+                            isLastInRun: isLastInRun))
+    }
+
+    /// The caller's last bubble runs on into the row that just arrived: its time leaves on that row's clock, and no
+    /// other row's does.
+    @Test func theRowBeforeAnArrivingOneGivesItsTimeUpOnThatClock() {
+        var log = log(from: ["m1", "m2"])
+        let now = Self.start.addingTimeInterval(5)
+        log.update(to: ["m1", "m2", "c-1"], at: now, history: .idle, lasting: lasting)
+        let unsent = ChatRow.pending(PendingMessage(draft: MessageDraft(clientMessageID: "c-1"), sentAt: now))
+
+        let rows = [row("m1", isLastInRun: false), row("m2", isLastInRun: false), unsent]
+        #expect(log.retiringTimes(in: rows) == ["m2": now])
+    }
+
+    /// Two messages sent one after the other, neither stored yet: the first unsent bubble gives its time up to the
+    /// second as that one arrives.
+    @Test func anUnsentBubbleGivesItsTimeUpToTheNextOne() {
+        var log = log(from: ["m1"])
+        let first = Self.start.addingTimeInterval(5)
+        let second = Self.start.addingTimeInterval(5.2)
+        log.update(to: ["m1", "c-1"], at: first, history: .idle, lasting: lasting)
+        log.update(to: ["m1", "c-1", "c-2"], at: second, history: .idle, lasting: lasting)
+
+        let earlier = PendingMessage(draft: MessageDraft(clientMessageID: "c-1"), sentAt: first)
+        let later = PendingMessage(draft: MessageDraft(clientMessageID: "c-2"), sentAt: second)
+        let rows = [row("m1", isLastInRun: false), ChatRow.pending(earlier, isLastInRun: false), .pending(later)]
+        #expect(log.retiringTimes(in: rows) == ["m1": first, "c-1": second])
+    }
+
+    /// A row that keeps its time (another sender's row follows), rows that arrived together, and a transcript with
+    /// nothing arriving retire nothing.
+    @Test func nothingRetiresWithoutARunHandedToALaterArrival() {
+        var log = log(from: ["m1"])
+        #expect(log.retiringTimes(in: [row("m1", isLastInRun: true)]).isEmpty)
+
+        let now = Self.start.addingTimeInterval(5)
+        log.update(to: ["m1", "m2", "m3"], at: now, history: .idle, lasting: lasting)
+        let keeps = [row("m1", isLastInRun: true), row("m2", isLastInRun: false), row("m3", isLastInRun: true)]
+        #expect(log.retiringTimes(in: keeps).isEmpty, "m1 keeps its time; m2 and m3 arrived together")
+    }
+
+    @Test func aRowIsArrivingUntilItsClockRunsOut() {
+        var log = log(from: ["m1"])
+        let now = Self.start.addingTimeInterval(5)
+        #expect(!log.isArriving(at: now, lasting: lasting))
+        log.update(to: ["m1", "c-1"], at: now, history: .idle, lasting: lasting)
+        #expect(log.isArriving(at: now.addingTimeInterval(0.5), lasting: lasting))
+        #expect(!log.isArriving(at: now.addingTimeInterval(1.5), lasting: lasting))
+    }
 }

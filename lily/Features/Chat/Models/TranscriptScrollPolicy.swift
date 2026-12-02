@@ -16,42 +16,6 @@ import Foundation
 /// settle. The caller's own row, sent while they read older messages, slides them back down; the slide's rest resumes
 /// following and pins, wherever the growing row left it.
 nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
-    struct Snapshot: Equatable, Sendable {
-        var offsetY: CGFloat
-        /// The content's height as SwiftUI reports it: in a lazy stack it includes estimates of rows not measured yet,
-        /// so it tells that the content changed, not where its end is.
-        var contentHeight: CGFloat
-        var bottomInset: CGFloat
-        /// The scroll view's height less its insets.
-        var visibleHeight: CGFloat
-        /// Whether the content's end is on the composer, within `atBottomThreshold`, as the transcript reads it from
-        /// where the end actually is on screen.
-        var isAtBottom: Bool
-        var isNearTop: Bool
-
-        static let empty = Snapshot(offsetY: 0,
-                                    contentHeight: 0,
-                                    bottomInset: 0,
-                                    visibleHeight: 0,
-                                    isAtBottom: true,
-                                    isNearTop: false)
-
-        /// Whether the layout moved the bottom: the content, the inset or the visible height changed.
-        func movesTheBottom(from previous: Snapshot) -> Bool {
-            contentHeight != previous.contentHeight || bottomInset != previous.bottomInset
-                || visibleHeight != previous.visibleHeight
-        }
-
-        /// Whether the scroll view moved up, read against the report before: the offset fell while the content did not
-        /// shrink and neither the inset nor the visible height changed. A pin lowers the offset only after a shrink, and
-        /// its landing is the report after it, which the policy exempts; UIKit's scroll to the top on a tap of the
-        /// status bar is the one scroll that fits, and a lazy stack measuring rows on the way only grows.
-        func wasScrolledUp(from previous: Snapshot) -> Bool {
-            offsetY < previous.offsetY && contentHeight >= previous.contentHeight
-                && bottomInset == previous.bottomInset && visibleHeight == previous.visibleHeight
-        }
-    }
-
     /// An older page on its way: the geometry the page is prepended to and the oldest message held when it was asked for.
     struct PendingRestore: Equatable, Sendable {
         var geometry: Snapshot
@@ -80,6 +44,12 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
         case loadOlder
     }
 
+    /// Whether a row is growing in on its arrival clock, as the transcript knows when it hands a report or a phase
+    /// over. An offset that falls meanwhile is the layout's own (the alignment giving way to the first pins as the
+    /// rows outgrow the screen, a lazy stack's estimate corrected), never a scroll up: read as one, it ended following
+    /// in the middle of the row's way in and left it short of the composer. No ride starts when the bottom falls away
+    /// under the row, and a rest reported between one of its frames and the pin is not the reader leaving.
+    var isRowArriving = false
     private(set) var hasSettled = false
     /// Whether the reader follows the bottom.
     private(set) var isFollowing = false
@@ -108,11 +78,28 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
         pendingRestore = nil
     }
 
-    /// A row arrived at the end. The caller's own brings a reader of older messages back to the bottom once it is laid
-    /// out; another member's or a system row never does, so reading older messages is never interrupted.
-    mutating func rowArrived(_ row: ChatRow?) {
-        guard hasSettled, !isFollowing, let row, row.isOwn else { return }
+    /// A row arrived at the end, with the geometry as it stands. For a reader who follows, it ends a ride that has
+    /// brought the end onto the composer: the keyboard's spring trails on for seconds after the keyboard has landed,
+    /// with no rest reported, and a row re-aimed on it crept in instead of being pinned frame by frame. A ride still
+    /// on its way (the keyboard rising) goes on, or the row's pins would put the rows ahead of the keyboard. The
+    /// caller's own brings a reader of older messages back to the bottom once it is laid out; another member's or a
+    /// system row never does, so reading older messages is never interrupted.
+    mutating func rowArrived(_ row: ChatRow?, at snapshot: Snapshot) {
+        guard hasSettled else { return }
+        guard !isFollowing else {
+            if snapshot.isAtBottom { isSliding = false }
+            return
+        }
+        guard let row, row.isOwn else { return }
         followsNextGrowth = true
+    }
+
+    /// The reader asked to be taken elsewhere (a tapped quote, a pin): following ends before the scroll starts, since
+    /// a scroll the transcript makes reports no touch, and one begun while a row arrives would be pinned back.
+    mutating func leavesTheBottom() {
+        isFollowing = false
+        isSliding = false
+        followsNextGrowth = false
     }
 
     /// The reader's touch suspends following and takes over a slide; a rest decides. Answers the pin a slide's rest
@@ -132,10 +119,12 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
         return .scrollToBottom
     }
 
-    /// The transcript applied a glide as an instant pin (Reduce Motion animates nothing): there is no ride to rest,
-    /// so the flag goes now and the landing report is exempt like any pin's.
-    mutating func glideLandedAtOnce() {
+    /// The transcript applied a glide or a slide as an instant pin (Reduce Motion animates nothing): there is no
+    /// motion to rest, so the flag goes now, the reader follows as after the rest, and the landing report is exempt
+    /// like any pin's.
+    mutating func landedAtOnce() {
         isSliding = false
+        follow()
         lastActionWasPin = true
     }
 
@@ -157,18 +146,34 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
             followsNextGrowth = false
             isRestoreLanding = false
         case .resting:
-            if isSliding {
-                isSliding = false
-                follow()
-                return .scrollToBottom
-            }
-            if snapshot.isAtBottom, hasSettled {
-                follow()
-            } else {
-                isFollowing = false
-            }
+            return rested(at: snapshot)
         case .moving:
             break
+        }
+        return .none
+    }
+
+    /// A rest decides. A slide's or a ride's rest is the bottom, wherever the motion left it. Rows that fit the screen
+    /// leave nowhere else to rest, and the pin binds the position to the end marker again, which the reader's drag
+    /// took from it. A rest away from the bottom ends following, unless a row growing in put it there.
+    private mutating func rested(at snapshot: Snapshot) -> Action {
+        if isSliding {
+            isSliding = false
+            follow()
+            return .scrollToBottom
+        }
+        guard hasSettled else {
+            isFollowing = false
+            return .none
+        }
+        if snapshot.fitsTheScreen || (isFollowing && isRowArriving) {
+            follow()
+            return .scrollToBottom
+        }
+        if snapshot.isAtBottom {
+            follow()
+        } else {
+            isFollowing = false
         }
         return .none
     }
@@ -190,21 +195,8 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
             follow()
             return .scrollToBottom
         }
-        if followsNextGrowth, current.contentHeight > previous.contentHeight {
-            followsNextGrowth = false
-            isSliding = true
-            return .animateToBottom
-        }
-        // Ends from the first frame, so no pin fights the scroll; the state has no rest to wait for. The report after a
-        // pin of ours is its landing when it moved only the offset or ended on the bottom (a row still growing in as it
-        // lands); a pin that moved nothing sends no report, so the next one may be a scroll whose first frame measures
-        // rows and has already left the bottom.
-        let isPinLanding = lastActionWasPin
-            && (current.contentHeight == previous.contentHeight || current.isAtBottom)
-        // A glide's own frames lower the offset on the keyboard's way down; only the reader's touch or rest ends it.
-        if isFollowing, !isPinLanding, !isSliding, current.wasScrolledUp(from: previous) {
-            isFollowing = false
-        }
+        if let action = fetchingTheReader(from: previous, to: current) { return action }
+        if wasScrolledUp(from: previous, to: current) { isFollowing = false }
         if isFollowing, current.movesTheBottom(from: previous) {
             return bottomMoved(from: previous, to: current)
         }
@@ -218,18 +210,57 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
         return .none
     }
 
+    /// What brings a reader of older messages back to the bottom without a rest. Rows that came to fit the screen (a
+    /// message deleted, the keyboard gone) leave nothing above to read: they follow again, on the report that brings
+    /// it only, so a drag in a room that fits is never fought. Their own row, once laid out, slides them down.
+    private mutating func fetchingTheReader(from previous: Snapshot, to current: Snapshot) -> Action? {
+        guard !isFollowing else { return nil }
+        if current.fitsTheScreen, !previous.fitsTheScreen {
+            isSliding = false
+            follow()
+            return .scrollToBottom
+        }
+        guard followsNextGrowth, current.contentHeight > previous.contentHeight else { return nil }
+        followsNextGrowth = false
+        isSliding = true
+        return .animateToBottom
+    }
+
+    /// Whether a scroll the scroll view made on its own took a follower up. It ends following from its first frame, so
+    /// no pin fights the scroll; the state has no rest to wait for. The report after a pin of ours is its landing when
+    /// it moved only the offset or ended on the bottom (a row still growing in as it lands); a pin that moved nothing
+    /// sends no report, so the next one may be a scroll whose first frame measures rows and has already left the
+    /// bottom. A glide's own frames lower the offset on the keyboard's way down; only the reader's touch or rest ends
+    /// it. Rows that fit the screen cannot be scrolled: an offset that falls there is the alignment settling after a
+    /// pin (the first rows of an empty room), and reading it as a scroll left the room unfollowed.
+    private func wasScrolledUp(from previous: Snapshot, to current: Snapshot) -> Bool {
+        let isPinLanding = lastActionWasPin
+            && (current.contentHeight == previous.contentHeight || current.isAtBottom)
+        return isFollowing && !isPinLanding && !isSliding && !isRowArriving && !current.fitsTheScreen
+            && current.wasScrolledUp(from: previous)
+    }
+
     private mutating func follow() {
         isFollowing = true
         followsNextGrowth = false
     }
 
-    /// Content motion is pinned at once, frame by frame; chrome motion alone (the bottom inset, the visible height)
-    /// rides to the bottom on the keyboard's spring, and its rest is the bottom like a slide's. While the ride runs,
-    /// content motion re-aims it instead of pinning: in a deep lazy room the keyboard's resize makes the stack
-    /// re-estimate unmeasured rows over the next frames, and a pin there cut the ride to a jump (seen 2026-11-13).
+    /// Rows taller than the screen: content motion is pinned at once, frame by frame; chrome motion alone (the bottom
+    /// inset, the visible height) rides to the bottom on the keyboard's spring, and its rest is the bottom like a
+    /// slide's. While the ride runs, content motion re-aims it instead of pinning: in a deep lazy room the keyboard's
+    /// resize makes the stack re-estimate unmeasured rows over the next frames, and a pin there cut the ride to a
+    /// jump.
     private mutating func bottomMoved(from previous: Snapshot, to current: Snapshot) -> Action {
+        // Rows that fit the screen are kept on the composer by the scroll view's own bottom alignment, once the first
+        // pin has bound the position to the end marker. A pin for every frame of a row growing in fought that
+        // alignment (the rows zigzagged by 7 pt), and a ride there has nowhere to go and no rest to end it.
+        guard !current.fitsTheScreen else { return .none }
         if isSliding { return .glideToBottom }
         guard current.contentHeight == previous.contentHeight else { return .scrollToBottom }
+        // The bottom falling away under a row that grows in (the composer giving the sent draft's lines back, the
+        // keyboard leaving): the scroll view has dropped the rows already, and a ride begun there was re-aimed by
+        // every frame of the row, which sat at the composer's edge until the ride ended.
+        if isRowArriving, current.bottomFell(from: previous) { return .scrollToBottom }
         isSliding = true
         return .glideToBottom
     }

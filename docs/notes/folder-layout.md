@@ -12,7 +12,8 @@ lily/
                  the pasteboard, the group and tournament change trackers, ChatOutbox, BlockListStore, the session observers to register; the
                  factories of every groups view model, the invite sheets' included) + AppDependencies+GroupMocks (GroupRepositories.mock and its shared data mocks, split under the file-length limit; 2026-11-15) + AppDependencies+Chat, +Inbox and +People (the
                  chat, inbox and profile factories) + AppDependencies+GroupChats (the group chat screens' factories: the compose
-                 sheet, the info screen and its add-people and rename sheets; 2026-12-01) + AppDependencies+Events (the event view-model factories, the event loader's included) + AppDependencies+Push
+                 sheet, the info screen and its add-people, rename and invite link sheets, the join sheet a link opens,
+                 and `-open-url`; 2026-12-01, links 2026-12-02) + AppDependencies+Events (the event view-model factories, the event loader's included) + AppDependencies+Push
                  (PushDependencies: the registrar and device repository the data layer chose, EventOpener,
                  PushCoordinator) + AppDependencies+Repositories (Repositories, Auth and the data-layer factories; 2026-11-02)
                  + AppDependencies+Localization (the language store built from the stored choice and the launch arguments)
@@ -35,8 +36,9 @@ lily/
                  (the map list's "N events here" header and "+N more" pill; 2026-11-06) / +EventRooms (an event room's caption and the event-invite copy; 2026-11-15) / +HomeSegments and +Home (the segmented
                  Home's copy and identifiers; 2026-11-14) / +Polls, +ChatPolls and +ChatPins
                  (the polls' and pins' constants, copy, tokens and identifiers; 2026-10-24) / +GroupChats (AppConfig+GroupChats: the
-                 group chats' sizes, cap and routes; AppBranding+GroupChats: their copy; AccessibilityIdentifiers+GroupChats: their
-                 identifiers; the glyphs joined DesignTokens+Groups; 2026-12-01) and one `+Area` file per feature beyond these
+                 group chats' sizes, cap and routes, the invite link's shape (`InviteLinks`) and `-open-url`;
+                 AppBranding+GroupChats: their copy; AccessibilityIdentifiers+GroupChats: their
+                 identifiers; the glyphs joined DesignTokens+Groups; 2026-12-01, links 2026-12-02) and one `+Area` file per feature beyond these
                  (`ls lily/Config` is the list; 2026-11-02) extension files so SwiftLint's type_body_length never trips on the four main types
   Core/
     Auth/        Models (AuthUser, AuthSession + StoredSession (guest, signed in, or signing out: a sign-out the pool has not confirmed yet),
@@ -59,7 +61,8 @@ lily/
                  cancelled waiter handing its slot on: the upload cap and, one at a time, the profile's interests writes; 2026-12-01), Deadline (two unstructured tasks, the first outcome wins, the loser
                  cancelled but not awaited: the sign-out's caps on the device removal and the statistics flush, and the interests check a sign-in on the landing waits for; 2026-12-01), HeadStart (work given
                  a head start of at most a timeout before the next step runs, and left to finish: Explore's lists and the position lookup)
-    Foundation/  String+Trimming (trimmed and nonBlankTrimmed, how every typed field is read)
+    Foundation/  String+Trimming (trimmed and nonBlankTrimmed, how every typed field is read), String+Breaks
+                 (breakingAnywhere, how a long token is shown so it wraps anywhere; 2026-12-02)
     Realtime/    Interfaces (RealtimeTransport, RealtimeEndpointProvider, EventsSocket: the raw WebSocket under the AppSync transport;
                  RoomEnding: told that the caller left or deleted a room on this device, and asked about it by a screen that was
                  covered meanwhile, 2026-12-01),
@@ -72,7 +75,8 @@ lily/
                  the one connection, its rooms, its renewal and the resume protocol
     Navigation/  AppNavigation (selected tab + the Home and Chats stack paths, for pushes made from outside a tab: open(group:) on
                  Home, open(chat:) and openInChat(_:) on Chats; startTab(for:); isProfilePresented, the profile sheet's
-                 flag (2026-11-07); a SessionObserver, reset on sign-out)
+                 flag (2026-11-07); a SessionObserver, reset on sign-out), InviteLinkRouter (the group chat invite link the
+                 app was opened with, kept behind the sign-in until its join sheet is done; 2026-12-02)
     System/      Pasteboard interface + SystemPasteboard (UIPasteboard), so copying is testable; FileManager+RemoveIfPresent (remove when
                  there, nothing when not, throw when refused); Calendar+NextFullHour (the forms' proposed start, a date on the hour kept);
                  TimeInterval+Units (the hour and the day a fixture or config date is built from)
@@ -243,7 +247,11 @@ lily/
     Chat/        Interfaces (ChatRepository, ChatHistoryCache, AttachmentUploader, AttachmentCache, MediaPreparer, GalleryItem, FrameClock), Models (ChatMessage,
                  MessageKind (text, event_created, the four tournament notes; an unknown kind decodes as `unknown(name)` and the
                  transcript hides it), MessagePage/SentMessage/ReadMarker/ClearedHistory, MessageDraft, PendingMessage, ReplyQuote (the quote a
-                 reply carries), MessageArrivalCurve + TranscriptArrivals (a row's arrival from a clock, and which rows arrived), AttachmentKind (image, video, file, or an unknown kind drawn as a file), Attachment + AttachmentVariant (a stored attachment and its presigned links), AttachmentDraft
+                 reply carries), MessageArrivalCurve + TranscriptArrivals (a row's arrival from a clock, and which rows arrived) + RowClock
+                 (the clock one row is drawn from: its own arrival and the time it gives up to the row arriving after it; 2026-12-02),
+                 TranscriptScrollPolicy + Snapshot (the transcript's scroll rules; one geometry report as they read it, in its own file
+                 since 2026-12-02), ComposerSlack (the room the bottom gave back under a row still growing in, going on that
+                 row's clock; 2026-12-02), AttachmentKind (image, video, file, or an unknown kind drawn as a file), Attachment + AttachmentVariant (a stored attachment and its presigned links), AttachmentDraft
                  (an item on its way: preparing / uploading / uploaded / failed), MediaSource (what a picker handed over), PickedMovie
                  (a video from the Photos picker as a file), UploadTicket + UploadRequestPayload + AttachmentRef + AttachmentLink (the
                  upload and link routes), UploadPolicy (the backend's ticket checks, applied by the mock), UploadProgress (the ring's share of file and thumbnail bytes), GalleryLayout (pure: how a bubble
@@ -265,14 +273,17 @@ lily/
                  and its progress reported, and the named preview file QuickLook and the player read; ReadMarkerFlusher: the read marker's
                  timing; ImageFile: the one decode of a picture file for a view, capped at the header and downsampled to the side the
                  view needs, the upload side downsampling through it too; RoomChatOpener: the event and tournament details' chat opener — the room fetched, a missing or unreadable one remapped to the surface's error, a member room placed in Mine), State (UnreadCenter, ChatOutbox: every room's unsent and failed bubbles, ViewerHero: what the tiles,
-                 the viewer and the composer share for the viewer's moves, ViewerMoveDriver: the moves a frame at a time on a FrameClock), ViewModels
+                 the viewer and the composer share for the viewer's moves, ViewerMoveDriver: the moves a frame at a time on a FrameClock,
+                 ComposerGiveBack: what the composer tells the transcript a sent draft gives back, so the keyboard's going is
+                 not taken for it; 2026-12-02), ViewModels
                  (ChatViewModel + History + Send + Live + Events + Conversation + Clear + Reply + Attachments + Moderation + Pins + Polls + Resume
                  (coming back from a screen that covered the chat: a room ended on this device closes it, a rename or a changed
                  roster is adopted from Mine, over RoomStanding; 2026-12-01), AttachmentComposerModel
                  (+ Picking: the items picked for one message and every way in; + Upload: AttachmentWork, one item's prepare, ticket and
                  PUTs, holding the model weakly so a closed room cancels and cleans up)), Views (ChatsView (the Chats root:
-                 the inbox row over the rooms), ChatDestinations (the shared in-place room push from a group's, tournament's or profile's detail), ChatView over ChatTranscript (the anchored list) over ChatRowView (one row, drawing its arrival) + MessageArrival (a row's removal transition), MessageBubble + PendingMessageBubble over
-                 BubbleContent (quote, gallery and words on the fill), QuoteBlock + QuoteBar + QuoteStack (the quote inside a bubble and
+                 the inbox row over the rooms), ChatDestinations (the shared in-place room push from a group's, tournament's or profile's detail), ChatView over ChatTranscript (the anchored list) + ScrollTracker (the scroll state every geometry report mutates, held by reference) + ArrivalTracker (its log of arrivals, held by reference; both out of ChatTranscript.swift 2026-12-02) + ComposerSlackSpace (the room ComposerSlack holds, an empty space under the rows; 2026-12-02) over ChatRowView (one row, drawing its arrival) + MessageArrival (a row's removal transition), MessageBubble + PendingMessageBubble over
+                 BubbleContent (quote, gallery and words on the fill) + RunTimeLine (the time under the last bubble of a run, stored or
+                 unsent, leaving on the next row's clock; 2026-12-02), QuoteBlock + QuoteBar + QuoteStack (the quote inside a bubble and
                  the layout that keeps the bubble hugging its words), ReplyPreviewBar (the composer's reply preview), AttachmentMenuButton
                  + CameraPicker, AttachmentStrip (the picked items above the field), AttachmentGallery + DraftGallery + GalleryGrid,
                  ImageAttachmentView + AttachmentTile + LocalImage + AttachmentImageLoad (the one picture-loading state box), VideoAttachmentView +
@@ -288,7 +299,13 @@ lily/
                  MockGroupChatRepository over the group mock, MockGroupChatFixtures (the "Friday padel" chat)), ViewModels
                  (PeoplePicker, NewGroupChatViewModel, AddGroupChatPeopleViewModel, RenameGroupChatViewModel,
                  GroupChatInfoViewModel), Views (NewGroupChatSheet, PeoplePickList + PeoplePickRow, AddGroupChatPeopleSheet,
-                 RenameGroupChatSheet, GroupChatInfoView, NewChatComposer (the Chats roots' compose button and its sheet))
+                 RenameGroupChatSheet, GroupChatInfoView, NewChatComposer (the Chats roots' compose button and its sheet)).
+                 Invite links (2026-12-02): Models (GroupChatInviteLink, the parsed link whose token is a secret;
+                 GroupChatInvitePreview; the token payload and the link answer in GroupChatPayloads), Implementations
+                 (MockGroupChatRepository+InviteLinks; MockGroupChatFixtures gained "Morning runners" and the full "City
+                 league", both behind fixed tokens), ViewModels (GroupChatInviteLinkViewModel, JoinGroupChatViewModel), Views
+                 (GroupChatInviteLinkSheet, JoinGroupChatSheet, GroupChatInfoView+Bar (the pinned bar with the link's icon),
+                 InviteLinkPresenter (the root's onOpenURL and its two sheets))
     People/      Profiles and direct conversations: Models (UserProfile with its bio and shared lists, GroupSummary, EventSummary,
                  TournamentSummary, UserProfileDestination, StartConversationPayload, Tombstone (the deleted-account name and
                  mark, 2026-11-07)), Interfaces (UserRepository), Implementations
@@ -340,7 +357,8 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
                  TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
-                 group chat fixtures and contract JSON; 2026-12-01), LocationDoubles, PushDoubles, FeedbackDoubles,
+                 group chat fixtures and contract JSON, the invite link's fixtures and Laurel's three link samples; 2026-12-01,
+                 links 2026-12-02; GroupChats/ gained InviteLinkSecrecyTests, which fails when a log line carries a token), LocationDoubles, PushDoubles, FeedbackDoubles,
                  ProfileDoubles (FakeProfileRepository, the Profile fixture and InterestsPrompt.make), AttachmentDoubles, CreateEventHarness, CreationWizardHarness, EventDetailHarness,
                  FakeTournamentRepository (+ Matches), TournamentHarness, PollFixtures and ChatPollDoubles (the poll samples and fakes; 2026-10-24)), the
                  shared test tools (RequestHold with the HoldsRequests protocol, Recorded, ScriptedAttempt, SpyLogger, TestFixtureFiles,
@@ -356,7 +374,8 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests, LilySignInTests,
                  LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
                  LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests,
-                 LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01), LilyIPadTests: end-to-end
+                 LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01; + Invites, the
+                 link sheet and the join a link opens through `-open-url`; 2026-12-02), LilyIPadTests: end-to-end
                  walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer

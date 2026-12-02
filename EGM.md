@@ -96,7 +96,7 @@ without a token, and a bad token on a public route is still a 401.
   `DesignTokens`; identifiers in `AccessibilityIdentifiers`, mirrored by hand in the UI tests.
 - **Feature flags and launch arguments.** Groups, chat and tournaments are plain `true` in every configuration
   (`AppConfig.FeatureFlags`, named switches kept so a feature can be pulled in one line), read by the callers that show or route to them (Shell, Groups, Events, the Landing
-  intro slides, `ShellCommands`, `AppNavigation`) and, for the chat flag, by `TournamentDetailViewModel`; launch arguments
+  intro slides, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag, by `TournamentDetailViewModel`; launch arguments
   (`AppConfig.LaunchArguments`) are read in debug builds only.
 - **Folder hygiene.** `lily/` holds only Swift sources, `Assets.xcassets`, the two string catalogs and
   `PrivacyInfo.xcprivacy` (the privacy manifest, which must ship at the bundle root; `ci.sh lint`'s `check_app_folder`

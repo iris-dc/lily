@@ -55,6 +55,8 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     case conversationLimit = "CONVERSATION_LIMIT"
     /// The caller owns the maximum number of group chats; answered by a group chat's create alone.
     case groupChatLimit = "GROUP_CHAT_LIMIT"
+    /// A group chat's invite link that is unknown, was reset, or whose chat is gone; one answer for all three.
+    case inviteLinkNotFound = "INVITE_LINK_NOT_FOUND"
     /// A reply named a message that is gone, deleted, or below the caller's history floor.
     case replyTargetNotFound = "REPLY_TARGET_NOT_FOUND"
     /// A send named an attachment the bucket does not hold, or another user's upload; also a link to one that is gone.
@@ -131,6 +133,7 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .blockLimit: .blockLimitReached
         case .conversationLimit: .conversationLimit
         case .groupChatLimit: .groupChatLimit
+        case .inviteLinkNotFound: .inviteLinkNotFound
         case .replyTargetNotFound: .replyTargetNotFound
         case .attachmentNotFound: .attachmentNotFound
         // The code does not say which room; the composer restates the error with the room's caps before the popup.

@@ -7,7 +7,8 @@ import SwiftUI
 /// built in view slides its pill in from the first tab and draws heavy glyphs; its tabs hold nothing while covered by
 /// the landing or the page (`MainTabView.showsContent`), a sign-out builds the next shell under the landing again
 /// (`AppNavigation.shellGeneration`), and UIKit's animations stay off until the first frame has committed
-/// (`LaunchAnimations`), so the bar a cold launch shows at once places its pill rather than sliding it.
+/// (`LaunchAnimations`), so the bar a cold launch shows at once places its pill rather than sliding it. A group chat
+/// invite link the app is opened with is taken here too (`inviteLinkSheets`), over the landing and the shell alike.
 struct AppRootView: View {
     let dependencies: AppDependencies
     @State private var sync: ShellSync
@@ -41,6 +42,8 @@ struct AppRootView: View {
                     .allowsHitTesting(!session.state.isSignedIn)
             }
         }
+        // Under the environment writes below: a sheet reads the environment above its modifier.
+        .inviteLinkSheets(dependencies: dependencies)
         .environment(\.locale, language.locale)
         .environment(\.auroraFrozen, dependencies.freezesAurora)
         .layoutModeProvider()

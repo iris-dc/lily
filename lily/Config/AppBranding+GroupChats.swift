@@ -42,6 +42,32 @@ nonisolated extension AppBranding {
             localized("Remove \(memberName) from the chat?")
         }
 
+        /// What a chat without room is called: the popup's title and the join sheet's standing.
+        static var chatFull: String { localized("This chat is full") }
+
+        /// The chat's invite link: the action on its info screen, the sheet that shows and shares it, and the sheet
+        /// a link opens.
+        enum InviteLink {
+            static var action: String { localized("Invite link") }
+            /// The sheet's title: its own key, short between two capsules in every language.
+            static var title: String { localized("Invite link (title)") }
+            static var share: String { AppBranding.Chat.Attachments.share }
+            static var copy: String { AppBranding.Chat.copyMessage }
+            /// What Copy reads for a moment once the link is on the pasteboard.
+            static var copied: String { localized("Copied") }
+            static var note: String { localized("Anyone with the link can join this chat.") }
+            static var reset: String { localized("Reset link") }
+            static var resetConfirmation: String { localized("Reset the invite link?") }
+            static var resetMessage: String {
+                localized("The current link stops working, also for people who were removed from the chat.")
+            }
+            static var join: String { localized("Join chat") }
+            static var open: String { AppBranding.Groups.openChat }
+            /// A link that was reset, or whose chat is gone: the join sheet's state and the popup's copy.
+            static var deadTitle: String { localized("This invite link no longer works") }
+            static var deadMessage: String { localized("Ask someone in the chat for a new one.") }
+        }
+
         /// The form's hints, in the draft's words.
         static func hint(for issue: GroupChatDraft.Issue) -> String {
             let limits = AppConfig.Groups.nameLength

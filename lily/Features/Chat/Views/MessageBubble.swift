@@ -12,6 +12,9 @@ struct MessageBubble: View {
     let loader: AttachmentLoader
     /// Whether this device knows the quoted original is gone (`ChatViewModel.quoteIsDeleted`).
     var isQuoteDeleted = false
+    /// How much of the time line is still there (1 to 0) while the row arriving after this one takes the run over;
+    /// `nil` when nothing is leaving.
+    var retiringTime: Double?
     var onTapQuote: (ReplyQuote) -> Void = { _ in }
     var onTapAttachment: (AttachmentSelection) -> Void = { _ in }
     var onOpenFile: (URL) -> Void = { _ in }
@@ -22,10 +25,10 @@ struct MessageBubble: View {
     var body: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
             if !row.isOwn { avatarColumn }
-            VStack(alignment: side.horizontal, spacing: DesignTokens.Spacing.xs) {
-                if row.isFirstInRun, !row.isOwn { senderName }
+            VStack(alignment: side.horizontal, spacing: 0) {
+                if row.isFirstInRun, !row.isOwn { senderName.padding(.bottom, DesignTokens.Spacing.xs) }
                 bubble
-                if row.isLastInRun { MessageTimestamp(date: row.message.sentAt) }
+                RunTimeLine(date: row.message.sentAt, isLastInRun: row.isLastInRun, retiringTime: retiringTime, side: side)
             }
         }
         .bubbleRow(side: side)

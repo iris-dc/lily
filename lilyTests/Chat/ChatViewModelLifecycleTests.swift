@@ -145,6 +145,22 @@ struct ChatViewModelLifecycleTests {
         #expect(harness.chat.newestGroupIDs == ["g", "g"], "Try again asks for the first page again")
     }
 
+    /// A room the cache holds is never awaited, even one that holds nothing (a chat made a moment ago, a cleared
+    /// one): it opens on its empty state from the first frame and through its catch-up, not on a spinner.
+    @Test func aCachedRoomThatHoldsNothingIsNotAwaited() async {
+        let (harness, viewModel) = await makeHarness(cached: [])
+        #expect(viewModel.room.hasHistory && viewModel.rows.isEmpty)
+        #expect(!viewModel.isAwaitingHistory && viewModel.holdsHistory, "before the load")
+
+        harness.chat.holdsRequests = true
+        let load = Task { await viewModel.loadHistory() }
+        await settle(until: { harness.chat.isHolding })
+        #expect(viewModel.isLoadingHistory && !viewModel.isAwaitingHistory, "during the catch-up")
+        harness.chat.releaseRequests()
+        await load.value
+        #expect(!viewModel.isAwaitingHistory)
+    }
+
     /// Whether the transcript waits for the history: until a load brings it in, rows or none; a load cancelled by
     /// leaving the screen still leaves it awaited, since the way back loads again.
     @Test func theHistoryIsAwaitedUntilALoadBringsItIn() async {

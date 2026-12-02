@@ -56,3 +56,10 @@
   stays as it is. Left for the owner from the same review: a started but unfinished game offers no Join or Leave and
   reads "Ended" in Activity; the group's bar opened from its chat still ends on circles; the roster and Activity
   reload on every return; the "Who's in" screen flashes the host row before its spinner.
+- **The root takes group chat invite links (2026-12-02).** `AppRootView` wears `inviteLinkSheets(dependencies:)`:
+  `.onOpenURL` and the browsing-web user activity hand a universal link to `InviteLinkRouter` (`Core/Navigation`,
+  beside `AppNavigation`; a session observer, so a sign-out drops the link), and the root presents the sign-in
+  sheet for a caller who is not signed in and the join sheet once one is, over the landing and the shell alike.
+  The modifier sits on the root's `ZStack`, under the locale, the frozen-aurora flag and the layout provider,
+  because a sheet reads the environment above its modifier. The profile sheet yields to a received link, like it
+  does to a tab's push. The record is in `groups.md` under the same date.

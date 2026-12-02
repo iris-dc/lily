@@ -207,3 +207,112 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   Open: system rows ("X added Y"), an ownership hand-over when the owner wants to
   leave, direct-conversation counterparts as a candidate source, `PeoplePicker` and `InvitePeopleViewModel` still
   hold the same load-and-search state twice.
+- 2026-12-02 — **Group chat invite links** (on the owner's "let's add an invite to the chat. So that anyone can join
+  by link invite"; the contract with Laurel is `groups-plan/group-chat-invite-links-plan.md`, rose needs nothing).
+  A chat has at most one link, `https://api.iskra.red/join#<token>`: 128 random bits as 22 base64url characters in
+  the **fragment**, which no browser sends, so the token reaches no server log, proxy or referrer. Any member reads
+  and shares it, the owner resets it (the old link is dead at once, also for people who were removed, which the
+  confirmation says), anyone signed in who holds it joins while the chat has room, and nothing joins on a tap of a
+  link alone: the app shows the chat and asks.
+  **The token is a secret.** It travels in request bodies only (`GroupChatInviteTokenPayload`; never a path or a
+  query, which `URLSessionAPIClient` logs), `GroupChatInviteLink` and the payload print `<redacted>` in its place,
+  no accessibility identifier or presentation identity carries it (`InviteLinkRouter.Pending.id` is a count), and no
+  log line names a link: the view models and the mock log chat and user ids, the router logs that a link came.
+  `InviteLinkSecrecyTests` fails when a line does: it drives the remote repository through the real
+  `URLSessionAPIClient` over a stub backend (answers, refusals whose message quotes the token, bodies that do not
+  decode) and both view models over the mock and the fake, and searches every logged line. Checked by mutation: the
+  token interpolated into `JoinGroupChatViewModel`'s join line and the link into the link sheet's reset line turned
+  `theJoinSheetLogsChatIdsAndNeverTheToken` and `theLinkSheetLogsTheChatAndNeverItsLink` red.
+  **Data.** `GroupChatRepository` gains `inviteLink(chatID:)`, `resetInviteLink(chatID:)` (both `POST`, no body,
+  answering `{url}`), `previewInvite(token:)` (`{chatId, name, memberCount, maxMembers, isMember}`) and `join(token:)`
+  (a `Group`; someone already in gets the chat as it is). New code `INVITE_LINK_NOT_FOUND`
+  (`AppError.inviteLinkNotFound`, "This invite link no longer works": unknown, reset and deleted are one answer) and
+  one fallback, `inviteLinkUnavailable`, for all four routes; through `inAGroupChat(fallback:)` a join's `GROUP_FULL`
+  reads "This chat is full" and a member's reset (`FORBIDDEN`) the fallback. `GroupChatInviteLink` parses a URL into
+  its token and accepts one shape only: https, the host `AppConfig.InviteLinks.host` (the associated domain), no port
+  or credentials, the path `/join` and the fragment, with the host, the path and the fragment each compared as
+  written, before any decoding (`GroupChatInviteLinkTests` rejects 31 near misses: another host, http, a token carried
+  in the query alone, a wrong length, an extra path, a percent-encoded spelling of the host, the path or the token). A
+  query is let through and never read (see the review fixes).
+  **Sharing.** The info screen's pinned bar (now `GroupChatInfoView+Bar`) carries a link icon beside Add people
+  (beside Open chat when the screen was not reached from the chat; alone as the primary once the chat is full),
+  opening `GroupChatInviteLinkSheet` ("Invite link"): the link in full in a card (wrapping wherever the line ends
+  through `String.breakingAnywhere`, never truncated or hyphenated inside its token, and not selectable since Copy and
+  Share carry the link itself), "Anyone with the link can join this chat.", a prominent `ShareLink`, a glass Copy that
+  reads "Copied" with a checkmark for two seconds instead of raising a popup, and for the owner "Reset link" behind
+  the centered alert "Reset the invite link?". `GroupChatInviteLinkViewModel` reads the link once through a
+  `WriteGate` (the read makes the link when the chat has none, so `TRY_AGAIN` is repeated), and a reset whose answer
+  was lost reads the link back before any popup (`LostAnswer`: another link means it landed).
+  **Joining.** The root wears `inviteLinkSheets(dependencies:)` (`InviteLinkPresenter`): `.onOpenURL` and
+  `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` hand the URL to `InviteLinkRouter` (`Core/Navigation`),
+  which keeps a parsed link as pending, ignores anything else, takes the profile sheet down and drops the link with
+  the session. From its state the root presents two sheets on one view: the existing `SignInSheet` while a link waits
+  and nobody is signed in (guest or signed out), and `JoinGroupChatSheet` once someone is. They are two `.sheet`
+  modifiers with two bindings on purpose: the sign-in sheet dismisses itself when a user appears, and with one
+  `sheet(item:)` that dismissal could not be told from the user closing the join sheet; here the sign-in binding's
+  setter reads the session at that moment (closed by a sign-in, the link stays; closed by hand, it is dropped) and the
+  join binding's setter drops the link. Another link replaces the waiting one under a new presentation id, which the
+  sheet's content is keyed on; the same link handed over again keeps its sheet, because the system may deliver one
+  universal link both to `onOpenURL` and as the user activity. The join sheet (half height, full at the accessibility
+  sizes) shows the bubbles, the name and "Group chat · N members" over "Join chat"; "Open chat" for someone already in
+  (from Mine, with no request, see the review fixes); the chip "This chat is full" with the button off over "A chat
+  holds at most 50 people"; "This invite link no longer works" with Close for a dead link, as a state, never a popup.
+  `JoinGroupChatViewModel` joins the session check before asking anything, repeats one `TRY_AGAIN`, reads the preview
+  back after a lost answer (a preview that says member leaves the sheet on Open chat), catches up after `GROUP_FULL`,
+  turns dead when the link was reset between the preview and the tap, and drops an answer for a previous caller; the
+  joined chat goes into Mine (`MyGroupsStore.add`) and opens through `AppNavigation.open(chat:)`. A sheet a screen
+  already has up keeps its place: SwiftUI presents the root's once that one closes (not walked here: a universal link
+  cannot be delivered to a simulator before the association file is live).
+  **Opening.** Universal links only, and no custom URL scheme, since any app can claim one and take the token.
+  `com.apple.developer.associated-domains` = `applinks:api.iskra.red` is in `lily.entitlements` alone, the file
+  Release signs with (it already carries `aps-environment` and waits for the paid account).
+  `lily.debug.entitlements` stays empty, as it has been since 2026-10-17: Debug and Staging phone builds are signed
+  with a personal team, which cannot provision a capability (the first draft of this change put the key there too
+  and would have stopped both from installing; corrected the same day). So a link opens the app only in a build
+  signed with the paid team, and only once Laurel serves `/.well-known/apple-app-site-association`; a Debug or
+  Staging phone build opens the link in Safari, on Laurel's static page. The step is listed with the push steps
+  (`inbox-people-and-push.md`, "Pending: Apple Developer account", step 7). For tests, the debug-only launch
+  argument `-open-url <url>` hands a link over the same way (`AppDependencies.openingLaunchURL`).
+  **Mock.** `MockGroupChatRepository+InviteLinks` mirrors Laurel: one token per chat, issued the first time a
+  member asks (16 random bytes, base64url), a reset issues another and the old one answers
+  `inviteLinkNotFound`, as does a deleted chat's and an unknown one; a malformed token is the route's failure (the
+  400); a join by a member answers the chat as it is, a full chat refuses, anyone else gets a `member` row read up
+  to the latest line; someone who left comes back by the link. Three fixed tokens: "Friday padel"
+  (`MockFridayPadelInvite1`, the caller is in it), and two chats the caller is **not** in, which carry no
+  membership and so appear in no list (Mine stays at 14 rooms): "Morning runners" (`mock-chat-runners`, Aiko's,
+  3 members, `MockMorningRunnersLink`) and the full "City league" (`mock-chat-league`, 50 of 50,
+  `MockFullChatInviteLink`). `-open-url https://api.iskra.red/join#MockMorningRunnersLink` walks the join.
+  **Tests.** Unit: `GroupChatInviteLinkTests`, `RemoteGroupChatInviteLinkTests`, `MockGroupChatInviteLinkTests`,
+  `GroupChatInviteLinkViewModelTests`, `JoinGroupChatViewModelTests`, `InviteLinkSecrecyTests`,
+  `InviteLinkRouterTests`, `AppDependenciesInviteLinkTests`; `BackendErrorCodeTests` counts 64 cases (Laurel's 71
+  are these less the retired `TERMS_REQUIRED` plus the eight without a case). UI, in `LilyGroupChatTests+Invites`
+  (shard 3): the owner copies and resets the link and a member sees no reset; a signed-in launch with `-open-url`
+  shows the sheet, joins, opens the chat and finds it on Chats with 4 members; a guest signs in first and the sheet
+  follows; closing that sign-in drops the link; a dead link says so. A signed-in launch is made by signing in and
+  relaunching without `-reset-session`, since the mock session is stored like a real one. Eleven catalog keys in
+  the seven languages (a native read is owed with the other recent keys); the sheet's title has a role key
+  ("Invite link (title)") so it stays under the 14 characters between the two capsules ("Приглашение",
+  "Invitation", "Convite"). Rendered evidence: `/tmp/gc-invite-shots` (the info screen's bar for an owner and a
+  member, the link sheet loaded, copied and with the reset alert, the join sheet ready, for a member, full and
+  dead, the sheets in Russian and French and at the largest text size).
+  **Review fixes (the same day).** (1) The entitlement left `lily.debug.entitlements` (see Opening). (2) "Open
+  chat" sent the join, a gated and rate-limited write, for someone already in the chat, and a failed one was read
+  back as landed, because the preview said member before and after: no popup, no navigation, on every tap. Now a
+  member whose Mine holds the chat is handed it with no request; when Mine does not hold it yet the join's
+  idempotent call fetches it, and its failure reaches the popup, since the read-back is told the caller was a
+  member before (`landed(_:wasMember:despite:)` answers "cannot tell"). (3) The join sheet's Close and the link
+  sheet's Done are disabled while their write is out, like the swipe, so the test that pinned a join cancelled by
+  its own sheet went (`theSheetIsHeldForAsLongAsAJoinIsOut` pins the flag instead; a cancelled preview is still
+  quiet, since Close stays on while it loads). (4) A link with a query is still an invite: the association file's
+  `/join` matches whatever query follows, so `…/join?utm=x#<token>` reaches the app, and refusing it left the tap
+  doing nothing; the query is never read, and a token carried in the query alone is no link. (5) The host is
+  compared as written (`URLComponents.encodedHost`), so `api%2Eiskra.red` is refused like the path's and the
+  token's encoded spellings. (6) `InviteLinkRouter` ignores a link while the groups or the chat flag is off
+  (`takesLinks`, defaulting to both flags, tested like the other flag gates by passing the value). (7) The join
+  sheet keeps its view model in state, so another link while it was up kept showing, and joining, the first
+  link's chat; the root now keys the sheet's content on the pending id (`.id(pending.id)`), and
+  `AppDependenciesInviteLinkTests.aSecondLinkIsPreviewedInPlaceOfTheFirst` walks the two links to the second
+  chat's preview. The pasteboard is left as it is on purpose: an invite link is meant to be pasted elsewhere,
+  also on another device.
+  Open: the join is not announced in the chat (no system rows yet), nothing on the device says a link was reset
+  while its sheet is open elsewhere, and a link received while another sheet is up waits for that sheet to close.

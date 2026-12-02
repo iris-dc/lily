@@ -7,7 +7,8 @@ nonisolated enum ChatRow: Identifiable, Hashable, Sendable {
     case message(MessageRow)
     /// A system note, centred: "Marta created Sunday 5-a-side".
     case system(ChatMessage)
-    case pending(PendingMessage)
+    /// One of the caller's unsent messages; the last of a run of them carries the time, as a stored message does.
+    case pending(PendingMessage, isLastInRun: Bool = true)
 
     /// A sent message keeps the id of the unsent bubble it replaces (the client id), so the transcript sees one row
     /// change rather than a row leave and another arrive.
@@ -16,7 +17,7 @@ nonisolated enum ChatRow: Identifiable, Hashable, Sendable {
         case .day(let date): ChatDayLabel.rowID(for: date)
         case .message(let row): row.message.clientMessageId ?? row.message.id
         case .system(let message): message.id
-        case .pending(let pending): pending.id
+        case .pending(let pending, _): pending.id
         }
     }
 
@@ -26,6 +27,15 @@ nonisolated enum ChatRow: Identifiable, Hashable, Sendable {
         case .message(let row): row.message.id
         case .system(let message): message.id
         case .day, .pending: nil
+        }
+    }
+
+    /// Whether the row's run goes on into the row after it, so it shows no time of its own.
+    var runsOn: Bool {
+        switch self {
+        case .message(let row): !row.isLastInRun
+        case .pending(_, let isLastInRun): !isLastInRun
+        case .day, .system: false
         }
     }
 

@@ -22,6 +22,8 @@ final class GroupChatInfoViewModel {
 
     /// Every member adds people while the chat has room.
     var canAddPeople: Bool { access.canAddPeople && !chat.isFull }
+    /// Whoever may add people may hand out the chat's invite link: one rule for bringing someone in.
+    var canShareInviteLink: Bool { access.canAddPeople }
     var canRename: Bool { access.canEdit }
     var canLeave: Bool { access.canLeave }
     var canDelete: Bool { access.canDelete }
