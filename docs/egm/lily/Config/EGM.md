@@ -60,8 +60,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`, `-hold-popups`, `-freeze-aurora`, `-mock-attachment-picker`,
   `-mock-chat-replies`, `-system-push`, `-mock-deleted-user` (2026-11-07, the deleted-flagged mock fixtures),
   `-mock-interests` (`mockInterests`, 2026-12-01, declared in `lily/Config/AppConfig+Interests.swift`: with the mock
-  events a new account's profile has never answered what it is into, as on the backend, so the interests page can be
-  walked; without it the mock profile starts with the answer "none" and nothing is asked). Value-taking: `-api-base-url`, `-mock-user-id`,
+  events a mock profile has never answered what it is into, as on the backend, so registering raises the interests
+  page and it can be walked; an account that existed and signs in is not asked under it either, 2026-12-02;
+  without it the mock profile starts with the answer "none" and nothing is asked). Value-taking: `-api-base-url`,
+  `-mock-user-id`,
   `-app-language`, `-realtime-endpoint`. `static func value(following: String, in: [String]) -> String?`;
   `static func appLanguage(from: [String]) -> AppLanguage?` (`lily/Config/AppConfig+Localization.swift`).
 - `FeatureFlags` (`lily/Config/AppConfig+FeatureFlags.swift:AppConfig.FeatureFlags`): `groups`, `chat`, and
@@ -119,7 +121,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`2...49`, how many the creator picks: everyone in `memberRange` but themselves), `maxChats = 100` (Laurel's
   `group-chats.max-per-user`, counted over the chats a person owns; the copy of `GROUP_CHAT_LIMIT` names it). A chat's name takes `Groups.nameLength`.
 - Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
-  `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Interests.offered: [EventType]` (`lily/Config/AppConfig+Interests.swift`, 2026-12-01: the sports the interests picker offers, `EventType.known` without `.other`, which says nothing about what to put first — 33 types in the known order — and `Interests.entryCheckDeadline: Duration = .seconds(3)`, how long the landing stays up after a sign-in on it while the profile is read; past it the shell shows and the account is asked on its next launch); `Feedback`
+  `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Interests.offered: [EventType]` (`lily/Config/AppConfig+Interests.swift`, 2026-12-01: the sports the interests picker offers, `EventType.known` without `.other`, which says nothing about what to put first — 33 types in the known order — and `Interests.entryCheckDeadline: Duration = .seconds(3)`, how long the landing stays up after a registration on it while the profile is read; past it the shell shows and the account is asked on its next launch instead; and, 2026-12-02, `Interests.pendingSnapshot = "interests-pending"`, the name of the snapshot that says an account registered on this device has not been shown the interests page yet, which `InterestsPrompt` keeps per user in the `ListSnapshotStore` — the interests are asked once, of an account that registers, and changed on Profile); `Feedback`
   (`messageMaxLength = 2000`, `replyEmailMaxLength = 254`, `detailMaxLength = 80`); `Currency` (`defaultCode = "EUR"`,
   `offered`, 14 codes); `Push` (`reregisterInterval = 24 * 60 * 60`, `tokenTimeout = .seconds(10)`, `platform = "ios"`, `mutedKindsKey = "push.mutedKinds"` (2026-11-26),
   `redactedToken = "<token>"`, `Payload` keys `kind`, `eventId`, `event_reminder`, `match_reminder`, `tournamentId`,
@@ -493,7 +495,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `group-chat-leave`, `group-chat-delete` and `people-pick-<userID>`; the three Cancel identifiers,
   `new-chat-status` and `group-chat-open-chat` are mirrored by no test); the interests' `interests-continue`,
   `interests-skip`, `interest-<wireName>`, `profile-interests` and `profile-interests-save` are mirrored by
-  `LilySignInTests`' two interests walks, as is the `-mock-interests` argument (2026-12-01; `interests-page` and
+  `LilySignInTests`' interests walks (the two that register and, 2026-12-02, the one of an account that existed), as
+  is the `-mock-interests` argument (2026-12-01; `interests-page` and
   `profile-interests-cancel` are mirrored by no test); `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
 

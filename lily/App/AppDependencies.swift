@@ -16,7 +16,10 @@ final class AppDependencies {
     let profile: ProfileStore
     /// Whether the interests page is due for the signed-in account; lazy like `lists`, built where it registers as a
     /// session observer.
-    private(set) lazy var interestsPrompt = InterestsPrompt(profile: profile, identity: identity, logger: logger)
+    private(set) lazy var interestsPrompt = InterestsPrompt(profile: profile,
+                                                            identity: identity,
+                                                            snapshots: listSnapshots,
+                                                            logger: logger)
     /// Where the contact form on Profile sends its messages; see `AppDependencies+Feedback.swift`.
     let feedbackRepository: any FeedbackRepository
     /// Where the event screens report their taps; the root view flushes it when the app goes to the background.

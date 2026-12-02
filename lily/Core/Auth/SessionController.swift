@@ -222,7 +222,8 @@ final class SessionController {
         return await attempt()
     }
 
-    func performSignIn(with provider: AuthProvider) async -> EmailAuthResult {
+    /// `completingSignUp` when the sign-in is the last step of a registration, which the observers are told.
+    func performSignIn(with provider: AuthProvider, completingSignUp: Bool = false) async -> EmailAuthResult {
         let via = "via \(provider.kind.rawValue)"
         logger.info(.auth, "Sign-in started \(via)")
         do {
@@ -230,7 +231,7 @@ final class SessionController {
             logger.info(.auth, "Sign-in succeeded \(via) for user \(session.user.id)")
             let overShell = state.showsShell
             state = .signedIn(session.user)
-            notifyObservers { $0.sessionDidSignIn(overShell: overShell) }
+            notifyObservers { $0.sessionDidSignIn(overShell: overShell, isNewAccount: completingSignUp) }
             return .signedIn
         } catch AppError.emailNotConfirmed {
             logger.info(.auth, "Sign-in needs email confirmation")

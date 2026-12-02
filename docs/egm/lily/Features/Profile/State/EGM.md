@@ -5,9 +5,11 @@ Source: `lily/Features/Profile/State/`
 ## Overview
 
 `ProfileStore`, the one source of the caller's backend profile (`GET /api/profile`): the name other players see, the
-bio and the interests, loaded once per signed-in session (when Profile opens, or by the interests prompt: the check
-a sign-in on the landing starts, and the read `InterestsPrompt.refresh()` starts beside the shell's sync while no
-answer about interests is held), replaced by the answer of a rename, a bio write or an interests write and
+bio and the interests, loaded once per signed-in session (when Profile opens, or by the interests prompt, which
+reads only for an account that registered on this device, 2026-12-02: the check a registration on the landing
+starts, and the read `InterestsPrompt.refresh()` starts beside the shell's sync while a first-frame interests page
+is up and the profile is not loaded; an account that existed costs no read there), replaced by the answer of a
+rename, a bio write or an interests write and
 cleared with the session. The
 last profile shown is kept in the `ListSnapshotStore` and is the first frame of the next launch, a hint the load still
 runs over. A failed load is logged, never shown, since the header draws a placeholder and the editors work without the
@@ -60,8 +62,9 @@ read. The store is built by the composition root (`lily/App/AppDependencies.swif
 - `interests` is `profile?.interests`: `nil` until the account answered or while the profile is unknown, empty for
   the answer none. `isLoaded` is true only while the profile held is the backend's answer for the signed-in user
   (`loadedUserID` set and equal to `identity.currentUserID`, by a load or a write), never for the device's snapshot;
-  the interests page raised after a sign-in is decided on it, the one on a launch's first frame on the snapshot
-  (`InterestsPrompt`, `lily/Features/Interests/State`)
+  the interests page raised after a registration on the landing is decided on it, the one on a later launch's
+  first frame on the snapshot, beside the prompt's own pending flag; an account that existed is never asked,
+  whatever either says (2026-12-02; `InterestsPrompt`, `lily/Features/Interests/State`)
   `[lily/Features/Profile/State/ProfileStore.swift:interests]`, `[lily/Features/Profile/State/ProfileStore.swift:isLoaded]`.
 - `isDefaultName` is `profile?.displayName == AppConfig.DisplayName.backendDefault`; `sessionDidEnd` clears the profile
   and the user it was loaded for `[lily/Features/Profile/State/ProfileStore.swift:ProfileStore]`.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The page an account sees once: what are you into, the picker, Skip in the bar and Continue pinned under the
+/// The page a new account sees once: what are you into, the picker, Skip in the bar and Continue pinned under the
 /// picker, which fades out above it. Drawn by the root over the shell, not presented, so it never competes with a
 /// sheet for the presentation; closing (saved or skipped) settles the prompt, which takes it away. Errors reach the
 /// root's popup, which draws above it.

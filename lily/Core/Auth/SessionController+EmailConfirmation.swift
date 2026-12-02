@@ -11,7 +11,8 @@ extension SessionController {
                 switch try await authService.signUp(email: email, password: password) {
                 case .signedUp:
                     logger.info(.auth, "Sign-up succeeded")
-                    return await performSignIn(with: .email(EmailCredentials(email: email, password: password)))
+                    return await performSignIn(with: .email(EmailCredentials(email: email, password: password)),
+                                               completingSignUp: true)
                 case .confirmationRequired:
                     logger.info(.auth, "Sign-up needs email confirmation")
                     return .confirmationRequired
@@ -35,7 +36,8 @@ extension SessionController {
                 report(error, during: "Confirmation")
                 return .failed
             }
-            let signIn = await performSignIn(with: .email(EmailCredentials(email: email, password: password)))
+            let signIn = await performSignIn(with: .email(EmailCredentials(email: email, password: password)),
+                                             completingSignUp: true)
             guard signIn == .signedIn else {
                 logger.info(.auth, "Email confirmed, the sign-in after it did not land: the form returns to sign-in")
                 return .confirmedButSignInFailed

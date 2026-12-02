@@ -6,7 +6,8 @@ Source: `lily/Features/Interests/Views/`
 
 Five views over `InterestsViewModel` ([ViewModels](../ViewModels/EGM.md)). `InterestsPicker` is the one picker the
 page and the editor share, a honeycomb of `InterestBubble`s (2026-12-02, the owner's choice of four rendered
-designs) with wrapping chips in its place at the accessibility text sizes. `InterestsOnboardingScreen` is the page an account sees once: the
+designs) with wrapping chips in its place at the accessibility text sizes. `InterestsOnboardingScreen` is the page
+an account that registers on this device sees once (2026-12-02; an account that existed is never shown it): the
 question, the picker, Skip in the bar and Continue pinned under the picker; the app root draws it over the shell while
 `InterestsPrompt.isDue` ([State](../State/EGM.md)) rather than presenting it. `InterestsSheet` is the editor Profile
 opens, over the shared `DraftSheet` (`lily/Core/UI/Components`). `InterestsRow` is the "Interests" card on Profile
@@ -69,8 +70,11 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   is done (a Continue that saved, or a Skip at once, before its read and write answer), which takes the page away;
   it has no Cancel and no swipe. The root also takes it away without its doing when the profile gets an answer
   elsewhere or the session ends (`InterestsPrompt.isDue`), and `.onDisappear` calls `prompt.settle()` too, so the
-  session is settled however the page went (a no-op after a close or a sign-out)
-  `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:InterestsOnboardingScreen.body]`.
+  page is settled however it went (a no-op after a close or a sign-out). A settled page is final (2026-12-02): the
+  prompt drops the device's note that the account is still to be asked, so no later launch raises the page again,
+  whatever became of a Skip's write
+  `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:InterestsOnboardingScreen.body]`,
+  `[lily/Features/Interests/State/InterestsPrompt.swift:settle]`.
 - The picker's list sits above the pinned Continue, never under it: the two are siblings in one `VStack`, so no
   control is drawn or tappable behind the button, and the list is masked only to fade at its own bottom edge
   `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:InterestsOnboardingScreen.body]`.
@@ -125,10 +129,12 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
 - Run: `./scripts/ci.sh unit` (`lilyTests/Interests/InterestsViewModelTests.swift` and
   `lilyTests/Interests/InterestsPromptTests.swift`, the models behind these views); `./scripts/ci.sh ui`
   (`LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile`: with `-mock-interests` the page
-  covers the shell after a sign-in and the shell's corner button is out of reach under it, Continue waits for a
-  pick, the page closes on the answer and is not raised again in the session, and Profile's card names the picked
-  sports; `testSkippingTheInterestsPageLeavesThemToProfile`: Skip closes the page, the card nudges, the editor's
-  Save waits for a changed choice and the card then names it). The honeycomb's arithmetic is
+  covers the shell after a registration through the email form and the shell's corner button is out of reach under
+  it, Continue waits for a pick, the page closes on the answer and is not raised again in the session, and Profile's
+  card names the picked sports; `testSkippingTheInterestsPageLeavesThemToProfile`: Skip closes the page, the card
+  nudges, the editor's Save waits for a changed choice and the card then names it;
+  `testAnAccountThatExistedIsNotAskedItsInterests`, 2026-12-02: a sign-in under `-mock-interests` lands in the
+  shell with no page, and the card nudges). The honeycomb's arithmetic is
   `lilyTests/UI/HoneycombArrangementTests.swift` (Core's). The rendered page, sheet and card are checked by
   screenshot on a simulator per `AGENTS.md`, the bubbles' tap by a recording
   (`docs/notes/profile-and-feedback.md`, 2026-12-02).

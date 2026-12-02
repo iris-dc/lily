@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The interests choice, on the page an account sees once and in the editor Profile opens: what is ticked, a save
+/// The interests choice, on the page a new account sees once and in the editor Profile opens: what is ticked, a save
 /// that replaces the stored choice, and the page's Skip, which stores the answer "none" so the account is not asked
 /// again. A saved change tells the lists to reload (`onSaved`), since the backend orders them by it. A refusal, or a
 /// lost answer the store could not settle by reading the profile back, reaches the popup and keeps the choice.
@@ -62,8 +62,8 @@ final class InterestsViewModel: DraftSubmitting {
 
     /// The answer "none", written only for an account the backend says never answered: a page raised on the device's
     /// word may be behind an answer given elsewhere, and one saved from Profile's editor meanwhile stands too. The
-    /// page closes first, so Skip never waits on the network; a failure is logged, never shown, and the next launch
-    /// asks again.
+    /// page closes first, so Skip never waits on the network; a failure is logged, never shown, and the page is not
+    /// raised again for it.
     func skip() async {
         guard !isSubmitting else { return }
         isDone = true

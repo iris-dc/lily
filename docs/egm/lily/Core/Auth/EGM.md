@@ -25,7 +25,7 @@ implementations in `Implementations/`.
   `cancelAccountDeletion()` and `endDeletedSession() async` (`SessionController+AccountDeletion.swift`, which also
   declares the `AccountDeletionSession` conformance the delete flow's view model holds — [Interfaces](./Interfaces/EGM.md));
   `authenticating<Outcome>(_ kind: AuthProvider.Kind, busy: Outcome, _ attempt: () async -> Outcome) async -> Outcome`;
-  `performSignIn(with: AuthProvider) async -> EmailAuthResult`;
+  `performSignIn(with: AuthProvider, completingSignUp: Bool = false) async -> EmailAuthResult`;
   `@discardableResult report(_ error: any Error, during step: String, fallback: AppError = .unknown) -> EmailAuthResult`.
 - Extension (`lily/Core/Auth/SessionController+EmailConfirmation.swift`), all three `@discardableResult`:
   `signUp(email:password:) async -> EmailAuthResult`; `confirmSignUp(email:code:password:) async -> ConfirmOutcome`;
@@ -64,13 +64,23 @@ implementations in `Implementations/`.
   included (a debug line). The changed-hands guard stands down like `endLocalSession`'s. The three methods
   are the `AccountDeletionSession` protocol (2026-11-07), so `DeleteAccountViewModel` never names the concrete controller.
 - `performSignIn`: success reads `state.showsShell` before the change, sets `state = .signedIn` and, in the same
-  turn, tells observers `sessionDidSignIn(overShell:)` with what it read (true for a guest signing in inside the
-  app, false on the landing; 2026-12-01), and nothing else (the name other players see is the backend
+  turn, tells observers `sessionDidSignIn(overShell:isNewAccount:)`: `overShell` is what it read (true for a guest
+  signing in inside the app, false on the landing; 2026-12-01), `isNewAccount` its `completingSignUp` argument
+  (2026-12-02), and nothing else (the name other players see is the backend
   profile's, `lily/Features/Profile/State`, chosen by the user; nothing is derived or synced here). Every sign-in
   goes through it (a provider's, the email form's, the one after a sign-up or its confirmation); a sign-in that
   fails or needs confirmation tells nobody, and a session the pool restores is told as `sessionDidRestore()`, never
   as a sign-in;
-  `AppError.emailNotConfirmed` returns `.confirmationRequired` with no popup; anything else goes through `report`.
+  `AppError.emailNotConfirmed` returns `.confirmationRequired` with no popup; anything else goes through `report`
+  (`lily/Core/Auth/SessionController.swift:performSignIn`).
+- A new account (2026-12-02) is one whose sign-in is the last step of a registration made here: `completingSignUp`
+  is true only from `signUp`, when the pool answers `.signedUp` and the sign-in follows at once, and from
+  `confirmSignUp`, for the sign-in after the emailed code. `signIn(with:)` and `signIn(withEmail:)` leave the
+  default, so a provider's sign-in and the email form's sign-in are always told as an account that existed, the
+  sign-in a user makes after `.confirmedButSignInFailed` included
+  (`lily/Core/Auth/SessionController+EmailConfirmation.swift:signUp`,
+  `lily/Core/Auth/SessionController+EmailConfirmation.swift:confirmSignUp`,
+  `lily/Core/Auth/SessionController.swift:signIn`).
 - `report`: a `CancellationError` is logged at info and shown nowhere; `.providerUnavailable` logs at warning, other
   errors at error; the popup receives `AppError.wrapping(error)`, or `fallback` when that is `.unknown`; always `.failed`.
 - `confirmSignUp` answers `.confirmedButSignInFailed` when the code was accepted but the sign-in after it did not land
@@ -86,7 +96,7 @@ implementations in `Implementations/`.
 - `ErrorCenter.report(_:)` from `report(_:during:fallback:)`; `ErrorCenter.report(.sessionExpired)` from `endExpiredSession()`.
 - Spawned tasks: `restoreCheck` (in `restore()`).
 - Observer callbacks: `sessionWillEnd()` (awaited), `sessionWillEndWithoutNetwork()` (awaited, the account-deleted end
-  only), `sessionDidEnd()`, `sessionDidRestore()`, `sessionDidSignIn(overShell:)`.
+  only), `sessionDidEnd()`, `sessionDidRestore()`, `sessionDidSignIn(overShell:isNewAccount:)`.
 - Network through `authService` (`restoreSession`, `signIn`, `signUp`, `confirmSignUp`, `resendConfirmationCode`,
   `signOut`) only.
 - Logging under `.auth`: sign-in started, succeeded (with user id) or needing confirmation, signed out, session
@@ -99,4 +109,5 @@ implementations in `Implementations/`.
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Auth`).
+- Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Auth`; which sign-ins are
+  told as a new account's is `SessionObserverTests.aSignInThatCompletesARegistrationIsToldAsANewAccounts`).

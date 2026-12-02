@@ -27,7 +27,8 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
   `exploreEvents`, `discover`, `exploreTournaments`; `loadExploreIfStale()` runs the three position-first loads
   concurrently behind their flags; `sessionDidEnd()` clears all five) and `ShellSync` (`restore()` = session check then
   `push.openPendingTap()`; `run(active:user:)` = session check, the interests check (`InterestsPrompt`, 2026-12-01,
-  before anything loads: a landing sign-in's check is waited for, any other profile read runs alongside), account,
+  before anything loads: a landing registration's check is waited for, a first-frame page's profile read runs
+  alongside, and an account that is not being asked costs no request, 2026-12-02), account,
   realtime `setDesired`, groups, inbox, block list, push offer and sync, with
   Explore's loads alongside, a cancellation guard between every step and nothing loaded for a signed-out visitor or
   an inactive phase; Explore's loads and the permission offer are held back while the interests page is due, and

@@ -64,8 +64,9 @@ without a token, and a bad token on a public route is still a 401.
   tournament and event rooms and group chats are groups of kind `direct`, `tournament`, `event` and `group_chat`;
   its `communities` leave them out), `InboxStore` of the
   inbox, `ProfileStore` of the caller's own profile (the display name, chosen by the user, never derived from the
-  email; the bio; the interests), `InterestsPrompt` of whether the interests page is due (once per account, for a
-  profile with no `interests`, raised only while the shell is not in use), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write; `AppNavigation` the
+  email; the bio; the interests), `InterestsPrompt` of whether the interests page is due (once, for an account that
+  registers on this device and whose profile has no `interests`, never for one that existed; raised only while the
+  shell is not in use), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write; `AppNavigation` the
   one navigation state; `AppLocale` the one process-wide locale.
 - **Session first.** The first frame shows the cached session from `SessionStore`; `restore()` verifies it with Cognito
   once per process, and `ShellSync.run` and the tab loads join that check before loading anything for a user.

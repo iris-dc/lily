@@ -39,17 +39,20 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   new group Cmd-Shift-N (only if `AppConfig.FeatureFlags.groups`), new tournament Cmd-Shift-T (only if
   `AppConfig.FeatureFlags.tournaments`), Cmd-1 to Cmd-N select `AppTab.shown`; `private func inShell(_:)` gates every action
   (the session's shell showing and, since 2026-12-01, `interestsPrompt.coversShell` false: no interests page and no
-  landing held for a sign-in's check).
+  landing held for a registration's check).
 - `AppDependencies` (`lily/App/AppDependencies.swift:AppDependencies`): `final class` storing the services typed by their
   protocols and the stores and controllers by their concrete types: the session (`authService`, `tokenProvider?`, `sessionController`, `identity`), the data
   layer (`eventRepository`, `profileRepository`, `profile: ProfileStore`, `feedbackRepository`, `interactionRecorder`, `locationService`, `geocoder` (`GeocodingService`, default `MockGeocodingService()` so tests need no wiring),
   `eventFilterStore`, `eventChanges`, `listSnapshots: any ListSnapshotStore`), `logger`, `errorCenter`, `freezesAurora`, `language: LanguageStore`,
   `currency: CurrencyStore`, `groups: GroupDependencies`, `push: PushDependencies`, `navigation = AppNavigation()`,
   `private(set) lazy var lists: ShellLists`, `private(set) lazy var interestsPrompt: InterestsPrompt` (2026-12-01,
-  over `profile`, `identity` and `logger`; lazy like `lists`, first built in `finishWiring`, where it registers as a
-  session observer, so it exists from `init` on: it reads the user the app launched signed in as and that user's
-  profile snapshot there, which is how the page can be on the first frame, and it hears of every later sign-in in
-  the turn the state changes). The `sessionStore` parameter feeds `SessionController` and is not stored.
+  over `profile`, `identity`, `logger` and, since 2026-12-02, `snapshots: listSnapshots`, the store the profile's
+  snapshot is in too; lazy like `lists`, first built in `finishWiring`, where it registers as a
+  session observer, so it exists from `init` on: it reads there the user the app launched signed in as, whether the
+  snapshots hold that user's pending flag (an account that registered on this device and has not closed the page)
+  and that user's profile snapshot, which is how the page can be on the first frame, and it hears of every later
+  sign-in, and whether it completed a registration, in the turn the state changes). The `sessionStore` parameter
+  feeds `SessionController` and is not stored.
 - `init(logger:sessionStore:authService:tokenProvider:sessionExpiry:identity:eventRepository:profileRepository:feedbackRepository:interactionRecorder:locationService:geocoder:groupRepositories:pushRegistrar:deviceRepository:language:currency:eventFilterStore:listSnapshots:errorCenter:freezesAurora:defaults:)`
   (`lily/App/AppDependencies.swift:AppDependencies.init`): optionals default to `nil`, the stores to the `NoOp*` types;
   builds `SessionController`, sets `identity.session`, builds `ProfileStore`, `GroupDependencies` and `PushDependencies`, calls `finishWiring(recorder:expiry:)`.
@@ -166,7 +169,7 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 | `-mock-user-id <sub>` | the mock sign-in's user id (mock auth only) | `makeAuthService` |
 | `-mock-location` | `MockLocationService` and `MockGeocodingService` (deterministic geocoding) | `makeLocationService`, `makeGeocoder` |
 | `-mock-events` | `Repositories.mock` and `NoOpListSnapshotStore` | `makeRepositories`, `makeListSnapshotStore` |
-| `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push`, `-mock-deleted-user`, `-mock-interests` | knobs of `Repositories.mock` (`-mock-interests`, 2026-12-01: the mock profile starts without an answer about interests, so the interests page is due after a sign-in) | `makeRepositories` |
+| `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push`, `-mock-deleted-user`, `-mock-interests` | knobs of `Repositories.mock` (`-mock-interests`, 2026-12-01: the mock profile starts without an answer about interests, so the interests page is due after a registration; 2026-12-02: an account that signs in is not asked) | `makeRepositories` |
 | `-api-base-url <url>` | replaces `AppConfig.API.baseURL` | `apiBaseURL(from:logger:)` |
 | `-realtime-endpoint <url>` | `RemoteRealtimeEndpointProvider(override:)` | `realtimeEndpoint(from:logger:)` |
 | `-hold-popups` | `ErrorCenter(autoDismissDelay: nil)` | `makeErrorCenter` |
@@ -185,7 +188,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - `finishWiring` sets `navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)` from the cached
   state, then registers observers in the order `groups.sessionObservers`, `navigation`, `push.coordinator`, the
   recorder, `profile`, `interestsPrompt` (2026-12-01), `lists`, `listSnapshots`: the loader drains its downloads before the cache sweeps, the
-  recorder flushes before the session ends, the snapshots clear last; then `wireSessionExpiry(expiry)` sets the
+  recorder flushes before the session ends, the snapshots clear last (the interests prompt's pending flag goes with
+  them: its own `sessionDidEnd()` writes nothing); then `wireSessionExpiry(expiry)` sets the
   reporter's `onSessionExpired` to a closure that holds the controller weakly (the controller owns the service that
   fires it) (`lily/App/AppDependencies.swift:AppDependencies.finishWiring`,
   `lily/App/AppDependencies+Session.swift:AppDependencies.wireSessionExpiry`).
@@ -220,18 +224,20 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   its failures reach the root's `.errorPopup`, which draws above it; and when it goes, however it went, the root
   calls `sync.interestsDidSettle(active: scenePhase != .background)`
   (`lily/App/AppRootView.swift:AppRootView.showsInterests`, `AppRootView.body`).
-  A user who just signed in on the landing stays on it until their interests check has answered: the root's
+  A user who just registered on the landing stays on it until their interests check has answered (2026-12-02: the
+  prompt holds the landing for a new account only; an account that existed goes straight to the shell): the root's
   `showsShell` is the session's `showsShell` and not `interestsPrompt.holdsLanding`, so what follows the landing is
   the page or the shell, never the shell and then the page (the shell shown for the length of the read was long
   enough for Explore to raise the position alert, which then sat on the page). The landing stays mounted meanwhile
   and takes no touches (`.allowsHitTesting(!session.state.isSignedIn)`); the prompt bounds the hold by
-  `AppConfig.Interests.entryCheckDeadline`, and a guest who signs in inside the shell is never held
-  (`lily/App/AppRootView.swift:AppRootView.showsShell`).
+  `AppConfig.Interests.entryCheckDeadline`, and a guest who registers or signs in inside the shell is never held
+  (`lily/App/AppRootView.swift:AppRootView.showsShell`,
+  `lily/Features/Interests/State/InterestsPrompt.swift:InterestsPrompt.sessionDidSignIn`).
   The root is the one place `motionProvider()` and `layoutModeProvider()` are applied; the layout provider sits inside
   the sheet modifier, the motion provider outside it (`lily/App/AppRootView.swift:AppRootView.body`).
 - Every shell command is a no-op outside the shell and, since 2026-12-01, while the interests prompt covers it
   (`!dependencies.interestsPrompt.coversShell`: under the page, where a wizard asked for would pop up the moment
-  it closes, and on the landing held for a sign-in's check), and
+  it closes, and on the landing held for a registration's check), and
   the group and tournament commands exist only under their
   feature flags (`lily/App/ShellCommands.swift:ShellCommands.inShell`); both notification-center callbacks are
   `nonisolated` and only a `PushTap` crosses to the main actor (`lily/App/LilyAppDelegate.swift:LilyAppDelegate`);

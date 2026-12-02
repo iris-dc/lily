@@ -186,11 +186,12 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 - The profile loads lazily, once per session, from the `.task(id: session.state.user?.id) { await
   profile.loadIfNeeded() }` on `ProfileView`'s `NavigationStack` — the sheet's content, so it runs only while the
   sheet is up (the corner button reads the snapshot alone). Since 2026-12-01 the store has a second caller, the
-  interests prompt (`InterestsPrompt`: the check a sign-in on the landing starts, and the read its `refresh()` starts
-  beside every active sync run), which reads the profile
-  only while the store holds no answer about interests: a user whose snapshot carries an answer and who never opens
-  the profile still costs no request, one with no answer on the device costs one read per session (a later run
-  repeats it only after a failure), and this task is then a no-op;
+  interests prompt (`InterestsPrompt`), which reads the profile only for an account that registered on this device
+  (2026-12-02): in the check a registration on the landing starts, and in the read its `refresh()` starts beside an
+  active sync run while a first-frame interests page is up and the profile is not loaded (a later run repeats it
+  only after a failure). Once such a read answered, this task is a no-op. An account that existed, or one that is
+  not being asked, costs no request there, whatever the device holds about its interests: its profile is read when
+  the sheet opens, by this task `[lily/Features/Interests/State/InterestsPrompt.swift:refresh]`;
   the header shows the backend's name,
   a spinner only while the first load runs and nothing when it failed (the cards below still write)
   `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`, `[lily/Features/Profile/Views/ProfileView.swift:signedIn]`.
@@ -245,7 +246,9 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   (`LilyProfileTests` walks the display name and the "About you" cards and sheets and opens "Activity" from
   its row — `testActivityOnProfileListsPastGames`, 2026-11-25; the "Interests" card and its editor are walked by
   `LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile` and
-  `testSkippingTheInterestsPageLeavesThemToProfile`, 2026-12-01; the notification switches flip and flip back —
+  `testSkippingTheInterestsPageLeavesThemToProfile`, 2026-12-01, and the card's nudge for an account that existed
+  and was not asked by `testAnAccountThatExistedIsNotAskedItsInterests`, 2026-12-02; the notification switches flip
+  and flip back —
   `LilySettingsTests.testNotificationSwitchesFlipInSettings`, 2026-11-26; `LilySettingsTests` the Settings
   push, the guest root, a language pick inside Settings, the privacy policy and the terms pushed in place with their
   first sections rendered, Sign out, the delete flow end to end on the mock backend and

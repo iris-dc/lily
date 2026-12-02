@@ -2,8 +2,9 @@ import Foundation
 import Testing
 @testable import lily
 
-/// When the interests page is due: once per account that was never asked, and only when the shell is not in use (a
-/// sign-in on the landing, on the backend's answer; the first frame of a launch, on the device's).
+/// When the interests page is due: once, for an account that registered on this device, and only when the shell is not
+/// in use (a registration on the landing, on the backend's answer; the first frame of a later launch, on what the
+/// device kept). An account that existed is never asked.
 @MainActor
 struct InterestsPromptTests {
     private let repository = FakeProfileRepository()
@@ -11,12 +12,20 @@ struct InterestsPromptTests {
     private let logger = SpyLogger()
     private let snapshots = InMemoryListSnapshotStore()
     private let sleep = HeldSleep()
-    private let snapshotKey = ListSnapshotKey(list: AppConfig.Lists.profileSnapshot, userID: TestFixtures.user.id)
+    private let profileKey = ListSnapshotKey(list: AppConfig.Lists.profileSnapshot, userID: TestFixtures.user.id)
+    private let pendingKey = ListSnapshotKey(list: AppConfig.Interests.pendingSnapshot, userID: TestFixtures.user.id)
+
+    private var isPendingOnTheDevice: Bool { snapshots.load(Bool.self, for: pendingKey) ?? false }
+
+    private func makeStore() -> ProfileStore {
+        ProfileStore(repository: repository, identity: identity, snapshots: snapshots, logger: logger)
+    }
 
     /// Built signed out, as at a launch on the landing.
     private func makePrompt() -> InterestsPrompt {
-        let store = ProfileStore(repository: repository, identity: identity, snapshots: snapshots, logger: logger)
-        return InterestsPrompt(profile: store, identity: identity, logger: logger) { [sleep] in try await sleep.sleep(for: $0) }
+        InterestsPrompt(profile: makeStore(), identity: identity, snapshots: snapshots, logger: logger) { [sleep] in
+            try await sleep.sleep(for: $0)
+        }
     }
 
     /// Built with the user already signed in, as at a launch into a cached session.
@@ -25,16 +34,17 @@ struct InterestsPromptTests {
         return makePrompt()
     }
 
-    /// The sign-in as the session controller tells it: the state changed, then the observers hear of it.
-    private func signIn(_ prompt: InterestsPrompt, overShell: Bool = false) {
+    /// The sign-in that completes a registration, as the session controller tells it: the state changed, then the
+    /// observers hear of it.
+    private func register(_ prompt: InterestsPrompt, overShell: Bool = false) {
         identity.currentUserID = TestFixtures.user.id
-        prompt.sessionDidSignIn(overShell: overShell)
+        prompt.sessionDidSignIn(overShell: overShell, isNewAccount: true)
     }
 
-    @Test func aSignInOnTheLandingHoldsItUntilTheBackendSaysNeverAsked() async {
+    @Test func aRegistrationOnTheLandingHoldsItUntilTheBackendSaysNeverAnswered() async {
         repository.holdsRequests = true
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
         await settle(until: { repository.profileCallCount == 1 })
         #expect(prompt.holdsLanding && prompt.coversShell && !prompt.isDue, "the landing stays while the read is out")
 
@@ -46,23 +56,44 @@ struct InterestsPromptTests {
         #expect(logger.count(in: .auth, at: .info, mentioning: "Interests never answered", TestFixtures.user.id) == 1)
     }
 
-    /// The answer none is an answer: a user who skipped is not asked again.
+    /// An account that existed signs in: nothing is held, raised, read or kept, on the landing or inside the shell,
+    /// and no later launch asks either, whatever its profile says.
+    @Test(arguments: [false, true])
+    func anAccountThatExistedIsNeverAsked(overShell: Bool) async {
+        let prompt = makePrompt()
+        identity.currentUserID = TestFixtures.user.id
+        prompt.sessionDidSignIn(overShell: overShell, isNewAccount: false)
+        #expect(!prompt.coversShell)
+
+        await prompt.refresh()
+        await drain()
+        #expect(!prompt.coversShell && repository.profileCallCount == 0 && !isPendingOnTheDevice)
+
+        snapshots.save(Profile.fixture(), for: profileKey)
+        let next = makePromptAtLaunch()
+        await next.refresh()
+        await drain()
+        #expect(!next.coversShell && repository.profileCallCount == 0, "a profile without an answer asks nothing")
+    }
+
+    /// The answer none is an answer: a new account whose profile already holds one goes straight to the shell.
     @Test(arguments: [[EventType](), [.padel, .football]])
-    func anAccountThatAnsweredGoesStraightToTheShell(interests: [EventType]) async {
+    func aNewAccountThatAnsweredGoesStraightToTheShell(interests: [EventType]) async {
         repository.profileResult = .success(.fixture(interests: interests))
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
 
         await prompt.refresh()
 
         #expect(!prompt.isDue && !prompt.coversShell && repository.profileCallCount == 1)
+        #expect(!isPendingOnTheDevice && !makePromptAtLaunch().isDue, "nothing is left for the next launch")
     }
 
-    /// A read slower than the deadline lets the user into the shell unasked; it goes on, so the next launch knows.
-    @Test func aCheckThatOutlastsItsDeadlineAsksNothingAndKeepsReading() async {
+    /// A read slower than the deadline lets the user into the shell unasked; the account stays to be asked.
+    @Test func aCheckThatOutlastsItsDeadlineAsksNothingNowAndTheNextLaunchAsks() async {
         repository.holdsRequests = true
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
         await settle(until: { repository.profileCallCount == 1 && !sleep.held.isEmpty })
 
         sleep.release()
@@ -71,54 +102,44 @@ struct InterestsPromptTests {
         #expect(logger.count(in: .auth, at: .warning, mentioning: "outlasted its deadline", TestFixtures.user.id) == 1)
 
         repository.releaseRequests()
-        await settle(until: { snapshots.load(Profile.self, for: snapshotKey) != nil })
+        await settle(until: { snapshots.load(Profile.self, for: profileKey) != nil })
         #expect(!prompt.isDue, "the shell is in use by now")
         #expect(makePromptAtLaunch().isDue, "the next launch asks on its first frame")
     }
 
-    /// A read that fails asks nothing: the page could not save either.
-    @Test func aFailedCheckAsksNothing() async {
+    /// A read that fails asks nothing now, since the page could not save either; the next launch asks.
+    @Test func aFailedCheckAsksNothingNowAndTheNextLaunchAsks() async {
         repository.profileResult = .failure(AppError.network)
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
 
         await prompt.refresh()
 
         #expect(!prompt.isDue && !prompt.holdsLanding)
-    }
-
-    /// A guest who signs in inside the shell is in the middle of something: nothing is raised over it, the profile is
-    /// read alongside, and the next launch asks.
-    @Test func aSignInInsideTheShellIsNeverInterrupted() async {
-        let prompt = makePrompt()
-        signIn(prompt, overShell: true)
-        #expect(!prompt.holdsLanding)
-
-        await prompt.refresh()
-        await settle(until: { snapshots.load(Profile.self, for: snapshotKey) != nil })
-
-        #expect(!prompt.isDue && repository.profileCallCount == 1)
         #expect(makePromptAtLaunch().isDue)
     }
 
-    /// The user the app launched signed in as: with nothing on the device the run only reads the profile, and the
-    /// launch after that asks on the first frame.
-    @Test func aLaunchUserIsAskedOnTheFirstFrameOnceTheDeviceKnows() async {
-        let first = makePromptAtLaunch()
-        #expect(!first.isDue)
-        await first.refresh()
-        await settle(until: { snapshots.load(Profile.self, for: snapshotKey) != nil })
-        #expect(!first.isDue && repository.profileCallCount == 1)
+    /// A guest who registers inside the shell is in the middle of something: nothing is raised over it or read, and
+    /// the next launch asks on its first frame.
+    @Test func aRegistrationInsideTheShellIsNeverInterruptedAndTheNextLaunchAsks() async {
+        let prompt = makePrompt()
+        register(prompt, overShell: true)
+        #expect(!prompt.holdsLanding)
+
+        await prompt.refresh()
+        await drain()
+        #expect(!prompt.isDue && repository.profileCallCount == 0)
+        #expect(logger.count(in: .auth, at: .info, mentioning: "registered inside the app", TestFixtures.user.id) == 1)
 
         let next = makePromptAtLaunch()
-        #expect(next.isDue && !next.holdsLanding, "the profile kept on the device says never asked")
-        #expect(logger.count(in: .auth, at: .info, mentioning: "Interests unanswered on the device") == 1)
+        #expect(next.isDue && !next.holdsLanding)
+        #expect(logger.count(in: .auth, at: .info, mentioning: "Interests not asked yet", TestFixtures.user.id) == 1)
     }
 
     /// The first-frame page is on the device's word; the backend's answer takes it away when the account answered
     /// elsewhere meanwhile, and a read that fails leaves it up.
     @Test func aFirstFramePageIsConfirmedOrDroppedByTheBackend() async {
-        snapshots.save(Profile.fixture(), for: snapshotKey)
+        snapshots.save(true, for: pendingKey)
         repository.profileResult = .failure(AppError.network)
         let prompt = makePromptAtLaunch()
         #expect(prompt.isDue)
@@ -134,22 +155,23 @@ struct InterestsPromptTests {
         #expect(repository.profileCallCount == 2)
     }
 
-    /// An answer kept on the device from the last launch settles it without a request.
+    /// An answer kept on the device from the last launch settles it without a request, and for good.
     @Test func anAnswerOnTheDeviceCostsNoRequest() async {
-        snapshots.save(Profile.fixture(interests: []), for: snapshotKey)
+        snapshots.save(true, for: pendingKey)
+        snapshots.save(Profile.fixture(interests: []), for: profileKey)
         let prompt = makePromptAtLaunch()
 
         await prompt.refresh()
         await drain()
 
-        #expect(!prompt.isDue && repository.profileCallCount == 0)
+        #expect(!prompt.isDue && repository.profileCallCount == 0 && !isPendingOnTheDevice)
     }
 
     /// An answer saved anywhere takes the page away: the editor on Profile writes through the same store.
     @Test func anAnswerSavedElsewhereTakesThePageAway() async throws {
-        let store = ProfileStore(repository: repository, identity: identity, snapshots: snapshots, logger: logger)
-        let prompt = InterestsPrompt(profile: store, identity: identity, logger: logger)
-        signIn(prompt)
+        let store = makeStore()
+        let prompt = InterestsPrompt(profile: store, identity: identity, snapshots: snapshots, logger: logger)
+        register(prompt)
         await prompt.refresh()
         #expect(prompt.isDue)
 
@@ -167,31 +189,29 @@ struct InterestsPromptTests {
         #expect(!prompt.coversShell && repository.profileCallCount == 0)
     }
 
-    /// Closing the page settles it for the session, whatever became of the write; the next sign-in asks again.
-    @Test func closingThePageSettlesItUntilTheSessionEnds() async {
+    /// Closing the page is final, whatever became of the write: no later launch asks, though the profile still holds
+    /// no answer.
+    @Test func closingThePageIsFinal() async {
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
         await prompt.refresh()
-        #expect(prompt.isDue)
+        #expect(prompt.isDue && isPendingOnTheDevice)
 
         prompt.settle()
         prompt.settle()
         await prompt.refresh()
-        #expect(!prompt.isDue, "never twice in one session")
+        #expect(!prompt.isDue && !isPendingOnTheDevice)
         #expect(logger.count(in: .auth, at: .debug, mentioning: "Interests page closed") == 1)
 
-        prompt.sessionDidEnd()
-        identity.currentUserID = nil
-        signIn(prompt)
-        await prompt.refresh()
-        #expect(prompt.isDue, "the next sign-in of an account still unanswered is asked")
+        #expect(snapshots.load(Profile.self, for: profileKey)?.interests == nil)
+        #expect(!makePromptAtLaunch().isDue, "a skip is not asked again")
     }
 
     /// A sign-out while the check is out lets the landing go at once, and the late answer raises nothing.
     @Test func aSignOutDuringTheCheckDropsItsAnswer() async {
         repository.holdsRequests = true
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
         await settle(until: { repository.profileCallCount == 1 })
 
         prompt.sessionDidEnd()
@@ -205,7 +225,7 @@ struct InterestsPromptTests {
 
     @Test func aSignOutTakesThePageAway() async {
         let prompt = makePrompt()
-        signIn(prompt)
+        register(prompt)
         await prompt.refresh()
         #expect(prompt.isDue)
 

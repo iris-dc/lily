@@ -38,6 +38,30 @@ struct SessionObserverTests {
         harness.auth.signInResult = .failure(.network)
         await harness.controller.signIn(with: .apple)
         #expect(observer.signInsOverShell.count == 2 && harness.controller.state == .signedOut)
+        #expect(observer.signInsOfNewAccounts == [false, false], "an account that existed")
+    }
+
+    /// Only the sign-in that completes a registration made here is told as a new account's: straight after a sign-up
+    /// the pool confirmed itself, or after the emailed code.
+    @Test func aSignInThatCompletesARegistrationIsToldAsANewAccounts() async {
+        let harness = SessionHarness()
+        let observer = SpySessionObserver()
+        harness.controller.addObserver(observer)
+
+        harness.auth.signUpOutcome = .signedUp
+        await harness.controller.signUp(email: "jane@example.com", password: "long-enough")
+        #expect(observer.signInsOfNewAccounts == [true], "the pool needed no code")
+
+        await harness.controller.signOut()
+        harness.auth.signUpOutcome = .confirmationRequired
+        await harness.controller.signUp(email: "joan@example.com", password: "long-enough")
+        #expect(observer.signInsOfNewAccounts == [true], "nobody is signed in until the code is confirmed")
+        await harness.controller.confirmSignUp(email: "joan@example.com", code: "123456", password: "long-enough")
+        #expect(observer.signInsOfNewAccounts == [true, true] && observer.signInsOverShell == [false, false])
+
+        await harness.controller.signOut()
+        _ = await harness.controller.signIn(withEmail: EmailCredentials(email: "joan@example.com", password: "long-enough"))
+        #expect(observer.signInsOfNewAccounts == [true, true, false], "signing in again is an account that existed")
     }
 
     /// A device is unregistered while the Bearer still goes out, so the warning comes with the user still signed in.

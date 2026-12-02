@@ -7,8 +7,10 @@ Source: `lily/Features/Shell/Services/`
 Two app-lifetime services and one renderer behind the shell. `ShellLists` owns the Home and Explore list view models so a tab never opens
 empty (each starts from its disk snapshot) and clears them when the session ends. `ShellSync` runs the per-user work
 once per scene phase and user in a load-bearing order: the session check against the pool, then the interests check
-(2026-12-01: ahead of everything else; a sign-in's check on the landing is waited for, so the run knows whether the
-interests page is up before anything loads), the account, the realtime connection, the caller's groups, the inbox, the block list, then the push offer and
+(2026-12-01: ahead of everything else; the check of a registration on the landing is waited for, so the run knows
+whether the interests page is up before anything loads; 2026-12-02: an account that existed and signs in starts no
+check and costs no request here), the account, the realtime connection, the caller's groups, the inbox, the block
+list, then the push offer and
 registration, with Explore's loads alongside; the two permission alerts (the position Explore's lists ask for, the
 notifications offer) wait for the interests page to close instead of landing on top of it.
 Both classes are main-actor isolated by the app target's default and depend on collaborators injected by
@@ -24,7 +26,7 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 
 - `[ShellLists.swift:ShellLists]`: `final class ShellLists: SessionObserver` (the protocol is declared in
   `lily/Core/Auth/Interfaces/SessionObserver.swift` with `sessionDidEnd()` required and `sessionDidRestore()` and
-  `sessionDidSignIn(overShell:)` defaulted). Stored: `let homeEvents: EventListViewModel`, `let homeTournaments: TournamentListViewModel`,
+  `sessionDidSignIn(overShell:isNewAccount:)` defaulted). Stored: `let homeEvents: EventListViewModel`, `let homeTournaments: TournamentListViewModel`,
   `let exploreEvents: EventListViewModel`, `let discover: DiscoverGroupsViewModel`,
   `let exploreTournaments: TournamentListViewModel`.
 - `[ShellLists.swift:ShellLists.init]`: `init(homeEvents:homeTournaments:exploreEvents:discover:exploreTournaments:)`
@@ -70,11 +72,14 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   goes on under it), the account before the connection (the endpoint comes from `me`), the connection before Mine (a connection
   that opens reloads Mine), the inbox after Mine, the block list after the inbox.
 - `[ShellSync.swift:ShellSync.enter]`: `interests.refresh()` runs before the account, the connection and Explore's
-  loads start. It waits only for the check a sign-in on the landing started (the prompt bounds that by
+  loads start. It waits only for the check a registration on the landing started (the prompt bounds that by
   `AppConfig.Interests.entryCheckDeadline`), so the run sees the check's answer; in every other case it returns at
-  once, with the profile read started alongside when no answer is known, and the run is not held (a launch into a
-  cached session, a guest who signed in inside the shell, a restored session). A run cancelled during the session
-  check or the interests check returns false, so it loads nothing.
+  once and the run is not held. The profile read is started alongside only while a first-frame page is up that the
+  backend has not confirmed (a launch into the cached session of an account that registered on this device and has
+  not closed the page); for anyone else nothing is started (2026-12-02: an account that existed and signed in, a
+  guest who registered inside the shell, a restored session, a launch with no page to raise), so the interests cost
+  such a run no request `[lily/Features/Interests/State/InterestsPrompt.swift:refresh]`. A run cancelled during the
+  session check or the interests check returns false, so it loads nothing.
 - `[ShellSync.swift:ShellSync.offerAndRegisterPush]`: every run that reaches the push step sets `holdsPushOffer` to
   `interests.isDue`; while it is due the run skips `push.offerReminders()`, so a new account's first screen is never
   the permission alert on top of the interests page; `push.sync()` still runs.
@@ -110,8 +115,10 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 ## Side Effects
 
 - Network and state through collaborators, in `[ShellSync.swift:ShellSync.run]`: `session.restore()` (the Cognito
-  check), `interests.refresh()` (waits for a landing sign-in's check, which may raise the interests page the root
-  then draws, or starts a `GET /api/profile` read through `ProfileStore` alongside), `me.loadIfNeeded()`, `realtime.setDesired(active:user:)`
+  check), `interests.refresh()` (waits for a landing registration's check, which may raise the interests page the
+  root then draws, or, while a first-frame page is up and the profile is not loaded, starts a `GET /api/profile`
+  read through `ProfileStore` alongside; nothing for an account that is not being asked), `me.loadIfNeeded()`,
+  `realtime.setDesired(active:user:)`
   (opens or closes the realtime connection),
   `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `blocks.loadIfNeeded()`, `push.offerReminders()` (may show the
   notification permission prompt; skipped while the interests page is due), `push.sync()` (device registration), and
@@ -132,8 +139,10 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites are `lilyTests/Shell/ShellListsTests.swift`,
   `lilyTests/Shell/ShellSyncTests.swift`, `lilyTests/Shell/ShellSyncExploreTests.swift`,
-  `lilyTests/Shell/ShellSyncInterestsTests.swift` (a landing sign-in's check waited for before the account, a run
-  cancelled during it loading nothing, Explore's loads and the permission offer held back until the page closes,
-  the offer made once whether the page closed before or after the push step, a page closed in the background left
-  to the next active run, a sign-in inside the shell running as usual, no alert after a sign-out under the page,
-  nothing asked on a background run) and `lilyTests/Shell/TabBadgeRendererTests.swift`).
+  `lilyTests/Shell/ShellSyncInterestsTests.swift` (a landing registration's check waited for before the account, a
+  run cancelled during it loading nothing, Explore's loads and the permission offer held back until the page closes
+  — `aNewAccountSeesThePageBeforeEitherPermissionAlert` —, the offer made once whether the page closed before or
+  after the push step, a page closed in the background left to the next active run, a sign-in that raises no page
+  (a registration inside the shell, an account that existed) running as usual with no profile request —
+  `aSignInThatRaisesNoPageRunsAsUsual(isNewAccount:)` —, no alert after a sign-out under the page, nothing asked on
+  a background run) and `lilyTests/Shell/TabBadgeRendererTests.swift`).

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Shows the landing over the main shell while signed out, on the session state (which starts from the cache, so the
-/// first frame is already one of the two), the interests page over it for an account that was never asked, and ties
+/// first frame is already one of the two), the interests page over it for an account that registered here, and ties
 /// `ShellSync` to the scene phase and the user (the restore once, a run whenever either changes). Wiring only: what a
 /// run does, and in which order, is `ShellSync`'s. The shell is built once, under the landing, since an iOS 26 tab bar
 /// built in view slides its pill in from the first tab and draws heavy glyphs; its tabs hold nothing while covered by
@@ -37,7 +37,7 @@ struct AppRootView: View {
                 // the shell rebuilds each tab's tree itself and keeps its bar.
                 LandingView(dependencies: dependencies)
                     .id(language.language)
-                    // Kept up for the instant a sign-in's interests check is out; nothing on it may be tapped then.
+                    // Kept up for the instant a registration's interests check is out; nothing on it may be tapped then.
                     .allowsHitTesting(!session.state.isSignedIn)
             }
         }
@@ -66,8 +66,8 @@ struct AppRootView: View {
         .motionProvider()
     }
 
-    /// A user who just signed in on the landing stays on it until their interests check has answered, so what follows
-    /// is the page or the shell, never the shell and then the page.
+    /// A user who just registered on the landing stays on it until their interests check has answered, so what
+    /// follows is the page or the shell, never the shell and then the page.
     private var showsShell: Bool { session.state.showsShell && !dependencies.interestsPrompt.holdsLanding }
 
     /// Only inside the app: a sign-out takes the page away with the session that was asked.

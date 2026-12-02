@@ -5,7 +5,7 @@ import Foundation
 /// `RemoteRealtimeEndpointProvider` reads `me.realtimeEndpoint`; the connection comes before Mine, because a connection
 /// that opens reloads Mine itself (the resume protocol), so the store's own load afterwards is usually a no-op; the
 /// inbox follows Mine, the block list the inbox (every room's rows read it), and the push offer and registration come
-/// last. Ahead of all of it comes the interests check, so an account never asked sees its page before anything loads,
+/// last. Ahead of all of it comes the interests check, so an account that just registered sees its page before anything loads,
 /// and the two permission alerts (the position Explore's lists ask for, the notifications offer) wait for that page to
 /// close (`interestsDidSettle`) instead of landing on top of it. A run stops at the first await after it was
 /// cancelled, so the phase it read is never applied over a newer one; the check before `setDesired` matters most,

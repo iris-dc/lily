@@ -17,7 +17,7 @@ module and bundle id (`iris.lily`) keep it; the home screen says iskra.
 - **Tournaments**: single elimination or round robin, players or teams, self-reported results that the
   other side confirms, schedules and reminders.
 - **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a few words
-  about yourself and the sports you are into (asked once after sign-in; matching events, groups and tournaments come
+  about yourself and the sports you are into (asked once when you register; matching events, groups and tournaments come
   first), showing another player what you share with them (groups, games, tournaments); direct conversations,
   group chats of 3 to 50 people started from the Chats tab, an inbox for invites, reminders and account notices, push
   notifications once the Apple Developer account exists.
