@@ -151,11 +151,8 @@ and `ShellSync.run` loads Explore's right after launch, so a tab never opens emp
 `EventDetailViewModel` owns the event on screen and the join/leave rules (`Participation`). `MyGroupsStore` is the one
 source of the caller's groups (rooms, conversations and group chats are groups of kind `tournament`, `event`, `direct`
 and `group_chat`; `communities` leaves them out). The chat room cache (`ChatHistoryCache`) is the truth the realtime
-controller and `ChatViewModel` both write. `InboxStore` is the one source for the inbox. `InterestsPrompt` decides the
-interests page: once, for an account that registers on this device and whose profile holds no answer
-(`Profile.interests` absent), never for one that existed and signs in; drawn by the root over the shell and raised
-only while the shell is not in use (the registration on the landing, which it holds for the read, or a later launch's
-first frame). `LayoutMode` (compact, regular, wide) is how every adaptive view decides, never the device.
+controller and `ChatViewModel` both write. `InboxStore` is the one source for the inbox. `InterestsPrompt` decides who
+sees the interests page. `LayoutMode` (compact, regular, wide) is how every adaptive view decides, never the device.
 
 ## Conventions that bite
 

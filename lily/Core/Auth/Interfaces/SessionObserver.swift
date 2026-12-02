@@ -16,8 +16,8 @@ protocol SessionObserver: AnyObject {
     func sessionDidRestore()
     /// A sign-in landed, told in the same turn as the state change, so nothing renders the state without it.
     /// `overShell` is whether the user was already inside the app as a guest, rather than on the landing;
-    /// `isNewAccount` whether the sign-in completed a registration made here, rather than entering an account that
-    /// existed.
+    /// `isNewAccount` whether it is the first sign-in of a registration made in this process, rather than one into an
+    /// account that existed.
     func sessionDidSignIn(overShell: Bool, isNewAccount: Bool)
 }
 

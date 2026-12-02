@@ -40,8 +40,8 @@ small roles other layers read the session through. The protocols are main-actor 
   job erased everything server-side and the tokens are dead, so an observer does only the local part of its last
   word), `sessionDidEnd()`, `sessionDidRestore()` and `sessionDidSignIn(overShell: Bool, isNewAccount: Bool)`
   (2026-12-01: a sign-in landed; `overShell` is whether the user was already inside the app as a guest, rather than
-  on the landing; 2026-12-02: `isNewAccount` is whether the sign-in completed a registration made here, rather than
-  entering an account that existed); the
+  on the landing; 2026-12-02: `isNewAccount` is whether it is the first sign-in of a registration made in this
+  process, rather than one into an account that existed); the
   extension gives `sessionWillEnd`, `sessionDidRestore` and `sessionDidSignIn` empty
   defaults and forwards `sessionWillEndWithoutNetwork` to `sessionWillEnd` (right for an observer whose last word
   never touches the network; the network observers, `PushCoordinator` and `RemoteInteractionRecorder`, override it),

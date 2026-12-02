@@ -315,7 +315,8 @@
 - **Interests are asked of new accounts only (2026-12-02, the owner: "for existing users we don't have to ask them
   to fill it if they don't have it").** The first cut let the backend's profile decide, so every account whose
   profile held no answer was asked once, the accounts that predate the feature included. Now the page belongs to
-  registration: `SessionController.performSignIn(with:completingSignUp:)` tells its observers whether a sign-in
+  registration: `SessionController.performSignIn(with:completingSignUp:)` (replaced the same day by
+  `registeredEmail`, see the merge review below) tells its observers whether a sign-in
   completed a sign-up made here (`SessionObserver.sessionDidSignIn(overShell:isNewAccount:)`: true straight after a
   sign-up the pool confirmed itself and after the emailed code, false for every plain sign-in), and
   `InterestsPrompt` does nothing for an account that existed: no hold on the landing, no page, no profile read, at
@@ -341,3 +342,17 @@
   register through the email form, and
   `LilySignInTests.testAnAccountThatExistedIsNotAskedItsInterests` signs in with `-mock-interests` and lands in the
   shell with the card's nudge.
+- **Merge review of the interests work (2026-12-02, before `staging` went to `main`).** Two findings fixed.
+  (1) Profile's editor could erase interests the user never saw: a save replaces the whole stored choice, and ticks
+  made before the profile answered (a fresh sign-in, the snapshots swept), or after its read failed, were sent in
+  its place. `InterestsViewModel` now replays the user's ticks and unticks over the answer when it arrives
+  (`rebase()`, in `prepare()` and again in `submit()`, where the answer may have landed a turn before the editor
+  saw it), and `submit()` sends nothing without the backend's answer: it reads once more and reports "Couldn't save
+  your interests" when that fails too (the store keeps no cause, so an offline read says that and not "You're
+  offline"). (2) A registration whose automatic sign-in failed was
+  never asked, because the form's own sign-in afterwards was an existing account's: `SessionController` now keeps
+  the registered email (`registeredEmail`) until a sign-in lands for it, so `isNewAccount` no longer depends on
+  which call signed in. Also: `continueAsGuest()` is refused while a user is signed in and the held landing leaves
+  the accessibility tree, since `allowsHitTesting` alone does not stop an assistive activation of "Explore events"
+  during the hold (not tried with VoiceOver). Tests: `InterestsViewModelAnswerTests`,
+  `SessionObserverTests.aRegistrationIsRememberedUntilItsSignInLands` and `enteringAsAGuestIsRefusedWhileAUserIsSignedIn`.

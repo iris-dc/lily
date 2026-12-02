@@ -61,23 +61,13 @@ struct InterestsViewModelTests {
         #expect(viewModel.canSubmit, "unticking everything is a change: the answer none")
     }
 
-    /// The editor may open before the profile answered: the choice is filled once known, unless the user ticked meanwhile.
-    @Test func prepareFillsTheChoiceUnlessTheUserChangedIt() async {
+    /// The editor may open before the profile answered: an untouched choice is filled once it is known
+    /// (`InterestsViewModelAnswerTests` has the choices touched meanwhile).
+    @Test func prepareFillsAnUntouchedChoice() async {
         repository.profileResult = .success(.fixture(interests: [.padel]))
         let untouched = makeViewModel()
         await untouched.prepare()
         #expect(untouched.selection == [.padel] && !untouched.canSubmit)
-
-        let fresh = FakeProfileRepository()
-        fresh.profileResult = .success(.fixture(interests: [.padel]))
-        let freshStore = ProfileStore(repository: fresh,
-                                      identity: identity,
-                                      snapshots: InMemoryListSnapshotStore(),
-                                      logger: logger)
-        let edited = InterestsViewModel(store: freshStore, errorCenter: errorCenter, logger: logger) {}
-        edited.toggle(.chess)
-        await edited.prepare()
-        #expect(edited.selection == [.chess], "a choice made while the profile loaded is kept")
     }
 
     @Test func aSaveSendsTheTickedTypesInTheOfferedOrderAndTellsTheListsOnce() async {

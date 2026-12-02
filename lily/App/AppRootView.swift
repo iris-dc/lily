@@ -37,8 +37,10 @@ struct AppRootView: View {
                 // the shell rebuilds each tab's tree itself and keeps its bar.
                 LandingView(dependencies: dependencies)
                     .id(language.language)
-                    // Kept up for the instant a registration's interests check is out; nothing on it may be tapped then.
+                    // Kept up for the instant a registration's interests check is out; nothing on it may be tapped or
+                    // activated through an assistive technology then.
                     .allowsHitTesting(!session.state.isSignedIn)
+                    .accessibilityHidden(session.state.isSignedIn)
             }
         }
         .environment(\.locale, language.locale)

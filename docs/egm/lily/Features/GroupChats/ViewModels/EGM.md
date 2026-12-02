@@ -143,7 +143,8 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
   `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:refreshFromStore]`,
   `[lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:GroupDetailViewModel.accept]`.
 - The three `WriteGate`s are built with category `.groups`, `tryAgainDelay` (400 ms by default) and
-  `report: { errorCenter.report($0) }`; only the add-people gate names expected refusals
+  `report: { errorCenter.report($0) }`; the add-people gate and the new-chat sheet's align gate name
+  `.groupChatFull` and `.userNotFound` expected refusals, logged at warning (the align gate since 2026-12-02)
   `[lily/Core/Networking/WriteGate.swift:WriteGate.run(_:settling:_:)]`,
   `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
 - Main-actor isolated by the target's default; the `onCreated` and `onChange` callbacks are `@MainActor`.

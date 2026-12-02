@@ -4,7 +4,9 @@ import Observation
 /// The interests choice, on the page a new account sees once and in the editor Profile opens: what is ticked, a save
 /// that replaces the stored choice, and the page's Skip, which stores the answer "none" so the account is not asked
 /// again. A saved change tells the lists to reload (`onSaved`), since the backend orders them by it. A refusal, or a
-/// lost answer the store could not settle by reading the profile back, reaches the popup and keeps the choice.
+/// lost answer the store could not settle by reading the profile back, reaches the popup and keeps the choice. A save
+/// replaces the whole stored choice, so it only goes out over the backend's answer: what the user ticked or unticked
+/// before that answer was known is replayed over it, never sent in its place.
 @Observable
 final class InterestsViewModel: DraftSubmitting {
     private(set) var selection: Set<EventType>
@@ -16,7 +18,7 @@ final class InterestsViewModel: DraftSubmitting {
     private let errorCenter: ErrorCenter
     private let logger: any Logging
     private let onSaved: () -> Void
-    /// The choice the editor opened with; one still equal to it is untouched, so a later answer may refill it.
+    /// The stored choice the ticks were last laid over; what differs from it is the user's own doing.
     private var openingSelection: Set<EventType>
 
     init(store: ProfileStore, errorCenter: ErrorCenter, logger: any Logging, onSaved: @escaping () -> Void) {
@@ -44,18 +46,22 @@ final class InterestsViewModel: DraftSubmitting {
         if selection.remove(type) == nil { selection.insert(type) }
     }
 
-    /// The editor may open before the profile answered: the choice is filled once it is known, unless the user
-    /// changed it meanwhile.
+    /// The editor may open before the profile answered: the choice is filled once it is known, under whatever the
+    /// user changed meanwhile.
     func prepare() async {
         await store.loadIfNeeded()
-        guard selection == openingSelection else { return }
-        selection = stored
-        openingSelection = stored
+        rebase()
     }
 
-    /// Ignored while there is nothing to save or a save is running, whatever the button's state said.
+    /// Ignored while there is nothing to save or a save is running, whatever the button's state said. A choice that
+    /// turns out to be the stored one once the answer is known closes without a write.
     func submit() async {
-        guard canSubmit, await save(outgoing) else { return }
+        guard canSubmit, await holdsTheAnswer() else { return }
+        guard selection != stored else {
+            isDone = true
+            return
+        }
+        guard await save(outgoing) else { return }
         onSaved()
         isDone = true
     }
@@ -73,6 +79,34 @@ final class InterestsViewModel: DraftSubmitting {
     }
 
     private var stored: Set<EventType> { Set(store.interests ?? []) }
+
+    /// The user's own ticks and unticks since the stored choice they were last shown, replayed over the current one.
+    private func rebase() {
+        let ticked = selection.subtracting(openingSelection)
+        let unticked = openingSelection.subtracting(selection)
+        selection = stored.union(ticked).subtracting(unticked)
+        openingSelection = stored
+    }
+
+    /// Whether the stored choice is the backend's answer, read once more when it is not: a save over a choice that
+    /// is unknown would erase interests the user never saw, so without the answer nothing is sent. The ticks are laid
+    /// over the answer either way, since it may have landed after them without the editor having seen it.
+    private func holdsTheAnswer() async -> Bool {
+        guard !store.isLoaded else {
+            rebase()
+            return true
+        }
+        isSubmitting = true
+        defer { isSubmitting = false }
+        await store.loadIfNeeded()
+        guard store.isLoaded else {
+            logger.error(.auth, "Interests update failed: the stored choice could not be read first")
+            errorCenter.report(AppError.interestsUpdateFailed)
+            return false
+        }
+        rebase()
+        return true
+    }
 
     /// The ticked types in the order they are offered, then any stored one this build does not offer (a newer
     /// build's type), which the user cannot untick here and so keeps.

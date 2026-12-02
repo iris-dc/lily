@@ -229,7 +229,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `showsShell` is the session's `showsShell` and not `interestsPrompt.holdsLanding`, so what follows the landing is
   the page or the shell, never the shell and then the page (the shell shown for the length of the read was long
   enough for Explore to raise the position alert, which then sat on the page). The landing stays mounted meanwhile
-  and takes no touches (`.allowsHitTesting(!session.state.isSignedIn)`); the prompt bounds the hold by
+  and takes no touches and no assistive activation (`.allowsHitTesting(!session.state.isSignedIn)`,
+  `.accessibilityHidden(session.state.isSignedIn)`); the prompt bounds the hold by
   `AppConfig.Interests.entryCheckDeadline`, and a guest who registers or signs in inside the shell is never held
   (`lily/App/AppRootView.swift:AppRootView.showsShell`,
   `lily/Features/Interests/State/InterestsPrompt.swift:InterestsPrompt.sessionDidSignIn`).

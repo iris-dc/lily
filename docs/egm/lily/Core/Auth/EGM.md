@@ -25,7 +25,8 @@ implementations in `Implementations/`.
   `cancelAccountDeletion()` and `endDeletedSession() async` (`SessionController+AccountDeletion.swift`, which also
   declares the `AccountDeletionSession` conformance the delete flow's view model holds — [Interfaces](./Interfaces/EGM.md));
   `authenticating<Outcome>(_ kind: AuthProvider.Kind, busy: Outcome, _ attempt: () async -> Outcome) async -> Outcome`;
-  `performSignIn(with: AuthProvider, completingSignUp: Bool = false) async -> EmailAuthResult`;
+  `performSignIn(with: AuthProvider) async -> EmailAuthResult`; `var registeredEmail: String?` (2026-12-02; read
+  and cleared by `takeRegistration(completedBy: AuthProvider) -> Bool` in the `+EmailConfirmation` extension);
   `@discardableResult report(_ error: any Error, during step: String, fallback: AppError = .unknown) -> EmailAuthResult`.
 - Extension (`lily/Core/Auth/SessionController+EmailConfirmation.swift`), all three `@discardableResult`:
   `signUp(email:password:) async -> EmailAuthResult`; `confirmSignUp(email:code:password:) async -> ConfirmOutcome`;
@@ -65,29 +66,35 @@ implementations in `Implementations/`.
   are the `AccountDeletionSession` protocol (2026-11-07), so `DeleteAccountViewModel` never names the concrete controller.
 - `performSignIn`: success reads `state.showsShell` before the change, sets `state = .signedIn` and, in the same
   turn, tells observers `sessionDidSignIn(overShell:isNewAccount:)`: `overShell` is what it read (true for a guest
-  signing in inside the app, false on the landing; 2026-12-01), `isNewAccount` its `completingSignUp` argument
-  (2026-12-02), and nothing else (the name other players see is the backend
+  signing in inside the app, false on the landing; 2026-12-01), `isNewAccount` what
+  `takeRegistration(completedBy:)` answered (2026-12-02), and nothing else (the name other players see is the backend
   profile's, `lily/Features/Profile/State`, chosen by the user; nothing is derived or synced here). Every sign-in
   goes through it (a provider's, the email form's, the one after a sign-up or its confirmation); a sign-in that
   fails or needs confirmation tells nobody, and a session the pool restores is told as `sessionDidRestore()`, never
   as a sign-in;
   `AppError.emailNotConfirmed` returns `.confirmationRequired` with no popup; anything else goes through `report`
   (`lily/Core/Auth/SessionController.swift:performSignIn`).
-- A new account (2026-12-02) is one whose sign-in is the last step of a registration made here: `completingSignUp`
-  is true only from `signUp`, when the pool answers `.signedUp` and the sign-in follows at once, and from
-  `confirmSignUp`, for the sign-in after the emailed code. `signIn(with:)` and `signIn(withEmail:)` leave the
-  default, so a provider's sign-in and the email form's sign-in are always told as an account that existed, the
-  sign-in a user makes after `.confirmedButSignInFailed` included
+- A new account (2026-12-02) is one whose sign-in is the first to land for a registration made in this process.
+  `signUp`, when the pool answers `.signedUp`, and `confirmSignUp`, once the code is accepted, keep the email in
+  `registeredEmail`; `performSignIn` asks `takeRegistration(completedBy:)`, which answers true for an email sign-in
+  with that email (trimmed, whatever its case) and forgets it, so the account is told as new once. The sign-in may
+  be the one that follows the sign-up at once or the form's own after that one failed
+  (`.confirmedButSignInFailed`); a provider's sign-in, another email's, and any sign-in after the process restarted
+  are told as an account that existed
   (`lily/Core/Auth/SessionController+EmailConfirmation.swift:signUp`,
   `lily/Core/Auth/SessionController+EmailConfirmation.swift:confirmSignUp`,
-  `lily/Core/Auth/SessionController.swift:signIn`).
+  `lily/Core/Auth/SessionController+EmailConfirmation.swift:takeRegistration`,
+  `lily/Core/Auth/SessionController.swift:performSignIn`).
 - `report`: a `CancellationError` is logged at info and shown nowhere; `.providerUnavailable` logs at warning, other
   errors at error; the popup receives `AppError.wrapping(error)`, or `fallback` when that is `.unknown`; always `.failed`.
 - `confirmSignUp` answers `.confirmedButSignInFailed` when the code was accepted but the sign-in after it did not land
   (that sign-in reported itself, so one popup), `.failed` when the confirmation itself failed
   (`SessionController+EmailConfirmation.swift:confirmSignUp`).
 - Observers are held weakly (`SessionController.swift:WeakSessionObserver`); dead entries are dropped on every
-  `notifyObservers`. `continueAsGuest()` saves `.guest` before setting `state`.
+  `notifyObservers`. `continueAsGuest()` saves `.guest` before setting `state`, and is refused with a
+  debug line while a user is signed in (2026-12-02: the landing stays up for an instant after a registration on it,
+  and a guest entry then would write the guest choice over the new session)
+  (`lily/Core/Auth/SessionController.swift:continueAsGuest`).
 
 ## Side Effects
 

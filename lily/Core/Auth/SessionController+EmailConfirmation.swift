@@ -1,7 +1,7 @@
 import Foundation
 
 /// The email sign-up and its confirmation step. Sign-in itself and the session state stay in the main file; the slot
-/// (`authenticating`), `performSignIn` and `report` are shared with it.
+/// (`authenticating`), `performSignIn`, `report` and `registeredEmail` are shared with it.
 extension SessionController {
     /// Holds the authentication slot for the whole sign-up, so a provider tap cannot interleave with it.
     @discardableResult
@@ -11,8 +11,8 @@ extension SessionController {
                 switch try await authService.signUp(email: email, password: password) {
                 case .signedUp:
                     logger.info(.auth, "Sign-up succeeded")
-                    return await performSignIn(with: .email(EmailCredentials(email: email, password: password)),
-                                               completingSignUp: true)
+                    registeredEmail = email
+                    return await performSignIn(with: .email(EmailCredentials(email: email, password: password)))
                 case .confirmationRequired:
                     logger.info(.auth, "Sign-up needs email confirmation")
                     return .confirmationRequired
@@ -32,18 +32,27 @@ extension SessionController {
             do {
                 try await authService.confirmSignUp(email: email, code: code)
                 logger.info(.auth, "Email confirmed")
+                registeredEmail = email
             } catch {
                 report(error, during: "Confirmation")
                 return .failed
             }
-            let signIn = await performSignIn(with: .email(EmailCredentials(email: email, password: password)),
-                                             completingSignUp: true)
+            let signIn = await performSignIn(with: .email(EmailCredentials(email: email, password: password)))
             guard signIn == .signedIn else {
                 logger.info(.auth, "Email confirmed, the sign-in after it did not land: the form returns to sign-in")
                 return .confirmedButSignInFailed
             }
             return .signedIn
         }
+    }
+
+    /// Whether `provider` signs in the email a registration made here is waiting for, which is then forgotten, so the
+    /// account is told as new once. The pool reads an email whatever its case, so a retyped one is the same account.
+    func takeRegistration(completedBy provider: AuthProvider) -> Bool {
+        guard case .email(let credentials) = provider, let registeredEmail,
+              credentials.email.trimmed.lowercased() == registeredEmail.trimmed.lowercased() else { return false }
+        self.registeredEmail = nil
+        return true
     }
 
     @discardableResult
