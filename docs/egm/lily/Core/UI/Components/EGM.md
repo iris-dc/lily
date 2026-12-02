@@ -74,7 +74,7 @@ use the generated `Color.lily*` asset symbols.
   `ChoiceChip(title:, systemImage: String? = nil, isSelected:, size: Size = .regular, action:)` [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`]
   (`LilyTheme.selectionGlass(isSelected:).interactive()`, `selectionLabelColor`; nested `Size`, 2026-12-01:
   `regular`, caption-sized for forms and panels, on `lilyChip`, and `large` on `lilyLargeChip`, which the interests
-  picker uses); `EventTypeChip(type: EventType)`
+  picker uses at the accessibility text sizes); `EventTypeChip(type: EventType)`
   [`lily/Core/UI/Components/EventTypeChip.swift:EventTypeChip`] (a `@ScaledMetric` `DesignTokens.Layout.chipMarkSize`
   (16) mark, the white glyph in `LilyTheme.Fonts.sportGlyph(size:)` over `sportFill(in: .circle)`, the name in
   `Color.lilyInk`, on `lilyChip` glass tinted `Color.lilyAccentDeep` at `DesignTokens.Opacity.sportGlassTint`; amber
@@ -109,7 +109,13 @@ use the generated `Color.lily*` asset symbols.
   "Any type" chip that clears the selection.
 - Layout pieces: `FlowLayout: Layout` (`spacing`, `rowSpacing`, both `DesignTokens.Spacing.sm`; `centersRows =
   false`, each row centred on the line instead of starting at its leading edge — the Your team card's actions,
-  2026-11-30) [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout`]; `GlassCard<Content>(content:)`
+  2026-11-30) [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout`]; `PressFeedbackButtonStyle(motion:
+  MotionPreference)`, a `ButtonStyle` for a surface that draws itself (the map's selected card, where it began as
+  `MapCardButtonStyle`, and the interests picker's bubble; 2026-12-02)
+  [`lily/Core/UI/Components/PressFeedbackButtonStyle.swift:PressFeedbackButtonStyle`]; `HoneycombLayout: Layout`
+  (`targetDiameter`, `gap = DesignTokens.Spacing.sm`, `minimumColumns = 2`; equal circles packed like a honeycomb
+  across the width, the interests picker's bubbles, 2026-12-02)
+  [`lily/Core/UI/Components/HoneycombLayout.swift:HoneycombLayout`]; `GlassCard<Content>(content:)`
   [`lily/Core/UI/Components/GlassCard.swift:GlassCard`] (`DesignTokens.Spacing.lg` padding, glass rect of
   `DesignTokens.Radius.card`, `.contentShape(.rect)`); `glassTile(fixedWidth: CGFloat, height: CGFloat, fillsWidth: Bool)`
   [`lily/Core/UI/Components/TileCarousel.swift:View.glassTile(fixedWidth:height:fillsWidth:)`];
@@ -145,9 +151,11 @@ use the generated `Color.lily*` asset symbols.
   sport }` [`lily/Core/UI/Components/AvatarCircle.swift:AvatarCircle`] (accent for a person, secondary for a group's
   mark, the inbox's cards and another sender in a room, sport for a game's or a tournament's type); `GlassGlyph` was
   removed 2026-11-06 (the map card draws `AvatarCircle` with `.sport`);
-  `View.sportFill<S: InsettableShape>(in: S)` and `LilyTheme.sportGradient`
-  [`lily/Core/UI/Components/SportFill.swift:View.sportFill(in:)`, `LilyTheme.sportGradient`]: a `background` of the
-  shape filled with the gradient (`.lilyAccentDeep` bottom-leading to `.lilyAccent` top-trailing), a white
+  `SportFill<S: InsettableShape>(shape: S)`, `View.sportFill<S: InsettableShape>(in: S)` and
+  `LilyTheme.sportGradient`
+  [`lily/Core/UI/Components/SportFill.swift:SportFill`, `View.sportFill(in:)`, `LilyTheme.sportGradient`]: the view
+  (2026-12-02, for a surface that fades the fill in: the interests picker's bubble) and the modifier that draws it
+  as a `background`; the shape filled with the gradient (`.lilyAccentDeep` bottom-leading to `.lilyAccent` top-trailing), a white
   `strokeBorder` at `DesignTokens.Opacity.sportMarkRim` and `Layout.sportMarkRimWidth`, and a `.lilyAccent` shadow at
   `Opacity.sportMarkGlow`, radius `Layout.sportMarkGlowRadius`; a plain fill, not glass;
   `UnreadDot()` [`lily/Core/UI/Components/UnreadDot.swift:UnreadDot`];
@@ -317,6 +325,16 @@ use the generated `Color.lily*` asset symbols.
   `bounds.minX + FlowArrangement.leadingInset(of: row, in: bounds.width, centered: centersRows)` — zero unless
   `centersRows`, then half of what the row leaves of the line; no cache
   [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout.sizeThatFits`, `FlowLayout.placeSubviews`, `FlowLayout.sizes(of:fitting:)`].
+- `HoneycombLayout`: the metrics come from `HoneycombArrangement.metrics` at the proposed width, a missing or
+  non-finite one read as unbounded (the size reported is then the fewest columns' width at the target diameter);
+  every subview is proposed the square `diameter` x `diameter`, whatever its ideal size, and placed by its centre
+  on the centre of its `HoneycombArrangement.origins` square from `bounds.origin`, so one that does not fill the
+  square still sits in the middle of it; the height is `HoneycombArrangement.height`; no cache
+  [`lily/Core/UI/Components/HoneycombLayout.swift:HoneycombLayout.sizeThatFits`, `HoneycombLayout.placeSubviews`].
+- `PressFeedbackButtonStyle`: the label at `DesignTokens.Opacity.pressedCard` and, when `motion.allowsMovement`,
+  `Layout.pressedCardScale`, exactly while `configuration.isPressed`, animated `.easeOut(Duration.fast)` both ways
+  so the release visibly lets go; under Reduce Motion the dim stays and the shrink goes
+  [`lily/Core/UI/Components/PressFeedbackButtonStyle.swift:PressFeedbackButtonStyle.makeBody`].
 - `GrowingTextView`: `Metrics.height` = `min(max(contentHeight, lineHeight), lineHeight * CGFloat(max(maxLines, 1)))`
   [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.Metrics.height`]; `updateUIView` replaces the UIKit
   text only when `view.text != text` (dropping marked text) [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.updateUIView`];

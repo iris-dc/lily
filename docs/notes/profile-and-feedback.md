@@ -257,7 +257,8 @@
   (`.scrollBounceBehavior(.basedOnSize)`, so it moves only when they outgrow the sheet). A saved change bumps the
   three `ChangeTracker`s (`AppDependencies.makeInterestsViewModel`), so every events, groups and tournaments list on
   screen reloads into the new order. The picker offers `AppConfig.Interests.offered` (every known type but Other) as
-  `ChoiceChip`s at the new `.large` size; a stored type this build does not offer is kept on save, since the user
+  `ChoiceChip`s at the new `.large` size (bubbles since 2026-12-02, the chips kept for the accessibility text
+  sizes); a stored type this build does not offer is kept on save, since the user
   cannot untick it here. **Mocks:** a mock profile starts with the answer none so no UI test that signs in meets the
   page; `-mock-interests` (`MockProfileRepository(asksInterests:)`) leaves it unanswered, as the backend does.
   **Privacy copy:** the account and deletion paragraphs name the interests (the keys changed, all six translations
@@ -267,7 +268,7 @@
   answers 400 and the page returns on every launch. The eight new strings were translated here and are owed a native
   read. **Design round:** four pickers were rendered on the simulator for the owner to choose from (chips, tiles,
   bubbles, cards with search; `/tmp/interests-shots/index.html` at the time); the chips are what is built until the
-  choice is made. Checked as rendered on an iPhone 17 Pro simulator: the page empty and with picks, after Continue,
+  choice is made (made 2026-12-02: the bubbles, next note). Checked as rendered on an iPhone 17 Pro simulator: the page empty and with picks, after Continue,
   Profile's card, the editor, the page in Russian and Polish and at the largest accessibility text size; and the page
   on an iPad Pro 13-inch (the picker and the button in the readable column); the page scrolled (the list passes
   under the navigation bar); and, with the real location service and its permission reset, the page with no alert on
@@ -277,3 +278,35 @@
   `RemoteProfileRepositoryTests`, and the UI tests
   `LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile` and
   `testSkippingTheInterestsPageLeavesThemToProfile`.
+- **Interests picker: bubbles (2026-12-02).** The owner chose the bubbles of the four rendered designs, so
+  `InterestsPicker` draws an `InterestBubble` per sport (glyph over name on an interactive glass circle; chosen, the
+  sport fill fades in over the glass, the label turns white and the bubble grows 4%) in a honeycomb. The packing is
+  Core's: `HoneycombArrangement` (pure, `Core/UI/Layout`) under the `HoneycombLayout` adapter (`Core/UI/Components`),
+  the pair `FlowArrangement` and `FlowLayout` already are. As many columns as 80 pt circles fit and the diameter that
+  fills the width (four of 86.5 pt on an iPhone 17 Pro, six or seven in an iPad's sheet or readable column), rows of `n` and `n - 1`
+  in turn, each half a step into the one above. A short last row moves in by whole steps only: centring it by half a
+  step would put its circles straight under the row above, 0.87 of a step away, which is closer than a diameter.
+  **Text sizes:** the target diameter and the glyph are scaled metrics, so the bubbles grow with the text and the
+  honeycomb keeps at least three columns; from the first accessibility size a name no longer fits a circle and the
+  picker draws the 2026-12-01 chips instead, under the same identifiers (the UI tests did not change). **Found by
+  eye on the first render and fixed:** at 6% a chosen bubble's rim met its chosen neighbour's (4% now); a second
+  line broke "Skateboarding" with a hyphen, so a one-word name keeps one line and shrinks, and only a name with a
+  space takes two; an 8 pt inset shrank the long Russian names to the 0.7 floor, 6 pt at the circle's widest reads
+  better. **Found by film and fixed:** the first build drew the bubble on interactive glass, which swelled a pressed
+  circle to about 1.19 of its size, rim to rim with its neighbours, blinked the fill's glow on and off for a few
+  frames while it settled and left a lighter disc for half a second after a deselect. The glass is plain `.regular`
+  now and the press is the map card's dim-and-shrink, moved to Core as `PressFeedbackButtonStyle` for its second
+  user; the fill is Core's `SportFill` view (the `sportFill(in:)` modifier draws the same view). On the second
+  film the bubble grows to 1.04 with no overshoot and 6.3 pt to its neighbours, fill and glow rise and fall
+  together, and a deselected bubble returns to the look of an untouched one; a two-second hold dims and shrinks
+  the circle in place, chosen or not. A pre-commit review added the guards in `HoneycombArrangement` (a huge width,
+  fewer than two columns, circles of no size) and the placement by centre. **Known limit:** at the largest plain
+  text size on a 320 pt wide window (Display Zoom) the longest one-word Russian names need less than the 0.7 floor
+  and end in an ellipsis. The pointer's hover shape is set to the circle but was not tried with a pointer.
+  Checked as rendered on an iPhone 17 Pro simulator: the page empty, with four picks and scrolled to the last row
+  (33 sports end on one centred bubble), the editor in English and in Russian, the largest plain text size (three
+  columns) and the first accessibility size (chips); the page and the editor on an iPad Pro 13-inch (seven columns
+  on the page, six in the sheet). Tests: `HoneycombArrangementTests` (columns per width, the fewest columns, widths that are
+  not finite, huge or negative, the half-step rows, the short last row, the height, and that no two circles come
+  closer than the gap over widths and circle counts); the UI tests of 2026-12-01 pass unchanged, with
+  `testMapSelectedCardStaysAboveTheTabBar` for the moved press style.

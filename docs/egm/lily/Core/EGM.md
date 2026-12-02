@@ -37,7 +37,7 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Currency: [`./Currency/EGM.md`](./Currency/EGM.md) - the currency the user types prices in and judges the price cap
   in (`CurrencyStore`: the Profile choice, else the device region's, else the default); prices on events keep their
   own currency, nothing is converted.
-- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (108 cases, `wrapping(_:)`,
+- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (109 cases, `wrapping(_:)`,
   `isCancellation(_:)`); `ErrorCenter`, the one funnel that shows it; `ErrorMessageMapper`, one exhaustive switch
   routing to per-area `nonisolated extension` files.
 - Foundation: [`./Foundation/EGM.md`](./Foundation/EGM.md) - `String.trimmed` and `nonBlankTrimmed`, how every typed
@@ -73,7 +73,7 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   `FileManager.removeItemIfPresent(at:)`.
 - UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and
   field modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftSheet`), Layout (`LayoutMode`,
-  `UsableWidth`, `FlowArrangement`, grids, `readableColumn`, `lilyFormSheet`, tab-bar hiding), Effects (the
+  `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, grids, `readableColumn`, `lilyFormSheet`, tab-bar hiding), Effects (the
   `nonisolated` aurora and grain arithmetic, `LaunchAnimations`), Theme (`LilyTheme`) and Interfaces
   (`DraftSubmitting`).
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:

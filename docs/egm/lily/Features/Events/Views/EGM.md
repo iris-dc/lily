@@ -178,9 +178,11 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (`lily/Features/Events/Views/EventMapCardList.swift:EventMapCardList`, split out of `EventsMapView` 2026-11-06): the
   selected stack's cards, one `NavigationLink(value:)` per event: a single event is its card alone on the card's own
   glass, several sit in one glass panel (`Radius.card`) headed by the place and the count, each card drawn
-  `EventPreviewCard(surface: .inset)`; private `MapCardButtonStyle(motion:)`
-  (moved here with it; dim `Opacity.pressedCard` plus, when `motion.allowsMovement`, shrink `Layout.pressedCardScale`
-  exactly while pressed, animated `.easeOut(Duration.fast)` both ways so the release visibly lets go).
+  `EventPreviewCard(surface: .inset)`, in Core's `PressFeedbackButtonStyle(motion:)`
+  (`lily/Core/UI/Components`; this file's private `MapCardButtonStyle` until 2026-12-02, when the interests
+  picker's bubble became its second user: dim `Opacity.pressedCard` plus, when `motion.allowsMovement`, shrink
+  `Layout.pressedCardScale` exactly while pressed, animated `.easeOut(Duration.fast)` both ways so the release
+  visibly lets go).
 - `EventLocationMap(event: SportEvent)` (`lily/Features/Events/Views/EventLocationMap.swift`): the event's spot pinned
   (`EventMapPin`, selected look) at `AppConfig.Location.pickerRegionMeters` scale, `interactionModes: []`, height
   `DesignTokens.Layout.detailMapHeight`, clipped to `Radius.md`, identifier
@@ -345,7 +347,7 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   are `EventMapStack.stacks(of: visibleEvents)`: events on one spot (two overlapping pins left the one behind
   unselectable) share a pin labelled with the place and wearing the count, and the selection is the stack's id.
   Selecting one shows a card per member at the bottom leading edge with `trailingInset` kept free on its right, beside
-  the floating "+" rather than above it, each a `NavigationLink(value:)` in `MapCardButtonStyle` (`.plain` kept its
+  the floating "+" rather than above it, each a `NavigationLink(value:)` in `PressFeedbackButtonStyle` (`.plain` kept its
   dim after the pop). The selection animates under one implicit `.snappy(Duration.fast)` on `selectedStackID` (nil
   under Reduce Motion, read from `\.motion`); the cards sit at `.zIndex(1)`, so they leave above the map instead of
   sliding out under it; each pin's `onTapGesture` selects at once instead of after MapKit's double-tap wait. The cards

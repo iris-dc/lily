@@ -7,7 +7,8 @@ Source: `lily/Core/UI/`
 The app's shared SwiftUI layer, with no files of its own: five folders that give every feature screen its look and its
 adaptive behaviour. `Components` holds the views and view modifiers (the `ContentScreen` scaffold and its aurora, the
 button, chip and field modifiers, cards, rows, tiles, the error popup, the draft sheet, the growing text field);
-`Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, the grids, the tab bar's hiding);
+`Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, the grids,
+the tab bar's hiding);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
 `FilmGrain`, `LaunchAnimations`); `Theme` maps semantics to fonts, glass and the aurora's colors (`LilyTheme`); and
 `Interfaces` holds the one protocol a shared view needs from a feature model (`DraftSubmitting`). Visual constants
@@ -22,7 +23,7 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `-freeze-aurora`), `FilmGrainOverlay`, `lilyProminentButton` / `lilyGlassButton` / `lilyIconButton` /
   `lilyTextButton` / `lilyToolbarTextButton` (text actions in ink, never the accent), `AsyncButton` and
   `DraftSubmitButton` (no button draws a spinner since 2026-11-29), `lilyChip`,
-  `ChoiceChip`, `lilyField`, `GlassCard`, `FlowLayout`, titles, `ChevronLink`, `ValidationHint`, `AvatarCircle`
+  `ChoiceChip`, `lilyField`, `GlassCard`, `FlowLayout`, `HoneycombLayout`, titles, `ChevronLink`, `ValidationHint`, `AvatarCircle`
   (accent, secondary or sport tint; the sport mark a maroon-to-accent `sportFill` with a white glyph),
   `ConversationRow`, `TileCarousel`,
   the detail screens' shared pieces (`DetailHeader` with the caller's `status` chip, `DetailSection`,
@@ -34,7 +35,7 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
   width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
-  `FlowArrangement` row packing; `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
+  `FlowArrangement` row packing and `HoneycombArrangement` circle packing; `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
   `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout); `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since

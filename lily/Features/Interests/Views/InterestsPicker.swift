@@ -1,20 +1,34 @@
 import SwiftUI
 
-/// The sports to choose from as a cloud of toggling chips, the page's and the editor's one picker: every offered type
-/// at once, wrapping like words, so a long name or a large text size only moves the line breaks.
+/// The sports to choose from, the page's and the editor's one picker: every offered type at once as a honeycomb of
+/// bubbles that light up when chosen. The bubbles grow with the text size; at the accessibility sizes a name no longer
+/// fits a circle, so the same choices are drawn as wrapping chips.
 struct InterestsPicker: View {
     let offered: [EventType]
     let isSelected: (EventType) -> Bool
     let toggle: (EventType) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption2) private var bubbleDiameter = DesignTokens.Layout.interestBubbleDiameter
+
     var body: some View {
-        FlowLayout(spacing: DesignTokens.Spacing.sm, rowSpacing: DesignTokens.Spacing.sm) {
-            ForEach(offered, id: \.self) { type in
-                ChoiceChip(title: type.displayName,
-                           systemImage: type.symbolName,
-                           isSelected: isSelected(type),
-                           size: .large) { toggle(type) }
-                    .accessibilityIdentifier(AccessibilityIdentifiers.interest(type.wireName))
+        if typeSize.isAccessibilitySize {
+            FlowLayout(spacing: DesignTokens.Spacing.sm, rowSpacing: DesignTokens.Spacing.sm) {
+                ForEach(offered, id: \.self) { type in
+                    ChoiceChip(title: type.displayName,
+                               systemImage: type.symbolName,
+                               isSelected: isSelected(type),
+                               size: .large) { toggle(type) }
+                        .accessibilityIdentifier(AccessibilityIdentifiers.interest(type.wireName))
+                }
+            }
+        } else {
+            HoneycombLayout(targetDiameter: bubbleDiameter,
+                            minimumColumns: DesignTokens.Layout.interestBubbleMinimumColumns) {
+                ForEach(offered, id: \.self) { type in
+                    InterestBubble(type: type, isSelected: isSelected(type)) { toggle(type) }
+                        .accessibilityIdentifier(AccessibilityIdentifiers.interest(type.wireName))
+                }
             }
         }
     }

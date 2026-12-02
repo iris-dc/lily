@@ -42,7 +42,8 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   `.lilyAccentDeep` at the bottom-leading corner to `.lilyAccent` at the top-trailing one, the fill of every sport mark
   (`View.sportFill(in:)`, see [Components](../Components/EGM.md)); declared beside its one consumer, in `Components`.
 - `static func selectionGlass(isSelected: Bool) -> Glass` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionGlass(isSelected:)`]:
-  `.regular.tint(Color.lilyAccent)` when selected, `.regular` otherwise (map pins, `ChoiceChip`).
+  `.regular.tint(Color.lilyAccent)` when selected, `.regular` otherwise (map pins, `ChoiceChip`; a toggle that is
+  a sport's mark, the interests picker's bubble, takes the sport fill instead and this file's label colour only).
 - `static func selectionLabelColor(isSelected: Bool) -> Color` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionLabelColor(isSelected:)`]:
   `.white` when selected, `.lilyInk` otherwise.
 - `static func auroraColors(intensities: [Double]) -> [Color]` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`]:

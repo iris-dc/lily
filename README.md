@@ -104,8 +104,8 @@ GitHub Actions runs the same script on every push and pull request to `main`. Lo
 
 ```
 lily/           the app: App (entry, composition root), Config (constants, copy, tokens), Core (networking,
-                auth, realtime, localisation, UI components), Features (Landing, SignIn, Shell, Events, Groups,
-                Chat, Inbox, People, Tournaments, Profile, Interests, Feedback, Moderation)
+                auth, realtime, localisation, UI components), Features (Landing, SignIn, Shell, Events, Create,
+                Groups, GroupChats, Chat, Inbox, People, Tournaments, Profile, Interests, Feedback)
 lilyTests/      unit tests (Swift Testing) with fakes for every interface
 lilyUITests/    end-to-end tests against the real app in a simulator
 scripts/        ci.sh (lint, build, tests), the localisation check, the app-icon renderer

@@ -60,7 +60,7 @@ nonisolated enum DesignTokens {
         /// The selected stack's card list stops growing here and scrolls the rest: about three and a half cards, so the
         /// half card under the fade says there is more.
         static let mapCardListMaxHeight: CGFloat = 400
-        /// How far the selected card shrinks while held.
+        /// How far a held card or bubble shrinks (`PressFeedbackButtonStyle`).
         static let pressedCardScale: CGFloat = 0.97
         /// The event detail's map: enough to place the spot in its neighbourhood without crowding the facts.
         static let detailMapHeight: CGFloat = 200

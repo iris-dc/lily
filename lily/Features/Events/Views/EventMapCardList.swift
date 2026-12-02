@@ -80,7 +80,7 @@ struct EventMapCardList: View {
                     }
                     // Not `.plain`: a plain NavigationLink keeps its pressed dim after the push, so the card came back
                     // from the detail still looking held down. This style's press state always lets go.
-                    .buttonStyle(MapCardButtonStyle(motion: motion))
+                    .buttonStyle(PressFeedbackButtonStyle(motion: motion))
                     .lilyHoverable()
                 }
             }
@@ -138,18 +138,5 @@ struct EventMapCardList: View {
             .padding(.bottom, DesignTokens.Spacing.sm)
             .transition(.opacity.combined(with: .scale(scale: DesignTokens.Layout.mapMorePillEntryScale)))
         }
-    }
-}
-
-/// The selected card's press feedback: dimmed and slightly shrunk exactly while the finger holds it, animated fast
-/// both ways so the release visibly lets go. Under Reduce Motion the dim stays (a fade in place) and the shrink goes.
-private struct MapCardButtonStyle: ButtonStyle {
-    let motion: MotionPreference
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? DesignTokens.Opacity.pressedCard : 1)
-            .scaleEffect(configuration.isPressed && motion.allowsMovement ? DesignTokens.Layout.pressedCardScale : 1)
-            .animation(.easeOut(duration: DesignTokens.Duration.fast), value: configuration.isPressed)
     }
 }

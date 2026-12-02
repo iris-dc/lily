@@ -332,9 +332,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Symbols.pickable = pollChoice` (a picked and a pickable row of a people picker, as a poll marks its choices).
   The interests (2026-12-01, `lily/Config/DesignTokens+Interests.swift`): `Symbols.interests = "heart"` (the
   "Interests" card's mark on Profile) and `Layout.pinnedBarFadeHeight` 32 (how far above the page's pinned Continue
-  the picker's list fades out); the large chip the picker is drawn with takes `Layout.largeChipHorizontalPadding` 14
-  and `largeChipVerticalPadding` 10 from `DesignTokens.swift` (`lilyLargeChip`, `ChoiceChip`'s `.large` size, a size
-  up from the caption chips' `chipVerticalPadding` 6).
+  the picker's list fades out); the picker's bubbles (2026-12-02): `Layout.interestBubbleDiameter` 80 (the diameter
+  aimed for at the default text size; the columns that fit decide the real one), `interestBubbleGlyphSize` 22,
+  `interestBubbleLabelInset` 6, `interestBubbleMinimumColumns` 3, `interestBubbleSelectedScale` 1.04 and
+  `interestBubbleLabelMinimumScale` 0.7; the large chip the picker falls back to at the accessibility text sizes
+  takes `Layout.largeChipHorizontalPadding` 14 and `largeChipVerticalPadding` 10 from `DesignTokens.swift`
+  (`lilyLargeChip`, `ChoiceChip`'s `.large` size, a size up from the caption chips' `chipVerticalPadding` 6).
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -413,7 +416,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Invariants
 
-- Every top-level declaration in all 84 files is `nonisolated`: the four root enums and every `extension`
+- Every top-level declaration in all 87 files is `nonisolated`: the four root enums and every `extension`
   (`grep -c nonisolated` is 44 across the 16 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
   `grep "^extension\|^enum\|^struct" lily/Config/AppBranding*.swift` returns nothing). No `Sendable`, `@MainActor` or
   other isolation annotation appears in the directory.

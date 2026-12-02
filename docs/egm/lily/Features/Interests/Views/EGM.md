@@ -4,8 +4,9 @@ Source: `lily/Features/Interests/Views/`
 
 ## Overview
 
-Four views over `InterestsViewModel` ([ViewModels](../ViewModels/EGM.md)). `InterestsPicker` is the one picker the
-page and the editor share. `InterestsOnboardingScreen` is the page an account sees once: the
+Five views over `InterestsViewModel` ([ViewModels](../ViewModels/EGM.md)). `InterestsPicker` is the one picker the
+page and the editor share, a honeycomb of `InterestBubble`s (2026-12-02, the owner's choice of four rendered
+designs) with wrapping chips in its place at the accessibility text sizes. `InterestsOnboardingScreen` is the page an account sees once: the
 question, the picker, Skip in the bar and Continue pinned under the picker; the app root draws it over the shell while
 `InterestsPrompt.isDue` ([State](../State/EGM.md)) rather than presenting it. `InterestsSheet` is the editor Profile
 opens, over the shared `DraftSheet` (`lily/Core/UI/Components`). `InterestsRow` is the "Interests" card on Profile
@@ -18,8 +19,17 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker]`: every `offered` type at once, each a control
   that calls `toggle(type)`, reads `isSelected(type)` for its selected state and carries
   `AccessibilityIdentifiers.interest(type.wireName)` (`interest-<wireName>`). Its callers depend on these three
-  inputs and the identifier alone; how a type is drawn is the picker's own (today Core's `ChoiceChip` at
-  `size: .large`, `lily/Core/UI/Components`, wrapping in a `FlowLayout`; the look is still the owner's to choose).
+  inputs and the identifier alone; how a type is drawn is the picker's own: an `InterestBubble` per type in Core's
+  `HoneycombLayout` (`targetDiameter` the `@ScaledMetric(relativeTo: .caption2)` of
+  `DesignTokens.Layout.interestBubbleDiameter`, `minimumColumns: interestBubbleMinimumColumns`), or, while
+  `dynamicTypeSize.isAccessibilitySize`, Core's `ChoiceChip` at `size: .large` wrapping in a `FlowLayout`
+  (`lily/Core/UI/Components`).
+- `InterestBubble(type: EventType, isSelected: Bool, action: () -> Void)`
+  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02): one sport as a plain `Button`
+  filling the square its layout proposes: the type's `symbolName` glyph (`interestBubbleGlyphSize`, scaled with
+  `.caption2`, hidden from accessibility) over its `displayName` (`.caption2`, medium), on glass in a circle, in
+  Core's `PressFeedbackButtonStyle`, with the `.isSelected` trait when chosen. It sets no identifier; the picker
+  does.
 - `InterestsOnboardingScreen(viewModel: InterestsViewModel, prompt: InterestsPrompt)`
   `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:InterestsOnboardingScreen]`: keeps the model in
   `@State`; a `NavigationStack` over `ContentScreen` holding one `VStack(spacing: 0)`: a `ScrollView` with
@@ -74,7 +84,28 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   (`lilyFormSheet(errorCenter:lockedWhile:)`), as are its `.task { await viewModel.prepare() }` and its closing when
   `isDone` `[lily/Features/Interests/Views/InterestsSheet.swift:InterestsSheet]`.
 - The picker is one view with one identifier per type on the page and in the editor alike, so a UI test taps
-  `interest-<wireName>` on either `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker]`.
+  `interest-<wireName>` on either; the bubbles and the chips carry the same identifiers, so the text size changes
+  the drawing only `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
+- The bubbles grow with the text size (the target diameter and the glyph are scaled metrics), and the honeycomb keeps
+  at least `interestBubbleMinimumColumns` (3) columns, so the largest plain size draws three wide bubbles on an
+  iPhone; from the first accessibility size a name no longer fits a circle and the chips take over
+  `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
+- A chosen bubble: Core's `SportFill(shape: .circle)` at full opacity over the glass, the label white
+  (`LilyTheme.selectionLabelColor`), and the bubble grown to `interestBubbleSelectedScale` (1.04, inside the gap to
+  its neighbours) only while `\.motion` allows movement; the change animates as
+  `.snappy(duration: DesignTokens.Duration.fast)`. The fill is content over one glass surface rather than a second
+  branch, so choosing never swaps the view
+  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`,
+  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.scale]`.
+- The glass is `.regular`, never `.interactive()`: the interactive glass swelled a pressed circle to about 1.19 of
+  its size, into its neighbours, and redrew the fill's glow in steps while it settled (the first recording,
+  2026-12-02). The press is `PressFeedbackButtonStyle(motion:)` instead: dimmed, and slightly shrunk while movement
+  is allowed, exactly while held `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`.
+- A name of one word keeps one line and shrinks (down to `interestBubbleLabelMinimumScale`, 0.7); a second line
+  would break it with a hyphen ("Skateboard-ing"). A name with a space may take two lines
+  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.nameLines]`. The label is inset
+  `interestBubbleLabelInset` (6) from the rim at the circle's widest; the hit shape and the pointer's hover shape
+  are the circle `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`.
 - `InterestsRow` reads the observable store, so the card names a saved choice at once; an empty or absent choice,
   or one of types the picker does not offer alone, shows the nudge `[lily/Features/Interests/Views/InterestsRow.swift:subtitle]`.
 
@@ -97,5 +128,7 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   covers the shell after a sign-in and the shell's corner button is out of reach under it, Continue waits for a
   pick, the page closes on the answer and is not raised again in the session, and Profile's card names the picked
   sports; `testSkippingTheInterestsPageLeavesThemToProfile`: Skip closes the page, the card nudges, the editor's
-  Save waits for a changed choice and the card then names it). The rendered page, sheet and card are checked
-  by screenshot on a simulator per `AGENTS.md`.
+  Save waits for a changed choice and the card then names it). The honeycomb's arithmetic is
+  `lilyTests/UI/HoneycombArrangementTests.swift` (Core's). The rendered page, sheet and card are checked by
+  screenshot on a simulator per `AGENTS.md`, the bubbles' tap by a recording
+  (`docs/notes/profile-and-feedback.md`, 2026-12-02).

@@ -10,7 +10,7 @@ extension View {
             .glassEffect(glass, in: .capsule)
     }
 
-    /// The chip a size up, for a screen that is all chips (the interests picker).
+    /// The chip a size up, for a screen that is all chips (the interests picker at the accessibility text sizes).
     func lilyLargeChip(_ glass: Glass) -> some View {
         font(.system(.subheadline, weight: .medium))
             .padding(.horizontal, DesignTokens.Layout.largeChipHorizontalPadding)

@@ -44,8 +44,8 @@ enum LilyTheme {
         static var time: Date.FormatStyle { Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLocale.locale) }
     }
 
-    /// The one selected look for toggling controls (map pins, `ChoiceChip`): accent glass with a white label when on,
-    /// plain glass with an ink label when off.
+    /// The selected look of toggling glass controls (map pins, `ChoiceChip`): accent glass with a white label when on,
+    /// plain glass with an ink label when off. A control that is a sport's mark takes the sport fill and the label colour.
     static func selectionGlass(isSelected: Bool) -> Glass {
         isSelected ? .regular.tint(Color.lilyAccent) : .regular
     }

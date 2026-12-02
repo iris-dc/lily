@@ -29,7 +29,7 @@ nonisolated extension DesignTokens.Layout {
 }
 
 nonisolated extension DesignTokens.Opacity {
-    /// A card dimmed under the finger (the map's selected card).
+    /// A card or bubble dimmed under the finger (`PressFeedbackButtonStyle`).
     static let pressedCard = 0.7
 
     /// The accent wash behind the conversation row a split view's detail shows.

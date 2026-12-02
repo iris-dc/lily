@@ -141,7 +141,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   hr.") in a faint ink capsule with the clock in the accent, and the spots beside a short `CapacityMeter` (the track
   `EntriesBar` draws, extracted so both share it) when the game has a capacity. The selected stack's cards moved out
   of `EventsMapView` into `EventMapCardList`, with the scroll state, the per-stack reset to the top and
-  `MapCardButtonStyle`. A single event is its card alone on its own glass; a stack of more than one is one glass panel
+  `MapCardButtonStyle` (Core's `PressFeedbackButtonStyle` since 2026-12-02, shared with the interests picker's
+  bubble). A single event is its card alone on its own glass; a stack of more than one is one glass panel
   (`Radius.card`) holding a header row (the accent pin glyph, the place in ink semibold, "Gdansk", and at the trailing
   edge the count in `.secondary`, "7 events here", plural in seven languages, `AppBranding.Events.eventsHere`), over
   the cards, each drawn `EventPreviewCard(surface: .inset)`, an ink wash (`Opacity.mapPanelCardWash`, 0.07) instead of

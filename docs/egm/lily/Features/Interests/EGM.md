@@ -42,7 +42,8 @@ nothing while the prompt covers the shell;
   editor (a `DraftSubmitting` model): what is ticked, the editor's Save for a changed choice, the page's Continue for
   a non-empty one, `skip()` closing at once, then reading the profile and storing the answer none only for an
   account the backend says never answered, a stored type this build does not offer kept on save.
-- Views: [./Views/EGM.md](./Views/EGM.md) - `InterestsPicker` (the one picker the page and the editor share),
+- Views: [./Views/EGM.md](./Views/EGM.md) - `InterestsPicker` (the one picker the page and the editor share: a
+  honeycomb of `InterestBubble`s, chips at the accessibility text sizes),
   `InterestsOnboardingScreen` (the page: the question, the picker, Skip in the bar, Continue pinned under the
   picker; drawn by the root, not presented), `InterestsSheet` (the editor over `DraftSheet`) and `InterestsRow` (the
   card on Profile naming the chosen sports the picker offers).

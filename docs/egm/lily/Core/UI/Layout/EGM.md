@@ -44,6 +44,14 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `static func leadingInset(of row: Row, in width: CGFloat, centered: Bool) -> CGFloat` (2026-11-30, how far a row
   starts from the line's leading edge; `FlowLayout(centersRows:)` reads it);
   `static func height(of rows: [Row], rowSpacing: CGFloat) -> CGFloat`.
+- `nonisolated enum HoneycombArrangement` [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement`]
+  (2026-12-02, CoreGraphics only; the arithmetic behind `HoneycombLayout`):
+  `struct Metrics: Equatable, Sendable { var columns: Int; var diameter: CGFloat }`;
+  `static func metrics(width: CGFloat, targetDiameter: CGFloat, gap: CGFloat, minimumColumns: Int) -> Metrics`;
+  `static func width(of metrics: Metrics, gap: CGFloat) -> CGFloat`;
+  `static func rowLengths(count: Int, columns: Int) -> [Int]`;
+  `static func height(count: Int, metrics: Metrics, gap: CGFloat) -> CGFloat`;
+  `static func origins(count: Int, metrics: Metrics, gap: CGFloat) -> [CGPoint]`.
 - `struct AdaptiveCardGrid<Data: RandomAccessCollection, Content: View>: View where Data.Element: Identifiable`
   [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid`]: `data`, `singleColumn = false`,
   `content: (Data.Element) -> Content`; a `LazyVGrid` whose columns come from
@@ -136,6 +144,22 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `rowSpacing * max(rows.count - 1, 0)` [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.height`];
   `leadingInset` is `0` unless `centered && width.isFinite`, then `max(0, (width - row.width) / 2)`, never negative
   for a row wider than its line [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement.leadingInset`].
+- `HoneycombArrangement.metrics`: `columns = max(max(minimumColumns, 2), fitting)`, where `fitting` is
+  `(width + gap) / (targetDiameter + gap)` cut to a whole number between 0 and 1,000 (so a huge width still
+  converts), and the diameter is `max(0, (width - gap * (columns - 1)) / columns)`: it fills the width, and is none
+  when the width cannot hold the gaps. A width that is not finite, or a target diameter plus gap of zero or less,
+  gives the fewest columns at the target diameter
+  [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.metrics`]. `rowLengths`: rows hold `columns`
+  and `columns - 1` circles in turn, the last one what is left; fewer than two columns are packed as two, so the
+  loop always ends and no row is empty
+  [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.rowLengths`]. `origins`: a row is
+  `(diameter + gap) * sin 60°` under the one above, a narrow row half a step in; a short last row moves in by whole
+  steps only (`(capacity - length) / 2` of them), as near the centre as that allows, because half a step more would
+  put its circles straight under the row above, closer than a diameter: for a diameter above zero no two circles
+  are nearer than `diameter + gap` centre to centre and none leaves the width
+  [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.origins`]. `height` is one diameter plus a
+  row pitch per further row, `0` for no circles or circles of no size
+  [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.height`].
 - `AdaptiveCardGrid.columns(for:)`: one `.flexible()` top-aligned column unless `sizeClass == .regular`, then one
   `.adaptive(minimum: cardMinWidth, maximum: cardMaxWidth)`; `singleColumn` forces the compact branch
   (`singleColumn ? .compact : sizeClass`) [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid.columns(for:)`].
@@ -187,7 +211,7 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   and the per-selection identity makes the switch a swap even where both segments draw one view type. It does not
   read `\.motion`: nothing moves, so the fade runs under either preference
   [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
-- Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
+- Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding` and
   `KeyboardDismissal` are main-actor isolated.
 
@@ -217,9 +241,12 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites are `lilyTests/UI/LayoutModeTests.swift`,
-  `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`, `TabBarHidingTests.swift`,
+  `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`,
+  `HoneycombArrangementTests.swift`, `TabBarHidingTests.swift`,
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
   `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
   the segment cross-fade by film (`docs/notes/design-and-ui.md`, 2026-11-30). `FlowArrangementTests`'
-  `aCentredRowStartsHalfTheLeftoverInAndALeadingOneAtTheEdge` pins `leadingInset`.
+  `aCentredRowStartsHalfTheLeftoverInAndALeadingOneAtTheEdge` pins `leadingInset`. `HoneycombArrangementTests`'
+  `noTwoCirclesComeCloserThanTheGapAndNoneLeavesTheWidth` pins the packing over widths and circle counts, and its
+  other cases the widths that are not finite, huge or negative and the column counts under two.
