@@ -36,9 +36,11 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
   request's absent fields are left out of the JSON (synthesized `encodeIfPresent`), never sent as `null`, so the backend
   changes one thing; an empty `interests` list is sent as `[]`, not left out `[lily/Features/Profile/Models/Profile.swift:Profile]`,
   `[lily/Features/Profile/Models/Profile.swift:ProfileUpdateRequest]`.
-- `Profile.interests` absent and `Profile.interests` empty are two answers: an account that was never asked and one
-  that answered none, which is what the interests page is decided on (`InterestsPrompt`,
-  `lily/Features/Interests/State`). The elements are `EventType`, a tolerant wire kind, so a type this build does not
+- `Profile.interests` absent and `Profile.interests` empty are two answers: an account that never answered and one
+  that answered none. The interests page is raised only over an absent answer, and only for an account that
+  registered on this device (2026-12-02); an account that existed keeps an absent answer until it says on Profile's
+  card (`InterestsPrompt`, `lily/Features/Interests/State`). The elements are `EventType`, a tolerant wire kind, so a
+  type this build does not
   know decodes as `.unknown` and the profile still reads `[lily/Features/Profile/Models/Profile.swift:Profile]`.
 - The drafts and their nested `Issue`s are `nonisolated` as well
   `[lily/Features/Profile/Models/DisplayNameDraft.swift:DisplayNameDraft]`, `[lily/Features/Profile/Models/AboutDraft.swift:AboutDraft]`.

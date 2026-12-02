@@ -4,9 +4,11 @@ Source: `lily/Features/Interests/`
 
 ## Overview
 
-The sports a user says they are into (2026-12-01): asked once per account on a page the app root draws over the shell
-while the shell is not in use (after a sign-in on the landing, or on the first frame of a launch into a session whose
-profile on the device says never asked), changed afterwards from the "Interests" card on Profile. The choice is part of the caller's backend
+The sports a user says they are into (2026-12-01): asked once, of an account that registers on this device
+(2026-12-02; an account that existed and signs in is never asked), on a page the app root draws over the shell
+while the shell is not in use (after a registration on the landing, or on the first frame of a later launch into the
+session of an account that registered here and has not closed the page), said or changed at any time from the
+"Interests" card on Profile. The choice is part of the caller's backend
 profile (`Profile.interests`: absent until the account answered, empty for the answer none) and is replaced as a whole
 through `PUT /api/profile`; Laurel puts events, groups and tournaments of those sports first, beside what the user
 views and joins, so a saved change makes the lists of all three reload. The feature owns no data layer of its own
@@ -15,12 +17,14 @@ views and joins, so a saved change makes the lists of all three reload. The feat
 `+Interests` files of `lily/Config` ([`../../Config/EGM.md`](../../Config/EGM.md)). No source files live at this
 level; the three subdirectories below hold them.
 
-Who mounts what: `AppDependencies` builds the one `InterestsPrompt` (`interestsPrompt`, lazy, a session observer) and a
+Who mounts what: `AppDependencies` builds the one `InterestsPrompt` (`interestsPrompt`, lazy, a session observer,
+over the root's `ProfileStore` and `ListSnapshotStore`) and a
 fresh `InterestsViewModel` per presentation (`makeInterestsViewModel()`, whose saved-change callback bumps the event,
 group and tournament `ChangeTracker`s) ([`../../App/EGM.md`](../../App/EGM.md)); `SessionController` tells the
-prompt of a sign-in in the turn the state changes (`SessionObserver.sessionDidSignIn(overShell:)`,
+prompt of a sign-in in the turn the state changes, and whether it completed a registration
+(`SessionObserver.sessionDidSignIn(overShell:isNewAccount:)`,
 [`../../Core/Auth/EGM.md`](../../Core/Auth/EGM.md)); `ShellSync` calls the prompt first in every active run, before
-anything loads, waiting for a landing sign-in's check, and holds Explore's preload and the notification permission
+anything loads, waiting for a landing registration's check, and holds Explore's preload and the notification permission
 offer back while the page is due, so neither permission alert lands on it
 ([`../Shell/Services/EGM.md`](../Shell/Services/EGM.md)); `AppRootView` keeps the landing up while the prompt holds
 it and draws the page while the prompt is due, with the shell's tabs emptied under it, and `ShellCommands` does
@@ -29,15 +33,17 @@ nothing while the prompt covers the shell;
 
 ## Subdirectories & Boundaries
 
-- State: [./State/EGM.md](./State/EGM.md) - `InterestsPrompt`, whether the page is due: raised for a signed-in
-  user whose profile has no `interests`, and only while the shell is not in use: on the first frame of a launch, on
-  the profile snapshot's word, or after a sign-in on the landing, which the prompt holds (`holdsLanding`) while one
-  check reads the profile for at most `AppConfig.Interests.entryCheckDeadline`, on the backend's answer
-  (`ProfileStore.isLoaded`). A sign-in inside the shell and a restored session are never interrupted; their profile
-  is read alongside for the next launch. `isDue` is "raised and the profile still has no answer", so an answer saved
-  anywhere takes the page away; `coversShell` is the page or the held landing; an answer already on the device costs
-  no request, a check that fails or outlasts its deadline asks nothing, closing the page settles it for the session,
-  a sign-out clears it.
+- State: [./State/EGM.md](./State/EGM.md) - `InterestsPrompt`, whether the page is due: raised only for an account
+  that registered on this device and whose profile has no `interests` (2026-12-02), and only while the shell is not
+  in use: after a registration on the landing, which the prompt holds (`holdsLanding`) while one check reads the
+  profile for at most `AppConfig.Interests.entryCheckDeadline`, on the backend's answer (`ProfileStore.isLoaded`),
+  or on the first frame of a later launch, on the device's word (the pending snapshot the registration left in the
+  `ListSnapshotStore`, `AppConfig.Interests.pendingSnapshot`, and no answer in the profile snapshot). An account
+  that existed is never asked and costs no request; a registration inside the shell is never interrupted and is
+  asked on the next launch, as is one whose check failed or outlasted its deadline. `isDue` is "raised and the
+  profile still has no answer", so an answer saved anywhere takes the page away; `coversShell` is the page or the
+  held landing; closing the page is final, whatever became of a skip's write; a sign-out clears the page, and the
+  snapshot goes with the session's.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `InterestsViewModel`, the choice on the page and in the
   editor (a `DraftSubmitting` model): what is ticked, the editor's Save for a changed choice, the page's Continue for
   a non-empty one, `skip()` closing at once, then reading the profile and storing the answer none only for an

@@ -15,13 +15,15 @@ protocol SessionObserver: AnyObject {
     /// that kept the tokens), told in the same turn as the state change, so nothing renders the state without it.
     func sessionDidRestore()
     /// A sign-in landed, told in the same turn as the state change, so nothing renders the state without it.
-    /// `overShell` is whether the user was already inside the app as a guest, rather than on the landing.
-    func sessionDidSignIn(overShell: Bool)
+    /// `overShell` is whether the user was already inside the app as a guest, rather than on the landing;
+    /// `isNewAccount` whether it is the first sign-in of a registration made in this process, rather than one into an
+    /// account that existed.
+    func sessionDidSignIn(overShell: Bool, isNewAccount: Bool)
 }
 
 extension SessionObserver {
     func sessionWillEnd() async {}
     func sessionWillEndWithoutNetwork() async { await sessionWillEnd() }
     func sessionDidRestore() {}
-    func sessionDidSignIn(overShell: Bool) {}
+    func sessionDidSignIn(overShell: Bool, isNewAccount: Bool) {}
 }

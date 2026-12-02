@@ -4,12 +4,12 @@
 
 ## Reference (from the README)
 
-- Interests (2026-12-01): an account that never said what it is into sees one page after signing in, "What are you
-  into?": the sports to pick, Skip in the bar and a pinned Continue. The choice goes to the backend, which puts events,
+- Interests (2026-12-01; asked of new accounts only since 2026-12-02): an account that registers sees one page
+  after its sign-up, "What are you into?": the sports to pick, Skip in the bar and a pinned Continue. The choice goes to the backend, which puts events,
   groups and tournaments of those sports first, beside what the user views and joins. An "Interests" card on Profile
-  names the choice and opens the same picker in a sheet. Skip is the answer "none", so the page shows once per account,
-  on whichever device signs in first. `-mock-events` keeps the choice in memory and asks nothing; `-mock-interests`
-  leaves a mock account unanswered so the page can be walked.
+  names the choice and opens the same picker in a sheet. Skip is the answer "none"; the page shows once, on the device the account registered on, and an
+  account that existed is never asked (its card is how it says). `-mock-events` keeps the choice in memory and asks nothing; `-mock-interests`
+  leaves a mock account unanswered so registering walks the page.
 - About you (2026-11-04): an "About you" card under the display name opens a sheet with one growing field (up to 300
   characters, counted as the backend counts them; a blank clears) and Save; the card then shows the text (two lines at
   most), "Tell other players about yourself" while nothing is written. The bio is public: it shows on your profile as
@@ -220,7 +220,9 @@
   none; `PUT /api/profile {"interests": [...]}` replaces them (`ProfileRepository.updateInterests`,
   `AppError.interestsUpdateFailed`, "Couldn't save your interests"). `ProfileStore.updateInterests(to:)` sends one
   interests write at a time, in the order asked (`SlotGate`), so a Skip still on the wire cannot land after the pick
-  that followed it. **When the page is due** is `InterestsPrompt`'s (`Features/Interests/State`): a signed-in user
+  that followed it. **When the page is due** (superseded 2026-12-02, see "Interests are asked of new accounts only": the
+  rest of this passage describes the first cut, which asked every account with no answer) is `InterestsPrompt`'s
+  (`Features/Interests/State`): a signed-in user
   whose profile has no `interests`, and only at a moment the shell is not in use, because the page empties the tabs
   under it (below) and a page raised mid-session would take a creation wizard's draft or a typed message with them
   (two review rounds, same day). There are two such moments. A launch into a cached session whose profile snapshot has
@@ -310,3 +312,47 @@
   not finite, huge or negative, the half-step rows, the short last row, the height, and that no two circles come
   closer than the gap over widths and circle counts); the UI tests of 2026-12-01 pass unchanged, with
   `testMapSelectedCardStaysAboveTheTabBar` for the moved press style.
+- **Interests are asked of new accounts only (2026-12-02, the owner: "for existing users we don't have to ask them
+  to fill it if they don't have it").** The first cut let the backend's profile decide, so every account whose
+  profile held no answer was asked once, the accounts that predate the feature included. Now the page belongs to
+  registration: `SessionController.performSignIn(with:completingSignUp:)` (replaced the same day by
+  `registeredEmail`, see the merge review below) tells its observers whether a sign-in
+  completed a sign-up made here (`SessionObserver.sessionDidSignIn(overShell:isNewAccount:)`: true straight after a
+  sign-up the pool confirmed itself and after the emailed code, false for every plain sign-in), and
+  `InterestsPrompt` does nothing for an account that existed: no hold on the landing, no page, no profile read, at
+  that sign-in or at any later launch. Such an account says what it is into on Profile's "Interests" card, whose
+  subtitle nudges while nothing is chosen. For a new account the two moments stay: the registration on the landing
+  (the landing held for the profile read, then the page), and the first frame of a later launch when the page was
+  not closed yet (the account registered as a guest inside the shell, its check failed or outlasted the deadline, or
+  the app went before an answer). That an account is still to be asked can no longer be read off the profile, so
+  the prompt keeps it: a `Bool` under `AppConfig.Interests.pendingSnapshot` in the session's `ListSnapshotStore`,
+  set at the registration, cleared when the page closes or the profile turns out to hold an answer, and swept with
+  the session. It is a hint under `Caches/`: lost, the account is simply not asked. Closing the page is final now:
+  a Skip whose write was lost is not asked again (`settledUserID` went with that rule), and `refresh()` reads the
+  profile beside the shell's sync only while a first-frame page is up, so an account that is not being asked costs
+  no profile request at launch. The wire contract and Laurel are unchanged (`interests` absent still means never
+  answered; nothing asks on it alone). **Known limits:** the page follows the device the account registered on, so
+  a registration finished on another device or after a reinstall is not asked; a provider sign-in (Apple, Google,
+  when they come) cannot tell a first sign-in from a later one on the client, so it will need the pool's or
+  Laurel's word. Tests: `InterestsPromptTests` (rewritten: an account that existed is never asked, on the landing
+  or inside the shell, at the sign-in or at a later launch; the registration's hold; the next-launch cases; closing
+  is final), `SessionObserverTests.aSignInThatCompletesARegistrationIsToldAsANewAccounts`,
+  `ShellSyncInterestsTests.aSignInThatRaisesNoPageRunsAsUsual`, `AppDependenciesInterestsTests.anAccountThatSignsInIsNotAsked`;
+  UI (now in `LilySignInTests+Interests.swift`, the class file being at its length limit): the two interests walks
+  register through the email form, and
+  `LilySignInTests.testAnAccountThatExistedIsNotAskedItsInterests` signs in with `-mock-interests` and lands in the
+  shell with the card's nudge.
+- **Merge review of the interests work (2026-12-02, before `staging` went to `main`).** Two findings fixed.
+  (1) Profile's editor could erase interests the user never saw: a save replaces the whole stored choice, and ticks
+  made before the profile answered (a fresh sign-in, the snapshots swept), or after its read failed, were sent in
+  its place. `InterestsViewModel` now replays the user's ticks and unticks over the answer when it arrives
+  (`rebase()`, in `prepare()` and again in `submit()`, where the answer may have landed a turn before the editor
+  saw it), and `submit()` sends nothing without the backend's answer: it reads once more and reports "Couldn't save
+  your interests" when that fails too (the store keeps no cause, so an offline read says that and not "You're
+  offline"). (2) A registration whose automatic sign-in failed was
+  never asked, because the form's own sign-in afterwards was an existing account's: `SessionController` now keeps
+  the registered email (`registeredEmail`) until a sign-in lands for it, so `isNewAccount` no longer depends on
+  which call signed in. Also: `continueAsGuest()` is refused while a user is signed in and the held landing leaves
+  the accessibility tree, since `allowsHitTesting` alone does not stop an assistive activation of "Explore events"
+  during the hold (not tried with VoiceOver). Tests: `InterestsViewModelAnswerTests`,
+  `SessionObserverTests.aRegistrationIsRememberedUntilItsSignInLands` and `enteringAsAGuestIsRefusedWhileAUserIsSignedIn`.

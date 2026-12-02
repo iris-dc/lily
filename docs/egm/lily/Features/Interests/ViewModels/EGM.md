@@ -4,9 +4,11 @@ Source: `lily/Features/Interests/ViewModels/`
 
 ## Overview
 
-`InterestsViewModel`, the interests choice on the page an account sees once and in the editor Profile opens: what
+`InterestsViewModel`, the interests choice on the page a new account sees once and in the editor Profile opens: what
 is ticked, a save that replaces the stored choice, and the page's Skip, which closes the page at once and stores the
-answer none for an account the backend says never answered, so it is not asked again. It conforms to Core's `DraftSubmitting` (`lily/Core/UI/Interfaces`), so the editor rides the
+answer none for an account the backend says never answered (the page stays closed whether or not that write lands:
+[`../State/EGM.md`](../State/EGM.md), 2026-12-02). It conforms to Core's `DraftSubmitting`
+(`lily/Core/UI/Interfaces`), so the editor rides the
 shared `DraftSheet`; the page drives it directly. The write is `ProfileStore.updateInterests(to:)`
 ([`../../Profile/State/EGM.md`](../../Profile/State/EGM.md)), which settles a lost answer by reading the profile
 back; a refusal, or an outcome the store could not settle, reaches the popup and keeps the choice. One model is built
@@ -33,9 +35,21 @@ per presentation by `AppDependencies.makeInterestsViewModel()` (`lily/App/AppDep
   `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:canContinue]`.
 - `toggle(_:)` ticks or unticks one type and is ignored while a save runs, so the choice is frozen during its own
   request `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:toggle]`.
-- `prepare()` awaits `store.loadIfNeeded()` (the editor may open before the profile answered) and refills the choice
-  from the stored one only while it still equals the one the editor opened with, moving `openingSelection` with it; a
-  choice the user changed meanwhile stays `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:prepare]`.
+- `prepare()` awaits `store.loadIfNeeded()` (the editor may open before the profile answered) and then `rebase()`s:
+  what the user ticked and unticked since `openingSelection`, the stored choice the ticks were last laid over, is
+  replayed over the current stored choice (`stored ∪ ticked − unticked`) and `openingSelection` moves to it. An
+  untouched choice is so refilled, and one touched meanwhile keeps the user's changes on top of the answer
+  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:prepare]`,
+  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:rebase]`.
+- A save replaces the whole stored choice, so it only goes out over the backend's answer (2026-12-02, the merge
+  review: ticks made in the editor before the profile answered, or after its read failed, were sent in place of
+  interests the user never saw). `submit()` calls `holdsTheAnswer()` first: with `store.isLoaded` it rebases (the
+  answer may have landed after the ticks, a turn before `prepare()` resumed) and passes; otherwise it holds
+  `isSubmitting`, awaits `store.loadIfNeeded()` once more and either rebases over the answer or,
+  still without one, reports `AppError.interestsUpdateFailed` and sends nothing. A choice that equals the stored
+  one once the answer is known sets `isDone` without a write or `onSaved()`
+  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:holdsTheAnswer]`,
+  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:submit]`.
 - `submit()` guards on `canSubmit`, whatever the button's state said: it is ignored while a save runs or while the
   choice equals the stored one. It sends `outgoing`: the ticked types in the order they are offered, then any stored
   type this build does not offer (a newer build's, or Other), which the user cannot untick here and so keeps. A save
@@ -47,8 +61,11 @@ per presentation by `AppDependencies.makeInterestsViewModel()` (`lily/App/AppDep
   `store.isLoaded && store.interests == nil`: for an account the backend says never answered. A page raised on the
   device's word may be behind an answer given elsewhere, and one saved meanwhile (from Profile's editor) stands too;
   neither is written over, and a Skip that cannot reach the backend writes nothing. The write's outcome changes
-  nothing; when it did not land the next launch asks again. It never calls `onSaved()` and never reports a failure
-  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:skip]`.
+  nothing: the page's closing is final either way (2026-12-02; the page calls `InterestsPrompt.settle()` on
+  `isDone`, which drops the device's note that the account is still to be asked), so when the write did not land
+  the profile keeps no answer and no later launch asks. It never calls `onSaved()` and never reports a failure
+  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:skip]`,
+  `[lily/Features/Interests/State/InterestsPrompt.swift:settle]`.
 - `canContinue` is the page's button state only: `submit()` does not read it, so the page's Continue saves by
   `canSubmit` like the editor's Save ([`../Views/EGM.md`](../Views/EGM.md)).
 - `save(_:reportsFailure:)` holds `isSubmitting` for the request (reset by `defer` on every path) and answers whether
@@ -66,7 +83,10 @@ per presentation by `AppDependencies.makeInterestsViewModel()` (`lily/App/AppDep
 - `onSaved()` after a `submit()` that landed; the composition root's closure records a change on `eventChanges`,
   `groupChanges` and `tournamentChanges`, so every events, groups and tournaments list reloads into the new order
   `[lily/App/AppDependencies+Profile.swift:makeInterestsViewModel]`.
-- `ErrorCenter.report(_:)` on a failed `submit()` only `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:save]`.
+- `ErrorCenter.report(_:)` on a failed `submit()` only: the write's error, or `.interestsUpdateFailed` when the
+  stored choice could not be read first (error line "Interests update failed: the stored choice could not be read
+  first") `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:save]`,
+  `[lily/Features/Interests/ViewModels/InterestsViewModel.swift:holdsTheAnswer]`.
 - Logging under `.auth`, the error and never the choice: error "Interests update failed: <error>" for a failed
   `submit()`, before the popup; warning "Skipping the interests was not saved: <error>" for a failed `skip()`, which
   the page expects and does not show. The success line is the store's ("Interests updated for user <id>")

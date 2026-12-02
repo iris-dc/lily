@@ -79,13 +79,16 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   `ProfileStore` is the one source of that profile over `ProfileRepository` (`GET` and `PUT /api/profile`); the
   profile also holds the caller's interests, shown and edited on a card of the Interests feature.
 - Interests: [`./Interests/EGM.md`](./Interests/EGM.md) - the sports a user says they are into (2026-12-01): asked
-  once per account on a page the root draws over the shell, its tabs emptied under it (`InterestsPrompt` decides
-  when: a profile with no `interests`, and only while the shell is not in use — after a sign-in on the landing,
-  which it holds while the profile is read, on the backend's answer, or on the first frame of a launch, on the
-  profile snapshot's word; a guest who signs in inside the shell is never interrupted; `ShellSync` waits for that
+  once, of an account that registers on this device (2026-12-02; an account that existed and signs in is never
+  asked), on a page the root draws over the shell, its tabs emptied under it (`InterestsPrompt` decides
+  when: a new account whose profile has no `interests`, and only while the shell is not in use — after a
+  registration on the landing, which it holds while the profile is read, on the backend's answer, or on the first
+  frame of a later launch, on the device's word: a pending flag the registration left with the session's snapshots
+  and no answer in the profile snapshot; a guest who registers inside the shell is never interrupted and is asked on
+  the next launch; closing the page is final; `ShellSync` waits for a landing registration's
   check before anything loads, and holds Explore's preload and the notification permission offer until the page
   goes),
-  changed from the "Interests" card and sheet on Profile;
+  said or changed from the "Interests" card and sheet on Profile;
   one picker serves both. No data layer of its own: the choice is read and written through Profile's `ProfileStore`
   (`PUT /api/profile` with the interests alone), and a saved change makes the events, groups and tournaments lists
   reload, since Laurel orders them by it.

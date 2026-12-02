@@ -38,6 +38,68 @@ struct SessionObserverTests {
         harness.auth.signInResult = .failure(.network)
         await harness.controller.signIn(with: .apple)
         #expect(observer.signInsOverShell.count == 2 && harness.controller.state == .signedOut)
+        #expect(observer.signInsOfNewAccounts == [false, false], "an account that existed")
+    }
+
+    /// Only the sign-in that completes a registration made here is told as a new account's: straight after a sign-up
+    /// the pool confirmed itself, or after the emailed code.
+    @Test func aSignInThatCompletesARegistrationIsToldAsANewAccounts() async {
+        let harness = SessionHarness()
+        let observer = SpySessionObserver()
+        harness.controller.addObserver(observer)
+
+        harness.auth.signUpOutcome = .signedUp
+        await harness.controller.signUp(email: "jane@example.com", password: "long-enough")
+        #expect(observer.signInsOfNewAccounts == [true], "the pool needed no code")
+
+        await harness.controller.signOut()
+        harness.auth.signUpOutcome = .confirmationRequired
+        await harness.controller.signUp(email: "joan@example.com", password: "long-enough")
+        #expect(observer.signInsOfNewAccounts == [true], "nobody is signed in until the code is confirmed")
+        await harness.controller.confirmSignUp(email: "joan@example.com", code: "123456", password: "long-enough")
+        #expect(observer.signInsOfNewAccounts == [true, true] && observer.signInsOverShell == [false, false])
+
+        await harness.controller.signOut()
+        _ = await harness.controller.signIn(withEmail: EmailCredentials(email: "joan@example.com", password: "long-enough"))
+        #expect(observer.signInsOfNewAccounts == [true, true, false], "signing in again is an account that existed")
+    }
+
+    /// The sign-in that follows the code may fail and the form then returns to sign-in: the one that lands for that
+    /// email is still the new account's, however it is typed, and no other account's is.
+    @Test func aRegistrationIsRememberedUntilItsSignInLands() async {
+        let harness = SessionHarness()
+        let observer = SpySessionObserver()
+        harness.controller.addObserver(observer)
+        harness.auth.signUpOutcome = .confirmationRequired
+        await harness.controller.signUp(email: "joan@example.com", password: "long-enough")
+        harness.auth.signInResult = .failure(.network)
+        let controller = harness.controller
+        let confirmed = await controller.confirmSignUp(email: "joan@example.com", code: "123456", password: "long-enough")
+        #expect(confirmed == .confirmedButSignInFailed && observer.signInsOfNewAccounts.isEmpty)
+
+        harness.auth.signInResult = .success(TestFixtures.session)
+        await harness.controller.signIn(with: .apple)
+        #expect(observer.signInsOfNewAccounts == [false], "another account's sign-in is not the registration's")
+
+        await harness.controller.signOut()
+        _ = await harness.controller.signIn(withEmail: EmailCredentials(email: " Joan@Example.com", password: "long-enough"))
+        #expect(observer.signInsOfNewAccounts == [false, true])
+
+        await harness.controller.signOut()
+        _ = await harness.controller.signIn(withEmail: EmailCredentials(email: "joan@example.com", password: "long-enough"))
+        #expect(observer.signInsOfNewAccounts == [false, true, false], "told once")
+    }
+
+    /// The landing stays up for an instant after a registration on it; entering as a guest then must not write the
+    /// guest choice over the session that just began.
+    @Test func enteringAsAGuestIsRefusedWhileAUserIsSignedIn() async {
+        let harness = SessionHarness()
+        await harness.controller.signIn(with: .apple)
+
+        harness.controller.continueAsGuest()
+
+        #expect(harness.controller.state == .signedIn(TestFixtures.user))
+        #expect(harness.store.load() != .guest)
     }
 
     /// A device is unregistered while the Bearer still goes out, so the warning comes with the user still signed in.

@@ -58,8 +58,9 @@ extension Profile {
 
 extension InterestsPrompt {
     /// The prompt over a profile store of its own; `profiles` answers what the account said about its interests. It is
-    /// built while nobody is signed in, as at a launch on the landing, so `identity`'s user reads as one who signs in
-    /// afterwards: a test tells it so with `sessionDidSignIn(overShell:)` once its holds are set.
+    /// built while nobody is signed in, as at a launch on the landing, so `identity`'s user reads as one who registers
+    /// or signs in afterwards: a test tells it so with `sessionDidSignIn(overShell:isNewAccount:)` once its holds are
+    /// set.
     @MainActor
     static func make(profiles: FakeProfileRepository,
                      identity: FakeIdentityProvider,
@@ -67,10 +68,8 @@ extension InterestsPrompt {
         let user = identity.currentUserID
         identity.currentUserID = nil
         defer { identity.currentUserID = user }
-        let store = ProfileStore(repository: profiles,
-                                 identity: identity,
-                                 snapshots: InMemoryListSnapshotStore(),
-                                 logger: logger)
-        return InterestsPrompt(profile: store, identity: identity, logger: logger)
+        let snapshots = InMemoryListSnapshotStore()
+        let store = ProfileStore(repository: profiles, identity: identity, snapshots: snapshots, logger: logger)
+        return InterestsPrompt(profile: store, identity: identity, snapshots: snapshots, logger: logger)
     }
 }

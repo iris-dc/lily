@@ -5,7 +5,7 @@ import Foundation
 /// back to the default, a bio trimmed and cut to its cap and cleared by a blank, interests stored each once in the
 /// backend's order. No word filter, since no mock has one. A new account has never answered what it is into, as on
 /// the backend, when `asksInterests` is set (`-mock-interests`); otherwise it starts with the answer "none", so a UI
-/// test or demo that signs in is not stopped by the interests page.
+/// test or demo that registers is not stopped by the interests page.
 final class MockProfileRepository: ProfileRepository {
     private var profiles: [String: Profile] = [:]
     private let identity: any IdentityProvider

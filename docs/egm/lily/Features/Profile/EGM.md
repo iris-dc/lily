@@ -16,7 +16,8 @@ backend shows to others and the user writes them here: every profile starts as t
 `PUT /api/profile` (the name, the bio or the interests, one field per request); nothing is derived from the email,
 since identity stays with Cognito. The interests are not shown to others: the backend orders the caller's events,
 groups and tournaments by them. The profile holds them and `ProfileStore` reads and writes them; the page that asks
-for them once, the picker, the editor and the card are the Interests feature's
+an account that registers on this device for them once (2026-12-02; an account that existed says on the card), the
+picker, the editor and the card are the Interests feature's
 ([`../Interests/EGM.md`](../Interests/EGM.md)). No source files live at this
 level; the six subdirectories below hold them.
 
@@ -34,7 +35,8 @@ level; the six subdirectories below hold them.
   bio trimmed and cut and cleared by a blank, interests stored each once in the backend's order; a mock account starts
   with the answer none, or unanswered under `asksInterests`, `-mock-interests`).
 - State: [./State/EGM.md](./State/EGM.md) - `ProfileStore`, the one source of the caller's profile: loaded once per
-  signed-in session (when Profile opens, or by the interests prompt after a sign-in or beside the shell's sync),
+  signed-in session (when Profile opens, or by the interests prompt for an account that registered on this device:
+  after a registration on the landing, or beside the shell's sync under a first-frame interests page),
   replaced by a rename, a bio write or an interests write (one interests write at a time, in the order asked),
   cleared with the session; `isLoaded` tells the backend's answer from the device's snapshot.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `ProfileFieldViewModel<Draft>`, the editors' shared

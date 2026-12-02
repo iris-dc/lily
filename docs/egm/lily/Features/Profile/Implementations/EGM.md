@@ -7,8 +7,9 @@ Source: `lily/Features/Profile/Implementations/`
 The two `ProfileRepository` types: `RemoteProfileRepository` reads and writes the caller's profile on Laurel;
 `MockProfileRepository` mirrors Laurel's profile rules in memory, so previews, UI tests and `-mock-events` runs see what
 a new account sees without a backend: the default name, no bio, a name, bio or interests stored as Laurel stores
-them. A mock account starts with the answer "none" about its interests, so a UI test or demo that signs in is not
-stopped by the interests page; under `asksInterests` (`-mock-interests`) it has never answered, as on the backend.
+them. A mock account starts with the answer "none" about its interests, so a UI test or demo that registers is not
+stopped by the interests page; under `asksInterests` (`-mock-interests`) it has never answered, as on the backend,
+so registering raises the page (2026-12-02: signing in to an account that existed raises it under neither).
 
 ## Interface
 
@@ -31,7 +32,7 @@ stopped by the interests page; under `asksInterests` (`-mock-interests`) it has 
   `[lily/Features/Profile/Implementations/RemoteProfileRepository.swift:updateBio]`,
   `[lily/Features/Profile/Implementations/RemoteProfileRepository.swift:updateInterests]`.
 - The mock keeps one profile per user id: the first read creates it with `AppConfig.DisplayName.backendDefault` and
-  with `interests` empty (the answer none), or absent (never asked) when the mock was built with `asksInterests`; a
+  with `interests` empty (the answer none), or absent (never answered) when the mock was built with `asksInterests`; a
   rename is stored as Laurel's `normalize` stores it (trimmed, the default for a blank, the first
   `AppConfig.DisplayName.length.upperBound` code points); no word filter, since no mock has one
   `[lily/Features/Profile/Implementations/MockProfileRepository.swift:profile]`,

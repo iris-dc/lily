@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The interests page in the shell's sync: a sign-in's check is waited for before anything else loads, and the two
+/// The interests page in the shell's sync: a registration's check is waited for before anything else loads, and the two
 /// permission alerts (the position Explore's lists ask for, the notifications offer) wait for the page to close; the
 /// main suite is at its type-body limit.
 @MainActor
@@ -25,12 +25,12 @@ struct ShellSyncInterestsTests {
         push.registrar.grants = true
     }
 
-    /// The user signed in on the landing, as the session controller tells the prompt.
+    /// The user registered on the landing, as the session controller tells the prompt.
     private func signInOnTheLanding() {
-        interests.sessionDidSignIn(overShell: false)
+        interests.sessionDidSignIn(overShell: false, isNewAccount: true)
     }
 
-    @Test func anAccountNeverAskedSeesThePageBeforeEitherPermissionAlert() async {
+    @Test func aNewAccountSeesThePageBeforeEitherPermissionAlert() async {
         signInOnTheLanding()
         await sync.run(active: true, user: TestFixtures.user)
 
@@ -61,15 +61,16 @@ struct ShellSyncInterestsTests {
         #expect(push.registrar.requestCount == 1 && realtime.events.requestedScopes.contains(.upcoming))
     }
 
-    /// A guest who signs in inside the shell is not interrupted: the run loads and asks as for any account, and the
-    /// profile is read alongside for the next launch.
-    @Test func aSignInInsideTheShellRunsAsUsual() async {
-        interests.sessionDidSignIn(overShell: true)
+    /// A guest who registers inside the shell is not interrupted, and an account that existed is never asked: the run
+    /// loads and offers as usual, and the interests cost no request.
+    @Test(arguments: [true, false])
+    func aSignInThatRaisesNoPageRunsAsUsual(isNewAccount: Bool) async {
+        interests.sessionDidSignIn(overShell: isNewAccount, isNewAccount: isNewAccount)
 
         await sync.run(active: true, user: TestFixtures.user)
-        await settle(until: { profiles.profileCallCount == 1 })
+        await drain()
 
-        #expect(!interests.coversShell && push.registrar.requestCount == 1)
+        #expect(!interests.coversShell && push.registrar.requestCount == 1 && profiles.profileCallCount == 0)
         #expect(realtime.events.requestedScopes.contains(.upcoming))
     }
 

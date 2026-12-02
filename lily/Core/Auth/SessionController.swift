@@ -16,6 +16,9 @@ final class SessionController {
     /// the popup; the flow ends the session itself through `endDeletedSession()`. Stored here, set only by the
     /// `+AccountDeletion` extension, which holds the methods.
     var isDeletingAccount = false
+    /// The email of a registration made in this process whose sign-in has not landed yet. The sign-in that lands for
+    /// it is the new account's, whether it follows the sign-up at once or the form's own sign-in after that one failed.
+    var registeredEmail: String?
     /// The one check of the cached session against the pool; a second `restore()` joins it instead of asking again.
     private var restoreCheck: Task<Void, Never>?
     /// Held weakly: an observer lives as long as its owner, never because it registered here.
@@ -99,7 +102,13 @@ final class SessionController {
         await authenticating(.email, busy: .failed) { await performSignIn(with: .email(credentials)) }
     }
 
+    /// Refused while a user is signed in: the landing stays up for an instant after a registration on it, and
+    /// entering as a guest then would write the guest choice over the session that just began.
     func continueAsGuest() {
+        guard !state.isSignedIn else {
+            logger.debug(.auth, "Ignored entering as a guest: a user is signed in")
+            return
+        }
         logger.info(.auth, "Continuing as guest")
         sessionStore.save(.guest)
         state = .guest
@@ -222,6 +231,7 @@ final class SessionController {
         return await attempt()
     }
 
+    /// The observers are told whether the sign-in is the one a registration made here was waiting for.
     func performSignIn(with provider: AuthProvider) async -> EmailAuthResult {
         let via = "via \(provider.kind.rawValue)"
         logger.info(.auth, "Sign-in started \(via)")
@@ -229,8 +239,9 @@ final class SessionController {
             let session = try await authService.signIn(with: provider)
             logger.info(.auth, "Sign-in succeeded \(via) for user \(session.user.id)")
             let overShell = state.showsShell
+            let isNewAccount = takeRegistration(completedBy: provider)
             state = .signedIn(session.user)
-            notifyObservers { $0.sessionDidSignIn(overShell: overShell) }
+            notifyObservers { $0.sessionDidSignIn(overShell: overShell, isNewAccount: isNewAccount) }
             return .signedIn
         } catch AppError.emailNotConfirmed {
             logger.info(.auth, "Sign-in needs email confirmation")

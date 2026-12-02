@@ -59,7 +59,7 @@ lily/
                  load at a time in a task of its own; callers made while it runs join it; the per-user stores' load), DetachedWork (work off the main
                  actor that dies with its caller: the media preparers' one hop), SlotGate (at most N at once, the rest in order, a
                  cancelled waiter handing its slot on: the upload cap and, one at a time, the profile's interests writes; 2026-12-01), Deadline (two unstructured tasks, the first outcome wins, the loser
-                 cancelled but not awaited: the sign-out's caps on the device removal and the statistics flush, and the interests check a sign-in on the landing waits for; 2026-12-01), HeadStart (work given
+                 cancelled but not awaited: the sign-out's caps on the device removal and the statistics flush, and the interests check a registration on the landing waits for; 2026-12-01), HeadStart (work given
                  a head start of at most a timeout before the next step runs, and left to finish: Explore's lists and the position lookup)
     Foundation/  String+Trimming (trimmed and nonBlankTrimmed, how every typed field is read), String+Breaks
                  (breakingAnywhere, how a long token is shown so it wraps anywhere; 2026-12-02)
@@ -209,9 +209,9 @@ lily/
                  and DisplayNameSheet, AboutRow and AboutSheet, the Language and Currency rows, SettingsChoiceRow (the popover
                  card the Language and Currency rows share)) (updated 2026-11-07)
     Interests/   The sports a user says they are into, kept in the profile and written through ProfileStore (2026-12-01):
-                 State (InterestsPrompt: whether the page is due, once per account, for a profile with no interests and
-                 only while the shell is not in use: after a sign-in on the landing, held while the profile is read, or
-                 on the first frame of a launch on the profile snapshot's word), ViewModels (InterestsViewModel: the ticked sports, Save for a changed choice,
+                 State (InterestsPrompt: whether the page is due, once, for an account that registers on this device and has no interests
+                 (never one that existed and signs in; 2026-12-02), and only while the shell is not in use: after the registration
+                 on the landing, held while the profile is read, or on the first frame of a later launch on what the device kept), ViewModels (InterestsViewModel: the ticked sports, Save for a changed choice,
                  Continue for a non-empty one, Skip closing at once and storing the answer none), Views (InterestsPicker
                  (the one picker the page and the editor share: a honeycomb of InterestBubbles, chips at the accessibility text sizes; 2026-12-02), InterestsOnboardingScreen (the page the root draws over
                  the shell), InterestsSheet (the editor Profile opens), InterestsRow (the card on Profile))

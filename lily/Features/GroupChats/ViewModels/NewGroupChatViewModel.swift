@@ -73,7 +73,11 @@ final class NewGroupChatViewModel {
                           notFound: .groupNotFound,
                           lookup: { try await groups.group(id: $0) },
                           isOurs: { $0.isGroupChat && $0.role == .owner })
-        gate = WriteGate(category: .groups, logger: logger, tryAgainDelay: tryAgainDelay, report: { errorCenter.report($0) })
+        gate = WriteGate(category: .groups,
+                         logger: logger,
+                         tryAgainDelay: tryAgainDelay,
+                         report: { errorCenter.report($0) },
+                         isExpected: { $0 == .groupChatFull || $0 == .userNotFound })
     }
 
     var draft: GroupChatDraft {

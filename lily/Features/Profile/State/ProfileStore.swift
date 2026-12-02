@@ -4,7 +4,8 @@ import Observation
 /// The caller's `GET /api/profile`: the name other players see, the bio and the interests, loaded once per signed-in
 /// session (when Profile opens, or by the interests check) and replaced by the answer of a write; a read that answers
 /// after a write is dropped, the write being the newer state. A failed load is logged, never shown: the header draws a
-/// placeholder and the editors still work, since a write does not need the read. The last profile shown is kept on the
+/// placeholder and the name and bio editors still work, since their writes do not need the read (the interests editor
+/// reads first, since its write replaces a list). The last profile shown is kept on the
 /// device (`ListSnapshotStore`, swept with the session) and is the first frame of the next launch, so the header does
 /// not turn from a glyph into the name once per launch; a hint only, the load still runs once.
 @Observable
