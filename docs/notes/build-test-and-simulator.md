@@ -106,7 +106,8 @@ the auth-failed popup) — a run against the real backend must build signed (dro
 is enough). And `-reset-session` does not clear the Amplify keychain session: a signed build can restore the previous
 account and skip the landing; reset it per run with `xcrun simctl keychain <udid> reset` (which signs every stored
 account out of that simulator).
-- 2026-11-23 — `dragUpUntilHittable` judges hittability only once the keyboard is down (its upper-half drags
+- 2026-11-23 (the asks are guarded by `isOnScreenAndHittable` since 2026-12-03, below) — `dragUpUntilHittable`
+  judges hittability only once the keyboard is down (its upper-half drags
   dismiss it; a `Form` dismisses on the scroll): asking hittability of a row the keyboard covers — directly or
   through a predicate expectation — can "fail to determine hittability (activation point invalid)", which XCTest
   records as a test failure instead of answering false. Both shapes were caught in the same round, the direct read
@@ -133,7 +134,7 @@ account out of that simulator).
   same gate's `testOrganizerSchedulesAMatchAndTheMatchShowsTheTime` failure was real: the Your team card pushed the
   tournament's segment picker below the fold and `pickSection` only ever swiped down to find it; it now reads the
   picker's frame and drags up in short steps when the picker stands below (`dragUpUntilHittable`), swipes down when it
-  stands above. Lesson: a section added above a control a helper scrolls to changes which way the helper must look.
+  stands above (superseded 2026-12-03, below: `dragToMiddle` either way). Lesson: a section added above a control a helper scrolls to changes which way the helper must look.
 
 - **`LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed a second time inside a suite run (2026-11-29, the third
   round's five-class pass), the same line ("the sent message shows as a bubble"), and passed 4 of 4 alone right after
@@ -152,9 +153,10 @@ The same day's gate: `LilyGroupsTests.testOpenChatSendShowsOwnBubble` failed onc
 showed; 118 other UI tests green) and passed three times of three alone, the chat-send flake again; the iPad stage,
 which `ci.sh all` did not reach after the failure, was run on its own and passed.
 
-## 2026-12-01: a mid-page target needs a measured drag (the helper left with its one test the same day)
+## 2026-12-01: a mid-page target needs a measured drag (the helper left with its one test the same day, and came back 2026-12-03 judged by the frame alone)
 
-`dragUpUntilHittable` flicks about 410 pt per drag and asks hittability through a one-second predicate wait. For a
+`dragUpUntilHittable` flicks about 410 pt per drag and asks hittability through a one-second predicate wait (a
+loop of guarded reads since 2026-12-03, below). For a
 row at the end of a page that is fine (the content stops at its end); for a button with a screenful below it (the
 team card's "Make captain") the first flick landed it mid-screen, the ask timed out while the scroll settled, and
 the next flick carried it under the navigation bar: "element never dragged into a hittable position", three times
@@ -172,3 +174,32 @@ dropped the second keystroke, and the bubble is looked up by its exact text. The
 was not. `enterMessage(_:)` (`LilyUITestCase+Screens`) types into the composer, reads the field back and replaces
 the text when it differs; the three tests that send a message and look for its bubble use it. Read the hierarchy
 attachment before calling a UI failure a flake.
+
+## 2026-12-03: the first CI run of the detail redesign failed shard 2 in three tournament tests
+
+Run 46832806828
+(`main` at `cd60fd4`): `testCaptainRemovesATeammateFromAStandingTeam`,
+`testConfirmingAndReportingResultsUpdateTheStandingsAndTheMatches` and
+`testOrganizerSchedulesAMatchAndTheMatchShowsTheTime` failed on both attempts with "Failed to determine hittability
+of "tournament-add-player" Button (or "tournament-section" SegmentedControl): Activation point invalid and no
+suggested hit points based on element frame"; two more failed once and passed on the retry (a late swipe, a slow
+inbox row). **What is known:** the three are exactly the tests that bring a mid-page control of the tournament
+detail into reach, through `pickSection` or `dragUpUntilHittable`, and the failure names that control; all three
+can enter through `dragUpUntilHittable`'s predicate wait, and `testOwnTeamCardAddsAndRemovesAHandAddedPlayer`, in
+the same shard and after the same button through a direct `isHittable` read, is not among the failures. The runner
+has the same Xcode (26.6, 17F113) and the same newest simulator runtime (iOS 26.5) as this Mac, where the three
+pass, also with the CPU saturated by twenty busy loops, so the failure was not reproduced here and the job's logs and
+result bundle need a token this Mac does not have. **What is not known:** which ask failed and where the control
+stood. Below the fold alone does not explain it (`LilySmokeTests` reads `isHittable` of slides below the fold on
+the runner in every run); a control resting under the navigation bar or the pinned bottom bar after a flick, as in
+the 2026-12-01 note above, or a predicate evaluation the runner answers late, are the two readings left.
+**What changed, so that these tests no longer ask:** `dragToMiddle(_:)` is back (`LilyUITestCase+Hittability`), judged by
+the element's frame alone this time: slow drags with a hold bring the control within 15% of the screen's middle (the helper fails beyond 35%, where
+the bars are) and XCTest is never asked whether it can be hit; `pickSection` and both team-card tests use it. For the helpers that do
+ask (`scrollUntilHittable`, `dragUpUntilHittable`, `waitUntilHittableAndStill`), every ask goes through
+`isOnScreenAndHittable(_:)`, which answers false without asking unless the element exists, its frame is not empty
+and its middle is inside the app's frame and outside the keyboard's, and `isHittableSoon` is a loop of those reads
+every 0.1 s instead of an `XCTNSPredicateExpectation` over `hittable`. The helpers moved to their own file, the
+base class being at its file-length limit. Only the next CI run on `main` can confirm the fix: read its shard 2,
+and if it fails again fetch the result bundle (`xcrun xcresulttool export attachments`, the "App UI hierarchy"
+text) for the control's frame against the bars before changing anything else.
