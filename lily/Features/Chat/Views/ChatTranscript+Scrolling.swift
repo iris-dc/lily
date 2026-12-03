@@ -163,10 +163,7 @@ extension ChatTranscript {
             // A second tap or the screen's leaving cancelled this one while the lookup ran: nothing to scroll to.
             guard !Task.isCancelled else { return }
             log("scrolls to a quoted message")
-            if tracker.policy.isFollowing {
-                tracker.policy.leavesTheBottom()
-                logFollowing()
-            }
+            if tracker.policy.leavesTheBottom() { logFollowing() }
             let rowID = viewModel.rows.first { $0.messageID == quote.messageId }?.id ?? quote.messageId
             withAnimation(motion.allowsMovement ? Animation.smooth(duration: DesignTokens.Duration.fast) : nil) {
                 position.scrollTo(id: rowID, anchor: .center)

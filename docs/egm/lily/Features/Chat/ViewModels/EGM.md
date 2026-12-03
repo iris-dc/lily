@@ -25,6 +25,7 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel.swift:ChatViewModel]` Observed state: `group`, `draft: MessageDraft`, `attachments`,
   `private(set) members: [GroupMember]`, `isLoadingHistory`, `historyLoadsFinished`, `hasLoadedHistory`,
   `historyLoadFailed`, `olderPageTask: Task<Bool, Never>?`, `cooldownUntil: Date?`, `isGone`, `liveTask`,
+  `let openRoomHold: UUID` (this screen's hold on the open room),
   `subscribedEpoch`, `hasRecordedOpen`, `seenInMine: RoomStanding?` (2026-12-01: what Mine said of the room when
   this screen last looked). Derived: `room: ChatRoomState` (the cache's or an empty stub),
   `pending: [PendingMessage]` (get and set on the outbox), `blockedUserIDs`, `rows: [ChatRow]` (through an
@@ -89,7 +90,7 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   nothing recorded, subscribed or requested), record the open once, `setOpenRoom` and `ensureSubscribed`,
   `loadHistory()`, then only if neither `Task.isCancelled` nor `isGone`: `startLive()`, `readMarker.opened()`,
   the roster. `cancel()` ends the live task, cancels the older page in flight, closes the open room through
-  `RealtimeSessionController.closeRoom` (only while it is still this screen's) and flushes the marker; it never
+  `RealtimeSessionController.closeRoom` (only while it is still this screen's, by `openRoomHold`) and flushes the marker; it never
   compacts, the controller does once another room opens.
 - `[ChatViewModel+Resume.swift:ChatViewModel.resumeFromMine]` Coming back on screen after another screen covered
   this one (the room's info, a profile), when the live task was not listening: a room the caller ended on this
@@ -108,8 +109,8 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   room may follow.
 - `[ChatViewModel+History.swift:ChatViewModel.adoptEpoch]` `subscribedEpoch` only grows (`guard epoch >
   subscribedEpoch`); a newer epoch moves the controller, resubscribes and catches up once, and re-registers the open
-  room at the new epoch only while the live task runs and `realtime.openRoom` is still this room (an iPad switch where
-  the next room registered first keeps that room open).
+  room at the new epoch only while the live task runs and the open room is still this screen's
+  (`realtime.isOpenRoom(_:heldBy:)`; an iPad switch where the next room registered first keeps that room open).
 - `[ChatViewModel+History.swift:ChatViewModel.loadHistory]` A cached room (`room.hasHistory`) catches up from the
   watermark, else the newest page is loaded; `historyLoadFailed` is set only when the error is not a cancellation
   and does not end room access. `isAwaitingHistory` is false for a room the cache holds (`room.hasHistory`),
@@ -177,7 +178,7 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel]` Network through `ChatRepository` (`send`, `delete`, `older`, `pin`, `unpin`, `vote`, `voters`,
   `polls`), `GroupRepository.members`, `ChatCatchUp.catchUp` and `loadNewest`, `BlockListStore.block`.
 - `[ChatViewModel]` Realtime: `RealtimeSessionController.setOpenRoom`, `closeRoom`, `ensureSubscribed`, `moveEpoch`,
-  `removeGroupLocally`, the reads `hasEndedLocally` and `roomInMine` (2026-12-01), and `envelopes(for:)` consumed by `liveTask`. Cache: `ChatHistoryCache.update`, `room`.
+  `removeGroupLocally`, the reads `hasEndedLocally`, `roomInMine` (2026-12-01) and `isOpenRoom(_:heldBy:)`, and `envelopes(for:)` consumed by `liveTask`. Cache: `ChatHistoryCache.update`, `room`.
   Outbox writes through `pending`. Read marker through `ReadMarkerFlusher.opened`, `flush`, `noteRead`,
   `reset`. `SystemRowContent.recordChange(for:)` on live messages; `recorder.record(.chatOpened)` once;
   `pasteboard.copy`; `ErrorCenter.report` for the popup.

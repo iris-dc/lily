@@ -49,8 +49,14 @@ app was opened with until its sheet is done with it; the root presents the sign-
   under it (`AppNavigationTests.openingAScreenOnATabTakesTheProfileSheetDown`); `open(group:)`, `open(event:)` and `open(tournament:)` go through `openInHome`
   [`AppNavigation.swift:AppNavigation.openInHome(_:)`, `AppNavigation.swift:AppNavigation.openInChat(_:)`].
 - `open(chat:)`: with `AppConfig.FeatureFlags.chat` off it opens the group on Home instead; with `usesSplitChats` it
-  selects `.room(id: group.id)` in the split view's detail; otherwise it pushes `ChatDestination(group:)` on Chats
-  [`AppNavigation.swift:AppNavigation.open(chat:)`].
+  selects `.room(id: group.id)` in the split view's detail; otherwise it pushes `ChatDestination(group:)` on Chats,
+  unless a chat this method pushed is still the top of the Chats stack: then it only selects the tab and takes the
+  profile sheet down, so a chat is never pushed over itself on the path. The top is known from `pushedChats`, each
+  pushed chat with the path as it stood with the chat on top (a path equal to `chatPath` is the current stack),
+  trimmed in `chatPath`'s `didSet` as the stack shortens (`AppNavigationChatStackTests`). A chat pushed in place by
+  `chatDestination(item:)` is outside the path and outside this rule; two screens of one room keep it open because
+  each holds the open room (`Core/Realtime`)
+  [`AppNavigation.swift:AppNavigation.open(chat:)`, `AppNavigation.swift:AppNavigation.chatPath`].
 - `openInbox()`: `.inbox` selected on a regular width, `InboxDestination()` pushed otherwise
   [`AppNavigation.swift:AppNavigation.openInbox()`].
 - A split-view selection always pops the Chats stack to its root first, so a screen pushed over the previous
@@ -76,7 +82,7 @@ app was opened with until its sheet is done with it; the root presents the sign-
   The link that is already pending answers `true` and changes nothing, since the
   system may hand one universal link over both as a URL and as a user activity. Another link replaces the pending
   one under the next `id` (a count of the links kept, never the token) and clears
-  `navigation.isProfilePresented`, since the root cannot present over the profile sheet
+  `navigation.isProfilePresented`, since the root's sheet takes the place of a sheet a screen under it has up
   [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.receive(_:)`].
 - `needsSignIn(in:)` is a pending link with nobody signed in (a guest and a signed-out visitor alike);
   `joinable(in:)` is the pending link once someone is. `signInDismissed(in:)` drops the link only when the state is

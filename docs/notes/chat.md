@@ -240,3 +240,21 @@ status code also settles the last transport checkpoint).
   `ChatTimelineTests.unsentMessagesFormARunOfTheirOwn`,
   `ChatViewModelLifecycleTests.aCachedRoomThatHoldsNothingIsNotAwaited`, `NewGroupChatViewModelTests`
   (`startRoom`), `GroupChatRoomTests.aNewChatsRoomStartsEmptyAndLoaded`.
+- 2026-12-03 — **The review before `main` (chat part of the invite links round).** A quote tapped while the slide
+  that fetches a reader for their own row still ran was pulled back to the bottom: `reveal` called
+  `policy.leavesTheBottom()` only for a reader who followed, the slide's reader does not follow yet, and the reveal's
+  rest was read as the slide's (`rested(at:)` pins while `isSliding`). `reveal` now leaves the bottom whatever the
+  reader was doing, and `leavesTheBottom()` answers whether the reader followed, so the view has no reason to ask
+  first (found by reading, not filmed; the policy's half is pinned by
+  `TranscriptScrollPolicyTests.anAskedForScrollTakesOverTheSlideThatFetchesTheReader`).
+  **Every screen of the open room holds it (2026-12-03).** `RealtimeSessionController.closeRoom` went by group id,
+  so of two screens of one room the one that left closed the room under the one on screen. Each `ChatViewModel` now
+  holds the room under its own `openRoomHold`, and the room closes when the last holder leaves; the record is in
+  `groups.md` under the same date. Open, and older than this round: a different room opened over a chat that stays
+  on screen (in the profile sheet over the iPad's split detail) replaces the open room and leaves none when it goes.
+  **Open (nit not taken):** since 2026-12-02 a cached room with no rows shows "No messages yet" while its catch-up
+  runs (`isAwaitingHistory` is false for every room the cache holds), not only a chat made a moment ago. A room
+  cached empty whose messages arrived while the app was disconnected shows the empty state for the length of one
+  request before its rows. Not narrowed here: the rule was filmed for a chat made a moment ago, and a narrower one
+  (the spinner only when the room's row in Mine names a message past the cache's watermark) was not; left until
+  someone sees it.

@@ -67,4 +67,48 @@ struct ChatViewModelRoomSwitchTests {
 
         await finish(roomSwitch)
     }
+
+    /// Two screens of one room (an invite link to a chat that is open in place on another stack), the second
+    /// registered before the first left: the first's leaving does not close the room under the second.
+    @Test func aSecondScreenOfTheSameRoomKeepsItOpenWhenTheFirstLeaves() async {
+        let harness = RealtimeHarness()
+        harness.groups.result = .success([group])
+        harness.cache.store(.fixture(groupID: "g", messages: [first]), for: "g")
+        await harness.connect()
+        let covered = harness.makeChatViewModel(for: group)
+        let onTop = harness.makeChatViewModel(for: group)
+        await covered.appear()
+        await onTop.appear()
+
+        await covered.cancel()
+        #expect(harness.controller.openRoom?.groupID == "g", "the screen that left does not close the room on screen")
+
+        await onTop.cancel()
+        #expect(harness.controller.openRoom == nil, "the last screen to leave closes it")
+    }
+
+    /// The other orders of two screens of one room: the second leaves under a first that never left (a chat pushed
+    /// in a sheet over the same chat), and the first is back on screen before the second's leaving lands.
+    @Test func theRoomStaysOpenWhileEitherOfItsTwoScreensIsUp() async {
+        let harness = RealtimeHarness()
+        harness.groups.result = .success([group])
+        harness.cache.store(.fixture(groupID: "g", messages: [first]), for: "g")
+        await harness.connect()
+        let under = harness.makeChatViewModel(for: group)
+        let over = harness.makeChatViewModel(for: group)
+        await under.appear()
+        await over.appear()
+
+        await over.cancel()
+        #expect(harness.controller.openRoom?.groupID == "g", "the screen under it never left")
+
+        await over.appear()
+        await under.cancel()
+        await under.appear()
+        await over.cancel()
+        #expect(harness.controller.openRoom?.groupID == "g", "back on screen before the other's leaving landed")
+
+        await under.cancel()
+        #expect(harness.controller.openRoom == nil)
+    }
 }

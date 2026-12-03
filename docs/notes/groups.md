@@ -262,7 +262,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   turns dead when the link was reset between the preview and the tap, and drops an answer for a previous caller; the
   joined chat goes into Mine (`MyGroupsStore.add`) and opens through `AppNavigation.open(chat:)`. A sheet a screen
   already has up keeps its place: SwiftUI presents the root's once that one closes (not walked here: a universal link
-  cannot be delivered to a simulator before the association file is live).
+  cannot be delivered to a simulator before the association file is live). (superseded 2026-12-03: walked with a
+  late delivery, the root's sheet comes up at once and the other presentation is taken down; see that date.)
   **Opening.** Universal links only, and no custom URL scheme, since any app can claim one and take the token.
   `com.apple.developer.associated-domains` = `applinks:api.iskra.red` is in `lily.entitlements` alone, the file
   Release signs with (it already carries `aps-environment` and waits for the paid account).
@@ -315,4 +316,45 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   chat's preview. The pasteboard is left as it is on purpose: an invite link is meant to be pasted elsewhere,
   also on another device.
   Open: the join is not announced in the chat (no system rows yet), nothing on the device says a link was reset
-  while its sheet is open elsewhere, and a link received while another sheet is up waits for that sheet to close.
+  while its sheet is open elsewhere, and a link received while another sheet is up waits for that sheet to close
+  (superseded 2026-12-03: it does not wait, it takes that sheet's place).
+- 2026-12-03 — **Invite links, the review before `main`** (`/code-review` at high over `main..staging`, two
+  important findings and four nits; the owner asked for all of `staging` on `main`).
+  **A chat is never pushed over itself.** A member who taps the link of the chat they are reading gets the join
+  sheet with "Open chat", and `AppNavigation.open(chat:)` appended unconditionally: a second screen of the same
+  room went on the Chats stack, Back landed on the same chat, and the two screens shared one open room, which the
+  covered one's `cancel()` closes. Reproduced before the fix and gone after it with a throwaway UI probe (the link
+  delivered 15 s after launch by a temporary flag, onto the open "Friday padel": one Back left "still the chat"
+  before, the Chats root after). `AppNavigation` now remembers the chats it pushed, each with the path as it stood
+  with the chat on top (`pushedChats`; a `NavigationPath` cannot be read back, but it is `Equatable`): a chat whose
+  path is the current one is the stack's top and is shown, not pushed; entries longer than the stack go as it
+  shortens (`chatPath`'s `didSet`). Tests: `AppNavigationChatStackTests` (seven cases: the top, another chat, Back, a
+  screen over it, a screen in its place, a top swapped at the same depth, a sign-out). The first draft kept the depth alone; the review of the fixes
+  noted a top swapped at equal depth would pass for the chat, hence the path.
+  **Two screens of one room stay possible, and are now safe.** The same review found the path is not every chat:
+  `chatDestination(item:)` pushes a room in place from a group's, an event's, a tournament's, a profile's and a
+  chat's info screen, on any stack, without moving the path. A link to a chat open that way still puts a second
+  screen of the room on Chats. The harm was never the second screen but the close: `closeRoom` went by group id, so
+  the screen that left closed the room under the one on screen when its `cancel()` came second. Every screen of the
+  open room now holds it: `ChatViewModel.openRoomHold` goes to `setOpenRoom(_:heldBy:)`, `closeRoom(_:heldBy:)`
+  lets go for that screen alone, and the room closes when the last holder leaves
+  (`ChatViewModelRoomSwitchTests.aSecondScreenOfTheSameRoomKeepsItOpenWhenTheFirstLeaves`,
+  `theRoomStaysOpenWhileEitherOfItsTwoScreensIsUp`); `adoptEpoch` re-registers only for a holder. The first draft
+  kept one holder, the last to open; a second review pointed at a second screen that leaves under a first that never
+  disappeared (a chat pushed in the profile sheet over the same chat in the iPad's split detail), hence the set.
+  Not walked on a simulator: the order of the two screens' appear and disappear across a tab switch.
+  **A link that arrives under another presentation, walked.** The review doubted the sentence above ("presents the
+  root's once that one closes") and feared a link whose sheet never shows and whose repeats are then swallowed. The
+  same probe, with the compose sheet up and with the creation wizard's full-screen cover up (iOS 26.5 simulator):
+  the join sheet came up at once both times, so nothing is swallowed; after it closed, the compose sheet and the
+  wizard were gone, and each opened again from its button, so no presentation state is left stuck. So the root's
+  sheet takes the place of what a screen has up, and a wizard's draft goes with it.
+  Left as it is: a warm link needs the paid team's build and the association file, the reader left the app to tap
+  it, and keeping the other presentation would need the root to know every sheet below it. `InviteLinkPresenter`'s
+  and `InviteLinkRouter.receive`'s comments say what happens now. The evidence is a delayed `receive`, not a real universal link.
+  **Open (nits not taken):** a link that opens the app into a cached session the pool then refuses is dropped with
+  the session (`InviteLinkRouter.sessionDidEnd`), so the landing shows no sign-in sheet for it and the link must be
+  tapped again after signing in; keeping it needs the observers to be told why a session ended, and the choreography
+  (the shell leaving, the "Session expired" popup, the sign-in sheet) cannot be walked on a simulator without a mock
+  for a refused refresh. The UI walk's `XCTAssertFalse(join.exists)` right after the tap became a
+  `waitForNonExistence` (the rule in `AGENTS.md`).

@@ -28,6 +28,8 @@ final class ChatViewModel {
     /// The caller is out of the group or the group is gone; the screen should leave.
     var isGone = false
     var liveTask: Task<Void, Never>?
+    /// This screen's hold on the open room; two screens of one room each have their own.
+    let openRoomHold = UUID()
     /// The epoch this screen made sure it is subscribed at; epochs only grow, so a newer one is adopted once.
     var subscribedEpoch: Int
     var hasRecordedOpen = false
@@ -150,7 +152,7 @@ final class ChatViewModel {
         // Live events move the cache's epoch, never Mine's row that seeded `subscribedEpoch`; left behind, the
         // catch-up's answer would read as an epoch change and be caught up a second time.
         subscribedEpoch = max(subscribedEpoch, subscription.epoch)
-        realtime.setOpenRoom(subscription)
+        realtime.setOpenRoom(subscription, heldBy: openRoomHold)
         await realtime.ensureSubscribed(subscription)
         await loadHistory()
         // The screen may have gone (and `cancel()` run) while the page was loading; a live task now would outlive it,
@@ -166,15 +168,15 @@ final class ChatViewModel {
         await loadMembers()
     }
 
-    /// Leaving the screen: the live task and the older page in flight end, the open room is closed while it is still
-    /// this screen's (on an iPad switch the next room may have registered first), the marker is flushed. The rows
-    /// stay: the controller compacts a room once another one is looked at, so a reader coming back from a profile
-    /// finds their place.
+    /// Leaving the screen: the live task and the older page in flight end, this screen lets go of the open room (the
+    /// next room on an iPad switch may have registered first, and a second screen of this room keeps it open), the
+    /// marker is flushed. The rows stay: the controller compacts a room once another one is looked at, so a reader
+    /// coming back from a profile finds their place.
     func cancel() async {
         liveTask?.cancel()
         liveTask = nil
         olderPageTask?.cancel()
-        realtime.closeRoom(group.id)
+        realtime.closeRoom(group.id, heldBy: openRoomHold)
         await readMarker.flush()
     }
 

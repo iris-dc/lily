@@ -95,11 +95,16 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
     }
 
     /// The reader asked to be taken elsewhere (a tapped quote, a pin): following ends before the scroll starts, since
-    /// a scroll the transcript makes reports no touch, and one begun while a row arrives would be pinned back.
-    mutating func leavesTheBottom() {
+    /// a scroll the transcript makes reports no touch, and one begun while a row arrives would be pinned back; a
+    /// slide fetching the reader ends too, or the scroll's rest would be read as the slide's. Answers whether the
+    /// reader followed.
+    @discardableResult
+    mutating func leavesTheBottom() -> Bool {
+        let followed = isFollowing
         isFollowing = false
         isSliding = false
         followsNextGrowth = false
+        return followed
     }
 
     /// The reader's touch suspends following and takes over a slide; a rest decides. Answers the pin a slide's rest

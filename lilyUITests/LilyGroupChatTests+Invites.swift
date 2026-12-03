@@ -90,7 +90,7 @@ extension LilyGroupChatTests {
 
         XCTAssertTrue(app.navigationBars["Morning runners"].waitForExistence(timeout: 10), "the joined chat opens")
         XCTAssertTrue(app.descendants(matching: .any)["chat-composer"].waitForExistence(timeout: 10))
-        XCTAssertFalse(join.exists, "the sheet closed")
+        XCTAssertTrue(join.waitForNonExistence(timeout: 5), "the sheet closed")
         app.navigationBars.buttons.firstMatch.tap()
         let row = app.buttons[Self.runnersRow]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Chats lists the joined chat")

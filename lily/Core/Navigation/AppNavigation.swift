@@ -10,7 +10,13 @@ import SwiftUI
 final class AppNavigation: SessionObserver {
     var selectedTab: AppTab = .explore
     var homePath = NavigationPath()
-    var chatPath = NavigationPath()
+    var chatPath = NavigationPath() {
+        // A stack shorter than the one with the chat on top no longer holds that chat.
+        didSet { pushedChats.removeAll { $0.path.count > chatPath.count } }
+    }
+    /// The chats this model pushed onto the Chats stack, each with the stack as it stood with the chat on top: a
+    /// stack's top cannot be read back, and a chat whose stack is the current one is its top.
+    private var pushedChats: [(id: String, path: NavigationPath)] = []
     /// Explore's stack, bound so its root can slide the tab bar with a detail's push (`animatesTabBar`); nothing
     /// routes here from elsewhere — Explore pushes value links only.
     var explorePath = NavigationPath()
@@ -61,7 +67,8 @@ final class AppNavigation: SessionObserver {
     }
 
     /// The group's chat, on the Chats tab: selected in the split view's detail on a regular width, pushed otherwise;
-    /// the group itself while chat is switched off, so the push still lands somewhere.
+    /// the group itself while chat is switched off, so the push still lands somewhere. A chat this model pushed that
+    /// is still the top of the Chats stack is shown, never pushed over itself.
     func open(chat group: SportGroup) {
         guard AppConfig.FeatureFlags.chat else {
             open(group: group)
@@ -69,8 +76,12 @@ final class AppNavigation: SessionObserver {
         }
         if usesSplitChats {
             select(.room(id: group.id))
+        } else if pushedChats.contains(where: { $0.id == group.id && $0.path == chatPath }) {
+            isProfilePresented = false
+            selectedTab = .chat
         } else {
             openInChat(ChatDestination(group: group))
+            pushedChats.append((group.id, chatPath))
         }
     }
 

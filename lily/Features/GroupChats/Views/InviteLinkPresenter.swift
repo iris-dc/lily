@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The root's side of a group chat invite link: the two ways a universal link reaches the app, and the sheet the
 /// waiting link asks for (`InviteLinkRouter`), the sign-in for a caller who is not signed in and the join sheet once
-/// one is, presented over whatever the shell or the landing shows. A sheet a screen already has up keeps its place:
-/// the system presents the one here once that one closes.
+/// one is, presented over whatever the shell or the landing shows. A sheet or cover a screen already has up gives
+/// way: the system takes it down for the one here.
 private struct InviteLinkPresenter: ViewModifier {
     let dependencies: AppDependencies
 

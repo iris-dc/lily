@@ -98,7 +98,9 @@ extension ChatViewModel {
         realtime.moveEpoch(of: group.id, to: epoch)
         subscribedEpoch = epoch
         let subscription = RoomSubscription(groupID: group.id, epoch: epoch)
-        if liveTask != nil, realtime.openRoom?.groupID == group.id { realtime.setOpenRoom(subscription) }
+        if liveTask != nil, realtime.isOpenRoom(group.id, heldBy: openRoomHold) {
+            realtime.setOpenRoom(subscription, heldBy: openRoomHold)
+        }
         await realtime.ensureSubscribed(subscription)
         do {
             try await catchUp.catchUp(groupID: group.id)

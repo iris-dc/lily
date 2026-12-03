@@ -243,9 +243,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   brought nothing changes no layout and no report follows it.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript.reveal]` Keeps its task in `revealing` (an earlier one cancelled),
   scrolls and highlights only when `viewModel.revealQuoted(id:)` answers true and the task was not cancelled while the
-  lookup ran (`Task.isCancelled` checked after the answer); a reader who follows is taken off the bottom before the
-  scroll (`policy.leavesTheBottom()`, the change of following logged), since the transcript's own scroll reports no
-  touch and a row still growing in would pin it back; the scroll runs under `.smooth` or, with
+  lookup ran (`Task.isCancelled` checked after the answer); the reader is taken off the bottom before the scroll,
+  following or not (`policy.leavesTheBottom()`, which answers whether the reader followed, logged when so), since the transcript's own scroll
+  reports no touch: a row still growing in would pin it back, and a slide fetching the reader would read its rest
+  as its own; the scroll runs under `.smooth` or, with
   `!motion.allowsMovement`, no animation; `onDisappear` cancels `opening` and `revealing`, so a lookup still paging
   asks for nothing more; `openViewer` cancels an earlier opening task and sets `viewing` only if not cancelled. Each
   row's removal is `MessageRemovalTransition(for: row, motion: motion)` (`\.motion`).

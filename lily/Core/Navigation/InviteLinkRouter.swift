@@ -31,9 +31,9 @@ final class InviteLinkRouter: SessionObserver {
     }
 
     /// Keeps the link when `url` is one, and answers whether it was kept; any other URL is ignored, and so is a link
-    /// in a build without group chats. The profile sheet
-    /// yields: the root cannot present over a sheet a screen under it has up. The link that is already waiting keeps
-    /// its presentation: the system may hand one universal link over both as a URL and as a user activity.
+    /// in a build without group chats. The profile sheet's flag is cleared: the root's sheet takes the place of a
+    /// sheet a screen under it has up. The link that is already waiting keeps its presentation: the system may hand
+    /// one universal link over both as a URL and as a user activity.
     @discardableResult
     func receive(_ url: URL) -> Bool {
         guard let link = GroupChatInviteLink(url: url) else {

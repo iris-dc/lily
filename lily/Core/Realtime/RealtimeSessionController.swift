@@ -10,6 +10,8 @@ final class RealtimeSessionController: SessionObserver {
     /// The epoch each room is subscribed at.
     var subscribedRooms: [String: Int] = [:]
     var openRoom: RoomSubscription?
+    /// The screens that have `openRoom` open: the room closes when the last of them leaves.
+    private(set) var openRoomHolders: Set<UUID> = []
     /// The room last opened, which keeps every page its reader loaded until another room opens.
     var lastOpenRoomID: String?
 
@@ -154,7 +156,9 @@ final class RealtimeSessionController: SessionObserver {
 
     /// The chat on screen, always subscribed whatever its place in Mine. Opening a different room than the last one
     /// compacts that one: a reader who paged deep, pushed a profile and came back still finds every row.
-    func setOpenRoom(_ room: RoomSubscription?) {
+    func setOpenRoom(_ room: RoomSubscription?, heldBy holder: UUID? = nil) {
+        if room?.groupID != openRoom?.groupID { openRoomHolders = [] }
+        if room != nil, let holder { openRoomHolders.insert(holder) }
         openRoom = room
         if let room {
             noteEpoch(room.epoch, for: room.groupID)
@@ -164,11 +168,17 @@ final class RealtimeSessionController: SessionObserver {
         reconcileSubscriptions()
     }
 
-    /// A screen leaving its room: cleared only while it is still the open one, so an iPad switch where the next room
-    /// registered before this one left keeps the next room open.
-    func closeRoom(_ groupID: String) {
-        guard openRoom?.groupID == groupID else { return }
-        setOpenRoom(nil)
+    /// A screen leaving its room: the room is cleared once no screen holds it. One that another screen registered
+    /// before this one left stays open: the next room on an iPad switch, or this room on a second screen.
+    func closeRoom(_ groupID: String, heldBy holder: UUID) {
+        guard isOpenRoom(groupID, heldBy: holder) else { return }
+        openRoomHolders.remove(holder)
+        if openRoomHolders.isEmpty { setOpenRoom(nil) }
+    }
+
+    /// Whether `groupID` is open and `holder`'s screen is one of those that have it open.
+    func isOpenRoom(_ groupID: String, heldBy holder: UUID) -> Bool {
+        openRoom?.groupID == groupID && openRoomHolders.contains(holder)
     }
 
     /// Makes sure the room is subscribed at `room.epoch` (or a newer one already known), waiting out every jittered

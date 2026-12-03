@@ -63,3 +63,7 @@
   The modifier sits on the root's `ZStack`, under the locale, the frozen-aurora flag and the layout provider,
   because a sheet reads the environment above its modifier. The profile sheet yields to a received link, like it
   does to a tab's push. The record is in `groups.md` under the same date.
+- **A chat on top of the Chats stack is shown, not pushed again (2026-12-03).** `AppNavigation.open(chat:)` keeps
+  the chats it pushed, each with the path as it stood with the chat on top, and pushes nothing when the chat asked for is the stack's
+  top (an invite link to the chat on screen); the tab is still selected and the profile sheet still yields. The record and
+  the probe are in `groups.md` under the same date.

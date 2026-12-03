@@ -25,9 +25,8 @@ arrives on them).
   `EventsOutgoingFrame`, `AppSyncEndpoints`, `EventsSocketFailure`), [Implementations](./Implementations/EGM.md)
   (the production `AppSyncRealtimeTransport` over `URLSessionEventsSocket`, the mock bus, endpoint providers).
 - `final class RealtimeSessionController: SessionObserver` (main-actor; not `@Observable`: no view reads it; its holders call its
-  methods, and the one property read outside (`ChatViewModel+History`'s `realtime.openRoom`) is a plain read in an
-  async method). State: `var state: RealtimeConnectionState` (starts `.disconnected`), `var subscribedRooms: [String: Int]` (the
-  epoch each room is subscribed at), `var openRoom: RoomSubscription?`, `var lastOpenRoomID: String?` (the room last
+  methods, `ChatViewModel+History` asking `isOpenRoom(_:heldBy:)` in an async method). State: `var state: RealtimeConnectionState` (starts `.disconnected`), `var subscribedRooms: [String: Int]` (the
+  epoch each room is subscribed at), `var openRoom: RoomSubscription?`, `private(set) var openRoomHolders: Set<UUID>` (the screens that have it open), `var lastOpenRoomID: String?` (the room last
   opened, whose pages stay until another opens)
   [`lily/Core/Realtime/RealtimeSessionController.swift:RealtimeSessionController`].
 - Internal state shared with the extensions: `isActive`, `user: AuthUser?`, `wantedRooms`, `knownEpochs: [String: Int]`,
@@ -45,8 +44,9 @@ arrives on them).
   `now: () -> Date`, `sleep: Sleep`, `random: (ClosedRange<Double>) -> Double`
   [`RealtimeSessionController.swift:RealtimeSessionController.init`].
 - Shell inputs: `setDesired(active: Bool, user: AuthUser?) async`, `suspend() async`, `resume() async`,
-  `syncRooms()`, `setRooms(_ rooms: [RoomSubscription])`, `setOpenRoom(_ room: RoomSubscription?)`,
-  `closeRoom(_ groupID: String)` (clears the open room only while it is that one),
+  `syncRooms()`, `setRooms(_ rooms: [RoomSubscription])`, `setOpenRoom(_ room: RoomSubscription?, heldBy: UUID? = nil)`,
+  `closeRoom(_ groupID: String, heldBy: UUID)` (lets go of the open room for that holder; clears it once nobody holds it),
+  `isOpenRoom(_ groupID: String, heldBy: UUID) -> Bool`,
   `ensureSubscribed(_ room: RoomSubscription) async`, `envelopes(for groupID: String) -> AsyncStream<RealtimeEnvelope>`,
   `sessionDidEnd()`, `desiredRooms() -> [String: Int]`, `noteEpoch(_ epoch: Int, for groupID: String)`
   [`RealtimeSessionController.swift:RealtimeSessionController`].
@@ -132,8 +132,14 @@ arrives on them).
   `inbox.apply`; everything else is ignored [`+Routing.swift:RealtimeSessionController.applyUserEvent(_:)`].
 - `setOpenRoom` with a room whose id differs from `lastOpenRoomID` compacts that previous room and records the new
   id (the same room re-set, as `adoptEpoch` does, compacts nothing); `resetSessionState` (a user change, sign-out)
-  clears `lastOpenRoomID`
-  [`RealtimeSessionController.swift:RealtimeSessionController.setOpenRoom(_:)`, `RealtimeSessionController.swift:RealtimeSessionController.closeRoom(_:)`].
+  clears `lastOpenRoomID`. `setOpenRoom` adds the holder it is given (a screen's own UUID) to `openRoomHolders`,
+  which start empty with every other room; `closeRoom` is a no-op for a holder that is not among them or for
+  another room, removes the holder, and clears the room only when none is left, so of two screens of one room
+  neither's leaving closes it under the other, in any order
+  (`ChatViewModelRoomSwitchTests.aSecondScreenOfTheSameRoomKeepsItOpenWhenTheFirstLeaves`,
+  `theRoomStaysOpenWhileEitherOfItsTwoScreensIsUp`). A different room opened over a chat that stays on screen (a
+  chat pushed in the profile sheet) still replaces the open room and leaves none when it goes
+  [`RealtimeSessionController.swift:RealtimeSessionController.setOpenRoom(_:heldBy:)`, `RealtimeSessionController.swift:RealtimeSessionController.closeRoom(_:heldBy:)`].
 - `moveEpoch` writes the cache's room epoch when newer and answers whether the controller's knowledge moved;
   `removeGroupLocally` removes from the store, drops the cached room, marks it read, forgets its epoch and wanted
   entry, clears the open room and `lastOpenRoomID` if either was that one, cancels its pending resubscribe and

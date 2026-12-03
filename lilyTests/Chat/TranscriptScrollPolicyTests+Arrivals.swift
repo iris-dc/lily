@@ -72,12 +72,29 @@ extension TranscriptScrollPolicyTests {
     @Test func anAskedForScrollEndsFollowingEvenWhileARowArrives() {
         var policy = settled()
         policy.isRowArriving = true
-        policy.leavesTheBottom()
+        let followed = policy.leavesTheBottom()
+        #expect(followed, "the reader followed")
         let pinned = snapshot(offsetY: 1_200)
         let growing = snapshot(offsetY: 900, contentHeight: 2_020, isAtBottom: false)
         #expect(policy.geometryChanged(from: pinned, to: growing, hasRows: true, canLoadOlder: true, oldestID: oldest)
                 == .none)
         #expect(policy.scrollPhaseChanged(to: .resting, at: growing) == .none)
+        #expect(!policy.isFollowing)
+    }
+
+    /// A quote tapped while the slide that fetches the reader for their own row still runs takes the slide over, as
+    /// a touch does: the rest is where the reader asked to be, never the bottom.
+    @Test func anAskedForScrollTakesOverTheSlideThatFetchesTheReader() {
+        var policy = reading()
+        policy.rowArrived(bubble(isOwn: true), at: snapshot())
+        let before = snapshot(offsetY: 300, isAtBottom: false)
+        let grown = snapshot(offsetY: 300, contentHeight: 2_010, isAtBottom: false)
+        #expect(policy.geometryChanged(from: before, to: grown, hasRows: true, canLoadOlder: true, oldestID: oldest)
+                == .animateToBottom)
+        let followed = policy.leavesTheBottom()
+        #expect(!followed, "the reader did not follow yet: nothing to log, the slide still ends")
+        let revealed = snapshot(offsetY: 700, contentHeight: 2_010, isAtBottom: false)
+        #expect(policy.scrollPhaseChanged(to: .resting, at: revealed) == .none)
         #expect(!policy.isFollowing)
     }
 
