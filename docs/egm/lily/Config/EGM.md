@@ -21,7 +21,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Logging`, `Version`. Added by `+Area` files: `Chat` (+ `Attachments`, `Polls`, `Pins`), `Currency`, `DisplayName`
   (`lily/Config/AppConfig+Profile.swift`: `length = 1...32` code points, `backendDefault = "Player"`, both Laurel's
   `profile.*` settings) and `About` (same file: `maxLength = 300` code points, Laurel's `profile.max-bio-length`) and `AccountDeletion`
-  (same file, 2026-11-07: `pollInterval` = 2 s, how often the locked delete sheet re-reads `GET /api/me`),
+  (same file, 2026-11-07: `pollInterval` = 2 s, how often the locked delete flow re-reads `GET /api/me`),
   `Events` extras in `lily/Config/AppConfig+Events.swift` (`mapStackRadiusMeters` 11 (an event joins the first stack
   whose first spot lies within it), `mapStackDecimals` 4 (only names a stack: its first spot rounded),
   `placeSuggestionCount` 3, `placeSuggestionDebounce` 300 ms, `placeSuggestionMinimumQuery` 2,
@@ -97,7 +97,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `groupEventsSnapshot(_:)`, `groupTournamentsSnapshot(_:)`). `Location`: `mockCenter = Coordinate(52.5200, 13.4050)`,
   `fixTimeout = .seconds(8)`, `firstFixWait = .seconds(1.5)`, `fixTTL = .seconds(300)`, `failedFixTTL = .seconds(30)`.
   `Statistics`: `batchSize = 10`, `flushDelay = .seconds(30)`, `maxBuffered = 100`, `maxFilterTypes = 48`.
-- `Chat` (`lily/Config/AppConfig+Chat.swift:AppConfig.Chat`): `messageMaxLength = 2000`, `historyPageSize = 50`,
+- `Chat` (`lily/Config/AppConfig+Chat.swift:AppConfig.Chat`): `messageMaxLength = 2000`,
+  `linkSchemes: Set<String> = ["http", "https"]` (2026-12-03: the addresses a message's text links — the web alone,
+  so a tap never dials or mails) and `linkedTextCacheSize = 500` (how many messages' linked text
+  `MessageLinks` keeps, its default `limit`), `historyPageSize = 50`,
   `catchUpPageSize = 200`, `maxCatchUpPages = 3`, `preloadedRoomCount = 5` and `preloadRetryInterval: TimeInterval =
   60` (the Chats list's room warm-up, 2026-11-13), `roomCacheLimit = 300`, `readMarkFlushInterval = 60`,
   `replyExcerptLength = 120`, `rateLimitCooldownFallback = 10`. `Chat.Attachments` (`lily/Config/AppConfig+Attachments.swift`):
@@ -151,7 +154,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 - Root: `static let name = "iskra"`, the shared actions `done` and `remove`, the landing, sign-in, tab-title and
   event-detail strings (`landingPrimaryAction`, `signInAction`, `homeTitle`, `exploreTitle`, `profileTitle`, `joinAction`,
-  ...); `signInButtonTitle(for:)`, `passwordHint(minimumLength:)`, `confirmEmailSubtitle(email:)` (`hostedByTitle(for:)`
+  ...); `showPasswordAction` "Show password" and `hidePasswordAction` "Hide password" (2026-12-03: what the eye in
+  the password field does, read out in place of its glyph; both keys in all seven languages);
+  `confirmationCodeLabel` "Confirmation code" (renamed 2026-12-03 from `confirmationCodePlaceholder`, the key
+  unchanged: what the code's field is called to VoiceOver, its boxes carrying no placeholder);
+  `signInButtonTitle(for:)`, `passwordHint(minimumLength:)`, `confirmEmailSubtitle(email:)` (`hostedByTitle(for:)`
   left 2026-11-27 with the detail redesign, as did `Groups.ownedBy(name:)` and `Tournaments.organizedBy(name:)` —
   the detail screens' People card names the host and the organiser);
   `chatsTitle` lives in `AppBranding+Inbox.swift`.
@@ -246,7 +253,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - The sign-up agreement (2026-11-08, the gate removal's other half): `AppBranding.signUpAgreement(terms:privacy:)`
   (key "By creating an account you agree to the %@ and %@."), rendered by `EmailSignInView.agreementFootnote` under
   `AccessibilityIdentifiers.authAgreement` with the two names as link runs carrying `AppConfig.Legal.termsLink` /
-  `privacyLink` (`iskra://legal/...` tokens, not web addresses; `LegalSheet.Document(agreementURL:)` routes them).
+  `privacyLink` (`iskra://legal/...` tokens, not web addresses; `LegalDocument(agreementURL:)` routes them — the
+  nested `LegalSheet.Document` until 2026-12-03, when the sheet was deleted and the documents became pages pushed
+  over the form).
   Gone with the terms sheet: `AppBranding.Moderation.termsTitle`, `termsMessage`, `accept`, `supportLink`;
   `AppConfig.Moderation.supportURL`; `AppConfig.API.Paths.meTerms`; `LaunchArguments.mockTermsPending`;
   `AccessibilityIdentifiers.termsAccept`, `termsSignOut`, `termsDeleteAccount`. The privacy `changes` paragraph reads
@@ -285,13 +294,23 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Nested enums: `Spacing` (`xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 24`, `xxl 32`), `Radius` (`md 16`, `card 22`, `bubble 18`,
   `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`, `viewerTransition 0.28`),
   `Layout` (`screenMargin = Spacing.lg`, `detailMargin = Spacing.xl`, `fieldHeight 50`, `controlHeight 44`, `popupMaxWidth 520`;
+  the one-time code's boxes, 2026-12-03 (`CodeBoxesField`): `codeBoxHeight 56`, each box at least this tall,
+  `codeBoxCursorWidth 1.5`, the accent rim of the box the next digit lands in, `codeDigitMinimumScale 0.6`, how far
+  a digit shrinks at the largest type sizes;
   iPad `wideMinWidth 1000`, `readableWidth 720`, `cardMinWidth 340`, `cardMaxWidth 520`, `chatsSidebarIdealWidth 360`),
-  `Opacity` (`glassTint 0.22`, `secondaryOnAccent 0.82` in `+Polls.swift`, white at which reads 4.66:1 on the accent,
+  `Opacity` (`glassTint 0.22`, `darkGlassTint 0.45` (2026-12-03: the black every plain glass surface is tinted with,
+  `LilyTheme.glass`, so cards, fields, chips and glass buttons read as smoked glass over the aurora),
+  `secondaryOnAccent 0.82` in `+Polls.swift`, white at which reads 4.66:1 on the accent,
   `pressedTextButton 0.6` in `+Layout.swift`, ...), `Aurora` (`landingIntensity 0.85`, `contentIntensity 0.55`, `frameInterval 1/30`,
-  `revealDuration 3.5`, `driftPeriods [19, 23, 29, 37]`, `driftWeights [0.5, 0.3, 0.2]`, `grainSeed 0x4C69_6C79`),
+  `revealDuration 3.5`, `driftPeriods [7, 9, 11, 13]`, `glowPeriod 9`, `ripplePeriod 11`, `rippleCrossPeriod 17`
+  (2026-12-03, the owner's "colours move faster": `[19, 23, 29, 37]`, 23, 29 and 41 before; `emberOpacity` was
+  removed the same day with the aurora's amber ember), `driftWeights [0.5, 0.3, 0.2]`, `grainSeed 0x4C69_6C79`),
   `Typography` (`headlineSize 44`, `headlineTracking -1.8`, `titleTracking -0.5`), `Symbols` (SF Symbol names:
-  `home = "house"`, `explore = "binoculars"`, `game = "calendar"`, `profile = "person"`, `groups = "person.3"`,
-  `tournament = "trophy"`, ...), `MessageArrival` (`+Groups.swift`), `TabBar.symbolWeight: UIImage.SymbolWeight = .light` plus the drawn
+  `home = "house"`, `explore = "magnifyingglass"` (`"binoculars"` until 2026-12-03), `game = "calendar"`,
+  `profile = "person"`, `groups = "person.3"`, `tournament = "trophy"`, `passwordShow = "eye"` and
+  `passwordHide = "eye.slash"` (2026-12-03, the eye in a password field), ...), `MessageArrival` (`+Groups.swift`),
+  `TabBar.symbolWeight: UIImage.SymbolWeight = .bold` (`.light` until 2026-12-03: the tab glyphs are plain outline
+  shapes drawn bold, the owner's "icons less detailed, more bold") plus the drawn
   Chats-badge metrics (2026-11-12: `badgeCenterOffset` (−1, +4) from the glyph's top-right corner — y 9 → 6 and then
   6 → 4 on 2026-11-13, the seventh round and the chat-corrections round after it: the capsule 3 pt and then 2 pt
   higher, the left overlap kept; the 2026-11-17 inward pull to (−5, +5) and its `minimizedCircleRadius` /
@@ -320,13 +339,15 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Symbols.privacy = "lock.shield"` and `Symbols.terms = "doc.text"` (the legal rows), beside that file's dropdown tokens;
   `Spacing.accountActions` 0 joined it 2026-11-08 (owner correction): Sign out and Delete account stack flush
   at the settings list's end, with `Spacing.accountActionsFoldClearance` 16 padding the group's top on regular
-  layouts alone, so the iPad form sheet's fold lands on blank slack, never mid-glyph (the same day's follow-up).
+  layouts alone, so the iPad form sheet's fold lands on blank slack, never mid-glyph (the same day's follow-up);
+  `Spacing.stackedTextActions` 0 joined it 2026-12-03: two text actions stacked as one group, flush for the same
+  reason (the code step's Resend code over Back to sign in).
   The deleted-account mark (2026-11-07, `lily/Config/DesignTokens+Profile.swift`): `Symbols.deletedUser = "person.slash"`,
   drawn by `Tombstone` beside the localized "Deleted user" name; the delete summary's consequence marks joined that
   file 2026-11-08 (owner correction, the styled consequences list): `Symbols.deletionGroupsTransferring = "person.2"`,
   `deletionGroupsDeleted = "person.2.slash"`, `deletionEventsCancelled = "calendar"`, `deletionEntriesWithdrawn =
   "trophy"`, `deletionTournamentsCancelled = "trophy.fill"` (filled: the organizer's own, told from the entered),
-  `deletionMessages = "bubble.left"` — `DeleteAccountSheet`'s rows, the accent on the mark. The cancellation notice's mark (2026-11-08,
+  `deletionMessages = "bubble.left"` — `DeleteAccountScreen`'s rows (`DeleteAccountSheet` until 2026-12-03), the accent on the mark. The cancellation notice's mark (2026-11-08,
   `lily/Config/DesignTokens+Inbox.swift`): `Symbols.eventCancelled = "calendar.badge.exclamationmark"`. The creation
   wizard's chrome (2026-11-10, second design round, `lily/Config/DesignTokens+Create.swift`):
   `Layout.wizardProgressBarHeight` 4 and `Opacity.wizardProgressTrack` 0.25 (the progress mark's capsule and its
@@ -373,7 +394,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ### `AccessibilityIdentifiers` (`lily/Config/AccessibilityIdentifiers.swift:AccessibilityIdentifiers`)
 
-- Kebab-case, area-prefixed `static let` literals: root (`events-filter`, `create-submit`, `auth-email`, `event-action-chat` and `event-action-invite` — the event
+- Kebab-case, area-prefixed `static let` literals: root (`events-filter`, `create-submit`, `auth-email`,
+  `auth-password` (the password's one secure field) with `auth-password-shown`, the text drawn over it while the
+  eye shows the password, and `auth-password-reveal`, the eye (2026-12-03), `event-action-chat` and
+  `event-action-invite` — the event
   detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) —
   `event-hosted-group`, the detail's group card (2026-11-28), `event-more`, the event detail's toolbar menu, shown
   to the host, beside its item `event-edit` (2026-11-29; `event-edit` was the toolbar's Edit text button
@@ -401,15 +425,19 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `sharedEventRow(_:)`; `peopleRow` = `people-row`, the detail screens' one People-card row, 2026-11-28 —
   replacing the 2026-11-27 redesign's `people-hosting-row` / `people-going-row` pair),
   +Profile (`profile-corner` and `profile-sheet` — the corner control on every tab root and the profile sheet's root
-  container, 2026-11-07 — `profile-name`, `profile-name-field`, `profile-name-save`, `profile-name-cancel`, `profile-about`,
-  `profile-about-field`, `profile-about-save`, `profile-about-cancel`, `profile-activity`, `activity-more-games`, `activity-more-tournaments` (2026-11-25), `profile-settings`, `settings-notifications`, `notifications-enable`, `notifications-open-settings`, `notificationToggle(_:)` = `notifications-toggle-<wire>` (2026-11-26), `settings-sign-out`,
+  container, 2026-11-07 — `profile-name`, `profile-name-field`, `profile-name-save`, `profile-about`,
+  `profile-about-field`, `profile-about-save`, `profile-activity`, `activity-more-games`, `activity-more-tournaments` (2026-11-25), `profile-settings`, `settings-notifications`, `notifications-enable`, `notifications-open-settings`, `notificationToggle(_:)` = `notifications-toggle-<wire>` (2026-11-26), `settings-sign-out`,
   `settings-privacy`, `settings-terms`, `settings-privacy-policy` and `settings-terms-of-use` (the pushed policy
-  and terms screens, 2026-11-08), `legal-close` (Close on the legal sheets the sign-up footnote presents, 2026-11-08), and the
+  and terms screens, 2026-11-08), and the
   delete flow's `settings-delete-account`,
-  `delete-account-confirm`, `delete-account-cancel`, `delete-account-acknowledge`; 2026-11-07), +Interests
+  `delete-account-confirm`, `delete-account-acknowledge`; 2026-11-07. Removed 2026-12-03, when the editors, the
+  delete flow and the sign-up footnote's documents became pages pushed inside a sheet, left by the bar's back
+  button: `profile-name-cancel`, `profile-about-cancel`, `delete-account-cancel` and `legal-close`, Close on the
+  legal sheets the footnote presented), +Interests
   (2026-12-01: `interests-page`, the page's content container, with its actions `interests-continue` and
-  `interests-skip`; `profile-interests`, the card on Profile, with its editor's `profile-interests-save` and
-  `profile-interests-cancel`; and the builder `interest(_ wireName:)`, below), +Currency, +Layout, +Landing (`intro-pager`), +Localization,
+  `interests-skip`; `profile-interests`, the card on Profile, with its editor's `profile-interests-save`
+  (`profile-interests-cancel` removed 2026-12-03 with the editor's Cancel); and the builder
+  `interest(_ wireName:)`, below), +Currency, +Layout, +Landing (`intro-pager`), +Localization,
   +Create (2026-11-10, the creation wizard: `create-next`, the bottom bar's Next, `createEventType(_ wireName:)`
   (`create-type-<wireName>`, the type pages' cards), and `create-step`, a step page's
   container, a container element so children keep their own identifiers; slice 3 (2026-11-11) adds `create-type-any`,
@@ -492,7 +520,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   people" over `GroupChats.memberRange.upperBound`; `ErrorMessageMapper`'s "This chat is full" body reuses the last),
   `Tournaments.teamNameMessage(for:)`, `Tournaments.playerNameMessage(for:)` (the add-player field, over the same
   team-name limits; 2026-11-29) and `Tournaments.Create.message(for:format:)` interpolate `AppConfig` values; the
-  `valueMessage` helpers end in `default: ""`. The hints shared by the three forms and the contact sheet are declared once in
+  `valueMessage` helpers end in `default: ""`. The hints shared by the three forms and the contact form are declared once in
   `AppBranding.Forms` (`nameTooLong(limit:)`, `descriptionTooLong(limit:)`, `placeNameMissing`, `placeNameTooLong(limit:)`,
   `startTooSoon(minutes:)`, `tooLong(limit:)`; `lily/Config/AppBranding+Forms.swift`) and `Feedback.kindContact` aliases
   `Chat.Polls.question`, so every catalog key has one declaration. `+Capacity`, `+Intro`, `+TournamentInvites` and
@@ -524,8 +552,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `new-chat-status` and `group-chat-open-chat` are mirrored by no test); the interests' `interests-continue`,
   `interests-skip`, `interest-<wireName>`, `profile-interests` and `profile-interests-save` are mirrored by
   `LilySignInTests`' interests walks (the two that register and, 2026-12-02, the one of an account that existed), as
-  is the `-mock-interests` argument (2026-12-01; `interests-page` and
-  `profile-interests-cancel` are mirrored by no test); `createGroup` is the group row of both the event
+  is the `-mock-interests` argument (2026-12-01; `interests-page` is mirrored by no test); the sign-in form's
+  `auth-password-reveal` and `auth-password-shown` are mirrored by `LilySignInTests+Fields`, which finds
+  `auth-password` as a secure text field throughout and the shown password as a static text (2026-12-03);
+  `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
 
 ## Side Effects
@@ -551,6 +581,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `InviteLinks.host` to the production API's; `lilyTests/App/AppDependenciesGroupChatTests.swift`
   (`AppDependenciesInviteLinkTests.openURLKeepsAnInviteLinkAndIgnoresAnythingElse`) pins `-open-url`;
   `LilyGroupChatTests+Invites` mirrors the nine identifiers and the fixture tokens.
+- The chat's link schemes (2026-12-03): `lilyTests/Chat/MessageLinksTests` (`otherSchemesStayPlainText`: a mail
+  address, `tel:`, `sms:` and an app's own scheme carry no link, so only `Chat.linkSchemes` do).
 - The give-back tolerance (2026-12-02): `lilyTests/Chat/ComposerGiveBackTests`
   (`theFallThatMatchesTheSentDraftIsClaimedOnce` claims a fall 0.3 pt off the 40 pt announced;
   `anotherFallOrALateOneIsNotTheComposers` refuses one of another size).

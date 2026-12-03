@@ -12,5 +12,4 @@ nonisolated extension AccessibilityIdentifiers {
     /// The "Interests" card on Profile and its editor's bar.
     static let profileInterests = "profile-interests"
     static let profileInterestsSave = "profile-interests-save"
-    static let profileInterestsCancel = "profile-interests-cancel"
 }

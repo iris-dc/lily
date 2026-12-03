@@ -8,7 +8,7 @@ struct DaySeparator: View {
     var body: some View {
         Text(ChatDayLabel.text(for: day, now: now))
             .foregroundStyle(.secondary)
-            .lilyChip(.regular)
+            .lilyChip()
             .frame(maxWidth: .infinity)
             .padding(.vertical, DesignTokens.Spacing.sm)
     }

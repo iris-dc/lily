@@ -74,7 +74,7 @@ private struct WizardTypeCard: View {
             .padding(.horizontal, DesignTokens.Spacing.md)
             .frame(minHeight: DesignTokens.Layout.wizardTypeCardHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: .rect(cornerRadius: DesignTokens.Radius.md))
+            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.md))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

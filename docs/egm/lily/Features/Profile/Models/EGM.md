@@ -8,7 +8,8 @@ The backend's `Profile` and the body of a profile update, as `nonisolated` `Coda
 names, and the two drafts, `DisplayNameDraft` and `AboutDraft`: a text as typed with its validation against
 `AppConfig.DisplayName` or `AppConfig.About`, measured in code points as Laurel measures it, so a text that passes here
 is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Interfaces](../Interfaces/EGM.md)).
-`ProfileDestinations` holds the profile sheet's own push values.
+`ProfileDestinations` holds the profile sheet's own push values, and `LegalDocument` names the two legal documents
+read in the app (2026-12-03).
 
 ## Interface
 
@@ -24,6 +25,15 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
   `[lily/Features/Profile/Models/ProfileDestinations.swift:SettingsDestination]` (2026-11-26): empty value types the
   profile sheet appends to its `NavigationPath` — a value link never resolves inside a screen pushed through
   `navigationDestination(isPresented:)`, so the sheet pushes by value like the tab stacks.
+- `ProfileEditor: Hashable, Sendable` `[lily/Features/Profile/Models/ProfileDestinations.swift:ProfileEditor]`
+  (2026-12-03): `name`, `about`, `interests` — an editor of the caller's own profile, pushed from its card on the
+  profile root (`DisplayNameScreen`, `AboutScreen`, `InterestsScreen`).
+- `SignInDestination: Hashable` `[lily/Features/Profile/Models/ProfileDestinations.swift:SignInDestination]`
+  (2026-12-03): an empty value, the sign-in options a guest's profile pushes (`SignInOptionsScreen`).
+- `LegalDocument: String, Identifiable, Hashable, Sendable`
+  `[lily/Features/Profile/Models/LegalDocument.swift:LegalDocument]` (2026-12-03; `LegalSheet.Document` before):
+  `terms`, `privacy`; `id` is the raw value; `init?(agreementURL: URL)` maps the sign-up footnote's link tokens
+  back to a document.
 - `DisplayNameDraft: ProfileFieldDraft` `[lily/Features/Profile/Models/DisplayNameDraft.swift:DisplayNameDraft]`:
   `var text` (`init(text: = "")`), `trimmedText`, `issues: [Issue]`, `isValid`, `hint: String?`; nested
   `Issue: Equatable, Sendable` with `nameMissing`, `nameTooLong`.
@@ -42,6 +52,11 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
   card (`InterestsPrompt`, `lily/Features/Interests/State`). The elements are `EventType`, a tolerant wire kind, so a
   type this build does not
   know decodes as `.unknown` and the profile still reads `[lily/Features/Profile/Models/Profile.swift:Profile]`.
+- `LegalDocument(agreementURL:)` answers `.terms` for `AppConfig.Legal.termsLink`, `.privacy` for
+  `AppConfig.Legal.privacyLink` and `nil` for any other URL, which the footnote then leaves to the system
+  `[lily/Features/Profile/Models/LegalDocument.swift:LegalDocument.init(agreementURL:)]`. The four push values and
+  `LegalDocument` are `nonisolated`; one `ProfileEditor` case per editor, so a new editor is a new case and a new
+  branch of `ProfileView`'s destination `[lily/Features/Profile/Models/ProfileDestinations.swift:ProfileEditor]`.
 - The drafts and their nested `Issue`s are `nonisolated` as well
   `[lily/Features/Profile/Models/DisplayNameDraft.swift:DisplayNameDraft]`, `[lily/Features/Profile/Models/AboutDraft.swift:AboutDraft]`.
 - `DisplayNameDraft.issues` is `[.nameMissing]` for a blank trimmed text, `[.nameTooLong]` when

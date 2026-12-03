@@ -7,8 +7,6 @@ nonisolated enum AuroraRole: Equatable {
     case mass(MassDensity)
     /// The hot core whose opacity breathes.
     case core
-    /// The single faint amber ember.
-    case ember
 
     enum MassDensity {
         case dense, mid, thin
@@ -18,13 +16,13 @@ nonisolated enum AuroraRole: Equatable {
 /// Row-major role layout for the 4x4 mesh: two maroon masses, upper-left behind the headline and lower-right
 /// behind the button, joined by a thin diagonal with a darker valley on either side so the screen keeps its depth.
 /// The core sits on the top edge so its bloom lights the headline from above instead of swallowing the red last
-/// line; the top-right corner stays surface and one amber ember warms the bottom-left corner.
+/// line; the top-right and bottom-left corners stay surface, so the red is the only light on the screen.
 nonisolated enum AuroraPalette {
     static let roles: [AuroraRole] = [
         .mass(.dense), .core, .mass(.mid), .surface,
         .mass(.dense), .mass(.dense), .mass(.thin), .surface,
         .surface, .mass(.thin), .mass(.mid), .mass(.dense),
-        .ember, .surface, .mass(.dense), .mass(.dense),
+        .surface, .surface, .mass(.dense), .mass(.dense),
     ]
 
     /// Opacity of a mass cell before the ripple scales it.

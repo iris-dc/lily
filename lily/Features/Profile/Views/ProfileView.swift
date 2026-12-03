@@ -4,17 +4,14 @@ import SwiftUI
 /// Settings, or the guest prompt with the language, the currency and the contact card inline (a guest has no Settings
 /// screen). The content of the profile sheet `MainTabView` presents from the corner button: it owns the sheet's
 /// `NavigationStack` and mounts its own `.errorPopup` (the topmost mount draws; the root's popup sits below the
-/// sheet). The screen re-renders in place when the language changes (`language` is an input for that alone; every row
+/// sheet). Everything a card opens is a page pushed on that stack (the editors, Activity, Settings, the guest's
+/// sign-in), never a second sheet over this one. The screen re-renders in place when the language changes (`language` is an input for that alone; every row
 /// reads its copy afresh, or is given the language as its identity when nothing else about it changes), rather than
 /// being rebuilt like the tabs, whose rebuild would crossfade over the pick made here.
 struct ProfileView: View {
     let dependencies: AppDependencies
     /// The language the copy is in; a change re-runs this body and, through it, every row's.
     let language: AppLanguage
-    @State private var isSignInPresented = false
-    @State private var isNamePresented = false
-    @State private var isAboutPresented = false
-    @State private var isInterestsPresented = false
     /// The sheet's own pushes ride this path as values (`ProfileDestinations`).
     @State private var path = NavigationPath()
 
@@ -29,11 +26,11 @@ struct ProfileView: View {
                     VStack(spacing: DesignTokens.Spacing.xl) {
                         if let user = session.state.user {
                             signedIn(user)
-                            DisplayNameRow(store: profile) { isNamePresented = true }
+                            DisplayNameRow(store: profile) { path.append(ProfileEditor.name) }
                                 .id(language)
-                            AboutRow(store: profile) { isAboutPresented = true }
+                            AboutRow(store: profile) { path.append(ProfileEditor.about) }
                                 .id(language)
-                            InterestsRow(store: profile) { isInterestsPresented = true }
+                            InterestsRow(store: profile) { path.append(ProfileEditor.interests) }
                                 .id(language)
                             activityRow
                             settingsRow
@@ -62,6 +59,11 @@ struct ProfileView: View {
             .navigationDestination(for: ActivityDestination.self) { _ in
                 ActivityScreen(viewModel: dependencies.makeActivityViewModel())
             }
+            .navigationDestination(for: ProfileEditor.self, destination: editor)
+            // The sheet is full height already, so the form's detent has nothing to grow.
+            .navigationDestination(for: SignInDestination.self) { _ in
+                SignInOptionsScreen(session: session, language: language, detent: .constant(.large))
+            }
             // The history's rows push the shared destinations, which the sheet's stack registers like every tab root.
             // Settings and Activity ride the path as values: a value link never resolves inside an `isPresented` push.
             .groupDestinations(dependencies: dependencies)
@@ -73,26 +75,31 @@ struct ProfileView: View {
             }
         }
         .errorPopup(dependencies.errorCenter)
-        .sheet(isPresented: $isSignInPresented) {
-            SignInSheet(session: session, errorCenter: dependencies.errorCenter, language: language)
-        }
-        .sheet(isPresented: $isNamePresented) {
-            DisplayNameSheet(viewModel: dependencies.makeDisplayNameViewModel(), errorCenter: dependencies.errorCenter)
-        }
-        .sheet(isPresented: $isAboutPresented) {
-            AboutSheet(viewModel: dependencies.makeAboutViewModel(), errorCenter: dependencies.errorCenter)
-        }
-        .sheet(isPresented: $isInterestsPresented) {
-            InterestsSheet(viewModel: dependencies.makeInterestsViewModel(), errorCenter: dependencies.errorCenter)
+        // A guest who signed in on the pushed pages is back on the root, now their own profile.
+        .onChange(of: session.state.user?.id) { _, id in
+            if id != nil { path = NavigationPath() }
         }
         // Once per session, and a no-op when the interests check already read it after the sign-in.
         .task(id: session.state.user?.id) { await profile.loadIfNeeded() }
     }
 
+    @ViewBuilder
+    private func editor(_ editor: ProfileEditor) -> some View {
+        switch editor {
+        case .name: DisplayNameScreen(viewModel: dependencies.makeDisplayNameViewModel())
+        case .about: AboutScreen(viewModel: dependencies.makeAboutViewModel())
+        case .interests: InterestsScreen(viewModel: dependencies.makeInterestsViewModel())
+        }
+    }
+
+    private func openSignIn() {
+        path.append(SignInDestination())
+    }
+
     /// The one guest write: the backend takes a message from an account only, so the contact row signs the guest in first.
     private func openFeedback() {
         dependencies.logger.info(.auth, "Guest asked to send feedback from Profile; showing sign-in")
-        isSignInPresented = true
+        openSignIn()
     }
 
     /// The way into Settings; its title and subtitle are inputs the language re-render recomputes, so no identity is needed.
@@ -138,7 +145,7 @@ struct ProfileView: View {
             Text(AppBranding.guestProfileMessage)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Button(AppBranding.signInAction) { isSignInPresented = true }
+            Button(AppBranding.signInAction, action: openSignIn)
                 .lilyProminentButton()
                 .padding(.top, DesignTokens.Spacing.sm)
         }

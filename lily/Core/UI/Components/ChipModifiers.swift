@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// Caption-sized glass capsule. `EventTypeChip` (a badge) and the price chip on cards share these metrics so they line
+    /// Caption-sized capsule of the app's glass, or of a tinted one. `EventTypeChip` (a badge) and the price chip on cards share these metrics so they line
     /// up in one row.
-    func lilyChip(_ glass: Glass) -> some View {
+    func lilyChip(_ glass: Glass = LilyTheme.glass) -> some View {
         font(LilyTheme.Fonts.caption)
             .padding(.horizontal, DesignTokens.Spacing.md)
             .padding(.vertical, DesignTokens.Layout.chipVerticalPadding)

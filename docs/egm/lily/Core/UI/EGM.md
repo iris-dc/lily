@@ -6,7 +6,8 @@ Source: `lily/Core/UI/`
 
 The app's shared SwiftUI layer, with no files of its own: five folders that give every feature screen its look and its
 adaptive behaviour. `Components` holds the views and view modifiers (the `ContentScreen` scaffold and its aurora, the
-button, chip and field modifiers, cards, rows, tiles, the error popup, the draft sheet, the growing text field);
+button, chip and field modifiers, cards, rows, tiles, the error popup, the draft page and its sheet, the password
+and one-time code fields, the growing text field);
 `Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, the grids,
 the tab bar's hiding);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
@@ -31,7 +32,10 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `DetailBarNotice` was removed 2026-12-01, when the state line moved to the header),
   `EntriesBar` over `CapacityMeter`,
   `EmptyStateView`, `ListSegment`, `FilterDropdownButton`, `ErrorPopupView` and `errorPopup(_:)`
-  (the topmost mount draws, auto- and swipe-dismiss), `DraftSheet`, `GrowingTextView` with `PlaceholderTextView`.
+  (the topmost mount draws, auto- and swipe-dismiss), `DraftScreen` (the draft page, locked while its write is
+  out) and `DraftSheet` around it, `PasswordField` (one secure field and an eye that draws what was typed over
+  its dots) and `CodeBoxesField` (2026-12-03), `GrowingTextView` with `PlaceholderTextView`. Every plain glass
+  here is `LilyTheme.glass`, smoked dark, and `lilyChip()`'s default (2026-12-03).
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
   width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
@@ -46,8 +50,9 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   gray tiles); plus the main-actor `LaunchAnimations`, which calls `UIView.setAnimationsEnabled(false)` at launch and
   re-enables one run-loop turn after the root's first frame, with a timed fallback.
 - Theme: [./Theme/EGM.md](./Theme/EGM.md) - `LilyTheme`: the SF Pro `Fonts`, the `nonisolated` `DateStyles.dateTime`
-  (a `static var` re-reading `AppLocale.locale`), `selectionGlass(isSelected:)` / `selectionLabelColor(isSelected:)`,
+  (a `static var` re-reading `AppLocale.locale`), `glass` (the app's one plain glass, `.regular` tinted black;
+  2026-12-03), `selectionGlass(isSelected:)` / `selectionLabelColor(isSelected:)`,
   and `auroraColors(intensities:)` mapping `AuroraPalette.roles` to `Color.lily*` with the opacity clamped to one.
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `DraftSubmitting` (`AnyObject`, `Observable`; `issues`,
-  `isSubmitting`, `canSubmit`, `isDone`, `prepare()`, `submit()`, `issue(for:)`), the contract `DraftSheet` drives;
+  `isSubmitting`, `canSubmit`, `isDone`, `prepare()`, `submit()`, `issue(for:)`), the contract `DraftScreen` drives;
   `prepare()` is both a requirement and an empty default so a conformer's own runs.

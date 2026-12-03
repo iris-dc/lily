@@ -6,6 +6,6 @@ struct VisibilityChip: View {
 
     var body: some View {
         Label(visibility.displayName, systemImage: visibility.symbolName)
-            .lilyChip(.regular)
+            .lilyChip()
     }
 }

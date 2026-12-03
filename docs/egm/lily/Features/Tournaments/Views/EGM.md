@@ -279,9 +279,10 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   max(detailMargin, (contentWidth - readableWidth) / 2 + detailMargin)`; everything else is `inReadableColumn()`.
   `results(_:)` passes the computed `bracketInset` in both cases; only the bracket case reads it.
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.sheet]`: every sheet receives
-  `dependencies.errorCenter` and mounts its own popup through `lilyFormSheet(errorCenter:lockedWhile:)` (`MatchSheet`,
-  `TeamNameSheet` and `AddPlayerSheet` (2026-11-29) locked while `viewModel.isBusy`, the shared `DraftSheet` while
-  submitting); the detail view mounts none; `.addPlayer(entryID:)` renders only while `viewModel.detail` still holds
+  `dependencies.errorCenter` and mounts its own popup: through `lilyFormSheet(errorCenter:lockedWhile:)` for
+  `MatchSheet`, `TeamNameSheet` and `AddPlayerSheet` (2026-11-29), locked while `viewModel.isBusy`, and through
+  the shared `DraftSheet`, which mounts `.errorPopup` itself and whose page (`DraftScreen`) locks the swipe while
+  submitting (2026-12-03; the same overload before); the detail view mounts none; `.addPlayer(entryID:)` renders only while `viewModel.detail` still holds
   the entry. The linked match opens its sheet once (`consumeLinkedMatch`), only when
   no sheet is up; `isGone` dismisses the screen while a first-load `.notFound` keeps the empty state. A dismissed
   `.teamName` sheet with `viewModel.tournament?.hasEntered == true` presents `.invite` from the detail's

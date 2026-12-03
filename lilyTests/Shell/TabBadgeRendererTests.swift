@@ -59,6 +59,7 @@ struct TabBadgeRendererTests {
         let badged = try #require(icon(3))
         let grownWidth = badged.size.width - glyph.size.width
         let grownHeight = badged.size.height - glyph.size.height
-        #expect(grownWidth > 0 && grownWidth == grownHeight, "the glyph stays centred under the badge")
+        // A glyph a third of a point tall leaves the two sums a rounding error apart, far below a pixel.
+        #expect(grownWidth > 0 && abs(grownWidth - grownHeight) < 0.001, "the glyph stays centred under the badge")
     }
 }

@@ -19,7 +19,7 @@ struct EventLocationMap: View {
             .frame(height: DesignTokens.Layout.detailMapHeight)
             .overlay(alignment: .bottomTrailing) {
                 Label(AppBranding.Events.openInMaps, systemImage: DesignTokens.Symbols.distance)
-                    .lilyChip(.regular)
+                    .lilyChip()
                     .padding(DesignTokens.Spacing.sm)
             }
             .clipShape(.rect(cornerRadius: DesignTokens.Radius.md))

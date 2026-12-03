@@ -124,7 +124,7 @@ private struct CardSurface: ViewModifier {
     func body(content: Content) -> some View {
         switch surface {
         case .glass:
-            content.glassEffect(.regular, in: .rect(cornerRadius: DesignTokens.Radius.md))
+            content.glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.md))
         case .inset:
             content.background(Color.lilyInk.opacity(DesignTokens.Opacity.mapPanelCardWash),
                                in: .rect(cornerRadius: DesignTokens.Radius.md))

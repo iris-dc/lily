@@ -115,10 +115,10 @@ lily/
     Validation/  CredentialsValidator (mirroring the backend's @Email: no inner whitespace, one @, a 64-unit local part), String+WireLength
                  (UTF-16 length, as the backend counts text), Collection+FirstOf (the one first-present-issue rule of the forms),
                  String+CodePoints (codePointCount and prefix(codePoints:), the backend's measure of a display name; 2026-10-31)
-    UI/          Theme (fonts, aurora role-to-color mapping), Effects (aurora geometry, roles, film grain: pure, testable math;
+    UI/          Theme (fonts, aurora role-to-color mapping, LilyTheme.glass, the app's one plain glass; 2026-12-03), Effects (aurora geometry, roles, film grain: pure, testable math;
                  LaunchAnimations, UIKit's animations off until the shell's first frame so the tab bar's pill is placed, not slid),
                  Components (aurora background, content-screen scaffold, glass cards, button modifiers, picker modifiers (lilyMenuPicker; 2026-11-02), FadingPresence (a presence fade; 2026-11-02), provider buttons, error popup,
-                 ScreenTitle + ScreenSubtitle, AvatarCircle, PressFeedbackButtonStyle (the dim-and-shrink press of a card or a bubble; 2026-12-02), HoneycombLayout (equal circles packed like a honeycomb; 2026-12-02), SportFill (the sport marks' maroon-to-accent fill and
+                 ScreenTitle + ScreenSubtitle, AvatarCircle, PressFeedbackButtonStyle (the dim-and-shrink press of a card or a bubble; 2026-12-02), HoneycombLayout (equal circles packed like a honeycomb; 2026-12-02), PasswordField (a password field: one secure field and an eye that draws what was typed over its dots; 2026-12-03), CodeBoxesField (a one-time code as glass boxes over one transparent field, its caret held at the end; 2026-12-03), SportFill (the sport marks' maroon-to-accent fill and
                  LilyTheme.sportGradient; 2026-11-06), String+Initials (the one initials rule, beside AvatarCircle),
                  UnreadDot, GrowingTextView (the multi-line field the chat composer owns, over a UIKit text view), ConversationRow (avatar + title + caption + dot, shared by the Chats rows and the
                  inbox row), CaptionedTitle (the title-over-captions column the conversation rows and the carousel tiles share; 2026-11-02) and AvatarRowDivider (the divider that starts at their text column), EventTypeChips (the one
@@ -130,11 +130,11 @@ lily/
                  TileGrid on a regular width), CardHeader (the chips-and-time header of the event and tournament cards), OwnerTitleBlock
                  (title, host or organiser line and group line of the two details), ChevronLink (secondary label + .caption2 chevron, the linked line OwnerTitleBlock and HostedInLine draw; 2026-11-01), ValidationHint (accent glyph hidden from accessibility + secondary words, the form footers' hints; 2026-11-01), ListSegment (a list segment's loading / empty / failed
                  / content over ListState), VisibilityChip, DraftSheet (the one sheet around every create and edit form: Cancel, submit,
-                 form sizing, own popup) + DraftSubmitButton + CaptionedControl (a caption over a control) + OptionalMarker (the one-word optional-field tag; 2026-11-11), GlassNavigationRow + GlassNavigationRowLabel (the glass
+                 form sizing, own popup) over DraftScreen (the draft page itself, which the profile's editors push as it is: the submit in the bar, an optional Cancel, no way out while the write is out; 2026-12-03) + DraftSubmitButton + CaptionedControl (a caption over a control) + OptionalMarker (the one-word optional-field tag; 2026-11-11), GlassNavigationRow + GlassNavigationRowLabel (the glass
                  chevron row with a full-row tap target, an action Button or a NavigationLink(value:); 2026-11-10) and SettingsLinkRow
                  (a thin wrapper over its action shape: icon, title, subtitle, chevron; Profile's display name and contact rows share it; 2026-10-31),
                  FilterDropdown (FilterDropdownButton + DropdownPanel, the dropdown scaffold of the Discover type filters; Explore's events filter is a form sheet since 2026-11-05), ...), Interfaces
-                 (DraftSubmitting: what DraftSheet reads from a form's view model), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
+                 (DraftSubmitting: what DraftSheet (through DraftScreen since 2026-12-03) reads from a form's view model), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
                  TileGrid, FormSheet, UsableWidth, FlowArrangement (the pure wrapping arithmetic behind FlowLayout), HoneycombArrangement (the pure circle packing behind HoneycombLayout; 2026-12-02), Binding+IsPresent
                  (confirmationDialog(item:)), HidesTabBarOnCompact + TabBarHiding (the stack root's animated tab-bar
                  visibility, by the hiding screen's depth))
@@ -142,7 +142,10 @@ lily/
     Landing/     First screen: the intro pager (IntroPager, IntroSlideView, IntroPageIndicator, IntroScreenFrame, IntroScreens),
                  the slides and their content (Models/IntroSlide, IntroContent, IntroFixtures, TapPulseCurve), LandingViewModel and the two
                  buttons (Models + Views + ViewModels)
-    SignIn/      Sign-in sheet with provider buttons and the email form with the sign-up agreement footnote (Views + ViewModels)
+    SignIn/      Sign-in sheet with provider buttons and the email form with the sign-up agreement footnote (Views + ViewModels);
+                 since 2026-12-03 SignInSheet (the stack, Close and the detents) over SignInOptionsScreen (the title and the provider
+                 buttons as a page, which the guest's profile pushes too), and EmailSignInView (+ Agreement: the footnote, whose links
+                 push the legal documents over the form)
     Shell/       MainTabView (TabView(selection:) over AppTab: Home, Explore, Chats; the unread badge on Chats; mounts the profile
                  sheet above the per-tab language identity; 2026-11-07), TabBarBareCircle (keeps the minimized circle's mirrored glyph plain, so the count fades with the menu; 2026-11-22), ProfileCornerButton (the
                  top-left corner control on every tab root — initials or the person glyph — opening the profile sheet; 2026-11-07), HomeTab (the
@@ -198,15 +201,20 @@ lily/
     Profile/     Guest and signed-in profile; Interfaces (ProfileRepository: GET and PUT /api/profile, the name, the bio or
                  the interests (2026-12-01); ProfileFieldDraft, what the two text editors' drafts share), remote and mock
                  implementations, Models (Profile with its bio and interests, ProfileUpdateRequest with one field per request,
-                 DisplayNameDraft and AboutDraft with their issues),
+                 DisplayNameDraft and AboutDraft with their issues, ProfileDestinations (the profile sheet's push values:
+                 SettingsDestination, ActivityDestination and, since 2026-12-03, ProfileEditor and SignInDestination), LegalDocument
+                 (terms or privacy, and the way back from the sign-up footnote's link tokens; 2026-12-03)),
                  State (ProfileStore: the caller's name, bio and interests, loaded once per session, cleared with it), ViewModels
                  (ProfileFieldViewModel<Draft>, as DisplayNameViewModel and AboutViewModel; DeleteAccountViewModel, the delete
                  flow's state machine), Views (ProfileView, SettingsScreen (the pushed
                  settings: language, currency, contact, the legal rows, Sign out, Delete account; 2026-11-07),
                  LegalScreen, PrivacyPolicyScreen, TermsScreen and LegalSheet (the shared reading rendering, the policy and
-                 terms read in place, 2026-11-08), DeleteAccountSheet
-                 (the delete flow: summary, destructive confirm, locked wait, one-time acknowledgment), DisplayNameRow
-                 and DisplayNameSheet, AboutRow and AboutSheet, the Language and Currency rows, SettingsChoiceRow (the popover
+                 terms read in place, 2026-11-08; LegalSheet deleted 2026-12-03 for LegalDocumentScreen, either document by its
+                 LegalDocument, the page the sign-up footnote pushes), DeleteAccountSheet
+                 (the delete flow: summary, destructive confirm, locked wait, one-time acknowledgment; DeleteAccountScreen, a
+                 page pushed from Settings, since 2026-12-03), DisplayNameRow
+                 and DisplayNameSheet, AboutRow and AboutSheet (DisplayNameScreen and AboutScreen, pages pushed from their cards,
+                 since 2026-12-03), the Language and Currency rows, SettingsChoiceRow (the popover
                  card the Language and Currency rows share)) (updated 2026-11-07)
     Interests/   The sports a user says they are into, kept in the profile and written through ProfileStore (2026-12-01):
                  State (InterestsPrompt: whether the page is due, once, for an account that registers on this device and has no interests
@@ -214,10 +222,10 @@ lily/
                  on the landing, held while the profile is read, or on the first frame of a later launch on what the device kept), ViewModels (InterestsViewModel: the ticked sports, Save for a changed choice,
                  Continue for a non-empty one, Skip closing at once and storing the answer none), Views (InterestsPicker
                  (the one picker the page and the editor share: a honeycomb of InterestBubbles, chips at the accessibility text sizes; 2026-12-02), InterestsOnboardingScreen (the page the root draws over
-                 the shell), InterestsSheet (the editor Profile opens), InterestsRow (the card on Profile))
+                 the shell), InterestsSheet (the editor Profile opens; InterestsScreen, a page pushed from the card, since 2026-12-03), InterestsRow (the card on Profile))
     Feedback/    The contact form: Models (FeedbackKind, FeedbackDraft with its issues and the one payload builder,
                  FeedbackEnvironment: app version, OS version, device model, language), FeedbackRepository interface, remote
-                 (POST /api/feedback) and mock implementations, FeedbackViewModel, Views (FeedbackRow on Settings and the guest profile, FeedbackSheet)
+                 (POST /api/feedback) and mock implementations, FeedbackViewModel, Views (FeedbackRow on Settings and the guest profile, FeedbackSheet (FeedbackScreen, a page pushed from Settings, since 2026-12-03))
     Groups/      Groups, invites, the account and moderation: Models (SportGroup with GroupKind and Counterpart (a direct
                  conversation is a group of kind direct), GroupMember,
                  GroupMembership, GroupVisibility, MemberRole, GroupAccess, GroupDraft and the create/update payloads, GroupScope (with
@@ -257,7 +265,8 @@ lily/
                  upload and link routes), UploadPolicy (the backend's ticket checks, applied by the mock), UploadProgress (the ring's share of file and thumbnail bytes), GalleryLayout (pure: how a bubble
                  lays its pictures and videos out and keeps files apart as cards), FileCardInfo + VideoCaption (a card's name, size and
                  glyph; a video's length), AspectRatio (the one width-over-height rule), AttachmentSelection (the tapped tile, the
-                 overflow tile opening the first hidden picture), BubbleFill (when a message's media is the bubble), MessageMenuItems (what a
+                 overflow tile opening the first hidden picture), BubbleFill (when a message's media is the bubble), MessageLinks (a message's
+                 words with the web addresses in them marked as links where the host they open is spelled out, each text read once and kept until the session ends; 2026-12-03), MessageMenuItems (what a
                  long press offers), ChatClearPrompt (the clear / delete wording), ChatRoomState (one room: id-ordered messages,
                  tombstones, the two cursors, the cleared floor), ChatRow, ChatTimeline (pure rows: runs, day dividers, live names,
                  blocked senders), ChatDayLabel, ChatDestination, SystemRowContent (the system rows' texts, lookups and destinations over
@@ -272,7 +281,7 @@ lily/
                  ChatHistoryClearer: the per-side clear; AttachmentLoader (+ Files): cache first, else one download with the link refreshed
                  and its progress reported, and the named preview file QuickLook and the player read; ReadMarkerFlusher: the read marker's
                  timing; ImageFile: the one decode of a picture file for a view, capped at the header and downsampled to the side the
-                 view needs, the upload side downsampling through it too; RoomChatOpener: the event and tournament details' chat opener — the room fetched, a missing or unreadable one remapped to the surface's error, a member room placed in Mine), State (UnreadCenter, ChatOutbox: every room's unsent and failed bubbles, ViewerHero: what the tiles,
+                 view needs, the upload side downsampling through it too; RoomChatOpener: the event and tournament details' chat opener — the room fetched, a missing or unreadable one remapped to the surface's error, a member room placed in Mine; MessageLinkOpener: where a link tapped in a message leads — the app's own invite link to its join sheet, any other address to the browser; 2026-12-03), State (UnreadCenter, ChatOutbox: every room's unsent and failed bubbles, ViewerHero: what the tiles,
                  the viewer and the composer share for the viewer's moves, ViewerMoveDriver: the moves a frame at a time on a FrameClock,
                  ComposerGiveBack: what the composer tells the transcript a sent draft gives back, so the keyboard's going is
                  not taken for it; 2026-12-02), ViewModels
@@ -282,7 +291,8 @@ lily/
                  (+ Picking: the items picked for one message and every way in; + Upload: AttachmentWork, one item's prepare, ticket and
                  PUTs, holding the model weakly so a closed room cancels and cleans up)), Views (ChatsView (the Chats root:
                  the inbox row over the rooms), ChatDestinations (the shared in-place room push from a group's, tournament's or profile's detail), ChatView over ChatTranscript (the anchored list) + ScrollTracker (the scroll state every geometry report mutates, held by reference) + ArrivalTracker (its log of arrivals, held by reference; both out of ChatTranscript.swift 2026-12-02) + ComposerSlackSpace (the room ComposerSlack holds, an empty space under the rows; 2026-12-02) over ChatRowView (one row, drawing its arrival) + MessageArrival (a row's removal transition), MessageBubble + PendingMessageBubble over
-                 BubbleContent (quote, gallery and words on the fill) + RunTimeLine (the time under the last bubble of a run, stored or
+                 BubbleContent (quote, gallery and words on the fill) + MessageLinkOpening (messageLinkOpening, the transcript's
+                 openURL handed to a MessageLinkOpener; 2026-12-03) + RunTimeLine (the time under the last bubble of a run, stored or
                  unsent, leaving on the next row's clock; 2026-12-02), QuoteBlock + QuoteBar + QuoteStack (the quote inside a bubble and
                  the layout that keeps the bubble hugging its words), ReplyPreviewBar (the composer's reply preview), AttachmentMenuButton
                  + CameraPicker, AttachmentStrip (the picked items above the field), AttachmentGallery + DraftGallery + GalleryGrid,
@@ -353,7 +363,7 @@ lily/
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
-                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06, with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01)); Support/ holds fakes
+                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06, with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01); Chat/ holds MessageLinksTests, MessageLinkOpenerTests and ChatHistoryCacheSessionTests (the room cache's sign-out forgetting the linked text) and UI/ CodeBoxesFieldTests (2026-12-03)); Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
                  TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
@@ -372,8 +382,8 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
                  + LilyUITestCase+Wizard (the creation wizard's walk: step waits, Next, submit, discard; 2026-11-10)
-                 + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests, LilySignInTests,
-                 LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
+                 + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests, LilySignInTests (+ Interests, the interests walks; 2026-12-02; + Fields, the password's eye, a change of step hiding a shown password and the half sheet that scrolls; 2026-12-03),
+                 LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Links (a web address as a link, the invite link opening its join sheet; 2026-12-03), + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
                  LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests,
                  LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01; + Invites, the
                  link sheet and the join a link opens through `-open-url`; 2026-12-02), LilyIPadTests: end-to-end
@@ -401,3 +411,17 @@ Tournaments), each added to its line above; the slice review deduplicated the to
 visibility picker into the shared HostingGroupRow and GroupVisibilityChoice. (2026-11-11: the create-only
 GroupVisibilityChoice, TournamentBasicsControls and TournamentWhoMayJoinControls were deleted with the review sweep
 after slice 3 — the wizard's cards own those choices; see groups.md and tournaments.md, 2026-11-11.)
+
+The owner's corrections of 2026-12-03 (the why per area in `design-and-ui.md`, `chat.md`, `auth-and-backend.md` and
+`profile-and-feedback.md`, same date), each added to its line above. New: `Core/UI/Components/DraftScreen.swift`,
+`PasswordField.swift` and `CodeBoxesField.swift`; `Features/Chat/Models/MessageLinks.swift`,
+`Features/Chat/Services/MessageLinkOpener.swift` and `Features/Chat/Views/MessageLinkOpening.swift`;
+`Features/Profile/Models/LegalDocument.swift` and `Features/Profile/Views/LegalDocumentScreen.swift`;
+`Features/SignIn/Views/SignInOptionsScreen.swift` and `EmailSignInView+Agreement.swift`; the tests
+`lilyTests/Chat/MessageLinksTests.swift`, `MessageLinkOpenerTests.swift` and `ChatHistoryCacheSessionTests.swift`
+beside it, `lilyTests/UI/CodeBoxesFieldTests.swift`, `lilyUITests/LilyChatTests+Links.swift` and
+`lilyUITests/LilySignInTests+Fields.swift`. Renamed, sheets that became pushed pages: `DisplayNameSheet` to
+`DisplayNameScreen`, `AboutSheet` to `AboutScreen`, `DeleteAccountSheet` to `DeleteAccountScreen` (Profile/Views),
+`InterestsSheet` to `InterestsScreen` (Interests/Views), `FeedbackSheet` to `FeedbackScreen` (Feedback/Views).
+Deleted: `Features/Profile/Views/LegalSheet.swift`. `ProfileDestinations.swift` gained `ProfileEditor` and
+`SignInDestination`.

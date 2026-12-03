@@ -84,7 +84,7 @@ struct MainTabView: View {
         }
     }
 
-    /// A light outline glyph over the title. `Tab(_:systemImage:)` would draw the symbol at the bar's own heavy weight
+    /// A bold outline glyph over the title. `Tab(_:systemImage:)` would draw the symbol at the bar's own weight
     /// and fill it in both states; a `UIImage` with a symbol configuration is the one route the iOS 26 tab bar honours
     /// (`DesignTokens.TabBar`). The tab stays findable by its title, the one `AppTab.title` the shortcuts menu names it by.
     private func tabLabel(for tab: AppTab, symbol: String) -> some View {

@@ -68,14 +68,17 @@ nonisolated enum AccessibilityIdentifiers {
     /// Fields and actions of the email form in the sign-in sheet. The toggle switches sign in / sign up and, on the
     /// confirmation step, reads "Back to sign in".
     static let authEmail = "auth-email"
+    /// The password's field, the text drawn over it while the eye shows the password, and the eye.
     static let authPassword = "auth-password"
+    static let authPasswordShown = "auth-password-shown"
+    static let authPasswordReveal = "auth-password-reveal"
     static let authConfirmationCode = "auth-confirmation-code"
     static let authSubmit = "auth-submit"
     static let authModeToggle = "auth-mode-toggle"
     static let authResendCode = "auth-resend-code"
     static let signInClose = "sign-in-close"
     static let authBack = "auth-back"
-    /// The agreement footnote under the sign-up form; its two link runs open the in-app legal sheets.
+    /// The agreement footnote under the sign-up form; its two link runs push the in-app legal screens.
     static let authAgreement = "auth-agreement"
 
     /// One chip per event type in the filter sheet, e.g. `filter-type-football`.

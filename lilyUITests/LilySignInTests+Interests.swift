@@ -68,7 +68,7 @@ extension LilySignInTests {
         assertBecomesEnabled(save, "a pick enables Save")
         save.tap()
 
-        XCTAssertTrue(app.navigationBars["Interests"].waitForNonExistence(timeout: 10), "the sheet closes on the answer")
+        XCTAssertTrue(app.navigationBars["Interests"].waitForNonExistence(timeout: 10), "the page pops on the answer")
         XCTAssertTrue(waitUntil(card, holds: "label CONTAINS %@", "Tennis"), "the card names the sport: \(card.label)")
     }
 

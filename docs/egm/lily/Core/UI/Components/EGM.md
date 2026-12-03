@@ -4,14 +4,15 @@ Source: `lily/Core/UI/Components/`
 
 ## Overview
 
-The reusable SwiftUI pieces every feature screen is built from, 53 files with no subfolders: the screen scaffold and
+The reusable SwiftUI pieces every feature screen is built from, 59 files with no subfolders: the screen scaffold and
 its aurora (`ContentScreen`, `AuroraBackground`, `FilmGrainOverlay`), the button, chip, picker and field modifiers that give
 the app its one look, the cards, titles, rows, avatars, sport marks (`sportFill`)
 and tiles, the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `AvatarStack`, `PeopleSummaryRow`,
 `DetailActionBar`; 2026-11-27, the event/group/tournament detail redesign), the list and empty states, the filter dropdowns, the
-shared error popup (`errorPopup`), the create-or-edit sheet (`DraftSheet`) and the UIKit-backed growing text field
-(`GrowingTextView`). The arithmetic behind the aurora is in [Effects](../Effects/EGM.md), fonts and colors in
-[Theme](../Theme/EGM.md), row packing and the layout mode in [Layout](../Layout/EGM.md), and `DraftSheet`'s model
+shared error popup (`errorPopup`), the create-or-edit page and the sheet around it (`DraftScreen`, `DraftSheet`),
+the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
+2026-12-03) and the UIKit-backed growing text field (`GrowingTextView`). The arithmetic behind the aurora is in [Effects](../Effects/EGM.md), fonts and colors in
+[Theme](../Theme/EGM.md), row packing and the layout mode in [Layout](../Layout/EGM.md), and `DraftScreen`'s model
 contract in [Interfaces](../Interfaces/EGM.md). Every size, radius, opacity, symbol and string is a `DesignTokens`,
 `AppBranding` or `AccessibilityIdentifiers` constant from `lily/Config`; the views are main-actor isolated because they
 use the generated `Color.lily*` asset symbols.
@@ -34,8 +35,10 @@ use the generated `Color.lily*` asset symbols.
   `View.lilyToolbarTextButton`, `LilyTextButtonStyle`]:
   `lilyProminentButton(sizing: ButtonSizing = .flexible, controlSize: ControlSize? = .large)` (`.glassProminent`,
   `Color.lilyAccent`); `lilyGlassButton(sizing: ButtonSizing = .flexible, controlSize: ControlSize? = .large, labelColor: Color? = nil)`
-  (`.glass`); `lilyIconButton(controlSize: ControlSize = .large)` and `lilyGlassIconButton()` (always `.large`)
-  (glass circles); `lilyFloatingActionButton()` = `lilyIconButton(controlSize: .extraLarge)` scaled by
+  (`.glass(LilyTheme.glass.interactive())`, a capsule of the app's smoked glass, interactive as a button's glass
+  is; the plain `.glass` until 2026-12-03);
+  `lilyIconButton(controlSize: ControlSize = .large)` and `lilyGlassIconButton()` (always `.large`)
+  (glass circles, the second `.glass(LilyTheme.glass.interactive())` too); `lilyFloatingActionButton()` = `lilyIconButton(controlSize: .extraLarge)` scaled by
   `DesignTokens.Layout.floatingButtonScale` (the drawn circle and its hit area grow together — the owner's fourth
   round, 2026-11-11);
   `lilyTextButton(font: Font = LilyTheme.Fonts.button, color: Color = .lilyInk, minHeight: CGFloat = DesignTokens.Layout.controlHeight)`
@@ -65,7 +68,9 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`, `ProviderGlyph`] (`AppBranding.signInButtonTitle(for:)`;
   the glyph stays while `isLoading`, which only disables and sets the accessibility value — the spinner that stood in
   the glyph's frame left 2026-11-29).
-- Chips: `lilyChip(_ glass: Glass)` (caption font, `glassEffect(glass, in: .capsule)`),
+- Chips: `lilyChip(_ glass: Glass = LilyTheme.glass)` (caption font, `glassEffect(glass, in: .capsule)`; the
+  default is the app's plain glass since 2026-12-03, so a plain chip writes `lilyChip()` and only a tinted or a
+  selection chip passes a glass),
   `lilyLargeChip(_ glass: Glass)` (2026-12-01, the chip a size up for a screen that is all chips: medium
   `.subheadline`, `DesignTokens.Layout.largeChipHorizontalPadding` 14 and `largeChipVerticalPadding` 10, the same
   capsule glass) and
@@ -116,7 +121,7 @@ use the generated `Color.lily*` asset symbols.
   (`targetDiameter`, `gap = DesignTokens.Spacing.sm`, `minimumColumns = 2`; equal circles packed like a honeycomb
   across the width, the interests picker's bubbles, 2026-12-02)
   [`lily/Core/UI/Components/HoneycombLayout.swift:HoneycombLayout`]; `GlassCard<Content>(content:)`
-  [`lily/Core/UI/Components/GlassCard.swift:GlassCard`] (`DesignTokens.Spacing.lg` padding, glass rect of
+  [`lily/Core/UI/Components/GlassCard.swift:GlassCard`] (`DesignTokens.Spacing.lg` padding, a `LilyTheme.glass` rect of
   `DesignTokens.Radius.card`, `.contentShape(.rect)`); `glassTile(fixedWidth: CGFloat, height: CGFloat, fillsWidth: Bool)`
   [`lily/Core/UI/Components/TileCarousel.swift:View.glassTile(fixedWidth:height:fillsWidth:)`];
   `IconColumnLabelStyle` / `.iconColumn` and `TitleThenIconLabelStyle` / `.titleThenIcon`
@@ -244,8 +249,30 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/ListSegment.swift:ListSegment`]; `FadingPresence<Content>(isShown: Bool, animation: Animation, content:)`,
   `content` while `isShown`, fading in and out on the caller's `animation` inside a `ZStack` that keeps its place (the
   chat's first-page spinner and empty state pass `.firstPageFade`) [`lily/Core/UI/Components/FadingPresence.swift:FadingPresence`].
-- Fields: `lilyField()` (capsule glass) and `lilyMultilineField()` (rounded rect), both `frame(minHeight: DesignTokens.Layout.fieldHeight)`
+- Fields: `lilyField()` (capsule glass) and `lilyMultilineField()` (rounded rect), both `LilyTheme.glass` and `frame(minHeight: DesignTokens.Layout.fieldHeight)`
   [`lily/Core/UI/Components/FieldModifiers.swift:View.lilyField`, `View.lilyMultilineField`].
+  `PasswordField(placeholder:, text: Binding<String>, isRevealed: Binding<Bool>, contentType: UITextContentType,
+  identifiers: PasswordField.Identifiers, interceptsTaps: Bool, takeFocus: () -> Void, onSubmit: () -> Void)`
+  [`lily/Core/UI/Components/PasswordField.swift:PasswordField`] (2026-12-03, the owner's "no option to show the
+  password"; not generic): one SwiftUI `SecureField` (at least `DesignTokens.Layout.fieldHeight` tall, a Go return
+  key, `onSubmit`) under `lilyField()`, with an eye button at the trailing edge (`DesignTokens.Symbols.passwordShow` /
+  `passwordHide`, `lilyTextButton(font: .body, color: .secondary)`, labelled `AppBranding.showPasswordAction` /
+  `hidePasswordAction`) that toggles `isRevealed`. While the password shows, the private `shownText` draws it over the
+  field (`Text(verbatim:)`, one line, truncated at its head, not hit-testable).
+  `PasswordField.Identifiers(field:shownText:reveal:)`
+  [`lily/Core/UI/Components/PasswordField.swift:PasswordField.Identifiers`] names the secure field, the shown text and
+  the eye. `interceptsTaps` hands every tap on the text to `takeFocus`, for a caller that has something to do before
+  the field focuses (the sign-in form grows its sheet); the caller applies its own `.focused(...)` to the
+  `PasswordField`.
+  `CodeBoxesField(code: Binding<String>, length: Int, label: String, identifier: String)`
+  [`lily/Core/UI/Components/CodeBoxesField.swift:CodeBoxesField`] (2026-12-03, the owner's "six boxes instead of a
+  plain field"): a one-time code as `length` boxes (`LilyTheme.glass` rects of
+  `DesignTokens.Radius.md`, at least `DesignTokens.Layout.codeBoxHeight` tall, digits in
+  `LilyTheme.Fonts.codeDigit`) over one transparent `TextField(text:selection:)` (`.numberPad`, `.oneTimeCode`,
+  `.accessibilityLabel(label)`, `identifier`); and
+  `nonisolated static func sanitized(_ text: String, length: Int) -> String`
+  [`lily/Core/UI/Components/CodeBoxesField.swift:CodeBoxesField.sanitized(_:length:)`], the digits 0 to 9 of
+  `text` as ASCII, whatever script they were typed in, no more than `length`.
   `GrowingTextView: UIViewRepresentable` (`text: Binding<String>`, `isFocused: Binding<Bool>`, `placeholder: String`,
   `maxLines: Int`, `accessibilityIdentifier: String`, `onReturn: (EventModifiers) -> KeyPress.Result`) with
   `nonisolated enum Metrics { static func height(fitting contentHeight: CGFloat, lineHeight: CGFloat, maxLines: Int) -> CGFloat }`
@@ -260,10 +287,19 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterButton`, `TypeFilterPanel`].
 - Errors and sheets: `ErrorPopupView(presented: PresentedError, onDismiss:)` and `func errorPopup(_ errorCenter: ErrorCenter) -> some View`
   [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView`, `View.errorPopup`];
+  `DraftScreen<Model: DraftSubmitting, Form>(viewModel:, title:, submitTitle:, cancelIdentifier: String? = nil, submitIdentifier:, prepares: Bool = true, form: (Model) -> Form)`
+  [`lily/Core/UI/Components/DraftScreen.swift:DraftScreen`] (2026-12-03, one layer of sheets): the page every
+  create or edit flow shares — `ContentScreen { form(viewModel) }` under an inline title, the model kept in
+  `@State`, a `.confirmationAction` `DraftSubmitButton` and, only with a `cancelIdentifier`, a `.cancellationAction`
+  Cancel (`AppBranding.Forms.cancel`). At the root of a sheet it carries Cancel; pushed on a stack (the profile's
+  editors) it has none and the bar's back button is the way out. `prepares` says whether the page prepares the
+  draft itself: a pushed page does, `DraftSheet` passes `false` and does it for its whole stack.
   `DraftSheet<Model: DraftSubmitting, Form>(viewModel:, title:, submitTitle:, cancelIdentifier:, submitIdentifier:, errorCenter: ErrorCenter, form: (Model) -> Form)`
-  [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`]: `NavigationStack { ContentScreen { form(viewModel) } }`
-  with `.cancellationAction` (`AppBranding.Forms.cancel`) and `.confirmationAction` (`DraftSubmitButton`) toolbar
-  items, `lilyFormSheet(errorCenter:lockedWhile: viewModel.isSubmitting)` (sizing, grabber, dismissal lock, popup).
+  [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`]: `NavigationStack { DraftScreen(..., prepares: false) }`
+  with the Cancel identifier passed on, under `lilyFormSheet()` (sizing, grabber), `.errorPopup(errorCenter)` and
+  its own `.task { await viewModel.prepare() }`; it keeps the model in `@State` as the page does (one object,
+  held twice). The same initializer and behaviour as before 2026-12-03, when it held the toolbar and
+  `lilyFormSheet(errorCenter:lockedWhile:)` itself.
 
 ## Invariants
 
@@ -299,7 +335,7 @@ use the generated `Color.lily*` asset symbols.
   `DraftSubmitButton` is `.disabled(!isEnabled)`, a `Button(title)` whose title stays through the request (before
   2026-11-29 a small `ProgressView` labelled `title` replaced it while submitting); it has no in-flight input, so a
   caller whose "can submit" goes false in flight passes `canSubmit || isSubmitting` and the button keeps its look
-  through its own request (`DraftSheet`, the report and feedback sheets and the wizard's scaffold do; 2026-11-29) —
+  through its own request (`DraftScreen`, the report sheet, the contact form and the wizard's scaffold do; 2026-11-29) —
   what else is unavailable meanwhile still dims (a sheet's Cancel, the other sign-in providers) — and is
   `lilyProminentButton(sizing:controlSize:)` with the toolbar defaults `.fitted`/`nil` (the creation wizard's bottom
   bar passes `.flexible`/`.large`, 2026-11-10) [`lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
@@ -356,13 +392,62 @@ use the generated `Color.lily*` asset symbols.
   the swipe dismiss fires only for `translation.height < 0` past `DesignTokens.Layout.swipeDismissDistance`
   [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupModifier`]. `ErrorPopupView` is one accessibility element
   (`.combine`) [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView`].
-- `DraftSheet`: cancel is `lilyToolbarTextButton()` and `.disabled(viewModel.isSubmitting)`, interactive dismiss is
-  disabled while submitting and the popup is mounted on the sheet root, both through
-  `lilyFormSheet(errorCenter:lockedWhile:)` [`lily/Core/UI/Layout/FormSheet.swift:View.lilyFormSheet`]; submit is
+- `DraftScreen`: while the write is out there is no way out at all, so its outcome is never unknown — Cancel is
+  `lilyToolbarTextButton()` and `.disabled(viewModel.isSubmitting)`, the back button is hidden
+  (`navigationBarBackButtonHidden(viewModel.isSubmitting)`) and the swipe on the sheet around the page is refused
+  (`interactiveDismissDisabled(viewModel.isSubmitting)`, which reaches the enclosing presentation whether the page
+  is a sheet's root or pushed inside one); submit is
   enabled by `viewModel.canSubmit || viewModel.isSubmitting` — the draft rule, and never dimmed by its own request
-  (`canSubmit` alone before 2026-11-29, which dimmed it in flight) — the sheet dismisses itself in
-  `.onChange(of: viewModel.isDone)`
+  (`canSubmit` alone before 2026-11-29, which dimmed it in flight) — and the page leaves by `dismiss()` in
+  `.onChange(of: viewModel.isDone)`: a sheet's root closes the sheet, a pushed page pops
+  [`lily/Core/UI/Components/DraftScreen.swift:DraftScreen`]. `DraftSheet` adds the stack, the form sheet's
+  sizing and grabber, the popup mount on the sheet root, since a sheet is drawn above the root's, and the one
+  `prepare()`; a pushed `DraftScreen` mounts no popup and relies on the sheet it is pushed in
   [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
+- The draft is prepared once per flow: a pushed `DraftScreen` runs `prepare()` in its own `.task` (`prepares`,
+  true by default); inside `DraftSheet` the page's `.task` does nothing (`prepares: false`) and the sheet's runs
+  it on the stack, because a page pushed over the form and popped again (the map) re-runs the form's `.task`,
+  and the draft must never be prepared twice
+  [`lily/Core/UI/Components/DraftScreen.swift:DraftScreen`, `lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
+- One layer of sheets (2026-12-03; the rule is in `AGENTS.md`): a sheet never presents another sheet; what a
+  screen inside a sheet opens is a page pushed on that sheet's stack, and a page that writes locks itself as
+  `DraftScreen` does.
+- Glass (2026-12-03): no component writes `.regular` or `.buttonStyle(.glass)`; `GlassCard`, `glassTile`,
+  `lilyField`, `lilyMultilineField` and `CodeBoxesField` draw `LilyTheme.glass`, `DetailHeader`'s chip and
+  `VisibilityChip` take it as `lilyChip()`'s default, and `lilyGlassButton` / `lilyGlassIconButton` are
+  `.buttonStyle(.glass(LilyTheme.glass.interactive()))`.
+  Glass that carries a colour tints itself: `ErrorPopupView` (the accent at `Opacity.glassTint`), `AvatarCircle`
+  (accent or amber) and `EventTypeChip` (`Color.lilyAccentDeep` at `Opacity.sportGlassTint`)
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.glass`, `lily/Core/UI/Components/ButtonModifiers.swift:View.lilyGlassButton`].
+- `PasswordField`: one secure field does all the editing, shown or hidden, and the eye never moves the focus, so the
+  keyboard and the focus stay and a sheet that follows the focus never sees it drop. `showsText` is `isRevealed &&
+  !text.isEmpty` (an empty field keeps its placeholder either way); while it holds, the field's dots and caret are
+  cleared (`foregroundStyle(.clear)`, `tint(.clear)`) and `shownText` draws the password where the dots were, its tail
+  in view since that is where the typing goes on. A tap on the text reaches the field only while the password is
+  hidden and `interceptsTaps` is false; otherwise a clear catcher over the text, hidden from accessibility, runs
+  `takeFocus`. The eye is outside the catcher and always free. Known cost, stated in the type's comment: the dots'
+  places are not the letters', so while the password shows the caret cannot be placed by a tap; typing goes on at the
+  caret, which is at the end unless it was moved while hidden. Two other designs failed UI tests first: two SwiftUI
+  fields, masked and plain, handing the focus over (a `SecureField` that regains the focus wipes its text at the next
+  keystroke, and the plain field typed differently: smart punctuation, another layout), and one UIKit `UITextField`
+  with `isSecureTextEntry` switched and a `Bool` focus binding (the SwiftUI focus of a field beside it fought it:
+  crashes in `-[_UIFieldEditorHost addFieldEditor:]` under `becomeFirstResponder` from `updateUIView`, and a lost
+  focus after a tap from the other field) [`lily/Core/UI/Components/PasswordField.swift:PasswordField`].
+- `CodeBoxesField`: the text field draws nothing (clear ink and tint, set in the digits' font so its touch area is
+  the digits' height) and the boxes draw what it holds, hidden from accessibility; a tap anywhere on the row
+  focuses the field; while focused the box at `min(code.count, length - 1)` wears an accent rim of
+  `Layout.codeBoxCursorWidth`, none otherwise; a digit shrinks no further than `Layout.codeDigitMinimumScale`.
+  The caret is held at the end, where the rim says the next digit goes: `onChange(of: selection)` writes an
+  insertion point at `code.endIndex` back whenever a selection is anything else (`holdCaretAtEnd`), since a tap
+  on the unseen text would put the caret among the digits.
+  The code is corrected after the fact (`onChange(of: code)` writes `sanitized(typed, length:)` back when it
+  differs), not in the binding: a binding that refuses a keystroke leaves the field holding it, and the next
+  delete then removes a character nobody sees. `sanitized` keeps a character only when its `wholeNumberValue` is
+  0 to 9 and writes it as the ASCII digit: the pool's codes are ASCII, so a digit of another script is the same
+  digit and a number that is no digit (a fraction, a circled twelve) is dropped. No `GlassEffectContainer`
+  goes around the boxes: it draws its glass over the rim, which then reads as a dim line
+  [`lily/Core/UI/Components/CodeBoxesField.swift:CodeBoxesField.field`, `CodeBoxesField.holdCaretAtEnd`,
+  `CodeBoxesField.cursorIndex`, `CodeBoxesField.boxes`, `CodeBoxesField.sanitized(_:length:)`].
 - `TileCarousel` renders nothing unless `!items.isEmpty`; its "See all" is a `NavigationLink(value: seeAll)` under
   `lilyTextButton()`; it is a `TileGrid` when `sizeClass == .regular`, else a
   view-aligned horizontal `LazyHGrid`; the grid applies `.accessibilityElement(children: .contain)` before
@@ -388,7 +473,7 @@ use the generated `Color.lily*` asset symbols.
   accessibility element carrying `identifier`, at least
   `Layout.controlHeight` tall [`lily/Core/UI/Components/PeopleSummaryRow.swift:PeopleSummaryRow`]. `DetailHeader`
   draws the caption line only `if let caption` and the status chip only `if let status` (2026-12-01): a `Text` in
-  `.secondary` on `lilyChip(.regular)` glass (the chip's caption font), under the title-and-caption stack in the
+  `.secondary` on `lilyChip()` glass (the app's plain glass, the chip's caption font), under the title-and-caption stack in the
   header's `VStack` at `Spacing.md`, arriving and leaving by `.transition(.opacity)`
   [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`];
   `DetailActionBar` fixes no slot's content — the detail decides what stands in each, and an empty icons builder
@@ -411,7 +496,8 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`]. `EmptyStateView` shows its
   button only when both `actionTitle` and `action` are set [`lily/Core/UI/Components/EmptyStateView.swift:EmptyStateView`];
   `ListSegment` evaluates `content()` only for `.content` [`lily/Core/UI/Components/ListSegment.swift:ListSegment`].
-- Isolation: `String.initials`, `GrowingTextView.Metrics` and `EventModifiers.init(_:)` are `nonisolated`; every other
+- Isolation: `String.initials`, `GrowingTextView.Metrics`, `EventModifiers.init(_:)` and
+  `CodeBoxesField.sanitized(_:length:)` are `nonisolated`; every other
   type is main-actor isolated.
 
 ## Side Effects
@@ -424,14 +510,18 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/AsyncButton.swift:AsyncButton`,
   `lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
   `GrowingTextView.syncFocus` spawns `Task { @MainActor in view.takeFocus() }`; `ErrorPopupModifier` sleeps in
-  `.task(id:)`; `DraftSheet` runs `.task { await viewModel.prepare() }` [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
+  `.task(id:)`; `DraftScreen` runs `viewModel.prepare()` in its `.task` when `prepares`, and `DraftSheet` runs it in
+  its own `.task` for the page it wraps [`lily/Core/UI/Components/DraftScreen.swift:DraftScreen`,
+  `lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
 - Shared state: `errorPopup` calls `ErrorCenter.beginPresenting(presenter)` on `onAppear`, `endPresenting(presenter)`
   on `onDisappear` and `dismiss(id)` on tap, swipe or timeout [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupModifier`];
-  `DraftSheet` calls the `\.dismiss` action on cancel and when `isDone` turns true.
+  `DraftScreen` calls the `\.dismiss` action on cancel and when `isDone` turns true; `PasswordField` writes its
+  `text` and `isRevealed` bindings and calls `takeFocus` and `onSubmit`, `CodeBoxesField` writes its `code`
+  binding and its own focus and selection state.
 - Environment writes: `\.controlSize` from the button modifiers when non-nil
   [`lily/Core/UI/Components/ButtonModifiers.swift:View.lilyButtonMetrics`]; `.tint(Color.lilyInk)` from
   `lilyToolbarTextButton()` on the item it styles; `.tint(Color.lilyAccent)` from
-  `DropdownPanel` and `DraftSheet`, `.presentationBackground(.clear)` from `DropdownPanel`
+  `DropdownPanel` and `DraftScreen`, `.presentationBackground(.clear)` from `DropdownPanel`
   [`lily/Core/UI/Components/FilterDropdown.swift:DropdownPanel`].
 - UIKit: the `Coordinator` writes the `text` and `isFocused` bindings from the `UITextViewDelegate` callbacks;
   `PlaceholderTextView.init` adds the placeholder label and a `NotificationCenter` observer for
@@ -450,5 +540,12 @@ use the generated `Color.lily*` asset symbols.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; `lilyTests/UI/GrowingTextViewTests.swift`,
-  `PlaceholderTextViewTests.swift` and `InitialsTests.swift` pin the testable logic). Every component is checked as
+  `PlaceholderTextViewTests.swift`, `InitialsTests.swift` and, 2026-12-03, `CodeBoxesFieldTests.swift` — what
+  `sanitized(_:length:)` keeps of a paste or a digit too many, and `digitsOfAnyScriptBecomeAscii` — pin the
+  testable logic; the eye and the boxes are walked by `LilySignInTests`:
+  `testTheEyeShowsThePasswordAndKeepsTheKeyboard` (the shown text reads as typed, the secure field keeps the
+  focus through the eye both ways, and typing on after showing and after hiding keeps what was typed before),
+  `testAChangeOfStepHidesTheShownPassword` and
+  `testEmailSignUpConfirmsWithTheCodeAndLandsInApp`; the pushed draft pages by
+  `LilyProfileTests.testProfileCardsPushTheirPagesOnTheSheet`). Every component is checked as
   rendered, by screenshot on a simulator per `AGENTS.md`; `lilyUITests` drive them through `AccessibilityIdentifiers`.

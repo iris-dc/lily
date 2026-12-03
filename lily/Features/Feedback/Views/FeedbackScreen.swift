@@ -1,38 +1,34 @@
 import SwiftUI
 
-/// The contact form: what the message is about, the message, the reply email prefilled from the account, and Send in
-/// the bar; once the message went out the sheet thanks the caller and Done closes it. Mounts its own popup, since a
-/// sheet is drawn above the root's.
-struct FeedbackSheet: View {
+/// The contact form, pushed from Settings: what the message is about, the message, the reply email prefilled from
+/// the account, and Send in the bar; once the message went out the page thanks the caller and Done goes back. While
+/// the message is on its way there is no way out: no back, and no swipe on the profile sheet around it.
+struct FeedbackScreen: View {
     @State private var viewModel: FeedbackViewModel
-    private let errorCenter: ErrorCenter
     @Environment(\.dismiss) private var dismiss
 
     private typealias Copy = AppBranding.Feedback
 
-    init(viewModel: FeedbackViewModel, errorCenter: ErrorCenter) {
+    init(viewModel: FeedbackViewModel) {
         _viewModel = State(initialValue: viewModel)
-        self.errorCenter = errorCenter
     }
 
     var body: some View {
-        NavigationStack {
-            ContentScreen {
-                if viewModel.isSubmitted {
-                    EmptyStateView(symbolName: DesignTokens.Symbols.feedbackSent,
-                                   title: Copy.thanks,
-                                   message: Copy.thanksMessage)
-                } else {
-                    form
-                }
+        ContentScreen {
+            if viewModel.isSubmitted {
+                EmptyStateView(symbolName: DesignTokens.Symbols.feedbackSent,
+                               title: Copy.thanks,
+                               message: Copy.thanksMessage)
+            } else {
+                form
             }
-            .navigationTitle(Copy.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
-            .tint(Color.lilyAccent)
         }
-        .presentationDetents([.large])
-        .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isSubmitting)
+        .navigationTitle(Copy.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(viewModel.isSubmitting)
+        .toolbar { toolbar }
+        .tint(Color.lilyAccent)
+        .interactiveDismissDisabled(viewModel.isSubmitting)
     }
 
     private var form: some View {
@@ -94,11 +90,6 @@ struct FeedbackSheet: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.feedbackDone)
             }
         } else {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(AppBranding.Forms.cancel, role: .cancel) { dismiss() }
-                    .lilyToolbarTextButton()
-                    .disabled(viewModel.isSubmitting)
-            }
             ToolbarItem(placement: .confirmationAction) {
                 DraftSubmitButton(title: Copy.send, isEnabled: viewModel.canSubmit || viewModel.isSubmitting) {
                     await viewModel.submit()
@@ -111,5 +102,7 @@ struct FeedbackSheet: View {
 
 #Preview {
     let dependencies = AppDependencies.makeMock()
-    FeedbackSheet(viewModel: dependencies.makeFeedbackViewModel(), errorCenter: dependencies.errorCenter)
+    NavigationStack {
+        FeedbackScreen(viewModel: dependencies.makeFeedbackViewModel())
+    }
 }

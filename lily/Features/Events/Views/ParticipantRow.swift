@@ -16,7 +16,7 @@ struct ParticipantRow: View {
                   deleted: deleted) {
             if participant.isHost {
                 Text(AppBranding.Events.hostChip)
-                    .lilyChip(.regular)
+                    .lilyChip()
             }
         }
     }

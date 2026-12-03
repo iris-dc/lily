@@ -14,7 +14,7 @@ nonisolated struct DeletionConsequence: Equatable, Identifiable {
     var id: Kind { kind }
 }
 
-/// The delete-account flow behind `DeleteAccountSheet` (the deletion contract): the advisory counts summary, the
+/// The delete-account flow behind `DeleteAccountScreen` (the deletion contract): the advisory counts summary, the
 /// destructive confirmation's outcome, the locked wait that polls the account read until the deletion landed, and the
 /// one-time acknowledgment whose tap alone ends the session (the relocation contract's teardown order). Anywhere past
 /// the confirm, a 401 (`.sessionExpired`) or `USER_NOT_FOUND` is the deletion landing (`DeletionSettle`), never a failure.
@@ -24,9 +24,9 @@ final class DeleteAccountViewModel {
     /// everything on execute, so a failed preview must never stand between the caller and erasure.
     private(set) var plan: DeletionPlan?
     private(set) var isLoadingPlan = false
-    /// The request or the poll is out: the sheet is locked and Cancel is gone.
+    /// The request or the poll is out: the page is locked and the way back is gone.
     private(set) var isDeleting = false
-    /// The deletion landed: the sheet shows the one-time acknowledgment; only its tap ends the session.
+    /// The deletion landed: the page shows the one-time acknowledgment; only its tap ends the session.
     private(set) var isDeleted = false
 
     private let repository: any MeRepository
@@ -73,7 +73,7 @@ final class DeleteAccountViewModel {
     }
 
     /// Loads the preview once per presentation; a failure reports the popup and leaves the counts out. Locked or
-    /// landed it reports nothing: the account-deleted teardown re-instantiates the sheet's content, whose fresh
+    /// landed it reports nothing: the account-deleted teardown re-instantiates the profile sheet's content, whose fresh
     /// `.task` re-runs this against the dead session, and its 401 must never raise the "Session expired" popup over
     /// the signed-out landing (the design's client end path suppresses it).
     func prepare() async {
@@ -95,7 +95,7 @@ final class DeleteAccountViewModel {
 
     /// The destructive confirmation's outcome: expired-session reports stand down, the backend claims the job
     /// (a replay lands in the same job), and the poll runs until an account read settles it. A refusal before the
-    /// claim reports the popup, stands the expired-session end back up and unlocks the sheet; a 401 instead means a
+    /// claim reports the popup, stands the expired-session end back up and unlocks the page; a 401 instead means a
     /// completed job and settles at once.
     func confirmDeletion() async {
         guard !isLocked else { return }

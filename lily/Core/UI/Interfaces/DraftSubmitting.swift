@@ -1,6 +1,6 @@
 import Observation
 
-/// What `DraftSheet` needs from a create or edit view model: the draft's issues for the hints, the request's state for
+/// What `DraftScreen` needs from a create or edit view model: the draft's issues for the hints, the request's state for
 /// the bar, and the two calls the shell makes on the model's behalf.
 protocol DraftSubmitting: AnyObject, Observable {
     associatedtype Issue: Equatable
@@ -8,9 +8,9 @@ protocol DraftSubmitting: AnyObject, Observable {
     var issues: [Issue] { get }
     var isSubmitting: Bool { get }
     var canSubmit: Bool { get }
-    /// The backend answered; the sheet closes.
+    /// The backend answered; the page leaves.
     var isDone: Bool { get }
-    /// Runs once when the sheet appears, before the user types: a create proposes the device's position as the spot
+    /// Runs once when the flow appears, before the user types: a create proposes the device's position as the spot
     /// (and reads the groups the caller may host in); an edit has nothing to fetch, so the default does nothing.
     func prepare() async
     func submit() async
@@ -18,7 +18,7 @@ protocol DraftSubmitting: AnyObject, Observable {
 
 extension DraftSubmitting {
     // Also a protocol requirement, so a conformer's own `prepare()` is dispatched dynamically; as an extension method
-    // alone, `DraftSheet`'s call on `Model` would bind statically to this empty default.
+    // alone, the shell's call on `Model` would bind statically to this empty default.
     func prepare() async {}
 
     /// The first of `candidates` the draft has, for the hint under the section they concern.

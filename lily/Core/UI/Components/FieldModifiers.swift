@@ -6,7 +6,7 @@ private struct LilyFieldStyle: ViewModifier {
         content
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .frame(minHeight: DesignTokens.Layout.fieldHeight)
-            .glassEffect(.regular, in: .capsule)
+            .glassEffect(LilyTheme.glass, in: .capsule)
     }
 }
 
@@ -18,7 +18,7 @@ private struct LilyMultilineFieldStyle: ViewModifier {
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .padding(.vertical, DesignTokens.Spacing.md)
             .frame(minHeight: DesignTokens.Layout.fieldHeight)
-            .glassEffect(.regular, in: .rect(cornerRadius: DesignTokens.Radius.md))
+            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.md))
     }
 }
 

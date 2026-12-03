@@ -102,6 +102,11 @@ struct AuroraGeometryTests {
     @Test func paletteHasOneRolePerMeshPoint() {
         #expect(AuroraPalette.roles.count == AuroraGeometry.gridSize * AuroraGeometry.gridSize)
         #expect(AuroraPalette.roles.filter { $0 == .core }.count == 1)
-        #expect(AuroraPalette.roles.filter { $0 == .ember }.count == 1)
+    }
+
+    /// Only the red lights the screen: every cell is the surface, the maroon mass or the core.
+    @Test func bottomLeftCornerIsSurface() {
+        let bottomLeft = AuroraGeometry.gridSize * (AuroraGeometry.gridSize - 1)
+        #expect(AuroraPalette.roles[bottomLeft] == .surface)
     }
 }

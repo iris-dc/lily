@@ -27,11 +27,13 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
     `glowPeriod`.
   - `static func angle(at time: TimeInterval, period: TimeInterval) -> Float`: the reduced phase, narrowed to `Float`.
 - `nonisolated enum AuroraRole: Equatable` [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraRole`]: `.surface`,
-  `.mass(MassDensity)`, `.core`, `.ember`; nested `enum MassDensity { case dense, mid, thin }`.
+  `.mass(MassDensity)`, `.core`; nested `enum MassDensity { case dense, mid, thin }`. (`.ember`, the single faint
+  amber cell, was removed 2026-12-03: the owner saw it as a white spot in the bottom-left corner.)
 - `nonisolated enum AuroraPalette` [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette`]:
   `static let roles: [AuroraRole]`, the 16-entry row-major layout (row 0 `[.mass(.dense), .core, .mass(.mid),
   .surface]`, row 1 `[.mass(.dense), .mass(.dense), .mass(.thin), .surface]`, row 2 `[.surface, .mass(.thin),
-  .mass(.mid), .mass(.dense)]`, row 3 `[.ember, .surface, .mass(.dense), .mass(.dense)]`);
+  .mass(.mid), .mass(.dense)]`, row 3 `[.surface, .surface, .mass(.dense), .mass(.dense)]`; the bottom-left cell
+  was `.ember` until 2026-12-03);
   `static func massOpacity(_ density: AuroraRole.MassDensity) -> Double` maps to `DesignTokens.Aurora.massDense`,
   `massMid`, `massThin`.
 - `nonisolated enum AuroraReveal` [`lily/Core/UI/Effects/AuroraReveal.swift:AuroraReveal`]: `static let start = Date()`;
@@ -66,6 +68,12 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `AuroraPalette.roles[index] == .core`, so `roles` must hold 16 entries
   [`lily/Core/UI/Effects/AuroraGeometry.swift:AuroraGeometry.cellIntensities(at:)`,
   `lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`].
+- Only the red lights the screen (2026-12-03): every cell is the surface, the maroon mass or the core; `roles`
+  holds exactly one `.core`, and the top-right and bottom-left corners are `.surface`
+  [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`]. The periods the geometry reads are
+  `DesignTokens.Aurora`'s (`driftPeriods` [7, 9, 11, 13] s, `glowPeriod` 9, `ripplePeriod` 11, `rippleCrossPeriod`
+  17 since the same day; see the Config contract): short enough that the glows are seen to move within a glance,
+  and nothing here assumes a value.
 - `AuroraReveal.opacity`: `guard duration > 0 else { return 1 }`; progress is
   `min(max(date.timeIntervalSince(start) / duration, 0), 1)`, eased by smoothstep `p * p * (3 - 2 * p)` (zero slope at
   both ends) [`lily/Core/UI/Effects/AuroraReveal.swift:AuroraReveal.opacity(at:start:duration:)`]. `start` is a lazy
@@ -109,6 +117,9 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites are `lilyTests/UI/AuroraGeometryTests.swift`,
-  `AuroraRevealTests.swift`, `FilmGrainTests.swift` and `LaunchAnimationsTests.swift`). The rendered aurora, grain and
+  `AuroraRevealTests.swift`, `FilmGrainTests.swift` and `LaunchAnimationsTests.swift`;
+  `AuroraGeometryTests.paletteHasOneRolePerMeshPoint` pins the 16 roles and the one core,
+  `bottomLeftCornerIsSurface` the corner the ember left, 2026-12-03). The rendered aurora, grain and
   the launch pill are checked by screenshot and recording on a simulator per `AGENTS.md` (evidence in
-  `docs/notes/design-and-ui.md` and `docs/notes/shell-and-navigation.md`).
+  `docs/notes/design-and-ui.md` and `docs/notes/shell-and-navigation.md`; the 2026-12-03 periods by a 10 s
+  recording of the landing, the glow moving from second to second).

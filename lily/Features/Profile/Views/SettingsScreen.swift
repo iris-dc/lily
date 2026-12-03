@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The signed-in settings, pushed from the profile root's link row: the language and currency cards, the contact card,
-/// the privacy policy and the terms of use (each pushed in place; owner correction and decision 2026-11-08), Sign out
-/// and Delete account at the end. Guests never reach it: their three rows stay inline on the profile root. Like `ProfileView`, the screen
+/// The signed-in settings, pushed from the profile root's link row: the language and currency cards, the contact
+/// form, the privacy policy, the terms of use and the delete-account flow (each pushed in place, never a sheet over
+/// the profile sheet), Sign out and Delete account at the end. Guests never reach it: their three rows stay inline on the profile root. Like `ProfileView`, the screen
 /// re-renders in place when the language changes (`language` is an input for that alone), so a pick made here never
 /// pops the push.
 struct SettingsScreen: View {
@@ -47,11 +47,13 @@ struct SettingsScreen: View {
         .navigationDestination(isPresented: $isTermsPresented) {
             TermsScreen(language: language)
         }
-        .sheet(isPresented: $isFeedbackPresented) {
-            FeedbackSheet(viewModel: dependencies.makeFeedbackViewModel(), errorCenter: dependencies.errorCenter)
+        // A flag's destination is built on every pass of this body, not only when shown: these factories must stay
+        // free of side effects (the page keeps its own model in `@State`).
+        .navigationDestination(isPresented: $isFeedbackPresented) {
+            FeedbackScreen(viewModel: dependencies.makeFeedbackViewModel())
         }
-        .sheet(isPresented: $isDeletePresented) {
-            DeleteAccountSheet(viewModel: dependencies.makeDeleteAccountViewModel(), errorCenter: dependencies.errorCenter)
+        .navigationDestination(isPresented: $isDeletePresented) {
+            DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())
         }
     }
 
@@ -63,7 +65,7 @@ struct SettingsScreen: View {
                         identifier: AccessibilityIdentifiers.settingsNotifications) { isNotificationsPresented = true }
     }
 
-    /// The policy itself, read in place (owner correction 2026-11-08): no browser round trip for reading it.
+    /// The policy itself, read in place: no browser round trip for reading it.
     private var privacyRow: some View {
         SettingsLinkRow(title: AppBranding.Moderation.privacyLink,
                         subtitle: AppBranding.Settings.privacySubtitle,
@@ -71,7 +73,7 @@ struct SettingsScreen: View {
                         identifier: AccessibilityIdentifiers.settingsPrivacy) { isPrivacyPresented = true }
     }
 
-    /// The terms read in place too (owner decision 2026-11-08): agreement is by use, so they are reading content
+    /// The terms read in place too: agreement is by use, so they are reading content
     /// like the policy above, with no version stamp and nothing to accept.
     private var termsRow: some View {
         SettingsLinkRow(title: AppBranding.Moderation.termsLink,
@@ -92,7 +94,7 @@ struct SettingsScreen: View {
         .padding(.top, layoutMode.isRegular ? DesignTokens.Spacing.accountActionsFoldClearance : 0)
     }
 
-    /// Moved off the profile header: a full-width text action at the list's end, the shape the terms sheet's Sign out takes.
+    /// A full-width text action at the list's end, off the profile header.
     private var signOutButton: some View {
         Button {
             Task { await dependencies.sessionController.signOut() }
@@ -104,7 +106,7 @@ struct SettingsScreen: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.settingsSignOut)
     }
 
-    /// The destructive end of the list (the relocation contract): the flow itself is `DeleteAccountSheet`; red, so it
+    /// The destructive end of the list (the relocation contract): the flow itself is `DeleteAccountScreen`; red, so it
     /// never reads as another preference.
     private var deleteAccountButton: some View {
         Button(role: .destructive) {

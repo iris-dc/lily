@@ -354,7 +354,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   are drawn by `EventMapCardList` (2026-11-06; the scroll state moved there from `EventsMapView`). Only the map
   `ignoresSafeArea(edges: .bottom)`.
 - Card list (`EventMapCardList`): one event is its card alone (`surface: .glass`). A stack of more than one is one
-  glass panel (`glassEffect(.regular, in: .rect(cornerRadius: Radius.card))`, padded `Spacing.sm`, at most
+  glass panel (`glassEffect(LilyTheme.glass, in: .rect(cornerRadius: Radius.card))`, the app's smoked glass since
+  2026-12-03, `.regular` before; padded `Spacing.sm`, at most
   `Layout.mapSelectedCardWidth`) holding a header row, the accent `Symbols.pickedLocation` glyph, the first event's
   `locationName` in ink semibold and `AppBranding.Events.eventsHere(count)` in `.secondary`, combined for
   accessibility, over the cards drawn `surface: .inset` (an ink wash, never glass on the panel's glass). The cards sit
@@ -371,7 +372,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `Layout.mapCardListFade` points to clear while `edges.hasMoreAbove` and the bottom ones while `edges.hasMoreBelow`,
   so the cut card fades into the panel (`lily/Features/Events/Views/EventMapCardList.swift:EventMapCardList`). In the panel, while whole
   cards are left below (`MapCardListEdges.cardsBelow(in:visible:)` above zero, so never for a lone card), a "+N more" pill (`Events.moreBelow(MapCardListEdges.cardsBelow(in:visible:))`, `Symbols.moreBelow`,
-  `.titleThenIcon`, caption semibold) sits over the bottom as `lilyProminentButton(sizing: .fitted, controlSize:
+  `.titleThenIcon`, `LilyTheme.Fonts.caption` as it is; semibold until 2026-12-03, when button labels lost their
+  extra weight) sits over the bottom as `lilyProminentButton(sizing: .fitted, controlSize:
   .regular)`, white on the accent prominent glass with a full-size target, and scrolls to the end; it enters from
   `Layout.mapMorePillEntryScale` with a fade. The visible cards for its count come from
   `onScrollTargetVisibilityChange` at `Layout.mapCardVisibleShare` (0.01: any part of a card in view counts, so a

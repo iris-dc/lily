@@ -8,6 +8,10 @@ nonisolated extension AppConfig {
     /// message moved, `maxConcurrentCatchUps` at a time, and stays under five requests.
     enum Chat {
         static let messageMaxLength = 2000
+        /// The addresses a message's text links: the web alone, so a tap never dials or mails.
+        static let linkSchemes: Set<String> = ["http", "https"]
+        /// How many messages' linked text is kept (`MessageLinks`): a few screens of a busy room.
+        static let linkedTextCacheSize = 500
         /// The composer shows the remaining count from here.
         static let counterThreshold = 1800
         static let historyPageSize = 50

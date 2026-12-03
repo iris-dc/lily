@@ -4,11 +4,13 @@ Source: `lily/Core/UI/Interfaces/`
 
 ## Overview
 
-One protocol, `DraftSubmitting`: what the shared `DraftSheet` (see [Components](../Components/EGM.md)) needs from a
+One protocol, `DraftSubmitting`: what the shared `DraftScreen` (the draft page, which `DraftSheet` shows at the root
+of a sheet and the profile's editors push as it is, 2026-12-03; see [Components](../Components/EGM.md)) needs from a
 create or edit view model: the draft's validation issues for the hints under each section, the request's state for the
-submit bar, and the two calls the sheet makes on the model's behalf (`prepare()` when it appears, `submit()` on the
-button). The conformers live in the features (`EventDraftEditing`, `GroupDraftEditing`, `TournamentDraftEditing`
-refine it in their `Interfaces/` folders); this folder holds only the contract.
+submit bar, and the two calls the shell makes on the model's behalf (`prepare()` when the flow appears: a pushed
+page's own, or `DraftSheet`'s for its stack; `submit()` on the button). The conformers live in the features
+(`EventDraftEditing`, `GroupDraftEditing`, `TournamentDraftEditing` refine it in their `Interfaces/` folders); this
+folder holds only the contract.
 
 ## Interface
 
@@ -17,11 +19,11 @@ refine it in their `Interfaces/` folders); this folder holds only the contract.
   - `associatedtype Issue: Equatable`: the conformer's validation-issue type.
   - `var issues: [Issue] { get }`: the draft's current issues, shown as hints.
   - `var isSubmitting: Bool { get }`: a request is in flight.
-  - `var canSubmit: Bool { get }`: whether the draft may be submitted now; `DraftSheet` enables the bar's submit by
+  - `var canSubmit: Bool { get }`: whether the draft may be submitted now; `DraftScreen` enables the bar's submit by
     `canSubmit || isSubmitting`, so a conformer whose `canSubmit` goes false in flight does not dim the button
     through its own request (2026-11-29).
-  - `var isDone: Bool { get }`: the backend answered; the sheet closes.
-  - `func prepare() async`: runs once when the sheet appears, before the user types (a create proposes the device's
+  - `var isDone: Bool { get }`: the backend answered; the page leaves (a sheet closes, a pushed page pops).
+  - `func prepare() async`: runs once when the flow appears, before the user types (a create proposes the device's
     position and reads the groups the caller may host in; an edit has nothing to fetch).
   - `func submit() async`: performs the create or edit request.
 - `extension DraftSubmitting` [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting.prepare`]:
@@ -33,12 +35,15 @@ refine it in their `Interfaces/` folders); this folder holds only the contract.
 ## Invariants
 
 - `prepare()` is declared both as a protocol requirement and as an extension default, so a conformer's own `prepare()`
-  is dispatched dynamically; as an extension method alone, `DraftSheet`'s call on `Model` would bind statically to the
-  empty default and the create model's position proposal would never run
+  is dispatched dynamically; as an extension method alone, the shell's call on `Model` (`DraftScreen`'s or
+  `DraftSheet`'s) would bind statically to the empty default and the create model's position proposal would never run
   [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting.prepare`].
-- Conformers are classes (`AnyObject`) and `Observable`, so `DraftSheet` holds one by reference and SwiftUI tracks
-  `issues`, `isSubmitting`, `canSubmit` and `isDone`; `Issue: Equatable` is what `issue(for:)` matches on
-  [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting`].
+- Conformers are classes (`AnyObject`) and `Observable`, so `DraftScreen` (and `DraftSheet` around it) holds one by
+  reference in `@State` and SwiftUI tracks `issues`, `isSubmitting`, `canSubmit` and `isDone`; `Issue: Equatable` is
+  what `issue(for:)` matches on [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting`].
+- `prepare()` runs once per flow: `DraftSheet` calls it for its whole stack and tells its page not to
+  (`prepares: false`), so a page pushed over the form and popped again never prepares the draft twice; a pushed
+  `DraftScreen` calls it itself (2026-12-03) [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
 - The protocol itself fetches nothing and holds no state; what `prepare()` and `submit()` do is the conformer's,
   documented in the feature contracts.
 
@@ -50,4 +55,4 @@ refine it in their `Interfaces/` folders); this folder holds only the contract.
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The protocol has no suite of its own; its conformers are
   covered by the feature view-model suites under `lilyTests/Events`, `lilyTests/Groups` and `lilyTests/Tournaments`,
-  and the rendered sheet is checked by screenshot on a simulator per `AGENTS.md`.
+  and the rendered sheet or page is checked by screenshot on a simulator per `AGENTS.md`.

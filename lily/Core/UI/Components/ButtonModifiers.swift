@@ -10,14 +10,14 @@ extension View {
             .lilyButtonMetrics(sizing: sizing, controlSize: controlSize)
     }
 
-    /// Secondary action look: plain glass capsule at the native large size, or at `controlSize` where a capsule sits
+    /// Secondary action look: a capsule of the app's smoked glass (`LilyTheme.glass`) at the native large size, or at `controlSize` where a capsule sits
     /// inside a row or a card (`.regular` beside a 40pt avatar). `.glass` colours its label (text, symbols and
     /// spinner) from the tint: the accent by default, or `labelColor` where the label should read as ink.
     /// (`tint(nil)` would not restore the accent; it leaves the label in the primary colour.)
     func lilyGlassButton(sizing: ButtonSizing = .flexible,
                          controlSize: ControlSize? = .large,
                          labelColor: Color? = nil) -> some View {
-        buttonStyle(.glass)
+        buttonStyle(.glass(LilyTheme.glass.interactive()))
             .tint(labelColor ?? .accentColor)
             .lilyButtonMetrics(sizing: sizing, controlSize: controlSize)
     }
@@ -43,7 +43,7 @@ extension View {
     /// A glyph in a plain glass circle, the quiet sibling of `lilyIconButton()`: the attach menu beside the composer's
     /// field, the viewer's Close and Share. The label reads as ink, like every glass button that is not a call to action.
     func lilyGlassIconButton() -> some View {
-        buttonStyle(.glass)
+        buttonStyle(.glass(LilyTheme.glass.interactive()))
             .tint(Color.lilyInk)
             .buttonBorderShape(.circle)
             .controlSize(.large)
@@ -61,7 +61,7 @@ extension View {
 
     /// A plain text action in an iOS 26 toolbar (Cancel, Done, Send, Edit): the bar draws the item's glass capsule and
     /// colours the label from the tint, so the ink goes in through the tint. A `.borderless` or custom style there
-    /// collapses the item to an icon-sized circle (`DraftSheet` records the "Ca…"), and the bar still dims a disabled
+    /// collapses the item to an icon-sized circle (`DraftScreen` records the "Ca…"), and the bar still dims a disabled
     /// tinted label itself.
     func lilyToolbarTextButton() -> some View {
         tint(Color.lilyInk)

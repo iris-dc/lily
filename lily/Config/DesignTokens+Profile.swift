@@ -4,7 +4,7 @@ import Foundation
 nonisolated extension DesignTokens.Symbols {
     /// The fixed mark beside the localized "Deleted user" name (`Tombstone`).
     static let deletedUser = "person.slash"
-    /// The delete summary's rows (`DeleteAccountSheet`): each mark names what the consequence touches — the words
+    /// The delete summary's rows (`DeleteAccountScreen`): each mark names what the consequence touches — the words
     /// carry the verb, so the marks stay the domains' own glyphs (groups, games, tournaments, messages).
     static let deletionGroupsTransferring = "person.2"
     static let deletionGroupsDeleted = "person.2.slash"

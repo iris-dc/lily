@@ -41,7 +41,7 @@ struct EventMapCardList: View {
             }
             .padding(DesignTokens.Spacing.sm)
             .frame(maxWidth: DesignTokens.Layout.mapSelectedCardWidth)
-            .glassEffect(.regular, in: .rect(cornerRadius: DesignTokens.Radius.card))
+            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.card))
         } else {
             cards
                 .frame(maxWidth: DesignTokens.Layout.mapSelectedCardWidth)
@@ -132,7 +132,7 @@ struct EventMapCardList: View {
             } label: {
                 Label(AppBranding.Events.moreBelow(cardsBelow), systemImage: DesignTokens.Symbols.moreBelow)
                     .labelStyle(.titleThenIcon)
-                    .font(LilyTheme.Fonts.caption.weight(.semibold))
+                    .font(LilyTheme.Fonts.caption)
             }
             .lilyProminentButton(sizing: .fitted, controlSize: .regular)
             .padding(.bottom, DesignTokens.Spacing.sm)

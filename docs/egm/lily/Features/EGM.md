@@ -28,7 +28,8 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 
 - Landing: [`./Landing/EGM.md`](./Landing/EGM.md) - the first screen for a signed-out visitor: a vertical paging intro
   of framed miniature screens over the aurora, with "Explore events" (guest) and "Sign in" pinned under every slide.
-- SignIn: [`./SignIn/EGM.md`](./SignIn/EGM.md) - the sign-in sheet and the email + password form; every credential
+- SignIn: [`./SignIn/EGM.md`](./SignIn/EGM.md) - the sign-in sheet, its options page (which a guest's profile sheet
+  pushes on its own stack instead of presenting the sheet, 2026-12-03) and the email + password form; every credential
   call goes through `SessionController` (`lily/Core/Auth`), validation through `CredentialsValidator`.
 - Shell: [`./Shell/EGM.md`](./Shell/EGM.md) - the `TabView` of Home, Explore and Chats (flag-gated) with the profile
   as a sheet behind the corner control on every tab root (the Profile tab removed 2026-11-07), the Home
@@ -72,12 +73,14 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   cache, which a preloader fills ahead for the caller's own open team tournaments (2026-11-29; a hint, the screen
   still loads).
 - Profile: [`./Profile/EGM.md`](./Profile/EGM.md) - the profile sheet (presented from the shell's corner button since
-  2026-11-07) and the caller's backend profile: the name other
-  players see (chosen on a card and sheet; the backend's "Player" until the user picks one) and the "About you" bio
-  (a card and sheet of its own) with a link into `SettingsScreen` (language, currency, the contact card, the legal
-  links and Sign out; 2026-11-07), or the guest prompt with the language, currency and contact rows inline;
-  `ProfileStore` is the one source of that profile over `ProfileRepository` (`GET` and `PUT /api/profile`); the
-  profile also holds the caller's interests, shown and edited on a card of the Interests feature.
+  2026-11-07) and the caller's backend profile: the name other players see (chosen on a card and the page it pushes;
+  the backend's "Player" until the user picks one) and the "About you" bio (a card and page of its own) with a link
+  into `SettingsScreen` (language, currency, the contact card, the legal links and Sign out; 2026-11-07), or the guest
+  prompt with the language, currency and contact rows inline; `ProfileStore` is the one source of that profile over
+  `ProfileRepository` (`GET` and `PUT /api/profile`); the profile also holds the caller's interests, shown and edited
+  on a card of the Interests feature. Everything the sheet opens is a page pushed on its stack, never a second sheet
+  (2026-12-03, one layer of sheets; the editors, the contact form, the delete flow and the guest's sign-in were sheets
+  over it before).
 - Interests: [`./Interests/EGM.md`](./Interests/EGM.md) - the sports a user says they are into (2026-12-01): asked
   once, of an account that registers on this device (2026-12-02; an account that existed and signs in is never
   asked), on a page the root draws over the shell, its tabs emptied under it (`InterestsPrompt` decides
@@ -88,7 +91,7 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   the next launch; closing the page is final; `ShellSync` waits for a landing registration's
   check before anything loads, and holds Explore's preload and the notification permission offer until the page
   goes),
-  said or changed from the "Interests" card and sheet on Profile;
+  said or changed from the "Interests" card on Profile and the page it pushes;
   one picker serves both. No data layer of its own: the choice is read and written through Profile's `ProfileStore`
   (`PUT /api/profile` with the interests alone), and a saved change makes the events, groups and tournaments lists
   reload, since Laurel orders them by it.

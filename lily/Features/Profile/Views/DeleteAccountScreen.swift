@@ -1,41 +1,35 @@
 import SwiftUI
 
-/// The delete-account flow (the deletion contract): the advisory counts summary with the always-true messages
-/// sentence, the destructive confirmation, the locked wait while the backend's job is claimed and the poll settles,
-/// and the one-time acknowledgment the sheet itself hosts — only its tap ends the session, so the surface it lives on
-/// survives to be acknowledged (the relocation contract's teardown order). Presented from Settings and from the terms
-/// sheet alike; mounts its own popup, since a sheet is drawn above the root's.
-struct DeleteAccountSheet: View {
+/// The delete-account flow (the deletion contract), pushed from Settings: the advisory counts summary with the
+/// always-true messages sentence, the destructive confirmation, the locked wait while the backend's job is claimed
+/// and the poll settles, and the one-time acknowledgment the page itself hosts — only its tap ends the session, so
+/// the surface it lives on survives to be acknowledged (the relocation contract's teardown order). The bar's back
+/// button leaves only before the confirm; past it the flow owns the page and the profile sheet around it.
+struct DeleteAccountScreen: View {
     @State private var viewModel: DeleteAccountViewModel
-    private let errorCenter: ErrorCenter
     @State private var isConfirming = false
-    @Environment(\.dismiss) private var dismiss
 
     private typealias Copy = AppBranding.DeleteAccount
 
-    init(viewModel: DeleteAccountViewModel, errorCenter: ErrorCenter) {
+    init(viewModel: DeleteAccountViewModel) {
         _viewModel = State(initialValue: viewModel)
-        self.errorCenter = errorCenter
     }
 
     var body: some View {
-        NavigationStack {
-            ContentScreen {
-                if viewModel.isDeleted {
-                    acknowledgment
-                } else if viewModel.isDeleting {
-                    deleting
-                } else {
-                    summary
-                }
+        ContentScreen {
+            if viewModel.isDeleted {
+                acknowledgment
+            } else if viewModel.isDeleting {
+                deleting
+            } else {
+                summary
             }
-            .navigationTitle(Copy.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
-            .tint(Color.lilyAccent)
         }
-        .presentationDetents([.large])
-        .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isLocked)
+        .navigationTitle(Copy.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(viewModel.isLocked)
+        .tint(Color.lilyAccent)
+        .interactiveDismissDisabled(viewModel.isLocked)
         .task { await viewModel.prepare() }
         .alert(Copy.dialogTitle, isPresented: $isConfirming) {
             Button(Copy.confirmAction, role: .destructive) {
@@ -45,8 +39,8 @@ struct DeleteAccountSheet: View {
         } message: {
             Text(Copy.irreversible)
         }
-        // The alert takes this node's tint; ink keeps Cancel visibly the plain way out (the sheet's own content
-        // re-tints itself accent inside its NavigationStack).
+        // The alert takes this node's tint; ink keeps Cancel visibly the plain way out (the page's own content
+        // re-tints itself accent above).
         .tint(Color.lilyInk)
     }
 
@@ -134,8 +128,8 @@ struct DeleteAccountSheet: View {
         }
     }
 
-    /// The one-time acknowledgment; only this tap triggers the account-deleted session end, which collapses the sheet
-    /// with everything under it over the signed-out landing.
+    /// The one-time acknowledgment; only this tap triggers the account-deleted session end, which collapses the
+    /// profile sheet with everything under it over the signed-out landing.
     private var acknowledgment: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
             EmptyStateView(symbolName: Tombstone.symbol, title: Copy.deletedTitle, message: Copy.deletedMessage)
@@ -147,20 +141,11 @@ struct DeleteAccountSheet: View {
             .padding(.bottom, DesignTokens.Spacing.xl)
         }
     }
-
-    /// Cancel leaves only before the confirm; past it the flow owns the sheet.
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if !viewModel.isLocked {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(AppBranding.Forms.cancel, role: .cancel) { dismiss() }
-                    .lilyToolbarTextButton()
-                    .accessibilityIdentifier(AccessibilityIdentifiers.deleteAccountCancel)
-            }
-        }
-    }
 }
 
 #Preview {
     let dependencies = AppDependencies.makeMock()
-    DeleteAccountSheet(viewModel: dependencies.makeDeleteAccountViewModel(), errorCenter: dependencies.errorCenter)
+    NavigationStack {
+        DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())
+    }
 }

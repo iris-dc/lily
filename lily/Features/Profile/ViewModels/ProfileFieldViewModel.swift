@@ -61,7 +61,7 @@ final class ProfileFieldViewModel<Draft: ProfileFieldDraft>: DraftSubmitting {
     /// does not need the read.
     var canSubmit: Bool { !isSubmitting && draft.isValid && draft.trimmedText != (field.current(in: store) ?? "") }
 
-    /// The sheet may open before the profile answered, or after a failed load: the field is filled once the value is
+    /// The editor may open before the profile answered, or after a failed load: the field is filled once the value is
     /// known, unless the user edited it meanwhile (an emptied bio is a choice: it clears).
     func prepare() async {
         await store.loadIfNeeded()

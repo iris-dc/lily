@@ -9,11 +9,17 @@ final class InMemoryChatHistoryCache: ChatHistoryCache, SessionObserver {
     private var rooms: [String: ChatRoomState] = [:]
     private let limit: Int
     private let activity: (any RoomActivityRecorder)?
+    /// The bubbles' linked text, read from these rooms' messages and dropped with them.
+    private let linkedText: MessageLinks
     private let logger: any Logging
 
-    init(limit: Int = AppConfig.Chat.roomCacheLimit, activity: (any RoomActivityRecorder)? = nil, logger: any Logging) {
+    init(limit: Int = AppConfig.Chat.roomCacheLimit,
+         activity: (any RoomActivityRecorder)? = nil,
+         linkedText: MessageLinks = .shared,
+         logger: any Logging) {
         self.limit = limit
         self.activity = activity
+        self.linkedText = linkedText
         self.logger = logger
     }
 
@@ -46,6 +52,7 @@ final class InMemoryChatHistoryCache: ChatHistoryCache, SessionObserver {
 
     func sessionDidEnd() {
         clear()
+        linkedText.forget()
         logger.debug(.cache, "Room caches cleared on sign-out")
     }
 }

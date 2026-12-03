@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension AppBranding {
-    /// Copy of the contact form: the row on Profile, the sheet, its hints and the thanks.
+    /// Copy of the contact form: the row on Profile, the page, its hints and the thanks.
     enum Feedback {
         static var rowTitle: String { localized("Contact & feedback") }
         static var rowSubtitle: String { localized("Questions, ideas and bug reports") }

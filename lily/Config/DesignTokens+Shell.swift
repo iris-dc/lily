@@ -1,12 +1,13 @@
 import UIKit
 
 nonisolated extension DesignTokens {
-    /// The tab bar's glyphs. The iOS 26 tab bar draws `Tab(_:systemImage:)` symbols at its own heavy weight and fills
-    /// most of them in both states, ignoring `symbolVariants` and `fontWeight`; a `UIImage` built with a symbol
-    /// configuration keeps its weight, is never auto-filled and takes the bar's point size, so `MainTabView` builds its
-    /// labels from one at this weight.
+    /// The tab bar's glyphs: plain outline shapes (a house, a magnifier, a bubble) drawn bold, so each reads as one
+    /// stroke. The iOS 26 tab bar draws `Tab(_:systemImage:)` symbols at its own weight and fills most of them in both
+    /// states, ignoring `symbolVariants` and `fontWeight`; a `UIImage` built with a symbol configuration keeps its
+    /// weight, is never auto-filled and takes the bar's point size, so `MainTabView` builds its labels from one at
+    /// this weight.
     enum TabBar {
-        static let symbolWeight: UIImage.SymbolWeight = .light
+        static let symbolWeight: UIImage.SymbolWeight = .bold
         /// The Chats tab's unread count, drawn into the glyph image (`TabBadgeRenderer`): the bar never moves its own
         /// badge (`badgePositionAdjustment` has no effect), so the count is placed by hand — its
         /// centre this far from the glyph's top-right corner (x into the glyph, y below its top; the system badge sat

@@ -73,7 +73,7 @@ final class LilyProfileTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
-    /// A new account's public name is the backend's default until the user picks one: the card says so, the sheet saves
+    /// A new account's public name is the backend's default until the user picks one: the card says so, the editor saves
     /// a changed name only, and the header shows the backend's answer.
     @MainActor
     func testChoosingADisplayNameOnProfileShowsIt() {
@@ -93,13 +93,13 @@ final class LilyProfileTests: LilyUITestCase {
         assertBecomesEnabled(save, "a changed valid name enables Save")
         save.tap()
 
-        XCTAssertTrue(app.navigationBars["Display name"].waitForNonExistence(timeout: 10), "the sheet closes on the answer")
+        XCTAssertTrue(app.navigationBars["Display name"].waitForNonExistence(timeout: 10), "the page pops on the answer")
         XCTAssertTrue(app.staticTexts["Alex Kim"].waitForExistence(timeout: 5), "the header shows the backend's answer")
         XCTAssertTrue(app.staticTexts["What other players see"].waitForExistence(timeout: 5), "the nudge is over")
         XCTAssertFalse(app.staticTexts["Player"].exists)
     }
 
-    /// A new account has nothing written about itself: the card nudges, the sheet saves a changed text only, and the
+    /// A new account has nothing written about itself: the card nudges, the editor saves a changed text only, and the
     /// card then shows what was written.
     @MainActor
     func testWritingAboutYouOnProfileShowsIt() {
@@ -119,9 +119,88 @@ final class LilyProfileTests: LilyUITestCase {
         assertBecomesEnabled(save, "a written text enables Save")
         save.tap()
 
-        XCTAssertTrue(app.navigationBars["About you"].waitForNonExistence(timeout: 10), "the sheet closes on the answer")
+        XCTAssertTrue(app.navigationBars["About you"].waitForNonExistence(timeout: 10), "the page pops on the answer")
         XCTAssertTrue(waitUntil(card, holds: "label CONTAINS %@", "Padel on Sundays, football when it rains."),
                       "the card shows what was written: \(card.label)")
+    }
+
+    /// Everything a profile card opens is a page pushed on the sheet's own stack, with the bar's back button as the
+    /// way out: never a second sheet over the profile.
+    @MainActor
+    func testProfileCardsPushTheirPagesOnTheSheet() {
+        tapSignInWithApple()
+        XCTAssertTrue(app.navigationBars["Explore"].waitForExistence(timeout: 10))
+        openProfileSheet()
+        let pages = [("profile-name", "Display name"), ("profile-about", "About you"), ("profile-interests", "Interests")]
+        let root = app.navigationBars["Profile"]
+        for (card, title) in pages {
+            let button = app.buttons[card]
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            waitUntilHittableAndStill(button)
+            button.tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5), "\(card) pushes \(title)")
+            XCTAssertTrue(root.waitForNonExistence(timeout: 5), "the page took the root's place; a sheet would leave it up")
+            XCTAssertFalse(app.buttons["Cancel"].exists, "a pushed page has the back button, not Cancel")
+            goBack(from: bar)
+            XCTAssertTrue(root.waitForExistence(timeout: 5), "Back returns to the profile root")
+        }
+
+        openSettings()
+        let settings = app.navigationBars["Settings"]
+        for (row, title) in [("profile-feedback", "Contact us"), ("settings-delete-account", "Delete account")] {
+            tapAfterScrolling(app.buttons[row])
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5), "\(row) pushes \(title)")
+            XCTAssertTrue(settings.waitForNonExistence(timeout: 5), "the page took Settings' place on the stack")
+            goBack(from: bar)
+            XCTAssertTrue(settings.waitForExistence(timeout: 5), "Back returns to Settings")
+        }
+    }
+
+    /// The bar's back button: the leading one, whatever stands at the bar's other end.
+    @MainActor
+    private func goBack(from bar: XCUIElement) {
+        let buttons = bar.buttons.allElementsBoundByIndex
+        let back = buttons.min { $0.frame.minX < $1.frame.minX }
+        XCTAssertNotNil(back, "a pushed page has a back button")
+        back?.tap()
+    }
+
+    /// A guest's Sign in on the profile pushes the sign-in options on the sheet's stack; signing in with the email
+    /// form two pages deep lands back on the root, now the account's own profile.
+    @MainActor
+    func testAGuestSignsInOnPagesPushedOnTheProfileSheet() {
+        relaunchAsGuest()
+        openProfileSheet()
+        openSignInSheet()
+        let email = app.buttons["Continue with Email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5), "Sign in pushes the options")
+        XCTAssertFalse(app.buttons["sign-in-close"].exists, "a pushed page has the back button, not Close")
+        let apple = app.buttons["Continue with Apple"]
+        waitUntilHittableAndStill(apple)
+        let restY = apple.frame.minY
+        email.tap()
+        let field = app.textFields["auth-email"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        waitUntilHittableAndStill(field)
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field brings the keyboard")
+        app.buttons["auth-back"].tap()
+        XCTAssertTrue(apple.waitForExistence(timeout: 5), "back to the providers")
+        waitUntilHittableAndStill(apple)
+        XCTAssertEqual(apple.frame.minY, restY, accuracy: 1, "the providers are where they were before the keyboard")
+
+        email.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        waitUntilHittableAndStill(field)
+        enter("jane.doe@example.com", into: field)
+        enter("long-enough", into: app.secureTextFields["auth-password"])
+        app.buttons["auth-submit"].tap()
+
+        XCTAssertTrue(app.buttons["profile-settings"].waitForExistence(timeout: 10), "the stack is back on the root, signed in")
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["auth-email"].waitForNonExistence(timeout: 5), "the sign-in pages are gone")
     }
 
     /// Sign out at the end of Settings returns to the landing and forgets the session: the next way in is a guest's.

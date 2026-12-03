@@ -5,10 +5,11 @@ Source: `lily/Features/SignIn/ViewModels/`
 ## Overview
 
 Two observable view models for the sign-in sheet. `SignInViewModel` drives the provider buttons and the push into the
-email form, owning the in-flight provider sign-in so a dismissed sheet can cancel it. `EmailSignInViewModel` holds the
-email, password and code fields and the three-step mode (sign in, sign up, confirm), validates them, and submits through
-the `SessionController`. Neither reports errors or logs: the session does both. Both are main-actor isolated by the app
-target's default; `EmailAuthMode` is `nonisolated` data.
+email form, owning the in-flight provider sign-in so the options page can cancel it when it disappears (covered by the
+email form or gone with its sheet; `SignInOptionsScreen` owns the model since 2026-12-03). `EmailSignInViewModel`
+holds the email, password and code fields and the three-step mode (sign in, sign up, confirm), validates them, and
+submits through the `SessionController`. Neither reports errors or logs: the session does both. Both are main-actor
+isolated by the app target's default; `EmailAuthMode` is `nonisolated` data.
 
 Files: `lily/Features/SignIn/ViewModels/SignInViewModel.swift`,
 `lily/Features/SignIn/ViewModels/EmailSignInViewModel.swift`.

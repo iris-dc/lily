@@ -39,7 +39,7 @@ struct TournamentTeamCard: View {
                         Text(entry.name).font(LilyTheme.Fonts.itemTitle)
                         Spacer(minLength: DesignTokens.Spacing.sm)
                         Text(Copy.seed(entry.seed))
-                            .lilyChip(.regular)
+                            .lilyChip()
                             .fixedSize()
                     }
                     Text(Copy.players(entry.memberCount, of: teamSize))

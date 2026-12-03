@@ -208,7 +208,7 @@ edge and read too heavy.
   place. Identifiers: `tournament-change-captain`, `tournament-make-captain-<userId>`.
 - **The actions sit on centred rows in a lighter face.** `FlowLayout(centersRows:)`
   (`FlowArrangement.leadingInset`) wraps the capsules and centres each row, whatever the language's label lengths;
-  the labels are `.subheadline` at regular weight instead of the semibold button face, since they sit among the
+  the labels are `.subheadline` at regular weight instead of the semibold button face (the button face is medium since 2026-12-03, `design-and-ui.md`), since they sit among the
   roster's body text.
 - Tests: `TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, `FlowArrangementTests`, and the UI walk
   `LilyTournamentTests.testChangeCaptainHandsTheTeamOver` on the Tempelhof Sevens.

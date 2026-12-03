@@ -70,8 +70,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   it after the call — the creation wizard's two sheet mounts).
 - `func lilyFormSheet(errorCenter: ErrorCenter, lockedWhile isBusy: Bool) -> some View`
   [`lily/Core/UI/Layout/FormSheet.swift:View.lilyFormSheet`]: `lilyFormSheet()` then
-  `interactiveDismissDisabled(isBusy)` and `errorPopup(errorCenter)`, for a sheet that writes (DraftSheet, ReportSheet,
-  FeedbackSheet, TeamNameSheet, MatchSheet); detents stay the sheet's own, set before it.
+  `interactiveDismissDisabled(isBusy)` and `errorPopup(errorCenter)`, for a sheet that writes (ReportSheet,
+  TeamNameSheet, MatchSheet, AddPlayerSheet, JoinGroupChatSheet, GroupChatInviteLinkSheet); detents stay the
+  sheet's own, set before it. Two callers left it 2026-12-03: `DraftSheet` takes the base `lilyFormSheet()` and
+  mounts `.errorPopup` itself, its page (`DraftScreen`) holding the lock, so the same page locks a sheet it is
+  pushed in; and the contact form, `FeedbackSheet` until then, is a page pushed inside the profile sheet.
 - `func lilyHoverable() -> some View` [`lily/Core/UI/Layout/HoverEffects.swift:View.lilyHoverable`]: `hoverEffect(.highlight)`.
 - `func selectedRowBackground(_ isSelected: Bool) -> some View`
   [`lily/Core/UI/Layout/SelectedRowBackground.swift:View.selectedRowBackground`]: an accent wash

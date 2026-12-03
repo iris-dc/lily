@@ -6,7 +6,8 @@ Source: `lily/Features/Profile/`
 
 The profile sheet (presented from the shell's corner button since 2026-11-07, the relocation contract; a tab before)
 and the caller's backend profile. The sheet shows the signed-in user (the name other players see and the
-bio under it, each with the card that edits it, the "Interests" card naming the sports the user is into
+bio under it, each with the card that edits it on a page pushed inside the sheet (2026-12-03; a sheet over the
+sheet before), the "Interests" card naming the sports the user is into
 (2026-12-01), and the account's email) with a link row into Settings (the language
 and currency dropdown cards, the contact card, the privacy policy read in place (2026-11-08, owner correction), the
 terms link, Sign out and Delete account), or the guest prompt with
@@ -29,7 +30,9 @@ level; the six subdirectories below hold them.
 - Models: [./Models/EGM.md](./Models/EGM.md) - `Profile` (`userId`, `displayName`, `createdAt`, `bio?`, `interests?`:
   absent until the account answered, empty for the answer none), `ProfileUpdateRequest` (`displayName?`, `bio?` or
   `interests?`, the absent ones left out), `DisplayNameDraft` and `AboutDraft` (the
-  typed text and its issues against `AppConfig.DisplayName` / `AppConfig.About`).
+  typed text and its issues against `AppConfig.DisplayName` / `AppConfig.About`), the profile sheet's push values
+  (`SettingsDestination`, `ActivityDestination`, `ProfileEditor`, `SignInDestination`) and `LegalDocument` (terms
+  or privacy, mapped back from the sign-up footnote's link tokens; 2026-12-03).
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteProfileRepository` (the four calls)
   and `MockProfileRepository` (Laurel's rules in memory: the default name on the first read, a rename trimmed and cut, a
   bio trimmed and cut and cleared by a blank, interests stored each once in the backend's order; a mock account starts
@@ -45,8 +48,12 @@ level; the six subdirectories below hold them.
   feedback gated behind an account), `SettingsScreen` (pushed from the signed-in root: language, currency, contact,
   the privacy policy and the terms of use each pushed in place (owner correction and decision 2026-11-08), Sign out
   and Delete account), `LegalScreen` (the shared reading rendering), `PrivacyPolicyScreen` and `TermsScreen` (the
-  policy and the terms read in place over `AppBranding.Privacy` / `AppBranding.Terms`, 2026-11-08), `DeleteAccountSheet` (the
+  policy and the terms read in place over `AppBranding.Privacy` / `AppBranding.Terms`, 2026-11-08),
+  `LegalDocumentScreen` (either of the two by its `LegalDocument`, what the sign-up footnote pushes inside the
+  sign-in sheet; 2026-12-03, replacing `LegalSheet`), `DeleteAccountScreen` (the
   delete flow: summary, destructive confirm, locked wait, one-time acknowledgment), `DisplayNameRow` and
-  `DisplayNameSheet`, `AboutRow` and `AboutSheet`, `LanguageRow` and
+  `DisplayNameScreen`, `AboutRow` and `AboutScreen`, `LanguageRow` and
   `CurrencyRow` over the shared `SettingsChoiceRow` popover card. `ProfileView` also shows `InterestsRow` and
-  presents `InterestsSheet`, both from `lily/Features/Interests/Views`.
+  pushes `InterestsScreen`, both from `lily/Features/Interests/Views`. Since 2026-12-03 the editors, the delete
+  flow and the guest's sign-in are pages pushed on the profile sheet's stack (`…Sheet` types presented over it
+  before): a sheet never presents another sheet.

@@ -215,6 +215,9 @@ nonisolated enum AppBranding {
     static var emailSignInSubtitle: String { localized("Use your email and a password.") }
     static var emailFieldPlaceholder: String { localized("Email") }
     static var passwordFieldPlaceholder: String { localized("Password") }
+    /// What the eye in the password field does, read out in place of its glyph.
+    static var showPasswordAction: String { localized("Show password") }
+    static var hidePasswordAction: String { localized("Hide password") }
     static var signUpSheetTitle: String { localized("Create your account") }
     static var signUpAction: String { localized("Sign up") }
     static var signUpPrompt: String { localized("New here? Create an account") }
@@ -235,7 +238,8 @@ nonisolated enum AppBranding {
 
     /// Confirmation step of the email form, after a sign-up (or a sign-in refused as unconfirmed).
     static var confirmEmailTitle: String { localized("Check your email") }
-    static var confirmationCodePlaceholder: String { localized("Confirmation code") }
+    /// What the code's field is called to VoiceOver; its boxes carry no placeholder.
+    static var confirmationCodeLabel: String { localized("Confirmation code") }
     static var confirmAction: String { localized("Confirm") }
     static var resendCodeAction: String { localized("Resend code") }
     static var backToSignInAction: String { localized("Back to sign in") }

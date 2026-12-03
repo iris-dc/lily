@@ -5,14 +5,15 @@ Source: `lily/Features/Interests/Views/`
 ## Overview
 
 Five views over `InterestsViewModel` ([ViewModels](../ViewModels/EGM.md)). `InterestsPicker` is the one picker the
-page and the editor share, a honeycomb of `InterestBubble`s (2026-12-02, the owner's choice of four rendered
-designs) with wrapping chips in its place at the accessibility text sizes. `InterestsOnboardingScreen` is the page
-an account that registers on this device sees once (2026-12-02; an account that existed is never shown it): the
-question, the picker, Skip in the bar and Continue pinned under the picker; the app root draws it over the shell while
-`InterestsPrompt.isDue` ([State](../State/EGM.md)) rather than presenting it. `InterestsSheet` is the editor Profile
-opens, over the shared `DraftSheet` (`lily/Core/UI/Components`). `InterestsRow` is the "Interests" card on Profile
-that names the chosen sports and opens the editor. Copy is `AppBranding.Interests`, identifiers and tokens the
-`+Interests` files of `lily/Config`.
+page and the editor share, a honeycomb of `InterestBubble`s (2026-12-02, the owner's choice of four rendered designs)
+with wrapping chips in its place at the accessibility text sizes. `InterestsOnboardingScreen` is the page an account
+that registers on this device sees once (2026-12-02; an account that existed is never shown it): the question, the
+picker, Skip in the bar and Continue pinned under the picker; the app root draws it over the shell while
+`InterestsPrompt.isDue` ([State](../State/EGM.md)) rather than presenting it. `InterestsScreen` is the editor Profile
+pushes inside its sheet, over the shared `DraftScreen` (`lily/Core/UI/Components`; until 2026-12-03 it was
+`InterestsSheet`, a sheet over `DraftSheet` presented above the profile sheet). `InterestsRow` is the "Interests" card
+on Profile that names the chosen sports and opens the editor. Copy is `AppBranding.Interests`, identifiers and tokens
+the `+Interests` files of `lily/Config`.
 
 ## Interface
 
@@ -28,7 +29,8 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
 - `InterestBubble(type: EventType, isSelected: Bool, action: () -> Void)`
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02): one sport as a plain `Button`
   filling the square its layout proposes: the type's `symbolName` glyph (`interestBubbleGlyphSize`, scaled with
-  `.caption2`, hidden from accessibility) over its `displayName` (`.caption2`, medium), on glass in a circle, in
+  `.caption2`, hidden from accessibility) over its `displayName` (`.caption2`, medium), on the app's plain glass
+  (`LilyTheme.glass`) in a circle, in
   Core's `PressFeedbackButtonStyle`, with the `.isSelected` trait when chosen. It sets no identifier; the picker
   does.
 - `InterestsOnboardingScreen(viewModel: InterestsViewModel, prompt: InterestsPrompt)`
@@ -46,11 +48,14 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   bar, where the list scrolls on, and only the bottom edge fades). The column ignores the keyboard's safe area at
   the bottom (`.ignoresSafeArea(.keyboard, edges: .bottom)`): the page can follow the email form's keyboard on its
   way down, and the pinned button must not ride it.
-- `InterestsSheet(viewModel: InterestsViewModel, errorCenter: ErrorCenter)`
-  `[lily/Features/Interests/Views/InterestsSheet.swift:InterestsSheet]`: a `DraftSheet` titled
+- `InterestsScreen(viewModel: InterestsViewModel)`
+  `[lily/Features/Interests/Views/InterestsScreen.swift:InterestsScreen]` (`InterestsSheet(viewModel:errorCenter:)`
+  until 2026-12-03): a `DraftScreen` titled
   `AppBranding.Interests.title` with Save (`AppBranding.Interests.save`, identifier
-  `AccessibilityIdentifiers.profileInterestsSave`) and Cancel (`profileInterestsCancel`) around a `ScrollView`
-  (`readableColumn()`): `AppBranding.Interests.footer`, what the choice is for, above the picker.
+  `AccessibilityIdentifiers.profileInterestsSave`) in the bar and no Cancel (`profileInterestsCancel` removed; the
+  bar's back button is the way out) around a `ScrollView`
+  (`readableColumn()`): `AppBranding.Interests.footer`, what the choice is for, above the picker. `ProfileView`
+  pushes it for `ProfileEditor.interests`.
 - `InterestsRow(store: ProfileStore, action: () -> Void)`
   `[lily/Features/Interests/Views/InterestsRow.swift:InterestsRow]`: a `SettingsLinkRow` (`lily/Core/UI/Components`)
   titled `AppBranding.Interests.title` with `DesignTokens.Symbols.interests`, identifier
@@ -79,14 +84,15 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   control is drawn or tappable behind the button, and the list is masked only to fade at its own bottom edge
   `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:InterestsOnboardingScreen.body]`.
 - Continue is enabled by `viewModel.canContinue || viewModel.isSubmitting`, so it waits for a pick and keeps its look
-  through its own request; the sheet's Save by `DraftSheet`'s `canSubmit || isSubmitting`, so it waits for a changed
+  through its own request; the editor's Save by `DraftScreen`'s `canSubmit || isSubmitting`, so it waits for a changed
   choice. The model's `submit()` guards on `canSubmit` itself, whatever either button's state said
   `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:continueBar]`,
-  `[lily/Core/UI/Components/DraftSheet.swift:DraftSheet]`.
+  `[lily/Core/UI/Components/DraftScreen.swift:DraftScreen]`.
 - Errors: the page mounts no popup of its own; a failed Continue reaches the root's `.errorPopup`, which draws above
-  the page. The sheet's popup, grabber and dismissal lock are `DraftSheet`'s
-  (`lilyFormSheet(errorCenter:lockedWhile:)`), as are its `.task { await viewModel.prepare() }` and its closing when
-  `isDone` `[lily/Features/Interests/Views/InterestsSheet.swift:InterestsSheet]`.
+  the page. The editor mounts none either (2026-12-03): pushed inside the profile sheet, a failed Save draws in
+  that sheet's popup. Its lock while the save is out (no back button, no swipe on the sheet around it), its
+  `.task { await viewModel.prepare() }` and its pop when `isDone` are `DraftScreen`'s
+  `[lily/Features/Interests/Views/InterestsScreen.swift:InterestsScreen]`.
 - The picker is one view with one identifier per type on the page and in the editor alike, so a UI test taps
   `interest-<wireName>` on either; the bubbles and the chips carry the same identifiers, so the text size changes
   the drawing only `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
@@ -101,7 +107,8 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   branch, so choosing never swaps the view
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`,
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.scale]`.
-- The glass is `.regular`, never `.interactive()`: the interactive glass swelled a pressed circle to about 1.19 of
+- The glass is `LilyTheme.glass` (the app's smoked `.regular`; the bare `.regular` until 2026-12-03), never
+  `.interactive()`: the interactive glass swelled a pressed circle to about 1.19 of
   its size, into its neighbours, and redrew the fill's glow in steps while it settled (the first recording,
   2026-12-02). The press is `PressFeedbackButtonStyle(motion:)` instead: dimmed, and slightly shrunk while movement
   is allowed, exactly while held `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`.
@@ -117,7 +124,7 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
 
 - Through `InterestsViewModel`: the interests write, its log lines and the popup on a failed Continue or Save
   (`submit()`), the profile read and the quiet write of the answer none for an account the backend says never
-  answered (`skip()`), the profile read on the sheet's `prepare()`.
+  answered (`skip()`), the profile read on the editor's `prepare()`.
 - `InterestsPrompt.settle()` from the page when the model is done and when the page disappears
   `[lily/Features/Interests/Views/InterestsOnboardingScreen.swift:InterestsOnboardingScreen.body]`.
 - `DraftSubmitButton` and `AsyncButton` spawn one `Task` per tap (`lily/Core/UI/Components`); `InterestsRow` calls
@@ -135,6 +142,8 @@ that names the chosen sports and opens the editor. Copy is `AppBranding.Interest
   nudges, the editor's Save waits for a changed choice and the card then names it;
   `testAnAccountThatExistedIsNotAskedItsInterests`, 2026-12-02: a sign-in under `-mock-interests` lands in the
   shell with no page, and the card nudges). The honeycomb's arithmetic is
-  `lilyTests/UI/HoneycombArrangementTests.swift` (Core's). The rendered page, sheet and card are checked by
+  `lilyTests/UI/HoneycombArrangementTests.swift` (Core's); that the card pushes the editor as a page of the profile
+  sheet is `LilyProfileTests.testProfileCardsPushTheirPagesOnTheSheet` (2026-12-03). The rendered page, editor and
+  card are checked by
   screenshot on a simulator per `AGENTS.md`, the bubbles' tap by a recording
   (`docs/notes/profile-and-feedback.md`, 2026-12-02).

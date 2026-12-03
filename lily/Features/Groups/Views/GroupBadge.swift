@@ -8,7 +8,7 @@ struct GroupBadge: View {
 
     var body: some View {
         Label(ref.name, systemImage: DesignTokens.Symbols.groups)
-            .lilyChip(.regular)
+            .lilyChip()
             .lineLimit(1)
             .truncationMode(.tail)
             .layoutPriority(-1)

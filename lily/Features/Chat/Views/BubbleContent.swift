@@ -3,7 +3,8 @@ import SwiftUI
 /// What a bubble holds: the quoted original above, the attachments between, the words below, each only when there is
 /// one, stacked by `QuoteStack` so a short message still hugs its words. Pictures and videos alone are the bubble
 /// themselves (no fill, no padding, the bubble's own corner radius; `BubbleFill.standsAlone` decides), a file card sits
-/// on the fill. Plain fills, never glass: a chat scrolls dozens of these at once.
+/// on the fill. Web addresses in the words are links (`MessageLinks`); where a tap leads is the transcript's
+/// (`MessageLinkOpener`). Plain fills, never glass: a chat scrolls dozens of these at once.
 struct BubbleContent<Media: View>: View {
     let text: String
     let quote: ReplyQuote?
@@ -30,7 +31,9 @@ struct BubbleContent<Media: View>: View {
                         .clipShape(.rect(cornerRadius: DesignTokens.Radius.quote))
                 }
                 if !text.isEmpty {
-                    Text(verbatim: text)
+                    // A link is underlined in the bubble's own ink: the accent would vanish on the caller's fill.
+                    Text(MessageLinks.shared.attributed(text))
+                        .tint(BubbleInk(own: own).primary)
                 }
             }
             .bubbleFill(own: own)

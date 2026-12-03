@@ -1,20 +1,17 @@
 import SwiftUI
 
-/// The display name editor: one field and Save in the bar, over the shared `DraftSheet` (Cancel, the popup, the close
-/// once the backend answered). The footer says where the name shows, or that it is over the cap.
-struct DisplayNameSheet: View {
+/// The display name editor, pushed from Profile: one field and Save in the bar, over the shared `DraftScreen` (the
+/// way back once the backend answered). The footer says where the name shows, or that it is over the cap.
+struct DisplayNameScreen: View {
     let viewModel: DisplayNameViewModel
-    let errorCenter: ErrorCenter
 
     private typealias Copy = AppBranding.DisplayName
 
     var body: some View {
-        DraftSheet(viewModel: viewModel,
-                   title: Copy.title,
-                   submitTitle: Copy.save,
-                   cancelIdentifier: AccessibilityIdentifiers.profileNameCancel,
-                   submitIdentifier: AccessibilityIdentifiers.profileNameSave,
-                   errorCenter: errorCenter) { model in
+        DraftScreen(viewModel: viewModel,
+                    title: Copy.title,
+                    submitTitle: Copy.save,
+                    submitIdentifier: AccessibilityIdentifiers.profileNameSave) { model in
             @Bindable var model = model
             Form {
                 Section {
@@ -39,5 +36,7 @@ struct DisplayNameSheet: View {
 
 #Preview {
     let dependencies = AppDependencies.makeMock()
-    DisplayNameSheet(viewModel: dependencies.makeDisplayNameViewModel(), errorCenter: dependencies.errorCenter)
+    NavigationStack {
+        DisplayNameScreen(viewModel: dependencies.makeDisplayNameViewModel())
+    }
 }

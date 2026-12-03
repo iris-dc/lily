@@ -95,7 +95,7 @@ struct LocationPickerView: View {
             .font(.title3.weight(.semibold))
             .foregroundStyle(Color.lilyAccent)
             .frame(width: DesignTokens.Layout.locationPickerPinSize, height: DesignTokens.Layout.locationPickerPinSize)
-            .glassEffect(.regular, in: .circle)
+            .glassEffect(LilyTheme.glass, in: .circle)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

@@ -2,24 +2,25 @@ import SwiftUI
 
 /// Email + password form, pushed inside the sign-in sheet. Its third step, the confirmation code, replaces the
 /// credential fields once the pool asks for the code. Its navigation bar holds a back button, as the sheet's first
-/// screen's holds Close, so the two titles sit at one height and nothing shifts after the push.
+/// screen's holds Close, so the two titles sit at one height and nothing shifts after the push. The legal documents
+/// the sign-up footnote names are pushed over the form on the same stack (`EmailSignInView+Agreement`).
 struct EmailSignInView: View {
     @State private var viewModel: EmailSignInViewModel
     @FocusState private var focusedField: Field?
     /// The sheet's detent, the sheet's own state: the form grows the sheet before a field takes the focus and gives it
     /// back when the focus goes (`focus(_:)`, `goBack`).
     @Binding private var detent: PresentationDetent
-    /// Ride along for the legal sheets the sign-up footnote presents (`LegalSheet`).
-    private let errorCenter: ErrorCenter
     private let language: AppLanguage
-    @State private var presentedLegal: LegalSheet.Document?
+    /// The legal document pushed over the form.
+    @State private var presentedLegal: LegalDocument?
+    /// Whether the eye shows the password as typed; hidden again at every change of step.
+    @State private var showsPassword = false
     @Environment(\.dismiss) private var dismiss
 
     private enum Field { case email, password, code }
 
-    init(session: SessionController, errorCenter: ErrorCenter, language: AppLanguage, detent: Binding<PresentationDetent>) {
+    init(session: SessionController, language: AppLanguage, detent: Binding<PresentationDetent>) {
         _viewModel = State(initialValue: EmailSignInViewModel(session: session))
-        self.errorCenter = errorCenter
         self.language = language
         _detent = detent
     }
@@ -39,10 +40,7 @@ struct EmailSignInView: View {
                         credentialFields
                     }
                     submitButton
-                    if viewModel.mode == .confirm {
-                        resendButton
-                    }
-                    modeToggle
+                    textActions
                     if viewModel.mode == .signUp {
                         agreementFootnote
                     }
@@ -57,19 +55,33 @@ struct EmailSignInView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { backButton }
         }
-        .onChange(of: viewModel.mode) { _, mode in focus(mode == .confirm ? .code : .email) }
+        .onChange(of: viewModel.mode) { _, mode in
+            showsPassword = false
+            focus(mode == .confirm ? .code : .email)
+        }
         // A focus that arrives with the sheet still half (VoiceOver activates a field itself) grows it late rather than
-        // leaving the keyboard to push it.
-        .onChange(of: focusedField) { _, field in
+        // leaving the keyboard to push it; a document is read on the whole sheet.
+        .onChange(of: wantsLargeSheet) { _, large in
             withAnimation(.smooth(duration: DesignTokens.Duration.normal)) {
-                detent = field == nil ? .medium : .large
+                detent = large ? .large : .medium
             }
         }
-        .sheet(item: $presentedLegal) { document in
-            LegalSheet(document: document, language: language, errorCenter: errorCenter)
+        .navigationDestination(item: $presentedLegal) { document in
+            LegalDocumentScreen(document: document, language: language)
         }
-        // The sheet cannot reach this view model, so the form stops its own submit when it goes away.
+        // The sheet cannot reach this view model, so the form stops its own submit when it goes away. A document
+        // pushed over the form hides it too, which is why none opens while a call is out (`openLegal`).
         .onDisappear { viewModel.cancel() }
+    }
+
+    private var wantsLargeSheet: Bool { focusedField != nil || presentedLegal != nil }
+
+    /// Pushes a legal document over the form; the keyboard goes as the page comes. Not while a call is out: the push
+    /// would end it (`onDisappear`) with its outcome unknown.
+    func openLegal(_ document: LegalDocument) {
+        guard !viewModel.isBusy else { return }
+        presentedLegal = document
+        focusedField = nil
     }
 
     private var credentialFields: some View {
@@ -85,14 +97,17 @@ struct EmailSignInView: View {
                 .lilyField()
                 .firstTapGrowsTheSheet(detent: detent) { focus(.email) }
                 .accessibilityIdentifier(AccessibilityIdentifiers.authEmail)
-            SecureField(AppBranding.passwordFieldPlaceholder, text: $viewModel.password)
-                .textContentType(viewModel.mode == .signUp ? .newPassword : .password)
+            PasswordField(placeholder: AppBranding.passwordFieldPlaceholder,
+                          text: $viewModel.password,
+                          isRevealed: $showsPassword,
+                          contentType: viewModel.mode == .signUp ? .newPassword : .password,
+                          identifiers: .init(field: AccessibilityIdentifiers.authPassword,
+                                             shownText: AccessibilityIdentifiers.authPasswordShown,
+                                             reveal: AccessibilityIdentifiers.authPasswordReveal),
+                          interceptsTaps: detent != .large,
+                          takeFocus: { focus(.password) },
+                          onSubmit: { viewModel.submit() })
                 .focused($focusedField, equals: .password)
-                .submitLabel(.go)
-                .onSubmit { viewModel.submit() }
-                .lilyField()
-                .firstTapGrowsTheSheet(detent: detent) { focus(.password) }
-                .accessibilityIdentifier(AccessibilityIdentifiers.authPassword)
             Text(viewModel.passwordHint)
                 .font(LilyTheme.Fonts.caption)
                 .foregroundStyle(.secondary)
@@ -101,13 +116,12 @@ struct EmailSignInView: View {
     }
 
     private var codeField: some View {
-        TextField(AppBranding.confirmationCodePlaceholder, text: $viewModel.code)
-            .keyboardType(.numberPad)
-            .textContentType(.oneTimeCode)
+        CodeBoxesField(code: $viewModel.code,
+                       length: AppConfig.Cognito.confirmationCodeLength,
+                       label: AppBranding.confirmationCodeLabel,
+                       identifier: AccessibilityIdentifiers.authConfirmationCode)
             .focused($focusedField, equals: .code)
-            .lilyField()
             .firstTapGrowsTheSheet(detent: detent) { focus(.code) }
-            .accessibilityIdentifier(AccessibilityIdentifiers.authConfirmationCode)
     }
 
     /// The keyboard never moves the sheet: a half sheet the keyboard pushes up follows every change of the keyboard's
@@ -158,6 +172,17 @@ struct EmailSignInView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.authSubmit)
     }
 
+    /// The text actions under the submit. The code step's two stack flush: each label carries its own 44 pt hit
+    /// area, whose slack keeps them apart while they read as one group.
+    private var textActions: some View {
+        VStack(spacing: DesignTokens.Spacing.stackedTextActions) {
+            if viewModel.mode == .confirm {
+                resendButton
+            }
+            modeToggle
+        }
+    }
+
     private var resendButton: some View {
         textButton(AppBranding.resendCodeAction, identifier: AccessibilityIdentifiers.authResendCode) {
             viewModel.resendCode()
@@ -179,49 +204,6 @@ struct EmailSignInView: View {
         }
         .lilyTextButton(font: LilyTheme.Fonts.caption)
         .accessibilityIdentifier(identifier)
-    }
-
-    /// Stand-ins formatted into the agreement copy in place of the two document names (`InviteSentence`'s pattern).
-    private static let termsMarker = "\u{FFFC}1"
-    private static let privacyMarker = "\u{FFFC}2"
-
-    /// "By creating an account you agree to the Terms of use and Privacy policy": one localized sentence whose two
-    /// names are tappable runs opening the in-app documents as sheets. Ink and underlined, not the accent, which
-    /// never colours text below the headline size; each language orders the sentence its own way around the names.
-    private var agreementFootnote: some View {
-        Text(agreementText)
-            .font(LilyTheme.Fonts.caption)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .environment(\.openURL, OpenURLAction { url in
-                guard let document = LegalSheet.Document(agreementURL: url) else { return .systemAction }
-                presentedLegal = document
-                return .handled
-            })
-            .accessibilityIdentifier(AccessibilityIdentifiers.authAgreement)
-    }
-
-    private var agreementText: AttributedString {
-        var text = AttributedString(AppBranding.signUpAgreement(terms: Self.termsMarker, privacy: Self.privacyMarker))
-        replaceMarker(Self.termsMarker,
-                      with: AppBranding.Moderation.termsLink,
-                      opening: AppConfig.Legal.termsLink,
-                      in: &text)
-        replaceMarker(Self.privacyMarker,
-                      with: AppBranding.Moderation.privacyLink,
-                      opening: AppConfig.Legal.privacyLink,
-                      in: &text)
-        return text
-    }
-
-    private func replaceMarker(_ marker: String, with name: String, opening url: URL, in text: inout AttributedString) {
-        guard let range = text.range(of: marker) else { return }
-        var link = AttributedString(name)
-        link.link = url
-        link.underlineStyle = .single
-        link.foregroundColor = Color.lilyInk
-        text.replaceSubrange(range, with: link)
     }
 }
 
@@ -245,9 +227,6 @@ private extension View {
     @Previewable @State var detent: PresentationDetent = .medium
     let dependencies = AppDependencies.makeMock()
     NavigationStack {
-        EmailSignInView(session: dependencies.sessionController,
-                        errorCenter: dependencies.errorCenter,
-                        language: .english,
-                        detent: $detent)
+        EmailSignInView(session: dependencies.sessionController, language: .english, detent: $detent)
     }
 }

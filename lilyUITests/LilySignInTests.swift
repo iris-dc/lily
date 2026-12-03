@@ -64,14 +64,18 @@ final class LilySignInTests: LilyUITestCase {
         sleep(1)
         XCTAssertEqual(codeTitle.frame.minY, grownTitleY, accuracy: 1, "the sheet stays large through the code step")
         XCTAssertTrue(app.staticTexts["We sent a code to jane.doe@example.com"].exists)
-        XCTAssertTrue(app.buttons["auth-resend-code"].exists)
-        XCTAssertEqual(app.buttons["auth-mode-toggle"].label, "Back to sign in")
+        let resend = app.buttons["auth-resend-code"]
+        let backToSignIn = app.buttons["auth-mode-toggle"]
+        XCTAssertTrue(resend.exists)
+        XCTAssertEqual(backToSignIn.label, "Back to sign in")
+        XCTAssertEqual(backToSignIn.frame.minY, resend.frame.maxY, accuracy: 1, "the two text actions stack as one group")
         let code = app.textFields["auth-confirmation-code"]
         XCTAssertTrue(code.exists)
         XCTAssertFalse(app.buttons["auth-submit"].isEnabled, "Confirm waits for a complete code")
         attachScreenshot(named: "confirm-code")
 
-        enter("123456", into: code)
+        enter("1234567", into: code)
+        XCTAssertEqual(code.value as? String, "123456", "the boxes hold the code's six digits and no more")
         assertBecomesEnabled(app.buttons["auth-submit"], "a complete code enables Confirm")
         app.buttons["auth-submit"].tap()
 
@@ -79,12 +83,14 @@ final class LilySignInTests: LilyUITestCase {
     }
 
     /// The sign-up form carries the agreement footnote (owner decision 2026-11-08: agreement is by use, the app
-    /// never prompts to accept terms), and its two names open the in-app documents as sheets over the form.
+    /// never prompts to accept terms), and its two names push the in-app documents over the form, which keeps what
+    /// was typed for the way back.
     @MainActor
     func testSignUpShowsTheAgreementFootnoteWithWorkingLinks() {
         openEmailForm()
         app.buttons["auth-mode-toggle"].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
+        enter("jane.doe@example.com", into: app.textFields["auth-email"])
 
         let footnote = app.staticTexts["auth-agreement"]
         XCTAssertTrue(footnote.waitForExistence(timeout: 5), "the sign-up form carries the agreement footnote")
@@ -96,8 +102,11 @@ final class LilySignInTests: LilyUITestCase {
         XCTAssertTrue(termsLink.waitForExistence(timeout: 5), "the document names are tappable links")
         termsLink.tap()
         XCTAssertTrue(app.otherElements["settings-terms-of-use"].waitForExistence(timeout: 5), "the terms open in the app")
-        app.buttons["legal-close"].tap()
-        XCTAssertTrue(footnote.waitForExistence(timeout: 5), "Close returns to the form")
+        XCTAssertTrue(app.buttons["auth-back"].waitForNonExistence(timeout: 5),
+                      "the terms are a page pushed over the form, not a sheet with the form still under it")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(footnote.waitForExistence(timeout: 5), "Back returns to the form")
+        XCTAssertEqual(app.textFields["auth-email"].value as? String, "jane.doe@example.com", "the form kept what was typed")
     }
 }
 

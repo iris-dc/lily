@@ -28,7 +28,7 @@ struct TeamMemberRow: View {
                       deleted: member.deleted) {
                 if isCaptain {
                     Label(AppBranding.Tournaments.captain, systemImage: DesignTokens.Symbols.captain)
-                        .lilyChip(.regular)
+                        .lilyChip()
                 }
             }
         }

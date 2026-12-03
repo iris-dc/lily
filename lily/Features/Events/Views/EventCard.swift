@@ -21,7 +21,7 @@ struct EventCard: View {
     @ViewBuilder private func chips(badgeCapped: Bool) -> some View {
         EventTypeChip(type: event.type).fixedSize()
         if !event.isFree {
-            Text(event.priceText).lilyChip(.regular).fixedSize()
+            Text(event.priceText).lilyChip().fixedSize()
         }
         if let group = event.group {
             GroupBadge(ref: group, capsWidth: badgeCapped)

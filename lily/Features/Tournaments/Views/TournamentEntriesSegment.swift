@@ -84,7 +84,7 @@ struct EntryRow: View {
 
     private var seedChip: some View {
         Text(Copy.seed(entry.seed))
-            .lilyChip(.regular)
+            .lilyChip()
             .fixedSize()
     }
 

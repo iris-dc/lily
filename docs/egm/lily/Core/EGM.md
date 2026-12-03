@@ -73,11 +73,11 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   never a guest.
 - System: [`./System/EGM.md`](./System/EGM.md) - the `Pasteboard` seam, `Calendar.nextFullHour(after:)`,
   `FileManager.removeItemIfPresent(at:)`.
-- UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and
-  field modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftSheet`), Layout (`LayoutMode`,
-  `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, grids, `readableColumn`, `lilyFormSheet`, tab-bar hiding), Effects (the
-  `nonisolated` aurora and grain arithmetic, `LaunchAnimations`), Theme (`LilyTheme`) and Interfaces
-  (`DraftSubmitting`).
+- UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and field
+  modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftScreen` and `DraftSheet`), Layout
+  (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, grids, `readableColumn`, `lilyFormSheet`,
+  tab-bar hiding), Effects (the `nonisolated` aurora and grain arithmetic, `LaunchAnimations`), Theme (`LilyTheme`)
+  and Interfaces (`DraftSubmitting`).
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and
   `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`.

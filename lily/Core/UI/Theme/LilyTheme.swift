@@ -12,12 +12,15 @@ enum LilyTheme {
         static var screenTitle: Font { .system(.largeTitle, weight: .bold) }
         static var cardTitle: Font { .system(.title3, design: .default, weight: .semibold) }
         static var sectionTitle: Font { .system(.title2, design: .default, weight: .bold) }
-        static var button: Font { .system(.body, design: .default, weight: .semibold) }
+        /// Medium, not semibold: a label inside a capsule already has the capsule's weight around it.
+        static var button: Font { .system(.body, design: .default, weight: .medium) }
         /// The glyph of the floating create button: heavier and larger than button text so it reads from across the screen.
         static var floatingAction: Font { .system(.title2, design: .default, weight: .bold) }
         /// The name line of a row, tile or card over a caption: conversation rows, carousel tiles, the inbox cards, an entry.
         static var itemTitle: Font { .system(.body, design: .default, weight: .semibold) }
         static var caption: Font { .system(.footnote, design: .default, weight: .medium) }
+        /// A digit in a one-time code's box.
+        static var codeDigit: Font { .system(.title2, design: .default, weight: .semibold) }
         /// A sport's glyph inside its filled mark of `size` points (`AvatarCircle` with the sport tint).
         static func sportGlyph(size: CGFloat) -> Font {
             .system(size: size * DesignTokens.Layout.sportGlyphFraction, weight: .semibold)
@@ -44,10 +47,14 @@ enum LilyTheme {
         static var time: Date.FormatStyle { Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLocale.locale) }
     }
 
+    /// The app's plain glass: Liquid Glass smoked with black, the one surface of every card, field, chip and glass
+    /// button. Glass that carries a colour (the accent popup, an avatar's tint, a sport's mark) tints itself instead.
+    static var glass: Glass { .regular.tint(Color.black.opacity(DesignTokens.Opacity.darkGlassTint)) }
+
     /// The selected look of toggling glass controls (map pins, `ChoiceChip`): accent glass with a white label when on,
-    /// plain glass with an ink label when off. A control that is a sport's mark takes the sport fill and the label colour.
+    /// the app's plain glass with an ink label when off. A control that is a sport's mark takes the sport fill and the label colour.
     static func selectionGlass(isSelected: Bool) -> Glass {
-        isSelected ? .regular.tint(Color.lilyAccent) : .regular
+        isSelected ? .regular.tint(Color.lilyAccent) : glass
     }
 
     static func selectionLabelColor(isSelected: Bool) -> Color {
@@ -55,7 +62,7 @@ enum LilyTheme {
     }
 
     /// Ember mesh colors, row by row, for the 4x4 aurora. `intensities` scale each cell's opacity (ripple and breath).
-    /// The app is dark-only for now, so there is a single palette: maroon mass, raspberry core, amber ember on near-black.
+    /// The app is dark-only for now, so there is a single palette: maroon mass and raspberry core on near-black.
     /// The core has its own colorset (`LilyAuroraCore`) so retuning the interactive accent leaves the background alone.
     static func auroraColors(intensities: [Double]) -> [Color] {
         zip(AuroraPalette.roles, intensities).map { auroraColor(for: $0, intensity: $1) }
@@ -69,8 +76,6 @@ enum LilyTheme {
             return scaled(.lilyAccentDeep, opacity: AuroraPalette.massOpacity(density), by: intensity)
         case .core:
             return scaled(.lilyAuroraCore, opacity: DesignTokens.Aurora.coreOpacity, by: intensity)
-        case .ember:
-            return scaled(.lilySecondary, opacity: DesignTokens.Aurora.emberOpacity, by: intensity)
         }
     }
 

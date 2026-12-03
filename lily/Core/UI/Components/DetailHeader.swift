@@ -31,7 +31,7 @@ struct DetailHeader: View {
                 Text(status)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .lilyChip(.regular)
+                    .lilyChip()
                     .transition(.opacity)
             }
         }

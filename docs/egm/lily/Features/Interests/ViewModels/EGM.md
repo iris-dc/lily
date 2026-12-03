@@ -8,11 +8,11 @@ Source: `lily/Features/Interests/ViewModels/`
 is ticked, a save that replaces the stored choice, and the page's Skip, which closes the page at once and stores the
 answer none for an account the backend says never answered (the page stays closed whether or not that write lands:
 [`../State/EGM.md`](../State/EGM.md), 2026-12-02). It conforms to Core's `DraftSubmitting`
-(`lily/Core/UI/Interfaces`), so the editor rides the
-shared `DraftSheet`; the page drives it directly. The write is `ProfileStore.updateInterests(to:)`
-([`../../Profile/State/EGM.md`](../../Profile/State/EGM.md)), which settles a lost answer by reading the profile
-back; a refusal, or an outcome the store could not settle, reaches the popup and keeps the choice. One model is built
-per presentation by `AppDependencies.makeInterestsViewModel()` (`lily/App/AppDependencies+Profile.swift`).
+(`lily/Core/UI/Interfaces`), so the editor rides the shared `DraftScreen` (`DraftSheet` until 2026-12-03); the page
+drives it directly. The write is `ProfileStore.updateInterests(to:)`
+([`../../Profile/State/EGM.md`](../../Profile/State/EGM.md)), which settles a lost answer by reading the profile back;
+a refusal, or an outcome the store could not settle, reaches the popup and keeps the choice. One model is built per
+presentation by `AppDependencies.makeInterestsViewModel()` (`lily/App/AppDependencies+Profile.swift`).
 
 ## Interface
 

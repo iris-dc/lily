@@ -63,7 +63,7 @@ final class LilySettingsTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
-    /// The delete flow end to end on the mock backend: the Settings row opens the sheet, the summary shows the mock
+    /// The delete flow end to end on the mock backend: the Settings row pushes the page, the summary shows the mock
     /// counts with the zero-count line dropped and the unconditional messages sentence, the destructive dialog's
     /// confirm runs the locked wait, the one-time acknowledgment shows, and acknowledging lands signed out on the
     /// landing (the pinned teardown order: nothing ends before that tap).
@@ -89,12 +89,26 @@ final class LilySettingsTests: LilyUITestCase {
         let acknowledge = app.buttons["delete-account-acknowledge"]
         XCTAssertTrue(acknowledge.waitForExistence(timeout: 15), "the poll settles on the mock's tombstone 401")
         XCTAssertTrue(labelled("Your account was deleted").exists)
+        assertTheDeletePageHasNoWayOut(but: acknowledge)
         acknowledge.tap()
         XCTAssertTrue(app.buttons["Explore events"].waitForExistence(timeout: 10),
                       "only the acknowledge tap ends the session, over the landing")
         XCTAssertTrue(app.tabBars.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertFalse(labelled("Session expired").waitForExistence(timeout: 2),
                        "the account-deleted end suppresses the expired-session popup over the landing")
+    }
+
+    /// Past the confirm the flow owns the page and the profile sheet around it: no back button, no swipe back from
+    /// the edge, no drag on the sheet. Leaving here would strand a deleted account in a shell that looks signed in.
+    @MainActor
+    private func assertTheDeletePageHasNoWayOut(but acknowledge: XCUIElement) {
+        XCTAssertEqual(app.navigationBars["Delete account"].buttons.count, 0, "the bar offers no way back")
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        let grabber = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+        grabber.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        waitUntilHittableAndStill(acknowledge)
+        XCTAssertTrue(app.navigationBars["Delete account"].exists, "neither the edge swipe nor the sheet's drag left the page")
     }
 
     /// `-mock-deleted-user`: the Kickers room carries a line whose sender deleted their account, rendered under the

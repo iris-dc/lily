@@ -213,8 +213,9 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
   transparent screens. The aurora, the grain and the fade-in follow the wall clock (`AuroraGeometry`, `FilmGrain`,
   `AuroraReveal`); phases are reduced modulo their period in `Double` before becoming `Float`.
 - Design language: SF Pro only with tight tracking, accent `#B72734` (`LilyAccent`) over maroon `#5E0C26`, the aurora
-  core frozen at `#B31B3F`, amber as a sparing secondary, Liquid Glass surfaces, dark only, native iOS 26 buttons. Chat
-  bubbles are plain fills, never glass. The decisions the user made by eye are in `docs/notes/design-and-ui.md`; do not
+  core frozen at `#B31B3F`, amber as a sparing secondary (never in the aurora), Liquid Glass surfaces smoked dark
+  (`LilyTheme.glass` is the one plain glass: no `.glassEffect(.regular` or `.buttonStyle(.glass)` at a call site), dark
+  only, native iOS 26 buttons with medium-weight labels, bold outline tab glyphs. Chat bubbles are plain fills, never glass. The decisions the user made by eye are in `docs/notes/design-and-ui.md`; do not
   revisit them without new evidence. Motion that is not the user's own drag reads `\.motion` (`MotionPreference`, set
   once by the root's `motionProvider()`), never `accessibilityReduceMotion` directly.
 - Buttons go through `lilyProminentButton(sizing:)` / `lilyGlassButton(sizing:labelColor:)`, text-only buttons through
@@ -231,6 +232,9 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
   the identifier is stamped on every child and overrides theirs.
 - Sheets that are forms use `lilyFormSheet()` and `readableColumn()`; one with a single submit uses
   `lilyFormSheet(errorCenter:lockedWhile:)` (popup mounted, swipe locked while it runs); any other mounts `.errorPopup` itself.
+- One layer of sheets: a sheet never presents another sheet. What a screen inside a sheet opens is a page pushed on
+  that sheet's stack (the profile's editors, Settings' contact form and delete flow, the sign-in sheet's legal pages);
+  a page that writes hides the back button and locks the sheet's swipe while the write is out (`DraftScreen`).
 - Adaptive layout switches on `LayoutMode` from the window's size class; compact must stay pixel-identical to the
   iPhone screens. Rows never size themselves with `containerRelativeFrame` (the iPad sidebar is a safe-area inset);
   measure usable width (`UsableWidth`).

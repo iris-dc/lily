@@ -5,10 +5,10 @@ Source: `lily/Features/Feedback/ViewModels/`
 ## Overview
 
 `FeedbackViewModel` owns the contact form's state: a mutable `FeedbackDraft`, the `FeedbackEnvironment` captured when
-the sheet opened, and the `isSubmitting` / `isSubmitted` flags. `submit()` sends `draft.payload(in: environment)`
+the form opened, and the `isSubmitting` / `isSubmitted` flags. `submit()` sends `draft.payload(in: environment)`
 through the injected `FeedbackRepository` ([Interfaces](../Interfaces/EGM.md)), flips `isSubmitted` on success and,
 on a failure other than cancellation, logs at error and reports to `ErrorCenter`. Unlike the Events and Groups
-drafts it does not conform to Core's `DraftSubmitting`; the sheet drives it directly.
+drafts it does not conform to Core's `DraftSubmitting`; the form's page (`FeedbackScreen`) drives it directly.
 
 ## Interface
 
@@ -33,7 +33,7 @@ drafts it does not conform to Core's `DraftSubmitting`; the sheet drives it dire
 - `init` builds `draft = FeedbackDraft(replyEmail: replyEmail)` (kind `.feedback`, empty message, the reply address
   prefilled or empty); the production factory (`lily/App/AppDependencies+Feedback.swift`) passes the signed-in user's
   email and `FeedbackEnvironment.current(languageCode:)`.
-- `environment` is a `let`: the version, OS, device and language attached are those of the moment the sheet opened.
+- `environment` is a `let`: the version, OS, device and language attached are those of the moment the form opened.
 - No explicit isolation annotation: main-actor by the target's default (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`).
 
 ## Side Effects

@@ -6,7 +6,7 @@ nonisolated extension AppBranding {
         static var name: String { localized("Deleted user") }
     }
 
-    /// Copy of the delete-account flow: the Settings row and the sheet it presents — the summary (one plural line per
+    /// Copy of the delete-account flow: the Settings row and the page it pushes — the summary (one plural line per
     /// non-zero count, composed by `DeleteAccountViewModel.rows(for:)`, with the always-true messages sentence), the
     /// destructive confirmation, the locked wait and the one-time acknowledgment.
     enum DeleteAccount {
@@ -32,7 +32,7 @@ nonisolated extension AppBranding {
         }
     }
 
-    /// Copy of the display name: the card on Profile and the sheet that edits it.
+    /// Copy of the display name: the card on Profile and the page that edits it.
     enum DisplayName {
         static var title: String { localized("Display name") }
         static var subtitle: String { localized("What other players see") }
@@ -48,7 +48,7 @@ nonisolated extension AppBranding {
         }
     }
 
-    /// Copy of the bio: the "About you" card on Profile and the sheet that edits it.
+    /// Copy of the bio: the "About you" card on Profile and the page that edits it.
     enum About {
         static var title: String { localized("About you") }
         /// The card's line while nothing is written: a nudge to write something.

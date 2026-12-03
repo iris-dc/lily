@@ -34,7 +34,7 @@ struct TournamentStatusChip: View {
 
     var body: some View {
         Label(status.displayName, systemImage: DesignTokens.Symbols.tournament)
-            .lilyChip(.regular)
+            .lilyChip()
     }
 }
 

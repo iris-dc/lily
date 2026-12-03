@@ -30,11 +30,12 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   `ChatRepository` (fourteen async routes: newest/older/newer pages, send, delete, markRead, clearHistory, upload
   tickets, attachment refresh, vote, polls, voters, pin and unpin), `ChatHistoryCache`, `AttachmentCache`,
   `MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem`; two extensions supply defaults.
-- Models: [`./Models/EGM.md`](./Models/EGM.md) - 49 files of value types: the wire shapes exchanged with Laurel's chat
+- Models: [`./Models/EGM.md`](./Models/EGM.md) - 50 files of value types: the wire shapes exchanged with Laurel's chat
   routes, `AttachmentCaps` per room kind, drafts, `ChatRoomState` merging pages and live rows in id order, and the
   presentation rules (`ChatTimeline`, `TranscriptScrollPolicy`, gallery layout, viewer geometry and motion, message
-  menus); `SystemRowContent`, `SystemRowLinks` and `LinkedContent` are main-actor, every other type is `nonisolated`,
-  and all are `Sendable` but `MovingPicture`.
+  menus, and `MessageLinks`, the memo that marks the `http` and `https` addresses in a message's words as links where
+  the host they open is spelled out, forgotten with the session, 2026-12-03); `SystemRowContent`, `SystemRowLinks` and
+  `LinkedContent` are main-actor, every other type is `nonisolated`, and all are `Sendable` but `MovingPicture`.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteChatRepository` over
   `/api/groups/{id}` chat paths with a fixed fallback `AppError` per route; `MockChatRepository` (rooms above a
   per-caller history floor, echoing writes over the mock realtime bus) built from the pure `MockChatFixtures`
@@ -49,7 +50,8 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   (coalesced read-marker pushes), `ImageFile` (a picture file decoded at the side a view needs, refused unread when
   its header declares more pixels than the cap), `RoomChatOpener` (the room behind an event or a tournament fetched
   for its chat, a missing or unreadable one remapped to the surface's error, a member room placed in Mine;
-  2026-11-17).
+  2026-11-17), `MessageLinkOpener` (where a link tapped in a message leads: the app's own invite link to its join
+  sheet, any other address to the browser with one `.chat` info line that never names it; 2026-12-03).
 - State: [`./State/EGM.md`](./State/EGM.md) - `ChatOutbox` (unsent and failed messages per room) and `UnreadCenter`
   (rooms with unseen messages, feeding the tab badge), both `SessionObserver`s cleared on sign-out; `FirstPageReveal`,
   `ViewerHero` and `ViewerMoveDriver`, which runs the viewer's open and close move one frame at a time on one
@@ -66,4 +68,5 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   2026-12-01),
   `ConversationList`, `ChatView` with `ChatTranscript` over `MessageComposer`, bubbles, quotes, polls, pins,
   galleries and `AttachmentViewerSheet`; scroll decisions are delegated to `TranscriptScrollPolicy` through a
-  reference-type `ScrollTracker`.
+  reference-type `ScrollTracker`. A link tapped in a message is routed by the transcript (`messageLinkOpening`
+  over Services' `MessageLinkOpener`, 2026-12-03).

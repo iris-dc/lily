@@ -83,7 +83,14 @@ app was opened with until its sheet is done with it; the root presents the sign-
   system may hand one universal link over both as a URL and as a user activity. Another link replaces the pending
   one under the next `id` (a count of the links kept, never the token) and clears
   `navigation.isProfilePresented`, since the root's sheet takes the place of a sheet a screen under it has up
-  [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.receive(_:)`].
+  [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.receive(_:)`]. Its callers are the root's
+  `InviteLinkPresenter` (a universal link, as a URL or a user activity), `-open-url` in a debug build and, since
+  2026-12-03, an invite link tapped in a chat message (`MessageLinkOpener.takes(_:)`,
+  `lily/Features/Chat/Services/MessageLinkOpener.swift`: only a URL that `GroupChatInviteLink(url:)` reads gets
+  here, any other address goes to the browser unasked), which reads the answer: `true` keeps the tap in the app,
+  `false` hands the link to the system's browser — so what `receive(_:)` answers for an invite link decides
+  whether that tap leaves the app. A kept link tapped in a chat inside the profile sheet therefore closes that
+  sheet (known and accepted).
 - `needsSignIn(in:)` is a pending link with nobody signed in (a guest and a signed-out visitor alike);
   `joinable(in:)` is the pending link once someone is. `signInDismissed(in:)` drops the link only when the state is
   still not signed in: the sign-in sheet closing itself after a sign-in keeps it for the join sheet. `drop()` and

@@ -4,16 +4,18 @@ Source: `lily/Features/Profile/ViewModels/`
 
 ## Overview
 
-`ProfileFieldViewModel<Draft: ProfileFieldDraft>`, the one editor model behind the shared `DraftSheet`
-(`lily/Core/UI/Components`) for both texts of the caller's profile, as `DisplayNameViewModel`
-(`ProfileFieldViewModel<DisplayNameDraft>`) and `AboutViewModel` (`ProfileFieldViewModel<AboutDraft>`): one draft,
-Save for a changed valid text, the store's write of the field as the write, the backend's answer as the new value. A
-refusal reaches the popup and keeps the draft for a repeat; a cancellation stays quiet. `ProfileField` names the field
-and routes to the store. `DeleteAccountViewModel` (2026-11-07) is the delete flow's state machine behind
-`DeleteAccountSheet`: the advisory plan, the confirm, the inverted-check poll and the one-time acknowledgment. `ActivityViewModel`
-(2026-11-25) loads the caller's own history for `ActivityScreen`: the started games (`EventScope.past`) and the
-completed tournaments out of `.mine`. `NotificationsViewModel` (2026-11-26) is the Notifications screen's state:
-the system permission re-read on demand and the per-kind mutes, each flip re-registering the device.
+`ProfileFieldViewModel<Draft: ProfileFieldDraft>`, the one editor model behind the shared `DraftScreen`
+(`lily/Core/UI/Components`; the editors are pages pushed inside the profile sheet since 2026-12-03, `DraftSheet`s
+before) for both texts of the caller's profile, as `DisplayNameViewModel` (`ProfileFieldViewModel<DisplayNameDraft>`)
+and `AboutViewModel` (`ProfileFieldViewModel<AboutDraft>`): one draft, Save for a changed valid text, the store's
+write of the field as the write, the backend's answer as the new value. A refusal reaches the popup and keeps the
+draft for a repeat; a cancellation stays quiet. `ProfileField` names the field and routes to the store.
+`DeleteAccountViewModel` (2026-11-07) is the delete flow's state machine behind `DeleteAccountScreen`
+(`DeleteAccountSheet` until 2026-12-03): the advisory plan, the confirm, the inverted-check poll and the one-time
+acknowledgment. `ActivityViewModel` (2026-11-25) loads the caller's own history for `ActivityScreen`: the started
+games (`EventScope.past`) and the completed tournaments out of `.mine`. `NotificationsViewModel` (2026-11-26) is the
+Notifications screen's state: the system permission re-read on demand and the per-kind mutes, each flip re-registering
+the device.
 
 ## Interface
 
@@ -37,7 +39,7 @@ the system permission re-read on demand and the per-kind mutes, each flip re-reg
   `[lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:DeletionConsequence]` (2026-11-08, owner
   correction, the styled consequences list): `kind: Kind` (`groupsTransferring | groupsDeleted | eventsCancelled |
   entriesWithdrawn | tournamentsCancelled | messages`), `text: String`, `id = kind` — the summary's row model;
-  `messages` is the unconditional sentence `DeleteAccountSheet` appends itself.
+  `messages` is the unconditional sentence `DeleteAccountScreen` appends itself.
 - `typealias DisplayNameViewModel = ProfileFieldViewModel<DisplayNameDraft>` and
   `typealias AboutViewModel = ProfileFieldViewModel<AboutDraft>`, each with a convenience
   `init(store:errorCenter:logger:)` fixing the field `[lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:DisplayNameViewModel]`,
@@ -99,7 +101,7 @@ the system permission re-read on demand and the per-kind mutes, each flip re-reg
   its 401 must never raise the "Session expired" popup over the signed-out landing (the design's client end path
   suppresses it) `[lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:prepare]`. `confirmDeletion()`
   is turned away while locked; it locks, calls `session.beginAccountDeletion()` (racing 401s end nothing under the
-  locked sheet), sends `deleteAccount()`, then polls `me()` every `AppConfig.AccountDeletion.pollInterval` until
+  locked page), sends `deleteAccount()`, then polls `me()` every `AppConfig.AccountDeletion.pollInterval` until
   `DeletionSettle.isLanded` says the deletion landed — an answering read means the job runs, any other failure settles
   on a later read, so the loop never gives up; a landed `deleteAccount()` refusal (the post-completion 401) lands at
   once with zero polls. A refusal before the claim unlocks, calls `cancelAccountDeletion()` and reports the popup.
@@ -125,6 +127,6 @@ the system permission re-read on demand and the per-kind mutes, each flip re-reg
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Profile/DisplayNameViewModelTests.swift`,
   `lilyTests/Profile/AboutViewModelTests.swift`, `lilyTests/Profile/DeleteAccountViewModelTests.swift` — the summary
-  rule, the poll, the teardown order over a spy `AccountDeletionSession`); the sheets end to end:
+  rule, the poll, the teardown order over a spy `AccountDeletionSession`); the pages end to end:
   `LilyProfileTests.testChoosingADisplayNameOnProfileShowsIt`, `testWritingAboutYouOnProfileShowsIt` and
   `LilySettingsTests.testDeletingTheAccountWalksToTheSignedOutLanding` in `./scripts/ci.sh ui`.

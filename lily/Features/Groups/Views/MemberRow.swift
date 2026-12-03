@@ -13,7 +13,7 @@ struct MemberRow: View {
                   identifier: AccessibilityIdentifiers.memberRow(member.userId)) {
             if let symbol = roleSymbol {
                 Label(member.role.displayName, systemImage: symbol)
-                    .lilyChip(.regular)
+                    .lilyChip()
             }
         }
     }

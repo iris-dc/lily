@@ -258,3 +258,41 @@ status code also settles the last transport checkpoint).
   request before its rows. Not narrowed here: the rule was filmed for a chat made a moment ago, and a narrower one
   (the spinner only when the room's row in Mine names a message past the cache's watermark) was not; left until
   someone sees it.
+- 2026-12-03 — **Web addresses in a message are links** (the owner: "links aren't clickable"). `MessageLinks`
+  (`Features/Chat/Models/MessageLinks.swift`; `MessageLinks.shared` is the one the bubbles read) reads a message's
+  words with `NSDataDetector`, and `attributed(_:)` makes a link match an underlined link run when its scheme is in
+  `AppConfig.Chat.linkSchemes` (`http`, `https`) and the host it opens stands in the words, right after the scheme
+  or at the start of a bare domain; the rest stays the text as typed. A link therefore never leads anywhere the
+  bubble does not show. Other schemes (mail, phone, sms, an app's own) stay plain text, so a tap never dials or
+  mails. No markdown is read (`[free tickets](https://evil.example)` links its address, not its label). An address
+  whose host the system rewrites stays plain text: a look-alike name in another script, which opens as `xn--…`
+  (`apple.com` typed with a Cyrillic "а"), whether or not the rewritten host is spelled further down the path.
+  Capitals in the scheme and the host still link, a link between emoji and right-to-left words stays in its place,
+  and a bare domain (`www.example.com`) links as the detector reads it, to `http`. A transcript redraws its rows
+  often, so each text is marked once and kept in an `NSCache` of `AppConfig.Chat.linkedTextCacheSize` (500) texts
+  (`holds(_:)` says whether one is kept), emptied with the room cache when the session ends:
+  `InMemoryChatHistoryCache` takes the memo (`linkedText:`, the shared one by default) and its `sessionDidEnd()`
+  calls `forget()`, so the words of one account's chats do not outlive its session.
+  `BubbleContent` (stored and unsent bubbles alike) draws `Text(MessageLinks.shared.attributed(text))` under
+  `.tint(BubbleInk(own:).primary)`: the link is underlined in the bubble's own ink, since the accent would vanish
+  on the caller's accent fill. Quotes, the pinned bar and the Chats rows' captions stay plain text.
+  Where a tap leads is the transcript's: `ChatTranscript` applies `messageLinkOpening(_:)`
+  (`Features/Chat/Views/MessageLinkOpening.swift`), which replaces `\.openURL` with what a `MessageLinkOpener`
+  (`Features/Chat/Services/MessageLinkOpener.swift`) answers. `takes(_:)` is true, and the tap `.handled`, for the
+  app's own invite link (`GroupChatInviteLink(url:)` reads it and `InviteLinkRouter.receive(_:)` keeps it): its
+  join sheet opens in the app (the system never hands an app its own universal link back; it would open the
+  browser). Anything else logs one info line under `.chat`, "A link in a message was opened in the browser", and
+  is left to the system (`.systemAction`). No line names the address: an invite link's token is a secret. An invite
+  link in a build without group chats is not kept by the router, so it opens in the browser like any other address.
+  **Known and accepted:** an invite link tapped in a chat shown inside the profile sheet closes that sheet, because
+  the root's join sheet takes its place (`InviteLinkRouter.receive(_:)` clears `isProfilePresented`).
+  Tests: `MessageLinksTests`, over an instance of its own (the words kept as typed, every address in a message, a
+  bare domain, the other schemes staying text, markdown not read, the invite link keeping its token, the look-alike
+  host, a host spelled in the path, capitals, emoji and right-to-left words, kept once read and forgotten, the
+  limit); `MessageLinkOpenerTests` (a web address is left to the browser and logged without it, the invite link
+  opens its join sheet with no `.chat` line and no token in any line, an invite link in a build without group chats
+  goes to the browser); `ChatHistoryCacheSessionTests.theSessionsEndForgetsTheLinkedTextWithTheRooms`. UI, in
+  `LilyChatTests+Links.swift`: `testAWebAddressInAMessageIsALink` (the link is in the bubble; it is not tapped,
+  which would leave for the browser) and `testAnInviteLinkInAMessageOpensTheJoinSheet`. Looked at on the iPhone 17
+  Pro simulator: `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-03-corrections/shots2/chat-link.png`. No UI test taps a link that leaves for the browser; the
+  opener's unit test pins that branch and its log line.

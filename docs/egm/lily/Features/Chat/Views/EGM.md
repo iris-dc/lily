@@ -4,12 +4,13 @@ Source: `lily/Features/Chat/Views/`
 
 ## Overview
 
-The SwiftUI screens and row primitives of the Chats tab and of one open room: 51 files, no subdirectory. The tab is
+The SwiftUI screens and row primitives of the Chats tab and of one open room: 52 files, no subdirectory. The tab is
 `ChatsView` (compact widths) or `ChatsSplitView` (regular widths), both hosting one `ConversationList`, one
 destination set and one load task. A room is `ChatView`: a `ChatTranscript` (a bottom-anchored `ScrollView` whose
 scroll decisions are delegated to `TranscriptScrollPolicy` through a reference-type `ScrollTracker`) over a
 `MessageComposer`. Rows are `ChatRowView` drawing `MessageBubble`, `PendingMessageBubble`, `SystemMessageRow` or
-`DaySeparator`; bubbles are plain colour fills from `BubbleInk`, never glass. Polls, quotes, pins and attachments (the
+`DaySeparator`; bubbles are plain colour fills from `BubbleInk`, never glass, and a web address in a message's words
+is a link whose tap the transcript routes (`messageLinkOpening`, 2026-12-03). Polls, quotes, pins and attachments (the
 `+` menu and strip while composing, galleries on bubbles, the full-screen viewer whose open and close move two
 hierarchies draw from one shared `ViewerHero`) complete the set. Views read `ChatViewModel` and
 `AttachmentComposerModel` (`../ViewModels/EGM.md`) and the objects in `../State/EGM.md`; strings come from
@@ -54,7 +55,14 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `ScrollPosition`, `ScrollTracker`, `ArrivalTracker` (`arrivals`), `slack: ComposerSlack?`, `FirstPageReveal`, the
   presented items, `shownPinIndex`, `highlightedMessageID`,
   `revealing: Task<Void, Never>?`; `reveal(_ quote:)` (in `+Scrolling.swift`), `loadOlderPage()`. Same file:
-  `nonisolated TranscriptScrollPolicy.Snapshot.init(_: ScrollGeometry)`.
+  `nonisolated TranscriptScrollPolicy.Snapshot.init(_: ScrollGeometry)`. Its body applies
+  `.messageLinkOpening(MessageLinkOpener(inviteLinks: dependencies.inviteLinks, logger: dependencies.logger))`
+  (2026-12-03).
+- `[MessageLinkOpening.swift:View.messageLinkOpening]` (2026-12-03) `func messageLinkOpening(_ opener:
+  MessageLinkOpener) -> some View`: on a transcript, the links in its messages open where `opener` says, by replacing
+  `\.openURL` in its environment with an `OpenURLAction` that answers `.handled` when `opener.takes(_:)` is true and
+  `.systemAction` otherwise. The decision and its log line are the opener's
+  (`lily/Features/Chat/Services/MessageLinkOpener.swift`, `../Services/EGM.md`); the file holds nothing else.
 - `[ScrollTracker.swift:ScrollTracker]` `@MainActor final class`: `policy`, `geometry`, `endMarkerY`, `composerLine`,
   `endIsOnComposer`, `endHasLanded`, `motions` (read-only), `logsThisReport`, `watch(_: String) -> Bool`, `record`,
   `finishWatching`, `logsEveryReport(for:)`; the scroll state every geometry report mutates, held by reference.
@@ -104,8 +112,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   account was deleted (`message.deleted == true`, 2026-11-07): then the avatar is `Tombstone.symbol`, the name is
   `Tombstone.displayName` (the localized "Deleted user") and neither links.
 - `[BubbleContent.swift:BubbleContent<Media>]` `text`, `quote`, `isQuoteDeleted`, `own`, `attachmentKinds`,
-  `onTapQuote`, `media`; `View.bubbleFill(own:)`, `View.bubbleRow(side:)`, `MessageTimestamp(date:)` (the time
-  under the last bubble of a sender's run, an unsent bubble's included).
+  `onTapQuote`, `media`; the words are `Text(MessageLinks.shared.attributed(text))` under
+  `.tint(BubbleInk(own: own).primary)` (2026-12-03; `Text(verbatim:)` before; `MessageLinks` and its shared
+  memo are in `../Models/EGM.md`); `View.bubbleFill(own:)`, `View.bubbleRow(side:)`, `MessageTimestamp(date:)`
+  (the time under the last bubble of a sender's run, an unsent bubble's included).
   `[BubbleInk.swift:BubbleInk]` `own` to `primary`, `accent`, `secondary`, `background`.
 - `[RunTimeLine.swift:RunTimeLine]` `date`, `isLastInRun`, `retiringTime: Double?`, `side: Alignment`; the time line
   under a bubble, stored or unsent, shared by `MessageBubble` and `PendingMessageBubble`.
@@ -277,6 +287,17 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   prefers `clientMessageId`.
   A deleted sender (the account tombstone, distinct from `isDeleted`) draws the glyph avatar, the localized name and
   no profile link (2026-11-07).
+- `[BubbleContent.swift:BubbleContent]`, `[MessageLinkOpening.swift:View.messageLinkOpening]` Links (2026-12-03): the
+  `http` and `https` addresses in a message's words are underlined link runs in the bubble's own ink (the tint is
+  `BubbleInk.primary`, since the accent would vanish on the caller's fill), in stored and unsent bubbles alike; an
+  address that would open another host than the one its words show (a look-alike name in another script) is left plain
+  text by `MessageLinks`; quotes and the pinned bar stay plain text. A tap asks `MessageLinkOpener.takes(_:)`: only a
+  URL that reads as the app's invite link reaches `InviteLinkRouter.receive(_:)`, and an answer of `true` there (the
+  link kept) is `.handled`, so its join sheet opens in the app — the system never hands an app its own universal link
+  back, it would open the browser; anything else, an invite link in a build without group chats included, is
+  `.systemAction`, the browser. The replaced `\.openURL` is the environment's for the whole transcript, so it answers
+  every `openURL` raised under it. Known and accepted: an invite link tapped in a chat shown inside the profile sheet
+  closes that sheet, the root's join sheet taking its place (`receive(_:)` clears `navigation.isProfilePresented`).
 - `[BubbleContent.swift:View.bubbleFill]` A plain `BubbleInk.background` colour in a rounded rect; a media-only
   bubble (`BubbleFill.standsAlone`) has no fill and no padding. `[QuoteBlock.swift:QuoteStack]` width is the widest
   subview measured as `min(unconstrained, at the offered width)`; subviews stack top to bottom.
@@ -347,6 +368,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   scrolls (`scrollTo(id:anchor: .center)`) and highlights for `DesignTokens.Duration.messageHighlight`;
   `loadOlderPage` calls `viewModel.loadOlder()` and `policy.didNotLoadOlder()` on false; geometry writes `tracker`
   and `hero.viewport`; `.environment(\.viewerHero, hero)`.
+- `[MessageLinkOpening.swift:View.messageLinkOpening]` (2026-12-03) A tapped link runs `MessageLinkOpener.takes(_:)`
+  (`lily/Features/Chat/Services/MessageLinkOpener.swift`): for the app's invite link, `inviteLinks.receive(url)`
+  (`lily/Core/Navigation/InviteLinkRouter.swift`: a kept link clears `navigation.isProfilePresented` and the root
+  presents its join sheet, with the router's own `.groups` lines); for anything it does not take, one info line under
+  `.chat`, "A link in a message was opened in the browser" — never the address, since an invite link's token is a
+  secret — and the view answers `.systemAction`, which leaves the app for the browser.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript.log]` Debug lines "Transcript ... in group" under `.chat` on
   settle, reports while `tracker.logsThisReport` (`AppConfig.Chat.transcriptOpeningLogWindow` after appear) or on an
   action, following transitions, first-page reveal, phase changes, arrival summaries, and one line per room kept
@@ -401,6 +428,11 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `ReturnKeyPolicyTests`, `PinnedBarPositionTests`, `ChatClearPromptTests`, `ConversationSelectionTests`,
   `BubbleFillTests`, `GalleryLayoutTests`, `AttachmentImageLoadTests`, `AttachmentVariantTests`, `ImageFileTests`,
   `FileAttachmentCardTests`,
-  `ViewerMotionTests`, `ViewerDismissalTests`, `ViewerGeometryTests`. Rendering: `./scripts/ci.sh ui`
-  (`LilyChatTests` and its `+Area` files in `lilyUITests`; the compose button, a group chat's info label and the
-  chat following its info screen on Back in `LilyGroupChatTests`).
+  `ViewerMotionTests`, `ViewerDismissalTests`, `ViewerGeometryTests`, and, 2026-12-03, `MessageLinksTests` (which
+  addresses link) and `MessageLinkOpenerTests` (where a tap leads: the browser branch with its one log line, the
+  invite link kept, the invite link in a build without group chats). Rendering: `./scripts/ci.sh ui`
+  (`LilyChatTests` and its `+Area` files in `lilyUITests`; `+Links`, 2026-12-03: `testAWebAddressInAMessageIsALink`,
+  the address is a link in the bubble, not tapped, since that would leave for the browser, and
+  `testAnInviteLinkInAMessageOpensTheJoinSheet`; the compose button, a group chat's info label and the
+  chat following its info screen on Back in `LilyGroupChatTests`). No UI test taps a link that leaves for the
+  browser; the opener's unit test pins that branch and its log line.

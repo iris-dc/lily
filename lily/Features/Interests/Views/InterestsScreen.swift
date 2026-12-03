@@ -1,20 +1,17 @@
 import SwiftUI
 
-/// The interests editor Profile opens: the page's picker under a line on what the choice is for, Save in the bar,
-/// over the shared `DraftSheet`.
-struct InterestsSheet: View {
+/// The interests editor Profile pushes: the page's picker under a line on what the choice is for, Save in the bar,
+/// over the shared `DraftScreen`.
+struct InterestsScreen: View {
     let viewModel: InterestsViewModel
-    let errorCenter: ErrorCenter
 
     private typealias Copy = AppBranding.Interests
 
     var body: some View {
-        DraftSheet(viewModel: viewModel,
-                   title: Copy.title,
-                   submitTitle: Copy.save,
-                   cancelIdentifier: AccessibilityIdentifiers.profileInterestsCancel,
-                   submitIdentifier: AccessibilityIdentifiers.profileInterestsSave,
-                   errorCenter: errorCenter) { model in
+        DraftScreen(viewModel: viewModel,
+                    title: Copy.title,
+                    submitTitle: Copy.save,
+                    submitIdentifier: AccessibilityIdentifiers.profileInterestsSave) { model in
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     Text(Copy.footer)
@@ -31,5 +28,7 @@ struct InterestsSheet: View {
 
 #Preview {
     let dependencies = AppDependencies.makeMock()
-    InterestsSheet(viewModel: dependencies.makeInterestsViewModel(), errorCenter: dependencies.errorCenter)
+    NavigationStack {
+        InterestsScreen(viewModel: dependencies.makeInterestsViewModel())
+    }
 }

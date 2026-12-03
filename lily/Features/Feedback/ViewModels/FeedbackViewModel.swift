@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The contact form: a kind, the message, an optional reply email, one send. The backend keeps the item and mails the
-/// owner; the sheet thanks the caller. A failure reaches the popup; nothing is retried by itself, because a second send
+/// owner; the page thanks the caller. A failure reaches the popup; nothing is retried by itself, because a second send
 /// would be a second item, and Send stays available for the caller to repeat.
 @Observable
 final class FeedbackViewModel {

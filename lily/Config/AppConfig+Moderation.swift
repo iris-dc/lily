@@ -17,7 +17,7 @@ nonisolated extension AppConfig {
     }
 
     /// The sign-up footnote's link tokens: not web addresses, only what its two link runs carry so a tap routes to
-    /// the matching in-app screen (`LegalSheet.Document(agreementURL:)`); the served pages stay under `Moderation`.
+    /// the matching in-app screen (`LegalDocument(agreementURL:)`); the served pages stay under `Moderation`.
     enum Legal {
         static let termsLink = URL(string: "iskra://legal/terms")!
         static let privacyLink = URL(string: "iskra://legal/privacy")!

@@ -8,7 +8,7 @@ The contact form of iskra: a question, feedback or bug report typed on Profile a
 `POST /api/feedback`. The directory has no source files of its own; its five folders follow the project's layer
 split. `Interfaces` declares `FeedbackRepository`; `Models` the `nonisolated` value types (`FeedbackKind`,
 `FeedbackPayload`, `FeedbackReceipt`, `FeedbackDraft` with its issues, `FeedbackEnvironment`); `Implementations` the
-remote and mock repositories; `ViewModels` the `FeedbackViewModel`; `Views` the Profile row and the form sheet. Data
+remote and mock repositories; `ViewModels` the `FeedbackViewModel`; `Views` the Profile row and the form page. Data
 flows Views → ViewModels → Interfaces → Implementations → Laurel. Contracts live out of tree under `docs/egm/`
 because `lily/` may hold only Swift sources, catalogs and the privacy manifest.
 
@@ -25,4 +25,6 @@ because `lily/` may hold only Swift sources, catalogs and the privacy manifest.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `FeedbackViewModel`: `canSubmit` gating, one-shot
   `isSubmitted`, silent cancellation, error log plus `ErrorCenter.report` on failure.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `FeedbackRow` (on Settings when signed in, inline on a guest's profile
-  root since 2026-11-07) and `FeedbackSheet` with its own `.errorPopup`, `DraftSubmitButton` and dismissal rules.
+  root since 2026-11-07) and `FeedbackScreen`, the form as a page pushed from Settings inside the profile sheet
+  (2026-12-03; `FeedbackSheet`, a sheet with its own `.errorPopup`, before), with `DraftSubmitButton` and no way
+  out while a send is in flight.

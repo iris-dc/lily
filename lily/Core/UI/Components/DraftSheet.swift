@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The shell every create/edit sheet shares: Cancel and the submit button in the bar, the feature's form below,
-/// closing itself once the backend answered.
+/// The shell every create/edit sheet shares: `DraftScreen` at the root of the sheet's own stack, with Cancel, on the
+/// form sheet's sizing, and the popup mounted here because a sheet is drawn above the root's. It holds the model
+/// the page holds, to prepare the draft once for the whole sheet.
 struct DraftSheet<Model: DraftSubmitting, Form: View>: View {
     @State private var viewModel: Model
     private let title: String
@@ -10,7 +11,6 @@ struct DraftSheet<Model: DraftSubmitting, Form: View>: View {
     private let submitIdentifier: String
     private let errorCenter: ErrorCenter
     private let form: (Model) -> Form
-    @Environment(\.dismiss) private var dismiss
 
     init(
         viewModel: Model,
@@ -32,34 +32,16 @@ struct DraftSheet<Model: DraftSubmitting, Form: View>: View {
 
     var body: some View {
         NavigationStack {
-            ContentScreen {
-                form(viewModel)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            // Semantic placements get the native sheet treatment: a `.borderless` Cancel in an iOS 26 toolbar collapses to
-            // an icon-sized circle ("Ca…"), and a prominent capsule whose toolbar glass is hidden renders its disabled
-            // state as black text on nothing.
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(AppBranding.Forms.cancel, role: .cancel) { dismiss() }
-                        .lilyToolbarTextButton()
-                        .disabled(viewModel.isSubmitting)
-                        .accessibilityIdentifier(cancelIdentifier)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    DraftSubmitButton(title: submitTitle, isEnabled: viewModel.canSubmit || viewModel.isSubmitting) {
-                        await viewModel.submit()
-                    }
-                    .accessibilityIdentifier(submitIdentifier)
-                }
-            }
-            .tint(Color.lilyAccent)
+            DraftScreen(viewModel: viewModel,
+                        title: title,
+                        submitTitle: submitTitle,
+                        cancelIdentifier: cancelIdentifier,
+                        submitIdentifier: submitIdentifier,
+                        prepares: false,
+                        form: form)
         }
-        .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isSubmitting)
+        .lilyFormSheet()
+        .errorPopup(errorCenter)
         .task { await viewModel.prepare() }
-        .onChange(of: viewModel.isDone) {
-            if viewModel.isDone { dismiss() }
-        }
     }
 }

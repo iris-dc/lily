@@ -5,13 +5,16 @@ Source: `lily/Features/Profile/Views/`
 ## Overview
 
 The profile sheet (`MainTabView` presents it from the corner button on every tab root since 2026-11-07; before that a
-tab): the caller's name, bio and interests as the backend holds them (each with the card and sheet that change it;
-the interests' card and editor are `lily/Features/Interests/Views`, 2026-12-01) with
+tab): the caller's name, bio and interests as the backend holds them (each with the card and the page that change
+it; the interests' card and editor are `lily/Features/Interests/Views`, 2026-12-01) with
 a link row into `SettingsScreen` (the language and currency dropdown cards, the contact (feedback) card, the privacy
 policy and the terms of use pushed in place (2026-11-08) and Sign out), or the guest prompt with Sign in and the language, currency and contact rows inline — a guest
 gets no Settings screen (2026-11-07). `ProfileView` and the pushed `SettingsScreen` re-render in place when the language
 changes rather than being rebuilt like the other tabs, whose rebuild would crossfade over the pick made here.
-`SettingsChoiceRow` is the shared dropdown card the language and currency rows are built from.
+`SettingsChoiceRow` is the shared dropdown card the language and currency rows are built from. Everything a card or a
+row opens is a page pushed on the sheet's own stack, with the bar's back button as the way out, never a second sheet
+over this one (2026-12-03, one layer of sheets, `AGENTS.md`; the editors, the contact form, the delete flow and the
+guest's sign-in were sheets before).
 
 ## Interface
 
@@ -36,10 +39,17 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   `.groupDestinations(dependencies:)` (2026-11-25), so the history's rows push `EventDestination` and
   `TournamentDestination` in place, and `navigationDestination(for: SportEvent.self)` like every tab root
   (2026-12-01: a group reached from the history lists its games, and a card there pushed nothing on this stack); guest: `AppBranding.guestProfileTitle`, `guestProfileMessage` and a
-  prominent Sign in, then `LanguageRow`, `CurrencyRow` and `FeedbackRow(action:)` inline; sheets
-  `SignInSheet(session:errorCenter:)`, `DisplayNameSheet(viewModel:errorCenter:)` over
-  `dependencies.makeDisplayNameViewModel()`, `AboutSheet(viewModel:errorCenter:)` over `dependencies.makeAboutViewModel()`
-  and `InterestsSheet(viewModel:errorCenter:)` over `dependencies.makeInterestsViewModel()` (2026-12-01).
+  prominent Sign in, then `LanguageRow`, `CurrencyRow` and `FeedbackRow(action:)` inline. It presents no sheet
+  (2026-12-03): the three cards append `ProfileEditor.name` / `.about` / `.interests`
+  (`lily/Features/Profile/Models/ProfileDestinations.swift`) and one `navigationDestination(for: ProfileEditor.self)`
+  builds `DisplayNameScreen(viewModel:)` over `dependencies.makeDisplayNameViewModel()`, `AboutScreen(viewModel:)`
+  over `dependencies.makeAboutViewModel()` or `InterestsScreen(viewModel:)` over
+  `dependencies.makeInterestsViewModel()` `[lily/Features/Profile/Views/ProfileView.swift:editor]`; the guest's Sign
+  in, and a guest's contact row, append `SignInDestination()`, whose destination is `SignInOptionsScreen(session:
+  language:detent: .constant(.large))` (`lily/Features/SignIn/Views`; the sheet is full height already, so the
+  form's detent has nothing to grow) `[lily/Features/Profile/Views/ProfileView.swift:openSignIn]`. Before that day
+  these were four sheets over the profile sheet: `SignInSheet`, `DisplayNameSheet`, `AboutSheet` and
+  `InterestsSheet`, each handed the `errorCenter`.
 - `ActivityScreen(viewModel: ActivityViewModel)` `[lily/Features/Profile/Views/ActivityScreen.swift:ActivityScreen]`
   (2026-11-25): the caller's own history pushed from the profile root — inline title `AppBranding.Activity.title`, a
   `ContentScreen` `ScrollView` whose content follows the view model's state (one spinner; one retry with
@@ -69,8 +79,9 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   `SettingsLinkRow` titled `AppBranding.Notifications.title` with `Notifications.rowSubtitle`,
   `DesignTokens.Symbols.notifications` and identifier `AccessibilityIdentifiers.settingsNotifications`, pushing
   `NotificationsScreen(viewModel: dependencies.makeNotificationsViewModel())` through
-  `navigationDestination(isPresented:)`), `FeedbackRow` presenting
-  `FeedbackSheet(viewModel:errorCenter:)` over `dependencies.makeFeedbackViewModel()`, two `SettingsLinkRow` legal
+  `navigationDestination(isPresented:)`), `FeedbackRow` pushing
+  `FeedbackScreen(viewModel:)` over `dependencies.makeFeedbackViewModel()` the same way (2026-12-03; presenting
+  `FeedbackSheet` before), two `SettingsLinkRow` legal
   rows — `AppBranding.Moderation.privacyLink` / `AppBranding.Settings.privacySubtitle` / `DesignTokens.Symbols.privacy`
   / `AccessibilityIdentifiers.settingsPrivacy` pushing `PrivacyPolicyScreen(language:)` through
   `navigationDestination(isPresented:)` (owner correction 2026-11-08; before that it opened the browser), and
@@ -78,8 +89,9 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   `TermsScreen(language:)` the same way (owner decision 2026-11-08; before that it opened
   `AppConfig.Moderation.termsURL` in the browser) — Sign out, a full-width `lilyTextButton()` text action (identifier
   `AccessibilityIdentifiers.settingsSignOut`) moved off the profile header, and Delete account (2026-11-07), a
-  full-width destructive `lilyTextButton(color: .red)` (identifier `settingsDeleteAccount`) presenting
-  `DeleteAccountSheet(viewModel: dependencies.makeDeleteAccountViewModel(), errorCenter:)` in a sheet. The two sit
+  full-width destructive `lilyTextButton(color: .red)` (identifier `settingsDeleteAccount`) pushing
+  `DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())` through
+  `navigationDestination(isPresented:)` (2026-12-03; presenting `DeleteAccountSheet` in a sheet before). The two sit
   flush in their own `VStack(spacing: DesignTokens.Spacing.accountActions)` (0), one account-actions group whose
   44 pt hit areas' slack keeps the labels apart (owner correction 2026-11-08, `design-and-ui.md`); on regular
   layouts alone the group takes `Spacing.accountActionsFoldClearance` (16) of top padding, so the iPad form sheet's
@@ -101,18 +113,22 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   Settings' terms row — `LegalScreen` titled `AppBranding.Moderation.termsLink`, identifier
   `AccessibilityIdentifiers.settingsTermsOfUse`, over `AppBranding.Terms.sections` (no version stamp, nothing to
   accept); the language input re-renders the push in place.
-- `LegalSheet(document: Document, language: AppLanguage, errorCenter: ErrorCenter)`
-  `[lily/Features/Profile/Views/LegalSheet.swift:LegalSheet]` (2026-11-08, the gate removal): either legal screen
-  presented modally — the sign-up footnote's links — in its own `NavigationStack` with Close
-  (`AccessibilityIdentifiers.legalClose`), `.errorPopup(errorCenter)` mounted, so a popup draws on the topmost
-  surface, and `.presentationDragIndicator(.visible)` (2026-11-15: the grabber on every swipe-closable sheet);
-  `Document` (`terms`/`privacy`) maps the footnote's `AppConfig.Legal` link tokens back to a document
-  (`Document(agreementURL:)`).
-- `DeleteAccountSheet(viewModel: DeleteAccountViewModel, errorCenter: ErrorCenter)`
-  `[lily/Features/Profile/Views/DeleteAccountSheet.swift:DeleteAccountSheet]` (2026-11-07, the deletion contract):
-  a `NavigationStack` titled `AppBranding.DeleteAccount.title` under
-  `.lilyFormSheet(errorCenter:lockedWhile: viewModel.isLocked)` and `.presentationDetents([.large])`, presented from
-  Settings (the `TermsSheet` path went with the terms gate, 2026-11-08). Three states: `summary` (the view model's `summaryRows` — zero counts dropped —
+- `LegalDocumentScreen(document: LegalDocument, language: AppLanguage)`
+  `[lily/Features/Profile/Views/LegalDocumentScreen.swift:LegalDocumentScreen]` (2026-12-03): either legal reading
+  screen by its document — `TermsScreen(language:)` for `.terms`, `PrivacyPolicyScreen(language:)` for `.privacy`
+  — what the sign-up footnote's links push inside the sign-in sheet (`EmailSignInView`), so the documents read
+  there exactly as they do from Settings. It replaced `LegalSheet` (2026-11-08, the gate removal), which presented
+  the same screens modally in a `NavigationStack` of its own with Close (`AccessibilityIdentifiers.legalClose`,
+  removed with it), its own `.errorPopup` and the grabber; its nested `Document` is now `LegalDocument`
+  (`../Models/EGM.md`).
+- `DeleteAccountScreen(viewModel: DeleteAccountViewModel)`
+  `[lily/Features/Profile/Views/DeleteAccountScreen.swift:DeleteAccountScreen]` (2026-11-07, the deletion contract;
+  `DeleteAccountSheet(viewModel:errorCenter:)`, a sheet with its own stack, popup and large detent, until
+  2026-12-03): a `ContentScreen` page titled `AppBranding.DeleteAccount.title`, pushed from
+  Settings (the `TermsSheet` path went with the terms gate, 2026-11-08), with
+  `.navigationBarBackButtonHidden(viewModel.isLocked)` and `.interactiveDismissDisabled(viewModel.isLocked)`: the
+  bar's back button leaves only before the confirm; past it the flow owns the page and the profile sheet around
+  it. Its errors draw in the profile sheet's popup. Three states: `summary` (the view model's `summaryRows` — zero counts dropped —
   styled as marked rows, 2026-11-08 owner correction: each `DeletionConsequence` a `Label` in `IconColumnLabelStyle`,
   the mark `DesignTokens.Symbols.deletion…` in `Color.lilyAccent` and `accessibilityHidden` beside ink text; the view
   appends the always-true `DeleteAccount.messagesSentence` as the same list's last row (`consequences`); then
@@ -120,29 +136,34 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   (`footnotes`); and the prominent confirm button `deleteAccountConfirm` opening a centered `.alert`
   (`dialogTitle` / destructive `confirmAction` / an explicit Cancel / `irreversible` as the message; 2026-11-29, a
   `confirmationDialog` before) whose destructive action runs
-  `viewModel.confirmDeletion()`, the sheet wearing `.tint(Color.lilyInk)` after it so Cancel stays visibly the plain
-  way out (the sheet's own content re-tints itself accent inside its `NavigationStack`)); `deleting` (a spinner with
+  `viewModel.confirmDeletion()`, the page wearing `.tint(Color.lilyInk)` after it so Cancel stays visibly the plain
+  way out (the page's own content is tinted accent before the alert is attached)); `deleting` (a spinner with
   `DeleteAccount.deleting`); `acknowledgment` (an
   `EmptyStateView` with `Tombstone.symbol`, `deletedTitle`, `deletedMessage` and the prominent `acknowledgeAction`
-  button `deleteAccountAcknowledge` running `viewModel.acknowledge()`). The toolbar's Cancel (`deleteAccountCancel`)
-  exists only while `!viewModel.isLocked`; `.task` runs `viewModel.prepare()`.
+  button `deleteAccountAcknowledge` running `viewModel.acknowledge()`). There is no toolbar Cancel since 2026-12-03
+  (`deleteAccountCancel` was removed with it; it existed only while `!viewModel.isLocked`, as the back button does
+  now); `.task` runs `viewModel.prepare()`.
 - `DisplayNameRow(store: ProfileStore, action: () -> Void)` `[lily/Features/Profile/Views/DisplayNameRow.swift:DisplayNameRow]`:
   a `SettingsLinkRow` (`lily/Core/UI/Components`) titled `AppBranding.DisplayName.title` with
   `DesignTokens.Symbols.profile`, identifier `AccessibilityIdentifiers.profileName`; the subtitle is
   `AppBranding.DisplayName.defaultSubtitle` ("Choose a name other players will see") while `store.isDefaultName`, else
   `subtitle` ("What other players see").
-- `DisplayNameSheet(viewModel: DisplayNameViewModel, errorCenter: ErrorCenter)`
-  `[lily/Features/Profile/Views/DisplayNameSheet.swift:DisplayNameSheet]`: a `DraftSheet` titled
-  `AppBranding.DisplayName.title` with Save (`AccessibilityIdentifiers.profileNameSave`) and Cancel (`profileNameCancel`)
+- `DisplayNameScreen(viewModel: DisplayNameViewModel)`
+  `[lily/Features/Profile/Views/DisplayNameScreen.swift:DisplayNameScreen]` (`DisplayNameSheet(viewModel:errorCenter:)`,
+  a `DraftSheet`, until 2026-12-03): a `DraftScreen` (`lily/Core/UI/Components`) titled
+  `AppBranding.DisplayName.title`, pushed from its card, with Save (`AccessibilityIdentifiers.profileNameSave`) in the
+  bar and no Cancel (`profileNameCancel` removed; the back button is the way out, hidden while the save is out)
   around one `Form` `TextField` (`profileNameField`; words capitalised, `.name` content type, no autocorrection) whose
   footer is the draft's `hint` as a `ValidationHint` (`lily/Core/UI/Components`), else `AppBranding.DisplayName.footer`.
 - `AboutRow(store: ProfileStore, action: () -> Void)` `[lily/Features/Profile/Views/AboutRow.swift:AboutRow]`: a
   `SettingsLinkRow` titled `AppBranding.About.title` ("About you") with `DesignTokens.Symbols.about`, identifier
   `AccessibilityIdentifiers.profileAbout`; the subtitle is `store.bio` when written (cut to the row's two lines), else
   `AppBranding.About.emptySubtitle` ("Tell other players about yourself").
-- `AboutSheet(viewModel: AboutViewModel, errorCenter: ErrorCenter)` `[lily/Features/Profile/Views/AboutSheet.swift:AboutSheet]`:
-  a `DraftSheet` titled `AppBranding.About.title` with Save (`AccessibilityIdentifiers.profileAboutSave`) and Cancel
-  (`profileAboutCancel`) around one `Form` `TextField(axis: .vertical)` (`profileAboutField`; sentences capitalised,
+- `AboutScreen(viewModel: AboutViewModel)` `[lily/Features/Profile/Views/AboutScreen.swift:AboutScreen]`
+  (`AboutSheet(viewModel:errorCenter:)`, a `DraftSheet`, until 2026-12-03):
+  a `DraftScreen` titled `AppBranding.About.title`, pushed from its card, with Save
+  (`AccessibilityIdentifiers.profileAboutSave`) in the bar and no Cancel
+  (`profileAboutCancel` removed) around one `Form` `TextField(axis: .vertical)` (`profileAboutField`; sentences capitalised,
   `DesignTokens.Layout.aboutFieldLines` 3...8 lines) whose footer is the draft's `hint` as a `ValidationHint`, else
   `AppBranding.About.footer`.
 - `LanguageRow(language: LanguageStore)` `[lily/Features/Profile/Views/LanguageRow.swift:LanguageRow]`: choices "System"
@@ -160,15 +181,32 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 
 ## Invariants
 
-- Feedback needs an account: a guest tapping the contact card gets the sign-in sheet instead, logged at info under
-  `.auth` `[lily/Features/Profile/Views/ProfileView.swift:openFeedback]`; a signed-in caller reaches the form from
-  Settings, whose row presents the sheet directly `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
+- One layer of sheets (2026-12-03): `ProfileView` and `SettingsScreen` hold no `.sheet`; every flow they open is
+  pushed on the profile sheet's stack, and a page that writes hides the back button and locks the sheet's swipe
+  while the write is out (`DraftScreen` for the three editors, `FeedbackScreen`, `DeleteAccountScreen`). Known
+  remainder: a detail pushed inside the sheet from Activity (an event, a group, a tournament) still presents its
+  own sheets `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`,
+  `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
+- Open, older than the 2026-12-03 round and left as it was: `DeleteAccountScreen`'s lock stops the user's ways
+  out (the back button, the edge swipe, the sheet's drag), not the app's own. The profile sheet dismissed by the
+  app while a deletion is in flight (an invite link, `InviteLinkRouter.receive(_:)`, or a tapped notification,
+  through `AppNavigation`; both clear `isProfilePresented`) would take the page away and leave the
+  acknowledgment unseen `[lily/Features/Profile/Views/DeleteAccountScreen.swift:DeleteAccountScreen]`,
+  `[lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.receive(_:)]`.
+- The path resets when a user id appears (`.onChange(of: session.state.user?.id)`: `path = NavigationPath()` for a
+  non-nil id), so a guest who signed in on the pushed pages is back on the root, now their own profile; a
+  sign-out changes nothing here (the session's end closes the sheet)
+  `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`.
+- Feedback needs an account: a guest tapping the contact card gets the sign-in options pushed instead, logged at
+  info under `.auth` `[lily/Features/Profile/Views/ProfileView.swift:openFeedback]`; a signed-in caller reaches the
+  form from Settings, whose row pushes the page directly `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
 - The signed-in root holds exactly the header, the name, bio and interests cards, the Activity link and the Settings
   link; language, currency, the
   contact card and Sign out moved into `SettingsScreen`, whose list ends in Sign out then Delete account (2026-11-07,
   the relocation contract's session-state matrix and its pinned summary-rendering and teardown rules: zero-count
-  summary lines are dropped, the messages sentence always renders, the sheet stays locked from the confirm on, the
-  acknowledgment is hosted by `DeleteAccountSheet` itself and only its tap triggers the account-deleted session end),
+  summary lines are dropped, the messages sentence always renders, the page and the sheet around it stay locked
+  from the confirm on, the
+  acknowledgment is hosted by `DeleteAccountScreen` itself and only its tap triggers the account-deleted session end),
   and the guest root keeps the three rows inline — guests get no Settings screen. The rows keep their identifiers
   (`profile-language`, `profile-currency`, `profile-feedback`) wherever they sit, so UI tests change navigation only.
 - `FeedbackRow` (on the guest root and on Settings), `DisplayNameRow`, `AboutRow` and `InterestsRow` (the last three
@@ -182,7 +220,7 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   agreement is by use, so no version is put to the reader and nothing asks to be accepted)
   `[lily/Features/Profile/Views/PrivacyPolicyScreen.swift:PrivacyPolicyScreen]`,
   `[lily/Features/Profile/Views/TermsScreen.swift:TermsScreen]`,
-  `[lily/Features/Profile/Views/LegalSheet.swift:LegalSheet]`.
+  `[lily/Features/Profile/Views/LegalDocumentScreen.swift:LegalDocumentScreen]`.
 - The profile loads lazily, once per session, from the `.task(id: session.state.user?.id) { await
   profile.loadIfNeeded() }` on `ProfileView`'s `NavigationStack` — the sheet's content, so it runs only while the
   sheet is up (the corner button reads the snapshot alone). Since 2026-12-01 the store has a second caller, the
@@ -217,13 +255,16 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 
 - `session.signOut()` in a `Task` from Settings' Sign out `[lily/Features/Profile/Views/SettingsScreen.swift:signOutButton]`.
 - The delete flow's network and session effects run through `DeleteAccountViewModel` (`../ViewModels/EGM.md`): the
-  plan load on the sheet's `.task`, the `DELETE` and the poll from the alert's destructive action, the
-  account-deleted session end from the acknowledge tap `[lily/Features/Profile/Views/DeleteAccountSheet.swift:DeleteAccountSheet]`.
-- Sheets: `SignInSheet` (a guest's Sign in, or feedback asked for as a guest), `DisplayNameSheet` from
-  `dependencies.makeDisplayNameViewModel()`, `AboutSheet` from `dependencies.makeAboutViewModel()` and
-  `InterestsSheet` from `dependencies.makeInterestsViewModel()`
-  `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`; `FeedbackSheet` from
-  `dependencies.makeFeedbackViewModel()` on Settings `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
+  plan load on the page's `.task`, the `DELETE` and the poll from the alert's destructive action, the
+  account-deleted session end from the acknowledge tap `[lily/Features/Profile/Views/DeleteAccountScreen.swift:DeleteAccountScreen]`.
+- Pushes on the sheet's stack (sheets until 2026-12-03): `SignInOptionsScreen` (a guest's Sign in, or feedback
+  asked for as a guest), `DisplayNameScreen` from
+  `dependencies.makeDisplayNameViewModel()`, `AboutScreen` from `dependencies.makeAboutViewModel()` and
+  `InterestsScreen` from `dependencies.makeInterestsViewModel()`
+  `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`; `FeedbackScreen` from
+  `dependencies.makeFeedbackViewModel()` and `DeleteAccountScreen` from `dependencies.makeDeleteAccountViewModel()`
+  on Settings `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`. Their errors draw in the one
+  `.errorPopup` the profile sheet mounts.
 - No browser round trips: the privacy and terms rows push `PrivacyPolicyScreen` and `TermsScreen` in place
   (2026-11-08) `[lily/Features/Profile/Views/SettingsScreen.swift:privacyRow]`,
   `[lily/Features/Profile/Views/SettingsScreen.swift:termsRow]`.
@@ -243,13 +284,22 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
   the store, the editors' model, `SettingsConfigTests` — the Settings glyphs and copy keys, the delete copy and the
   launch-argument literal — `PrivacyConfigTests` and `TermsConfigTests` — the two documents' shapes, every key resolving in all
   seven languages, the terms' agreement-by-use framing — `DeleteAccountViewModelTests` and `ActivityViewModelTests`, the history screen's model); `./scripts/ci.sh ui`
-  (`LilyProfileTests` walks the display name and the "About you" cards and sheets and opens "Activity" from
-  its row — `testActivityOnProfileListsPastGames`, 2026-11-25; the "Interests" card and its editor are walked by
+  (`LilyProfileTests` walks the display name and the "About you" cards and pages and opens "Activity" from
+  its row — `testActivityOnProfileListsPastGames`, 2026-11-25; `testProfileCardsPushTheirPagesOnTheSheet` pins that
+  each of the three cards pushes its page, the root's bar gone (a sheet would leave it up), with no Cancel and the
+  back button returning to the root, and that Settings' "Contact us" and "Delete account" rows push theirs the
+  same way, Settings' bar gone and back again; `testAGuestSignsInOnPagesPushedOnTheProfileSheet` that a guest's
+  Sign in pushes the options with no Close, that the providers stand where they stood once the email form's
+  keyboard has come and gone, and that a sign-in two pages deep lands on the root, 2026-12-03; the "Interests"
+  card and its editor are walked by
   `LilySignInTests.testANewAccountPicksItsInterestsAndFindsThemOnProfile` and
   `testSkippingTheInterestsPageLeavesThemToProfile`, 2026-12-01, and the card's nudge for an account that existed
   and was not asked by `testAnAccountThatExistedIsNotAskedItsInterests`, 2026-12-02; the notification switches flip
   and flip back —
   `LilySettingsTests.testNotificationSwitchesFlipInSettings`, 2026-11-26; `LilySettingsTests` the Settings
   push, the guest root, a language pick inside Settings, the privacy policy and the terms pushed in place with their
-  first sections rendered, Sign out, the delete flow end to end on the mock backend and
-  the deleted sender's tombstone under `-mock-deleted-user`).
+  first sections rendered, Sign out, the delete flow end to end on the mock backend — where, since 2026-12-03,
+  `assertTheDeletePageHasNoWayOut(but:)` pins the page's lock at the acknowledgment: no button in the bar, and
+  an edge swipe and a drag on the sheet both leave the page up — and
+  the deleted sender's tombstone under `-mock-deleted-user`). Not covered: the profile sheet dismissed by the
+  app itself while a deletion is in flight (the open point under Invariants).

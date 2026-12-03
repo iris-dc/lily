@@ -33,6 +33,11 @@ nonisolated enum DesignTokens {
         /// button under it read as one set. Buttons themselves take their size from `controlSize`, not from here.
         static let fieldHeight: CGFloat = 50
         static let controlHeight: CGFloat = 44
+        /// A one-time code's boxes (`CodeBoxesField`): each at least this tall, the accent rim of the box the next
+        /// digit lands in this wide, and a digit shrinking no further than this at the largest type sizes.
+        static let codeBoxHeight: CGFloat = 56
+        static let codeBoxCursorWidth: CGFloat = 1.5
+        static let codeDigitMinimumScale: CGFloat = 0.6
         static let swipeDismissDistance: CGFloat = 20
         static let chipVerticalPadding: CGFloat = 6
         static let largeChipHorizontalPadding: CGFloat = 14
@@ -98,6 +103,9 @@ nonisolated enum DesignTokens {
 
     enum Opacity {
         static let glassTint: Double = 0.22
+        /// The black every plain glass surface is tinted with (`LilyTheme.glass`), so cards, fields, chips and glass
+        /// buttons read as smoked glass over the aurora rather than as grey frost.
+        static let darkGlassTint: Double = 0.45
         /// Track behind the capacity bar's fill. Faint on purpose: `.quaternary` read as a full grey bar, so an empty event
         /// looked full and a full event's muted fill looked empty.
         static let capacityTrack: Double = 0.12
@@ -120,10 +128,11 @@ nonisolated enum DesignTokens {
         /// The background fades in from nothing once per launch (`AuroraReveal`), so the glow arrives rather than pops;
         /// every screen after that continues the same fade.
         static let revealDuration: TimeInterval = 3.5
-        /// Drift periods in seconds. Pairwise incommensurate, so the combined motion never visibly repeats.
-        static let driftPeriods: [TimeInterval] = [19, 23, 29, 37]
+        /// Drift periods in seconds: short enough that the glows are seen to move within a glance, and pairwise
+        /// incommensurate, so the combined motion never visibly repeats.
+        static let driftPeriods: [TimeInterval] = [7, 9, 11, 13]
         /// Period of the core glow breathing.
-        static let glowPeriod: TimeInterval = 23
+        static let glowPeriod: TimeInterval = 9
         /// How far (in unit-square terms) an interior mesh point wanders on each axis.
         static let driftAmplitude: Float = 0.15
         /// How far an edge point slides along its edge; smaller so the silhouette only breathes.
@@ -133,11 +142,11 @@ nonisolated enum DesignTokens {
         /// Peak-to-center swing of the core opacity while it breathes.
         static let glowSwing: Double = 0.2
         /// Period of the brightness wave that travels down the main diagonal of the mesh, so the red visibly flows.
-        static let ripplePeriod: TimeInterval = 29
+        static let ripplePeriod: TimeInterval = 11
         /// Peak-to-center swing of a cell's opacity as the main ripple passes over it.
         static let rippleSwing: Double = 0.25
         /// Period of a second, slower wave across the other diagonal that breaks the regular beat of the first.
-        static let rippleCrossPeriod: TimeInterval = 41
+        static let rippleCrossPeriod: TimeInterval = 17
         /// Peak-to-center swing of the cross wave, half the main one so it only modulates the flow.
         static let rippleCrossSwing: Double = 0.12
         /// Phase lag per diagonal step (row + column) between neighbouring cells, in radians: about one wave on screen.
@@ -150,8 +159,6 @@ nonisolated enum DesignTokens {
         static let massMid: Double = 0.38
         /// Opacity of the outer fringe of the mass, just before it fades into the surface.
         static let massThin: Double = 0.18
-        /// The single amber ember in the bottom-left corner, faint so red stays dominant.
-        static let emberOpacity: Double = 0.2
         /// Side length in noise pixels of each tiled film-grain texture.
         static let grainTileSize = 128
         /// Device pixels per noise pixel: 2 makes the grain coarse enough to read as film rather than dither.
@@ -193,8 +200,11 @@ nonisolated enum DesignTokens {
         static let chevronUp = "chevron.up"
         static let apple = "apple.logo"
         static let email = "envelope.fill"
+        /// The eye in a password field: show what was typed, hide it again.
+        static let passwordShow = "eye"
+        static let passwordHide = "eye.slash"
         static let home = "house"
-        static let explore = "binoculars"
+        static let explore = "magnifyingglass"
         /// A game, on system rows in a chat.
         static let game = "calendar"
         static let addEvent = "calendar.badge.plus"
@@ -202,7 +212,7 @@ nonisolated enum DesignTokens {
         static let create = "plus"
         static let pickedLocation = "mappin"
         static let profile = "person"
-        /// The "About you" card and its sheet.
+        /// The "About you" card and its editor.
         static let about = "text.quote"
     }
 }
