@@ -99,16 +99,13 @@ extension LilyTournamentTests {
     }
 
     /// Picks a segment of the detail's picker, wherever it stands: below the fold while the Your team card sits above
-    /// it (short drags, so it is not flung past the top), above it once a segment's content pushed it off screen.
+    /// it, above it once a segment's content pushed it off screen. It is a mid-page control either way, so it is
+    /// brought to the middle by its frame.
     @MainActor
     func pickSection(_ title: String) {
         let picker = app.segmentedControls["tournament-section"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "the detail offers its segments")
-        if picker.frame.midY > app.frame.midY {
-            dragUpUntilHittable(picker)
-        } else {
-            scrollUntilHittable(picker, direction: .down, maxSwipes: 4)
-        }
+        dragToMiddle(picker)
         picker.buttons[title].tap()
     }
 

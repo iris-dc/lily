@@ -250,7 +250,8 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
   (`scrollUntilHittable`, `dragUpUntilExists`); a destructive confirmation is a centered alert (`app.alerts.firstMatch`, the `confirm(_:)` helper); menu items are
   found by identifier; the iPad's tabs are plain buttons (`openTab(titled:)` handles both); map annotations are queried
   from `app`, not `app.maps`; a `Toggle` in a `Form` is one element whose `tap()` lands on the label; `typeText`
-  bypasses autocorrect and inline predictions, so a test that needs them taps `app.keys[...]`.
+  bypasses autocorrect and inline predictions, so a test that needs them taps `app.keys[...]`; a mid-page control is
+  brought to the middle by its frame (`dragToMiddle`); the scroll helpers ask hittability only of an element on screen.
 - Screenshots from a test: a throwaway `@objc` test writes `XCUIScreen.main.screenshot().pngRepresentation` to the
   directory in `TEST_RUNNER_SHOT_DIR`, set as a prefix of the command (`TEST_RUNNER_SHOT_DIR=/tmp/x xcodebuild test
   ...`; written after the action it becomes a build setting and never reaches the runner), with a hardcoded fallback

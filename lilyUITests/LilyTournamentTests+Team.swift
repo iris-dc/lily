@@ -13,7 +13,8 @@ extension LilyTournamentTests {
                       "the caller's team has its card on the detail")
 
         let add = app.buttons["tournament-add-player"]
-        scrollUntilHittable(add)
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "the card offers its management")
+        dragToMiddle(add)
         add.tap()
         XCTAssertTrue(app.navigationBars["Add player"].waitForExistence(timeout: 5))
         enter("Ola Zimna", into: app.textFields["tournament-player-name"])
@@ -45,7 +46,7 @@ extension LilyTournamentTests {
         // The card's last control: with it on screen the lower rows of the roster are too.
         let add = app.buttons["tournament-add-player"]
         XCTAssertTrue(add.waitForExistence(timeout: 10), "the captain's card offers its management")
-        dragUpUntilHittable(add)
+        dragToMiddle(add)
 
         let sam = app.descendants(matching: .any)["participant-row-mock-user-sam"]
         XCTAssertTrue(sam.waitForExistence(timeout: 5), "a teammate with an account has a row")
