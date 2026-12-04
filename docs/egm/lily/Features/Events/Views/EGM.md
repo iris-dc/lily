@@ -173,10 +173,16 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the VoiceOver value on the button, one `filterPanelOpened`/`filterPanelClosed` pair per sheet session.
 - `EventsMapView` (`lily/Features/Events/Views/EventsMapView.swift`): `init(viewModel: EventListViewModel,
   trailingInset: CGFloat = 0)` (room kept free to the right of the selected cards for a floating button);
-  `EventMapPin(type: EventType, isSelected: Bool, count: Int = 1)` (over 1 it wears the count on an accent badge,
+  `EventMapPin(type: EventType, isSelected: Bool, count: Int = 1, selectionAnimation: Animation? = nil)` (over 1 it wears the count on an accent badge,
   `DesignTokens.Layout.mapPinBadgeInset`); its private `selectedStackCards` draws
   `EventMapCardList(stack:distanceText: viewModel.distanceText(for:))` padded `Spacing.lg` plus `trailingInset`,
-  moving in from the bottom with a fade (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView`).
+  moving in from the bottom with a fade and leaving by a fade alone (`cardTransition`, 2026-12-04)
+  (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView`).
+- `MapTapGesture(onTap: (CGPoint) -> Void)` (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture`,
+  2026-12-04): a `UIGestureRecognizerRepresentable` whose `UITapGestureRecognizer` reports a tap's place in the
+  space of the view it is on as the finger lifts; `static isOnAControl(_ view: UIView?) -> Bool` is the touch
+  filter (a `UIControl`, or MapKit's `MKUserTrackingButton`, `MKCompassButton`, `MKScaleView`,
+  or any view inside one).
 - `EventMapCardList(stack: EventMapStack, distanceText: (SportEvent) -> String?)`
   (`lily/Features/Events/Views/EventMapCardList.swift:EventMapCardList`, split out of `EventsMapView` 2026-11-06): the
   selected stack's cards, one `NavigationLink(value:)` per event: a single event is its card alone on the card's own
@@ -353,7 +359,22 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the floating "+" rather than above it, each a `NavigationLink(value:)` in `PressFeedbackButtonStyle` (`.plain` kept its
   dim after the pop). The selection animates under one implicit `.snappy(Duration.fast)` on `selectedStackID` (nil
   under Reduce Motion, read from `\.motion`); the cards sit at `.zIndex(1)`, so they leave above the map instead of
-  sliding out under it; each pin's `onTapGesture` selects at once instead of after MapKit's double-tap wait. The cards
+  sliding out under it; each pin's `onTapGesture` selects at once instead of after MapKit's double-tap wait.
+  Since 2026-12-04 the map hears its own taps: `.gesture(MapTapGesture { ... })` on the `Map` inside a `MapReader`
+  (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture`, a `UIGestureRecognizerRepresentable` over a
+  `UITapGestureRecognizer` with `cancelsTouchesInView = false`, recognising simultaneously with every other
+  recognizer and refusing a touch for which `MapTapGesture.isOnAControl` holds, so the map's location button
+  stays its own).
+  It fires as the finger lifts, where MapKit's selection and a SwiftUI tap gesture on a `Map` wait about half a
+  second for a double tap to be ruled out. A tap for which `MapTap.isClearOfPins(_:anchors:)` holds, over the pins'
+  anchors (`MapProxy.convert(_:to: .local)`), clears `selectedStackID`; a tap on a pin, in MapKit's margin around
+  it or in the room of its title is left to the pin's own tap or to MapKit. The first tap of a double-tap zoom
+  clears the selection too; a pan, a pinch, the card's own tap and the location button keep it. The cards of each
+  stack carry `.id(stack.id)`: another pin's cards replace them as a whole, rising in while the old ones fade where
+  they stand over `DesignTokens.Duration.mapCardLeave` (0.1 s), a plain cut under Reduce Motion
+  (`cardTransition`). `EventMapPin` takes `selectionAnimation: Animation?` (default `nil`, a cut) and animates its
+  selected look on it, since the map draws a pin outside the screen's animation; the map hands it
+  `.snappy(Duration.fast)`, `nil` under Reduce Motion. The cards
   are drawn by `EventMapCardList` (2026-11-06; the scroll state moved there from `EventsMapView`). Only the map
   `ignoresSafeArea(edges: .bottom)`.
 - Card list (`EventMapCardList`): one event is its card alone (`surface: .glass`). A stack of more than one is one
@@ -365,10 +386,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   in a `ScrollView` as tall as its content up to `Layout.mapCardListMaxHeight` (400, about three and a half cards, so
   the cut card says there is more; 352 before 2026-11-06) through `onGeometryChange` into `cardListHeight` (a
   `fixedSize` ignored the cap and overflowed under the "+"), `scrollBounceBehavior(.basedOnSize)`, and scrolled back
-  to the top whenever `stack.id` changes (`cardScroll`), so a pin tapped straight after another never opens part-way
-  down. That reset (`onChange(of: stack.id)` -> `cardScroll.scrollTo(edge: .top)`) sits on a `ZStack` wrapping both
-  the lone-card and the panel branch, so it fires on every selection change, a switch between the two included; on a
-  branch's own scroll view it was rebuilt unseen while `cardScroll` kept the old position. Before the first
+  to the top for every selection: since 2026-12-04 the map gives each stack's list its own identity
+  (`.id(stack.id)` in `EventsMapView`), so `cardScroll` starts afresh (before, an `onChange(of: stack.id)` on a
+  `ZStack` over both branches reset it). Before the first
   measurement the list is `Layout.mapCardListUnmeasuredHeight` (1 pt) tall. The edges come from the scroll geometry, not from which cards are visible: `onScrollGeometryChange` builds
   `MapCardListEdges(offset:contentHeight:containerHeight:)` (see [Models](../Models/EGM.md)), so they hold at
   accessibility type sizes, where one card can be taller than the list. A mask dissolves the top
@@ -421,11 +441,14 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
 - Logging: `.ui` debug when a create shortcut is dropped because a sheet is up; `.auth` info when a guest is sent
   to sign in.
 - MapKit: `Map` with `UserAnnotation()` and `MapUserLocationButton()`; `MapReader` / `MapProxy.convert` in the
-  picker.
+  picker and, since 2026-12-04, in the events map, which also attaches a UIKit tap recognizer to its `Map`
+  (`MapTapGesture`).
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventListScreenStateTests.swift`,
-  `MapFramingTests.swift`, `PickerSettlePolicyTests.swift`); the screens are exercised by `./scripts/ci.sh ui`
+  `MapFramingTests.swift`, `PickerSettlePolicyTests.swift`, and since 2026-12-04 `MapTapTests.swift` and
+  `MapTapGestureTests.swift`); the screens are exercised by `./scripts/ci.sh ui`
+  (`LilySmokeTests.testATapOnTheMapHidesTheSelectedCard` for a touch on the map with a card up)
   (`lilyUITests`; `LilyEventEditTests.openEditSheet` reaches the edit sheet through "event-more" then "event-edit"
   since 2026-11-29, and a non-host's detail is asserted to have no "event-more").

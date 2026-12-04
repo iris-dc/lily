@@ -29,6 +29,10 @@ struct EventsMapView: View {
         stacks.first { $0.id == selectedStackID }
     }
 
+    private var selectionAnimation: Animation? {
+        motion.allowsMovement ? .snappy(duration: DesignTokens.Duration.fast) : nil
+    }
+
     var body: some View {
         // The map bleeds under the floating tab bar; the card stays inside the safe area, beside the floating "+".
         ZStack(alignment: .bottomLeading) {
@@ -38,8 +42,8 @@ struct EventsMapView: View {
             selectedStackCards
                 .zIndex(1)
         }
-        // Selecting and deselecting share one motion; under Reduce Motion the cards cut in place.
-        .animation(motion.allowsMovement ? .snappy(duration: DesignTokens.Duration.fast) : nil, value: selectedStackID)
+        // The cards rise on this; under Reduce Motion they cut in place.
+        .animation(selectionAnimation, value: selectedStackID)
         // A pin the filter hides, or a stack a reload regrouped, must drop its selection too, or its card would pop out
         // unanimated and pop back already selected when the type returns.
         .onChange(of: stacks.map(\.id)) {
@@ -60,24 +64,47 @@ struct EventsMapView: View {
     }
 
     private var map: some View {
-        Map(position: $position, selection: $selectedStackID) {
-            UserAnnotation()
-            ForEach(stacks) { stack in
-                Annotation(stack.title, coordinate: stack.coordinate.clCoordinate, anchor: .bottom) {
-                    EventMapPin(type: stack.events[0].type,
-                                isSelected: stack.id == selectedStackID,
-                                count: stack.events.count)
-                        // MapKit selects a tapped pin only once a double-tap zoom is ruled out, about half a second
-                        // late; the pin's own tap selects at once, and the map's later write of the same id is a no-op.
-                        .onTapGesture { selectedStackID = stack.id }
+        MapReader { proxy in
+            Map(position: $position, selection: $selectedStackID) {
+                UserAnnotation()
+                ForEach(stacks) { stack in
+                    Annotation(stack.title, coordinate: stack.coordinate.clCoordinate, anchor: .bottom) {
+                        EventMapPin(type: stack.events[0].type,
+                                    isSelected: stack.id == selectedStackID,
+                                    count: stack.events.count,
+                                    selectionAnimation: selectionAnimation)
+                            // MapKit selects a tapped pin only once a double-tap zoom is ruled out, half a second
+                            // late; the pin's own tap selects at once, and the map's later write of the same id
+                            // is a no-op.
+                            .onTapGesture { selectedStackID = stack.id }
+                    }
+                    .tag(stack.id)
                 }
-                .tag(stack.id)
             }
+            // The same wait holds back MapKit's clearing of the selection; a tap clear of the pins clears it here,
+            // as the finger lifts.
+            .gesture(MapTapGesture { location in
+                if isClearOfPins(location, in: proxy) { selectedStackID = nil }
+            })
+            .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
+            .mapControls { MapUserLocationButton() }
         }
-        .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
-        .mapControls { MapUserLocationButton() }
         .ignoresSafeArea(edges: .bottom)
         .accessibilityIdentifier(AccessibilityIdentifiers.eventsMap)
+    }
+
+    /// A tap on a pin, around it or on its title is the pin's own or MapKit's to answer (`MapTap`).
+    private func isClearOfPins(_ location: CGPoint, in proxy: MapProxy) -> Bool {
+        let anchors = stacks.compactMap { proxy.convert($0.coordinate.clCoordinate, to: .local) }
+        return MapTap.isClearOfPins(location, anchors: anchors)
+    }
+
+    /// The cards rise in; the ones leaving fade where they stand, faster than the next rise, so two spots' words
+    /// barely show through each other, and a tap on the map hides them at once.
+    private var cardTransition: AnyTransition {
+        guard motion.allowsMovement else { return .opacity }
+        return .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                           removal: .opacity.animation(.easeOut(duration: DesignTokens.Duration.mapCardLeave)))
     }
 
     /// One card per event on the selected spot, each its own link, so both games at a venue can be opened.
@@ -87,7 +114,10 @@ struct EventsMapView: View {
             EventMapCardList(stack: selectedStack, distanceText: viewModel.distanceText(for:))
                 .padding(DesignTokens.Spacing.lg)
                 .padding(.trailing, trailingInset)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                // Each spot's cards are their own view: another pin's take the place of these as a whole, instead
+                // of one card's words dissolving into the other's as it changes height.
+                .id(selectedStack.id)
+                .transition(cardTransition)
         }
     }
 }
@@ -98,6 +128,9 @@ struct EventMapPin: View {
     let type: EventType
     let isSelected: Bool
     var count: Int = 1
+    /// How the pin moves between its two looks. The map draws a pin outside the animation of the screen around it,
+    /// so a pin that should animate is handed the animation; `nil` cuts.
+    var selectionAnimation: Animation?
 
     var body: some View {
         Image(systemName: type.symbolName)
@@ -116,6 +149,7 @@ struct EventMapPin: View {
                 }
             }
             .scaleEffect(isSelected ? DesignTokens.Layout.mapPinSelectedScale : 1)
+            .animation(selectionAnimation, value: isSelected)
             .lilyHoverable()
     }
 }

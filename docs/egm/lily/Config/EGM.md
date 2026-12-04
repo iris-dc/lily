@@ -293,7 +293,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 - Nested enums: `Spacing` (`xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 24`, `xxl 32`), `Radius` (`md 16`, `card 22`, `bubble 18`,
   `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`, `viewerTransition 0.28`,
-  `tabBarFade 0.15`, 2026-12-04: the tab bar's fade out before a detail hides it and in after it is shown again),
+  `tabBarFade 0.15`, 2026-12-04: the tab bar's fade out before a detail hides it and in after it is shown again;
+  `mapCardLeave 0.1`, 2026-12-04: the fade of the map's event cards as they leave),
   `Layout` (`screenMargin = Spacing.lg`, `detailMargin = Spacing.xl`, `fieldHeight 50`, `controlHeight 44`, `popupMaxWidth 520`;
   the one-time code's boxes, 2026-12-03 (`CodeBoxesField`): `codeBoxHeight 56`, each box at least this tall,
   `codeBoxCursorWidth 1.5`, the accent rim of the box the next digit lands in, `codeDigitMinimumScale 0.6`, how far
@@ -365,7 +366,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   fix pass (2026-11-12), `Layout.wizardBarClearance` 76 (the step content's own bottom clearance for the transparent
   bottom bar, whose inset the keyboard's safe area swallows). In `DesignTokens.swift`,
   `Layout.mapCardListMaxHeight` is 400 (about three and a half of the two-row cards; 352, about five one-row cards,
-  until 2026-11-06) beside `mapSelectedCardWidth 340` and `pressedCardScale 0.97`. The People card's avatar stack
+  until 2026-11-06) beside `mapSelectedCardWidth 340` and `pressedCardScale 0.97`; `mapPinTapMargin 20`, `mapPinTitleWidth 170` and
+  `mapPinTitleHeight 44` (2026-12-04) are the room around a pin where MapKit still selects it (`MapTap`). The People card's avatar stack
   (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3 and `avatarStackOverlap` 0.33 —
   `AvatarStack`'s circles and their overlap (the rim tokens of 2026-11-27 left with the rim, which read as a black
   outline, 2026-11-28). The event detail's how-full panel: `Layout.capacityPanelHeight` 36 (2026-11-28,

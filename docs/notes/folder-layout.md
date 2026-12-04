@@ -160,7 +160,8 @@ lily/
     Events/      Models (SportEvent with optional Price and SkillLevel, EventType and SkillLevel (both keeping a wire value this build does
                  not know as unknown), EventFilter + PersistedEventFilter, DateWindow, Participation, MapFraming + PickerSettlePolicy (the
                  map's opening region; when a settle is the user's choice), EventMapStack (the events on one map spot,
-                 one pin; 2026-11-06), MapCardListEdges (whether the map's card list runs past either edge and how
+                 one pin; 2026-11-06), MapTap (whether a tap on the map landed clear of the pins, their margins and
+                 their titles; 2026-12-04), MapCardListEdges (whether the map's card list runs past either edge and how
                  many cards wait below; 2026-11-06),
                  EventsPresentation, EventDraft (with its editing init and Rules; the price field's text lives on it) and the
                  Create/UpdateEventPayloads, EventScope with its group case (and the scopes' wire names), EventParticipant, EventLocation
@@ -171,7 +172,7 @@ lily/
                  EventDraft carry an optional EventGroupRef), Interfaces (EventRepository, EventFilterStore, EventDraftEditing),
                  Implementations (remote and mock repositories, MockEventFixtures with the mock's participant names in MockEventFixtures+Participants and the per-event rooms and rosters in +Rooms, RemoteEventInviteRepository + MockEventInviteRepository (the InviteRepository seam over the event routes; 2026-11-15)),
                  ViewModels (list with its filter and freshness extensions, detail with who is in, create, edit, EventLoaderViewModel (an event by id, 2026-11-15)), Views (cards, EventCardList (the
-                 bare card list), list screen, map, detail with the host's Edit button, EventActionRow + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card, EventMapCardList (the
+                 bare card list), list screen, map, detail with the host's Edit button, EventActionRow + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card, MapTapGesture (the map's own tap, heard as the finger lifts; 2026-12-04), EventMapCardList (the
                  selected map stack's scrolling cards, in one glass panel with its header for several, and the "+N more" pill;
                  2026-11-06), filter button and sheet (EventFilterSheet, the full-screen form, 2026-11-05; over SkillLevelPicker, the one level picker), CreateButton (the floating "+": a menu of the kinds CreationWizardPolicy offers, each opening the wizard seeded — back with the third design round 2026-11-11 — or a plain one-tap event button when only events are flagged on), the Edit sheet (a thin wrapper over
                  EventDraftSheet, itself a thin wrapper over the shared DraftSheet around the generic EventDraftForm, whose +Place file holds the Where
@@ -382,7 +383,7 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
                  + LilyUITestCase+Wizard (the creation wizard's walk: step waits, Next, submit, discard; 2026-11-10)
-                 + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests, LilySignInTests (+ Interests, the interests walks; 2026-12-02; + Fields, the password's eye, a change of step hiding a shown password and the half sheet that scrolls; 2026-12-03),
+                 + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests (+ Map: what a touch on the map does to the selected card; 2026-12-04), LilySignInTests (+ Interests, the interests walks; 2026-12-02; + Fields, the password's eye, a change of step hiding a shown password and the half sheet that scrolls; 2026-12-03),
                  LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Links (a web address as a link, the invite link opening its join sheet; 2026-12-03), + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
                  LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests,
                  LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01; + Invites, the

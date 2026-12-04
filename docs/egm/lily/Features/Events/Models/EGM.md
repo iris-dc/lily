@@ -11,7 +11,7 @@ are `WireNamedKind` enums that tolerate unknown values. `EventDraft` is the crea
 list and `Rules`; `EventFilter`, `PersistedEventFilter` and `DateWindow` are the on-device filter; the rest are small
 decision types the view models and views switch on (`EventScope`, `EventListScreenState`, `Participation`,
 `PlayerLimit`, `CreateIntentPolicy`, `PickerSettlePolicy`, `MapFraming`, `EventListLayout`, `EventsPresentation`,
-`ExploreSheet`, `PlaceDraft`, `PlacePickingDraft`, `EventMapStack`, `MapCardListEdges`). Limits come from `AppConfig.Events`, copy from
+`ExploreSheet`, `PlaceDraft`, `PlacePickingDraft`, `EventMapStack`, `MapTap`, `MapCardListEdges`). Limits come from `AppConfig.Events`, copy from
 `AppBranding.Events`.
 
 ## Interface
@@ -79,6 +79,13 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `suggestedName`); `func hasSameContent(as other: EventDraft) -> Bool`
   (equality ignoring `spotPickedOnMap` and `suggestedName`, bookkeeping that never reaches the wire;
   `EditEventViewModel.hasChanges` uses it).
+- `MapTap` (`MapTap.swift`, 2026-12-04; `lily/Features/Events/Models/MapTap.swift:MapTap`):
+  `isClearOfPins(_ location: CGPoint, anchors: [CGPoint]) -> Bool`, whether a tap on the events map landed where
+  MapKit cannot be about to select a pin. An anchor is a pin's bottom centre. Not clear: inside a pin's square at
+  its selected size (`mapPinSize * mapPinSelectedScale`) grown by `DesignTokens.Layout.mapPinTapMargin` (20 pt),
+  or inside the title's room under it (`mapPinTitleWidth` 170 pt centred on the anchor, `mapPinTitleHeight` 44 pt
+  down from it). The three tokens are measured, not derived: MapKit's margin and its title are not in the view
+  tree (`docs/notes/events.md`, 2026-12-04). Pure geometry, no MapKit import.
 - `EventMapStack` (`EventMapStack.swift`, 2026-11-06): the events standing on one spot of the map, drawn as one pin
   (`id` the first member's coordinate rounded to `AppConfig.Events.mapStackDecimals` (4), with `:<first event id>`
   appended when an earlier stack already took that key, so ids stay unique; `coordinate` the first member's spot;
@@ -232,7 +239,7 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `EventDraftTests.swift`, `EventDraftPriceTests.swift`, `EventFilterTests.swift`, `EventTypeTests.swift`,
   `SkillLevelTests.swift`, `EventListScreenStateTests.swift`, `CreateIntentPolicyTests.swift`,
   `PickerSettlePolicyTests.swift`, `MapFramingTests.swift`, `PlaceDraftTests.swift`, `CreateEventPayloadTests.swift`,
-  `EventMapStackTests.swift`, `MapCardListEdgesTests.swift`, `EventDraftPlaceTests.swift`,
+  `EventMapStackTests.swift`, `MapTapTests.swift` (2026-12-04), `MapCardListEdgesTests.swift`, `EventDraftPlaceTests.swift`,
   `EventPermissionsTests.swift` (2026-11-15; since 2026-12-01 its `aStartedGamesOutsiderIsOfferedNothing` and
   `aDetailReachedFromItsChatOffersNoChat` compare with `.none` where they read `showsActionRow`)).
   `Participation.offersAction` is pinned by

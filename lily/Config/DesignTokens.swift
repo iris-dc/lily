@@ -22,6 +22,8 @@ nonisolated enum DesignTokens {
         static let slow: TimeInterval = 0.6
         /// The tab bar's fade out before a detail hides it, and in after it is shown again.
         static let tabBarFade: TimeInterval = 0.15
+        /// The fade of the map's event cards as they leave: shorter than the rise of the ones taking their place.
+        static let mapCardLeave: TimeInterval = 0.1
     }
 
     enum Layout {
@@ -59,6 +61,11 @@ nonisolated enum DesignTokens {
         /// Width of a typed price field: the filter sheet's cap and the form's price.
         static let priceFieldWidth: CGFloat = 96
         static let mapPinSize: CGFloat = 40
+        /// Where MapKit still selects a pin on a tap beside it (`MapTap`): this far around the pin, and on the
+        /// title it writes under it, this wide and, at two lines, this tall.
+        static let mapPinTapMargin: CGFloat = 20
+        static let mapPinTitleWidth: CGFloat = 170
+        static let mapPinTitleHeight: CGFloat = 44
         /// How far a stacked pin's count badge pokes out of the pin's circle.
         static let mapPinBadgeInset: CGFloat = 6
         /// Growth of a map pin when selected.

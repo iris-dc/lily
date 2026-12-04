@@ -518,3 +518,47 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   required key) and silently reset to defaults; `PersistedEventFilter` now defaults the missing key in a hand-written
   `init(from:)`, so the kept types, radius, level and open-spots choice survive the update. Found twice by review.
 - 2026-11-28, later — The detail's capacity is the sliding `CapacityPanel` (the thin bar read as plain text) and the hosting group is its own `HostedInCard` under the facts (`design-and-ui.md`, same date); the avatar stack lost its dark rim and one-tap buttons no longer dim while a request runs.
+
+- **The map's card hides at once and changes pins as a whole (2026-12-04, owner report: "a small delay between I
+  press on any part of the map and the event info hides", "switching between events on the map is not very
+  smooth").** Measured on the simulator with timestamps logged from the app: MapKit cleared (and set)
+  `Map(selection:)` 0.53 to 0.6 s after the finger lifted, because it first rules out a double-tap zoom. A SwiftUI
+  `onTapGesture` on the `Map` waited the same, so it was no fix. A UIKit `UITapGestureRecognizer` attached through
+  `UIGestureRecognizerRepresentable` and recognising beside the map's own fires as the finger lifts (same
+  millisecond as a `DragGesture(minimumDistance: 0)`'s end in a probe that logged both), so the map now hears its
+  own taps with `MapTapGesture` and clears the selection itself. A first version read the tap off a
+  `DragGesture(minimumDistance: 0)`; the review turned it down: it judged only the end displacement, and a real
+  two-finger pinch, whose fingers land apart in time, might have read as a tap. The recognizer is a tap by UIKit's
+  rules instead.
+  Not every tap may clear at once. MapKit selects a pin from more than the pin: probes that tapped grids of points
+  around pins, with the app's own handling off (`reviews/2026-12-04-corrections/map/probe-mapkit-hit-zone.txt`),
+  found it selecting 38 pt either side of the 40 pt pin's centre but not 42, 58 pt above its anchor but not 60,
+  and on the title it writes under the pin: a one-line title (19 characters) down to 30 pt under the anchor but
+  not 34, and 50 pt either side of the centre but not 60; a 41-character title wraps to two lines, down to 36 but
+  not 44, and 60 pt either side but not 80. (Points probed past the screen's edge beside "Hills ride" are no
+  evidence; XCUITest clamps them.) Neither the margin nor the title is in the view tree, so
+  `MapTap.isClearOfPins` holds their room as three tokens (`mapPinTapMargin` 20 around the pin at its selected
+  size, `mapPinTitleWidth` 170, `mapPinTitleHeight` 44), and a tap inside is left to MapKit, half a second late
+  as before: clearing there at once made the card hide and come back when MapKit then selected the
+  pin (seen in a scratch test), and selecting there ourselves would be wrong wherever the room is a guess (review).
+  A touch on a map control is refused by the recognizer's delegate (`MapTapGesture.isOnAControl`: a `UIControl`,
+  or one of MapKit's controls by name, since their headers declare plain views); without that the location button
+  hid the card, which MapKit never did. Trade-offs, accepted: the first tap of a double-tap zoom hides the card;
+  and on a dense map the reserved rooms of neighbouring pins merge (a title's room is reserved even where MapKit
+  hides the title), so a tap between close pins still waits for MapKit. The mock's nine pins at the opening zoom
+  are such a cluster; real data spreads wider. To judge on the phone with the Gdańsk data.
+  The switch: 60 fps frames of a pin-to-pin change showed one card's words dissolving into the other's while the
+  card changed height. The cards of a stack now carry `.id(stack.id)`, so another pin's replace them as a whole:
+  the new ones rise in, the old fade where they stand in 0.1 s (`Duration.mapCardLeave`), which is also how a
+  tap on the map hides them. `EventMapCardList` lost its scroll reset on a new stack; the fresh identity does it.
+  The pins snapped between their two looks in one frame, since the map draws annotations outside the screen's
+  animation; `EventMapPin` now animates its selection on an animation the map hands it (`nil` under Reduce Motion;
+  handed rather than read from the environment inside the annotation, where it was not verified to arrive).
+  Evidence: frames cut from simulator recordings (`reviews/2026-12-04-corrections/map/`), `MapTapTests`,
+  `MapTapGestureTests` (the control filter), `LilySmokeTests.testATapOnTheMapHidesTheSelectedCard` (the card hides
+  on a tap and on the first tap of a double tap, which MapKit alone never does, and stays through its own tap, a
+  tap on the pin's title, a pan and a pinch, both of which must also move the map; with the clear disabled the
+  test fails at the double tap). The location button keeping the card was run once on the simulator and is not in
+  the test: the button asks Core Location, which a test run does not own. A UI test cannot read the speed; the measurement above
+  stands for it. Not checked on the phone (iOS 27; the simulator is 26.5), where a real pinch and rotation with a
+  card up are the things to try.

@@ -9,8 +9,8 @@ struct EventMapCardList: View {
     let distanceText: (SportEvent) -> String?
     /// The measured card-list height, clamping the scroll view to its content up to the cap.
     @State private var cardListHeight: CGFloat = 0
-    /// Where the list is scrolled; back at the top for every selection, since a pin tapped straight after another keeps
-    /// the same scroll view and would open part-way down.
+    /// Where the list is scrolled. Every selection starts at the top because the map gives each stack's list its own
+    /// identity, and with it a fresh position.
     @State private var cardScroll = ScrollPosition(edge: .top)
     /// Whether content runs past either edge, read off the scroll geometry, so it holds at any type size.
     @State private var edges = MapCardListEdges.none
@@ -24,16 +24,7 @@ struct EventMapCardList: View {
         motion.allowsMovement ? .snappy(duration: DesignTokens.Duration.fast) : nil
     }
 
-    var body: some View {
-        // One container over both branches, so the reset sees every selection, a switch between a lone card and the
-        // panel included; on a branch's own scroll view it was rebuilt unseen while the scroll position lived on.
-        ZStack {
-            content
-        }
-        .onChange(of: stack.id) { cardScroll.scrollTo(edge: .top) }
-    }
-
-    @ViewBuilder private var content: some View {
+    @ViewBuilder var body: some View {
         if isPanel {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 header
