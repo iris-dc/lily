@@ -22,8 +22,8 @@ nonisolated enum DesignTokens {
         static let slow: TimeInterval = 0.6
         /// The tab bar's fade out before a detail hides it, and in after it is shown again.
         static let tabBarFade: TimeInterval = 0.15
-        /// The fade of the map's event cards as they leave: shorter than the rise of the ones taking their place.
-        static let mapCardLeave: TimeInterval = 0.1
+        /// The fade of the map's panel as it leaves: shorter than the rise of the one taking its place.
+        static let mapPanelLeave: TimeInterval = 0.1
     }
 
     enum Layout {
@@ -70,10 +70,6 @@ nonisolated enum DesignTokens {
         static let mapPinBadgeInset: CGFloat = 6
         /// Growth of a map pin when selected.
         static let mapPinSelectedScale: CGFloat = 1.15
-        static let mapSelectedCardWidth: CGFloat = 340
-        /// The selected stack's card list stops growing here and scrolls the rest: about three and a half cards, so the
-        /// half card under the fade says there is more.
-        static let mapCardListMaxHeight: CGFloat = 400
         /// How far a held card or bubble shrinks (`PressFeedbackButtonStyle`).
         static let pressedCardScale: CGFloat = 0.97
         /// The event detail's map: enough to place the spot in its neighbourhood without crowding the facts.
@@ -92,13 +88,8 @@ nonisolated enum DesignTokens {
         /// bottom safe area, never a bar height: on a home-button phone (iPhone SE) the bar's capsule starts right
         /// under that line and the former 0 padding let the dip graze it; indicator phones keep ~22 pt of air.
         static let floatingButtonBottomPadding: CGFloat = 3
-        /// Room the floating create button's glass circle takes at the bottom-trailing corner: the scaled ~57 pt
-        /// circle's visible edge sits about 103 pt in from the trailing edge (trailing padding plus the 32 pt
-        /// control-box half plus the ~29 pt scaled radius). The map's selected card ends here, clear of the circle.
-        static let floatingButtonFootprint: CGFloat = 103
         /// Bottom clearance of the event list: the scaled "+" control (about 70 pt) plus its bottom padding, with
-        /// the visible edge now on the safe-area line, so the last card scrolls clear of it. Not
-        /// `floatingButtonFootprint`, which stops at the circle's edge.
+        /// the visible edge now on the safe-area line, so the last card scrolls clear of it.
         static let floatingButtonClearance: CGFloat = 71
         /// Crosshair pin drawn over the centre of the location picker's map.
         static let locationPickerPinSize: CGFloat = 44

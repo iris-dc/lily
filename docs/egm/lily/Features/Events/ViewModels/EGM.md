@@ -37,9 +37,11 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   now:pushOptIn: = NoPushOptIn(), onChange: @MainActor (SportEvent) -> Void)` (the room seams, 2026-11-15). State:
   `event`, `isBusy`, `participants`, `isLoadingParticipants`, `openedRoom: SportGroup?` (the chat the view pushes in
   place). Derived: `participation: Participation`, `permissions: EventPermissions` (chat behind
-  `AppConfig.FeatureFlags.chat`), `canEdit`, `showsParticipants`,
+  `AppConfig.FeatureFlags.chat`), `panelAction: EventPanelAction` (2026-12-04, what the map's panel offers for
+  this event), `canEdit`, `showsParticipants`,
   `hostProfile: UserProfileDestination?`, `isSelf(_:)`. Methods: `loadParticipants()`, `recordViewed()`, `join()`,
-  `leave()`, `openChat()`, `accept(_:)`.
+  `leave()`, `openChat()`, `accept(_:)`, `show(_ listed: SportEvent)` (2026-12-04, the list's newer copy for a
+  surface that stays up over the list).
 - `EventLoaderViewModel` (`lily/Features/Events/ViewModels/EventLoaderViewModel.swift`, 2026-11-15): the group
   loader's ladder for an event pushed by id (`EventDestination`, an event room's info button):
   `init(destination:repository:errorCenter:logger:)`; `state` (`loading`, `loaded(SportEvent)`, `notFound`,
@@ -134,6 +136,13 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `recordViewed()` records once per instance; `canEdit = participation == .hosting`; `hostProfile` is `nil` for a
   guest, an unknown host, the caller themselves or a deleted host (`event.deleted == true` — a tombstone opens no
   profile, 2026-11-07).
+- The map's panel (2026-12-04): `panelAction` is `EventPanelAction(event:userID: identity.currentUserID, now:
+  now())`, read from the same event, identity and clock as `participation`
+  (`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.panelAction`). `show(_:)`
+  replaces `event` with the list's copy only when the ids match, and never calls `onChange`: the change came from
+  the list, so the list is not told about it; `accept(_:)` and every landed write still go through `apply`, which
+  does call it. `show` does not look at `isBusy` and does not reload the roster
+  (`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.show`).
 - `canSubmit`: create `!isSubmitting && issues.isEmpty`; edit also `hasChanges`
   (`!draft.hasSameContent(as: originalDraft)`: equality but for the place bookkeeping `spotPickedOnMap` and
   `suggestedName`, which never reach the wire, so a suggestion picked and undone by hand leaves nothing to save; a
@@ -182,3 +191,6 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `EventDetailParticipantsTests.swift`, `EventDetailEditTests.swift`, `EventDetailPushOptInTests.swift`,
   `CreateEventViewModelTests.swift`, `CreateEventGroupTests.swift`, `CreateEventPushOptInTests.swift`,
   `EditEventViewModelTests.swift`, `EventDetailRoomTests.swift`, `EventLoaderViewModelTests.swift` (2026-11-15)).
+  `panelAction` and `show` are pinned by `lilyTests/Events/EventPanelActionTests.swift` (`throughTheViewModel`,
+  2026-12-04: the offer follows the event held, `show` hands nothing to `onChange`, and another event's copy is
+  refused).

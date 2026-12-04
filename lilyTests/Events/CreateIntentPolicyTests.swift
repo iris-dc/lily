@@ -20,7 +20,7 @@ struct CreateIntentPolicyTests {
         #expect(decision == Decision(consumes: true, present: .signIn))
     }
 
-    @Test(arguments: [ExploreSheet.wizard(CreationSeed(kind: .event)), .signIn], [true, false])
+    @Test(arguments: [ExploreSheet.wizard(CreationSeed(kind: .event)), .signIn, .inviteToEvent("e")], [true, false])
     func anIntentOverAnOpenSheetIsConsumedWithoutPresenting(presentedSheet: ExploreSheet, isSignedIn: Bool) {
         let decision = CreateIntentPolicy.decide(intent: .game, presentedSheet: presentedSheet, isSignedIn: isSignedIn)
         #expect(decision == Decision(consumes: true, present: nil))

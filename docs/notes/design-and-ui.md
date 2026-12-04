@@ -31,7 +31,7 @@ the asset catalog.
 ## Dated notes
 
 - **Asset symbols are generated:** colorsets are `Color.lilyAccent`, `Color.lilySecondary`, `Color.lilySurface`, `Color.lilyInk`, ... and images `Image(.googleLogo)`. Add a colorset, get the symbol. They are compiled into the app module, so they are `@MainActor`-isolated: reference them only from views and other main-actor types, never from a `nonisolated` enum or struct.
-- **Design language, decided with the user:** SF Pro only with tight tracking (a serif wordmark was tried and rejected), red accent `#B72734` (`LilyAccent` and `AccentColor`; coral `#FF6363` became dark raspberry `#B31B3F` on 2026-09-09, then was nudged "a tiny bit rustier" to `#B72734` the same day; a brighter `#E8285F` was rejected as too pink) over maroon `#5E0C26` (`LilyAccentDeep`); the aurora core is frozen at the raspberry `#B31B3F` in `LilyAuroraCore` so the background stays put when the accent moves, with amber as a sparingly used secondary, Liquid Glass surfaces, dark only for now (the light theme was removed on 2026-09-09 via `INFOPLIST_KEY_UIUserInterfaceStyle = Dark`; colorsets keep their light variants), native iOS 26 large buttons (50pt; see the Buttons note below). The landing sells the product and enters the app as a guest in one tap; sign-in is optional and lives in a sheet, reached from a full-width glass "Sign in" button centred under the primary one (2026-09-11, replacing the "Already have an account? Sign in" text link at the user's request; a caption-plus-compact-pill and a text-only button were built and judged and lost). `EventTypeChip` and the preview card's icon sit as glass on glass cards on purpose: Apple advises against nesting Liquid Glass, but the render is clean and was approved by eye; revisit only if it ever looks muddy. Removed on 2026-09-09 at the user's request: the Search tab (with the client-side filtering behind it; "I don't need it"), the Explore subtitle "Games near you this week.", and the wordmark on the landing (it stays on the launch screen; both removed 2026-10-17). Added on 2026-09-11 at the user's request: a sport filter chip row on Explore (chips, not the text search that was removed); the user then redirected (same day): the filter must be a **menu of criteria**, not a chip row on the page, so the chip row was removed and a toolbar `Menu` replaced it; the same day the user asked for a **dropdown** with a price *input* and *dates*, which a `Menu` cannot host, so `EventFilterButton` now drops `EventFilterPanel` down as a popover (kept a popover on iPhone): event-type chips inside the panel are fine, a chip row on the page is not. Also from that request: "Sport" became "Event type" everywhere (`EventType` with an `other` case, `EventTypeChip`), the default distance is 10 km, the price cap is typed in, and a date range can be set. The reference point for distance is the user's position for now; a chosen place is the intended next step and `EventFilter.maxDistanceMeters` is already judged against an arbitrary origin. Events gained optional details on 2026-09-11 at the user's request: description, "who they are looking for exactly" (free text), skill level and price; all optional, `nil` by default, with `Price` and `SkillLevel` models. The capacity bar's track went faint (same day, user request): `.quaternary` had read as a full grey bar, so an empty game looked full. The label under it now counts joined players the way the bar fills ("N of M joined") instead of "N of M spots left". On Profile the guest section sits directly on the screen at `DesignTokens.Layout.screenMargin` so its heading lines up with the large title; a card there had put the text 24pt further right.
+- **Design language, decided with the user:** SF Pro only with tight tracking (a serif wordmark was tried and rejected), red accent `#B72734` (`LilyAccent` and `AccentColor`; coral `#FF6363` became dark raspberry `#B31B3F` on 2026-09-09, then was nudged "a tiny bit rustier" to `#B72734` the same day; a brighter `#E8285F` was rejected as too pink) over maroon `#5E0C26` (`LilyAccentDeep`); the aurora core is frozen at the raspberry `#B31B3F` in `LilyAuroraCore` so the background stays put when the accent moves, with amber as a sparingly used secondary, Liquid Glass surfaces, dark only for now (the light theme was removed on 2026-09-09 via `INFOPLIST_KEY_UIUserInterfaceStyle = Dark`; colorsets keep their light variants), native iOS 26 large buttons (50pt; see the Buttons note below). The landing sells the product and enters the app as a guest in one tap; sign-in is optional and lives in a sheet, reached from a full-width glass "Sign in" button centred under the primary one (2026-09-11, replacing the "Already have an account? Sign in" text link at the user's request; a caption-plus-compact-pill and a text-only button were built and judged and lost). `EventTypeChip` and the preview card's icon sit as glass on glass cards on purpose: Apple advises against nesting Liquid Glass, but the render is clean and was approved by eye; revisit only if it ever looks muddy (the preview card removed 2026-12-04: the map's selected pin pulls up a panel, whose chips are plain ink washes). Removed on 2026-09-09 at the user's request: the Search tab (with the client-side filtering behind it; "I don't need it"), the Explore subtitle "Games near you this week.", and the wordmark on the landing (it stays on the launch screen; both removed 2026-10-17). Added on 2026-09-11 at the user's request: a sport filter chip row on Explore (chips, not the text search that was removed); the user then redirected (same day): the filter must be a **menu of criteria**, not a chip row on the page, so the chip row was removed and a toolbar `Menu` replaced it; the same day the user asked for a **dropdown** with a price *input* and *dates*, which a `Menu` cannot host, so `EventFilterButton` now drops `EventFilterPanel` down as a popover (kept a popover on iPhone): event-type chips inside the panel are fine, a chip row on the page is not. Also from that request: "Sport" became "Event type" everywhere (`EventType` with an `other` case, `EventTypeChip`), the default distance is 10 km, the price cap is typed in, and a date range can be set. The reference point for distance is the user's position for now; a chosen place is the intended next step and `EventFilter.maxDistanceMeters` is already judged against an arbitrary origin. Events gained optional details on 2026-09-11 at the user's request: description, "who they are looking for exactly" (free text), skill level and price; all optional, `nil` by default, with `Price` and `SkillLevel` models. The capacity bar's track went faint (same day, user request): `.quaternary` had read as a full grey bar, so an empty game looked full. The label under it now counts joined players the way the bar fills ("N of M joined") instead of "N of M spots left". On Profile the guest section sits directly on the screen at `DesignTokens.Layout.screenMargin` so its heading lines up with the large title; a card there had put the text 24pt further right.
 - **iOS 26 layering, both learned from real bugs:** every toolbar item draws its own glass capsule, so a segmented `Picker` inside one needs `.sharedBackgroundVisibility(.hidden)` on the `ToolbarItem`, otherwise it renders two backgrounds and two outlines. The tab bar floats above content, so a full-bleed map must let only the `Map` ignore the bottom safe area, with overlays kept as siblings in a `ZStack`; `.ignoresSafeArea(edges: .bottom)` on the container pins bottom overlays to the screen edge, under the tab bar.
 - **Animating with `TimelineView` dates:** `context.date.timeIntervalSinceReferenceDate` is about 8e8 s. A phase like `Float(time / period * 2π)` lands near 1e8-3e8, where one `Float` step is 8-32 rad, so `sin` of it is constant for a minute and then jumps; the aurora shipped static because of this and nobody noticed for days. Reduce modulo the period in `Double` first (`time.truncatingRemainder(dividingBy: period)`), then convert. `AuroraGeometry.angle(at:period:)` does this; reuse it. Byte-identical `simctl` screenshots taken seconds apart are the quick test.
 - **Buttons:** every glass or prominent capsule goes through `lilyProminentButton(sizing:)` / `lilyGlassButton(sizing:labelColor:)`, and nothing puts a `frame` on such a label: the old `frame(minHeight: 48)` on the label rendered ~62pt capsules, because the style adds its own padding. Text-only buttons are `.borderless` and get their 44pt hit area from `tappableLabel()` (superseded 2026-11-01: `lilyTextButton(font:color:)`, a `ButtonStyle` in ink with the hit area built in; see the entry of that date); tappable cards, pins and the popup's dismiss stay `.plain`. Chips share `lilyChip(_:)` for their metrics (`EventTypeChip` badge, the price chip on cards); `EventMapPin` takes its selected look from `LilyTheme.selectionGlass`/`selectionLabelColor` (accent glass + white label when on, plain glass + ink when off) and is a 40pt circle whose selection the `Map` owns. Filter criteria live in the dropdown `EventFilterPanel`; `ChoiceChip` is for multiple choice inside such panels, never for a chip row on a screen (rejected by the user 2026-09-11). `.glass` colours its label from the tint, so a glass button that should read as ink (landing "Sign in", provider buttons) passes `labelColor: .lilyInk` and "Sign out" keeps the accent (moved into Settings as a `lilyTextButton` text action 2026-11-07). `ContentUnavailableView` actions use `.fitted` or they squash into a blob.
@@ -65,7 +65,8 @@ the asset catalog.
   a custom `MapCardButtonStyle` (`DesignTokens.Opacity.pressedCard`, 0.7) because a `.plain` NavigationLink kept its
   dim after the pop; the event detail shows `EventLocationMap` (200 pt, picker-scale region, non-interactive, the
   selected-pin look) between the facts card and "Looking for". Screenshots 11 to 14 in
-  `reviews/2026-11-05-about-and-history/`.
+  `reviews/2026-11-05-about-and-history/`. (The selected card superseded 2026-12-04 by the pull-up panel, see the
+  section of that date; the press style is Core's `PressFeedbackButtonStyle` and the detail's map stands.)
 - **Stacked pin badge, suggestion rows, the Open in Maps chip (2026-11-06).** A stacked pin wears its count on a small
   accent circle poking out top-trailing (`mapPinBadgeInset`); the create form's place suggestions are rows in ink with
   the accent on the location glyph (the accent never colours text this size); the detail map's affordance is a regular
@@ -80,10 +81,14 @@ the asset catalog.
   Reduce Motion the cards cut in place and the press keeps only its dim. The event list keeps its own bottom clearance
   token (`floatingButtonClearance`, 80) now that the footprint stops at the circle's edge. A spot with many events
   shows at most `mapCardListMaxHeight` (352, about five cards; changed 2026-11-06: 400, see below) and scrolls the
-  rest, starting at the top for every pin. Screenshots 18-23 under `reviews/2026-11-06-map-fixes/`.
+  rest, starting at the top for every pin. Screenshots 18-23 under `reviews/2026-11-06-map-fixes/`. (2026-12-04:
+  the cards, `floatingButtonFootprint` and the list's cap went with the pull-up panel; the one motion, the
+  `.zIndex(1)` and the pin's own tap stand.)
 - **Sport marks in the app's red, a livelier map card, a list that says it scrolls (2026-11-06, on the user's "the
   event button from the map menu is very boring", "make it more clear that it's a scrollable list" and "I don't really
-  like orange color of the sport icons, it doesn't go with red of my app").** A design round built three variants in
+  like orange color of the sport icons, it doesn't go with red of my app").** (The map card, the panel of many and
+  the "+N more" pill superseded 2026-12-04 by the pull-up panel, see the section of that date; the sport marks
+  stand.) A design round built three variants in
   worktrees ("Ticket", "Bold mark", "Carousel", over the baseline), captured each on the simulator and had three judges
   rank them by separate lenses; the spec, the per-variant notes and small shots are in
   `reviews/2026-11-06-map-fixes/design-round/`. Merged: from "Bold mark" the sport mark, a white glyph on a plain
@@ -115,7 +120,8 @@ the asset catalog.
   `reviews/2026-11-06-map-fixes/`; the round's variants, spec and notes under `design-round/` there.
 - **Pre-merge review (2026-11-06).** The pre-merge review changed the map list pill to count a card while any part
   of it shows (`mapCardVisibleShare` 0.01), so at accessibility sizes a card taller than the list no longer makes the
-  pill count from the top; details in `events.md` (2026-11-06, staging review fixes to the map list).
+  pill count from the top; details in `events.md` (2026-11-06, staging review fixes to the map list). (The pill
+  removed 2026-12-04 with the card list.)
 - **Corner profile control, first cut (2026-11-07, before its design round).** `ProfileCornerButton` hides the iOS 26
   toolbar item's own glass capsule (`.sharedBackgroundVisibility(.hidden)`, the segmented picker's existing pattern)
   and draws the familiar `AvatarCircle` at `Layout.profileCornerSize` (36): the signed-in caller's initials, the
@@ -341,8 +347,9 @@ the asset catalog.
   tab bar's glass capsule and ~19 pt left of the map's selected card; the dip removed 2026-11-12, the same
   day — on a home-button phone it grazed the bar's capsule, so the bottom padding became the dip, see the
   badge-and-clamp bullet below), with `floatingButtonFootprint` 103 and
-  `floatingButtonClearance` 68 recomputed the round-4 way. The capsule's center moved a further (−36, +24) px at
-  3x — 12 pt left, 8 pt down; 18 pt left and 14 pt down from round 4 in total. Evidence
+  `floatingButtonClearance` 68 recomputed the round-4 way (`floatingButtonFootprint` removed 2026-12-04 with the
+  map's selected card: on a phone the pull-up panel takes the map's width and the "+" leaves while it is up). The
+  capsule's center moved a further (−36, +24) px at 3x — 12 pt left, 8 pt down; 18 pt left and 14 pt down from round 4 in total. Evidence
   `groups-plan/creation-wizard-shots/round6/plus-button-v2.png` (the Explore list) and `round6/plus-map-v2.png`
   (map mode with a selected pin's card: no collision with the bar and the card's gap kept).
 - **The Chats badge becomes ours, and the "+" clears the bar on the smallest phone (2026-11-12, after the sixth
@@ -999,7 +1006,8 @@ fields in `auth-and-backend.md`, the profile's pushed pages in `profile-and-feed
   `.body` at `.medium` (was `.semibold`): a label inside a capsule already has the capsule's weight around it. It
   is the font of `lilyProminentButton` and `lilyGlassButton` and the default of `lilyTextButton`, so every capsule
   and text action follows; `Fonts.itemTitle` and `Fonts.cardTitle` stay semibold. The map list's "+N more" pill
-  (`EventMapCardList`) follows too: its label is `LilyTheme.Fonts.caption` as it is, no longer raised to semibold.
+  (`EventMapCardList`) follows too: its label is `LilyTheme.Fonts.caption` as it is, no longer raised to semibold
+  (the pill removed 2026-12-04 with the card list).
 - **One layer of sheets** (the owner: "some submenus are separate pages, some swipeable pages: unify, one layer of
   swipeable pages"). A sheet never presents another sheet; what a screen inside a sheet opens is a page pushed on
   that sheet's stack, with the bar's back button as the way out (the rule is in `AGENTS.md`). Converted, each
@@ -1047,8 +1055,9 @@ simulator by screenshot, kept under `~/.claude/projects/-Users-makshr-lily/revie
   underlay; the plain glass unless another surface is named) and `glassUnderlay(_:in:)` (the fill alone, under a glass
   the system draws itself). Every former `.glassEffect(LilyTheme.glass, in:)` is `.lilyGlass(in:)`: `GlassCard`,
   `glassTile`, `lilyField` and `lilyMultilineField`, `PinnedBar`, `ReplyPreviewBar`, the wizard's type cards,
-  `EventPreviewCard`'s glass surface, the map's selected card, the location picker's pin, `InterestBubble` and the
-  code boxes. `lilyChip(_:)` and `lilyLargeChip(_:)` take a `GlassSurface` (`lilyChip()` is still the plain one).
+  `EventPreviewCard`'s glass surface, the map's selected card (both replaced later the same day by `PullUpPanel`,
+  which is `lilyGlass(in:)` too), the location picker's pin, `InterestBubble` and the code boxes. `lilyChip(_:)`
+  and `lilyLargeChip(_:)` take a `GlassSurface` (`lilyChip()` is still the plain one).
   Glass that carries a colour is `LilyTheme.tintedGlass(_:)`, tinted and with no underlay to dull it: `ErrorPopup` and
   `AvatarCircle` (through `lilyGlass(LilyTheme.tintedGlass(...), in:)`), `EventTypeChip`, and the selected half of
   `LilyTheme.selectionGlass(isSelected:)`, which now answers a `GlassSurface` (map pins, `ChoiceChip`).
@@ -1062,7 +1071,8 @@ simulator by screenshot, kept under `~/.claude/projects/-Users-makshr-lily/revie
 - **The tab bar floats over the same black.** `TabBarUnderlay` (`Core/UI/Layout/TabBarFade.swift`) is a band across
   the bottom safe area, the bar's own room, of black at `Opacity.glassUnderlay`. It starts at the safe area's edge and
   comes in over `DesignTokens.TabBar.underlayFade` (10 pt) below it, so nothing that stands on that edge (the create
-  button, the map's card) is under it; it takes no touch and is hidden from accessibility. `AnimatesTabBar` mounts it
+  button, the map's card, a pull-up panel since later the same day) is under it; it takes no touch and is hidden
+  from accessibility. `AnimatesTabBar` mounts it
   on the Home, Explore and Chats stacks on compact widths, and it fades with the bar (`shell-and-navigation.md`, same
   date). A band and not a capsule: the bar is the system's, and its place and its minimised shape are not ours to
   know. The three tab roots are among the screenshots (`shots4/explore`, `home`, `chats`).
@@ -1076,3 +1086,45 @@ simulator by screenshot, kept under `~/.claude/projects/-Users-makshr-lily/revie
   (`cellIntensitiesCoverEveryCellAndStayWithinTheirSwing` reads the swings from the tokens). The drift periods stay
   pairwise incommensurate. No recording of this round's motion is on file; UI launches pass `-freeze-aurora`, so the
   screenshots show one frame. Supersedes the periods of 2026-12-03 above.
+
+## 2026-12-04 (later): the map's selected pin pulls up a panel
+
+The owner was shown four designs for the card of the map's selected pin, each rendered, beside the card of that
+morning: A, a richer card; B, a carousel; C, a pull-up panel; D, a callout on the pin. The screenshots are under
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/map-card-options/` (`0-current`,
+`a-rich`, `b-carousel`, `b-carousel-swiped`, `c-panel`, `c-panel-open`, `d-callout` and the two sheets
+`options-1-today-A-B`, `options-2-C-D`). The owner chose C, the pull-up panel, with Join or Leave, Directions and
+Invite on it, and asked for tournaments on the map too; tournaments are the next step and not in this change. The
+mechanics, the rules, the tests and the open points are in `events.md`, same date; this section is the look.
+
+- **The panel.** One sheet of the app's glass (`lilyGlass`, corners `mapPanelRadius` 28, close to the tab bar's) on
+  the map's bottom edge, inside the safe area: across the screen on a phone, 8 pt from its sides, and a column of at
+  most 420 pt at the bottom leading corner on a regular width. On top a grabber (36 by 5 pt, ink at 0.3). The
+  heading is the sport's mark (44 pt, the maroon-to-accent fill), the title in `Fonts.itemTitle` and ink on up to
+  two lines over one `.secondary` line on who is behind it ("Hosted by …", or the group and the host), and a close
+  button, a 30 pt circle of ink wash with a `.secondary` cross inside a 44 pt target. Under it three facts at caption
+  size, each led by a glyph in the accent with the words in ink and a quieter detail trailing: the start with how
+  soon, the place with how far, the spots with a short `CapacityMeter` and the price and the level as chips. The
+  chips and the close button are plain ink washes (0.1), never glass: glass on the panel's glass reads muddy. The
+  accent is on glyphs only, as the small-accent-text rule asks.
+- **The actions** stand at the panel's foot at both heights: the main control (a prominent Join, a glass Leave, the
+  disabled "Event is full", or the line "You host this event" in `.secondary`), then the glass icon circles for
+  Directions and, for someone who may invite, Invite.
+- **Pulled up** (by the grabber, a tap on the words or a drag up), the panel shows between the facts and the
+  actions a hairline rule, the description (up to four lines), "Looking for" with the host's wish (up to two) and a
+  row to the event's own page: the host's small avatar, "Hosted by …", "Event page" in `.secondary` and a chevron
+  in the accent.
+- **Several events on one spot** are one panel with a pager over the heading: the accent pin glyph, the place in
+  ink semibold, and chevrons either side of "2 of 3". The 2026-11-06 round had turned a carousel down for the
+  vertical list; this pager steps by buttons, not by a swipe, and the owner has not seen it yet.
+- **Around it.** On a phone the floating "+" fades away while the panel is up, since the panel stands where it
+  floats, and comes back with the panel gone; on a regular width the panel is a column at the leading edge, the
+  two never meet and the "+" stays. The panel rises from the bottom edge with a fade and leaves by a 0.1 s fade
+  where it stands; pulling up and folding are `.snappy(Duration.normal)`; the panel's moves cut under Reduce
+  Motion. At accessibility type sizes the detail of a fact goes under its words, and where the map is too short
+  for the panel its words scroll above the actions.
+- **Seen on the simulator, not on the phone.** Screenshots from the iPhone 17 Pro and the iPad Pro 13-inch (iOS
+  26.5) under `reviews/2026-12-04-corrections/map-panel/` (the file names are in `events.md`). No film of the drag
+  was taken, and the phone runs iOS 27. The choices the owner has not seen yet (a tap pulls the panel up instead
+  of opening the event, a guest's Join, the pager, the "+" leaving, the date with its year) are listed in
+  `events.md`.

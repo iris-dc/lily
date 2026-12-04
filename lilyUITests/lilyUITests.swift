@@ -87,7 +87,7 @@ final class LilySmokeTests: LilyUITestCase {
         waitUntilHittableAndStill(pin)
         pin.tap()
 
-        let card = app.buttons["map-selected-card"]
+        let card = app.otherElements["map-selected-card"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
 
         let tabBar = app.tabBars.firstMatch
@@ -95,7 +95,7 @@ final class LilySmokeTests: LilyUITestCase {
         XCTAssertLessThanOrEqual(
             card.frame.maxY,
             tabBar.frame.minY,
-            "the selected-event card must not run under the tab bar"
+            "the selected event's panel must not run under the tab bar"
         )
         attachScreenshot(named: "map-selected-card")
     }

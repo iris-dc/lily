@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The how-full capsule itself: a faint track with the occupied share filled in the accent, amber when nearly full,
-/// muted when full. `EntriesBar` draws it full width over its count; the map's event card draws a short one beside it.
+/// muted when full. `EntriesBar` draws it full width over its count; the map's panel draws a short one beside the spots.
 struct CapacityMeter: View {
     let fillRatio: Double
     var isFull = false

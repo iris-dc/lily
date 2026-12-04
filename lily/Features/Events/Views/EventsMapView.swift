@@ -3,21 +3,23 @@ import SwiftUI
 
 /// Map of the loaded events around the user's position. It opens on the user at the filter's radius whatever the pins
 /// show, so an empty search still shows where the user is. Events on one spot stack into one pin with a count
-/// (`EventMapStack`); selecting a pin shows a card per event, each opening its detail.
+/// (`EventMapStack`); selecting a pin pulls up its panel (`EventMapPanel`).
 struct EventsMapView: View {
     let viewModel: EventListViewModel
-    /// Room kept free to the right of the selected card, for a screen that floats a button over the map's bottom
-    /// corner: the card sits beside the "+", never above it.
-    let trailingInset: CGFloat
+    /// Whether the panel is up, for a screen that floats something where it stands.
+    @Binding var isPanelUp: Bool
+    let host: EventsMapHost
     @State private var position: MapCameraPosition
     /// Set once the camera has been put on the user, at init or when the position arrived, so later drift never moves it.
     @State private var hasCenteredOnUser: Bool
     @State private var selectedStackID: EventMapStack.ID?
     @Environment(\.motion) private var motion
+    @Environment(\.layoutMode) private var layoutMode
 
-    init(viewModel: EventListViewModel, trailingInset: CGFloat = 0) {
+    init(viewModel: EventListViewModel, isPanelUp: Binding<Bool>, host: EventsMapHost) {
         self.viewModel = viewModel
-        self.trailingInset = trailingInset
+        _isPanelUp = isPanelUp
+        self.host = host
         let userRegion = Self.userRegion(for: viewModel)
         _position = State(initialValue: userRegion.map { .region($0) } ?? .userLocation(fallback: .automatic))
         _hasCenteredOnUser = State(initialValue: userRegion != nil)
@@ -34,18 +36,22 @@ struct EventsMapView: View {
     }
 
     var body: some View {
-        // The map bleeds under the floating tab bar; the card stays inside the safe area, beside the floating "+".
+        // The map bleeds under the floating tab bar; the panel stays inside the safe area.
         ZStack(alignment: .bottomLeading) {
             map
             // Above the map for its whole life: a leaving view in a ZStack can drop behind its sibling, so the
-            // cards slid out hidden under the opaque map and read as a cut.
-            selectedStackCards
+            // panel slid out hidden under the opaque map and read as a cut.
+            selectedStackPanel
                 .zIndex(1)
         }
-        // The cards rise on this; under Reduce Motion they cut in place.
+        // The panel rises on this; under Reduce Motion it cuts in place.
         .animation(selectionAnimation, value: selectedStackID)
-        // A pin the filter hides, or a stack a reload regrouped, must drop its selection too, or its card would pop out
-        // unanimated and pop back already selected when the type returns.
+        .onChange(of: selectedStack != nil, initial: true) { _, isUp in isPanelUp = isUp }
+        // A page pushed over the map makes it disappear with its selection kept, so the way back says so again.
+        .onAppear { isPanelUp = selectedStack != nil }
+        .onDisappear { isPanelUp = false }
+        // A pin the filter hides, or a stack a reload regrouped, must drop its selection too, or its panel would pop
+        // out unanimated and pop back already selected when the type returns.
         .onChange(of: stacks.map(\.id)) {
             if selectedStack == nil { selectedStackID = nil }
         }
@@ -99,25 +105,25 @@ struct EventsMapView: View {
         return MapTap.isClearOfPins(location, anchors: anchors)
     }
 
-    /// The cards rise in; the ones leaving fade where they stand, faster than the next rise, so two spots' words
-    /// barely show through each other, and a tap on the map hides them at once.
-    private var cardTransition: AnyTransition {
+    /// The panel rises in; the one leaving fades where it stands, faster than the next rises, so two spots' words
+    /// barely show through each other, and a tap on the map hides it at once.
+    private var panelTransition: AnyTransition {
         guard motion.allowsMovement else { return .opacity }
         return .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
-                           removal: .opacity.animation(.easeOut(duration: DesignTokens.Duration.mapCardLeave)))
+                           removal: .opacity.animation(.easeOut(duration: DesignTokens.Duration.mapPanelLeave)))
     }
 
-    /// One card per event on the selected spot, each its own link, so both games at a venue can be opened.
+    /// Full width on a phone, a column on a wide map. Each spot's panel is a view of its own: another pin's takes
+    /// its place as a whole, starting at rest on its first event.
     @ViewBuilder
-    private var selectedStackCards: some View {
+    private var selectedStackPanel: some View {
         if let selectedStack {
-            EventMapCardList(stack: selectedStack, distanceText: viewModel.distanceText(for:))
-                .padding(DesignTokens.Spacing.lg)
-                .padding(.trailing, trailingInset)
-                // Each spot's cards are their own view: another pin's take the place of these as a whole, instead
-                // of one card's words dissolving into the other's as it changes height.
+            EventMapPanel(stack: selectedStack, listing: viewModel, host: host) { selectedStackID = nil }
+                .frame(maxWidth: layoutMode.isRegular ? DesignTokens.Layout.mapPanelMaxWidth : .infinity)
+                .padding(.horizontal, DesignTokens.Layout.mapPanelMargin)
+                .padding(.bottom, DesignTokens.Spacing.sm)
                 .id(selectedStack.id)
-                .transition(cardTransition)
+                .transition(panelTransition)
         }
     }
 }

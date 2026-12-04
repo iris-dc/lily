@@ -8,7 +8,8 @@ Two services. `EventOpener`: the shared path that turns an event id into the det
 card and by a tapped reminder notification. It fetches the event through the injected `EventRepository`
 ([Interfaces](../Interfaces/EGM.md)) and hands it to `AppNavigation.openFromNotification`; a failure other than
 cancellation is logged at warning and forwarded to the shared `ErrorCenter`, the error popup's funnel. The
-class carries no `nonisolated` marker and so runs on the main actor by the target's default.
+class carries no `nonisolated` marker and so runs on the main actor by the target's default. Beside the two
+services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way a place is handed to Apple Maps.
 
 ## Interface
 
@@ -35,6 +36,11 @@ class carries no `nonisolated` marker and so runs on the main actor by the targe
     stores the four dependencies and does nothing else.
   - `@discardableResult func open(eventID: String, from source: String) async -> Bool`: `true` once the event was
     fetched and pushed, `false` on any error, cancellation included. `source` appears only in the warning line.
+- `extension EventLocation { func openInMaps() }`
+  (`lily/Features/Events/Services/EventLocation+Maps.swift:EventLocation.openInMaps`, 2026-12-04): hands the place
+  to Apple Maps under its own name, for directions and a look around. Called by the Directions button of the map's
+  panel (`EventMapPanelPage`) and by the detail's `EventLocationMap`, which had a private copy until then
+  ([Views](../Views/EGM.md)).
 
 ## Invariants
 
@@ -45,6 +51,9 @@ class carries no `nonisolated` marker and so runs on the main actor by the targe
   `URLError.cancelled`, `lily/Core/Errors/AppError.swift`).
 - `open` never throws: failures surface only through the `Bool`, the logger and the reporter.
 - Main-actor isolation: `AppNavigation` and `ErrorCenter` are called directly, with no actor hops.
+- `EventLocation.openInMaps()` builds one `MKMapItem(location: CLLocation(latitude:longitude:), address: nil)`
+  from `coordinate`, names it `name` and calls `openInMaps()` on it with no launch options; it is synchronous,
+  returns nothing and never throws (`lily/Features/Events/Services/EventLocation+Maps.swift:EventLocation.openInMaps`).
 
 ## Side Effects
 
@@ -55,9 +64,14 @@ class carries no `nonisolated` marker and so runs on the main actor by the targe
 - Logging: `logger.warning(.events, "Event <id> behind <source> is unavailable: <error>")` on a non-cancellation
   failure.
 - Error reporting: `errorCenter.report(error)` wraps the error into `AppError` and shows the shared popup.
+- Leaving the app: `MKMapItem.openInMaps()` asks the system to open Apple Maps on the place
+  (`EventLocation.openInMaps`); nothing is logged.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventOpenerTests.swift`,
   `lilyTests/Events/PlaceResolverTests.swift`; the view models' use in `CreateEventViewModelTests`,
   `CreateEventPlaceTests` and `EditEventPlaceTests`).
+- `EventLocation.openInMaps()` has no unit test: it only hands off to MapKit. Its two buttons are found by UI
+  tests and never tapped, since a tap would leave the app (`map-panel-directions` in
+  `LilySmokeTests.testTheMapPanelJoinsLeavesAndInvites`, `event-detail-map` in `LilyEventEditTests`).

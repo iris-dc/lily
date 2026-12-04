@@ -1,13 +1,16 @@
 import Foundation
 
+/// The map's panel for a selected pin.
 nonisolated extension AppBranding.Events {
-    /// The header of the map's many-events list, beside the place's name.
-    static func eventsHere(_ count: Int) -> String {
-        localized("\(count) events here")
+    /// The link from a pulled-up panel to the event's own page.
+    static var eventPage: String { localized("Event page") }
+    /// The grabber's two actions, for those who cannot drag.
+    static var showDetails: String { localized("Show details") }
+    static var hideDetails: String { localized("Hide details") }
+    /// Which of the events on one spot the panel shows ("2 of 3"), and the steps to its neighbours.
+    static func position(_ position: Int, of count: Int) -> String {
+        localized("\(position) of \(count)")
     }
-
-    /// The pill under the map's card list while that many cards wait below the visible ones.
-    static func moreBelow(_ count: Int) -> String {
-        localized("+\(count) more")
-    }
+    static var previousHere: String { localized("Previous (here)") }
+    static var nextHere: String { localized("Next (here)") }
 }

@@ -10,8 +10,9 @@ wire-shaped models (`SportEvent`, `EventLocation`, `EventParticipant`, `Price`, 
 are `WireNamedKind` enums that tolerate unknown values. `EventDraft` is the create/edit form model with its `Issue`
 list and `Rules`; `EventFilter`, `PersistedEventFilter` and `DateWindow` are the on-device filter; the rest are small
 decision types the view models and views switch on (`EventScope`, `EventListScreenState`, `Participation`,
-`PlayerLimit`, `CreateIntentPolicy`, `PickerSettlePolicy`, `MapFraming`, `EventListLayout`, `EventsPresentation`,
-`ExploreSheet`, `PlaceDraft`, `PlacePickingDraft`, `EventMapStack`, `MapTap`, `MapCardListEdges`). Limits come from `AppConfig.Events`, copy from
+`EventPanelAction`, `PlayerLimit`, `CreateIntentPolicy`, `PickerSettlePolicy`, `MapFraming`, `EventListLayout`,
+`EventsPresentation`, `ExploreSheet`, `PlaceDraft`, `PlacePickingDraft`, `EventMapStack`, `MapTap`;
+`MapCardListEdges` was deleted 2026-12-04 with the map's card list). Limits come from `AppConfig.Events`, copy from
 `AppBranding.Events`.
 
 ## Interface
@@ -95,11 +96,12 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   feed's order between and within stacks; a distance, not a rounded grid, so two spots either side of a rounding
   boundary share one pin (changed 2026-11-06: it grouped by the rounded coordinate). Two overlapping pins left the one
   behind unselectable.
-- `MapCardListEdges` (`lily/Features/Events/Models/MapCardListEdges.swift:MapCardListEdges`, 2026-11-06):
-  `Equatable, Sendable`; `hasMoreAbove`, `hasMoreBelow`; `none`; `init(hasMoreAbove:hasMoreBelow:)` and
-  `init(offset:contentHeight:containerHeight:)` (`offset` how far the content's top has scrolled past the list's top);
-  `static func cardsBelow<ID: Equatable>(in ids: [ID], visible: [ID]) -> Int`. What the map's card list fades and its
-  "+N more" pill show (see [Views](../Views/EGM.md)).
+- `EventPanelAction` (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction`, 2026-12-04):
+  `nonisolated enum`, `Equatable`; `join`, `signIn`, `leave`, `full`, `hosting`, `none`;
+  `init(event: SportEvent, userID: String?, now: Date = .now)`. What the main control of the map's panel offers
+  for the event it shows (see [Views](../Views/EGM.md)): the detail's `Participation` with one more case, the
+  join a guest is offered, which leads to sign-in. (`MapCardListEdges`, the edges and the "+N more" count of the
+  map's card list, 2026-11-06, was deleted 2026-12-04 with that list.)
 - `PlacePickingDraft` (`PlacePickingDraft.swift`, 2026-11-11): the place bookkeeping every create draft shares —
   requirements `locationName`, `locationDetail` (2026-11-12), `coordinate`, `spotPickedOnMap`, `suggestedName`;
   extension members `placeSuggestionQuery`, `apply(_ suggestion:)`, `pickSpot(_:)` (the rules `EventDraft` carried,
@@ -142,8 +144,11 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `PickerSettlePolicy.isAChoice(_:current:isFirstSettle:minimumMoveMeters:)`,
   `MapFraming.initialRegion(userLocation:radiusMeters:) -> MKCoordinateRegion?`, `EventListLayout`
   (`switchable`, `sideBySide`; `resolve(mode: LayoutMode)`), `EventsPresentation` (`list`, `map`; `title`,
-  `symbolName`, `wireValue`), `ExploreSheet` (`wizard(CreationSeed)`, `signIn` — the create-form cases left with slice 3, 2026-11-11;
-  `Identifiable` by an explicit `id` string now that a case carries a payload; `init(_ intent: CreateIntent)` maps
+  `symbolName`, `wireValue`), `ExploreSheet` (`wizard(CreationSeed)`, `signIn`, `inviteToEvent(String)` — the
+  invite sheet for the event with that id, which the map's panel asks for, 2026-12-04; the create-form cases left
+  with slice 3, 2026-11-11;
+  `Identifiable` by an explicit `id` string now that a case carries a payload ("wizard" whatever the seed,
+  "signIn", "inviteToEvent-<id>"); `init(_ intent: CreateIntent)` maps
   every intent onto a wizard seeded with its kind).
 
 ## Invariants
@@ -198,6 +203,12 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   (the control is a button of its own, the full one disabled) and `false` for `hidden` and `hosting`; without one
   the detail's bar gives the primary slot to the chat
   (`lily/Features/Events/Models/Participation.swift:Participation.offersAction`).
+- `EventPanelAction.init` (2026-12-04) maps `Participation(event:userID:now:)` case for case (`join`, `leave`,
+  `full`, `hosting`) and splits `hidden`: `signIn` when `userID == nil && event.startsAt > now && !event.isFull` (a
+  guest looking at an upcoming game with room; a game without a limit or with extras allowed always has room),
+  `none` otherwise (a started game for anyone but its host, a guest on a full game). The host of a started game
+  still reads `hosting`, as `Participation` answers it
+  (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.init`).
 - `EventPermissions.init` (2026-11-15): involved = a signed-in caller hosting or joined; `canOpenChat = chatEnabled
   && involved && context == .standalone` (2026-11-23: from the room's own chat there is no chat to open — the path
   would cycle), `canInvite = involved && startsAt > now`; `.none` is all false (the guest's and the outsider's
@@ -212,14 +223,6 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   must be `>= AppConfig.Location.pickerMinimumMoveMeters` (1 m). `MapFraming.initialRegion` is `nil` without a user
   position, else a square of `2 * radius * DesignTokens.Layout.mapRegionPadding` (1.3) metres.
 - `EventListLayout.resolve` is `.sideBySide` only for `LayoutMode.wide`.
-- `MapCardListEdges.init(offset:contentHeight:containerHeight:)`: `hasMoreAbove` iff `offset >
-  DesignTokens.Layout.mapCardEdgeSlack` (1 pt), `hasMoreBelow` iff `contentHeight - containerHeight - offset >` the
-  same slack, so rounding at either end never counts as more. It reads geometry only, never card visibility, so one
-  card taller than the list still has more below. `cardsBelow(in:visible:)` is the whole cards after the last id in
-  `visible` (the first card when `visible` is empty, before the scroll view reports): none once the last card is in
-  view, even while its bottom is cut, and none for a lone card, so the pill never names a card that is not there. The
-  view puts a card in `visible` while any part of it shows (`DesignTokens.Layout.mapCardVisibleShare` 0.01), so a card
-  taller than the list counts while any of it shows.
 - `EventDraft(editing:)` starts with `spotPickedOnMap = true` and `suggestedName = nil`, so a reworded name never moves
   a game under its players (`EventDraft.swift:init(editing:currencyCode:locale:)`).
 
@@ -239,13 +242,15 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `EventDraftTests.swift`, `EventDraftPriceTests.swift`, `EventFilterTests.swift`, `EventTypeTests.swift`,
   `SkillLevelTests.swift`, `EventListScreenStateTests.swift`, `CreateIntentPolicyTests.swift`,
   `PickerSettlePolicyTests.swift`, `MapFramingTests.swift`, `PlaceDraftTests.swift`, `CreateEventPayloadTests.swift`,
-  `EventMapStackTests.swift`, `MapTapTests.swift` (2026-12-04), `MapCardListEdgesTests.swift`, `EventDraftPlaceTests.swift`,
+  `EventMapStackTests.swift`, `MapTapTests.swift` (2026-12-04), `EventPanelActionTests.swift` (2026-12-04),
+  `EventDraftPlaceTests.swift`,
   `EventPermissionsTests.swift` (2026-11-15; since 2026-12-01 its `aStartedGamesOutsiderIsOfferedNothing` and
   `aDetailReachedFromItsChatOffersNoChat` compare with `.none` where they read `showsActionRow`)).
   `Participation.offersAction` is pinned by
   `lilyTests/Events/EventDetailViewModelTests.swift` (`onlyAStateWithAButtonOffersAnAction`).
-- `MapCardListEdgesTests` (`lilyTests/Events/MapCardListEdgesTests.swift`): `aListThatFitsHasNothingBeyondEitherEdge`,
-  `aTallListAtItsTopHasMoreBelowOnly`, `midwayThereIsMoreOnBothSides`,
-  `atTheEndOnlyAboveRemainsAndRoundingDoesNotCount`, `oneCardTallerThanTheListStillHasMoreBelow`,
-  `theCountIsTheCardsAfterTheLastOneInView`, `noCardIsLeftOnceTheLastIsInViewOrThereIsOnlyOne`,
-  `beforeAnyReportTheFirstCardCountsAsInView`, `aCardTallerThanTheListCountsWhileAnyOfItShows`.
+- `EventPanelActionTests` (`lilyTests/Events/EventPanelActionTests.swift`, 2026-12-04): `signedIn` (join, leave,
+  full and hosting as the detail offers them), `guest` (`signIn` for a game with room, a game without a limit
+  included), `guestOnAFullGame` (`none`), `started` (`none` for a caller who is not the host and for a guest) and
+  `throughTheViewModel` (`EventDetailViewModel.panelAction` and `show`, see [ViewModels](../ViewModels/EGM.md)).
+  `CreateIntentPolicyTests.anIntentOverAnOpenSheetIsConsumedWithoutPresenting` takes `.inviteToEvent` among the
+  open sheets since the same day. (`MapCardListEdgesTests` was deleted 2026-12-04 with its type.)

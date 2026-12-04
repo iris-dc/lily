@@ -19,6 +19,8 @@ struct EventListView<Header: View>: View {
     /// The wizard behind `presentedSheet`'s wizard case, made once per presentation in `present(_:)` and owned above
     /// both presenters, so a mid-flow width-class change re-hosts the same flow instead of destroying it.
     @State var wizardModel: AppCreationWizardModel?
+    /// Whether the map has its panel up: the "+" gives it the room.
+    @State var isMapPanelUp = false
     /// The header's measured height: a spinner or empty state is centred in what the screen leaves under it.
     @State var headerHeight: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -106,22 +108,37 @@ struct EventListView<Header: View>: View {
     private func withCreateButton(_ content: some View) -> some View {
         ZStack(alignment: .bottomTrailing) {
             content
-            CreateButton { kind in presentForUser(.wizard(CreationSeed(kind: kind))) }
-                .padding(.trailing, DesignTokens.Layout.floatingButtonTrailingPadding)
-                .padding(.bottom, DesignTokens.Layout.floatingButtonBottomPadding)
+            if !hidesCreateButton {
+                CreateButton { kind in presentForUser(.wizard(CreationSeed(kind: kind))) }
+                    .padding(.trailing, DesignTokens.Layout.floatingButtonTrailingPadding)
+                    .padding(.bottom, DesignTokens.Layout.floatingButtonBottomPadding)
+                    .transition(.opacity)
+                    // Above the content for its whole life, or it would leave behind the map and read as a cut.
+                    .zIndex(1)
+            }
         }
+        .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: hidesCreateButton)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// The map beside the content column: always there, nothing floating over it, its selected card at its own bottom.
+    /// On a phone the map's panel stands where the "+" floats, so the "+" is away while the panel is up; on a wider
+    /// map the panel is a column at the leading edge and the two never meet.
+    private var hidesCreateButton: Bool { showsMapAlone && isMapPanelUp && !layoutMode.isRegular }
+
+    /// What the map needs from this screen: the makers behind its panel and the screen's one sheet slot.
+    var mapHost: EventsMapHost {
+        EventsMapHost(dependencies: dependencies, present: presentFromMap)
+    }
+
+    /// The map beside the content column: always there, nothing floating over it, its panel at its own bottom.
     private var mapPane: some View {
-        EventsMapView(viewModel: viewModel)
+        EventsMapView(viewModel: viewModel, isPanelUp: $isMapPanelUp, host: mapHost)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.exploreMapPane)
     }
 }
 
-/// The wizard case splits between the shared presenter's two hosts; sign-in stays a plain sheet.
+/// The wizard case splits between the shared presenter's two hosts; sign-in and the invite stay plain sheets.
 extension ExploreSheet: WizardPresentable {
     var isWizard: Bool {
         if case .wizard = self { true } else { false }

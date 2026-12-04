@@ -6,11 +6,27 @@ extension EventListView {
     /// The sheet for a non-wizard item; the shared presenter hosts the wizard itself.
     @ViewBuilder
     func sheetContent(for sheet: ExploreSheet) -> some View {
-        if sheet == .signIn {
+        switch sheet {
+        case .signIn:
             SignInSheet(session: dependencies.sessionController,
                         errorCenter: dependencies.errorCenter,
                         language: dependencies.language.language)
+        case .inviteToEvent(let id):
+            InvitePeopleSheet(viewModel: dependencies.makeEventInvitePeopleViewModel(for: id),
+                              errorCenter: dependencies.errorCenter)
+        case .wizard:
+            EmptyView()
         }
+    }
+
+    /// What the map's panel asks for: sign-in for a guest's join, the invite sheet. One sheet at a time, and never
+    /// the wizard, whose model only the "+" makes.
+    func presentFromMap(_ sheet: ExploreSheet) {
+        guard presentedSheet == nil, !sheet.isWizard else { return }
+        if sheet == .signIn {
+            dependencies.logger.info(.auth, "Guest asked to join from the map; showing sign-in")
+        }
+        presentedSheet = sheet
     }
 
     /// A real dismissal is where the flow's close is booked: the abandoned log, once and never after a create.
@@ -81,7 +97,7 @@ extension EventListView {
     @ViewBuilder
     var content: some View {
         if showsMapAlone {
-            EventsMapView(viewModel: viewModel, trailingInset: DesignTokens.Layout.floatingButtonFootprint)
+            EventsMapView(viewModel: viewModel, isPanelUp: $isMapPanelUp, host: mapHost)
         } else {
             listContent
         }

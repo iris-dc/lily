@@ -8,8 +8,8 @@ The app's shared SwiftUI layer, with no files of its own: five folders that give
 adaptive behaviour. `Components` holds the views and view modifiers (the `ContentScreen` scaffold and its aurora, the
 button, chip and field modifiers, cards, rows, tiles, the error popup, the draft page and its sheet, the password
 and one-time code fields, the growing text field);
-`Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, the grids,
-the tab bar's hiding);
+`Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
+`PullUpPanelDrag`, the grids, the tab bar's hiding);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
 `FilmGrain`, `LaunchAnimations`); `Theme` maps semantics to fonts, glass and the aurora's colors (`LilyTheme`); and
 `Interfaces` holds the one protocol a shared view needs from a feature model (`DraftSubmitting`). Visual constants
@@ -30,7 +30,8 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   the detail screens' shared pieces (`DetailHeader` with the caller's `status` chip, `DetailSection`,
   `AvatarStack`, `PeopleSummaryRow`, `DetailActionBar` with `DetailBarPrimaryLabel`; 2026-11-27; the bar's
   `DetailBarNotice` was removed 2026-12-01, when the state line moved to the header),
-  `EntriesBar` over `CapacityMeter`,
+  `EntriesBar` over `CapacityMeter`, `PullUpPanel` with the `MapPanel…` parts (the glass panel a map pulls up for
+  a selected pin, at two heights; 2026-12-04),
   `EmptyStateView`, `ListSegment`, `FilterDropdownButton`, `ErrorPopupView` and `errorPopup(_:)`
   (the topmost mount draws, auto- and swipe-dismiss), `DraftScreen` (the draft page, locked while its write is
   out) and `DraftSheet` around it, `PasswordField` (one secure field and an eye that draws what was typed over
@@ -41,7 +42,8 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
   width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
-  `FlowArrangement` row packing and `HoneycombArrangement` circle packing; `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
+  `FlowArrangement` row packing and `HoneycombArrangement` circle packing, and `PullUpPanelDrag`, how `PullUpPanel`
+  reads a drag (2026-12-04); `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
   `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout; since
   2026-12-04 it fades out by its opacity before the system hides it, `TabBarFade`, and floats over the dark

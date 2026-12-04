@@ -20,8 +20,15 @@ nonisolated enum AccessibilityIdentifiers {
     /// The time-of-day chips in the filter sheet: "Any", then one per part of the day.
     static let filterTimeAny = "filter-time-any"
     static let eventsMap = "events-map"
-    /// Preview card shown above the map for the selected pin.
+    /// The panel the map pulls up for the selected pin, its grabber and close button, the link to the event's page
+    /// and its actions.
     static let mapSelectedCard = "map-selected-card"
+    static let mapPanelGrabber = "map-panel-grabber"
+    static let mapPanelClose = "map-panel-close"
+    static let mapPanelPage = "map-panel-page"
+    static let mapPanelPrimary = "map-panel-primary"
+    static let mapPanelDirections = "map-panel-directions"
+    static let mapPanelInvite = "map-panel-invite"
     /// The floating "+" on Explore: one tap opening the creation wizard (a guest gets the sign-in sheet).
     static let eventsCreate = "events-create"
     /// Fields and actions of the create sheet.

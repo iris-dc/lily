@@ -7,8 +7,9 @@ Source: `lily/Features/Events/Views/`
 The SwiftUI screens and components of the Events feature: the Explore screen (`EventListView` with its `+Content`
 extension), the event detail with its pushed "Who's in" list (`EventPeopleView`, 2026-11-27), the shared event form and its edit sheet (creating walks the wizard since slice 3 of
 the creation-wizard plan, 2026-11-11), the filter button and sheet, the events
-map and the location picker, and the cards and rows other features reuse (`EventCard`, `EventCardList`,
-`EventPreviewCard`, `EventMapCardList`,
+map with the panel its selected pin pulls up (`EventMapPanel`, `EventMapPanelPage`, `EventsMapHost`; 2026-12-04, in
+place of the deleted `EventMapCardList` and `EventPreviewCard`) and the location picker, and the cards and rows
+other features reuse (`EventCard`, `EventCardList`,
 `EventFactsCard`, `EventLocationMap`, `ParticipantRow`, `PlaceFields`, `PlaceNameField`, `PlaceDetailField`,
 `PlaceSuggestionRows`,
 `HostingGroupRow`, `PlacePickerRow`, `PriceAmountField`,
@@ -24,8 +25,11 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   dependencies: AppDependencies, refreshHeader: @escaping () async -> Void, @ViewBuilder header:)`. State:
   `presentation: EventsPresentation`, `presentedSheet: ExploreSheet?`,
   `wizardModel: AppCreationWizardModel?` (made once per presentation in `present(_:)`, owned above
-  both presenters so a mid-flow width-class change re-hosts the wizard), `headerHeight`. Members: `showsMapAlone`,
-  `sheetContent(for:)` (sign-in only since 2026-11-14 — the shared presenter hosts the wizard itself),
+  both presenters so a mid-flow width-class change re-hosts the wizard), `isMapPanelUp` (2026-12-04, written by
+  the map), `headerHeight`. Members: `showsMapAlone`,
+  `sheetContent(for:)` (sign-in and, since 2026-12-04, the invite sheet of `.inviteToEvent(id)`; the shared
+  presenter hosts the wizard itself, since 2026-11-14),
+  `mapHost: EventsMapHost` and `presentFromMap(_ sheet: ExploreSheet)` (2026-12-04, what the map's panel gets),
   `wizardDismissed()`, `consumePendingCreate()`, `presentForUser(_:)`,
   `presentationPicker`, `content`, `listContent`, `eventList`, `filteredOutState`, `loadFailedState`,
   `emptyState`, `stateSlot`, `refreshableScroll`. Its `NavigationStack` is bound to `AppNavigation.explorePath`
@@ -172,32 +176,41 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (full screen on the iPhone, like the create forms; a dropdown popover before 2026-11-05), the filled/outline glyph and
   the VoiceOver value on the button, one `filterPanelOpened`/`filterPanelClosed` pair per sheet session.
 - `EventsMapView` (`lily/Features/Events/Views/EventsMapView.swift`): `init(viewModel: EventListViewModel,
-  trailingInset: CGFloat = 0)` (room kept free to the right of the selected cards for a floating button);
+  isPanelUp: Binding<Bool>, host: EventsMapHost)` (2026-12-04; `trailingInset: CGFloat = 0` before, room kept free
+  beside the selected cards for a floating button): `isPanelUp` tells the screen whether the selected pin's panel
+  is up, `host` is what the panel needs from that screen;
   `EventMapPin(type: EventType, isSelected: Bool, count: Int = 1, selectionAnimation: Animation? = nil)` (over 1 it wears the count on an accent badge,
-  `DesignTokens.Layout.mapPinBadgeInset`); its private `selectedStackCards` draws
-  `EventMapCardList(stack:distanceText: viewModel.distanceText(for:))` padded `Spacing.lg` plus `trailingInset`,
-  moving in from the bottom with a fade and leaving by a fade alone (`cardTransition`, 2026-12-04)
+  `DesignTokens.Layout.mapPinBadgeInset`); its private `selectedStackPanel` draws
+  `EventMapPanel(stack:listing: viewModel, host:onDismiss:)`, whose `onDismiss` clears the selection,
+  moving in from the bottom with a fade and leaving by a fade alone (`panelTransition`)
   (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView`).
+- `EventsMapHost(dependencies: AppDependencies, present: (ExploreSheet) -> Void)`
+  (`lily/Features/Events/Views/EventsMapHost.swift:EventsMapHost`, 2026-12-04): what the events map needs from the
+  screen it stands on: the makers behind its panel, and the screen's one sheet slot for what the panel asks to
+  present (sign-in, the invite sheet).
+- `EventMapPanel(stack: EventMapStack, listing: EventListViewModel, host: EventsMapHost, onDismiss: () -> Void)`
+  (`lily/Features/Events/Views/EventMapPanel.swift:EventMapPanel`, 2026-12-04): the panel for the selected spot of
+  the map, one event at a time, with steps between them when several stand on the spot; private state `shownID:
+  SportEvent.ID?` (the event on the page) and `isExpanded`.
+- `EventMapPanelPage(event: SportEvent, listing: EventListViewModel, isExpanded: Binding<Bool>, chrome: Chrome)`
+  with `Chrome(host: EventsMapHost, onDismiss: () -> Void, pager: MapPanelPager?)`
+  (`lily/Features/Events/Views/EventMapPanelPage.swift:EventMapPanelPage`, 2026-12-04): one event in the panel, a
+  `PullUpPanel` ([Components](../../../Core/UI/Components/EGM.md)) whose summary, details and actions it fills. It
+  owns an `EventDetailViewModel` in `@State`, made in `init` through
+  `chrome.host.dependencies.makeEventDetailViewModel(for: event, onChange: listing.replace)`, and its `distance` is
+  `listing.distanceText(for: event)`, read in `init`.
 - `MapTapGesture(onTap: (CGPoint) -> Void)` (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture`,
   2026-12-04): a `UIGestureRecognizerRepresentable` whose `UITapGestureRecognizer` reports a tap's place in the
   space of the view it is on as the finger lifts; `static isOnAControl(_ view: UIView?) -> Bool` is the touch
   filter (a `UIControl`, or MapKit's `MKUserTrackingButton`, `MKCompassButton`, `MKScaleView`,
   or any view inside one).
-- `EventMapCardList(stack: EventMapStack, distanceText: (SportEvent) -> String?)`
-  (`lily/Features/Events/Views/EventMapCardList.swift:EventMapCardList`, split out of `EventsMapView` 2026-11-06): the
-  selected stack's cards, one `NavigationLink(value:)` per event: a single event is its card alone on the card's own
-  glass, several sit in one glass panel (`Radius.card`) headed by the place and the count, each card drawn
-  `EventPreviewCard(surface: .inset)`, in Core's `PressFeedbackButtonStyle(motion:)`
-  (`lily/Core/UI/Components`; this file's private `MapCardButtonStyle` until 2026-12-02, when the interests
-  picker's bubble became its second user: dim `Opacity.pressedCard` plus, when `motion.allowsMovement`, shrink
-  `Layout.pressedCardScale` exactly while pressed, animated `.easeOut(Duration.fast)` both ways so the release
-  visibly lets go).
 - `EventLocationMap(event: SportEvent)` (`lily/Features/Events/Views/EventLocationMap.swift`): the event's spot pinned
   (`EventMapPin`, selected look) at `AppConfig.Location.pickerRegionMeters` scale, `interactionModes: []`, height
   `DesignTokens.Layout.detailMapHeight`, clipped to `Radius.md`, identifier
   `AccessibilityIdentifiers.eventDetailMap`; drawn on the detail after the facts card (2026-11-05, on the user's "I
   should be able to see the map too when opening an event"). Since 2026-11-06 the whole card is a `Button` handing the
-  spot to Apple Maps (`MKMapItem(location:address:)`, named after the place, `openInMaps()`), wearing an
+  spot to Apple Maps (`event.location.openInMaps()`, the `EventLocation.openInMaps()` of
+  [Services](../Services/EGM.md) that the map's panel shares since 2026-12-04; a private copy before), wearing an
   "Open in Maps" chip at its bottom trailing corner, since the map itself does not pan. The `Map` is keyed by
   `.id(event.location.coordinate)`, because `Map(initialPosition:)` is read once per identity and the detail stays on
   screen through an edit (`EventDetailViewModel.accept`): a saved edit that moves the spot rebuilds the camera on the
@@ -218,17 +231,6 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   on the picker screen, `coordinateText` remaining only the wire's fallback name through `PlaceResolver`).
 - Cards and rows: `EventCard(event:distance:)` (`EventCard.swift`), `EventCardList(events:distance:
   horizontalPadding: = DesignTokens.Layout.screenMargin, singleColumn: = false)` (`EventCardList.swift`),
-  `EventPreviewCard(event:detail:surface: = .glass)`
-  (`lily/Features/Events/Views/EventPreviewCard.swift:EventPreviewCard`; `Surface` is `.glass`, the card's own
-  `Radius.md` glass when it stands alone over the map, or `.inset`, an ink wash at `Opacity.mapPanelCardWash` (0.07) on
-  the same radius inside the many-events panel, so glass never sits on glass (2026-11-06); since
-  2026-11-06 two rows on that `Radius.md` surface: the sport mark (`AvatarCircle`, `.sport`, `Layout.mapCardMarkSize`), the
-  title in `Fonts.itemTitle` and ink, wrapping to `Layout.mapCardTitleLines` (2) rather than cut (its column takes the
-  width the mark and the trailing facts leave, and `fixedSize(horizontal: false, vertical: true)` lets it take the
-  second line), over the group's name (`Symbols.groups`) or else the place (`Symbols.location`),
-  the `detail` (distance) in `.secondary` and the price in ink semibold when not free, trailing; then a footer with the
-  abbreviated relative start in an ink capsule (`Opacity.mapCardCapsuleFill`, the `Symbols.time` clock in the accent)
-  and the spots beside a `CapacityMeter` `Layout.mapCardMeterWidth` wide when the game has a capacity),
   `EventFactsCard(event:)` (`EventFactsCard.swift`),
   `ParticipantRow(participant:isSelf:)` (`ParticipantRow.swift`), `SkillLevelPicker(selection: Binding<SkillLevel?>)`
   (`SkillLevelPicker.swift`).
@@ -243,7 +245,14 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the map cross-fade in place when the picker flips (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`);
   `.sideBySide` draws the content column at
   `DesignTokens.Layout.exploreContentFraction` beside a permanent map pane (`accessibilityElement(children:
-  .contain)` before `AccessibilityIdentifiers.exploreMapPane`) with no picker.
+  .contain)` before `AccessibilityIdentifiers.exploreMapPane`) with no picker. The create button is in the tree
+  only while `!hidesCreateButton` (`showsMapAlone && isMapPanelUp && !layoutMode.isRegular`, 2026-12-04): on a
+  compact width, with the map as the whole content and its panel up, the "+" leaves on an opacity transition
+  (`.easeInOut(Duration.fast)` on `hidesCreateButton`, at `.zIndex(1)` so it leaves above the map) and comes back
+  when the panel goes, since on a phone the panel stands where the "+" floats. On a regular width the panel is a
+  column at the leading edge and the two never meet, so the "+" stays; in `.sideBySide` it is over the content
+  column whatever the pane's panel does
+  (`lily/Features/Events/Views/EventListView.swift:EventListView.withCreateButton`).
 - `listContent` (`EventListView+Content`) switches on `viewModel.screenState` (the view model's own
   `EventListScreenState`, see [ViewModels](../ViewModels/EGM.md)): `.loading` a
   `ProgressView`, `.failed` / `.empty` / `.filteredOut` an `EmptyStateView` (filtered-out offers
@@ -267,6 +276,13 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `wizardDismissed()` only when `presentedSheet` is nil, never on a re-host), which also books the flow's close
   (`noteClosed()`, the abandoned log, before the model is dropped), and the wizard mounts its own popup and
   dismissal rules, so the presenter adds sizing only. The detail destination is built with `onChange: viewModel.replace`.
+- `presentFromMap(_:)` (2026-12-04) is the map panel's way to the same slot, handed over as `mapHost.present`: it
+  does nothing while `presentedSheet != nil` (one sheet at a time) or for a wizard item (`sheet.isWizard`; only
+  the "+" makes the wizard's model), logs a `.signIn` at info under `.auth`, then sets `presentedSheet`.
+  `sheetContent(for:)` draws `SignInSheet` for `.signIn` and, for `.inviteToEvent(id)`,
+  `InvitePeopleSheet(viewModel: dependencies.makeEventInvitePeopleViewModel(for: id), errorCenter:)`; `.wizard`
+  never reaches it (`lily/Features/Events/Views/EventListView+Content.swift:EventListView.presentFromMap`,
+  `EventListView.sheetContent(for:)`).
 - Detail (`EventDetailView`, 2026-11-27): the pinned bar mounts only when `barPrimary != .none` — a join/leave
   control, the chat or the invite is offered (2026-12-01; `permissions.showsActionRow || participation != .hidden`
   before, which also mounted a bar for a host with neither chat nor invite, for the notice alone) — so a guest on
@@ -355,11 +371,16 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `position.positionedByUser`); pins are `viewModel.visibleEvents`; a selection whose stack is gone (the filter hid it, or a reload regrouped the pins) is dropped, through `onChange(of: stacks.map(\.id))`. The pins
   are `EventMapStack.stacks(of: visibleEvents)`: events on one spot (two overlapping pins left the one behind
   unselectable) share a pin labelled with the place and wearing the count, and the selection is the stack's id.
-  Selecting one shows a card per member at the bottom leading edge with `trailingInset` kept free on its right, beside
-  the floating "+" rather than above it, each a `NavigationLink(value:)` in `PressFeedbackButtonStyle` (`.plain` kept its
-  dim after the pop). The selection animates under one implicit `.snappy(Duration.fast)` on `selectedStackID` (nil
-  under Reduce Motion, read from `\.motion`); the cards sit at `.zIndex(1)`, so they leave above the map instead of
-  sliding out under it; each pin's `onTapGesture` selects at once instead of after MapKit's double-tap wait.
+  Selecting one pulls up its panel (`EventMapPanel`, 2026-12-04; a card per member beside the floating "+" before)
+  at the map's bottom, inside the safe area: as wide as the map on a compact width and at most
+  `DesignTokens.Layout.mapPanelMaxWidth` (420) while `layoutMode.isRegular`, at the `ZStack`'s bottom leading
+  corner, `Layout.mapPanelMargin` (8) from the sides and `Spacing.sm` from the bottom. The selection animates under
+  one implicit `.snappy(Duration.fast)` on `selectedStackID` (nil
+  under Reduce Motion, read from `\.motion`); the panel sits at `.zIndex(1)`, so it leaves above the map instead of
+  sliding out under it; each pin's `onTapGesture` selects at once instead of after MapKit's double-tap wait. The
+  map tells its screen whether the panel is up: `onChange(of: selectedStack != nil, initial: true)` writes
+  `isPanelUp`, `onDisappear` sets it `false`, and `onAppear` writes it again, since a page pushed over the map
+  makes it disappear with its selection kept.
   Since 2026-12-04 the map hears its own taps: `.gesture(MapTapGesture { ... })` on the `Map` inside a `MapReader`
   (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture`, a `UIGestureRecognizerRepresentable` over a
   `UITapGestureRecognizer` with `cancelsTouchesInView = false`, recognising simultaneously with every other
@@ -369,40 +390,57 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   second for a double tap to be ruled out. A tap for which `MapTap.isClearOfPins(_:anchors:)` holds, over the pins'
   anchors (`MapProxy.convert(_:to: .local)`), clears `selectedStackID`; a tap on a pin, in MapKit's margin around
   it or in the room of its title is left to the pin's own tap or to MapKit. The first tap of a double-tap zoom
-  clears the selection too; a pan, a pinch, the card's own tap and the location button keep it. The cards of each
-  stack carry `.id(stack.id)`: another pin's cards replace them as a whole, rising in while the old ones fade where
-  they stand over `DesignTokens.Duration.mapCardLeave` (0.1 s), a plain cut under Reduce Motion
-  (`cardTransition`). `EventMapPin` takes `selectionAnimation: Animation?` (default `nil`, a cut) and animates its
-  selected look on it, since the map draws a pin outside the screen's animation; the map hands it
-  `.snappy(Duration.fast)`, `nil` under Reduce Motion. The cards
-  are drawn by `EventMapCardList` (2026-11-06; the scroll state moved there from `EventsMapView`). Only the map
-  `ignoresSafeArea(edges: .bottom)`.
-- Card list (`EventMapCardList`): one event is its card alone (`surface: .glass`). A stack of more than one is one
-  glass panel (`lilyGlass(in: .rect(cornerRadius: Radius.card))`, the app's plain glass over its dark underlay
-  since 2026-12-04; the black-tinted glass on 2026-12-03, `.regular` before; padded `Spacing.sm`, at most
-  `Layout.mapSelectedCardWidth`) holding a header row, the accent `Symbols.pickedLocation` glyph, the first event's
-  `locationName` in ink semibold and `AppBranding.Events.eventsHere(count)` in `.secondary`, combined for
-  accessibility, over the cards drawn `surface: .inset` (an ink wash, never glass on the panel's glass). The cards sit
-  in a `ScrollView` as tall as its content up to `Layout.mapCardListMaxHeight` (400, about three and a half cards, so
-  the cut card says there is more; 352 before 2026-11-06) through `onGeometryChange` into `cardListHeight` (a
-  `fixedSize` ignored the cap and overflowed under the "+"), `scrollBounceBehavior(.basedOnSize)`, and scrolled back
-  to the top for every selection: since 2026-12-04 the map gives each stack's list its own identity
-  (`.id(stack.id)` in `EventsMapView`), so `cardScroll` starts afresh (before, an `onChange(of: stack.id)` on a
-  `ZStack` over both branches reset it). Before the first
-  measurement the list is `Layout.mapCardListUnmeasuredHeight` (1 pt) tall. The edges come from the scroll geometry, not from which cards are visible: `onScrollGeometryChange` builds
-  `MapCardListEdges(offset:contentHeight:containerHeight:)` (see [Models](../Models/EGM.md)), so they hold at
-  accessibility type sizes, where one card can be taller than the list. A mask dissolves the top
-  `Layout.mapCardListFade` points to clear while `edges.hasMoreAbove` and the bottom ones while `edges.hasMoreBelow`,
-  so the cut card fades into the panel (`lily/Features/Events/Views/EventMapCardList.swift:EventMapCardList`). In the panel, while whole
-  cards are left below (`MapCardListEdges.cardsBelow(in:visible:)` above zero, so never for a lone card), a "+N more" pill (`Events.moreBelow(MapCardListEdges.cardsBelow(in:visible:))`, `Symbols.moreBelow`,
-  `.titleThenIcon`, `LilyTheme.Fonts.caption` as it is; semibold until 2026-12-03, when button labels lost their
-  extra weight) sits over the bottom as `lilyProminentButton(sizing: .fitted, controlSize:
-  .regular)`, white on the accent prominent glass with a full-size target, and scrolls to the end; it enters from
-  `Layout.mapMorePillEntryScale` with a fade. The visible cards for its count come from
-  `onScrollTargetVisibilityChange` at `Layout.mapCardVisibleShare` (0.01: any part of a card in view counts, so a
-  card taller than the list still counts; 0.5 before 2026-11-06). Both fades and the pill animate under one
-  `.animation(_, value: edges)`, `.snappy(Duration.fast)`, nil under Reduce Motion. The `mapSelectedCard` identifier
-  is on the inner stack, where it stamps the card links (`app.buttons`); set on the scroll view it reached no element.
+  clears the selection too; a pan, a pinch and the location button keep it, and a touch on the panel is the
+  panel's own. Each stack's panel carries `.id(stack.id)`: another pin's panel replaces it as a
+  whole, at rest on its first event, rising in while the old one fades where it stands over
+  `DesignTokens.Duration.mapPanelLeave` (0.1 s; named `mapCardLeave` while the panel was cards), a plain cut under
+  Reduce Motion (`panelTransition`). `EventMapPin` takes `selectionAnimation: Animation?` (default `nil`, a cut)
+  and animates its selected look on it, since the map draws a pin outside the screen's animation; the map hands it
+  `.snappy(Duration.fast)`, `nil` under Reduce Motion. Only the map `ignoresSafeArea(edges: .bottom)`.
+- Panel (`EventMapPanel`, 2026-12-04; the scrolling card list `EventMapCardList`, with its "+N more" pill, from
+  2026-11-06 until then): it shows the event whose id is `shownID`, else the first (`stack.events.firstIndex {
+  $0.id == shownID } ?? 0`): the first event until a step is taken, and again when the one shown has left the
+  spot; by id, because a reload may reorder the spot's events and the page must not change hands. The event is
+  one `EventMapPanelPage` keyed `.id(event.id)`, so each event's page holds its own view model and one event's
+  join never shows on its neighbour; `isExpanded` is the panel's, so the height survives a step between events. A
+  stack of more than one hands the page a `MapPanelPager(place: stack.events[0].locationName, position: shown + 1,
+  count:)` whose steps set `shownID` to the neighbour's id, the index clamped to the stack; a stack of one hands
+  `nil`. Several events on a spot are never a list. The container is `.accessibilityElement(children:
+  .contain)` under `AccessibilityIdentifiers.mapSelectedCard` ("map-selected-card"), so a UI test finds it among
+  `app.otherElements` and the children keep their own identifiers (the identifier stamped the card links, buttons,
+  before) (`lily/Features/Events/Views/EventMapPanel.swift:EventMapPanel`).
+- Panel page (`EventMapPanelPage`, 2026-12-04): the event drawn is `viewModel.event`, not the `event` handed in,
+  since the view model takes a join's answer first; `.onChange(of: event)` hands the list's newer copy (a join on
+  the event's own page, a reload) to `viewModel.show(_:)`. Summary: the pager when given, then
+  `MapPanelHeader(symbolName: type.symbolName, title:, subtitle:, onClose: chrome.onDismiss)`, whose subtitle is
+  `AppBranding.Groups.caption([group, hostName])` for a group's game and `AppBranding.People.hostedBy(name:)`
+  otherwise (`hostName` is `Tombstone.displayName(hostName, deleted:)`, as on the detail), then three facts: the start (`Symbols.time`, `startsAt` in `LilyTheme.DateStyles.dateTime`, the
+  detail its named, abbreviated relative form in `AppLocale.locale`), the place (`Symbols.location`,
+  `locationName`, the detail `distance`) and the spots (`Symbols.lookingFor`): `availabilityText` in ink, led by a
+  `CapacityMeter(event:)` `Layout.mapPanelMeterWidth` (48) wide only while `playerLimit.hasCapacity`, with a
+  `MapPanelChip` for `priceText` when `!isFree` and one for the level's `displayName` when set;
+  `ViewThatFits(in: .horizontal)` moves the chips to a row of their own (`Symbols.level`) where one line cannot
+  hold both. Details, which `PullUpPanel` draws only while pulled up: a `Divider` washed at
+  `Opacity.mapPanelRule`, the description (`.subheadline`, up to `Layout.mapPanelDescriptionLines`, 4) and
+  `AppBranding.Events.lookingForTitle` over the host's wish (up to `Layout.mapPanelWishLines`, 2), each only when
+  its `nonBlankTrimmed` text is set, and `pageLink`: a `NavigationLink(value: shown)` (the host's
+  `Layout.avatarSmall` initials circle, `People.hostedBy(name:)`, `AppBranding.Events.eventPage` in `.secondary`,
+  an accent chevron; at least `Layout.controlHeight` tall, in `PressFeedbackButtonStyle(motion:)`, identifier
+  `mapPanelPage`) that the stack's `navigationDestination(for: SportEvent.self)` answers with the detail. Taps:
+  the heading with the facts (not the pager) and the details each wear `pullUpPanelTap(isExpanded:)`, so a tap on
+  those words pulls the panel up or folds it and never opens the event, whose page is this one row; the pager's
+  steps, the page link and the actions keep their own taps, and a disabled control passes none on to the panel.
+  Actions:
+  `primary` under `mapPanelPrimary`, switching on `viewModel.panelAction`: `.join` a prominent `AsyncButton` →
+  `viewModel.join()`; `.signIn` a prominent `Button` with the same `AppBranding.joinAction` title →
+  `chrome.host.present(.signIn)`; `.leave` a glass `AsyncButton` → `viewModel.leave()`, with no confirmation, like
+  the detail's; `.full` a prominent `AsyncButton(AppBranding.eventFullAction)` with no action, so disabled;
+  `.hosting` the text `AppBranding.hostingNotice` in `.secondary`; `.none` a `Spacer`. Then Directions
+  (`lilyGlassIconButton()`, `Symbols.directions`, labelled `AppBranding.Events.openInMaps`, `mapPanelDirections`)
+  → `shown.location.openInMaps()`, and, only while `viewModel.permissions.canInvite`, Invite
+  (`lilyGlassIconButton()`, `Symbols.invite`, labelled `AppBranding.Groups.invite`, `mapPanelInvite`) →
+  `chrome.host.present(.inviteToEvent(shown.id))`
+  (`lily/Features/Events/Views/EventMapPanelPage.swift:EventMapPanelPage`).
 - Picker (`LocationPickerView`): converts the map frame's centre through `MapProxy.convert` on
   `.onMapCameraChange(frequency: .onEnd)` and writes `coordinate` only when
   `PickerSettlePolicy.isAChoice(spot, current:, isFirstSettle:)`; a chosen spot opens at
@@ -413,9 +451,7 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   sliding `CapacityPanel` while `playerLimit.hasCapacity` and the plain `capacityText` caption otherwise (2026-11-28;
   the thin `EntriesBar` before);
   `EventCard` adds a price chip when not free and a `GroupBadge` when hosted in
-  a group; `EventPreviewCard` turns each of its two rows into a column at accessibility type sizes (lines up to
-  `Layout.accessibilityPreviewLines`, one otherwise) and draws its `detail` (the distance) in `.secondary` like every
-  other distance; `SkillLevelPicker` offers
+  a group (`EventPreviewCard`, the map's card, was deleted 2026-12-04); `SkillLevelPicker` offers
   "Any level" over `SkillLevel.known`, never an unknown level; `EventDraftForm.detailsSection` styles it by
   `lilyMenuPicker()` and `EventFilterSheet.levelRow` the same with its labels hidden, the title drawn on the left like
   the price row's; `ParticipantRow` adds the host chip for
@@ -426,29 +462,52 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
 - View-model calls: `loadIfStaleNearTheUser`, `refreshUserLocation`, `load` (pull-to-refresh, after
   `refreshHeader()`), `presentationChanged`, `showEverything`, `updateFilter` / `toggleType` / `clearFilter`,
   `filterPanelOpened` / `filterPanelClosed`, `distanceText`, `recordViewed`, `loadParticipants`, `join`, `leave`,
-  `accept`; the form writes `viewModel.draft` through bindings.
-- Navigation: `navigationDestination(for: SportEvent.self)` pushes `EventDetailView`, whose own
+  `accept`; the form writes `viewModel.draft` through bindings. The map's panel page (2026-12-04) makes its own
+  `EventDetailViewModel` through `makeEventDetailViewModel(for:onChange: listing.replace)` and calls its `join`,
+  `leave` and `show`, so a join or leave from the panel writes through the detail's path and reaches the list
+  through `EventListViewModel.replace`; it never calls `recordViewed` or `loadParticipants`.
+- Navigation: the panel's page link pushes its `SportEvent` by value (2026-12-04);
+  `navigationDestination(for: SportEvent.self)` pushes `EventDetailView`, whose own
   `navigationDestination(for: EventPeopleDestination.self)` pushes `EventPeopleView` over the same view model
   (2026-11-27);
   `.groupDestinations(dependencies:)`; `PlacePickerRow` pushes `LocationPickerView`;
   `dependencies.navigation.open(group:)` / `open(event:)` / `open(tournament:)` after a create from Explore;
   `navigation.pendingCreate = nil` when consumed; `LocationPickerView` calls `dismiss()` on Done.
 - Sheets and covers: `CreationWizardView` (the wizard case, hosted by the shared `creationWizardPresenter`: a
-  full-screen cover on compact, a form sheet otherwise), `SignInSheet` (through `ExploreSheet`'s `sheetContent`) and `EditEventSheet` (`CreateEventSheet`, `CreateGroupSheet`
+  full-screen cover on compact, a form sheet otherwise), `SignInSheet` and, since 2026-12-04, `InvitePeopleSheet`
+  for the map panel's Invite (both through `ExploreSheet`'s `sheetContent`) and `EditEventSheet` (`CreateEventSheet`, `CreateGroupSheet`
   and the `CreateTournamentSheet` wrapper left with slice 3, 2026-11-11); `EventDraftSheet` hands `errorCenter` to
   Core's `DraftSheet`.
 - `dependencies.tournamentChanges.recordChange()` after a tournament is created from Explore.
 - Logging: `.ui` debug when a create shortcut is dropped because a sheet is up; `.auth` info when a guest is sent
-  to sign in.
+  to sign in, from the "+" ("Guest asked to create from Explore; showing sign-in") or, since 2026-12-04, from the
+  map panel's Join ("Guest asked to join from the map; showing sign-in"; no test pins either line).
 - MapKit: `Map` with `UserAnnotation()` and `MapUserLocationButton()`; `MapReader` / `MapProxy.convert` in the
   picker and, since 2026-12-04, in the events map, which also attaches a UIKit tap recognizer to its `Map`
-  (`MapTapGesture`).
+  (`MapTapGesture`). The detail's map card and the panel's Directions leave the app for Apple Maps through
+  `EventLocation.openInMaps()`.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventListScreenStateTests.swift`,
-  `MapFramingTests.swift`, `PickerSettlePolicyTests.swift`, and since 2026-12-04 `MapTapTests.swift` and
-  `MapTapGestureTests.swift`); the screens are exercised by `./scripts/ci.sh ui`
-  (`LilySmokeTests.testATapOnTheMapHidesTheSelectedCard` for a touch on the map with a card up)
+  `MapFramingTests.swift`, `PickerSettlePolicyTests.swift`, and since 2026-12-04 `MapTapTests.swift`,
+  `MapTapGestureTests.swift` and, for what the panel's main control offers and `show`,
+  `EventPanelActionTests.swift`; the panel's drag is `lilyTests/UI/PullUpPanelDragTests.swift`); the screens are
+  exercised by `./scripts/ci.sh ui`
   (`lilyUITests`; `LilyEventEditTests.openEditSheet` reaches the edit sheet through "event-more" then "event-edit"
   since 2026-11-29, and a non-host's detail is asserted to have no "event-more").
+- The map's panel (2026-12-04), in `lilyUITests/LilySmokeTests+Map.swift`:
+  `testATapOnTheMapHidesTheSelectedCard` (a tap beside the pins and the first tap of a double tap hide the panel;
+  a tap on the pin's title, a pan and a pinch keep it), `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (the "+"
+  leaves with the panel up and comes back; the grabber shows "Looking for" and the page link; the link opens the
+  event and Back returns to the pulled-up panel with the "+" still away; a guest's Join presents sign-in; the
+  close button sends the panel away), `testTheMapPanelFollowsADrag` (a drag up by the heading pulls the panel up,
+  a drag down folds it, a tap on its words pulls it up again, the grabber folds it, and a drag down from rest
+  sends it away) and `testTheMapPanelJoinsLeavesAndInvites` (signed in: Join becomes Leave and
+  "3 spots left" becomes "2 spots left", Invite appears once joined and opens the invite sheet, Leave becomes Join
+  again); and
+  `lilyUITests/lilyUITests.swift:LilySmokeTests.testMapSelectedCardStaysAboveTheTabBar` (the panel's bottom edge
+  against the tab bar's top). `LilySmokeTests+Map` asks for a pin as `app.otherElements[title]`, because the
+  panel's heading carries the same words as text. Rendering was looked at by screenshot on the iPhone 17 Pro and
+  iPad Pro 13-inch simulators (iOS 26.5; `docs/notes/events.md`, 2026-12-04); not on a phone, and no film of the
+  drag exists.

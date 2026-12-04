@@ -7,7 +7,7 @@ struct EventLocationMap: View {
     let event: SportEvent
 
     var body: some View {
-        Button(action: openInMaps) {
+        Button(action: event.location.openInMaps) {
             Map(initialPosition: .region(region), interactionModes: []) {
                 Annotation(event.locationName, coordinate: event.location.coordinate.clCoordinate, anchor: .bottom) {
                     EventMapPin(type: event.type, isSelected: true)
@@ -35,14 +35,6 @@ struct EventLocationMap: View {
         return MKCoordinateRegion(center: event.location.coordinate.clCoordinate,
                                   latitudinalMeters: span,
                                   longitudinalMeters: span)
-    }
-
-    private func openInMaps() {
-        let coordinate = event.location.coordinate
-        let item = MKMapItem(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude),
-                             address: nil)
-        item.name = event.locationName
-        item.openInMaps()
     }
 }
 

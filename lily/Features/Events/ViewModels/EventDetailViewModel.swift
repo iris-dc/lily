@@ -71,6 +71,11 @@ final class EventDetailViewModel {
                          context: context)
     }
 
+    /// What the map's panel offers for this event.
+    var panelAction: EventPanelAction {
+        EventPanelAction(event: event, userID: identity.currentUserID, now: now())
+    }
+
     /// The host, and nobody else, may change the game; the detail shows Edit for them.
     var canEdit: Bool { participation == .hosting }
 
@@ -223,6 +228,13 @@ final class EventDetailViewModel {
     /// Takes the event as the edit sheet saved it, so the detail and the list behind it show the change at once.
     func accept(_ updated: SportEvent) {
         apply(updated)
+    }
+
+    /// Takes the list's own newer copy of the event, for a surface that stays up over the list (the map's panel);
+    /// the list is not told about a change that came from it.
+    func show(_ listed: SportEvent) {
+        guard listed.id == event.id else { return }
+        event = listed
     }
 
     private func apply(_ updated: SportEvent) {

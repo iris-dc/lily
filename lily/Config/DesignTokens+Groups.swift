@@ -57,8 +57,6 @@ nonisolated extension DesignTokens.Layout {
     /// Three lines beside the mark: the name, the caption and the place.
     static let groupTileHeight: CGFloat = 84
     static let groupCarouselRows = 2
-    /// Lines the preview card gives its title and caption once the row has become a column at accessibility sizes.
-    static let accessibilityPreviewLines = 2
     /// Description lines on a Discover card.
     static let cardDescriptionLines = 2
     /// Within this many points of the end the chat list counts as scrolled to the bottom and follows new messages.

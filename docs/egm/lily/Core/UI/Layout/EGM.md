@@ -10,7 +10,8 @@ resolved from the window's horizontal size class and width and published through
 once from the system's Reduce Motion by `motionProvider()` and read as `\.motion` by every animation site (the aurora,
 the intro, the attachment viewer, the transcript); `UsableWidth` is the width a row may use once the window's safe-area regions (the
 iPad sidebar) are subtracted; `FlowArrangement` is the pure row-packing arithmetic behind `FlowLayout` (in
-[Components](../Components/EGM.md)); the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
+[Components](../Components/EGM.md)) and `PullUpPanelDrag` the pure reading of a drag on `PullUpPanel` (also there;
+2026-12-04); the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
 sizing shape the regular widths; and the tab bar's hide-and-show across a `NavigationStack` is owned by `TabBarHiding`
 (`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`), which fades the bar by its opacity before the system hides
 it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 2026-12-04). Three UIKit seams:
@@ -54,6 +55,15 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `static func rowLengths(count: Int, columns: Int) -> [Int]`;
   `static func height(count: Int, metrics: Metrics, gap: CGFloat) -> CGFloat`;
   `static func origins(count: Int, metrics: Metrics, gap: CGFloat) -> [CGPoint]`.
+- `nonisolated enum PullUpPanelDrag` [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag`] (2026-12-04,
+  importing CoreGraphics only; how `PullUpPanel` reads a drag, `travel` being the finger's vertical travel, down
+  positive):
+  `enum Outcome: Equatable { case expand, fold, dismiss, stay }`;
+  `static func outcome(travel: CGFloat, isExpanded: Bool) -> Outcome` (what a finished drag asks for);
+  `static func settledTravel(travel: CGFloat, predicted: CGFloat) -> CGFloat` (where a drag is headed when the
+  finger lifts);
+  `static func offset(travel: CGFloat, isExpanded: Bool) -> CGFloat` (how far the panel follows the finger
+  meanwhile).
 - `struct AdaptiveCardGrid<Data: RandomAccessCollection, Content: View>: View where Data.Element: Identifiable`
   [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid`]: `data`, `singleColumn = false`,
   `content: (Data.Element) -> Content`; a `LazyVGrid` whose columns come from
@@ -176,6 +186,17 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.origins`]. `height` is one diameter plus a
   row pitch per further row, `0` for no circles or circles of no size
   [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.height`].
+- `PullUpPanelDrag.outcome` (2026-12-04), against `DesignTokens.Layout.mapPanelDragThreshold` (40 pt), both bounds
+  inclusive: `travel <= -threshold` is `.expand` for a resting panel and `.stay` for a pulled-up one; `travel >=
+  threshold` is `.fold` for a pulled-up panel and `.dismiss` for a resting one; anything between is `.stay`. So up
+  pulls a resting panel up, and down folds a pulled-up one and sends a resting one away
+  [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag.outcome`]. `settledTravel` answers `predicted` when
+  `abs(predicted) > abs(travel)` and `travel` otherwise, so a flick counts for where it was headed and a slow drag
+  for where it got; `PullUpPanel` judges the outcome on it
+  [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag.settledTravel`]. `offset`: a resting panel dragged down
+  (`travel > 0 && !isExpanded`) follows the finger one for one, since that drag takes it away; every other drag
+  moves it by `travel * DesignTokens.Layout.mapPanelDragResistance` (0.2), a lean and no more
+  [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag.offset`].
 - `AdaptiveCardGrid.columns(for:)`: one `.flexible()` top-aligned column unless `sizeClass == .regular`, then one
   `.adaptive(minimum: cardMinWidth, maximum: cardMaxWidth)`; `singleColumn` forces the compact branch
   (`singleColumn ? .compact : sizeClass`) [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid.columns(for:)`].
@@ -214,7 +235,7 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `TabBarUnderlay` is a band across the bottom safe area, the bar's own room, and not a capsule: the bar is the
   system's, and its place and its minimised shape are not ours to know. It starts at the safe area's edge and
   comes in over `DesignTokens.TabBar.underlayFade` (10 pt, or the whole room where that is less) below it, so
-  nothing that stands on that edge (the create button, the map's card) is under it; it ignores the keyboard's
+  nothing that stands on that edge (the create button, the map's pull-up panel) is under it; it ignores the keyboard's
   safe area, takes no touch and is hidden from accessibility. `AnimatesTabBar` mounts it only while
   `!layoutMode.isRegular` and fades it with the bar (`isFaded`, the same 0.15 s)
   [`lily/Core/UI/Layout/TabBarFade.swift:TabBarUnderlay.body`]. `HidesTabBarOnCompact` with a
@@ -248,7 +269,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   and the per-selection identity makes the switch a swap even where both segments draw one view type. It does not
   read `\.motion`: nothing moves, so the fade runs under either preference
   [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
-- Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
+- Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
+  `PullUpPanelDrag`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
   `TabBarFadeAnchor` and `KeyboardDismissal` are main-actor isolated.
 
@@ -286,7 +308,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites are `lilyTests/UI/LayoutModeTests.swift`,
   `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`,
-  `HoneycombArrangementTests.swift`, `TabBarHidingTests.swift`, `TabBarFadeTests.swift` (2026-12-04),
+  `HoneycombArrangementTests.swift`, `PullUpPanelDragTests.swift` (2026-12-04), `TabBarHidingTests.swift`,
+  `TabBarFadeTests.swift` (2026-12-04),
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
   `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
@@ -298,3 +321,9 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `aCentredRowStartsHalfTheLeftoverInAndALeadingOneAtTheEdge` pins `leadingInset`. `HoneycombArrangementTests`'
   `noTwoCirclesComeCloserThanTheGapAndNoneLeavesTheWidth` pins the packing over widths and circle counts, and its
   other cases the widths that are not finite, huge or negative and the column counts under two.
+  `PullUpPanelDragTests` (2026-12-04) pins the three functions: `up` and `down` (the four outcomes at the
+  threshold), `short` (a point short of it either way, and no travel, change nothing, at rest or pulled up),
+  `flick` (the prediction wins only when it is the further) and `follows` (a resting panel goes down with the
+  finger, every other drag moves it by the resistance). The gesture itself, in `PullUpPanel`, is walked by
+  `LilySmokeTests.testTheMapPanelFollowsADrag` (`lilyUITests/LilySmokeTests+Map.swift`); no film of it exists
+  (`docs/notes/events.md`, 2026-12-04).

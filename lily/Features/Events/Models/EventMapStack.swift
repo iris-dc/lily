@@ -1,8 +1,8 @@
 import Foundation
 
 /// The events standing on one spot of the map, drawn as one pin: two games at the same venue (often one typed name
-/// geocoded twice) overlapped pixel for pixel, and the one behind could never be selected. Selecting the stack shows
-/// every member's card.
+/// geocoded twice) overlapped pixel for pixel, and the one behind could never be selected. Selecting the stack pulls up
+/// the map's panel, one member at a time.
 nonisolated struct EventMapStack: Identifiable, Equatable, Sendable {
     /// The first spot rounded to `AppConfig.Events.mapStackDecimals`, so the same spot keeps the same identity across
     /// reloads; a second stack whose first spot rounds the same way takes its first event's id after it.

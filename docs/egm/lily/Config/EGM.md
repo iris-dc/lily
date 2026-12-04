@@ -5,7 +5,7 @@ Source: `lily/Config/`
 ## Overview
 
 Four `nonisolated enum` namespaces, each a root file plus `+Area.swift` files that are `nonisolated extension`s of the
-root or of one of its nested enums (87 files, about 4,600 lines). `AppConfig` is the non-visual configuration: API
+root or of one of its nested enums (88 files, about 4,700 lines). `AppConfig` is the non-visual configuration: API
 paths and base URLs, limits mirrored from the Laurel backend, launch-argument literals, feature flags, Cognito ids.
 `AppBranding` holds every user-facing string as a computed `static var` or `static func` whose body is
 `localized("English text")`, so the English text is the catalog key. `DesignTokens` holds the visual constants and
@@ -222,11 +222,17 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   to %lld players; its captain invites people or adds them by name." for a size above one, "Players enter on their
   own, one entry each." for one — two catalog keys in all seven languages), `Tournaments.Match.score(_:_:)`,
   `Tournaments.Match.status(_: MatchStatus)`, `Feedback.tooLong(limit:)`, `Moderation.blockConfirmationTitle(name:)`.
-- The map's selected-stack list (2026-11-06), both in `lily/Config/AppBranding+EventsMap.swift`:
-  `Events.eventsHere(_:)` ("%lld events here", plural in the catalog, the panel's header beside the place's name;
-  `lily/Config/AppBranding+EventsMap.swift:AppBranding.Events.eventsHere(_:)`) and `Events.moreBelow(_:)` ("+%lld
-  more", the pill under the cards while some wait below;
-  `lily/Config/AppBranding+EventsMap.swift:AppBranding.Events.moreBelow(_:)`).
+- The map's panel for a selected pin (2026-12-04), all in `lily/Config/AppBranding+EventsMap.swift`, an extension
+  of `AppBranding.Events`: `eventPage` ("Event page", the link from a pulled-up panel to the event's own page),
+  `showDetails` and `hideDetails` ("Show details", "Hide details", the grabber's two labels, for those who cannot
+  drag), `position(_:of:)` ("%lld of %lld", which of the events on one spot the panel shows) and the pager's steps
+  `previousHere` and `nextHere`, the role keys "Previous (here)" and "Next (here)" with the English values
+  "Previous" and "Next" (`lily/Config/AppBranding+EventsMap.swift:AppBranding.Events.eventPage`,
+  `AppBranding.Events.showDetails`, `AppBranding.Events.hideDetails`, `AppBranding.Events.position(_:of:)`,
+  `AppBranding.Events.previousHere`, `AppBranding.Events.nextHere`). The six keys are in the catalog in all seven
+  languages; ru, es, fr, uk, pl and pt owe a native read. (From 2026-11-06 until the map's card list was deleted
+  2026-12-04 the file held that list's `eventsHere(_:)`, "%lld events here", and `moreBelow(_:)`, "+%lld more";
+  both keys left the catalog.)
 - The Settings screen (2026-11-07, `lily/Config/AppBranding+Settings.swift`): `Settings.title` ("Settings", the
   screen's title and its link row on the profile root), `Settings.rowSubtitle` ("Language, currency and your account"),
   `Settings.privacySubtitle` ("How your data is handled") and `Settings.termsSubtitle` ("What you agree to"); the legal
@@ -294,7 +300,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - Nested enums: `Spacing` (`xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 24`, `xxl 32`), `Radius` (`md 16`, `card 22`, `bubble 18`,
   `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`, `viewerTransition 0.28`,
   `tabBarFade 0.15`, 2026-12-04: the tab bar's fade out before a detail hides it and in after it is shown again;
-  `mapCardLeave 0.1`, 2026-12-04: the fade of the map's event cards as they leave),
+  `mapPanelLeave 0.1`, 2026-12-04: the fade of the map's panel as it leaves, shorter than the rise of the one
+  taking its place; named `mapCardLeave` for the hours that day the panel was cards),
   `Layout` (`screenMargin = Spacing.lg`, `detailMargin = Spacing.xl`, `fieldHeight 50`, `controlHeight 44`, `popupMaxWidth 520`;
   the one-time code's boxes, 2026-12-03 (`CodeBoxesField`): `codeBoxHeight 56`, each box at least this tall,
   `codeBoxCursorWidth 1.5`, the accent rim of the box the next digit lands in, `codeDigitMinimumScale 0.6`, how far
@@ -330,16 +337,27 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   and `Layout.profileCornerSize` 36 (the corner profile button's circle, 2026-11-07) with
   `Layout.profileCornerCapsuleInset` 10 (the hidden capsule's content inset the circle backs out of, owner
   correction 2026-11-08), all in `lily/Config/DesignTokens+Shell.swift`.
-- Sport marks and the map's cards (`lily/Config/DesignTokens+SportMarks.swift`, 2026-11-06): `Layout.sportGlyphFraction
-  0.46`, `sportMarkGlowRadius 4`, `sportMarkRimWidth 0.5`, `chipMarkSize 16`, `mapCardMarkSize 44`,
-  `mapCardMeterWidth 28`, `mapCardTitleLines 2`, `mapCardListFade 56`, `mapCardVisibleShare 0.01` (any sliver of a
-  card in view counts it as seen, so a card taller than the list at accessibility sizes still counts and the pill names
-  only the whole cards after the last one showing), `mapCardListUnmeasuredHeight 1` (the card list's height before its
-  first measurement; a zero-height scroll view never lays out its cards to report one), `mapCardEdgeSlack 1` (scroll-geometry rounding that does
-  not mean more beyond an edge), `mapMorePillEntryScale 0.8`; `Opacity.sportMarkGlow 0.45`, `sportMarkRim 0.18`,
-  `sportGlassTint 0.55`, `mapCardCapsuleFill 0.1`, `mapPanelCardWash 0.07` (the ink wash of a card inside the
-  many-events panel, instead of a second glass); `Symbols.moreBelow = "chevron.down"`
-  (`lily/Config/DesignTokens+SportMarks.swift:DesignTokens.Layout`). The Settings screen's glyphs (2026-11-07,
+- Sport marks (`lily/Config/DesignTokens+SportMarks.swift`, 2026-11-06): `Layout.sportGlyphFraction
+  0.46`, `sportMarkGlowRadius 4`, `sportMarkRimWidth 0.5`, `chipMarkSize 16`; `Opacity.sportMarkGlow 0.45`,
+  `sportMarkRim 0.18`, `sportGlassTint 0.55`
+  (`lily/Config/DesignTokens+SportMarks.swift:DesignTokens.Layout`, `DesignTokens.Opacity`). (The file also held
+  the map cards' tokens until the cards were deleted 2026-12-04: `mapCardMarkSize`, `mapCardMeterWidth`,
+  `mapCardTitleLines`, `mapCardListFade`, `mapCardVisibleShare`, `mapCardListUnmeasuredHeight`,
+  `mapCardEdgeSlack`, `mapMorePillEntryScale`, `Opacity.mapCardCapsuleFill`, `Opacity.mapPanelCardWash` and
+  `Symbols.moreBelow`.) The map's panel for a selected pin (`lily/Config/DesignTokens+MapPanel.swift`, 2026-12-04;
+  `PullUpPanel`, `EventMapPanel`): `Layout.mapPanelRadius 28` (the panel's corners, close to the floating tab
+  bar's), `mapPanelMargin 8` (its distance from the screen's sides), `mapPanelMaxWidth 420` (its greatest width,
+  while `LayoutMode.isRegular`), `mapPanelGrabberWidth 36`, `mapPanelGrabberHeight 5`, `mapPanelDragSlop 12` (how far a
+  drag travels before the panel reads it as one), `mapPanelDragThreshold 40` (how far to pull it up, fold it or
+  send it away), `mapPanelDragResistance 0.2` (the share of the finger's travel the panel follows where the drag
+  leads nowhere at once), `mapPanelMarkSize 44`, `mapPanelMeterWidth 48`, `mapPanelCloseSize 30`,
+  `mapPanelTitleLines 2`, `mapPanelDescriptionLines 4`, `mapPanelWishLines 2`; `Opacity.mapPanelGrabber 0.3`,
+  `mapPanelWash 0.1` (the ink wash under the panel's chips and its close button: plain fills, since glass on the
+  panel's glass reads muddy), `mapPanelRule 0.12` (the rule between the summary and the details);
+  `Symbols.directions = "arrow.triangle.turn.up.right.diamond"` and `Symbols.previous = "chevron.left"` (the step
+  back between the events of one spot; the step on is the app's one `Symbols.chevron`)
+  (`lily/Config/DesignTokens+MapPanel.swift:DesignTokens.Layout`, `DesignTokens.Opacity`,
+  `DesignTokens.Symbols`). The Settings screen's glyphs (2026-11-07,
   `lily/Config/DesignTokens+Settings.swift`): `Symbols.settings = "gearshape"` (the profile root's link row),
   `Symbols.activity = "clock.arrow.circlepath"` (the history row, 2026-11-25),
   `Symbols.notifications = "bell.badge"` (the Notifications row, 2026-11-26),
@@ -365,8 +383,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Symbols.currencyMenu = "chevron.up.chevron.down"` (the price field's currency-menu mark), and, with the round-5
   fix pass (2026-11-12), `Layout.wizardBarClearance` 76 (the step content's own bottom clearance for the transparent
   bottom bar, whose inset the keyboard's safe area swallows). In `DesignTokens.swift`,
-  `Layout.mapCardListMaxHeight` is 400 (about three and a half of the two-row cards; 352, about five one-row cards,
-  until 2026-11-06) beside `mapSelectedCardWidth 340` and `pressedCardScale 0.97`; `mapPinTapMargin 20`, `mapPinTitleWidth 170` and
+  `Layout.pressedCardScale` is 0.97 (`mapCardListMaxHeight`, `mapSelectedCardWidth` and `floatingButtonFootprint`
+  stood beside it until 2026-12-04, when the map's card list, and the room it kept beside the "+", were deleted;
+  `DesignTokens+Groups.swift` lost `accessibilityPreviewLines` the same way); `mapPinTapMargin 20`,
+  `mapPinTitleWidth 170` and
   `mapPinTitleHeight 44` (2026-12-04) are the room around a pin where MapKit still selects it (`MapTap`). The People card's avatar stack
   (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3 and `avatarStackOverlap` 0.33 —
   `AvatarStack`'s circles and their overlap (the rim tokens of 2026-11-27 left with the rim, which read as a black
@@ -409,7 +429,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   detail's chat and invite shortcuts, in its pinned bar since 2026-11-27 (the in-body row of 2026-11-15) —
   `event-hosted-group`, the detail's group card (2026-11-28), `event-more`, the event detail's toolbar menu, shown
   to the host, beside its item `event-edit` (2026-11-29; `event-edit` was the toolbar's Edit text button
-  before), ...),
+  before), `map-selected-card` (`mapSelectedCard`: since 2026-12-04 the container of the panel the map pulls up
+  for the selected pin, which a UI test finds among `otherElements`; the selected card's links, buttons, before)
+  with the panel's `map-panel-grabber`, `map-panel-close`, `map-panel-page` (the link to the event's page),
+  `map-panel-primary` (the main control), `map-panel-directions` and `map-panel-invite` (2026-12-04), ...),
   +Groups (`chat-list`, `chat-composer`, `create-group`, `group-create-tournament`, the group detail's pinned-bar
   create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (48
   literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and
@@ -514,12 +537,16 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   with the separator.
 - Role keys: the same English word in another grammatical role gets a parenthesised key with its own catalog entry:
   `"Any (price)"` (`AppBranding.Events.Filter.anyPrice`), `"Message (verb)"` (`AppBranding.People.message`),
-  `"Not allowed (draws)"` (`AppBranding.Tournaments.Create.drawsNotAllowed`). Shared one-word actions (`done`, `remove`)
+  `"Not allowed (draws)"` (`AppBranding.Tournaments.Create.drawsNotAllowed`), `"Previous (here)"` and
+  `"Next (here)"` (`AppBranding.Events.previousHere`, `nextHere`: the steps between the events of one map spot,
+  2026-12-04). Shared one-word actions (`done`, `remove`)
   are declared once at the root and aliased by the feature namespaces, so each is one catalog key. Caption parts are
   joined with `Events.captionSeparator` through `Groups.caption(_:)` (`lily/Config/AppBranding+Groups.swift`), the
   token's only `joined(separator:)` consumer (`PollBubble`, `FeedbackEnvironment` and `EventPreviewCard` call the
   joiner since 2026-11-02; `EventPreviewCard` no longer since 2026-11-06,
-  its facts are separate views; `PlaceLine` draws the bare `separatorGlyph`).
+  its facts are separate views, and it was deleted 2026-12-04, when the map panel's subtitle in
+  `EventMapPanelPage` began joining the group and the host through it; `PlaceLine` draws the bare
+  `separatorGlyph`).
   `Events.Create` has no `cancel` alias: every sheet reads `Forms.cancel`.
 - Validation copy never hard-codes a limit: `Events.Create.message(for:)`, `Groups.Create.message(for:)`,
   `GroupChats.hint(for:)` (2026-12-01: `.nameTooShort` "Give the chat a name of at least %lld characters" over

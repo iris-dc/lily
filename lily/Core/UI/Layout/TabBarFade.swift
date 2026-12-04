@@ -73,7 +73,7 @@ final class TabBarFadeAnchor: UIView {
 /// (`LilyTheme.glass`), so the bar's glass is as dark as theirs. A band across the bar's own room, the bottom safe
 /// area, not a capsule: the bar is the system's, and its place and its minimised shape are not ours to know. It
 /// starts at the safe area's edge and comes in over a few points below it, so nothing that stands on that edge (the
-/// create button, the map's card) is under it.
+/// create button, the map's panel) is under it.
 struct TabBarUnderlay: View {
     var body: some View {
         GeometryReader { proxy in

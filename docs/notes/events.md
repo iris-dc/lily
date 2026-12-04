@@ -49,11 +49,11 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
 - **Creating a game repeats a lost race and updates a reused id (2026-11-01, deep-review findings L029 and L030).** `CreateFlow` sends the create through `LostRace` (one `TRY_AGAIN` repeat after `AppConfig.API.tryAgainDelay` under the same `clientId`, a replay on Laurel; before, a create answered `409 TRY_AGAIN` reached the popup unrepeated, against the rule in `AGENTS.md`). A `409 EVENT_ID_REUSED` means the first tap landed with the earlier details while its answer was lost (the 15 s timeout fired after the commit, the lookup failed too, the user edited and tapped again): the draft goes out as `PUT /api/events/{clientId}` (`EventRepository.update(id:_:)`) and the answer closes the sheet, so the latest details win and no second game is made (before, the code fell to `.eventCreationFailed` and the lookup accepted the stale body silently). `MockEventRepository` refuses a repeat with other details like Laurel (`REQUEST_ATTRIBUTES` are the draft's fields, so draft equality is the comparison) and an update makes the new draft the one a replay must match. The PUT carries no `groupId` (`UpdateEventPayload`, like Laurel's `UpdateEventRequest`), so the group cannot change through it: a game whose first tap landed in one group stays there when the repeat named another; `CreateEventViewModel.accept` logs `Event <id> stays in group <a>; the draft named <b>` at warning and the list shows the backend's group. Tests: `CreateFlowTests`, `CreateEventOutcomeTests` (the outcome cases split out of `CreateEventViewModelTests` for the file limit: `aTryAgainOnTheCreateIsRepeatedOnce`, `aReusedIdUpdatesTheGameWithTheLatestDetails`, `aReusedIdKeepsTheGameInItsFirstGroupAndWarns`, `anUpdateRefusedAfterAReusedIdReachesThePopup`), `MockEventRepositoryCreateTests.aRepeatedCreateWithOtherDetailsIsIdReused`.
 - **The detail's join and leave run through the shared lost-answer rule (2026-11-01, a reviewer's note on the L-outcomes integration).** `EventDetailViewModel.update` is `WriteGate.run(_:settling:_:)` (`what` = "<action> for event <id>") with a `LostAnswer<SportEvent>` whose unknown outcomes are `.participationFailed` and `.network` and whose second look is every `isParticipationConflict` refusal; the hand-rolled `refreshAfterFailure`, `landed(despite:)`, `logFailure` and `needsRefresh` are gone. Same behaviour, with two changes: the log lines are the shared ones ("Join for event e1 failed: eventFull" at warning for a refusal, "Join for event e1 outcome unknown (network); reading back", "Could not read back after Join for event e1: network", "Join for event e1 landed despite network; nothing to report"; the "Refreshed event" line is gone), and a join the read-back shows landed offers the reminders as a direct answer does, as the tournament detail already did. The roster reloads after every fresh event, as before. Tests: `EventDetailViewModelTests` (fragments updated), `EventDetailPushOptInTests.aJoinWhoseOutcomeIsUnknownButLandedOffersRemindersOnce`.
 - **Follow-up from the pre-commit review (2026-11-01, recorded, not fixed).** `EventDetailViewModel.update`'s read-back `apply` writes the event with no `isStillCaller` guard after the refetch (pre-existing; `BusyButton` runs actions in an unstructured task, so a sign-out mid-read-back can land the previous caller's event on screen). `CreateEventViewModel`'s `leavesCreateOutcomeUnknown` comment now names `eventReadBack`, the detail's current read-back, in place of the removed `needsRefresh`.
-- **The map card's distance and Explore's text buttons (2026-11-01, deep-review findings L572, L546).** `EventPreviewCard`'s `detail` reads `.secondary` like every other distance (`PlaceLine`): 2.09:1 before on the selected card's glass over the dark map (backdrop about `#22333C`), 5.94:1 after (`#A5AEB3` on `#1F313E`). Explore's "See all" (3.08:1 groups, 2.99:1 tournaments before; 17.45:1 and 16.93:1 after) and the filter panel's Reset go through `lilyTextButton`, the event detail's Edit through `lilyToolbarTextButton`. The rule and the sampler are in `design-and-ui.md` the same day. Follow-up, not in this group (seen on the create sheet's capture during the review): the form's menu-style Group picker draws its value ("No group") in the accent at caption size on the surface through `EventDraftForm`'s `.tint(Color.lilyAccent)`, the same class as L546; a picker value in a form sheet should read ink (`.tint(Color.lilyInk)` on the picker, or the redundant per-sheet accent tint dropped once the AccentColor colorset is confirmed to cover the controls that need it).
+- **The map card's distance and Explore's text buttons (2026-11-01, deep-review findings L572, L546).** `EventPreviewCard`'s `detail` reads `.secondary` like every other distance (`PlaceLine`): 2.09:1 before on the selected card's glass over the dark map (backdrop about `#22333C`), 5.94:1 after (`#A5AEB3` on `#1F313E`) (`EventPreviewCard` removed 2026-12-04; the pull-up panel that took its place draws the distance in `.secondary` too, as `MapPanelFact`'s detail). Explore's "See all" (3.08:1 groups, 2.99:1 tournaments before; 17.45:1 and 16.93:1 after) and the filter panel's Reset go through `lilyTextButton`, the event detail's Edit through `lilyToolbarTextButton`. The rule and the sampler are in `design-and-ui.md` the same day. Follow-up, not in this group (seen on the create sheet's capture during the review): the form's menu-style Group picker draws its value ("No group") in the accent at caption size on the surface through `EventDraftForm`'s `.tint(Color.lilyAccent)`, the same class as L546; a picker value in a form sheet should read ink (`.tint(Color.lilyInk)` on the picker, or the redundant per-sheet accent tint dropped once the AccentColor colorset is confirmed to cover the controls that need it).
 - **The reminder offer runs outside the guard (2026-11-01, deep-review finding L069).** `EventDetailViewModel.update` cleared `isBusy` by hand before `pushOptIn.offerReminders()` and then again through its `defer` when the offer returned, so a Leave tapped during the permission prompt or the token wait had its own `isBusy` cleared under it and a second tap could send a second leave. `update` now answers `Bool` (`@discardableResult`, true when the change landed directly or by the read-back) and its `defer` is the flag's only owner; `join()` offers reminders after a landed update returned, as `TournamentDetailViewModel+Entries` does, and `leave()` discards the Bool. The offer still runs with the control free (`aSuccessfulJoinOffersRemindersOnceAfterTheControlIsReleased` holds), and a Leave started during the offer owns `isBusy` to its own end, so a second tap during it is dropped and no second leave reaches the backend. `SpyPushOptIn` gained a `RequestHold` (`HoldsRequests`) so a test can stand inside the offer. Test `EventDetailPushOptInTests.aLeaveStartedDuringTheReminderOfferKeepsItsGuardUntilItLands`.
 - **Follow-up from the a11y reviewer (2026-11-02, outside wave 2, recorded, not fixed).** `EventDraftForm`'s group picker value in the accent at caption size, as recorded in the follow-up of the 2026-11-01 entry above (L572, L546); the small-accent-text rule has not reached form pickers yet. (Done 2026-11-02 in wave 3: `lilyMenuPicker()` at the four menu pickers, the create form's Group and Level rows among them, measured in `design-and-ui.md`.)
 - **Wave 4 of the 2026-10-31 deep review, simplify (2026-11-02; findings L199 to L210, L233, L234, L236).** Dead code, duplication and narrating comments cut with nothing changed on the wire, on screen or in the logs; the existing suites pin each. `EventDraft.isValid(now:rules:)` and `TournamentDraft.isValid` removed: `issues(now:rules:)` is the one rule and the view models' `canSubmit` already read it (`EventDraftTests`, `EventDraftPriceTests`, `TournamentDraftTests` keep their `issues` assertions). `EventDraft.isAcceptable(price:)` no longer tests `>= 0`: its only caller passes `price`, the getter over `Price.parseAmount`, which refuses a minus as unreadable text (`aPriceTheParserCannotReadHoldsTheSubmit` with "-1"). `EventFilter`'s doc states only the current on-device rule (the backend-query roadmap stays in line 17 above) and the `distance` key lost its "for now" comment. `EventListScreenState.resolve` is built over `ListState` (the no-content cases mapped one to one, the filter and position layer over `.content`; the truth table is identical for all 32 inputs, `EventListScreenStateTests` and `ListStateTests` pin it) and `EventListViewModel.screenState` (in `+Freshness.swift`) is the one Explore composition, read by `EventListView+Content.listContent` and by `EventListSnapshotTests` / `EventListPositionFirstTests`, whose two private copies of the composition went (dropping the `awaitsAnswerForPosition` argument now fails `EventListPositionFirstTests` instead of passing silently). `EditEventViewModel` keeps `originalDraft` built once in `init` and `hasChanges` is `draft != originalDraft` (a Region change while the sheet is up no longer reads an untouched draft as changed, since the comparison draft used to take the live `AppLocale.locale`; unreachable in a test without widening the init, recorded here only). `EventListViewModel.logger` is private (no extension reads it). `AppError.leavesCreateOutcomeUnknown` inlined as `CreateFlow`'s `leavesOutcomeUnknown` closure, like the group and tournament forms. `calendar:` dropped from `CreateEventViewModel.init` and `CreateTournamentViewModel.init` (every caller passed `.current`; `defaultStart` reads `Calendar.current`, the zone rule stays pinned by `CalendarNextFullHourTests`, the offsets by `aNewDraftStartsOnTheNextFullHourAtLeastADayAhead` and `aNewDraftStartsOnTheHourAWeekAheadWithoutADeadline`). `PriceAmountField` (`Features/Events/Views`) is the one decimal-pad price field of the filter panel's cap and the form's price: a trailing field at `priceFieldWidth` with the currency symbol beside it under both identifiers, the focus binding optional (the panel's capsule tap focuses it, the form leaves focus to the field); the symbol's `.fixedSize()` is now on both. Checked on the simulator (iskra-w4-groups, `-mock-auth -mock-events -freeze-aurora -app-language en`): the create form scrolled to its Price row and Explore's filter panel, at the simulator's currency (EUR) and after picking PLN on Profile, captured from the base tree (`258dedb`) and from this change with the same throwaway UI test: the four pairs differ in 0 pixels below the status bar (1,296 and 2,656 differing pixels in the clock only), the field's and the symbol's accessibility frames are the same to the sub-pixel, and a tap on the panel's capsule beside the field still raises the decimal pad (the only pixels differing in that fifth pair are the keyboard's own "," key, caught mid-appearance in the base shot); evidence under the owner's `reviews/2026-11-02-wave4/L-groups/` (`base/`, `fix/`, `review-crop/`, `pngdiff.swift` in `tools/`). `EventListView+Content`'s header names the type-body limit (the type, not the file). `LandingViewModel.init` lost `now:` (nothing passed it; the samples are dated from launch) and `LandingView`'s page-bar comment went (`DesignTokens+Landing` keeps the why). `MainTabView.tabLabel(for:symbol:)` reads `AppTab.title` (see `shell-and-navigation.md`).
-- **Simplify pass (2026-11-02, wave 4 of the 2026-10-31 review: L212, L244, L249).** `EventPreviewCard`'s caption joins through `AppBranding.Groups.caption`; `CreateEventPayload.Location.init(_:)` serves every body that sends a stored place, the match schedule included; the events list's and Home's failed-load states are `EmptyStateView.loadFailed`.
+- **Simplify pass (2026-11-02, wave 4 of the 2026-10-31 review: L212, L244, L249).** `EventPreviewCard`'s caption joins through `AppBranding.Groups.caption` (the card removed 2026-12-04; the map panel's subtitle joins the group and the host through the same `Groups.caption`); `CreateEventPayload.Location.init(_:)` serves every body that sends a stored place, the match schedule included; the events list's and Home's failed-load states are `EmptyStateView.loadFailed`.
 - **The filter became a full-screen form sheet (2026-11-05, on the user's "make filter in the Explore page full screen -
   the same with the event creation section").** `EventFilterPanel.swift` (a `DropdownPanel` popover) became
   `EventFilterSheet.swift`: the same criteria, bindings and price-text rules in a `Form` (sections type / distance /
@@ -80,7 +80,9 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   picker scale, not interactive). `EventsMapView`'s selected card moved to the bottom leading edge with
   `trailingInset` clearing the floating "+" (it sat above the button), and its `.plain` NavigationLink style, which
   kept the pressed dim after the pop, became `MapCardButtonStyle` (dim exactly while pressed,
-  `DesignTokens.Opacity.pressedCard`). Tests: `PlaceDraftTests.underNameOrSpotEitherHalfIsEnough`,
+  `DesignTokens.Opacity.pressedCard`). (Superseded 2026-12-04: the card is a pull-up panel, across the map's width
+  on a phone, where the "+" leaves while it is up, and `trailingInset` is gone; see the entry of that date.) Tests:
+  `PlaceDraftTests.underNameOrSpotEitherHalfIsEnough`,
   `PlaceResolverTests`, `CreateEventViewModelTests` (geocoded submit, `placeNotFound`, the reverse-named spot and its
   fallback), the updated issue lists; UI: `LilyEventEditTests.testANonHostSeesNoEditButton` asserts the detail's map,
   the create and filter flows pass unchanged. Screenshots 11 to 14 under `reviews/2026-11-05-about-and-history/`
@@ -93,7 +95,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   (4, about 11 m; one typed name geocoded twice lands identically) (superseded 2026-11-06, see below: by distance
   from a stack's first spot): one pin per spot, labelled with the shared place
   and wearing the count on an accent badge once there are several, and the selected stack shows a card per member,
-  each opening its own detail (before, the pin behind could never be selected). (2) The detail's map card is a Button
+  each opening its own detail (before, the pin behind could never be selected) (superseded 2026-12-04: one panel
+  showing one event at a time, with a pager between the events of the spot). (2) The detail's map card is a Button
   handing the spot to Apple Maps (`MKMapItem(location:address:)` named after the place) with an "Open in Maps" chip,
   since the inline map stays non-interactive on purpose. (3) The create form's Where section offers the geocoder's
   places while the name is typed (`GeocodingService.suggestions(for:)`: MKLocalSearch live (superseded 2026-11-12: MapKit's completer, see below), the demo cities in the
@@ -133,9 +136,16 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   Evidence: a scratch UI run (deleted before the gate) measured the frames, created six games on one spot, saw five
   capped and the sixth after a scroll (shots 18-23 under `reviews/2026-11-06-map-fixes/`: 21 the list's last card
   clear of the "+", 22 and 23 a scrolled Gdansk list, then Warsaw opening at its first card), and `simctl` recordings
-  cut to 8 and 30 fps frames were judged for the press, the deselect and the tap-to-card latency.
+  cut to 8 and 30 fps frames were judged for the press, the deselect and the tap-to-card latency. (2026-12-04: the
+  card list, its cap `mapCardListMaxHeight` and `floatingButtonFootprint` went with the pull-up panel, and
+  `mapSelectedCard` names the panel's container, no longer a button; the `.zIndex(1)`, the one
+  `.snappy(Duration.fast)` on the selection and the pin's own tap stand, and the press style, Core's
+  `PressFeedbackButtonStyle`, is on the panel's link to the event's page.)
 - **The map card and the many-events list (2026-11-06, on the user's "the event button from the map menu is very
-  boring", "make it more clear that it's a scrollable list when there are many events").** `EventPreviewCard` is two
+  boring", "make it more clear that it's a scrollable list when there are many events").** (Superseded 2026-12-04:
+  `EventPreviewCard`, `EventMapCardList`, `MapCardListEdges` with its tests, their tokens and the strings "%lld
+  events here" and "+%lld more" are deleted; the selected pin pulls up a panel, see the entry of that date.
+  `CapacityMeter` stays, drawn by `EntriesBar` and the panel.) `EventPreviewCard` is two
   rows: the sport's filled mark (44 pt), the title over the group's name or else the place (so every card is the same
   two lines), the distance and, when not free, the price trailing in ink; then the abbreviated relative start ("in 3
   hr.") in a faint ink capsule with the clock in the accent, and the spots beside a short `CapacityMeter` (the track
@@ -181,7 +191,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   pill counts a card as in view when any part shows (`mapCardVisibleShare` 0.01, was 0.5): at accessibility sizes a
   card taller than the list was never half visible, the report came back empty mid-scroll and the pill fell back to
   counting from the top. Test: `MapCardListEdgesTests.aCardTallerThanTheListCountsWhileAnyOfItShows`. (4) The 1 pt
-  floor before measurement is `Layout.mapCardListUnmeasuredHeight`. Not yet checked on a simulator.
+  floor before measurement is `Layout.mapCardListUnmeasuredHeight`. Not yet checked on a simulator. (2026-12-04:
+  points 2 to 4 went with the card list; point 1, the stacking, stands.)
 - **Place lookups are biased, and the geocoder tells "no match" from "could not ask" (2026-11-06, pre-merge review).**
   The pre-merge review fixed the place lookups' bias, their network errors, colliding suggestion ids and late
   suggestion answers. The forward geocode and the suggestions search take a region
@@ -551,6 +562,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   card changed height. The cards of a stack now carry `.id(stack.id)`, so another pin's replace them as a whole:
   the new ones rise in, the old fade where they stand in 0.1 s (`Duration.mapCardLeave`), which is also how a
   tap on the map hides them. `EventMapCardList` lost its scroll reset on a new stack; the fresh identity does it.
+  (Later the same day the cards became one pull-up panel, which keeps the `.id(stack.id)`, the rise and the 0.1 s
+  fade; the token is `Duration.mapPanelLeave` now. See the next entry.)
   The pins snapped between their two looks in one frame, since the map draws annotations outside the screen's
   animation; `EventMapPin` now animates its selection on an animation the map hands it (`nil` under Reduce Motion;
   handed rather than read from the environment inside the annotation, where it was not verified to arrive).
@@ -558,7 +571,123 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   `MapTapGestureTests` (the control filter), `LilySmokeTests.testATapOnTheMapHidesTheSelectedCard` (the card hides
   on a tap and on the first tap of a double tap, which MapKit alone never does, and stays through its own tap, a
   tap on the pin's title, a pan and a pinch, both of which must also move the map; with the clear disabled the
-  test fails at the double tap). The location button keeping the card was run once on the simulator and is not in
+  test fails at the double tap) (the card's own tap left the test later the same day: a tap on the panel's words
+  pulls it up, see the next entry). The location button keeping the card was run once on the simulator and is not in
   the test: the button asks Core Location, which a test run does not own. A UI test cannot read the speed; the measurement above
   stands for it. Not checked on the phone (iOS 27; the simulator is 26.5), where a real pinch and rotation with a
   card up are the things to try.
+- **The selected pin pulls up a panel (2026-12-04, later the same day; the owner's choice among four rendered
+  designs).** After the tap fix above, the owner was shown four rendered designs for the selected pin's card: a
+  richer card, a carousel, a pull-up panel and a callout on the pin (screenshots in
+  `reviews/2026-12-04-corrections/map-card-options/`). The owner chose the pull-up panel, with Join or Leave,
+  Directions and Invite on it, and asked for tournaments on the map too. Tournaments are not in this change; they
+  follow as a second step.
+  The panel. `PullUpPanel` (`Core/UI/Components`) is a glass panel (`lilyGlass`, corners `mapPanelRadius` 28) on
+  the map's bottom edge with two heights: a grabber, the `summary` and the `actions` at rest, the `details` between
+  them while `isExpanded`. The grabber, a button labelled "Show details" or "Hide details" for those who cannot
+  drag, toggles it. The panel itself takes no tap: what a tap on the words does is the content's to say, through
+  `pullUpPanelTap(isExpanded:)`, so a control that is disabled never passes its tap on to the panel. A drag is
+  read by `PullUpPanelDrag` (`Core/UI/Layout`, pure): past `mapPanelDragThreshold` (40 pt; the gesture starts after
+  `mapPanelDragSlop`, 12) a drag up pulls a resting panel up, a drag down folds a pulled-up one and sends a
+  resting one away (`onDismiss`); short of it nothing changes. A flick counts for where it was headed, not only
+  where it got (`settledTravel(travel:predicted:)`, the predicted end when that is the further of the two).
+  Meanwhile a resting panel goes down with the finger and every other drag only leans on it
+  (`mapPanelDragResistance`, 0.2 of the travel); a panel sent away stays where the finger left it and fades there.
+  The moves are `.snappy(Duration.normal)`, cuts under Reduce Motion (`\.motion`). `ViewThatFits(in: .vertical)`
+  falls back to a variant whose words (the summary and the details) scroll above the actions when the map is too
+  short for the panel, which the largest type sizes need; a panel that fits takes the drag anywhere on it, one
+  whose words scroll leaves the drag over them to the scrolling and takes it on the grabber alone. The tokens
+  are in `DesignTokens+MapPanel.swift`, the parts in `MapPanelParts.swift`: `MapPanelHeader` (the sport mark, the
+  title over one line on who is behind it, the close button), `MapPanelFactRow` and `MapPanelFact` (an accent
+  glyph, the fact in ink and a quieter detail trailing; at accessibility sizes the detail goes under the words and
+  both wrap), `MapPanelChip` (ink on a faint ink wash, since glass on the panel's glass reads muddy) and
+  `MapPanelPager`.
+  The event in it. `EventMapPanel` shows one event of the selected `EventMapStack` at a time. A spot with several
+  gets a pager above the heading (the place, "2 of 3", previous and next), not a list; each event's page carries
+  `.id(event.id)`, so one event's join never shows on its neighbour, while the pulled-up state is the panel's and
+  survives a step. The panel keeps the event on the page by its id (`shownID`), so a reload that reorders the
+  spot's events does not change the page under the reader; it shows the first event until a step is taken, and
+  again when the one shown has left the spot. A tap on the heading and the facts, or on the details, pulls the
+  panel up or folds it; the pager, the actions and the link to the event's page keep their own taps.
+  `EventMapPanelPage` draws the heading (the title over "Hosted by …", or over the group and the
+  host), the start in the app's one date-time style with the relative start trailing, the place with the distance,
+  and the spots with a short `CapacityMeter` beside the price and the level as chips (on a row of their own where
+  one line cannot hold both); pulled up, a rule, the description (up to 4 lines), "Looking for" (up to 2) and a row
+  that pushes the event's page (`NavigationLink(value:)`, "Event page", in `PressFeedbackButtonStyle`). The actions
+  are the main control, Directions (`EventLocation.openInMaps()`, now in
+  `Features/Events/Services/EventLocation+Maps.swift` and shared with `EventLocationMap`, which lost its private
+  copy) and, while `permissions.canInvite`, Invite.
+  The rules are the detail's. The page owns an `EventDetailViewModel` made through
+  `dependencies.makeEventDetailViewModel(for:onChange: listing.replace)`, so a join or a leave from the panel is
+  the detail's write (the same refusals, read-back, room sync and reminder offer) and reaches the list behind
+  through `replace`. The other way, `.onChange(of: event)` hands the list's newer copy (a join made on the event's
+  own page, a reload) to `EventDetailViewModel.show(_:)`, which takes it without calling `onChange`: the list is
+  not told about its own copy, and another event's copy is ignored. What the main control offers is
+  `EventPanelAction` (`EventDetailViewModel.panelAction`): the detail's `Participation`, plus `.signIn` for a guest
+  on an upcoming game with room, and `.none` where there is nothing to offer (a started game for anyone but its
+  host, a guest on a full game).
+  The screen around it. `EventsMapView` takes `(viewModel:isPanelUp:host:)`; `trailingInset` is gone. The panel is
+  full width on a phone (`mapPanelMargin`, 8, from the sides) and at most `mapPanelMaxWidth` (420) at the bottom
+  leading corner on a regular width. The `.id(stack.id)`, the rise and the 0.1 s fade are the cards' (the token
+  renamed `Duration.mapPanelLeave`), so another pin's panel starts at rest on its first event. The map reports
+  `isPanelUp` through `onChange(of: selectedStack != nil, initial: true)`, clears it on disappear and says it
+  again on appear, because a page pushed over the map makes it disappear with its selection kept.
+  `EventsMapHost` carries what the panel needs from the screen: the dependencies and `present: (ExploreSheet) ->
+  Void`. `EventListView` keeps `isMapPanelUp` and takes the "+" out of the tree, on an opacity transition, while
+  the map is the whole content, its panel is up and the width is compact (`hidesCreateButton`): on a phone the
+  panel stands where the "+" floats. On a regular width the panel is a column at the leading edge and the two
+  never meet, so the "+" stays; on a wide window it is over the content column, not the map pane.
+  `presentFromMap(_:)` guards the screen's one sheet slot (nothing while a sheet is up, and never the wizard,
+  whose model only the "+" makes), logs "Guest asked to join from the map; showing sign-in" at info under `.auth`
+  and presents; `ExploreSheet` gained `.inviteToEvent(id)`, for which `sheetContent(for:)` draws
+  `InvitePeopleSheet` over `makeEventInvitePeopleViewModel(for:)`.
+  Deleted: `EventMapCardList`, `EventPreviewCard`, `MapCardListEdges` and `MapCardListEdgesTests`; the tokens
+  `mapCardMarkSize`, `mapCardMeterWidth`, `mapCardTitleLines`, `mapCardListFade`, `mapCardVisibleShare`,
+  `mapCardListUnmeasuredHeight`, `mapCardEdgeSlack`, `mapMorePillEntryScale`, `mapSelectedCardWidth`,
+  `mapCardListMaxHeight`, `floatingButtonFootprint`, `accessibilityPreviewLines`, `Opacity.mapCardCapsuleFill`,
+  `Opacity.mapPanelCardWash` and `Symbols.moreBelow`; the copy `Events.eventsHere(_:)` and `Events.moreBelow(_:)`
+  with the catalog keys "%lld events here" and "+%lld more". New strings, in seven languages: "Event page", "Show
+  details", "Hide details", "%lld of %lld" and the role keys "Next (here)" and "Previous (here)" (English "Next"
+  and "Previous"). New identifiers: `map-panel-grabber`, `map-panel-close`, `map-panel-page`, `map-panel-primary`,
+  `map-panel-directions`, `map-panel-invite`; `map-selected-card` now names the panel's container, which a UI test
+  finds among `app.otherElements`, no longer a button.
+  Tests: `EventPanelActionTests` (a signed-in caller gets the detail's offers, a guest the join that leads to
+  sign-in, a guest on a full game and anyone but the host on a started one nothing; through the view model, `show`
+  takes the list's copy without telling the list and ignores another event's), `PullUpPanelDragTests` (up, down,
+  short of the threshold, a flick, how far the panel follows), and
+  `CreateIntentPolicyTests.anIntentOverAnOpenSheetIsConsumedWithoutPresenting` now counts the invite sheet among
+  the open sheets. UI, in `LilySmokeTests+Map`:
+  `testATapOnTheMapHidesTheSelectedCard` (the same walk over the panel, without the card's own tap),
+  `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (the "+" leaves and comes back, the grabber shows "Looking for"
+  and the page link, the link opens the event and Back returns to the pulled-up panel with the "+" still away,
+  Join leads to sign-in, the close button sends the panel away), `testTheMapPanelFollowsADrag` (a drag up by the
+  heading pulls the panel up, a drag down folds it, a tap on its words pulls it up again, the grabber folds it,
+  and a drag down from rest sends it away) and `testTheMapPanelJoinsLeavesAndInvites` (signed in: Join turns into
+  Leave and "3 spots left" into "2 spots left", Invite appears once joined and opens the invite sheet, Leave
+  turns back into Join); `LilySmokeTests.testMapSelectedCardStaysAboveTheTabBar` measures the panel against the
+  tab bar. The tests in `LilySmokeTests+Map` ask for a pin as `app.otherElements[title]` (`mapPin`), because the
+  panel's heading carries the same words as text. No test pins the new log line.
+  Evidence: screenshots from the iPhone 17 Pro and iPad Pro 13-inch simulators (iOS 26.5) under
+  `reviews/2026-12-04-corrections/map-panel/`: `phone-guest-rest-open-user-rest-joined.png`,
+  `pager-and-ax-before-scroll.png` (the pager on a spot with two events, captured with the mock feed temporarily at
+  12 events, since the mock's nine share no spot; and the AX XXXL overflow before the scrolling variant),
+  `ax-xxxl-rest-open.png`, `s-ipad-rest.png`, `s-ipad-open.png`.
+  Decisions made in the implementation, which the owner has not seen yet: a tap on the panel's words pulls it up
+  rather than opening the event (the event's page is one row inside the pulled-up panel); a guest is offered Join,
+  which leads to sign-in (the detail shows a guest no control); a full game shows the disabled "Event is full" to
+  a signed-in caller who is not in, and no main control to a guest; the host sees "You host this event" in place
+  of the main control; several events on one spot are a pager, not a list; on a phone the "+" leaves while the
+  panel is up; the date is the app's one date-time style, with the year.
+  Open: not checked on the phone (iOS 27; the simulator is 26.5); no film of the drag was taken; the new strings
+  owe a native read in ru, es, fr, uk, pl and pt; tournaments on the map are the next step; the leave from the
+  panel asks for no confirmation, like the detail's.
+  Review of the panel (2026-12-04, same day) and what it changed: the "+" came back over the panel after a page
+  pushed from it was popped (`isPanelUp` is written again in `onAppear`; the UI test asserts it); the pager follows
+  the shown event's id, not a position, so a reload that reorders a spot cannot change the page under the user;
+  the panel's drag is measured on the screen (`coordinateSpace: .global`), since in the panel's own space a finger
+  carrying the panel down has not travelled and the drag never dismissed (`testTheMapPanelFollowsADrag` failed on
+  it first); a deleted host is named by `Tombstone.displayName`, as on the detail. Left open, known: with "Open
+  spots only" on, taking the last spot drops the event from the map, and its panel with it, as the answer lands;
+  a list load already out when a join lands can put the pre-join copy back on the panel until the next reload
+  (`show`); a join from the panel also loads the roster the panel never shows (one GET, the detail's own
+  `update`). The final tree's look: `reviews/2026-12-04-corrections/map-panel/final-rest-open.png`.
