@@ -14,6 +14,9 @@ extension EventListView {
         case .inviteToEvent(let id):
             InvitePeopleSheet(viewModel: dependencies.makeEventInvitePeopleViewModel(for: id),
                               errorCenter: dependencies.errorCenter)
+        case .inviteToTournament(let id):
+            InvitePeopleSheet(viewModel: dependencies.makeTournamentInvitePeopleViewModel(for: id),
+                              errorCenter: dependencies.errorCenter)
         case .wizard:
             EmptyView()
         }

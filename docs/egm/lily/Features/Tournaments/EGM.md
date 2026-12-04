@@ -21,8 +21,10 @@ preloader, 2026-11-29), the only place that knows the concrete types. The featur
 before, whose item left), `lily/Features/Groups/Models/GroupDetailSection.swift`,
 `CreationWizardPolicy.Flags.current` (`lily/Features/Create/Models/CreationWizardPolicy.swift`, read at the
 composition root in `lily/App/AppDependencies+Create.swift`), `lily/Features/Landing/Models/IntroSlide.swift`,
-`lily/App/ShellCommands.swift`), never inside these files (the one flag read here is `TournamentDetailViewModel`
-reading `AppConfig.FeatureFlags.chat`). Unit tests live under `lilyTests/Tournaments` (49 suite files); the dated
+`lily/App/ShellCommands.swift`, and since 2026-12-04 `lily/Features/Events/Views/EventListView.swift`, which
+hands Explore's tournaments to the map only while the flag is on), never inside these files (the one flag read
+here is `TournamentDetailViewModel`
+reading `AppConfig.FeatureFlags.chat`). Unit tests live under `lilyTests/Tournaments` (50 suite files); the dated
 engineering notes are in
 `docs/notes/tournaments.md`.
 
@@ -39,7 +41,8 @@ engineering notes are in
   (`Tournament`, `TournamentDetail`, `TournamentEntry`, `TournamentMatch`, `MatchSchedule`, `TournamentStanding`,
   `TournamentChange`) with synthesized Codable, the status enums, the `Encodable` payloads, `TournamentDraft` with its
   validation against `AppConfig.Tournaments`, the decision types (`TournamentRole`, `TournamentParticipation`,
-  `TournamentPermissions`, `MatchActions`, `MatchWrite`), `RoundRobinStandings`, `BracketLayout` and the
+  `TournamentPanelAction` (what the Explore map's panel offers, 2026-12-04), `TournamentPermissions`,
+  `MatchActions`, `MatchWrite`), `RoundRobinStandings`, `BracketLayout` and the
   `TournamentSchedule` pairing generator. No I/O.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteTournamentRepository` and
   `RemoteTournamentInviteRepository` over `APIClient` on the `/api/tournaments` routes, and the in-memory
@@ -55,12 +58,15 @@ engineering notes are in
 - ViewModels: [`./ViewModels/EGM.md`](./ViewModels/EGM.md) - `TournamentListViewModel` (snapshots, freshness,
   change tracking, position head start, every kept answer offered to the preloader), `TournamentDetailViewModel`
   with its actions, entries, matches and standing extensions
-  (a first frame from the detail cache unless the opener's copy is newer, 2026-11-29, else the preview; permissions,
+  (a first frame from the detail cache unless the opener's copy is newer, 2026-11-29, else the preview; since
+  2026-12-04 it also answers the Explore map's panel, `panelAction` and `show(_:)`; permissions,
   refetch after entry writes, read-back after an unknown match outcome through the view model's own `readBack`, every
   write framed by `WriteGate`),
   and the `CreateTournamentViewModel` and `EditTournamentViewModel` draft sheets (`CreateFlow`, `WriteGate`). Every
   dependency is a protocol or a shared store.
-- Views: [`./Views/EGM.md`](./Views/EGM.md) - the carousel, Discover, group segment and cards; the detail screen with
+- Views: [`./Views/EGM.md`](./Views/EGM.md) - the carousel, Discover, group segment and cards; a tournament's page
+  of the Explore map's pull-up panel (`TournamentMapPanelPage`, 2026-12-04: the facts with Join, Directions and
+  Invite, a team sent to the tournament's page); the detail screen with
   its centered header (the caller's state as its status chip since 2026-12-01, the bar's notice before), facts and
   People cards, the caller's Your team card (roster management: invite, add by name, remove;
   2026-11-29; the captaincy hand-over — the card's Change captain menu of 2026-11-30, then a Make captain button

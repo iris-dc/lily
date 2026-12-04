@@ -75,8 +75,8 @@ private struct GroupDestinations: ViewModifier {
 extension View {
     /// `onTournamentChange` is what a tournament detail pushed on this stack hands back after a write. Home passes its
     /// Mine list's `replace`, so the row changes in place, drops when the caller left, or appears when they entered from
-    /// a group's segment pushed on this stack; every other root takes the default, which records the change every list
-    /// reloads on.
+    /// a group's segment pushed on this stack, and Explore its list's, so the map's panel is right on return; every
+    /// other root takes the default, which records the change every list reloads on.
     func groupDestinations(dependencies: AppDependencies,
                            onTournamentChange: (@MainActor (Tournament) -> Void)? = nil) -> some View {
         let onChange = onTournamentChange ?? { _ in dependencies.tournamentChanges.recordChange() }

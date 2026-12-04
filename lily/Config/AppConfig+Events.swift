@@ -14,6 +14,9 @@ nonisolated extension AppConfig.Events {
     /// How close to a stack's first spot an event must stand to join its pin, since overlapping pins left the one
     /// behind unselectable; geocoding one typed name twice lands at zero.
     static let mapStackRadiusMeters = 11.0
+    /// How long after the map answered a tap MapKit's own report of it may still arrive (it comes about half a
+    /// second later); a selection MapKit reports within it is that tap's echo (`MapSelectionEcho`).
+    static let mapSelectionEchoSeconds: TimeInterval = 1
     /// Decimals of the first spot that name a stack, so the same spot keeps its identity across reloads.
     static let mapStackDecimals = 4
     /// The most place suggestions the create form shows under the name field.

@@ -1,31 +1,31 @@
 import Foundation
 
-/// The events standing on one spot of the map, drawn as one pin: two games at the same venue (often one typed name
-/// geocoded twice) overlapped pixel for pixel, and the one behind could never be selected. Selecting the stack pulls up
-/// the map's panel, one member at a time.
+/// The games and tournaments standing on one spot of the map, drawn as one pin: two at the same venue (often one
+/// typed name geocoded twice) overlapped pixel for pixel, and the one behind could never be selected. Selecting the
+/// stack pulls up the map's panel, one member at a time.
 nonisolated struct EventMapStack: Identifiable, Equatable, Sendable {
     /// The first spot rounded to `AppConfig.Events.mapStackDecimals`, so the same spot keeps the same identity across
-    /// reloads; a second stack whose first spot rounds the same way takes its first event's id after it.
+    /// reloads; a second stack whose first spot rounds the same way takes its first entry's id after it.
     let id: String
     let coordinate: Coordinate
-    let events: [SportEvent]
+    let entries: [MapEntry]
 
-    /// What the pin is labelled with: the event's title, or the shared place once there are several.
-    var title: String { events.count == 1 ? events[0].title : events[0].locationName }
+    /// What the pin is labelled with: its one member's title, or the shared place once there are several.
+    var title: String { entries.count == 1 ? entries[0].title : entries[0].location.name }
 
-    /// Puts each event in the first stack whose first spot lies within `AppConfig.Events.mapStackRadiusMeters`, else
+    /// Puts each entry in the first stack whose first spot lies within `AppConfig.Events.mapStackRadiusMeters`, else
     /// opens a new one, keeping the feed's order between stacks and within one. A distance, not a rounded grid, so two
     /// spots centimetres apart on either side of a rounding boundary still share one pin.
-    static func stacks(of events: [SportEvent]) -> [EventMapStack] {
+    static func stacks(of entries: [MapEntry]) -> [EventMapStack] {
         var anchors: [Coordinate] = []
-        var groups: [[SportEvent]] = []
-        for event in events {
-            let spot = event.location.coordinate
+        var groups: [[MapEntry]] = []
+        for entry in entries {
+            let spot = entry.location.coordinate
             if let index = anchors.firstIndex(where: { $0.distance(to: spot) <= AppConfig.Events.mapStackRadiusMeters }) {
-                groups[index].append(event)
+                groups[index].append(entry)
             } else {
                 anchors.append(spot)
-                groups.append([event])
+                groups.append([entry])
             }
         }
         var usedIDs = Set<String>()
@@ -33,7 +33,7 @@ nonisolated struct EventMapStack: Identifiable, Equatable, Sendable {
             var id = key(for: members[0].location.coordinate)
             if usedIDs.contains(id) { id += ":\(members[0].id)" }
             usedIDs.insert(id)
-            return EventMapStack(id: id, coordinate: members[0].location.coordinate, events: members)
+            return EventMapStack(id: id, coordinate: members[0].location.coordinate, entries: members)
         }
     }
 

@@ -61,11 +61,18 @@ nonisolated enum DesignTokens {
         /// Width of a typed price field: the filter sheet's cap and the form's price.
         static let priceFieldWidth: CGFloat = 96
         static let mapPinSize: CGFloat = 40
-        /// Where MapKit still selects a pin on a tap beside it (`MapTap`): this far around the pin, and on the
-        /// title it writes under it, this wide and, at two lines, this tall.
+        /// How far a finger on the map may travel and still be tapping (`MapTapRecognizer`).
+        static let mapTapSlop: CGFloat = 10
+        /// What a pin takes a tap on besides itself (`MapTap`), as measured of MapKit's own selection: this far
+        /// around it, and the title under it, reckoned at this much a character plus this, no wider than MapKit
+        /// wraps a title at; one line tall, or two for a title longer than the wrap length.
         static let mapPinTapMargin: CGFloat = 20
-        static let mapPinTitleWidth: CGFloat = 170
-        static let mapPinTitleHeight: CGFloat = 44
+        static let mapPinTitleCharacterWidth: CGFloat = 6
+        static let mapPinTitlePadding: CGFloat = 16
+        static let mapPinTitleMaxWidth: CGFloat = 170
+        static let mapPinTitleHeight: CGFloat = 34
+        static let mapPinTitleTwoLineHeight: CGFloat = 44
+        static let mapPinTitleWrapLength = 24
         /// How far a stacked pin's count badge pokes out of the pin's circle.
         static let mapPinBadgeInset: CGFloat = 6
         /// Growth of a map pin when selected.

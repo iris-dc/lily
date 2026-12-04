@@ -13,7 +13,9 @@ and tiles, the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `
 shared error popup (`errorPopup`), the create-or-edit page and the sheet around it (`DraftScreen`, `DraftSheet`),
 the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
 2026-12-03), the panel a map pulls up for a selected pin and its parts (`PullUpPanel`, `MapPanelHeader`,
-`MapPanelFactRow`, `MapPanelFact`, `MapPanelChip`, `MapPanelPager`; 2026-12-04) and the UIKit-backed growing text
+`MapPanelFactRow`, `MapPanelFact`, `MapPanelChip`, `MapPanelPager`, `MapPanelFillRow`, `MapPanelPageLink`,
+`MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`, `MapPanelSideActions`; 2026-12-04) and the
+UIKit-backed growing text
 field (`GrowingTextView`). The arithmetic behind the aurora is in [Effects](../Effects/EGM.md), fonts and colors in
 [Theme](../Theme/EGM.md), row packing, the panel's drag and the layout mode in [Layout](../Layout/EGM.md), and
 `DraftScreen`'s model contract in [Interfaces](../Interfaces/EGM.md). Every size, radius, opacity, symbol and string is a `DesignTokens`,
@@ -232,7 +234,20 @@ use the generated `Color.lily*` asset symbols.
   `Symbols.pickedLocation` glyph, the place in ink semibold, and `AppBranding.Events.position(_:of:)` in
   `.secondary` with monospaced digits between two `lilyTextButton` steps, `Symbols.previous` and, for the step on,
   the app's one `Symbols.chevron`, labelled `Events.previousHere` and `Events.nextHere`, which report `-1` and
-  `1`).
+  `1`). What the game's and the tournament's pages of the panel draw alike (2026-12-04, taken out of
+  `EventMapPanelPage` when tournaments joined the map), in the same file:
+  `MapPanelFillRow<Chips: View>(meter: CapacityMeter?, text:, hasChips: Bool, chipsSymbolName:, chips:)`, how
+  full: the meter (`nil` where there is no limit to fill), the words, and chips beside them or under them
+  [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelFillRow`]; and `MapPanelPageLink<Value:
+  Hashable>(value:, person:, caption:, title:)`, the way from a pulled-up panel to the page of what it shows
+  [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelPageLink`]. And in `MapPanelActions.swift`:
+  `MapPanelStartFact(startsAt: Date)`, the start as a fact with how soon beside it; `MapPanelDescription(text:
+  String?)`, what opens a pulled-up panel's details; `MapPanelNotice(text:)`, a line in place of the main
+  control where there is nothing to press ("You host this event", "You're in"); and
+  `MapPanelSideActions(location: EventLocation, onInvite: (() -> Void)?)`, the way to the place in Maps and the
+  invite, `onInvite` being `nil` for a caller who may not invite
+  [`lily/Core/UI/Components/MapPanelActions.swift:MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`,
+  `MapPanelSideActions`].
 - Detail screens (2026-11-27, the event/group/tournament detail redesign): `DetailHeader(symbolName:, tint:
   AvatarCircle.Tint = .sport, title:, caption: String? = nil, status: String? = nil)`
   [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`], the centered top of a detail screen — the subject's
@@ -445,6 +460,26 @@ use the generated `Color.lily*` asset symbols.
   keeping the position inside the count is the caller's. The chips and the close button are plain ink washes,
   never glass: glass on the panel's glass reads muddy
   [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelFact`, `MapPanelHeader`, `MapPanelPager`, `MapPanelChip`].
+- The parts the panel's pages share (2026-12-04). `MapPanelFillRow` is a `ViewThatFits(in: .horizontal)`: one
+  `MapPanelFactRow(symbolName: Symbols.lookingFor)` holding the fill, a spacer and the chips, else a column of
+  the fill's row and, only while `hasChips`, a row headed by `chipsSymbolName` with the chips; the fill is the
+  meter at `Layout.mapPanelMeterWidth` (48) when one is given, then the words in ink on one line, `fixedSize()`.
+  `MapPanelPageLink` is a `NavigationLink(value:)` in `PressFeedbackButtonStyle(motion:)` under the identifier
+  `mapPanelPage`: `person`'s `Layout.avatarSmall` initials circle, the caption in ink on one line, the title in
+  `.secondary` and `fixedSize()`, an accent `Symbols.chevron`, all in `Fonts.caption`, at least
+  `Layout.controlHeight` tall with `contentShape(.rect)`. `MapPanelStartFact` is a `MapPanelFact` under
+  `Symbols.time`: the start in `LilyTheme.DateStyles.dateTime`, the detail its named, abbreviated relative form
+  in `AppLocale.locale`. `MapPanelDescription` always draws a `Divider` washed at `Opacity.mapPanelRule`, and
+  under it the text only when its `nonBlankTrimmed` form is set (`.subheadline`, ink, up to
+  `Layout.mapPanelDescriptionLines`, `fixedSize(horizontal: false, vertical: true)`). `MapPanelNotice` is one
+  `.secondary` caption line filling the width from the leading edge. `MapPanelSideActions` always draws
+  Directions (`lilyGlassIconButton()`, `Symbols.directions`, labelled `AppBranding.Events.openInMaps`,
+  `mapPanelDirections`) and draws Invite (`Symbols.invite`, labelled `AppBranding.Groups.invite`,
+  `mapPanelInvite`) only when `onInvite` is not `nil`. The description and the side actions return their views
+  as siblings, so the caller's stack spaces them
+  [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelFillRow`, `MapPanelPageLink`,
+  `lily/Core/UI/Components/MapPanelActions.swift:MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`,
+  `MapPanelSideActions`].
 - `GrowingTextView`: `Metrics.height` = `min(max(contentHeight, lineHeight), lineHeight * CGFloat(max(maxLines, 1)))`
   [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.Metrics.height`]; `updateUIView` replaces the UIKit
   text only when `view.text != text` (dropping marked text) [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.updateUIView`];
@@ -625,7 +660,11 @@ use the generated `Color.lily*` asset symbols.
   `PullUpPanel` writes its `isExpanded` binding, as `pullUpPanelTap` does the one it is given, and calls
   `onDismiss`, `MapPanelHeader` calls `onClose` and
   `MapPanelPager` `onStep` (2026-12-04) [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel`,
-  `lily/Core/UI/Components/MapPanelParts.swift:MapPanelPager`].
+  `lily/Core/UI/Components/MapPanelParts.swift:MapPanelPager`]; `MapPanelPageLink` pushes its value through
+  `NavigationLink(value:)`, and `MapPanelSideActions` hands the place to Apple Maps
+  (`EventLocation.openInMaps()`, leaving the app) and calls `onInvite`
+  [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelPageLink`,
+  `lily/Core/UI/Components/MapPanelActions.swift:MapPanelSideActions`].
 - Randomness: the per-mount `UUID()` presenter token of `ErrorPopupModifier`. No logging, no I/O, no network, no haptics.
 
 ## Verification
@@ -644,6 +683,9 @@ use the generated `Color.lily*` asset symbols.
   `LilyProfileTests.testProfileCardsPushTheirPagesOnTheSheet`; the map's panel, 2026-12-04, by
   `LilySmokeTests.testTheMapPanelPullsUpAndSendsAGuestToSignIn`, which pulls it up by the grabber and sends it
   away by the close button, and `testTheMapPanelFollowsADrag`, which drags it up, down and away and taps its
-  words; its drag rule is `lilyTests/UI/PullUpPanelDragTests.swift`, see [Layout](../Layout/EGM.md)). Every
+  words, and, for the parts the pages share, `testTheMapPanelJoinsLeavesAndInvites` (a game's page: the fill
+  row's words, Directions, Invite) and `testTheMapPanelEntersATournament` (a tournament's page: the fill row,
+  the notice "You're in", Invite); its drag rule is `lilyTests/UI/PullUpPanelDragTests.swift`, see
+  [Layout](../Layout/EGM.md)). Every
   component is checked as
   rendered, by screenshot on a simulator per `AGENTS.md`; `lilyUITests` drive them through `AccessibilityIdentifiers`.

@@ -56,7 +56,10 @@ struct EventListView<Header: View>: View {
                                 dependencies: dependencies)
             }
             // An event's "Hosted in" link and the carousel push groups here, so every stack knows the group screens.
-            .groupDestinations(dependencies: dependencies)
+            // A tournament entered on its own page comes back through `replace`, so the map's panel is right on
+            // return.
+            .groupDestinations(dependencies: dependencies,
+                               onTournamentChange: dependencies.lists.exploreTournaments.replace)
             .toolbar {
                 ProfileCornerButton(dependencies: dependencies)
                 ToolbarItem(placement: .topBarTrailing) { EventFilterButton(viewModel: viewModel) }
@@ -127,7 +130,9 @@ struct EventListView<Header: View>: View {
 
     /// What the map needs from this screen: the makers behind its panel and the screen's one sheet slot.
     var mapHost: EventsMapHost {
-        EventsMapHost(dependencies: dependencies, present: presentFromMap)
+        EventsMapHost(dependencies: dependencies,
+                      tournaments: AppConfig.FeatureFlags.tournaments ? dependencies.lists.exploreTournaments : nil,
+                      present: presentFromMap)
     }
 
     /// The map beside the content column: always there, nothing floating over it, its panel at its own bottom.

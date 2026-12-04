@@ -48,7 +48,9 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `WriteGate(category: .tournaments, ..., isExpected: { $0.isTournamentRefusal })`.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.State]`:
   `enum State: Equatable { loading, previewing(Tournament), loaded(TournamentDetail), notFound, failed }`; state
-  `destination`, `private(set) state`, `previewLoadFailed`, `isBusy`, `isGone`, `linkedMatchToShow: String?`,
+  `destination`, `state` (a plain `var` since 2026-12-04, its setter the module's because `show(_:)` in the
+  `+Standing` file writes it; `private(set)` before), `private(set)` `previewLoadFailed`, `isBusy`, `isGone`,
+  `linkedMatchToShow: String?`,
   `openedRoom: SportGroup?` (plain `var`: the room whose chat the view pushes in place; SwiftUI clears it on Back,
   2026-11-15);
   computed `detail`, `preview`, `tournament`, `shownDetail`, `isPreviewing`, `name`.
@@ -56,8 +58,15 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   (2026-11-29, moved out of the main file unchanged so it keeps the loading alone): who the caller is to the
   tournament on screen (loaded, else the opener's copy) — `role: TournamentRole` (`.guest` while none is known),
   `participation: TournamentParticipation` (`.hidden` then), `permissions: TournamentPermissions` (with `chatEnabled:
-  AppConfig.FeatureFlags.chat` and `context: destination.context`; `.none` then), `reportTarget`, `winnerName`,
-  `isSelf(_:)`.
+  AppConfig.FeatureFlags.chat` and `context: destination.context`; `.none` then), `panelAction:
+  TournamentPanelAction` (2026-12-04: what the Explore map's panel offers for this tournament,
+  `TournamentPanelAction(tournament:userID: identity.currentUserID, now: now())`; `.none` while no tournament is
+  known)
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.panelAction`],
+  `show(_ listed: Tournament)` (2026-12-04: takes the list's own newer copy of the tournament, for a surface that
+  stays up over the list, the Explore map's panel; in this file because the main one was at SwiftLint's limits)
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.show(_:)`],
+  `reportTarget`, `winnerName`, `isSelf(_:)`.
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.loadIfNeeded]`:
   `loadIfNeeded() async`, `@discardableResult load(reportingFailures: Bool = true) async -> Bool` (`false` only
   for a cancellation while still the current load), `accept(_ detail:)`,
@@ -161,9 +170,16 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   cached detail loses to the opener's copy (`.previewing`), and with neither the state is `.loading`. The same rule
   runs in `init` and again at the start of every `load()` that has no detail. The cache is a hint, never the truth:
   `acknowledgedVersion` starts `nil`, so `loadIfNeeded` still requests behind a cached first frame and the answer
-  replaces it. `show(_:)` is the one place a fresh detail goes on screen (`load` with failures reported, `accept`):
+  replaces it. The private `show(_ detail: TournamentDetail)` is the one place a fresh detail goes on screen (`load`
+  with failures reported, `accept`):
   it sets `.loaded` and `hasFreshAnswer`, and stores the detail in the cache only for a signed-in caller — a guest's
   rosterless read is nobody's first frame (`lilyTests/Tournaments/TournamentDetailCacheTests.swift`).
+- `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.show(_:)]`
+  (2026-12-04), the internal `show(_ listed: Tournament)`: a copy of another tournament (`listed.id !=
+  destination.id`) is ignored; while `.previewing` the preview becomes the copy; while `.loaded` the detail keeps
+  its `entries`, `matches` and `standings` under the copy; `.loading`, `.notFound` and `.failed` are left alone.
+  It never calls `onChange`, bumps no generation and writes no cache: the list is not told about a change that
+  came from it (`lilyTests/Tournaments/TournamentPanelActionTests.swift`, `throughTheViewModel`).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.load]`: every load,
   `accept` and `markGone` bumps
   `loadGeneration`, and an answer from an older generation is dropped. `loadIfNeeded` runs only when `!isGone` and
@@ -308,4 +324,7 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `TournamentListViewModelTests.aPushedListStartsFromWhatTheCarouselShows` pins `start(from:)`
   (`TournamentTeamTests.theCaptaincyCanGoToARealTeammateOnly`, which pinned the hand-over's rule from the same
   day, was removed 2026-12-01 with `mayMakeCaptain(_:in:)`; `theCaptaincyMovesAndARemovedPlayerLeavesTheRoster`
-  became `aRemovedPlayerLeavesTheRoster`).
+  became `aRemovedPlayerLeavesTheRoster`). Since 2026-12-04
+  `TournamentPanelActionTests.throughTheViewModel` pins `panelAction` (a listed tournament offers `.join`, the
+  list's entered copy `.entered`) and `show(_:)` (the sink hears nothing, another tournament's copy is not
+  taken, a loaded detail keeps its entries).

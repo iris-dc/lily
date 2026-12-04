@@ -1,11 +1,12 @@
 import MapKit
 import SwiftUI
-import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// A tap on a map, heard when the finger lifts. A SwiftUI tap gesture on a `Map` answers, like MapKit's own
-/// selection, only once a double-tap zoom is ruled out; a UIKit tap recognizer that recognises beside the map's own
-/// has no such wait, and is a tap by UIKit's rules: one finger that neither travelled nor was joined by a second.
-/// A touch on one of the map's controls is the control's (`isOnAControl`).
+/// selection, only once a double-tap zoom is ruled out; a UIKit recognizer that recognises beside the map's own has
+/// no such wait. The recognizer is the app's (`MapTapRecognizer`), because UIKit's tap forgives a finger some
+/// tens of points of travel, and a short drag of the map is not a tap. A touch on one of the map's controls is the
+/// control's (`isOnAControl`).
 struct MapTapGesture: UIGestureRecognizerRepresentable {
     /// Called with the tap's place in the space of the view the gesture is on.
     let onTap: (CGPoint) -> Void
@@ -14,14 +15,14 @@ struct MapTapGesture: UIGestureRecognizerRepresentable {
         Coordinator()
     }
 
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
-        let recognizer = UITapGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> MapTapRecognizer {
+        let recognizer = MapTapRecognizer()
         recognizer.cancelsTouchesInView = false
         recognizer.delegate = context.coordinator
         return recognizer
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ recognizer: MapTapRecognizer, context: Context) {
         guard recognizer.state == .ended else { return }
         onTap(context.converter.localLocation)
     }
@@ -49,5 +50,39 @@ struct MapTapGesture: UIGestureRecognizerRepresentable {
             current = candidate.superview
         }
         return false
+    }
+}
+
+/// One finger down and up again without travelling further than `DesignTokens.Layout.mapTapSlop` at any moment,
+/// and with no second finger joining it: recognised as the finger lifts.
+final class MapTapRecognizer: UIGestureRecognizer {
+    private var start: CGPoint?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard start == nil, event.allTouches?.count == 1, let touch = touches.first else {
+            state = .failed
+            return
+        }
+        start = touch.location(in: nil)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let start, let touch = touches.first else { return }
+        let place = touch.location(in: nil)
+        if hypot(place.x - start.x, place.y - start.y) > DesignTokens.Layout.mapTapSlop {
+            state = .failed
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = start == nil ? .failed : .ended
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = .cancelled
+    }
+
+    override func reset() {
+        start = nil
     }
 }

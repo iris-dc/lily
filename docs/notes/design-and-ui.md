@@ -83,7 +83,8 @@ the asset catalog.
   shows at most `mapCardListMaxHeight` (352, about five cards; changed 2026-11-06: 400, see below) and scrolls the
   rest, starting at the top for every pin. Screenshots 18-23 under `reviews/2026-11-06-map-fixes/`. (2026-12-04:
   the cards, `floatingButtonFootprint` and the list's cap went with the pull-up panel; the one motion, the
-  `.zIndex(1)` and the pin's own tap stand.)
+  `.zIndex(1)` and the pin's own tap stand.) (2026-12-04, later: the pin's own tap is gone; the map's one tap
+  recognizer selects the pin as the finger lifts, `events.md`, same date.)
 - **Sport marks in the app's red, a livelier map card, a list that says it scrolls (2026-11-06, on the user's "the
   event button from the map menu is very boring", "make it more clear that it's a scrollable list" and "I don't really
   like orange color of the sport icons, it doesn't go with red of my app").** (The map card, the panel of many and
@@ -1094,7 +1095,8 @@ morning: A, a richer card; B, a carousel; C, a pull-up panel; D, a callout on th
 `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/map-card-options/` (`0-current`,
 `a-rich`, `b-carousel`, `b-carousel-swiped`, `c-panel`, `c-panel-open`, `d-callout` and the two sheets
 `options-1-today-A-B`, `options-2-C-D`). The owner chose C, the pull-up panel, with Join or Leave, Directions and
-Invite on it, and asked for tournaments on the map too; tournaments are the next step and not in this change. The
+Invite on it, and asked for tournaments on the map too; tournaments are the next step and not in this change
+(done later the same day: the last point below). The
 mechanics, the rules, the tests and the open points are in `events.md`, same date; this section is the look.
 
 - **The panel.** One sheet of the app's glass (`lilyGlass`, corners `mapPanelRadius` 28, close to the tab bar's) on
@@ -1128,3 +1130,12 @@ mechanics, the rules, the tests and the open points are in `events.md`, same dat
   was taken, and the phone runs iOS 27. The choices the owner has not seen yet (a tap pulls the panel up instead
   of opening the event, a guest's Join, the pager, the "+" leaving, the date with its year) are listed in
   `events.md`.
+- **Tournaments (2026-12-04, later).** A tournament stands on the map as the same glass pin carrying the trophy
+  where a game's carries its sport, growing and turning red when selected like any pin. Its page of the panel is
+  built from the same parts: the sport's mark, the name over "Organised by …", the start, the place, and the
+  entries behind the short meter with the format and "Teams of 5" as chips (on a row of their own under a trophy
+  glyph when one line cannot hold both); the main control is a prominent "Join tournament" or "Join with your
+  team", or the line "You're in" in `.secondary`; pulled up, the description, "Registration closes" and the row
+  "Tournament page". Screenshots: `tournament-badminton-open.png` and
+  `tournaments-badminton-joined-kickers-sevens.png` under `reviews/2026-12-04-corrections/map-panel/`; the rules
+  are in `tournaments.md` and `events.md`, same date.

@@ -4,23 +4,14 @@ import SwiftUI
 /// under them; pulled up, what the host wrote and the way to the event's own page. The join and the leave are the
 /// detail's own (`EventDetailViewModel`), so the rules, the refusals and the list behind stay the same.
 struct EventMapPanelPage: View {
-    /// What the page takes from the panel and the map around it.
-    struct Chrome {
-        let host: EventsMapHost
-        let onDismiss: () -> Void
-        /// The steps between the events of the spot; `nil` for a spot with one.
-        let pager: MapPanelPager?
-    }
-
     /// The list's copy of the event; the view model's is the one drawn, since it takes a join's answer first.
     let event: SportEvent
     let distance: String?
     @Binding var isExpanded: Bool
-    let chrome: Chrome
+    let chrome: MapPanelChrome
     @State private var viewModel: EventDetailViewModel
-    @Environment(\.motion) private var motion
 
-    init(event: SportEvent, listing: EventListViewModel, isExpanded: Binding<Bool>, chrome: Chrome) {
+    init(event: SportEvent, listing: EventListViewModel, isExpanded: Binding<Bool>, chrome: MapPanelChrome) {
         self.event = event
         distance = listing.distanceText(for: event)
         _isExpanded = isExpanded
@@ -54,9 +45,7 @@ struct EventMapPanelPage: View {
                                subtitle: subtitle,
                                onClose: chrome.onDismiss)
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    MapPanelFact(symbolName: DesignTokens.Symbols.time,
-                                 text: shown.startsAt.formatted(LilyTheme.DateStyles.dateTime),
-                                 detail: startsIn)
+                    MapPanelStartFact(startsAt: shown.startsAt)
                     MapPanelFact(symbolName: DesignTokens.Symbols.location, text: shown.locationName, detail: distance)
                     spots
                 }
@@ -74,66 +63,24 @@ struct EventMapPanelPage: View {
         return AppBranding.Groups.caption([group, hostName])
     }
 
-    private var startsIn: String {
-        shown.startsAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(AppLocale.locale))
-    }
-
-    /// The spots with the price and the level beside them, or under them where one line cannot hold both.
+    /// The spots, with the price and the level as chips.
     private var spots: some View {
-        ViewThatFits(in: .horizontal) {
-            MapPanelFactRow(symbolName: DesignTokens.Symbols.lookingFor) {
-                availability
-                Spacer(minLength: DesignTokens.Spacing.sm)
-                chips
+        MapPanelFillRow(meter: shown.playerLimit.hasCapacity ? CapacityMeter(event: shown) : nil,
+                        text: shown.availabilityText,
+                        hasChips: !shown.isFree || shown.skillLevel != nil,
+                        chipsSymbolName: DesignTokens.Symbols.level) {
+            if !shown.isFree {
+                MapPanelChip(text: shown.priceText)
             }
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                MapPanelFactRow(symbolName: DesignTokens.Symbols.lookingFor) {
-                    availability
-                    Spacer(minLength: 0)
-                }
-                if hasChips {
-                    MapPanelFactRow(symbolName: DesignTokens.Symbols.level) {
-                        chips
-                        Spacer(minLength: 0)
-                    }
-                }
+            if let level = shown.skillLevel {
+                MapPanelChip(text: level.displayName)
             }
-        }
-    }
-
-    @ViewBuilder private var availability: some View {
-        if shown.playerLimit.hasCapacity {
-            CapacityMeter(event: shown)
-                .frame(width: DesignTokens.Layout.mapPanelMeterWidth)
-        }
-        Text(shown.availabilityText)
-            .foregroundStyle(Color.lilyInk)
-            .lineLimit(1)
-            .fixedSize()
-    }
-
-    private var hasChips: Bool { !shown.isFree || shown.skillLevel != nil }
-
-    @ViewBuilder private var chips: some View {
-        if !shown.isFree {
-            MapPanelChip(text: shown.priceText)
-        }
-        if let level = shown.skillLevel {
-            MapPanelChip(text: level.displayName)
         }
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Divider()
-                .overlay(Color.lilyInk.opacity(DesignTokens.Opacity.mapPanelRule))
-            if let description = shown.description?.nonBlankTrimmed {
-                Text(description)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.lilyInk)
-                    .lineLimit(DesignTokens.Layout.mapPanelDescriptionLines)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            MapPanelDescription(text: shown.description)
             if let wish = shown.lookingFor?.nonBlankTrimmed {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     Text(AppBranding.Events.lookingForTitle)
@@ -153,47 +100,20 @@ struct EventMapPanelPage: View {
 
     /// The way to everything the panel leaves out: who is in, the chat, the host's tools.
     private var pageLink: some View {
-        NavigationLink(value: shown) {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                AvatarCircle(initials: hostName.initials, size: DesignTokens.Layout.avatarSmall)
-                Text(AppBranding.People.hostedBy(name: hostName))
-                    .foregroundStyle(Color.lilyInk)
-                    .lineLimit(1)
-                Spacer(minLength: DesignTokens.Spacing.sm)
-                Text(AppBranding.Events.eventPage)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-                Image(systemName: DesignTokens.Symbols.chevron)
-                    .foregroundStyle(Color.lilyAccent)
-            }
-            .font(LilyTheme.Fonts.caption)
-            .frame(minHeight: DesignTokens.Layout.controlHeight)
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressFeedbackButtonStyle(motion: motion))
-        .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPage)
+        MapPanelPageLink(value: shown,
+                         person: hostName,
+                         caption: AppBranding.People.hostedBy(name: hostName),
+                         title: AppBranding.Events.eventPage)
     }
 
     private var actions: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             primary
                 .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPrimary)
-            Button(action: shown.location.openInMaps) {
-                Image(systemName: DesignTokens.Symbols.directions)
-            }
-            .lilyGlassIconButton()
-            .accessibilityLabel(AppBranding.Events.openInMaps)
-            .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelDirections)
-            if viewModel.permissions.canInvite {
-                Button {
-                    chrome.host.present(.inviteToEvent(shown.id))
-                } label: {
-                    Image(systemName: DesignTokens.Symbols.invite)
-                }
-                .lilyGlassIconButton()
-                .accessibilityLabel(AppBranding.Groups.invite)
-                .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelInvite)
-            }
+            MapPanelSideActions(location: shown.location,
+                                onInvite: viewModel.permissions.canInvite
+                                    ? { chrome.host.present(.inviteToEvent(shown.id)) }
+                                    : nil)
         }
     }
 
@@ -212,10 +132,7 @@ struct EventMapPanelPage: View {
             AsyncButton(AppBranding.eventFullAction)
                 .lilyProminentButton()
         case .hosting:
-            Text(AppBranding.hostingNotice)
-                .font(LilyTheme.Fonts.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            MapPanelNotice(text: AppBranding.hostingNotice)
         case .none:
             Spacer(minLength: 0)
         }

@@ -241,3 +241,56 @@ without the route, and only the owner's development builds ever had it.
 The UI suite keeps a walk over the Tempelhof Sevens' standing team in the hand-over's place
 (`testCaptainRemovesATeammateFromAStandingTeam`: teammates with accounts beside a hand-added one, a removal through
 the row's menu), so a roster of real teammates is still rendered by a test.
+
+## 2026-12-04: tournaments on the Explore map
+
+The owner asked for it when choosing the map's pull-up panel that day. The public tournaments in registration,
+the same list Explore's carousel shows (`dependencies.lists.exploreTournaments`, handed to the map as
+`EventsMapHost.tournaments`; `nil` while `AppConfig.FeatureFlags.tournaments` is off), stand on the map beside the
+games under a trophy pin. The map asks the backend for nothing new, the events filter does not narrow them, and a
+tournament at a game's venue shares that pin (`MapEntry`, `EventMapStack`). The map's mechanics, the new tap model
+the crowded pins forced, the tests and the evidence are in `events.md`, same date ("Tournaments stand on the
+Explore map"); this entry is what the panel offers.
+
+`TournamentMapPanelPage` (`Features/Tournaments/Views`) is a tournament's page of the panel. At rest: the sport's
+mark, the name over "Organised by …" (or over the group and the organiser), the start with how soon, the place with
+how far, and the entries ("0 of 8 players", "4 of 8 teams") with the format and a team's size as chips. Pulled up:
+the description, "Registration closes" with its date when one is set, and the row "Tournament page", which pushes
+the detail. Under them the main control, Directions, and Invite for whoever may invite (the organiser or an entrant
+while registration is open), through `ExploreSheet.inviteToTournament(id)` and the shared `InvitePeopleSheet`.
+
+The main control is `TournamentPanelAction` (`Features/Tournaments/Models`,
+`TournamentDetailViewModel.panelAction`): the detail's `TournamentParticipation` folded for a panel that has no
+sheets of its own.
+
+- An individual joins in one tap ("Join tournament", the detail's own `join()`, so the refusals, the read-back,
+  the room and the reminder offer are the same).
+- A team is sent to the tournament's page: "Join with your team" is a link, because the team's name is asked for
+  in a sheet there.
+- An entrant reads "You're in", with registration open or closed. Leaving stays on the page, where its
+  confirmation lives.
+- A full tournament shows the disabled "Tournament is full", one whose registration closed the line
+  "Registration closed".
+- A guest who could enter (registration open, a place free) is offered the same Join, which leads to sign-in; a
+  guest otherwise is offered nothing.
+
+The page owns a `TournamentDetailViewModel` made with `onChange: listing.replace`, starting from the list's copy
+(or the session's cached detail) and fetching nothing until a write, so a join from the panel reaches the list
+through `replace`. The other way it follows the list: `TournamentDetailViewModel.show(_:)` (new) takes the list's
+newer copy of the same tournament without calling `onChange`, keeping the entries, matches and standings loaded
+under it, and the page calls it whenever the list's copy changes. For that copy to be right after an entry made
+on the tournament's own page, Explore's stack now hands a pushed detail's change to its own list
+(`groupDestinations(dependencies:onTournamentChange: dependencies.lists.exploreTournaments.replace)` in
+`EventListView`; before, the default only recorded a change for the lists to reload on), so the carousel's tile
+and the map's panel are right on the way back.
+
+New string: "Tournament page" (`AppBranding.Events.tournamentPage`), in seven languages; ru, es, fr, uk, pl and pt
+owe a native read. Tests: `TournamentPanelActionTests` (the cases above, and `throughTheViewModel`: `panelAction`
+through the view model, `show` taking the list's copy without telling the list, ignoring another tournament's and
+keeping what is loaded), `EventMapStackTests` (a tournament shares a game's pin; alone it is a pin under its name
+and the trophy) and the UI walk
+`LilySmokeTests.testTheMapPanelEntersATournament` (the Moabit Badminton Open joined from the panel, then invited
+to; the Kickers Cup's "Join with your team" opening its page). Screenshots, iPhone 17 Pro simulator (iOS 26.5):
+`tournament-badminton-open.png` and `tournaments-badminton-joined-kickers-sevens.png` under
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/map-panel/`. The evidence is the
+simulator's; the phone runs iOS 27.

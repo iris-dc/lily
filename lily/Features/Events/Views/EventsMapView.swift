@@ -1,9 +1,10 @@
 import MapKit
 import SwiftUI
 
-/// Map of the loaded events around the user's position. It opens on the user at the filter's radius whatever the pins
-/// show, so an empty search still shows where the user is. Events on one spot stack into one pin with a count
-/// (`EventMapStack`); selecting a pin pulls up its panel (`EventMapPanel`).
+/// Map of the loaded events, and the tournaments taking entries, around the user's position. It opens on the user
+/// at the filter's radius whatever the pins show, so an empty search still shows where the user is. What stands on
+/// one spot stacks into one pin with a count (`EventMapStack`); selecting a pin pulls up its panel
+/// (`EventMapPanel`).
 struct EventsMapView: View {
     let viewModel: EventListViewModel
     /// Whether the panel is up, for a screen that floats something where it stands.
@@ -13,6 +14,7 @@ struct EventsMapView: View {
     /// Set once the camera has been put on the user, at init or when the position arrived, so later drift never moves it.
     @State private var hasCenteredOnUser: Bool
     @State private var selectedStackID: EventMapStack.ID?
+    @State private var echo = MapSelectionEcho()
     @Environment(\.motion) private var motion
     @Environment(\.layoutMode) private var layoutMode
 
@@ -25,7 +27,11 @@ struct EventsMapView: View {
         _hasCenteredOnUser = State(initialValue: userRegion != nil)
     }
 
-    private var stacks: [EventMapStack] { EventMapStack.stacks(of: viewModel.visibleEvents) }
+    /// The games the filter leaves, then the tournaments: the filter is the games' own.
+    private var stacks: [EventMapStack] {
+        let tournaments = host.tournaments?.visibleTournaments ?? []
+        return EventMapStack.stacks(of: viewModel.visibleEvents.map(MapEntry.event) + tournaments.map(MapEntry.tournament))
+    }
 
     private var selectedStack: EventMapStack? {
         stacks.first { $0.id == selectedStackID }
@@ -71,27 +77,21 @@ struct EventsMapView: View {
 
     private var map: some View {
         MapReader { proxy in
-            Map(position: $position, selection: $selectedStackID) {
+            Map(position: $position, selection: mapKitSelection) {
                 UserAnnotation()
                 ForEach(stacks) { stack in
                     Annotation(stack.title, coordinate: stack.coordinate.clCoordinate, anchor: .bottom) {
-                        EventMapPin(type: stack.events[0].type,
+                        EventMapPin(symbolName: stack.entries[0].symbolName,
                                     isSelected: stack.id == selectedStackID,
-                                    count: stack.events.count,
+                                    count: stack.entries.count,
                                     selectionAnimation: selectionAnimation)
-                            // MapKit selects a tapped pin only once a double-tap zoom is ruled out, half a second
-                            // late; the pin's own tap selects at once, and the map's later write of the same id
-                            // is a no-op.
-                            .onTapGesture { selectedStackID = stack.id }
                     }
                     .tag(stack.id)
                 }
             }
-            // The same wait holds back MapKit's clearing of the selection; a tap clear of the pins clears it here,
-            // as the finger lifts.
-            .gesture(MapTapGesture { location in
-                if isClearOfPins(location, in: proxy) { selectedStackID = nil }
-            })
+            // MapKit selects and deselects only once a double-tap zoom is ruled out, half a second after a tap; the
+            // map answers every tap itself, as the finger lifts.
+            .gesture(MapTapGesture { location in answerTap(at: location, in: proxy) })
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
             .mapControls { MapUserLocationButton() }
         }
@@ -99,10 +99,32 @@ struct EventsMapView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.eventsMap)
     }
 
-    /// A tap on a pin, around it or on its title is the pin's own or MapKit's to answer (`MapTap`).
-    private func isClearOfPins(_ location: CGPoint, in proxy: MapProxy) -> Bool {
-        let anchors = stacks.compactMap { proxy.convert($0.coordinate.clCoordinate, to: .local) }
-        return MapTap.isClearOfPins(location, anchors: anchors)
+    /// What MapKit reads and reports. The map answers every tap itself and drops a selection whose pin is gone, so
+    /// MapKit is heard only when it selects a pin unasked (one activated through VoiceOver). Its answer to a tap the
+    /// map already answered is dropped, since for crowded pins it may name another pin than the one the tap was
+    /// nearest to; so is every deselection, which it also reports when it is brought back in line with the map's
+    /// own pick, and which would take the panel down.
+    private var mapKitSelection: Binding<EventMapStack.ID?> {
+        Binding {
+            selectedStackID
+        } set: { reported in
+            guard let reported, !echo.isEcho(at: .now) else { return }
+            selectedStackID = reported
+        }
+    }
+
+    /// Selects the pin the tap is for, or clears the selection on bare map (`MapTap`). A map that cannot yet say
+    /// where its pins stand leaves the tap to MapKit.
+    private func answerTap(at location: CGPoint, in proxy: MapProxy) {
+        let stacks = stacks
+        let pins = stacks.compactMap { stack in
+            proxy.convert(stack.coordinate.clCoordinate, to: .local).map {
+                MapTap.Pin(id: stack.id, anchor: $0, titleLength: stack.title.count)
+            }
+        }
+        guard !pins.isEmpty || stacks.isEmpty else { return }
+        selectedStackID = MapTap.pin(at: location, pins: pins)
+        echo.tapAnswered(at: .now)
     }
 
     /// The panel rises in; the one leaving fades where it stands, faster than the next rises, so two spots' words
@@ -114,11 +136,11 @@ struct EventsMapView: View {
     }
 
     /// Full width on a phone, a column on a wide map. Each spot's panel is a view of its own: another pin's takes
-    /// its place as a whole, starting at rest on its first event.
+    /// its place as a whole, starting at rest on its first entry.
     @ViewBuilder
     private var selectedStackPanel: some View {
         if let selectedStack {
-            EventMapPanel(stack: selectedStack, listing: viewModel, host: host) { selectedStackID = nil }
+            EventMapPanel(stack: selectedStack, events: viewModel, host: host) { selectedStackID = nil }
                 .frame(maxWidth: layoutMode.isRegular ? DesignTokens.Layout.mapPanelMaxWidth : .infinity)
                 .padding(.horizontal, DesignTokens.Layout.mapPanelMargin)
                 .padding(.bottom, DesignTokens.Spacing.sm)
@@ -128,10 +150,10 @@ struct EventsMapView: View {
     }
 }
 
-/// Glass pin carrying the event type glyph; grows and turns red when selected, and wears the count of the events
-/// stacked on its spot once there are several.
+/// Glass pin carrying its member's glyph (the sport of a game, the trophy of a tournament); grows and turns red when
+/// selected, and wears the count of what is stacked on its spot once there are several.
 struct EventMapPin: View {
-    let type: EventType
+    let symbolName: String
     let isSelected: Bool
     var count: Int = 1
     /// How the pin moves between its two looks. The map draws a pin outside the animation of the screen around it,
@@ -139,7 +161,7 @@ struct EventMapPin: View {
     var selectionAnimation: Animation?
 
     var body: some View {
-        Image(systemName: type.symbolName)
+        Image(systemName: symbolName)
             .font(.callout.weight(.semibold))
             .foregroundStyle(LilyTheme.selectionLabelColor(isSelected: isSelected))
             .frame(width: DesignTokens.Layout.mapPinSize, height: DesignTokens.Layout.mapPinSize)

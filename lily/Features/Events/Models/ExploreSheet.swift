@@ -8,8 +8,9 @@ nonisolated enum ExploreSheet: Identifiable, Hashable, Sendable {
     /// The creation wizard, carrying what the entry point seeds it with (a menu item or shortcut names its kind).
     case wizard(CreationSeed)
     case signIn
-    /// Inviting people to the event with this id.
+    /// Inviting people to the event, or the tournament, with this id.
     case inviteToEvent(String)
+    case inviteToTournament(String)
 
     /// Explicit now that a case carries a payload: one wizard presentation at a time, whatever its seed.
     var id: String {
@@ -17,6 +18,7 @@ nonisolated enum ExploreSheet: Identifiable, Hashable, Sendable {
         case .wizard: "wizard"
         case .signIn: "signIn"
         case .inviteToEvent(let id): "inviteToEvent-\(id)"
+        case .inviteToTournament(let id): "inviteToTournament-\(id)"
         }
     }
 

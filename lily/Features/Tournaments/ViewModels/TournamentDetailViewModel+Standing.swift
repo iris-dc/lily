@@ -23,6 +23,28 @@ extension TournamentDetailViewModel {
         } ?? .none
     }
 
+    /// What the map's panel offers for this tournament; nothing while it is unknown.
+    var panelAction: TournamentPanelAction {
+        tournament.map { TournamentPanelAction(tournament: $0, userID: identity.currentUserID, now: now()) } ?? .none
+    }
+
+    /// Takes the list's own newer copy of the tournament, for a surface that stays up over the list (the map's
+    /// panel); what is loaded under it stays, and the list is not told about a change that came from it.
+    func show(_ listed: Tournament) {
+        guard listed.id == destination.id else { return }
+        switch state {
+        case .previewing:
+            state = .previewing(listed)
+        case .loaded(let detail):
+            state = .loaded(TournamentDetail(tournament: listed,
+                                             entries: detail.entries,
+                                             matches: detail.matches,
+                                             standings: detail.standings))
+        case .loading, .notFound, .failed:
+            break
+        }
+    }
+
     var reportTarget: ReportTarget { .tournament(id: destination.id) }
 
     /// The winning entry's name once the tournament is completed; `nil` before and when the entry is unknown.

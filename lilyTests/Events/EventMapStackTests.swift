@@ -17,10 +17,10 @@ struct EventMapStackTests {
 
     @Test func distinctSpotsStaySinglePinsInFeedOrder() {
         let events = [event("A", at: Self.berlin), event("B", at: Self.munich)]
-        let stacks = EventMapStack.stacks(of: events)
+        let stacks = stacked(events)
 
         #expect(stacks.count == 2)
-        #expect(stacks.map(\.events) == [[events[0]], [events[1]]])
+        #expect(stacks.map(\.entries) == [[.event(events[0])], [.event(events[1])]])
         #expect(stacks[0].title == "A" && stacks[1].title == "B", "a single pin is labelled with its event")
     }
 
@@ -30,19 +30,19 @@ struct EventMapStackTests {
         let jitter = Coordinate(latitude: Self.berlin.latitude + 0.00001, longitude: Self.berlin.longitude)
         let events = [event("A", at: Self.berlin), event("B", at: Self.munich), event("C", at: jitter)]
 
-        let stacks = EventMapStack.stacks(of: events)
+        let stacks = stacked(events)
 
         #expect(stacks.count == 2)
-        #expect(stacks[0].events.map(\.title) == ["A", "C"] && stacks[1].events.map(\.title) == ["B"])
+        #expect(stacks[0].entries.map(\.title) == ["A", "C"] && stacks[1].entries.map(\.title) == ["B"])
         #expect(stacks[0].title == "Test Park", "a stack is labelled with the place the events share")
         #expect(stacks[0].coordinate == Self.berlin, "the first event's spot is where the pin stands")
-        #expect(stacks[0].id == EventMapStack.stacks(of: [events[0]])[0].id, "the id survives reloads")
+        #expect(stacks[0].id == stacked([events[0]])[0].id, "the id survives reloads")
     }
 
     /// Spots further apart than the radius stay their own pins.
     @Test func nearbyButDistinctSpotsDoNotStack() {
         let apart = Coordinate(latitude: Self.berlin.latitude + 0.001, longitude: Self.berlin.longitude)
-        #expect(EventMapStack.stacks(of: [event("A", at: Self.berlin), event("B", at: apart)]).count == 2)
+        #expect(stacked([event("A", at: Self.berlin), event("B", at: apart)]).count == 2)
     }
 
     /// About a metre apart but either side of a fourth-decimal rounding boundary: a grid split them into two pins
@@ -51,10 +51,10 @@ struct EventMapStackTests {
         let below = Coordinate(latitude: 52.520_149, longitude: 13.405)
         let above = Coordinate(latitude: 52.520_151, longitude: 13.405)
 
-        let stacks = EventMapStack.stacks(of: [event("A", at: below), event("B", at: above)])
+        let stacks = stacked([event("A", at: below), event("B", at: above)])
 
         #expect(stacks.count == 1)
-        #expect(stacks.first?.events.map(\.title) == ["A", "B"])
+        #expect(stacks.first?.entries.map(\.title) == ["A", "B"])
     }
 
     /// Membership is judged against a stack's first spot, so a chain of neighbours never drifts a pin across a block.
@@ -63,9 +63,9 @@ struct EventMapStackTests {
         let near = Coordinate(latitude: 52.520_07, longitude: 13.405)
         let far = Coordinate(latitude: 52.520_14, longitude: 13.405)
 
-        let stacks = EventMapStack.stacks(of: [event("A", at: first), event("B", at: near), event("C", at: far)])
+        let stacks = stacked([event("A", at: first), event("B", at: near), event("C", at: far)])
 
-        #expect(stacks.map { $0.events.map(\.title) } == [["A", "B"], ["C"]])
+        #expect(stacks.map { $0.entries.map(\.title) } == [["A", "B"], ["C"]])
     }
 
     /// Two stacks more than the radius apart whose first spots round to the same key still get distinct ids.
@@ -73,9 +73,36 @@ struct EventMapStackTests {
         let one = Coordinate(latitude: 52.520_051, longitude: 13.405_051)
         let other = Coordinate(latitude: 52.520_149, longitude: 13.405_149)
 
-        let stacks = EventMapStack.stacks(of: [event("A", at: one), event("B", at: other)])
+        let stacks = stacked([event("A", at: one), event("B", at: other)])
 
         #expect(stacks.count == 2)
         #expect(Set(stacks.map(\.id)).count == 2)
+    }
+
+    @Test("A game and a tournament at one venue share a pin, labelled with the place and stepped through in order")
+    func aTournamentStacksWithAGame() {
+        let game = event("A", at: Self.berlin)
+        let cup = Tournament.fixture(id: "A", name: "Cup")
+        let stacks = EventMapStack.stacks(of: [.event(game), .tournament(cup)])
+
+        #expect(stacks.count == 1)
+        #expect(stacks[0].entries == [.event(game), .tournament(cup)])
+        #expect(stacks[0].title == game.locationName)
+        #expect(Set(stacks[0].entries.map(\.id)).count == 2, "a game and a tournament with one id are two entries")
+    }
+
+    @Test("A tournament alone is its own pin, under its name and the trophy")
+    func aTournamentAlone() {
+        let cup = Tournament.fixture(name: "Cup")
+        let stacks = EventMapStack.stacks(of: [.tournament(cup)])
+
+        #expect(stacks.map(\.title) == ["Cup"])
+        #expect(stacks[0].entries[0].symbolName == DesignTokens.Symbols.tournament)
+        let game = event("A", at: Self.berlin)
+        #expect(MapEntry.event(game).symbolName == game.type.symbolName)
+    }
+
+    private func stacked(_ events: [SportEvent]) -> [EventMapStack] {
+        EventMapStack.stacks(of: events.map(MapEntry.event))
     }
 }

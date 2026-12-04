@@ -10,7 +10,7 @@ struct EventLocationMap: View {
         Button(action: event.location.openInMaps) {
             Map(initialPosition: .region(region), interactionModes: []) {
                 Annotation(event.locationName, coordinate: event.location.coordinate.clCoordinate, anchor: .bottom) {
-                    EventMapPin(type: event.type, isSelected: true)
+                    EventMapPin(symbolName: event.type.symbolName, isSelected: true)
                 }
             }
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))

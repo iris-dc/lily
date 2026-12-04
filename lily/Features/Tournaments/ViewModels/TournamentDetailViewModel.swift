@@ -20,7 +20,8 @@ final class TournamentDetailViewModel {
     }
 
     let destination: TournamentDestination
-    private(set) var state: State
+    /// Set by the extension files too (`show(_:)`), so the setter is the module's.
+    var state: State
     /// A load that failed while the opener's copy is on screen: the copy stays, the segment slot offers Try again.
     private(set) var previewLoadFailed = false
     private(set) var isBusy = false

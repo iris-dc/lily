@@ -7,7 +7,9 @@ Source: `lily/Features/Tournaments/Views/`
 The SwiftUI surfaces of the Tournaments feature, all `import SwiftUI` structs. Lists: the Explore carousel
 (`TournamentCarousel`, `TournamentTile`), Discover (`DiscoverTournamentsView`), a group's segment
 (`GroupTournamentsSegment`) and the shared card (`TournamentCard`, `TournamentCardList`, `TournamentStatusChip`), all
-reading a `TournamentListViewModel`. The detail (redesigned 2026-11-27): `TournamentDetailView` keeps the wiring while
+reading a `TournamentListViewModel`. On the Explore map (2026-12-04) a tournament's page of the pull-up panel is
+`TournamentMapPanelPage`, around a `TournamentDetailViewModel` of its own. The detail (redesigned 2026-11-27):
+`TournamentDetailView` keeps the wiring while
 `TournamentDetailView+Content.swift` draws the blocks — the centered `DetailHeader` with `TournamentOutcomeLine`,
 `TournamentFacts`, the People card, the caller's own `TournamentTeamCard` (2026-11-29; `TournamentTeamPlaceholder`
 in its place while a previewed detail of an entered team tournament loads), the About card, a results |
@@ -54,6 +56,14 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   (`EventTypeChip`, `TournamentStatusChip`, `GroupBadge` when hosted), name, `PlaceLine`, `EntriesBar`;
   `TournamentCardList(tournaments:distance:horizontalPadding:singleColumn:)` is an `AdaptiveCardGrid` of
   `NavigationLink(value: tournament.destination)` stamped `tournamentRow(id)`.
+- `[lily/Features/Tournaments/Views/TournamentMapPanelPage.swift:TournamentMapPanelPage]` (2026-12-04):
+  `init(tournament: Tournament, listing: TournamentListViewModel, isExpanded: Binding<Bool>, chrome:
+  MapPanelChrome)` — one tournament in the Explore map's panel (`EventMapPanel`,
+  [Events Views](../../Events/Views/EGM.md)), a `PullUpPanel`
+  ([Components](../../../Core/UI/Components/EGM.md)) whose summary, details and actions it fills. It owns a
+  `TournamentDetailViewModel` in `@State`, made in `init` through
+  `chrome.host.dependencies.makeTournamentDetailViewModel(for: tournament.destination, onChange:
+  listing.replace)`; its `distance` is `listing.distanceText(for: tournament)`, read in `init`.
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView]`: `init(viewModel:
   TournamentDetailViewModel, dependencies: AppDependencies)`; `@State section: TournamentDetailSection = .results`,
   `presentedSheet: Sheet?` (`edit`, `teamName`, `invite`, `report`, `match(id:)`, `addPlayer(entryID:)` —
@@ -296,6 +306,42 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), so the spinner remains only for a screen opened with nothing to
   start from, the `.task` still loads, and the states cross-fade under
   `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: viewModel.listState)` on `content`.
+- `[lily/Features/Tournaments/Views/TournamentMapPanelPage.swift:TournamentMapPanelPage]` (2026-12-04): the
+  tournament drawn is `viewModel.tournament ?? tournament`, the view model's copy first, since it takes a join's
+  answer first. The page never loads: its
+  view model starts from the copy the destination carries, or the session's cached detail when that is as new,
+  and fetches only as part of a write. The panel keys the page by the entry's id (`.id(entry.id)` in
+  `EventMapPanel`), so it lives as long as the tournament is the one shown, and `.onChange(of: tournament)` hands
+  the list's newer copy (an entry made on the tournament's own page, a reload) to `viewModel.show(_:)`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)), which does not call the list back.
+  Summary: the pager when given, then `MapPanelHeader(symbolName: type.symbolName, title: name, subtitle:,
+  onClose: chrome.onDismiss)`, whose subtitle is `AppBranding.Groups.caption([group, organiser])` for a group's
+  tournament and `AppBranding.People.organisedBy(name:)` otherwise (the organiser through
+  `Tombstone.displayName(organizerName, deleted:)`), then the start (`MapPanelStartFact(startsAt:)`: `startsAt`
+  in `LilyTheme.DateStyles.dateTime`, the detail its named, abbreviated relative form), the place
+  (`Symbols.location`, `locationName`, the detail `distance`) and the entries, a `MapPanelFillRow`: a
+  `CapacityMeter(fillRatio:isFull:isNearlyFull:)`, `entriesText`, and chips for `format.displayName` and, while
+  `isTeam`, `Copy.Create.teamSize(teamSize)`, on a row of their own under `Symbols.tournament` where one line
+  cannot hold both. Details, drawn only while pulled up: `MapPanelDescription(text: description)` (a rule, then
+  the description, up to `Layout.mapPanelDescriptionLines`, when its `nonBlankTrimmed` text is set), a
+  `MapPanelFact` of
+  `Copy.registrationCloses` with the date when `registrationClosesAt` is set, and a `MapPanelPageLink(value:
+  shown.destination, person: organiser, caption: People.organisedBy(name:), title:
+  AppBranding.Events.tournamentPage)` ("Tournament page"), which the stack's
+  `navigationDestination(for: TournamentDestination.self)` answers with the detail. The heading with the facts
+  (not the pager) and the details each wear `pullUpPanelTap(isExpanded:)`. Actions: `primary` under
+  `mapPanelPrimary`, switching on `viewModel.panelAction` ([`../Models/EGM.md`](../Models/EGM.md)): `.join` a
+  prominent `AsyncButton(Copy.join)` → `viewModel.join()`; `.signIn` a prominent `Button` with the same title →
+  `chrome.host.present(.signIn)`; `.team` a prominent `NavigationLink(value: shown.destination)` titled
+  `Copy.joinWithTeam`, since a team's name is asked for in a sheet the panel does not have; `.full` a prominent
+  `AsyncButton(Copy.full)` with no action, so disabled; `.entered` `MapPanelNotice(text: Copy.enteredNotice)` and
+  `.closed` `MapPanelNotice(text: Copy.registrationClosed)`, a line in `.secondary`; `.none` a `Spacer`. The
+  panel never offers a leave: its confirmation lives on the detail. Then `MapPanelSideActions(location:
+  shown.location, onInvite:)`: Directions (`mapPanelDirections`) → `shown.location.openInMaps()` and, only while
+  `viewModel.permissions.canInvite` (the page hands `nil` otherwise), Invite (`mapPanelInvite`) →
+  `chrome.host.present(.inviteToTournament(shown.id))`. The header, the facts, the fill row, the page link, the
+  description, the notice and the side actions are [Components](../../../Core/UI/Components/EGM.md)', shared with
+  the game's page.
 - `[lily/Features/Tournaments/Views/BracketView.swift:BracketView.body]`: `.accessibilityElement(children:
   .contain)` precedes every container identifier (`tournamentBracket`, `tournamentMatches`, `tournamentStandings`,
   the team `entryRow`); a later round's cell is framed to `BracketLayout.slotHeight` so it spans its feeders.
@@ -371,6 +417,15 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 - `[lily/Features/Tournaments/Views/TournamentCard.swift:TournamentCardList.body]`: navigation by value:
   `NavigationLink(value: tournament.destination)` and `TileLink` push `TournamentDestination`; "See all" pushes
   `DiscoverTournamentsDestination`.
+- `[lily/Features/Tournaments/Views/TournamentMapPanelPage.swift:TournamentMapPanelPage]` (2026-12-04): builds its
+  view model through `makeTournamentDetailViewModel(for:onChange: listing.replace)`; Join calls
+  `viewModel.join()`, the detail's own write (refetch, read-back, Mine reload and reminder offer included,
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), whose answer reaches the list through `replace`; the list's
+  newer copy goes to `viewModel.show(_:)`, which tells nobody; the page link
+  and "Join with your team" push `TournamentDestination` by value; a guest's Join and Invite go to the screen's
+  one sheet slot through `chrome.host.present` (`.signIn`, `.inviteToTournament(id)`); Directions leaves the app
+  for Apple Maps (`EventLocation.openInMaps()`); the close button and a drag down call `chrome.onDismiss`. It
+  runs no `.task` and never calls `loadIfNeeded`.
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.body]`: `.task(id:
   dependencies.tournamentChanges.version) { await viewModel.loadIfNeeded() }`; `.refreshable` and both Try again
   buttons call `viewModel.load()`; `.onChange(of: linkedMatchToShow)` presents the match sheet and calls
@@ -421,3 +476,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   2026-12-01) was removed 2026-12-01 with the hand-over. The placeholder, the menu's order, the
   spinner-free buttons, the centred action rows and the cross-fades have no test of their own: check them as
   rendered.
+- The map panel's page (2026-12-04): what its main control offers, and how its view model takes the list's copy,
+  are pinned by `lilyTests/Tournaments/TournamentPanelActionTests.swift`; the page is walked by
+  `LilySmokeTests.testTheMapPanelEntersATournament` (`lilyUITests/LilySmokeTests+Map.swift`): the mock's Moabit
+  Badminton Open reads "Join tournament" and "0 of 8 players", a tap makes it "1 of 8 players" with "You're in"
+  and Invite, which opens the invite sheet; the Kickers Cup reads "Join with your team", which opens its page. It
+  was looked at by screenshot on the iPhone 17 Pro simulator (iOS 26.5; `docs/notes/tournaments.md`, 2026-12-04).

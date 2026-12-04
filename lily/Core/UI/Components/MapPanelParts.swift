@@ -160,3 +160,81 @@ struct MapPanelPager: View {
         .accessibilityLabel(label)
     }
 }
+
+/// How full, with a short meter before the words and chips beside them, or under them where one line cannot hold
+/// both.
+struct MapPanelFillRow<Chips: View>: View {
+    /// The meter, or `nil` where there is no limit to fill.
+    let meter: CapacityMeter?
+    let text: String
+    /// Whether `chips` draws anything, and the glyph that heads them on a line of their own.
+    let hasChips: Bool
+    let chipsSymbolName: String
+    @ViewBuilder let chips: () -> Chips
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            MapPanelFactRow(symbolName: DesignTokens.Symbols.lookingFor) {
+                fill
+                Spacer(minLength: DesignTokens.Spacing.sm)
+                chips()
+            }
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                MapPanelFactRow(symbolName: DesignTokens.Symbols.lookingFor) {
+                    fill
+                    Spacer(minLength: 0)
+                }
+                if hasChips {
+                    MapPanelFactRow(symbolName: chipsSymbolName) {
+                        chips()
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var fill: some View {
+        if let meter {
+            meter
+                .frame(width: DesignTokens.Layout.mapPanelMeterWidth)
+        }
+        Text(text)
+            .foregroundStyle(Color.lilyInk)
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+/// The way from a pulled-up panel to the page of what it shows: who is behind it on the leading side, the page's
+/// name and the chevron on the trailing one.
+struct MapPanelPageLink<Value: Hashable>: View {
+    let value: Value
+    /// The person behind it, for the initials, and the line that names them.
+    let person: String
+    let caption: String
+    let title: String
+    @Environment(\.motion) private var motion
+
+    var body: some View {
+        NavigationLink(value: value) {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                AvatarCircle(initials: person.initials, size: DesignTokens.Layout.avatarSmall)
+                Text(caption)
+                    .foregroundStyle(Color.lilyInk)
+                    .lineLimit(1)
+                Spacer(minLength: DesignTokens.Spacing.sm)
+                Text(title)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                Image(systemName: DesignTokens.Symbols.chevron)
+                    .foregroundStyle(Color.lilyAccent)
+            }
+            .font(LilyTheme.Fonts.caption)
+            .frame(minHeight: DesignTokens.Layout.controlHeight)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressFeedbackButtonStyle(motion: motion))
+        .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPage)
+    }
+}

@@ -96,7 +96,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   from a stack's first spot): one pin per spot, labelled with the shared place
   and wearing the count on an accent badge once there are several, and the selected stack shows a card per member,
   each opening its own detail (before, the pin behind could never be selected) (superseded 2026-12-04: one panel
-  showing one event at a time, with a pager between the events of the spot). (2) The detail's map card is a Button
+  showing one event at a time, with a pager between the events of the spot; later that day the stack took
+  tournaments too, its members `entries: [MapEntry]`). (2) The detail's map card is a Button
   handing the spot to Apple Maps (`MKMapItem(location:address:)` named after the place) with an "Open in Maps" chip,
   since the inline map stays non-interactive on purpose. (3) The create form's Where section offers the geocoder's
   places while the name is typed (`GeocodingService.suggestions(for:)`: MKLocalSearch live (superseded 2026-11-12: MapKit's completer, see below), the demo cities in the
@@ -140,7 +141,9 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   card list, its cap `mapCardListMaxHeight` and `floatingButtonFootprint` went with the pull-up panel, and
   `mapSelectedCard` names the panel's container, no longer a button; the `.zIndex(1)`, the one
   `.snappy(Duration.fast)` on the selection and the pin's own tap stand, and the press style, Core's
-  `PressFeedbackButtonStyle`, is on the panel's link to the event's page.)
+  `PressFeedbackButtonStyle`, is on the panel's link to the event's page.) (2026-12-04, later: the pin's own
+  `onTapGesture` is gone too; the map's one tap recognizer selects the pin, as fast. See "Tournaments stand on the
+  Explore map" below.)
 - **The map card and the many-events list (2026-11-06, on the user's "the event button from the map menu is very
   boring", "make it more clear that it's a scrollable list when there are many events").** (Superseded 2026-12-04:
   `EventPreviewCard`, `EventMapCardList`, `MapCardListEdges` with its tests, their tokens and the strings "%lld
@@ -540,7 +543,10 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   own taps with `MapTapGesture` and clears the selection itself. A first version read the tap off a
   `DragGesture(minimumDistance: 0)`; the review turned it down: it judged only the end displacement, and a real
   two-finger pinch, whose fingers land apart in time, might have read as a tap. The recognizer is a tap by UIKit's
-  rules instead.
+  rules instead. (Corrected 2026-12-04, later: UIKit's rules were too loose for a map. Its tap recognizer forgave
+  a finger a 36 pt drag and reported a tap on bare map, which dropped the panel under a short pan, though not a
+  50 pt one; the recognizer is now the app's own `MapTapRecognizer`, which fails once the finger has travelled
+  more than `mapTapSlop`, 10 pt. See "Tournaments stand on the Explore map" below.)
   Not every tap may clear at once. MapKit selects a pin from more than the pin: probes that tapped grids of points
   around pins, with the app's own handling off (`reviews/2026-12-04-corrections/map/probe-mapkit-hit-zone.txt`),
   found it selecting 38 pt either side of the 40 pt pin's centre but not 42, 58 pt above its anchor but not 60,
@@ -552,12 +558,20 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   size, `mapPinTitleWidth` 170, `mapPinTitleHeight` 44), and a tap inside is left to MapKit, half a second late
   as before: clearing there at once made the card hide and come back when MapKit then selected the
   pin (seen in a scratch test), and selecting there ourselves would be wrong wherever the room is a guess (review).
+  (Superseded 2026-12-04, later: the map answers every tap itself through `MapTap.pin(at:pins:)`, a tap on a pin,
+  on its title or in its margin included; `isClearOfPins` and the pin's own tap are gone and nothing is left to
+  MapKit. The zones still follow the measurements above: the margin stays 20, and the title's room, one 170 by 44
+  rectangle for every pin here, is reckoned from each title's length (`mapPinTitleWidth` is gone). See
+  "Tournaments stand on the Explore map" below.)
   A touch on a map control is refused by the recognizer's delegate (`MapTapGesture.isOnAControl`: a `UIControl`,
   or one of MapKit's controls by name, since their headers declare plain views); without that the location button
   hid the card, which MapKit never did. Trade-offs, accepted: the first tap of a double-tap zoom hides the card;
   and on a dense map the reserved rooms of neighbouring pins merge (a title's room is reserved even where MapKit
   hides the title), so a tap between close pins still waits for MapKit. The mock's nine pins at the opening zoom
-  are such a cluster; real data spreads wider. To judge on the phone with the Gdańsk data.
+  are such a cluster; real data spreads wider. To judge on the phone with the Gdańsk data. (Superseded 2026-12-04,
+  later: no tap waits for MapKit any more; where the zones of close pins overlap, a pin's body takes the tap
+  before a title and a title before a margin, the nearest pin among equals, at once. The first tap of a
+  double-tap zoom on or near a pin now selects it.)
   The switch: 60 fps frames of a pin-to-pin change showed one card's words dissolving into the other's while the
   card changed height. The cards of a stack now carry `.id(stack.id)`, so another pin's replace them as a whole:
   the new ones rise in, the old fade where they stand in 0.1 s (`Duration.mapCardLeave`), which is also how a
@@ -572,7 +586,10 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   on a tap and on the first tap of a double tap, which MapKit alone never does, and stays through its own tap, a
   tap on the pin's title, a pan and a pinch, both of which must also move the map; with the clear disabled the
   test fails at the double tap) (the card's own tap left the test later the same day: a tap on the panel's words
-  pulls it up, see the next entry). The location button keeping the card was run once on the simulator and is not in
+  pulls it up, see the next entry) (2026-12-04, later: `MapTapTests` was rewritten for `pin(at:pins:)`, and the
+  UI test walks "Hills ride" on a zoomed-in map instead of the one football pin the filter left; a tap on the title
+  now selects the pin the title belongs to, at once, so the panel stays as before). The location button keeping the
+  card was run once on the simulator and is not in
   the test: the button asks Core Location, which a test run does not own. A UI test cannot read the speed; the measurement above
   stands for it. Not checked on the phone (iOS 27; the simulator is 26.5), where a real pinch and rotation with a
   card up are the things to try.
@@ -581,7 +598,7 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   richer card, a carousel, a pull-up panel and a callout on the pin (screenshots in
   `reviews/2026-12-04-corrections/map-card-options/`). The owner chose the pull-up panel, with Join or Leave,
   Directions and Invite on it, and asked for tournaments on the map too. Tournaments are not in this change; they
-  follow as a second step.
+  follow as a second step. (Done 2026-12-04, later: the next entry.)
   The panel. `PullUpPanel` (`Core/UI/Components`) is a glass panel (`lilyGlass`, corners `mapPanelRadius` 28) on
   the map's bottom edge with two heights: a grabber, the `summary` and the `actions` at rest, the `details` between
   them while `isExpanded`. The grabber, a button labelled "Show details" or "Hide details" for those who cannot
@@ -601,7 +618,10 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   title over one line on who is behind it, the close button), `MapPanelFactRow` and `MapPanelFact` (an accent
   glyph, the fact in ink and a quieter detail trailing; at accessibility sizes the detail goes under the words and
   both wrap), `MapPanelChip` (ink on a faint ink wash, since glass on the panel's glass reads muddy) and
-  `MapPanelPager`.
+  `MapPanelPager`. (2026-12-04, later: also `MapPanelFillRow` and `MapPanelPageLink`, the spots row and the row to
+  the event's page, and in `MapPanelActions.swift` `MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`
+  and `MapPanelSideActions`, all taken out of `EventMapPanelPage` as they were drawn, for the tournament's page to
+  share.)
   The event in it. `EventMapPanel` shows one event of the selected `EventMapStack` at a time. A spot with several
   gets a pager above the heading (the place, "2 of 3", previous and next), not a list; each event's page carries
   `.id(event.id)`, so one event's join never shows on its neighbour, while the pulled-up state is the panel's and
@@ -609,6 +629,9 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   spot's events does not change the page under the reader; it shows the first event until a step is taken, and
   again when the one shown has left the spot. A tap on the heading and the facts, or on the details, pulls the
   panel up or folds it; the pager, the actions and the link to the event's page keep their own taps.
+  (2026-12-04, later: the stack's members are `entries: [MapEntry]`, games and tournaments, where it held `events`;
+  `shownID` is a `MapEntry.ID` and every page is keyed by it; the panel is `EventMapPanel(stack:events:host:
+  onDismiss:)`, its list parameter renamed from `listing`; and the page's `Chrome` is the shared `MapPanelChrome`.)
   `EventMapPanelPage` draws the heading (the title over "Hosted by …", or over the group and the
   host), the start in the app's one date-time style with the relative start trailing, the place with the distance,
   and the spots with a short `CapacityMeter` beside the price and the level as chips (on a row of their own where
@@ -633,14 +656,16 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   `isPanelUp` through `onChange(of: selectedStack != nil, initial: true)`, clears it on disappear and says it
   again on appear, because a page pushed over the map makes it disappear with its selection kept.
   `EventsMapHost` carries what the panel needs from the screen: the dependencies and `present: (ExploreSheet) ->
-  Void`. `EventListView` keeps `isMapPanelUp` and takes the "+" out of the tree, on an opacity transition, while
+  Void` (2026-12-04, later: and `tournaments`, Explore's list of them). `EventListView` keeps `isMapPanelUp` and
+  takes the "+" out of the tree, on an opacity transition, while
   the map is the whole content, its panel is up and the width is compact (`hidesCreateButton`): on a phone the
   panel stands where the "+" floats. On a regular width the panel is a column at the leading edge and the two
   never meet, so the "+" stays; on a wide window it is over the content column, not the map pane.
   `presentFromMap(_:)` guards the screen's one sheet slot (nothing while a sheet is up, and never the wizard,
   whose model only the "+" makes), logs "Guest asked to join from the map; showing sign-in" at info under `.auth`
   and presents; `ExploreSheet` gained `.inviteToEvent(id)`, for which `sheetContent(for:)` draws
-  `InvitePeopleSheet` over `makeEventInvitePeopleViewModel(for:)`.
+  `InvitePeopleSheet` over `makeEventInvitePeopleViewModel(for:)` (2026-12-04, later: and
+  `.inviteToTournament(id)`, the same sheet over `makeTournamentInvitePeopleViewModel(for:)`).
   Deleted: `EventMapCardList`, `EventPreviewCard`, `MapCardListEdges` and `MapCardListEdgesTests`; the tokens
   `mapCardMarkSize`, `mapCardMeterWidth`, `mapCardTitleLines`, `mapCardListFade`, `mapCardVisibleShare`,
   `mapCardListUnmeasuredHeight`, `mapCardEdgeSlack`, `mapMorePillEntryScale`, `mapSelectedCardWidth`,
@@ -666,7 +691,11 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   Leave and "3 spots left" into "2 spots left", Invite appears once joined and opens the invite sheet, Leave
   turns back into Join); `LilySmokeTests.testMapSelectedCardStaysAboveTheTabBar` measures the panel against the
   tab bar. The tests in `LilySmokeTests+Map` ask for a pin as `app.otherElements[title]` (`mapPin`), because the
-  panel's heading carries the same words as text. No test pins the new log line.
+  panel's heading carries the same words as text. No test pins the new log line. (2026-12-04, later: the first
+  three of these walk "Hills ride" on a zoomed-in map, since a tournament's pin now stands half over "Sunset
+  5-a-side"; the pulled-up panel is known by that game's description, "60 km with two proper climbs", not by
+  "Looking for", which it does not state, and the tap on the panel's words lands on its place, "Old Mill Car
+  Park".)
   Evidence: screenshots from the iPhone 17 Pro and iPad Pro 13-inch simulators (iOS 26.5) under
   `reviews/2026-12-04-corrections/map-panel/`: `phone-guest-rest-open-user-rest-joined.png`,
   `pager-and-ax-before-scroll.png` (the pager on a spot with two events, captured with the mock feed temporarily at
@@ -679,7 +708,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   of the main control; several events on one spot are a pager, not a list; on a phone the "+" leaves while the
   panel is up; the date is the app's one date-time style, with the year.
   Open: not checked on the phone (iOS 27; the simulator is 26.5); no film of the drag was taken; the new strings
-  owe a native read in ru, es, fr, uk, pl and pt; tournaments on the map are the next step; the leave from the
+  owe a native read in ru, es, fr, uk, pl and pt; tournaments on the map are the next step (done 2026-12-04,
+  later: the next entry); the leave from the
   panel asks for no confirmation, like the detail's.
   Review of the panel (2026-12-04, same day) and what it changed: the "+" came back over the panel after a page
   pushed from it was popped (`isPanelUp` is written again in `onAppear`; the UI test asserts it); the pager follows
@@ -691,3 +721,143 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   a list load already out when a join lands can put the pre-join copy back on the panel until the next reload
   (`show`); a join from the panel also loads the roster the panel never shows (one GET, the detail's own
   `update`). The final tree's look: `reviews/2026-12-04-corrections/map-panel/final-rest-open.png`.
+- **Tournaments stand on the Explore map, and the map answers every tap itself (2026-12-04, later; the owner asked
+  for tournaments on the map when choosing the panel).** Two parts; the second was forced by the first.
+  Tournaments on the map. `MapEntry` (`Features/Events/Models`) is what a pin stands for: `.event(SportEvent)` or
+  `.tournament(Tournament)`, with an `id` unique across both kinds ("event:<id>", "tournament:<id>": a game and a
+  tournament are different rows and may share an id), the `location`, the `title` (a tournament's name) and the
+  pin's `symbolName`: the sport for a game, the trophy (`Symbols.tournament`) for a tournament, so the two are
+  told apart on the map. `EventMapStack` holds `entries: [MapEntry]` (`events` before) and `stacks(of:)` takes
+  entries, by the same 11 m rule: a game and a tournament at one venue share a pin labelled with the place, and a
+  pin wears the glyph of its first member. The map's entries are the events the filter leaves (`visibleEvents`),
+  then `host.tournaments?.visibleTournaments`. `EventsMapHost.tournaments` is Explore's own list
+  (`dependencies.lists.exploreTournaments`: the public tournaments in registration, what the carousel shows), set
+  in `EventListView.mapHost` and `nil` while `AppConfig.FeatureFlags.tournaments` is off. The map asks the
+  backend for nothing new: the shell and the Explore tab load that list as before. The events filter does not
+  narrow tournaments; its criteria are the games' own. `EventMapPin` takes the glyph, not the type
+  (`EventMapPin(symbolName:isSelected:count:selectionAnimation:)`), and `EventLocationMap` hands it
+  `event.type.symbolName`.
+  The panel. `EventMapPanel(stack:events:host:onDismiss:)` pages over the entries (`shownID` is a `MapEntry.ID`,
+  and each page is keyed `.id(entry.id)`) and draws a game as before and a tournament as `TournamentMapPanelPage`
+  (`Features/Tournaments/Views`), over the same `PullUpPanel`. What a page takes from the panel is
+  `MapPanelChrome` (the host, `onDismiss`, the pager; `EventMapPanelPage.Chrome` before), and what both pages draw
+  alike moved to `Core/UI/Components`: `MapPanelFillRow` (the meter, the words, and chips beside them or under
+  them) and `MapPanelPageLink` (the row to the page) in `MapPanelParts.swift`; `MapPanelStartFact` (the start
+  with how soon), `MapPanelDescription` (the rule and the description under it), `MapPanelNotice` (a line in
+  place of the main control) and `MapPanelSideActions` (Directions, and Invite for a caller who may) in the new
+  `MapPanelActions.swift`. The tournament's page at rest: the sport's mark, the name over "Organised by …" (or
+  over the group and the organiser), the start with how soon, the place with how far, and the entries ("0 of 8
+  players", "4 of 8 teams") behind a `CapacityMeter`, with the format and, for teams, "Teams of 5" as chips, on a
+  row of their own under the trophy glyph where one line cannot hold both. Pulled up: a rule, the description (up
+  to 4 lines), "Registration closes" with its date when one is set, and the row "Tournament page" that pushes the
+  tournament's `TournamentDestination`. The actions: the main control, Directions and, while
+  `permissions.canInvite` (the organiser or an entrant while registration is open), Invite, which asks the host
+  for `ExploreSheet.inviteToTournament(id)`; `sheetContent(for:)` draws `InvitePeopleSheet` over
+  `makeTournamentInvitePeopleViewModel(for:)`.
+  The rules are the detail's, folded for a panel with no sheets of its own. The page owns a
+  `TournamentDetailViewModel` made through `makeTournamentDetailViewModel(for: tournament.destination, onChange:
+  listing.replace)`; it starts from the list's copy, or from the session's cached detail when that is as new, and
+  fetches nothing until a write. What the main control offers is `TournamentPanelAction`
+  (`TournamentDetailViewModel.panelAction`), `TournamentParticipation` case by case: `.join`, an individual's
+  one-tap "Join tournament" (the detail's `join()`); `.team`, "Join with your team" as a link to the tournament's
+  page, where the team's name is asked for; `.entered`, the line "You're in", for the detail's `leave` and
+  `entered` alike, since a leave is confirmed on the page and stays there; `.full`, the disabled "Tournament is
+  full"; `.closed`, the line "Registration closed"; `.signIn`, for a guest on a tournament that takes entries and
+  has room, the same "Join tournament" leading to sign-in (through `presentFromMap`, so the same log line as a
+  game's); `.none` for a guest otherwise. A join from the panel is the detail's write, so its answer reaches the
+  list through `replace`. The other way, `.onChange(of: tournament)` hands the list's newer copy to
+  `TournamentDetailViewModel.show(_:)`, new and the twin of the event's: it takes the copy without calling
+  `onChange`, keeps the entries, matches and standings loaded under it, and ignores another tournament's copy.
+  And so that an entry made on the tournament's own page reaches the panel, `EventListView` passes
+  `onTournamentChange: dependencies.lists.exploreTournaments.replace` to `groupDestinations`: a detail pushed on
+  Explore's stack hands its change straight to Explore's list, where the default only records a change for the
+  lists to reload on, and the panel is right on the way back.
+  A new tap model. With tournaments on the map the mock has pins that crowd: "Kickers Cup" stands half over
+  "Sunset 5-a-side" even zoomed in, and at the opening zoom it is next to "Doubles, all levels". Two UI tests
+  failed the same way: a tap on one pin showed its panel, and about half a second later the panel switched to the
+  neighbour's. The pin's own `onTapGesture` had picked the pin under the finger at once, and MapKit's delayed
+  report of the same tap (a deselection, then a selection) named another pin. The comment the tap fix left on
+  that gesture, that MapKit's later write is of the same id and so a no-op, does not hold for crowded pins.
+  Now the map answers every tap itself: `MapTapGesture` → `EventsMapView.answerTap(at:in:)` →
+  `MapTap.pin(at:pins:)`, which names the stack of the pin the tap is for, or `nil` for bare map; the selection
+  becomes that stack, or is cleared. `answerTap` hands it one `MapTap.Pin(id:anchor:titleLength:)` per stack: the
+  stack's id, the point the pin stands on (its bottom centre, from `MapProxy.convert`) and the number of
+  characters in its title. A pin takes a tap in three zones, ranked: its body (the square at the selected size,
+  46 pt, about the pin's centre), then the title under it, then the margin `mapPinTapMargin` (20 pt) around the
+  body. The title is not in the view tree, so its room is reckoned from its length: `mapPinTitleCharacterWidth`
+  (6 pt) a character plus `mapPinTitlePadding` (16), no wider than `mapPinTitleMaxWidth` (170, where MapKit wraps
+  a title), centred on the anchor, and `mapPinTitleHeight` (34) down from it, or `mapPinTitleTwoLineHeight` (44)
+  for a title longer than `mapPinTitleWrapLength` (24 characters). Where the zones of several pins overlap the
+  lower rank wins, a body before a neighbour's title and a title before a neighbour's margin, and of equals the
+  pin whose centre is nearest, whatever the order they come in. The numbers follow the measurements of MapKit's
+  own selection zone (`reviews/2026-12-04-corrections/map/probe-mapkit-hit-zone.txt`, in the tap fix above), so
+  what selected a pin for MapKit still selects it, a visible title included; `mapPinTitleWidth` is
+  gone. The pins' own `onTapGesture` and `MapTap.isClearOfPins` are gone and nothing is left to MapKit, so a tap
+  on a title or in a margin selects at once, and the wait between close pins, an open point of the tap fix
+  above, is gone. One exception: while the map cannot place any of its pins (`MapProxy.convert` answers for none
+  though there are stacks), `answerTap` does nothing and the tap is MapKit's.
+  `Map(selection:)` takes a binding, `mapKitSelection`, in place of the state: its setter drops what MapKit
+  reports within `AppConfig.Events.mapSelectionEchoSeconds` (1 s) of a tap the map answered (`MapSelectionEcho`,
+  in `Features/Events/Models`, held in `@State`: `tapAnswered(at:)`, `isEcho(at:)`), so a selection MapKit makes
+  with no tap before it (VoiceOver activating an annotation) stands. Everything
+  reported inside the window is the echo, not the first report alone, since MapKit reports a deselection and then
+  a selection for one tap. The setter also ignores every deselection MapKit reports, whenever it comes (`guard
+  let reported`): MapKit reports one as well when it is brought back in line with the map's own pick, and that
+  would take the panel down. Nothing is lost by it, since the map clears the selection itself, on a tap on bare
+  map, by the panel's close button or its drag down, and when the selected pin is gone (`onChange(of:
+  stacks.map(\.id))`); MapKit is heard only when it selects a pin unasked. The guard was added while chasing a
+  dropped panel and kept; the drop itself had another cause, the recognizer.
+  The tap recognizer is the app's own. The UI test of this change pans the map by 36 pt with a panel up, and the
+  panel dropped: the `UITapGestureRecognizer` of the tap fix had forgiven that travel and reported a tap on bare
+  map. A 50 pt pan in `testATapOnTheMapHidesTheSelectedCard` was never forgiven, so UIKit's tolerance lies
+  between the two, and a short drag of the map is not a tap. `MapTapGesture` now makes a `MapTapRecognizer` (a
+  `UIGestureRecognizer` subclass in the same file): one finger, failed as soon as that finger has travelled more
+  than `DesignTokens.Layout.mapTapSlop` (10 pt) from where it landed or a second finger joins, and recognised in
+  `touchesEnded`, so still as the finger lifts. The control filter and the simultaneous recognition are the
+  coordinator's, unchanged.
+  The model before the review of this change was narrower: a 14 pt margin, one fixed title room of 130 by 34 for
+  every pin and the nearest centre alone, a touch target of the app's own choosing. The review put the zones back
+  on the measurements, so that a visible title stays tappable, and added the ranks.
+  Trade-offs, accepted: a tap in the margin beside a pin, or under it where a title could be, selects that pin
+  rather than dismissing the panel, as it did for MapKit (the title's room is reserved whether or not MapKit
+  shows the title); the room is reckoned by the character, not read from the drawn title, so its ends are
+  approximate; a VoiceOver activation within a second of a touch tap is dropped; and the first tap of a
+  double-tap zoom on or near a pin selects it (on bare map it still hides the panel).
+  Tests: `MapTapTests`, rewritten for `pin(at:pins:)` (`onAPinOrAroundIt`; `onATitle`, as far as the title is
+  long; `aLongTitle`, wider up to where MapKit wraps and then two lines tall; `bareMap`; `crowdedPins`, the
+  nearest centre whatever the order; `bodyThenTitleThenMargin`, a pin standing on another's title keeps the tap
+  on its body, and a title's end inside a neighbour's margin stays the title's); `MapSelectionEchoTests` (what
+  MapKit reports within the window is the tap's echo, the deselection and the selection alike; a report with no
+  tap before it, or one after the window, is MapKit's own; the latest tap is the one a report answers);
+  `EventMapStackTests` (new: a game and a tournament at one venue share a pin under the place and stay two
+  entries though their rows share an id; a tournament alone is a pin under its name and the trophy);
+  `TournamentPanelActionTests` (an individual joins and a team is sent to the page; an entrant is told so with
+  registration open or closed; a full tournament and a closed one say so; a guest gets the join that leads to
+  sign-in where they could enter, and nothing where nobody could; and `throughTheViewModel`: `panelAction`
+  through the view model, and `show` taking the list's copy without telling the list, ignoring another
+  tournament's and keeping what is loaded); `CreateIntentPolicyTests.anIntentOverAnOpenSheetIsConsumedWithoutPresenting`
+  counts the tournament's invite sheet among the open sheets. `MapTapGestureTests` (the control filter) is
+  unchanged; no unit test drives `MapTapRecognizer`, whose slop is held by the UI test's pan. UI, in
+  `LilySmokeTests+Map`:
+  `testTheMapPanelEntersATournament` (signed in, the map zoomed in: "Moabit Badminton Open" offers "Join
+  tournament" at "0 of 8 players"; joined, the panel shows "1 of 8 players", "You're in" and Invite, which opens
+  the invite sheet; "Kickers Cup", tapped on its side away from the game's pin it stands half over, offers "Join
+  with your team"; no "Leave", the game's control, appears in the two seconds after; a 36 pt pan of the map then
+  leaves the panel up and the cup's; and the control opens the tournament's page), and
+  `testTheMapPanelJoinsLeavesAndInvites`, which had failed on the takeover and passes again; it keeps the tennis
+  filter and "Doubles, all levels" at the opening zoom, where the tournaments' pins, which the filter leaves,
+  stand beside it. The three other tests of the file zoom the map in (`zoomMapIn`, a pinch) and walk "Hills
+  ride", which stands clear of every other pin.
+  Evidence: screenshots from the iPhone 17 Pro simulator (iOS 26.5) under
+  `reviews/2026-12-04-corrections/map-panel/`: `tournaments-map-default-zoom.png` (the opening zoom, the mock's
+  pins in one cluster with a trophy among them), `tournament-badminton-open.png` (the Badminton Open's panel
+  pulled up, before the join) and `tournaments-badminton-joined-kickers-sevens.png` (four frames: the Badminton
+  Open at rest, then pulled up once joined; "Kickers Cup" selected under the red trophy pin with "Join with your
+  team"; "Tempelhof Sevens" with "You're in").
+  Open, known: after a dropped echo MapKit's own idea of the selection can differ from the app's. The app draws
+  its own pick, a deselection MapKit reports later is ignored by the setter's guard, and a later update of the
+  map has not been seen to disturb the pick (the UI test pans the map after the tap and the panel stays the
+  cup's), but that is not ruled out on a phone. The evidence is the simulator's
+  (iOS 26.5; the phone runs iOS 27), so the zones around a pin, the 10 pt slop of a tap and the second-long echo
+  window, with VoiceOver too, are the things to try there. "Tournament page" owes a native read in ru, es, fr,
+  uk, pl and pt.

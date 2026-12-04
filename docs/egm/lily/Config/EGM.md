@@ -24,6 +24,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (same file, 2026-11-07: `pollInterval` = 2 s, how often the locked delete flow re-reads `GET /api/me`),
   `Events` extras in `lily/Config/AppConfig+Events.swift` (`mapStackRadiusMeters` 11 (an event joins the first stack
   whose first spot lies within it), `mapStackDecimals` 4 (only names a stack: its first spot rounded),
+  `mapSelectionEchoSeconds` 1 (2026-12-04: how long after the map answered a tap MapKit's own report of it, which
+  comes about half a second later, may still arrive; a selection MapKit reports within it is that tap's echo,
+  `MapSelectionEcho`; `lily/Config/AppConfig+Events.swift:AppConfig.Events.mapSelectionEchoSeconds`),
   `placeSuggestionCount` 3, `placeSuggestionDebounce` 300 ms, `placeSuggestionMinimumQuery` 2,
   `placeSearchRegionMeters` 100,000 (the side of the region the geocoder and the suggestions favour around the draft's
   spot or the user; a hint only, so a city name still lands on the city); 2026-11-06;
@@ -223,13 +226,16 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   own, one entry each." for one — two catalog keys in all seven languages), `Tournaments.Match.score(_:_:)`,
   `Tournaments.Match.status(_: MatchStatus)`, `Feedback.tooLong(limit:)`, `Moderation.blockConfirmationTitle(name:)`.
 - The map's panel for a selected pin (2026-12-04), all in `lily/Config/AppBranding+EventsMap.swift`, an extension
-  of `AppBranding.Events`: `eventPage` ("Event page", the link from a pulled-up panel to the event's own page),
-  `showDetails` and `hideDetails` ("Show details", "Hide details", the grabber's two labels, for those who cannot
-  drag), `position(_:of:)` ("%lld of %lld", which of the events on one spot the panel shows) and the pager's steps
+  of `AppBranding.Events`: `eventPage` ("Event page", the link from a pulled-up panel to the event's own page)
+  and `tournamentPage` ("Tournament page", the same link on a tournament's page of the panel, added later that
+  day), `showDetails` and `hideDetails` ("Show details", "Hide details", the grabber's two labels, for those who cannot
+  drag), `position(_:of:)` ("%lld of %lld", which of the games and tournaments on one spot the panel shows) and
+  the pager's steps
   `previousHere` and `nextHere`, the role keys "Previous (here)" and "Next (here)" with the English values
   "Previous" and "Next" (`lily/Config/AppBranding+EventsMap.swift:AppBranding.Events.eventPage`,
+  `AppBranding.Events.tournamentPage`,
   `AppBranding.Events.showDetails`, `AppBranding.Events.hideDetails`, `AppBranding.Events.position(_:of:)`,
-  `AppBranding.Events.previousHere`, `AppBranding.Events.nextHere`). The six keys are in the catalog in all seven
+  `AppBranding.Events.previousHere`, `AppBranding.Events.nextHere`). The seven keys are in the catalog in all seven
   languages; ru, es, fr, uk, pl and pt owe a native read. (From 2026-11-06 until the map's card list was deleted
   2026-12-04 the file held that list's `eventsHere(_:)`, "%lld events here", and `moreBelow(_:)`, "+%lld more";
   both keys left the catalog.)
@@ -320,7 +326,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   ember), `driftWeights [0.5, 0.3, 0.2]`, `grainSeed 0x4C69_6C79`),
   `Typography` (`headlineSize 44`, `headlineTracking -1.8`, `titleTracking -0.5`), `Symbols` (SF Symbol names:
   `home = "house"`, `explore = "magnifyingglass"` (`"binoculars"` until 2026-12-03), `game = "calendar"`,
-  `profile = "person"`, `groups = "person.3"`, `tournament = "trophy"`, `passwordShow = "eye"` and
+  `profile = "person"`, `groups = "person.3"`, `tournament = "trophy"` (since 2026-12-04 also a tournament's pin
+  on the Explore map, `MapEntry.symbolName`), `passwordShow = "eye"` and
   `passwordHide = "eye.slash"` (2026-12-03, the eye in a password field), ...), `MessageArrival` (`+Groups.swift`),
   `TabBar.symbolWeight: UIImage.SymbolWeight = .bold` (`.light` until 2026-12-03: the tab glyphs are plain outline
   shapes drawn bold, the owner's "icons less detailed, more bold") plus the drawn
@@ -385,9 +392,18 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   bottom bar, whose inset the keyboard's safe area swallows). In `DesignTokens.swift`,
   `Layout.pressedCardScale` is 0.97 (`mapCardListMaxHeight`, `mapSelectedCardWidth` and `floatingButtonFootprint`
   stood beside it until 2026-12-04, when the map's card list, and the room it kept beside the "+", were deleted;
-  `DesignTokens+Groups.swift` lost `accessibilityPreviewLines` the same way); `mapPinTapMargin 20`,
-  `mapPinTitleWidth 170` and
-  `mapPinTitleHeight 44` (2026-12-04) are the room around a pin where MapKit still selects it (`MapTap`). The People card's avatar stack
+  `DesignTokens+Groups.swift` lost `accessibilityPreviewLines` the same way). `mapTapSlop 10` (2026-12-04) is
+  how far a finger on the map may travel and still be tapping (`MapTapRecognizer`; UIKit's own tap recognizer
+  forgave a 36 pt drag; `lily/Config/DesignTokens.swift:DesignTokens.Layout.mapTapSlop`). What a map pin takes a
+  tap on besides itself (`MapTap`, 2026-12-04), as measured of MapKit's own selection: `mapPinTapMargin 20` (this far
+  around the pin) and the title under it, reckoned at `mapPinTitleCharacterWidth 6` a character plus
+  `mapPinTitlePadding 16`, no wider than `mapPinTitleMaxWidth 170` (where MapKit wraps a title), and
+  `mapPinTitleHeight 34` tall for one line or `mapPinTitleTwoLineHeight 44` for a title longer than
+  `mapPinTitleWrapLength 24` characters (`lily/Config/DesignTokens.swift:DesignTokens.Layout.mapPinTapMargin`,
+  `mapPinTitleCharacterWidth`, `mapPinTitlePadding`, `mapPinTitleMaxWidth`, `mapPinTitleHeight`,
+  `mapPinTitleTwoLineHeight`, `mapPinTitleWrapLength`; until tournaments crowded the map the same day the title's
+  room was one rectangle for every pin, `mapPinTitleWidth 170` by `mapPinTitleHeight 44`, and the tokens marked
+  where a tap was left to MapKit). The People card's avatar stack
   (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3 and `avatarStackOverlap` 0.33 —
   `AvatarStack`'s circles and their overlap (the rim tokens of 2026-11-27 left with the rim, which read as a black
   outline, 2026-11-28). The event detail's how-full panel: `Layout.capacityPanelHeight` 36 (2026-11-28,

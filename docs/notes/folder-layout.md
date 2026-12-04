@@ -130,7 +130,10 @@ lily/
                  PullUpPanel (a glass panel on a map's bottom edge with two heights, pulled up and folded by its grabber or a drag,
                  or by a tap on the words its content marks with pullUpPanelTap, and sent away by a drag down from rest;
                  2026-12-04) + MapPanelParts (what a map panel is made of: MapPanelHeader,
-                 MapPanelFactRow, MapPanelFact, MapPanelChip, MapPanelPager; 2026-12-04), TypeFilterButton + TypeFilterPanel (the type dropdown of both Discover screens), GlassGlyph (a symbol as a mark in the
+                 MapPanelFactRow, MapPanelFact, MapPanelChip, MapPanelPager; 2026-12-04; later that day also MapPanelFillRow,
+                 the how-full row with its chips, and MapPanelPageLink, the row to the page) + MapPanelActions (what the
+                 game's and the tournament's pages of the panel also share: MapPanelStartFact, MapPanelDescription,
+                 MapPanelNotice, and MapPanelSideActions, the Directions and Invite circles; 2026-12-04), TypeFilterButton + TypeFilterPanel (the type dropdown of both Discover screens), GlassGlyph (a symbol as a mark in the
                  amber glass circle, drawn through AvatarCircle; the preview card's type glyph; removed 2026-11-06), AsyncButton (an async action that keeps its look in flight: join, leave,
                  Message, the tournament controls; `BusyButton` and its spinner until 2026-11-29), TileCarousel + TileLink + TileContent (the group and tournament carousels, swapping to
                  TileGrid on a regular width), CardHeader (the chips-and-time header of the event and tournament cards), OwnerTitleBlock
@@ -166,8 +169,12 @@ lily/
     Events/      Models (SportEvent with optional Price and SkillLevel, EventType and SkillLevel (both keeping a wire value this build does
                  not know as unknown), EventFilter + PersistedEventFilter, DateWindow, Participation, MapFraming + PickerSettlePolicy (the
                  map's opening region; when a settle is the user's choice), EventMapStack (the events on one map spot,
-                 one pin; 2026-11-06), MapTap (whether a tap on the map landed clear of the pins, their margins and
-                 their titles; 2026-12-04), MapCardListEdges (whether the map's card list runs past either edge and how
+                 one pin; 2026-11-06; games and tournaments alike since 2026-12-04) over MapEntry (what a pin stands for,
+                 a game or a tournament, with the pin's glyph; 2026-12-04), MapTap (which pin a tap on the map is for:
+                 its body, the title under it or the margin around it, in that order where pins crowd, else bare map;
+                 2026-12-04, at first whether a tap landed clear of the pins, their margins and their titles),
+                 MapSelectionEcho (tells MapKit's late report of a tap the map already answered from a selection of
+                 MapKit's own; 2026-12-04), MapCardListEdges (whether the map's card list runs past either edge and how
                  many cards wait below; 2026-11-06; removed 2026-12-04 with the card list), EventPanelAction (what the map
                  panel's main control offers: the detail's Participation, plus sign-in for a guest; 2026-12-04),
                  EventsPresentation, EventDraft (with its editing init and Rules; the price field's text lives on it) and the
@@ -175,16 +182,19 @@ lily/
                  (the one distance rule of events, groups and tournaments), PlaceDraft (the shared place validation of the event and
                  tournament drafts), EventListScreenState (Explore's loading / failed / empty / filtered-out / list ladder), EventPermissions (the detail's chat and invite rules) and EventDestination (an event pushed by id + name; both 2026-11-15),
                  CreateIntentPolicy + ExploreSheet (the wizard, seeded per request or shortcut, or sign-in for a guest; the
-                 create-form cases left with slice 3, 2026-11-11; the invite sheet the map's panel asks for, 2026-12-04); SportEvent and
+                 create-form cases left with slice 3, 2026-11-11; the invite sheet the map's panel asks for, 2026-12-04, for an
+                 event or a tournament); SportEvent and
                  EventDraft carry an optional EventGroupRef), Interfaces (EventRepository, EventFilterStore, EventDraftEditing),
                  Implementations (remote and mock repositories, MockEventFixtures with the mock's participant names in MockEventFixtures+Participants and the per-event rooms and rosters in +Rooms, RemoteEventInviteRepository + MockEventInviteRepository (the InviteRepository seam over the event routes; 2026-11-15)),
                  ViewModels (list with its filter and freshness extensions, detail with who is in, create, edit, EventLoaderViewModel (an event by id, 2026-11-15)), Views (cards, EventCardList (the
-                 bare card list), list screen, map, detail with the host's Edit button, EventActionRow + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card (removed 2026-12-04), MapTapGesture (the map's own tap, heard as the finger lifts; 2026-12-04), EventMapCardList (the
+                 bare card list), list screen, map, detail with the host's Edit button, EventActionRow + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card (removed 2026-12-04), MapTapGesture (the map's own tap, heard as the finger lifts; 2026-12-04; over MapTapRecognizer in the same file since later that day: one finger that travels no further than the tap's slop), EventMapCardList (the
                  selected map stack's scrolling cards, in one glass panel with its header for several, and the "+N more" pill;
                  2026-11-06; removed 2026-12-04), EventMapPanel (the selected map stack's pull-up panel: one event at a time, a pager
-                 for several) + EventMapPanelPage (one event in it: the facts, the details, and the join, directions and invite) +
-                 EventsMapHost (what the map needs from the screen it stands on: the makers and the one sheet slot; all three
-                 2026-12-04), filter button and sheet (EventFilterSheet, the full-screen form, 2026-11-05; over SkillLevelPicker, the one level picker), CreateButton (the floating "+": a menu of the kinds CreationWizardPolicy offers, each opening the wizard seeded — back with the third design round 2026-11-11 — or a plain one-tap event button when only events are flagged on), the Edit sheet (a thin wrapper over
+                 for several; a game or a tournament at a time since later that day) + EventMapPanelPage (one event in it: the
+                 facts, the details, and the join, directions and invite) +
+                 EventsMapHost (what the map needs from the screen it stands on: the makers, Explore's tournaments and the one
+                 sheet slot; all three 2026-12-04) + MapPanelChrome (what a page takes from the panel: the host, the dismissal
+                 and the pager; 2026-12-04, out of EventMapPanelPage), filter button and sheet (EventFilterSheet, the full-screen form, 2026-11-05; over SkillLevelPicker, the one level picker), CreateButton (the floating "+": a menu of the kinds CreationWizardPolicy offers, each opening the wizard seeded — back with the third design round 2026-11-11 — or a plain one-tap event button when only events are flagged on), the Edit sheet (a thin wrapper over
                  EventDraftSheet, itself a thin wrapper over the shared DraftSheet around the generic EventDraftForm, whose +Place file holds the Where
                  section and whose section contents are standalone views it recomposes: HostingGroupRow (the one group row of the
                  event and tournament forms), EventPlayersFields and EventDetailsFields (2026-11-10), EventFinishTimeControl (the optional finish-time control the wizard's When page shares, 2026-11-11)), PlaceNameField (the place name
@@ -343,7 +353,8 @@ lily/
                  Create/UpdateTournamentPayloads, CreateEntryPayload and the match payloads; TeamNameIssue (the team-name sheet's rule),
                  MatchScoreDraft (the match sheet's score rules), MatchOutcome (won / lost / drew / undecided per side); TournamentRole,
                  TournamentParticipation (the Participation analogue) and TournamentPermissions (every other rule of the detail: menu, start,
-                 invite, report, teams), MatchActions (who may do what with a match); TournamentSchedule
+                 invite, report, teams), TournamentPanelAction (what the map panel's main control offers for a tournament:
+                 TournamentParticipation folded for a panel without sheets, plus sign-in for a guest; 2026-12-04), MatchActions (who may do what with a match); TournamentSchedule
                  (the pure pairings the mock draws; nothing for fewer than two seeds), BracketLayout (pure: round titles, columns and slot
                  heights), RoundRobinStandings (the table, Laurel's tie-breaks); TournamentDetail also carries starting(at:) and
                  settling(_:at:), the start and the settle as the backend's transactions make them, which the mock and the fake both call;
@@ -352,8 +363,13 @@ lily/
                  + Rooms), RemoteTournamentInviteRepository + MockTournamentInviteRepository (the InviteRepository seam over the
                  tournament routes)), Services (TournamentOpener: fetch a tournament by id and push its detail with a match named,
                  behind a tapped match reminder), ViewModels
-                 (TournamentList, TournamentDetail (+ Actions, + Entries, + Matches), CreateTournament, EditTournament), Views (TournamentCard +
+                 (TournamentList, TournamentDetail (+ Actions, + Entries, + Matches, + Standing: who the caller is to the
+                 tournament and what that allows; since 2026-12-04 also the map panel's offer and show(_:), the list's
+                 newer copy taken quietly), CreateTournament,
+                 EditTournament), Views (TournamentCard +
                  TournamentStatusChip + TournamentCardList, TournamentTile + TournamentCarousel, DiscoverTournamentsView,
+                 TournamentMapPanelPage (one tournament in the Explore map's panel: the facts, the details, and the join,
+                 directions and invite; 2026-12-04),
                  GroupTournamentsSegment, TournamentDetailView with TournamentHeader + TournamentFacts, TournamentActionRow (2026-11-15),
                  TournamentEntriesSegment + EntryRow + TournamentSegmentSlot, TournamentResultsSegment over BracketView, StandingsTable and MatchList (all drawing MatchCell), MatchSheet
                  + MatchScheduleView (the organiser's time and place), TournamentParticipationControl + TournamentMenu, TeamNameSheet,
@@ -444,3 +460,15 @@ The owner's second round, 2026-12-04 (the why in `design-and-ui.md`, `shell-and-
 `TabBarUnderlay`) and the tests `lilyTests/UI/TabBarFadeTests.swift`. No file was renamed or deleted: `CodeDigits`
 sits in `CodeBoxesField.swift`, `PasswordFieldIdentifiers` in `PasswordField.swift`, and
 `lilyTests/UI/CodeBoxesFieldTests.swift` keeps its name around the renamed suite `CodeDigitsTests`.
+
+Tournaments on the Explore map and the map's own answer to every tap, 2026-12-04, later (the why in `events.md`
+and `tournaments.md`, same date), each added to its line above. New: `Features/Events/Models/MapEntry.swift` and
+`MapSelectionEcho.swift`, `Features/Events/Views/MapPanelChrome.swift` (out of `EventMapPanelPage.swift`),
+`Core/UI/Components/MapPanelActions.swift` (out of the same page),
+`Features/Tournaments/Models/TournamentPanelAction.swift` and
+`Features/Tournaments/Views/TournamentMapPanelPage.swift`; the tests `lilyTests/Events/MapSelectionEchoTests.swift`
+and `lilyTests/Tournaments/TournamentPanelActionTests.swift`. `MapPanelFillRow` and `MapPanelPageLink` joined
+`Core/UI/Components/MapPanelParts.swift`; `lilyTests/Events/MapTapTests.swift` was rewritten for
+`MapTap.pin(at:pins:)`, `EventMapStackTests.swift` gained the tournament cases, `CreateIntentPolicyTests.swift` the
+tournament's invite sheet and `lilyUITests/LilySmokeTests+Map.swift` the tournament walk;
+`Features/Events/Views/MapTapGesture.swift` gained `MapTapRecognizer`. No file was renamed or deleted.

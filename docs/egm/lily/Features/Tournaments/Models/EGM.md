@@ -8,7 +8,8 @@ The pure value types of the Tournaments feature: the wire-shaped records Laurel 
 `TournamentEntry`, `TournamentMatch`, `MatchSchedule`, `TournamentStanding`, `TournamentChange`), the string-backed
 status enums, the `Encodable` request bodies, the organiser's `TournamentDraft` with its on-device validation, and the
 decision logic layered over them: who may do what (`TournamentRole`, `TournamentParticipation`,
-`TournamentPermissions`, `MatchActions`), whether a lost write already stands (`MatchWrite`), round-robin ranking
+`TournamentPanelAction`, `TournamentPermissions`, `MatchActions`), whether a lost write already stands
+(`MatchWrite`), round-robin ranking
 (`RoundRobinStandings`), bracket geometry (`BracketLayout`) and the pairing generator the mock uses
 (`TournamentSchedule`). Every type is `nonisolated` and `Sendable`; the wire records' mutable fields are `private(set)`
 and change only through copy-returning functions, while the three drafts (`TournamentDraft`, `MatchScoreDraft`,
@@ -85,6 +86,11 @@ nothing here performs I/O or touches shared state. Limits come from
   entrant(entryID:), outsider }` from `(tournament, userID)`; `TournamentParticipation { hidden, join, createTeam,
   leave, entered, registrationClosed, full }` from `(tournament, userID, now)`, with `offersAction: Bool`
   (2026-11-30).
+- `[lily/Features/Tournaments/Models/TournamentPanelAction.swift:TournamentPanelAction]` (2026-12-04): `nonisolated
+  enum`, `Equatable`; `{ join, signIn, team, entered, full, closed, none }`; `init(tournament: Tournament, userID:
+  String?, now: Date = .now)`. What the main control of the Explore map's panel offers for the tournament it shows
+  ([`../Views/EGM.md`](../Views/EGM.md), `TournamentMapPanelPage`): `TournamentParticipation` folded for a panel
+  with no sheets of its own.
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions]`: `canEdit`, `canCancel`,
   `canRemoveEntries`, `canOpenChat`, `canInvite`, `canReport`, `showsEntries`, `showsStart`, `canStart`,
   `canJoinTeams`, `startBlockedReason?`, `showsMenu`, `static none`;
@@ -186,6 +192,14 @@ nothing here performs I/O or touches shared state. Limits come from
   `createTeam`, `leave` and `full` (the control is a button of its own, the full one disabled) and `false` for
   `hidden`, `entered` and `registrationClosed`; without one the detail's bar gives the primary slot to the chat
   (`[lily/Features/Tournaments/Models/TournamentParticipation.swift:TournamentParticipation.offersAction]`).
+- `[lily/Features/Tournaments/Models/TournamentPanelAction.swift:TournamentPanelAction.init]` (2026-12-04) maps
+  `TournamentParticipation(tournament:userID:now:)`: `join` → `join` (an individual enters in one tap);
+  `createTeam` → `team` (the caller is sent to the tournament's page, where the team's name is asked for);
+  `leave` and `entered` → `entered` (the panel offers no leave: its confirmation lives on the page); `full` →
+  `full`; `registrationClosed` → `closed`; and `hidden`, which is every guest, splits: `signIn` when `userID ==
+  nil && tournament.isRegistrationOpen(now:) && !tournament.isFull` (a guest who could enter is offered the join,
+  which leads to sign-in, for a team tournament too), `none` otherwise
+  [`lilyTests/Tournaments/TournamentPanelActionTests.swift`].
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions.init]`: `canEdit = canCancel =
   organiser && !isOver`; `canRemoveEntries = organiser && .registration`; `canOpenChat = chatEnabled && involved && context ==
   .standalone` (2026-11-23: from the room's own chat there is no chat to open); `canInvite = involved && registration
@@ -226,9 +240,14 @@ nothing here performs I/O or touches shared state. Limits come from
 ## Side Effects
 
 - None. Every function is pure; the in-place mutations are `TournamentDraft.select(format:)` and the drafts' plain
-  `var` fields, always on the caller's copy.
+  `var` fields, always on the caller's copy. The one default that reads the clock is `TournamentPanelAction.init`'s
+  `now: Date = .now` (2026-12-04); the view model hands it its own `now()`.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`;
-  `TournamentParticipationTests.onlyAStateWithAButtonOffersAnAction` pins `offersAction`).
+  `TournamentParticipationTests.onlyAStateWithAButtonOffersAnAction` pins `offersAction`; since 2026-12-04
+  `TournamentPanelActionTests` pins the map panel's offer: `entering` (an individual joins, a team is sent to the
+  page), `entered` (with registration open or closed), `noRoom` (full; closed by the deadline and by a started
+  tournament), `guest` (`signIn`, team or not), `guestWithNoRoom` (`none`) and `throughTheViewModel`
+  (`TournamentDetailViewModel.panelAction` and `show`, see [`../ViewModels/EGM.md`](../ViewModels/EGM.md))).
