@@ -22,9 +22,9 @@ the asset catalog.
 
 - **Branding lives in `Config/AppBranding.swift`:** app name, tab titles, the two landing buttons (the slides' copy is `AppBranding.Intro` in `AppBranding+Intro.swift`), empty states, sign-in and profile copy, button titles. `AppBranding.Events` holds the capacity copy ("Full", "N spots left" on compact cards, "N of M joined" under the capacity bar; for a game that allows extra players "N more needed" / "N joined" and "N joined · M needed", for one without a limit "N joined", in `AppBranding+Capacity.swift`) and `SportEvent.availabilityText` / `capacityText` are the only formatters, so the map's preview card and the capacity bar cannot disagree. Change copy there and every screen follows; UI tests match on the same literals.
 - **Colors** are asset catalog colorsets with light and dark variants, exposed via generated symbols (`Color.lilyAccent`, `Color.lilySecondary`, `Color.lilySurface`, ...). Rust-leaning red `#B72734` is the accent, maroon `#5E0C26` the deep tone behind it, and the aurora core keeps the original raspberry `#B31B3F` in its own colorset (`LilyAuroraCore`) so the accent can be retuned without moving the background; amber (`lilySecondary`) is used sparingly for event-type chips, the hero badge and the "nearly full" capacity state.
-- **Buttons are native iOS 26 controls.** `lilyProminentButton(sizing:)` (accent `.glassProminent`) and `lilyGlassButton(sizing:)` (plain `.glass`; superseded 2026-12-03: the smoked `.glass(LilyTheme.glass.interactive())`) in `Core/UI/Components/ButtonModifiers.swift` set the capsule shape, `.controlSize(.large)`, `.buttonSizing(.flexible)` (full width) or `.fitted` (hugging) and the button font; nothing puts a frame on a capsule button's label, so every capsule has the system's 50pt height and padding and grows with Dynamic Type. Text fields use `DesignTokens.Layout.fieldHeight` (50pt) to match the button under them, and text-only (`.borderless`) buttons get a 44pt tappable area through `tappableLabel()` (superseded 2026-11-01: `lilyTextButton(font:color:)`, ink, the hit area built in). The `.glass` style colours its label from the tint, so ink labels (landing "Sign in", provider buttons) pass `labelColor: .lilyInk`; "Sign out" keeps the red on purpose (the glass button moved into Settings as a `lilyTextButton` text action 2026-11-07). Provider buttons centre glyph and title like the system Sign in with Apple button, and the spinner takes the glyph's place while loading. The landing shows two stacked full-width capsules (prominent "Explore events", glass "Sign in") inside one `GlassEffectContainer`, pinned under the intro pager so every slide offers them.
+- **Buttons are native iOS 26 controls.** `lilyProminentButton(sizing:)` (accent `.glassProminent`) and `lilyGlassButton(sizing:)` (plain `.glass`; superseded 2026-12-03: the smoked `.glass(LilyTheme.glass.interactive())`) (2026-12-04: the plain `.glass` again, over a dark `glassUnderlay(in:)`) in `Core/UI/Components/ButtonModifiers.swift` set the capsule shape, `.controlSize(.large)`, `.buttonSizing(.flexible)` (full width) or `.fitted` (hugging) and the button font; nothing puts a frame on a capsule button's label, so every capsule has the system's 50pt height and padding and grows with Dynamic Type. Text fields use `DesignTokens.Layout.fieldHeight` (50pt) to match the button under them, and text-only (`.borderless`) buttons get a 44pt tappable area through `tappableLabel()` (superseded 2026-11-01: `lilyTextButton(font:color:)`, ink, the hit area built in). The `.glass` style colours its label from the tint, so ink labels (landing "Sign in", provider buttons) pass `labelColor: .lilyInk`; "Sign out" keeps the red on purpose (the glass button moved into Settings as a `lilyTextButton` text action 2026-11-07). Provider buttons centre glyph and title like the system Sign in with Apple button, and the spinner takes the glyph's place while loading. The landing shows two stacked full-width capsules (prominent "Explore events", glass "Sign in") inside one `GlassEffectContainer`, pinned under the intro pager so every slide offers them.
 - **Typography:** SF Pro only, with tight tracking on the wordmark (removed 2026-10-17) and headline (sizes and tracking in `DesignTokens.Typography`).
-- **Aurora background** is a 4x4 `MeshGradient` in a 30 fps `TimelineView`, in the spirit of the Raycast home page: a near-black surface with soft luminous red glows and a whisper of grain. Two maroon masses, upper-left behind the headline and lower-right behind the button, are joined by a thin diagonal with a darker valley on either side (`AuroraPalette.roles`), drawn with bicubic smoothing so no cell edge shows. Corners are pinned, edge points slide along their edge, interior points wander on paths that sum three sines drawn from four incommensurate periods (19, 23, 29, 37 s) with golden-angle phase offsets. The red visibly flows because a brightness ripple travels down the main diagonal every 29 s and a weaker one crosses the other diagonal every 41 s (`AuroraGeometry.cellIntensities`), while the raspberry core, kept on the top edge so its peak never swallows the red headline line, breathes every 23 s (superseded 2026-12-03: the drift periods are 7, 9, 11 and 13 s, the ripples pass every 11 s and 17 s, the core breathes every 9 s). The whole background fades in from nothing over 3.5 s (ease-in-out) once per launch, on the wall clock (`AuroraReveal`): every instance reads the same curve, so a tab, a push or a sheet that appears mid-fade continues it instead of restarting from black. Numbers live in `DesignTokens.Aurora`; the math lives in `Core/UI/Effects` (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`, `FilmGrain`) and is unit tested; `LilyTheme` maps roles to asset colors and the view only draws. Every screen adds live film grain: 12 seeded 128 px noise tiles with a squared distribution (sparse bright speckle, blacks stay black), generated once, drawn at 2 device pixels per noise pixel without interpolation and cycled at 12 fps (a slow shimmer, not a boil), blended `plusLighter` at 5%. Content screens draw the mesh at `contentIntensity` (0.55), the landing at 0.85, the launch screen at full strength (the launch screen removed 2026-10-17). Reduce Motion freezes the first frame and shows it at once. The app is forced to dark mode via the `INFOPLIST_KEY_UIUserInterfaceStyle` build setting; colorsets keep their light variants for when the light theme returns. Phases are reduced modulo their period in `Double` before becoming `Float`: `timeIntervalSinceReferenceDate` cast to `Float` only resolves steps of several radians, and the old mesh stood still for a minute at a time.
+- **Aurora background** is a 4x4 `MeshGradient` in a 30 fps `TimelineView`, in the spirit of the Raycast home page: a near-black surface with soft luminous red glows and a whisper of grain. Two maroon masses, upper-left behind the headline and lower-right behind the button, are joined by a thin diagonal with a darker valley on either side (`AuroraPalette.roles`), drawn with bicubic smoothing so no cell edge shows. Corners are pinned, edge points slide along their edge, interior points wander on paths that sum three sines drawn from four incommensurate periods (19, 23, 29, 37 s) with golden-angle phase offsets. The red visibly flows because a brightness ripple travels down the main diagonal every 29 s and a weaker one crosses the other diagonal every 41 s (`AuroraGeometry.cellIntensities`), while the raspberry core, kept on the top edge so its peak never swallows the red headline line, breathes every 23 s (superseded 2026-12-03: the drift periods are 7, 9, 11 and 13 s, the ripples pass every 11 s and 17 s, the core breathes every 9 s) (those superseded 2026-12-04: 4, 5, 7 and 9 s, 6 s and 11 s, 5 s). The whole background fades in from nothing over 3.5 s (ease-in-out) once per launch, on the wall clock (`AuroraReveal`): every instance reads the same curve, so a tab, a push or a sheet that appears mid-fade continues it instead of restarting from black. Numbers live in `DesignTokens.Aurora`; the math lives in `Core/UI/Effects` (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`, `FilmGrain`) and is unit tested; `LilyTheme` maps roles to asset colors and the view only draws. Every screen adds live film grain: 12 seeded 128 px noise tiles with a squared distribution (sparse bright speckle, blacks stay black), generated once, drawn at 2 device pixels per noise pixel without interpolation and cycled at 12 fps (a slow shimmer, not a boil), blended `plusLighter` at 5%. Content screens draw the mesh at `contentIntensity` (0.55), the landing at 0.85, the launch screen at full strength (the launch screen removed 2026-10-17). Reduce Motion freezes the first frame and shows it at once. The app is forced to dark mode via the `INFOPLIST_KEY_UIUserInterfaceStyle` build setting; colorsets keep their light variants for when the light theme returns. Phases are reduced modulo their period in `Double` before becoming `Float`: `timeIntervalSinceReferenceDate` cast to `Float` only resolves steps of several radians, and the old mesh stood still for a minute at a time.
 - **Liquid Glass layering.** Two rules that iOS 26 enforces and that are easy to get wrong. A toolbar item already draws its own glass capsule, so the segmented list/map `Picker` sets `.sharedBackgroundVisibility(.hidden)` on its `ToolbarItem` to avoid a doubled background. The tab bar floats above content, so `EventsMapView` lets only the `Map` ignore the bottom safe area and keeps the selected-event card as a `ZStack` sibling inside the safe area; a UI test asserts the card stays above the tab bar.
 - **Provider glyphs:** Apple and Email are SF Symbols in the ink color (the envelope filled so it weighs the same as the Apple mark); Google uses its official multicolor "G" as a vector asset (`GoogleLogo`). Apple and Google tap through to the popup's "Coming soon" until the pool has identity providers; the Apple button must meet Apple's Sign in with Apple guidelines (or use `SignInWithAppleButton`) once it signs in for real.
 
@@ -959,27 +959,35 @@ fields in `auth-and-backend.md`, the profile's pushed pages in `profile-and-feed
   `TabBadgeRendererTests.theCanvasPadsTheGlyphSymmetrically` compares the canvas's two paddings within 0.001 pt
   now: the bold glyph's size leaves the two sums a rounding error apart, far below a pixel. Supersedes the light
   outline glyphs of 2026-09-29 (`inbox-people-and-push.md`, `shell-and-navigation.md`).
-- **One plain glass, smoked dark** (the owner: "glass darker, like dark glass"). `LilyTheme.glass` is `.regular`
+- **One plain glass, smoked dark** (the owner: "glass darker, like dark glass"). (Superseded 2026-12-04, below: the
+  black tint and `darkGlassTint` are gone; the glass is the system's own over a dark underlay.) `LilyTheme.glass` is
+  `.regular`
   tinted black at `DesignTokens.Opacity.darkGlassTint` (0.45), so cards, fields, chips and glass buttons read as
   smoked glass over the aurora rather than as grey frost. No call site names a plain glass of its own any more.
-  Every `.glassEffect(.regular, in:)` passes `LilyTheme.glass` (`GlassCard`, `glassTile`, `lilyField` and
+  Every `.glassEffect(.regular, in:)` passes `LilyTheme.glass` (superseded 2026-12-04: each is `.lilyGlass(in:)`)
+  (`GlassCard`, `glassTile`, `lilyField` and
   `lilyMultilineField`, the chat's `PinnedBar` and `ReplyPreviewBar`, the wizard's type cards, the map's selected
   cards, the location picker's pin, `InterestBubble`, the new code boxes). `lilyChip(_:)` takes it as its
-  default, so the twelve plain chips write `lilyChip()` (`DetailHeader`'s status chip, `VisibilityChip`,
+  default (2026-12-04: as a `LilyTheme.GlassSurface`, a `Glass` until then), so the twelve plain chips write
+  `lilyChip()` (`DetailHeader`'s status chip, `VisibilityChip`,
   `GroupBadge`, the chat's `DaySeparator`, the event card's price chip, the detail map's "Open in Maps" chip, the
   host, role and captain chips of the rosters, the two seed chips, `TournamentStatusChip`) and only a chip that
   carries a colour or a selection passes a glass (`EventTypeChip`, `ChoiceChip`).
   `LilyTheme.selectionGlass(isSelected: false)` returns it (map pins, `ChoiceChip`), and `lilyGlassButton` and
-  `lilyGlassIconButton` are `.buttonStyle(.glass(LilyTheme.glass.interactive()))`, the smoked glass made
+  `lilyGlassIconButton` are `.buttonStyle(.glass(LilyTheme.glass.interactive()))` (superseded 2026-12-04: the stock
+  `.buttonStyle(.glass)` over `glassUnderlay(in:)`), the smoked glass made
   interactive, as a button's glass is. Unchanged: glass that carries a colour tints itself (`ErrorPopup`'s accent,
   `AvatarCircle`'s accent and amber, `EventTypeChip`'s maroon), the prominent accent capsule, and the system's own
-  bars. The rule is in `AGENTS.md`: no `.glassEffect(.regular` and no `.buttonStyle(.glass)` at a call site.
+  bars. The rule is in `AGENTS.md`: no `.glassEffect(.regular` and no `.buttonStyle(.glass)` at a call site
+  (superseded 2026-12-04: dark by what is under the glass, never by a tint; no `.glassEffect(.regular` at a call site;
+  and the tab bar is no longer left as it is, it floats over the same underlay).
 - **The aurora: red alone, and seen to move** (the owner: "white spot in the bottom-left corner, colours move
   faster"). The amber `.ember` role is gone from `AuroraRole` and `AuroraPalette.roles`: the bottom-left cell is
   `.surface` like the top-right one, so the red is the only light on the screen (the faint amber over near-black
   was the spot the owner saw as white), and `DesignTokens.Aurora.emberOpacity` went with it. The motion is two to
   three times faster: `driftPeriods` [7, 9, 11, 13] s (were [19, 23, 29, 37]), `glowPeriod` 9 (23), `ripplePeriod`
-  11 (29), `rippleCrossPeriod` 17 (41), short enough that the glows are seen to move within a glance; amplitudes,
+  11 (29), `rippleCrossPeriod` 17 (41) (superseded 2026-12-04, below: [4, 5, 7, 9], 5, 6 and 11, with larger
+  amplitudes and swings), short enough that the glows are seen to move within a glance; amplitudes,
   swings and the reveal are unchanged, and the drift periods stay pairwise incommensurate. Amber stays a sparing
   secondary on marks (initials and group marks, the nearly-full capacity fill), never in the aurora. Test:
   `AuroraGeometryTests.bottomLeftCornerIsSurface` (`paletteHasOneRolePerMeshPoint` lost its ember count). The
@@ -1017,3 +1025,54 @@ fields in `auth-and-backend.md`, the profile's pushed pages in `profile-and-feed
   `LilySignInTests.testSignUpShowsTheAgreementFootnoteWithWorkingLinks`, and the delete walk's
   `assertTheDeletePageHasNoWayOut(but:)` in `LilySettingsTests` (at the acknowledgment: no bar button, and an edge
   swipe and a drag on the sheet leave the page up).
+
+## 2026-12-04: glass dark by what is under it, the tab bar over the same black, a livelier aurora
+
+The owner's second round, reported from the phone (iOS 27; the simulator here is iOS 26.5). The tab bar's fade on a
+push is in `shell-and-navigation.md`, the sign-in sheet in `auth-and-backend.md`, same date. Looked at on the
+simulator by screenshot, kept under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/`: `shots4/`
+(`explore`, `home`, `event-detail`, `chats`, `profile`, `providers`, all with the new glass).
+
+- **Glass is the system's own, over a dark underlay** (the owner: "make glass cards a bit less dark and more
+  transparent; the bottom menu should be the same darkness/transparency", and of the 2026-12-03 tint: "it looks like a
+  workaround for the glass colour: when I reopen the app I see the old bright glass for a moment; if it is a
+  workaround, revert it"). The black tint is gone (`.regular.tint(Color.black.opacity(0.45))`, token `darkGlassTint`).
+  `LilyTheme.glass` is now a `LilyTheme.GlassSurface` (`material: Glass`, `underlay: Double`, `interactive()`): the
+  system's `.regular` glass, untinted, over an underlay of `DesignTokens.Opacity.glassUnderlay` (0.35). The underlay
+  is a plain black fill behind the glass, in the glass's shape, so the material draws exactly as the system's does
+  over a darker ground. Why not a tint: a tint is the material's own and is drawn when the system draws the material,
+  which is how an app back at the front could show its glass untinted for a moment; glass that takes its darkness from
+  what it floats over is the same material at every moment. The two view modifiers are in
+  `Core/UI/Components/GlassModifiers.swift`: `lilyGlass(_:in:)` (`glassEffect(surface.material, in:)` and the
+  underlay; the plain glass unless another surface is named) and `glassUnderlay(_:in:)` (the fill alone, under a glass
+  the system draws itself). Every former `.glassEffect(LilyTheme.glass, in:)` is `.lilyGlass(in:)`: `GlassCard`,
+  `glassTile`, `lilyField` and `lilyMultilineField`, `PinnedBar`, `ReplyPreviewBar`, the wizard's type cards,
+  `EventPreviewCard`'s glass surface, the map's selected card, the location picker's pin, `InterestBubble` and the
+  code boxes. `lilyChip(_:)` and `lilyLargeChip(_:)` take a `GlassSurface` (`lilyChip()` is still the plain one).
+  Glass that carries a colour is `LilyTheme.tintedGlass(_:)`, tinted and with no underlay to dull it: `ErrorPopup` and
+  `AvatarCircle` (through `lilyGlass(LilyTheme.tintedGlass(...), in:)`), `EventTypeChip`, and the selected half of
+  `LilyTheme.selectionGlass(isSelected:)`, which now answers a `GlassSurface` (map pins, `ChoiceChip`).
+  `lilyGlassButton` and `lilyGlassIconButton` are back to the stock `.buttonStyle(.glass)`, with `.glassUnderlay(in:
+  .capsule)` and `.glassUnderlay(in: .circle)` behind the shape the system draws. The one value `glassUnderlay` is
+  under the cards and under the tab bar, which is what keeps them the same darkness. The rule in `AGENTS.md` now
+  reads: dark by what is under the glass, never by a tint; no `.glassEffect(.regular` at a call site. **Not verified
+  on the phone:** the reopen flash could not be reproduced on the iOS 26.5 simulator (a frame-by-frame brightness
+  series of a card across a background and foreground showed no bright frame), so whether it is gone on iOS 27 is the
+  owner's to see. Supersedes "One plain glass, smoked dark" of 2026-12-03 above.
+- **The tab bar floats over the same black.** `TabBarUnderlay` (`Core/UI/Layout/TabBarFade.swift`) is a band across
+  the bottom safe area, the bar's own room, of black at `Opacity.glassUnderlay`. It starts at the safe area's edge and
+  comes in over `DesignTokens.TabBar.underlayFade` (10 pt) below it, so nothing that stands on that edge (the create
+  button, the map's card) is under it; it takes no touch and is hidden from accessibility. `AnimatesTabBar` mounts it
+  on the Home, Explore and Chats stacks on compact widths, and it fades with the bar (`shell-and-navigation.md`, same
+  date). A band and not a capsule: the bar is the system's, and its place and its minimised shape are not ours to
+  know. The three tab roots are among the screenshots (`shots4/explore`, `home`, `chats`).
+- **The aurora moves more** (the owner: "make the background move even more"). In `DesignTokens.Aurora`:
+  `driftPeriods` [4, 5, 7, 9] s (were [7, 9, 11, 13]), `glowPeriod` 5 (9), `ripplePeriod` 6 (11), `rippleCrossPeriod`
+  11 (17), `driftAmplitude` 0.16 (0.15), `edgeDriftAmplitude` 0.14 (0.08), `rippleSwing` 0.35 (0.25),
+  `rippleCrossSwing` 0.15 (0.12). Two bounds hold the numbers. Neighbouring mesh points start a third apart, so an
+  amplitude from a sixth up would let them cross and fold the mesh: 0.16 is just under it
+  (`AuroraGeometryTests.interiorPointsKeepTheirOrder`, `pointsStayInsideUnitSquare`). And `glowSwing` stays 0.2, so
+  the core's crest, `coreOpacity` 0.55 × (1 + 0.35 + 0.15) × (1 + 0.2) = 0.99, does not clip
+  (`cellIntensitiesCoverEveryCellAndStayWithinTheirSwing` reads the swings from the tokens). The drift periods stay
+  pairwise incommensurate. No recording of this round's motion is on file; UI launches pass `-freeze-aurora`, so the
+  screenshots show one frame. Supersedes the periods of 2026-12-03 above.

@@ -213,8 +213,9 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
   transparent screens. The aurora, the grain and the fade-in follow the wall clock (`AuroraGeometry`, `FilmGrain`,
   `AuroraReveal`); phases are reduced modulo their period in `Double` before becoming `Float`.
 - Design language: SF Pro only with tight tracking, accent `#B72734` (`LilyAccent`) over maroon `#5E0C26`, the aurora
-  core frozen at `#B31B3F`, amber as a sparing secondary (never in the aurora), Liquid Glass surfaces smoked dark
-  (`LilyTheme.glass` is the one plain glass: no `.glassEffect(.regular` or `.buttonStyle(.glass)` at a call site), dark
+  core frozen at `#B31B3F`, amber as a sparing secondary (never in the aurora), Liquid Glass surfaces dark by what
+  is under them, never by a tint (`lilyGlass(in:)` and `LilyTheme.glass` put the system's glass over a dark underlay,
+  the tab bar floats over the same; no `.glassEffect(.regular` at a call site), dark
   only, native iOS 26 buttons with medium-weight labels, bold outline tab glyphs. Chat bubbles are plain fills, never glass. The decisions the user made by eye are in `docs/notes/design-and-ui.md`; do not
   revisit them without new evidence. Motion that is not the user's own drag reads `\.motion` (`MotionPreference`, set
   once by the root's `motionProvider()`), never `accessibilityReduceMotion` directly.

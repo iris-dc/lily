@@ -78,4 +78,57 @@ extension LilySignInTests {
         XCTAssertTrue(shown.waitForNonExistence(timeout: 5), "the new step masks the password")
         XCTAssertEqual(app.buttons["auth-password-reveal"].label, "Show password")
     }
+
+    /// The keyboard's Go drops the focus while the sign-up is out. The sheet keeps its size through that wait and
+    /// into the code step, where it once shrank and then grew again under the keyboard coming back.
+    @objc @MainActor
+    func testTheSheetKeepsItsSizeFromGoToTheCodeStep() {
+        relaunch(appending: "-mock-auth-confirm")
+        openEmailForm()
+        app.buttons["auth-mode-toggle"].tap()
+        XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
+        enter("jane.doe@example.com", into: app.textFields["auth-email"])
+        let password = app.secureTextFields["auth-password"]
+        enter("long-enough", into: password)
+        let back = app.buttons["auth-back"]
+        waitUntilHittableAndStill(back)
+        let grown = back.frame.minY
+        password.typeText("\n")
+
+        var rows: [CGFloat] = []
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            rows.append(back.frame.minY)
+            usleep(50_000)
+        }
+        XCTAssertTrue(rows.allSatisfy { abs($0 - grown) <= 1 }, "the sheet stays large from Go to the code step: \(rows)")
+        XCTAssertTrue(app.staticTexts["Check your email"].waitForExistence(timeout: 10), "the sign-up leads to the code step")
+        XCTAssertTrue(waitForKeyboardFocus(app.textFields["auth-confirmation-code"]), "the code field takes the focus")
+    }
+
+    /// The code step keeps the whole sheet only while it is up: Back returns to the options in the half sheet.
+    @objc @MainActor
+    func testBackFromTheCodeStepRestsTheSheetHalf() {
+        relaunch(appending: "-mock-auth-confirm")
+        openSignInSheet()
+        let apple = app.buttons["Continue with Apple"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 5))
+        waitUntilHittableAndStill(apple)
+        let restY = apple.frame.minY
+        app.buttons["Continue with Email"].tap()
+        let email = app.textFields["auth-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        waitUntilHittableAndStill(email)
+        app.buttons["auth-mode-toggle"].tap()
+        XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
+        enter("jane.doe@example.com", into: email)
+        enter("long-enough", into: app.secureTextFields["auth-password"])
+        app.buttons["auth-submit"].tap()
+        XCTAssertTrue(app.staticTexts["Check your email"].waitForExistence(timeout: 10))
+
+        app.buttons["auth-back"].tap()
+        XCTAssertTrue(apple.waitForExistence(timeout: 5), "back to the options")
+        waitUntilHittableAndStill(apple)
+        XCTAssertEqual(apple.frame.minY, restY, accuracy: 1, "the options are back in the half sheet, where they were")
+    }
 }

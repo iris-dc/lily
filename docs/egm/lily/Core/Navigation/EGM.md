@@ -5,7 +5,7 @@ Source: `lily/Core/Navigation/`
 ## Overview
 
 The shell's navigation state in one observable object: the selected tab, the `NavigationPath` of the Home, Chats
-and Explore stacks (Explore's bound 2026-11-24 so its root can slide the tab bar with a pushed detail; nothing
+and Explore stacks (Explore's bound 2026-11-24 so its root can fade the tab bar with a pushed detail; nothing
 routes through it from elsewhere), on a regular width the conversation the Chats split view shows, and whether the
 profile sheet is up (2026-11-07, the relocation contract). Anything that opens a screen from elsewhere
 (a group detail's "Open chat", an accepted invite, a tapped notification, a keyboard shortcut) selects a tab and goes
@@ -18,7 +18,7 @@ app was opened with until its sheet is done with it; the root presents the sign-
 
 - `@Observable final class AppNavigation: SessionObserver` (main-actor). State: `var selectedTab: AppTab = .explore`,
   `var homePath = NavigationPath()`, `var chatPath = NavigationPath()`, `var explorePath = NavigationPath()`
-  (2026-11-24: bound by Explore's root so `animatesTabBar` can slide the bar with a pushed detail; Explore pushes
+  (2026-11-24: bound by Explore's root so `animatesTabBar` can fade the bar with a pushed detail; Explore pushes
   value links only, nothing routes here from elsewhere), `var usesSplitChats = false`,
   `var selectedConversation: ConversationSelection?`, `var pendingCreate: CreateIntent?`,
   `var isProfilePresented = false` (the profile sheet `MainTabView` presents; the corner button on every tab root sets

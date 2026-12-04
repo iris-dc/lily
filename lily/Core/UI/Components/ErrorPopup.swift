@@ -27,8 +27,8 @@ struct ErrorPopupView: View {
             .accessibilityLabel(AppBranding.dismissAction)
         }
         .padding(DesignTokens.Spacing.lg)
-        .glassEffect(.regular.tint(Color.lilyAccent.opacity(DesignTokens.Opacity.glassTint)),
-                     in: .rect(cornerRadius: DesignTokens.Radius.card))
+        .lilyGlass(LilyTheme.tintedGlass(Color.lilyAccent.opacity(DesignTokens.Opacity.glassTint)),
+                   in: .rect(cornerRadius: DesignTokens.Radius.card))
         .frame(maxWidth: DesignTokens.Layout.popupMaxWidth)
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .accessibilityElement(children: .combine)

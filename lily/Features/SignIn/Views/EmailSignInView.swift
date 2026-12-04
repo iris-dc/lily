@@ -59,13 +59,8 @@ struct EmailSignInView: View {
             showsPassword = false
             focus(mode == .confirm ? .code : .email)
         }
-        // A focus that arrives with the sheet still half (VoiceOver activates a field itself) grows it late rather than
-        // leaving the keyboard to push it; a document is read on the whole sheet.
-        .onChange(of: wantsLargeSheet) { _, large in
-            withAnimation(.smooth(duration: DesignTokens.Duration.normal)) {
-                detent = large ? .large : .medium
-            }
-        }
+        .onChange(of: restsLarge) { settleSheet() }
+        .onChange(of: viewModel.isBusy) { settleSheet() }
         .navigationDestination(item: $presentedLegal) { document in
             LegalDocumentScreen(document: document, language: language)
         }
@@ -74,7 +69,22 @@ struct EmailSignInView: View {
         .onDisappear { viewModel.cancel() }
     }
 
-    private var wantsLargeSheet: Bool { focusedField != nil || presentedLegal != nil }
+    /// What keeps the whole sheet: a focused field (one that takes the focus with the sheet still half, as VoiceOver
+    /// may, grows it late rather than leaving the keyboard to push it), a document being read, and the code step,
+    /// which is all keyboard, so its sheet is large before the field focuses and never moves under it.
+    private var restsLarge: Bool {
+        focusedField != nil || presentedLegal != nil || viewModel.mode == .confirm
+    }
+
+    /// Grows the sheet for what needs it and gives the size back when nothing does, but never while a call is out:
+    /// the keyboard's Go drops the focus, and a sheet that shrank then grew again a moment later for the code step,
+    /// under a keyboard already on its way up.
+    private func settleSheet() {
+        guard restsLarge || !viewModel.isBusy else { return }
+        withAnimation(.smooth(duration: DesignTokens.Duration.normal)) {
+            detent = restsLarge ? .large : .medium
+        }
+    }
 
     /// Pushes a legal document over the form; the keyboard goes as the page comes. Not while a call is out: the push
     /// would end it (`onDisappear`) with its outcome unknown.
@@ -101,13 +111,12 @@ struct EmailSignInView: View {
                           text: $viewModel.password,
                           isRevealed: $showsPassword,
                           contentType: viewModel.mode == .signUp ? .newPassword : .password,
-                          identifiers: .init(field: AccessibilityIdentifiers.authPassword,
-                                             shownText: AccessibilityIdentifiers.authPasswordShown,
-                                             reveal: AccessibilityIdentifiers.authPasswordReveal),
+                          focus: $focusedField,
+                          focusValue: .password,
+                          identifiers: Self.passwordIdentifiers,
                           interceptsTaps: detent != .large,
                           takeFocus: { focus(.password) },
                           onSubmit: { viewModel.submit() })
-                .focused($focusedField, equals: .password)
             Text(viewModel.passwordHint)
                 .font(LilyTheme.Fonts.caption)
                 .foregroundStyle(.secondary)
@@ -119,10 +128,15 @@ struct EmailSignInView: View {
         CodeBoxesField(code: $viewModel.code,
                        length: AppConfig.Cognito.confirmationCodeLength,
                        label: AppBranding.confirmationCodeLabel,
-                       identifier: AccessibilityIdentifiers.authConfirmationCode)
-            .focused($focusedField, equals: .code)
+                       identifier: AccessibilityIdentifiers.authConfirmationCode,
+                       focus: $focusedField,
+                       focusValue: .code)
             .firstTapGrowsTheSheet(detent: detent) { focus(.code) }
     }
+
+    private static let passwordIdentifiers = PasswordFieldIdentifiers(field: AccessibilityIdentifiers.authPassword,
+                                                                      shownText: AccessibilityIdentifiers.authPasswordShown,
+                                                                      reveal: AccessibilityIdentifiers.authPasswordReveal)
 
     /// The keyboard never moves the sheet: a half sheet the keyboard pushes up follows every change of the keyboard's
     /// height, and the keyboard's bar (the password manager's suggestions, on both fields) is dropped and rebuilt at
@@ -151,6 +165,8 @@ struct EmailSignInView: View {
     }
 
     private func goBack() {
+        // The options rest half, whatever kept the whole sheet for the form (the code step does, focused or not).
+        withAnimation(.smooth(duration: DesignTokens.Duration.normal)) { detent = .medium }
         guard focusedField != nil else {
             dismiss()
             return

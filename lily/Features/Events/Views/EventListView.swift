@@ -65,7 +65,7 @@ struct EventListView<Header: View>: View {
                 }
             }
         }
-        // The root owns the bar's visibility, so a pushed detail that hides it slides it away instead of popping it.
+        // The root owns the bar's visibility, so a pushed detail that hides it fades it away instead of cutting it.
         .animatesTabBar(depth: navigation.explorePath.count)
         // Re-runs when a game changes anywhere (a create from a group's detail pushed on this stack), so the list behind
         // the detail is right on return, not only on the next appearance.

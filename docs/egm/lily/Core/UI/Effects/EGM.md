@@ -70,10 +70,15 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`].
 - Only the red lights the screen (2026-12-03): every cell is the surface, the maroon mass or the core; `roles`
   holds exactly one `.core`, and the top-right and bottom-left corners are `.surface`
-  [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`]. The periods the geometry reads are
-  `DesignTokens.Aurora`'s (`driftPeriods` [7, 9, 11, 13] s, `glowPeriod` 9, `ripplePeriod` 11, `rippleCrossPeriod`
-  17 since the same day; see the Config contract): short enough that the glows are seen to move within a glance,
-  and nothing here assumes a value.
+  [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`]. The periods, amplitudes and swings the
+  geometry reads are `DesignTokens.Aurora`'s (since 2026-12-04, the owner's "make the background move even
+  more": `driftPeriods` [4, 5, 7, 9] s, `glowPeriod` 5, `ripplePeriod` 6, `rippleCrossPeriod` 11, `driftAmplitude`
+  0.16, `edgeDriftAmplitude` 0.14, `rippleSwing` 0.35, `rippleCrossSwing` 0.15; [7, 9, 11, 13], 9, 11 and 17 with
+  the older amplitudes and swings on 2026-12-03; see the Config contract): the red is seen to travel and swell
+  within a glance. Nothing here assumes a value, but two bounds hold the numbers: neighbouring mesh points start
+  a third apart, so an amplitude from a sixth up would let them cross and fold the mesh
+  (`interiorPointsKeepTheirOrder`), and `glowSwing` stays 0.2 so the core's crest, `coreOpacity` 0.55 × 1.5 × 1.2
+  = 0.99, does not clip.
 - `AuroraReveal.opacity`: `guard duration > 0 else { return 1 }`; progress is
   `min(max(date.timeIntervalSince(start) / duration, 0), 1)`, eased by smoothstep `p * p * (3 - 2 * p)` (zero slope at
   both ends) [`lily/Core/UI/Effects/AuroraReveal.swift:AuroraReveal.opacity(at:start:duration:)`]. `start` is a lazy
@@ -122,4 +127,5 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `bottomLeftCornerIsSurface` the corner the ember left, 2026-12-03). The rendered aurora, grain and
   the launch pill are checked by screenshot and recording on a simulator per `AGENTS.md` (evidence in
   `docs/notes/design-and-ui.md` and `docs/notes/shell-and-navigation.md`; the 2026-12-03 periods by a 10 s
-  recording of the landing, the glow moving from second to second).
+  recording of the landing, the glow moving from second to second; no recording of the 2026-12-04 numbers is on
+  file).

@@ -6,13 +6,16 @@ import SwiftUI
 /// touch area is the digits' height (a long press there brings Paste), and a tap anywhere else on the row focuses it.
 /// Its caret is held at the end, where the rim says the next digit goes: a tap on the unseen text would put it
 /// among the digits.
-struct CodeBoxesField: View {
+struct CodeBoxesField<Focus: Hashable>: View {
     @Binding var code: String
     let length: Int
     /// What the field is called to VoiceOver, in place of a placeholder.
     let label: String
     let identifier: String
-    @FocusState private var isFocused: Bool
+    /// The caller's focus and the value it reads while this field has it. Bound on the text field itself, the one
+    /// focus the field has: a second binding, or one on the row around it, is a second opinion on who is focused.
+    let focus: FocusState<Focus?>.Binding
+    let focusValue: Focus
     @State private var selection: TextSelection?
 
     var body: some View {
@@ -21,15 +24,10 @@ struct CodeBoxesField: View {
             field
         }
         .contentShape(.rect)
-        .simultaneousGesture(TapGesture().onEnded { isFocused = true })
+        .simultaneousGesture(TapGesture().onEnded { focus.wrappedValue = focusValue })
     }
 
-    /// The digits 0 to 9 alone, in ASCII whatever script they were typed in, and no more than the code holds: what a
-    /// paste or a held key leaves in the field.
-    nonisolated static func sanitized(_ text: String, length: Int) -> String {
-        let digits = text.compactMap(\.wholeNumberValue).filter { (0...9).contains($0) }
-        return digits.prefix(length).map(String.init).joined()
-    }
+    private var isFocused: Bool { focus.wrappedValue == focusValue }
 
     private var field: some View {
         TextField("", text: $code, selection: $selection)
@@ -38,13 +36,13 @@ struct CodeBoxesField: View {
             .font(LilyTheme.Fonts.codeDigit)
             .foregroundStyle(.clear)
             .tint(.clear)
-            .focused($isFocused)
+            .focused(focus, equals: focusValue)
             .accessibilityLabel(label)
             .accessibilityIdentifier(identifier)
             // Corrected after the fact, not in the binding: a binding that refuses a keystroke leaves the field
             // holding it, and the next delete then removes a character nobody sees.
             .onChange(of: code) { _, typed in
-                let digits = Self.sanitized(typed, length: length)
+                let digits = CodeDigits.sanitized(typed, length: length)
                 if digits != typed { code = digits }
             }
             .onChange(of: selection) { holdCaretAtEnd() }
@@ -71,7 +69,7 @@ struct CodeBoxesField: View {
             .minimumScaleFactor(DesignTokens.Layout.codeDigitMinimumScale)
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.codeBoxHeight)
-            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.md))
+            .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.md))
             .overlay {
                 if index == cursorIndex {
                     RoundedRectangle(cornerRadius: DesignTokens.Radius.md)
@@ -91,10 +89,21 @@ struct CodeBoxesField: View {
     }
 }
 
+/// The digits 0 to 9 alone, in ASCII whatever script they were typed in, and no more than the code holds: what a
+/// paste or a held key leaves in a one-time code's field. Apart from the generic field, so it is asked without
+/// naming a focus type.
+nonisolated enum CodeDigits {
+    static func sanitized(_ text: String, length: Int) -> String {
+        let digits = text.compactMap(\.wholeNumberValue).filter { (0...9).contains($0) }
+        return digits.prefix(length).map(String.init).joined()
+    }
+}
+
 #Preview {
     @Previewable @State var code = "12"
+    @Previewable @FocusState var focus: Bool?
     ContentScreen {
-        CodeBoxesField(code: $code, length: 6, label: "Code", identifier: "code")
+        CodeBoxesField(code: $code, length: 6, label: "Code", identifier: "code", focus: $focus, focusValue: true)
             .padding()
     }
 }

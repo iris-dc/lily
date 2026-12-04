@@ -34,14 +34,18 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `EmptyStateView`, `ListSegment`, `FilterDropdownButton`, `ErrorPopupView` and `errorPopup(_:)`
   (the topmost mount draws, auto- and swipe-dismiss), `DraftScreen` (the draft page, locked while its write is
   out) and `DraftSheet` around it, `PasswordField` (one secure field and an eye that draws what was typed over
-  its dots) and `CodeBoxesField` (2026-12-03), `GrowingTextView` with `PlaceholderTextView`. Every plain glass
-  here is `LilyTheme.glass`, smoked dark, and `lilyChip()`'s default (2026-12-03).
+  its dots) and `CodeBoxesField` (2026-12-03; both bind the caller's focus on their own field since 2026-12-04),
+  `GrowingTextView` with `PlaceholderTextView`. Every plain glass here is `lilyGlass(in:)`: the system's glass
+  over the dark underlay of `LilyTheme.glass`, which is also `lilyChip()`'s default; `glassUnderlay(in:)` lays
+  the same black under the glass buttons (2026-12-04; a black tint on 2026-12-03).
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
   width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
   `FlowArrangement` row packing and `HoneycombArrangement` circle packing; `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
   `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
-  `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout); `onArrival`,
+  `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout; since
+  2026-12-04 it fades out by its opacity before the system hides it, `TabBarFade`, and floats over the dark
+  band `TabBarUnderlay`); `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
   2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`.
 - Effects: [./Effects/EGM.md](./Effects/EGM.md) - `nonisolated` arithmetic: `AuroraGeometry` (16 mesh points and cell
@@ -50,8 +54,10 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   gray tiles); plus the main-actor `LaunchAnimations`, which calls `UIView.setAnimationsEnabled(false)` at launch and
   re-enables one run-loop turn after the root's first frame, with a timed fallback.
 - Theme: [./Theme/EGM.md](./Theme/EGM.md) - `LilyTheme`: the SF Pro `Fonts`, the `nonisolated` `DateStyles.dateTime`
-  (a `static var` re-reading `AppLocale.locale`), `glass` (the app's one plain glass, `.regular` tinted black;
-  2026-12-03), `selectionGlass(isSelected:)` / `selectionLabelColor(isSelected:)`,
+  (a `static var` re-reading `AppLocale.locale`), `GlassSurface` (a material and the darkness under it), `glass`
+  (the app's one plain glass: the system's `.regular`, untinted, over a dark underlay; 2026-12-04),
+  `tintedGlass(_:)` for glass that carries a colour, `selectionGlass(isSelected:)` /
+  `selectionLabelColor(isSelected:)`,
   and `auroraColors(intensities:)` mapping `AuroraPalette.roles` to `Color.lily*` with the opacity clamped to one.
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `DraftSubmitting` (`AnyObject`, `Observable`; `issues`,
   `isSubmitting`, `canSubmit`, `isDone`, `prepare()`, `submit()`, `issue(for:)`), the contract `DraftScreen` drives;

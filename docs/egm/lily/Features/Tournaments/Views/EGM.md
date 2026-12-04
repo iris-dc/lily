@@ -67,8 +67,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   extracted in the round's review pass from the three identical pushes) pushes `ChatView` in place under the
   presenter's `\.tabBarHideToken`, released when the item binding clears (2026-11-19), so Back returns to the
   detail (the profile precedent, 2026-11-15). Wears `.hidesTabBarOnCompact()` after its inline title (2026-11-24,
-  the detail-subpage rule): on a compact width the floating tab bar slides away with the push and back with the
-  pop — the stack root's `animatesTabBar` owns the animation — and nothing changes on a regular width.
+  the detail-subpage rule): on a compact width the floating tab bar fades away with the push and back in with the
+  pop — the stack root's `animatesTabBar` owns the animation, by the bar's opacity since 2026-12-04 — and nothing
+  changes on a regular width.
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.content]` (2026-11-27,
   replacing `TournamentHeader`): the detail's blocks as an extension — `header` (`DetailHeader` with the sport's
   mark, the name, format · status as the caption and, since 2026-12-01, the private `callerStatus(in:)` as its `status`

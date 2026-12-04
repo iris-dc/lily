@@ -30,8 +30,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `presentationPicker`, `content`, `listContent`, `eventList`, `filteredOutState`, `loadFailedState`,
   `emptyState`, `stateSlot`, `refreshableScroll`. Its `NavigationStack` is bound to `AppNavigation.explorePath`
   (`@Bindable`) and wears `.animatesTabBar(depth: navigation.explorePath.count)`, so Explore's pushed details
-  slide the bar like Home's and Chats' do (2026-11-24; before, the stack had no bound path and a pushed screen's
-  hide would have popped the bar in one frame).
+  fade the bar away like Home's and Chats' do (2026-11-24; before, the stack had no bound path and a pushed screen's
+  hide would have popped the bar in one frame; a fade by opacity since 2026-12-04, when the system's own hide
+  was filmed as a cut), and the same root lays the dark band the bar floats over (`TabBarUnderlay`).
 - `EventDetailView` (`lily/Features/Events/Views/EventDetailView.swift`, rewritten 2026-11-27, the detail redesign):
   `init(viewModel: EventDetailViewModel, dependencies: AppDependencies)`; a `ContentScreen { ScrollView }` of
   `DetailHeader` (the sport's mark, the title, the start — joined with "Until …" when the finish is known — as
@@ -52,8 +53,10 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   inside the "…" menu, the same bar-and-menu split as a group's and a tournament's; a `lilyToolbarTextButton()` Edit
   item, the private `editButton`, before); wears `.hidesTabBarOnCompact()` right after its inline title (2026-11-24,
   the detail-subpage rule):
-  on a compact width the floating tab bar slides away with the push and back with the pop — the stack root's
-  `animatesTabBar` owns the animation — and nothing changes on a regular width.
+  on a compact width the floating tab bar fades away with the push and back in with the pop — the stack root's
+  `animatesTabBar` owns the animation (the bar's opacity first, then the system's hide, 2026-12-04) — and nothing
+  changes on a regular width. Known cost: the detail is laid out with the bar's safe area until the hide lands, so
+  its pinned bar drops about 0.25 s into the push.
 - `EventMenu(onEdit: () -> Void)` (`lily/Features/Events/Views/EventMenu.swift:EventMenu`, 2026-11-29): the "more"
   menu of an event, which manages the event itself — one item, the host's Edit (`AppBranding.Events.Edit.action`,
   `DesignTokens.Symbols.edit`, identifier `eventEdit` = "event-edit") — under a `Label(AppBranding.Events.event,
@@ -354,8 +357,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   are drawn by `EventMapCardList` (2026-11-06; the scroll state moved there from `EventsMapView`). Only the map
   `ignoresSafeArea(edges: .bottom)`.
 - Card list (`EventMapCardList`): one event is its card alone (`surface: .glass`). A stack of more than one is one
-  glass panel (`glassEffect(LilyTheme.glass, in: .rect(cornerRadius: Radius.card))`, the app's smoked glass since
-  2026-12-03, `.regular` before; padded `Spacing.sm`, at most
+  glass panel (`lilyGlass(in: .rect(cornerRadius: Radius.card))`, the app's plain glass over its dark underlay
+  since 2026-12-04; the black-tinted glass on 2026-12-03, `.regular` before; padded `Spacing.sm`, at most
   `Layout.mapSelectedCardWidth`) holding a header row, the accent `Symbols.pickedLocation` glyph, the first event's
   `locationName` in ink semibold and `AppBranding.Events.eventsHere(count)` in `.secondary`, combined for
   accessibility, over the cards drawn `surface: .inset` (an ink wash, never glass on the panel's glass). The cards sit

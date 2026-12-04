@@ -8,22 +8,19 @@ import SwiftUI
 /// letters', so while the password shows a tap on it only focuses the field, and typing goes on at the caret, which
 /// is at the end unless it was moved while hidden. `interceptsTaps` hands every tap on the text to `takeFocus`, for
 /// a caller that has something to do before the field focuses.
-struct PasswordField: View {
+struct PasswordField<Focus: Hashable>: View {
     let placeholder: String
     @Binding var text: String
     @Binding var isRevealed: Bool
     let contentType: UITextContentType
-    let identifiers: Identifiers
+    /// The caller's focus and the value it reads while this field has it. Bound on the secure field itself: a
+    /// binding on the capsule around it also takes in the eye.
+    let focus: FocusState<Focus?>.Binding
+    let focusValue: Focus
+    let identifiers: PasswordFieldIdentifiers
     let interceptsTaps: Bool
     let takeFocus: () -> Void
     let onSubmit: () -> Void
-
-    /// The secure field's identifier, the shown text's and the eye's.
-    struct Identifiers {
-        let field: String
-        let shownText: String
-        let reveal: String
-    }
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
@@ -33,6 +30,7 @@ struct PasswordField: View {
                 .onSubmit(onSubmit)
                 .foregroundStyle(showsText ? AnyShapeStyle(.clear) : AnyShapeStyle(.primary))
                 .tint(showsText ? Color.clear : nil)
+                .focused(focus, equals: focusValue)
                 .accessibilityIdentifier(identifiers.field)
                 .frame(minHeight: DesignTokens.Layout.fieldHeight)
                 .overlay(alignment: .leading) { shownText }
@@ -77,4 +75,11 @@ struct PasswordField: View {
         .accessibilityLabel(isRevealed ? AppBranding.hidePasswordAction : AppBranding.showPasswordAction)
         .accessibilityIdentifier(identifiers.reveal)
     }
+}
+
+/// The secure field's identifier, the shown text's and the eye's.
+nonisolated struct PasswordFieldIdentifiers: Sendable {
+    let field: String
+    let shownText: String
+    let reveal: String
 }

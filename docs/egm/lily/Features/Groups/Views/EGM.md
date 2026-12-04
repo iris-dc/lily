@@ -31,8 +31,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   (`lily/Features/Chat/Views/ChatDestinations.swift`, 2026-11-15); mounts the pinned bar in `safeAreaInset(edge:
   .bottom)` and registers `navigationDestination(for: GroupMembersDestination.self)`, drawn only while a members
   model exists (2026-11-27); wears `.hidesTabBarOnCompact()` after its inline
-  title (2026-11-24, the detail-subpage rule: on a compact width the floating tab bar slides away with the push and
-  back with the pop, the stack root's `animatesTabBar` owning the animation; nothing changes on a regular width);
+  title (2026-11-24, the detail-subpage rule: on a compact width the floating tab bar fades away with the push and
+  back in with the pop, the stack root's `animatesTabBar` owning the animation, by the bar's opacity since
+  2026-12-04; nothing changes on a regular width);
   stamps `AccessibilityIdentifiers.groupSection`
   [`lily/Features/Groups/Views/GroupDetailView.swift`:`GroupDetailView`].
 - `GroupDetailView+Content.swift` (2026-11-27, replacing `GroupHeader` and `GroupActionRow`): the detail's blocks as

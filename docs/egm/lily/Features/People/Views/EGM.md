@@ -34,9 +34,9 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 - `UserProfileView(viewModel: UserProfileViewModel, dependencies: AppDependencies)`
   `[lily/Features/People/Views/UserProfileView.swift:UserProfileView]`:
   `ContentScreen` with a `ScrollView` in a `readableColumn()`, inline title `viewModel.displayName` worn with
-  `.hidesTabBarOnCompact()` (2026-11-24, the detail-subpage rule: on a compact width the floating tab bar slides
-  away with the push and back with the pop, the stack root's `animatesTabBar` owning the animation; nothing
-  changes on a regular width); the
+  `.hidesTabBarOnCompact()` (2026-11-24, the detail-subpage rule: on a compact width the floating tab bar fades
+  away with the push and back in with the pop, the stack root's `animatesTabBar` owning the animation, by the
+  bar's opacity since 2026-12-04; nothing changes on a regular width); the
   shared `chatDestination(item: $viewModel.openedConversation, dependencies:)`
   (`lily/Features/Chat/Views/ChatDestinations.swift`, extracted 2026-11-15) building `ChatView` on this stack, so Back
   from the chat Message opened returns to the profile (before 2026-11-05 it was pushed on the Chats tab and Back landed on the Chats

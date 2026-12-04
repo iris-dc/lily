@@ -117,7 +117,8 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   documents are pushed over the form (`navigationDestination(item:)` to `LegalDocumentScreen`, the link tokens
   mapped by `LegalDocument(agreementURL:)`); `LegalSheet` is deleted, and `EmailSignInView` no longer takes an
   `errorCenter`. The sheet goes large while a document is read (`wantsLargeSheet`: a field with the focus or a
-  pushed document), and `openLegal(_:)` drops the focus as the page comes. The form's `onDisappear` cancels its
+  pushed document; superseded 2026-12-04, below: `restsLarge` and `settleSheet()`), and `openLegal(_:)` drops the
+  focus as the page comes. The form's `onDisappear` cancels its
   call whenever the form goes, a document pushed over it included, so `openLegal(_:)` does nothing while a call is
   out (`viewModel.isBusy`): the push would end it with its outcome unknown. What was typed stays for the way back.
   The footnote moved to `EmailSignInView+Agreement.swift` (the file-length limit).
@@ -146,11 +147,13 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   on the text runs the caller's `takeFocus` instead of reaching the field while the password shows or while
   `interceptsTaps` is true. `EmailSignInView` passes `interceptsTaps: detent != .large` and `takeFocus: {
   focus(.password) }` (the sheet still half grows before the field takes the focus) and gives the field
-  `.focused($focusedField, equals: .password)`, so the form's focus is the one `@FocusState focusedField` (`Field {
+  `.focused($focusedField, equals: .password)` (superseded 2026-12-04, below: the focus is bound on the secure field
+  itself, through `focus:` and `focusValue:`), so the form's focus is the one `@FocusState focusedField` (`Field {
   email, password, code }`), as before the eye. `showsPassword` is reset at every change of `viewModel.mode`, so the
   code step and the way back to sign in never open on a shown password. The field answers to `auth-password` as a
   secure text field throughout; its three identifiers travel as one
-  `PasswordField.Identifiers(field:shownText:reveal:)`.
+  `PasswordField.Identifiers(field:shownText:reveal:)` (superseded 2026-12-04: the top-level
+  `PasswordFieldIdentifiers`).
   (4) **The code step.** `CodeBoxesField` (`Core/UI/Components`) draws `AppConfig.Cognito.confirmationCodeLength` (6)
   glass boxes over one transparent `TextField` (`.numberPad`, `.oneTimeCode`, still `auth-confirmation-code`, named
   for VoiceOver by `AppBranding.confirmationCodeLabel`, the renamed `confirmationCodePlaceholder`: the boxes carry no
@@ -159,6 +162,7 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   around the boxes: one was tried, and it drew its glass over the rim, which then read as a dim line (seen on a
   screenshot). The caret is held at the end, where the rim says the next digit goes (`TextField(text:selection:)` and
   `holdCaretAtEnd`): a tap on the unseen text would put it among the digits. `CodeBoxesField.sanitized(_:length:)`
+  (superseded 2026-12-04: `CodeDigits.sanitized(_:length:)`)
   keeps the digits 0 to 9 of any script as ASCII (`wholeNumberValue`; the pool's codes are ASCII, and a number that is
   no digit, a fraction or a circled twelve, is nothing) up to the length, and is applied after the change, not in the
   binding (a binding that refuses a keystroke leaves the field holding it). Tokens:
@@ -166,7 +170,8 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   `LilyTheme.Fonts.codeDigit`. The text actions under the submit are one `VStack` at
   `DesignTokens.Spacing.stackedTextActions` (0), so on the code step "Resend code" and "Back to sign in" stack flush
   (each label's 44 pt hit area keeps them apart), where the form's `Spacing.xl` stood between them.
-  Tests: `CodeBoxesFieldTests` (with `digitsOfAnyScriptBecomeAscii`); UI, in `LilySignInTests+Fields.swift`:
+  Tests: `CodeBoxesFieldTests` (superseded 2026-12-04: the suite is `CodeDigitsTests`, in the same file; with
+  `digitsOfAnyScriptBecomeAscii`); UI, in `LilySignInTests+Fields.swift`:
   `testTheEyeShowsThePasswordAndKeepsTheKeyboard` (the shown text, `auth-password-shown`, reads as typed; the
   secure field keeps the focus through the eye both ways; typed on after showing and after hiding, the password
   ends as "long-enough!?"), `testAChangeOfStepHidesTheShownPassword` (the shown text goes with the step) and
@@ -181,3 +186,35 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   `boxes`). Supersedes,
   above: the "one code field" of the confirm flow, the `LegalSheet`s "over the sign-in context" and the
   `errorCenter` the two views carried for them (2026-11-08).
+- **The sheet keeps its size from sign-up to the code step, and each field owns its focus (2026-12-04, the owner from
+  the phone, iOS 27: "Moving from Create your account to Check your email is broken: the sheet moves up and down
+  several times, and I see a gray background").** Reproduced on the iOS 26.5 simulator when the keyboard's Go submits:
+  Go drops the focus, so the sheet shrank to half while the sign-up was out and grew again under the keyboard coming
+  back for the code field. With the Sign up button the sheet never moved (a 10 fps contact sheet of a recording of
+  each way). In `EmailSignInView`, `wantsLargeSheet` and its `onChange` are replaced by `restsLarge` and
+  `settleSheet()`. `restsLarge` is what keeps the whole sheet: a focused field, a legal document being read, or
+  `viewModel.mode == .confirm` (the code step is all keyboard, so its sheet is large before the field focuses and
+  never moves under it). `settleSheet()`, called on a change of `restsLarge` and of `viewModel.isBusy`, grows the
+  sheet for what needs it and gives the size back when nothing does, never while a call is out (`guard restsLarge ||
+  !viewModel.isBusy`). `goBack()` sets the detent to medium itself, since the code step keeps the sheet large focused
+  or not and the options rest half.
+  The focus is bound on the fields themselves, not on the containers around them. `PasswordField<Focus>` and
+  `CodeBoxesField<Focus>` (`Focus: Hashable`) take `focus:` (a `FocusState<Focus?>.Binding`) and `focusValue:` and put
+  `.focused(focus, equals: focusValue)` on the secure field and on the code's text field. A binding on the password's
+  capsule also took in the eye; and `CodeBoxesField` kept an inner `@FocusState` under the caller's binding on its
+  row, a second opinion on who is focused. It has none now: its rim reads the caller's focus and a tap on its row
+  writes it. `EmailSignInView` passes `focus: $focusedField` with `.password` and `.code`. With the two types generic,
+  `PasswordField.Identifiers` became the top-level `PasswordFieldIdentifiers` and `CodeBoxesField.sanitized` became
+  `CodeDigits.sanitized(_:length:)` (a `nonisolated enum` in the same file, asked without naming a focus type); the
+  unit suite is `CodeDigitsTests` in `lilyTests/UI/CodeBoxesFieldTests.swift`.
+  UI tests, both in `lilyUITests/LilySignInTests+Fields.swift` under `-mock-auth-confirm`:
+  `testTheSheetKeepsItsSizeFromGoToTheCodeStep` types the sign-up, presses Go on the password and samples the back
+  button's row every 50 ms for three seconds; every sample is within a point of where the row stood with the sheet
+  large, then the code step shows and its field takes the focus. `testBackFromTheCodeStepRestsTheSheetHalf` goes to
+  the code step by the Sign up button and taps Back: the providers stand where they stood in the half sheet before the
+  form. Evidence, `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/`: the contact sheets
+  `rec-before/testSignUpToCodeByGoKey-sheet.png` and `rec-before/testSignUpToCode-sheet.png` (the Go key and the
+  button, before) and `rec-after/testSignUpToCodeByGoKey-sheet.png`. Seen on the simulator only; the phone's iOS 27 is
+  not checked. Supersedes, in the 2026-12-03 entry above: `wantsLargeSheet`, the `.focused` put on `PasswordField` and
+  on `CodeBoxesField` from outside, `PasswordField.Identifiers`, `CodeBoxesField.sanitized` and the suite's name
+  `CodeBoxesFieldTests`.

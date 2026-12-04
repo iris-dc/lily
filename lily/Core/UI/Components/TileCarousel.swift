@@ -101,7 +101,7 @@ extension View {
         padding(.horizontal, DesignTokens.Spacing.md)
             .frame(width: fillsWidth ? nil : fixedWidth, height: height)
             .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.card))
+            .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.card))
             .contentShape(.rect)
     }
 }

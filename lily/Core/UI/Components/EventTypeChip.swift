@@ -18,6 +18,6 @@ struct EventTypeChip: View {
                 .sportFill(in: .circle)
                 .accessibilityHidden(true)
         }
-        .lilyChip(.regular.tint(Color.lilyAccentDeep.opacity(DesignTokens.Opacity.sportGlassTint)))
+        .lilyChip(LilyTheme.tintedGlass(Color.lilyAccentDeep.opacity(DesignTokens.Opacity.sportGlassTint)))
     }
 }

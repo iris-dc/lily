@@ -26,7 +26,7 @@ struct ReplyPreviewBar: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, DesignTokens.Spacing.md)
         .padding(.vertical, DesignTokens.Spacing.sm)
-        .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.md))
+        .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.md))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.chatReplyPreview)
     }

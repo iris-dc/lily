@@ -10,16 +10,17 @@ extension View {
             .lilyButtonMetrics(sizing: sizing, controlSize: controlSize)
     }
 
-    /// Secondary action look: a capsule of the app's smoked glass (`LilyTheme.glass`) at the native large size, or at `controlSize` where a capsule sits
-    /// inside a row or a card (`.regular` beside a 40pt avatar). `.glass` colours its label (text, symbols and
+    /// Secondary action look: the system's glass capsule over the app's dark underlay (`LilyTheme.glass`) at the
+    /// native large size, or at `controlSize` where a capsule sits inside a row or a card (`.regular` beside a 40pt avatar). `.glass` colours its label (text, symbols and
     /// spinner) from the tint: the accent by default, or `labelColor` where the label should read as ink.
     /// (`tint(nil)` would not restore the accent; it leaves the label in the primary colour.)
     func lilyGlassButton(sizing: ButtonSizing = .flexible,
                          controlSize: ControlSize? = .large,
                          labelColor: Color? = nil) -> some View {
-        buttonStyle(.glass(LilyTheme.glass.interactive()))
+        buttonStyle(.glass)
             .tint(labelColor ?? .accentColor)
             .lilyButtonMetrics(sizing: sizing, controlSize: controlSize)
+            .glassUnderlay(in: .capsule)
     }
 
     /// The floating action look (the "+" on Explore): a prominent glass circle in the accent colour. The circle takes its
@@ -43,10 +44,11 @@ extension View {
     /// A glyph in a plain glass circle, the quiet sibling of `lilyIconButton()`: the attach menu beside the composer's
     /// field, the viewer's Close and Share. The label reads as ink, like every glass button that is not a call to action.
     func lilyGlassIconButton() -> some View {
-        buttonStyle(.glass(LilyTheme.glass.interactive()))
+        buttonStyle(.glass)
             .tint(Color.lilyInk)
             .buttonBorderShape(.circle)
             .controlSize(.large)
+            .glassUnderlay(in: .circle)
     }
 
     /// A text-only action ("See all", Reset, "Resend code", the terms' links): the label in ink (the accent reads at

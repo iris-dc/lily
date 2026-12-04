@@ -50,7 +50,7 @@ struct PinnedBar: View {
         }
         .padding(.horizontal, DesignTokens.Spacing.md)
         .padding(.vertical, DesignTokens.Spacing.sm)
-        .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.md))
+        .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.md))
         .padding(.horizontal, DesignTokens.Layout.screenMargin)
         .padding(.bottom, DesignTokens.Spacing.xs)
     }

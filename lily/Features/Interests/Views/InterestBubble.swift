@@ -19,7 +19,7 @@ struct InterestBubble: View {
                 .padding(.horizontal, DesignTokens.Layout.interestBubbleLabelInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { SportFill(shape: .circle).opacity(isSelected ? 1 : 0) }
-                .glassEffect(LilyTheme.glass, in: .circle)
+                .lilyGlass(in: .circle)
                 .contentShape(.circle)
                 .scaleEffect(scale)
                 .animation(.snappy(duration: DesignTokens.Duration.fast), value: isSelected)

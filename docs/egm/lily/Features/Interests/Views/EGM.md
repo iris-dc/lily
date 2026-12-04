@@ -30,7 +30,7 @@ the `+Interests` files of `lily/Config`.
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02): one sport as a plain `Button`
   filling the square its layout proposes: the type's `symbolName` glyph (`interestBubbleGlyphSize`, scaled with
   `.caption2`, hidden from accessibility) over its `displayName` (`.caption2`, medium), on the app's plain glass
-  (`LilyTheme.glass`) in a circle, in
+  (`lilyGlass(in: .circle)`) in a circle, in
   Core's `PressFeedbackButtonStyle`, with the `.isSelected` trait when chosen. It sets no identifier; the picker
   does.
 - `InterestsOnboardingScreen(viewModel: InterestsViewModel, prompt: InterestsPrompt)`
@@ -107,7 +107,8 @@ the `+Interests` files of `lily/Config`.
   branch, so choosing never swaps the view
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`,
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.scale]`.
-- The glass is `LilyTheme.glass` (the app's smoked `.regular`; the bare `.regular` until 2026-12-03), never
+- The glass is the app's plain one, `lilyGlass(in: .circle)` (the system's `.regular` over the dark underlay of
+  `LilyTheme.glass` since 2026-12-04; tinted black on 2026-12-03, the bare `.regular` before), never
   `.interactive()`: the interactive glass swelled a pressed circle to about 1.19 of
   its size, into its neighbours, and redrew the fill's glow in steps while it settled (the first recording,
   2026-12-02). The press is `PressFeedbackButtonStyle(motion:)` instead: dimmed, and slightly shrunk while movement

@@ -6,8 +6,10 @@ Source: `lily/Core/UI/Theme/`
 
 `LilyTheme`: semantic styling that is not a plain color asset. Colors live in `Assets.xcassets` as the generated
 `Color.lily*` symbols (main-actor isolated); here are the SF Pro font set (`Fonts`), the one date-and-time style
-(`DateStyles`), the app's one plain glass (`glass`, smoked with black; 2026-12-03), the selected look of toggling
-controls (`selectionGlass`, `selectionLabelColor`) and the mapping from
+(`DateStyles`), what a glass surface is made of (`GlassSurface`: the system's material and the dark layer under
+it), the app's one plain glass (`glass`, the system's own over a dark underlay; 2026-12-04), glass that carries a
+colour (`tintedGlass`), the selected look of toggling controls (`selectionGlass`, `selectionLabelColor`) and the
+mapping from
 the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.md)) to the mesh colors
 (`auroraColors`). Sizes, fractions and opacities come from `DesignTokens` in `lily/Config`, never from literals here.
 
@@ -45,15 +47,25 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
 - `static var sportGradient: LinearGradient` [`lily/Core/UI/Components/SportFill.swift:LilyTheme.sportGradient`]:
   `.lilyAccentDeep` at the bottom-leading corner to `.lilyAccent` at the top-trailing one, the fill of every sport mark
   (`View.sportFill(in:)`, see [Components](../Components/EGM.md)); declared beside its one consumer, in `Components`.
-- `static var glass: Glass` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.glass`] (2026-12-03, the owner's "glass
-  darker, like dark glass"): `.regular.tint(Color.black.opacity(DesignTokens.Opacity.darkGlassTint))` (0.45), the
-  app's plain glass — the one surface of every card, field, chip and glass button (`GlassCard`, `glassTile`,
-  `lilyField`, `lilyMultilineField`, `lilyChip()`'s default, `lilyGlassButton` and `lilyGlassIconButton` as
-  `glass.interactive()`, `CodeBoxesField`; see [Components](../Components/EGM.md)).
-- `static func selectionGlass(isSelected: Bool) -> Glass` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionGlass(isSelected:)`]:
-  `.regular.tint(Color.lilyAccent)` when selected, `glass` otherwise (the bare `.regular` until 2026-12-03; map
-  pins, `ChoiceChip`; a toggle that is
-  a sport's mark, the interests picker's bubble, takes the sport fill instead and this file's label colour only).
+- `nonisolated struct LilyTheme.GlassSurface: Sendable` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.GlassSurface`]
+  (2026-12-04): `let material: Glass`, the system's material, and `let underlay: Double`, how dark the layer under it
+  is; `func interactive() -> GlassSurface`, the same surface with `material.interactive()`. Drawn by
+  `lilyGlass(_:in:)` and `glassUnderlay(_:in:)` (see [Components](../Components/EGM.md)).
+- `static var glass: GlassSurface` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.glass`] (2026-12-04, the owner's "a
+  bit less dark and more transparent" and "if it is a workaround, revert it"): `GlassSurface(material: .regular,
+  underlay: DesignTokens.Opacity.glassUnderlay)` (0.35), the app's plain glass — the one surface of every card, field,
+  chip and glass button (`GlassCard`, `glassTile`, `lilyField`, `lilyMultilineField`, `lilyChip()`'s default,
+  `CodeBoxesField`; under `lilyGlassButton` and `lilyGlassIconButton` as the underlay alone; see
+  [Components](../Components/EGM.md)). A `Glass`, `.regular` tinted black at `darkGlassTint` 0.45, from 2026-12-03
+  until then.
+- `static func tintedGlass(_ color: Color) -> GlassSurface`
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.tintedGlass(_:)`] (2026-12-04): `GlassSurface(material:
+  .regular.tint(color), underlay: 0)`, glass that carries a colour (`ErrorPopup`, `AvatarCircle`, `EventTypeChip`, a
+  selected control): tinted, with no underlay to dull it.
+- `static func selectionGlass(isSelected: Bool) -> GlassSurface`
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionGlass(isSelected:)`]: `tintedGlass(.lilyAccent)` when
+  selected, `glass` otherwise (a `Glass` until 2026-12-04; map pins, `ChoiceChip`; a toggle that is a sport's mark,
+  the interests picker's bubble, takes the sport fill instead and this file's label colour only).
 - `static func selectionLabelColor(isSelected: Bool) -> Color` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionLabelColor(isSelected:)`]:
   `.white` when selected, `.lilyInk` otherwise.
 - `static func auroraColors(intensities: [Double]) -> [Color]` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`]:
@@ -75,15 +87,20 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
 - `DateStyles.dateTime`, `date` and `time` are computed `static var`s, never `static let`s: a `let` would freeze
   the first language, the `var` re-reads `AppLocale.locale` on every access
   [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.DateStyles.dateTime`].
-- One plain glass: a call site never writes `.glassEffect(.regular, in:)`, `lilyChip(.regular)` or
-  `.buttonStyle(.glass)`; it passes `LilyTheme.glass`, writes `lilyChip()`, whose default it is, or goes through
-  `lilyGlassButton` / `lilyGlassIconButton`. Glass that carries a colour tints itself instead and is not
-  smoked (`ErrorPopup`'s and `AvatarCircle`'s accent, `AvatarCircle`'s amber, `EventTypeChip`'s maroon, the selected
-  `selectionGlass`), and the system's own bars are untouched (2026-12-03; the rule is in `AGENTS.md`)
-  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.glass`].
-- `DateStyles` is `nonisolated`, usable from non-main-actor formatting code; `LilyTheme`, `Fonts`, `glass`, the
-  selection helpers and `auroraColors` are main-actor isolated because they touch the generated asset colors
-  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.DateStyles`].
+- Glass is dark by what is under it, never by a tint (2026-12-04; the rule is in `AGENTS.md`): the plain glass is the
+  system's `.regular`, untouched, over a black underlay of `Opacity.glassUnderlay`, the same value the tab bar floats
+  over (`TabBarUnderlay`, see [Layout](../Layout/EGM.md)), which keeps the cards and the bar the same darkness. A tint
+  is the material's own and is drawn when the system draws the material, so a black tint (the smoked glass of
+  2026-12-03) could show untinted for a moment as the app came back to the front; that flash was not reproduced on the
+  iOS 26.5 simulator and is unverified on the phone. A call site never writes `.glassEffect(.regular, in:)`: it writes
+  `.lilyGlass(in:)` or `lilyChip()`, or goes through `lilyGlassButton` / `lilyGlassIconButton`. Glass that carries a
+  colour is a `tintedGlass` with an underlay of zero (`ErrorPopup`'s and `AvatarCircle`'s accent, `AvatarCircle`'s
+  amber, `EventTypeChip`'s maroon, the selected `selectionGlass`)
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.glass`, `LilyTheme.tintedGlass(_:)`].
+- `DateStyles` and `GlassSurface` are `nonisolated` (the second also `Sendable`), usable from non-main-actor code;
+  `LilyTheme`, `Fonts`, `glass`, `tintedGlass`, the selection helpers and `auroraColors` are main-actor isolated,
+  as the namespace is, because its members touch the generated asset colors
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.DateStyles`, `LilyTheme.GlassSurface`].
 - Every font is `.system` (SF Pro, the design language's one family); sizes are text styles or `DesignTokens` values,
   no literals [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.Fonts`].
 
@@ -95,5 +112,5 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
 
 - Run: `./scripts/ci.sh unit` (from the repository root; `lilyTests/UI/DateStylesTests.swift` pins `DateStyles`).
   Fonts, the plain and the selection glass and the aurora colors are checked as rendered, by screenshot on a
-  simulator per `AGENTS.md` (the smoked glass and the medium button face: `docs/notes/design-and-ui.md`,
-  2026-12-03).
+  simulator per `AGENTS.md` (the medium button face: `docs/notes/design-and-ui.md`, 2026-12-03; the glass over
+  its underlay: the same note, 2026-12-04).

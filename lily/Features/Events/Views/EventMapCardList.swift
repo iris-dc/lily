@@ -41,7 +41,7 @@ struct EventMapCardList: View {
             }
             .padding(DesignTokens.Spacing.sm)
             .frame(maxWidth: DesignTokens.Layout.mapSelectedCardWidth)
-            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.card))
+            .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.card))
         } else {
             cards
                 .frame(maxWidth: DesignTokens.Layout.mapSelectedCardWidth)

@@ -104,7 +104,7 @@ struct EventMapPin: View {
             .font(.callout.weight(.semibold))
             .foregroundStyle(LilyTheme.selectionLabelColor(isSelected: isSelected))
             .frame(width: DesignTokens.Layout.mapPinSize, height: DesignTokens.Layout.mapPinSize)
-            .glassEffect(LilyTheme.selectionGlass(isSelected: isSelected), in: .circle)
+            .lilyGlass(LilyTheme.selectionGlass(isSelected: isSelected), in: .circle)
             .overlay(alignment: .topTrailing) {
                 if count > 1 {
                     Text("\(count)")

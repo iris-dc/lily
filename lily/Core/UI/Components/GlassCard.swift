@@ -10,7 +10,7 @@ struct GlassCard<Content: View>: View {
         content()
             .padding(DesignTokens.Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(LilyTheme.glass, in: .rect(cornerRadius: DesignTokens.Radius.card))
+            .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.card))
             .contentShape(.rect)
     }
 }

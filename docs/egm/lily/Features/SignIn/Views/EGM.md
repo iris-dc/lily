@@ -57,16 +57,20 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   `.textContentType(.username)`, `.keyboardType(.emailAddress)`, `.textInputAutocapitalization(.never)`,
   `.autocorrectionDisabled()`, `.submitLabel(.next)`, `.lilyField()`, `.firstTapGrowsTheSheet(detent:)`,
   `AccessibilityIdentifiers.authEmail`; `PasswordField(placeholder: AppBranding.passwordFieldPlaceholder, text:
-  $viewModel.password, isRevealed: $showsPassword, contentType: mode == .signUp ? .newPassword : .password,
-  identifiers: .init(field: AccessibilityIdentifiers.authPassword, shownText:
-  AccessibilityIdentifiers.authPasswordShown, reveal: AccessibilityIdentifiers.authPasswordReveal), interceptsTaps:
-  detent != .large, takeFocus: { focus(.password) }, onSubmit: { viewModel.submit() })` under `.focused($focusedField,
-  equals: .password)` (2026-12-03; a bare `SecureField` before); a caption `viewModel.passwordHint`.
+  $viewModel.password, isRevealed: $showsPassword, contentType: mode == .signUp ? .newPassword : .password, focus:
+  $focusedField, focusValue: .password, identifiers: Self.passwordIdentifiers, interceptsTaps: detent != .large,
+  takeFocus: { focus(.password) }, onSubmit: { viewModel.submit() })` (2026-12-03; a bare `SecureField` before; the
+  focus handed in as `focus:` and `focusValue:` since 2026-12-04, where the form put `.focused` on the whole
+  `PasswordField` before); the private `static let passwordIdentifiers = PasswordFieldIdentifiers(field:
+  AccessibilityIdentifiers.authPassword, shownText: AccessibilityIdentifiers.authPasswordShown, reveal:
+  AccessibilityIdentifiers.authPasswordReveal)`; a caption `viewModel.passwordHint`.
 - `[EmailSignInView.swift:EmailSignInView.codeField]`: `CodeBoxesField(code: $viewModel.code, length:
   AppConfig.Cognito.confirmationCodeLength, label: AppBranding.confirmationCodeLabel, identifier:
-  AccessibilityIdentifiers.authConfirmationCode)` (2026-12-03; before, a `TextField` under `lilyField()` whose
-  placeholder was this copy, then named `confirmationCodePlaceholder`), focused as `.code`: six boxes over one
-  `.numberPad`, `.oneTimeCode` field that still answers to the identifier, the copy now its VoiceOver label.
+  AccessibilityIdentifiers.authConfirmationCode, focus: $focusedField, focusValue: .code)` under
+  `.firstTapGrowsTheSheet(detent:)` (2026-12-03; before, a `TextField` under `lilyField()` whose placeholder was this
+  copy, then named `confirmationCodePlaceholder`; the focus handed in since 2026-12-04, where the form put `.focused`
+  on the row before): six boxes over one `.numberPad`, `.oneTimeCode` field that still answers to the identifier, the
+  copy now its VoiceOver label.
 - `[EmailSignInView.swift:EmailSignInView.submitButton]`: `lilyProminentButton()` labelled
   `viewModel.mode.submitLabel` alone (the small `ProgressView` beside it while `isSubmitting` left 2026-11-29: no
   button draws a spinner), `AccessibilityIdentifiers.authSubmit`; `textActions` (2026-12-03): one `VStack(spacing:
@@ -112,17 +116,29 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   with the form's own back button; `.onChange(of: viewModel.mode)` hides a shown password (`showsPassword = false`,
   so the code step and the way back to sign in never open on it) and focuses `.code` in confirm and `.email`
   otherwise;
-  `.onChange(of: wantsLargeSheet)` sets `detent = large ? .large : .medium`, where `wantsLargeSheet` is a field
-  with the focus (`focusedField != nil`) or a pushed legal document (a document is read on the whole sheet;
-  the focus alone before 2026-12-03);
+  `.onChange(of: restsLarge)` and `.onChange(of: viewModel.isBusy)` both run `settleSheet()` (2026-12-04; one
+  `onChange(of: wantsLargeSheet)` before, which shrank the sheet the moment the keyboard's Go dropped the focus);
   `.onDisappear { viewModel.cancel() }` stops the form's call whenever the form goes away, a document pushed over
   it included, which is why `openLegal(_:)` opens none while a call is out (`viewModel.isBusy`): the push would
   end it with its outcome unknown. What was typed stays for the way back.
+- `[EmailSignInView.swift:EmailSignInView.restsLarge]`, `[EmailSignInView.swift:EmailSignInView.settleSheet]`
+  (2026-12-04, the owner's "the sheet moves up and down several times" between sign-up and the code step):
+  `restsLarge` is `focusedField != nil || presentedLegal != nil || viewModel.mode == .confirm` — a focused field (one
+  that takes the focus with the sheet still half, as VoiceOver may, grows it late rather than leaving the keyboard to
+  push it), a document being read, and the code step, which is all keyboard, so its sheet is large before the field
+  focuses and never moves under it. `settleSheet()` is `guard restsLarge || !viewModel.isBusy`, then `detent =
+  restsLarge ? .large : .medium`: it grows the sheet for what needs it and gives the size back when nothing does,
+  never while a call is out. The keyboard's Go drops the focus while the sign-up is out; without the guard the sheet
+  shrank and then grew again for the code step under a keyboard already on its way up. The focus is bound on the
+  fields themselves (`focus:` / `focusValue:` of `PasswordField` and `CodeBoxesField`), not on the containers around
+  them, so `focusedField` is the one opinion on who is focused.
 - `[EmailSignInView.swift:EmailSignInView.focus]`: `guard detent != .large else { focusedField = field; return }`;
   otherwise the detent grows first and `focusedField = field` runs on the next main-queue turn. The password field's
   taps come here too (`takeFocus`): while the sheet is half, and whenever the password shows.
-- `[EmailSignInView.swift:EmailSignInView.goBack]`: `guard focusedField != nil else { dismiss(); return }`; otherwise
-  `focusedField = nil` and the pop is deferred one main-queue turn so the keyboard starts down first.
+- `[EmailSignInView.swift:EmailSignInView.goBack]`: first sets `detent = .medium` in the smooth animation
+  (2026-12-04: the options rest half, whatever kept the whole sheet for the form — the code step does, focused or
+  not); then `guard focusedField != nil else { dismiss(); return }`; otherwise `focusedField = nil` and the pop is
+  deferred one main-queue turn so the keyboard starts down first.
 - `[EmailSignInView.swift:EmailSignInView.submitButton]`: `.disabled(!viewModel.canSubmit && !viewModel.isSubmitting)`
   — the submit keeps its look through its own request (`canSubmit` is false while busy) and the view model ignores a
   second tap; it still dims while a resend runs (`!viewModel.canSubmit` alone before 2026-11-29, which dimmed it while
@@ -130,7 +146,7 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   and the eye only draws what was typed over the one secure field, which keeps the focus, so the keyboard and the
   large detent stay and nothing typed is lost (`PasswordField`); the code field replaces the credential fields when
   `viewModel.mode == .confirm`, and what it holds is ASCII digits alone, at most
-  `AppConfig.Cognito.confirmationCodeLength` of them (`CodeBoxesField.sanitized(_:length:)`).
+  `AppConfig.Cognito.confirmationCodeLength` of them (`CodeDigits.sanitized(_:length:)`).
 
 ## Side Effects
 
@@ -140,7 +156,7 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   `SessionController`.
 - Dismissal: `[SignInSheet.swift:SignInSheet.closeButton]`, the user `onChange`, and
   `[EmailSignInView.swift:EmailSignInView.goBack]` call `dismiss()`.
-- Animation: `[EmailSignInView.swift:EmailSignInView.focus]` and the `wantsLargeSheet` `onChange` animate the detent
+- Animation: `[EmailSignInView.swift:EmailSignInView.focus]`, `settleSheet()` and `goBack()` animate the detent
   with `.smooth(duration: DesignTokens.Duration.normal)`; `[EmailSignInView.swift:EmailSignInView.modeToggle]`
   animates the mode switch with `.smooth(duration: DesignTokens.Duration.fast)`.
 - `[EmailSignInView.swift:EmailSignInView.focus]`, `[EmailSignInView.swift:EmailSignInView.goBack]`:
@@ -155,14 +171,20 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the view-model rules behind these screens are in
-  `lilyTests/SignIn`, the code's digits rule in `lilyTests/UI/CodeBoxesFieldTests.swift`; the sheet itself is
+  `lilyTests/SignIn`, the code's digits rule in `lilyTests/UI/CodeBoxesFieldTests.swift` (`CodeDigitsTests`); the
+  sheet itself is
   exercised by the UI tests, `./scripts/ci.sh ui`: `LilySignInTests` — since 2026-12-03
   `testEmailSignUpConfirmsWithTheCodeAndLandsInApp` also pins the two text actions stacked as one group and the
   boxes holding six digits and no more, `testSignUpShowsTheAgreementFootnoteWithWorkingLinks` the terms as a page of
   the sheet with the form keeping what was typed, and, in `LilySignInTests+Fields.swift`,
   `testTheEyeShowsThePasswordAndKeepsTheKeyboard` (the shown text, `auth-password-shown`, reads as typed, the
   secure field keeps the focus through the eye both ways, and typing on after showing and after hiding keeps
-  everything typed before), `testAChangeOfStepHidesTheShownPassword` (the shown text goes with the step) and
+  everything typed before), `testAChangeOfStepHidesTheShownPassword` (the shown text goes with the step),
+  `testTheSheetKeepsItsSizeFromGoToTheCodeStep` (2026-12-04, under `-mock-auth-confirm`: after Go on the
+  password the back button's row, sampled for three seconds, stays within a point of its place with the sheet
+  large, then the code step shows and its field takes the focus), `testBackFromTheCodeStepRestsTheSheetHalf`
+  (2026-12-04: Back from the code step returns to the options in the half sheet, the providers where they
+  stood) and
   `testTheSignUpFormScrollsInTheHalfSheet` (a swipe from the sheet's lower half brings the whole footnote into
   view while the sheet keeps its size; a swipe that starts on the title, under the bar, is the bar's);
   `LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet` walks the options page pushed on the profile

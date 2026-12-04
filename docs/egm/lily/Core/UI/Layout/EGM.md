@@ -12,8 +12,10 @@ the intro, the attachment viewer, the transcript); `UsableWidth` is the width a 
 iPad sidebar) are subtracted; `FlowArrangement` is the pure row-packing arithmetic behind `FlowLayout` (in
 [Components](../Components/EGM.md)); the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
 sizing shape the regular widths; and the tab bar's hide-and-show across a `NavigationStack` is owned by `TabBarHiding`
-(`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`). Two UIKit seams: `onArrival` (a screen's navigation transition
-has finished) and `KeyboardDismissal` (end editing and wait for the keyboard to be gone). `withoutAnimation(_:)`
+(`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`), which fades the bar by its opacity before the system hides
+it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 2026-12-04). Three UIKit seams:
+`onArrival` (a screen's navigation transition has finished), `KeyboardDismissal` (end editing and wait for the
+keyboard to be gone) and `TabBarFadeAnchor` (the system tab bar's opacity). `withoutAnimation(_:)`
 runs a state change with implicit animations disabled (2026-11-26); `segmentFade(on:)` cross-fades the pane under a
 segmented picker when the selection changes (2026-11-30). Nothing here looks at the
 device; the mode is the only switch. Widths, counts and durations come from `DesignTokens` in `lily/Config`.
@@ -89,8 +91,19 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   [`lily/Core/UI/Layout/TabBarHiding.swift:EnvironmentValues.tabBarHiding`, `EnvironmentValues.navigationDepth`,
   `EnvironmentValues.tabBarHideToken`].
   `func animatesTabBar(depth: Int) -> some View` [`lily/Core/UI/Layout/TabBarHiding.swift:View.animatesTabBar`]: owns
-  one `TabBarHiding` for a `NavigationStack`, publishes it and `depth`, and animates `toolbarVisibility(_, for: .tabBar)`
-  (`DesignTokens.Duration.normal`).
+  one `TabBarHiding` for a `NavigationStack`, publishes it and `depth`, and changes the bar with the top screen's
+  wish: it fades the bar out by its opacity and then sets `toolbarVisibility(.hidden, for: .tabBar)`, and on the
+  way back shows it and fades it in (2026-12-04; one animated `toolbarVisibility` flip before). It mounts
+  `TabBarFade` in the stack's background and, on a compact width, `TabBarUnderlay` over its bottom.
+- `struct TabBarFade: UIViewRepresentable` (`let isFaded: Bool`) and `final class TabBarFadeAnchor: UIView`
+  (`func setFaded(_ faded: Bool)`) [`lily/Core/UI/Layout/TabBarFade.swift:TabBarFade`, `TabBarFadeAnchor`]
+  (2026-12-04): the opacity of the system's tab bar, the one thing about it SwiftUI does not reach. The anchor
+  draws nothing and takes no touch; it finds the `UITabBar` through the nearest view controller's
+  `tabBarController` (public API) and sets its `alpha`. Whether the bar is there, and the room it takes, stay the
+  system's (`toolbarVisibility`).
+- `struct TabBarUnderlay: View` [`lily/Core/UI/Layout/TabBarFade.swift:TabBarUnderlay`] (2026-12-04): the dark band
+  the tab bar floats over, black at `DesignTokens.Opacity.glassUnderlay`, the same as under every card
+  (`LilyTheme.glass`, see [Theme](../Theme/EGM.md)), so the bar's glass is as dark as theirs.
 - `func hidesTabBarOnCompact() -> some View` [`lily/Core/UI/Layout/HidesTabBarOnCompact.swift:View.hidesTabBarOnCompact`]:
   a screen registers with the stack's `TabBarHiding` at its `navigationDepth`, under `\.tabBarHideToken` when an
   item push's presenter set one and a per-view `UUID` otherwise; nothing is released on disappear (a tab switch and
@@ -180,10 +193,31 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   no-op; `hides(at:)` is `depths.values.contains { $0 <= depth }`, hidden if the top screen or any screen under it
   registered [`lily/Core/UI/Layout/TabBarHiding.swift:TabBarHiding.hide`, `TabBarHiding.prune`,
   `TabBarHiding.release`, `TabBarHiding.hides`].
-  `AnimatesTabBar` sets `isHidden = hiding.hides(at: depth) && !layoutMode.isRegular` inside
-  `withAnimation(.easeInOut(duration: DesignTokens.Duration.normal))` on `onChange(..., initial: true)`, so the bar
-  never hides on a regular or wide layout, and prunes on `onChange(of: depth)`; each stack owns its own `@State`
-  `TabBarHiding()` [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`]. `HidesTabBarOnCompact` with a
+  `AnimatesTabBar` reads `hiding.hides(at: depth) && !layoutMode.isRegular` on `onChange(..., initial: true)`, so
+  the bar never hides on a regular or wide layout, and prunes on `onChange(of: depth)`; each stack owns its own
+  `@State` `TabBarHiding()`. It keeps two states (2026-12-04): `isFaded`, the bar's opacity, and `isHidden`, the
+  system's visibility, which decides the room the screens get. The system's own hide is a cut, so
+  `fadeOutThenHide()` sets `isFaded`, waits `DesignTokens.Duration.tabBarFade` (0.15 s) in a task and only then
+  sets `isHidden` (inside `withAnimation(.easeInOut(duration: DesignTokens.Duration.normal))`); a change the
+  other way in that time cancels the task, so a pop calls the hide off. `showThenFadeIn()` cancels a waiting
+  hide, clears `isHidden` and then `isFaded`: the bar is shown transparent and fades in. Known cost: the pushed
+  screen is laid out with the bar's safe area until the hide lands, so a bar pinned to its bottom drops about
+  0.25 s into the push [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`,
+  `AnimatesTabBar.fadeOutThenHide`, `AnimatesTabBar.showThenFadeIn`].
+  `TabBarFadeAnchor.setFaded` ignores an unchanged value and otherwise animates the bar's `alpha` to 0 or 1 over
+  `Duration.tabBarFade` (`.beginFromCurrentState`, ease in-out). The app has one bar and every tab's stack its
+  own wish, so the anchor applies only while it is in a window, and `didMoveToWindow` re-applies its state,
+  unanimated, when it joins one: a tab that comes on screen puts the bar where its own stack has it, and a stack
+  whose tab is not on screen has no say until it is. An anchor with no tab bar controller above it does nothing
+  [`lily/Core/UI/Layout/TabBarFade.swift:TabBarFadeAnchor.setFaded`, `TabBarFadeAnchor.didMoveToWindow`,
+  `TabBarFadeAnchor.apply`, `TabBarFadeAnchor.tabBar`].
+  `TabBarUnderlay` is a band across the bottom safe area, the bar's own room, and not a capsule: the bar is the
+  system's, and its place and its minimised shape are not ours to know. It starts at the safe area's edge and
+  comes in over `DesignTokens.TabBar.underlayFade` (10 pt, or the whole room where that is less) below it, so
+  nothing that stands on that edge (the create button, the map's card) is under it; it ignores the keyboard's
+  safe area, takes no touch and is hidden from accessibility. `AnimatesTabBar` mounts it only while
+  `!layoutMode.isRegular` and fades it with the bar (`isFaded`, the same 0.15 s)
+  [`lily/Core/UI/Layout/TabBarFade.swift:TabBarUnderlay.body`]. `HidesTabBarOnCompact` with a
   `TabBarHiding` present registers (`onAppear { hiding.hide(presenterToken ?? ownToken, at: depth) }`) and never
   releases itself; without one it sets
   `toolbarVisibility(layoutMode.isRegular ? .automatic : .hidden, for: .tabBar)`
@@ -215,41 +249,52 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   read `\.motion`: nothing moves, so the fade runs under either preference
   [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
-  `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding` and
-  `KeyboardDismissal` are main-actor isolated.
+  `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
+  `TabBarFadeAnchor` and `KeyboardDismissal` are main-actor isolated.
 
 ## Side Effects
 
 - Environment writes: `layoutModeProvider()` sets `\.layoutMode`, `\.windowWidth`, `\.windowHeight`
   [`lily/Core/UI/Layout/LayoutMode.swift:LayoutModeProvider.body`]; `motionProvider()` sets `\.motion`
   [`lily/Core/UI/Layout/MotionPreference.swift:MotionProvider.body`]; `animatesTabBar(depth:)` sets `\.tabBarHiding`,
-  `\.navigationDepth` and `toolbarVisibility(_, for: .tabBar)` [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`];
+  `\.navigationDepth` and `toolbarVisibility(_, for: .tabBar)`, and mounts `TabBarFade` and `TabBarUnderlay`
+  [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`];
   `hidesTabBarOnCompact()` sets `toolbarVisibility` when no `TabBarHiding` is present
   [`lily/Core/UI/Layout/HidesTabBarOnCompact.swift:HidesTabBarOnCompact.body`].
 - Observable and view state: `TabBarHiding.hide` inserts into `depths`, `prune` reassigns it, `release` removes an
   entry, and `hidesTabBarOnCompact()` mutates the shared instance from `onAppear` alone; the item push's presenter
   (`chatDestination`, the Chat Views contract) calls `release`
   [`lily/Core/UI/Layout/TabBarHiding.swift:TabBarHiding`];
-  `@State` `width`/`height` change from `onGeometryChange`, `isHidden` inside `withAnimation`.
+  `@State` `width`/`height` change from `onGeometryChange`, `isHidden` inside `withAnimation`; `isFaded` and the
+  `pendingHide` task belong to `AnimatesTabBar`, which sleeps `Duration.tabBarFade` in that task.
 - UIKit: `KeyboardDismissal` enumerates `UIApplication.shared.connectedScenes`, calls `endEditing(true)` (resigns the
   first responder), adds and removes a `NotificationCenter` observer (its block runs `MainActor.assumeIsolated`) and
   awaits `center.notifications(named: keyboardDidHideNotification)`
   [`lily/Core/UI/Layout/KeyboardDismissal.swift:KeyboardDismissal.dismissAndWait`]. `ArrivalReader` creates a `UIView`,
   walks the responder chain, calls `transitionCoordinator?.animate(alongsideTransition:completion:)` with `[weak self]`,
   and reassigns the closures in `updateUIView` [`lily/Core/UI/Layout/ArrivalReader.swift:ArrivalReader`].
+  `TabBarFadeAnchor` walks the responder chain to the nearest view controller, reads its `tabBarController?.tabBar`
+  and writes that bar's `alpha`, inside `UIView.animate` or at once; the bar is the app's one shared bar, so the
+  write outlives the anchor (2026-12-04) [`lily/Core/UI/Layout/TabBarFade.swift:TabBarFadeAnchor.apply`].
 - `Binding.isPresent()`'s setter writes `nil` to the source binding when set to `false`
   [`lily/Core/UI/Layout/Binding+IsPresent.swift:Binding.isPresent`].
-- No logging, no I/O, no network, no `Task`s or `DispatchQueue` hops; the only suspension is `KeyboardDismissal`'s wait.
+- No logging, no I/O, no network, no `DispatchQueue` hops; the suspensions are `KeyboardDismissal`'s wait and the
+  one `Task` of `AnimatesTabBar.fadeOutThenHide`, which sleeps `Duration.tabBarFade` before the hide and is
+  cancelled by the next change (2026-12-04).
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites are `lilyTests/UI/LayoutModeTests.swift`,
   `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`,
-  `HoneycombArrangementTests.swift`, `TabBarHidingTests.swift`,
+  `HoneycombArrangementTests.swift`, `TabBarHidingTests.swift`, `TabBarFadeTests.swift` (2026-12-04),
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
   `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
-  the segment cross-fade by film (`docs/notes/design-and-ui.md`, 2026-11-30). `FlowArrangementTests`'
+  the segment cross-fade by film (`docs/notes/design-and-ui.md`, 2026-11-30); the tab bar's fade on a push by film
+  (`docs/notes/shell-and-navigation.md`, 2026-12-04; seen on the iOS 26.5 simulator, not on the phone).
+  `TabBarFadeTests` puts a tab bar controller on screen with an anchor in each of two tabs:
+  `theAnchorFadesTheBarOfTheControllerItsStackSitsIn`, `aTabComingOnScreenPutsTheBarWhereItsOwnStackHasIt`,
+  `aTabThatIsNotOnScreenHasNoSay` and `anAnchorOutsideATabBarControllerDoesNothing`. `FlowArrangementTests`'
   `aCentredRowStartsHalfTheLeftoverInAndALeadingOneAtTheEdge` pins `leadingInset`. `HoneycombArrangementTests`'
   `noTwoCirclesComeCloserThanTheGapAndNoneLeavesTheWidth` pins the packing over widths and circle counts, and its
   other cases the widths that are not finite, huge or negative and the column counts under two.

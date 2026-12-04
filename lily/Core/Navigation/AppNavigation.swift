@@ -17,7 +17,7 @@ final class AppNavigation: SessionObserver {
     /// The chats this model pushed onto the Chats stack, each with the stack as it stood with the chat on top: a
     /// stack's top cannot be read back, and a chat whose stack is the current one is its top.
     private var pushedChats: [(id: String, path: NavigationPath)] = []
-    /// Explore's stack, bound so its root can slide the tab bar with a detail's push (`animatesTabBar`); nothing
+    /// Explore's stack, bound so its root can fade the tab bar with a detail's push (`animatesTabBar`); nothing
     /// routes here from elsewhere — Explore pushes value links only.
     var explorePath = NavigationPath()
     /// Whether the Chats tab draws the split view (regular width), where a room is selected rather than pushed. The

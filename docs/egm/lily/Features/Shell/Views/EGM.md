@@ -87,7 +87,10 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   large titles' 16 pt margin on the iPhone, the system capsule's own edge on the iPad (`design-and-ui.md` 2026-11-08,
   owner corrections; shots under `reviews/2026-11-07-profile-lifecycle-brainstorm/corrections1-shots/`).
 - `[HomeTab.swift:HomeTab]`: `NavigationStack(path: $navigation.homePath) { HomeView(dependencies:) }` with
-  `.animatesTabBar(depth: navigation.homePath.count)`.
+  `.animatesTabBar(depth: navigation.homePath.count)`. Since 2026-12-04 that modifier, on each of the three tab
+  stacks (Home, Explore, Chats), also fades the system bar by its opacity before a detail hides it and, on a
+  compact width, lays the dark band the bar floats over (`TabBarFade`, `TabBarUnderlay`: the
+  `lily/Core/UI/Layout` contract); nothing in this folder draws either.
 - `[HomeView.swift:HomeView]`: `dependencies`; `events = dependencies.lists.homeEvents`, `tournaments =
   dependencies.lists.homeTournaments`; `content = HomeContent(for: dependencies.sessionController.state)`; a private
   `LoadKey: Hashable { userID: String?; eventsVersion: Int; tournamentsVersion: Int }`; `@State wizardModel:

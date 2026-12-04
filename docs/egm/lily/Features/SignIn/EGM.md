@@ -29,5 +29,6 @@ and logs; nothing here logs or reports. Validation is `CredentialsValidator` (`l
   (email, password and code fields with `AccessibilityIdentifiers.authEmail`/`authPassword`/`authConfirmationCode` —
   the password a `PasswordField`, one secure field whose eye `authPasswordReveal` draws what was typed over its dots
   (`authPasswordShown`), the code a `CodeBoxesField` of six boxes, 2026-12-03 — submit/resend/toggle/back buttons,
-  grows the sheet to `.large` before focusing a field and gives `.medium` back when focus leaves, own back button that
-  lowers the keyboard before the pop, the sign-up footnote's legal documents pushed over the form).
+  grows the sheet to `.large` before focusing a field, keeps it large through the code step and gives `.medium` back
+  when nothing needs the whole sheet, never while a call is out (`restsLarge`, `settleSheet()`; 2026-12-04), own back
+  button that lowers the keyboard before the pop, the sign-up footnote's legal documents pushed over the form).

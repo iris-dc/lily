@@ -47,14 +47,33 @@ enum LilyTheme {
         static var time: Date.FormatStyle { Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLocale.locale) }
     }
 
-    /// The app's plain glass: Liquid Glass smoked with black, the one surface of every card, field, chip and glass
-    /// button. Glass that carries a colour (the accent popup, an avatar's tint, a sport's mark) tints itself instead.
-    static var glass: Glass { .regular.tint(Color.black.opacity(DesignTokens.Opacity.darkGlassTint)) }
+    /// What a glass surface is made of: the system's material and how dark the layer under it is.
+    nonisolated struct GlassSurface: Sendable {
+        let material: Glass
+        let underlay: Double
+
+        func interactive() -> GlassSurface {
+            GlassSurface(material: material.interactive(), underlay: underlay)
+        }
+    }
+
+    /// The app's plain glass, the one surface of every card, field, chip and glass button: the system's own Liquid
+    /// Glass, untouched, over a dark underlay. The glass takes its darkness from what it floats over, as it does
+    /// everywhere. A black tint would darken it too, but a tint is the material's own, drawn when the system draws
+    /// the material: an app back at the front shows its glass untinted for a moment.
+    static var glass: GlassSurface {
+        GlassSurface(material: .regular, underlay: DesignTokens.Opacity.glassUnderlay)
+    }
+
+    /// Glass that carries a colour (a sport's chip, a selected control): tinted, with no underlay to dull it.
+    static func tintedGlass(_ color: Color) -> GlassSurface {
+        GlassSurface(material: .regular.tint(color), underlay: 0)
+    }
 
     /// The selected look of toggling glass controls (map pins, `ChoiceChip`): accent glass with a white label when on,
     /// the app's plain glass with an ink label when off. A control that is a sport's mark takes the sport fill and the label colour.
-    static func selectionGlass(isSelected: Bool) -> Glass {
-        isSelected ? .regular.tint(Color.lilyAccent) : glass
+    static func selectionGlass(isSelected: Bool) -> GlassSurface {
+        isSelected ? tintedGlass(.lilyAccent) : glass
     }
 
     static func selectionLabelColor(isSelected: Bool) -> Color {

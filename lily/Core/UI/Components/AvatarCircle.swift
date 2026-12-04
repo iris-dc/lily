@@ -50,10 +50,10 @@ private struct AvatarSurface: ViewModifier {
     func body(content: Content) -> some View {
         switch tint {
         case .accent:
-            content.glassEffect(.regular.tint(Color.lilyAccent.opacity(DesignTokens.Opacity.glassTint)), in: .circle)
+            content.lilyGlass(LilyTheme.tintedGlass(Color.lilyAccent.opacity(DesignTokens.Opacity.glassTint)), in: .circle)
         case .secondary:
-            content.glassEffect(.regular.tint(Color.lilySecondary.opacity(DesignTokens.Opacity.secondaryGlassTint)),
-                                in: .circle)
+            content.lilyGlass(LilyTheme.tintedGlass(Color.lilySecondary.opacity(DesignTokens.Opacity.secondaryGlassTint)),
+                              in: .circle)
         case .sport:
             content.sportFill(in: .circle)
         }

@@ -20,6 +20,8 @@ nonisolated enum DesignTokens {
         static let fast: TimeInterval = 0.2
         static let normal: TimeInterval = 0.35
         static let slow: TimeInterval = 0.6
+        /// The tab bar's fade out before a detail hides it, and in after it is shown again.
+        static let tabBarFade: TimeInterval = 0.15
     }
 
     enum Layout {
@@ -103,9 +105,10 @@ nonisolated enum DesignTokens {
 
     enum Opacity {
         static let glassTint: Double = 0.22
-        /// The black every plain glass surface is tinted with (`LilyTheme.glass`), so cards, fields, chips and glass
-        /// buttons read as smoked glass over the aurora rather than as grey frost.
-        static let darkGlassTint: Double = 0.45
+        /// The black laid under every plain glass surface (`LilyTheme.glass`) and under the tab bar, so the glass
+        /// has a darker ground to float over and reads as dark glass rather than as grey frost. One value for all
+        /// of them, which is what keeps the cards and the bar the same darkness.
+        static let glassUnderlay: Double = 0.35
         /// Track behind the capacity bar's fill. Faint on purpose: `.quaternary` read as a full grey bar, so an empty event
         /// looked full and a full event's muted fill looked empty.
         static let capacityTrack: Double = 0.12
@@ -115,7 +118,7 @@ nonisolated enum DesignTokens {
 
     /// The ember mesh behind every screen (`landingIntensity` on the landing, `contentIntensity` elsewhere): a 4x4
     /// `MeshGradient` whose points drift and whose red carries a slow travelling brightness ripple, under live film grain.
-    /// Slow but plainly visible: the user should see the red flow within a few seconds without it fighting the headline.
+    /// Plainly in motion: the red is seen to travel and swell within a glance, behind the headline, never over it.
     enum Aurora {
         /// Mesh strength on the landing screen, calmer than full strength.
         static let landingIntensity: Double = 0.85
@@ -128,27 +131,28 @@ nonisolated enum DesignTokens {
         /// The background fades in from nothing once per launch (`AuroraReveal`), so the glow arrives rather than pops;
         /// every screen after that continues the same fade.
         static let revealDuration: TimeInterval = 3.5
-        /// Drift periods in seconds: short enough that the glows are seen to move within a glance, and pairwise
+        /// Drift periods in seconds: short enough that the glows are seen to travel within a glance, and pairwise
         /// incommensurate, so the combined motion never visibly repeats.
-        static let driftPeriods: [TimeInterval] = [7, 9, 11, 13]
+        static let driftPeriods: [TimeInterval] = [4, 5, 7, 9]
         /// Period of the core glow breathing.
-        static let glowPeriod: TimeInterval = 9
-        /// How far (in unit-square terms) an interior mesh point wanders on each axis.
-        static let driftAmplitude: Float = 0.15
-        /// How far an edge point slides along its edge; smaller so the silhouette only breathes.
-        static let edgeDriftAmplitude: Float = 0.08
+        static let glowPeriod: TimeInterval = 5
+        /// How far (in unit-square terms) an interior mesh point wanders on each axis. Two neighbours start a third
+        /// apart, so anything from a sixth up would let them cross and fold the mesh.
+        static let driftAmplitude: Float = 0.16
+        /// How far an edge point slides along its edge, under the same bound.
+        static let edgeDriftAmplitude: Float = 0.14
         /// Weights of the sines summed per axis, largest first; they add up to one so the drift amplitude is exact.
         static let driftWeights: [Float] = [0.5, 0.3, 0.2]
         /// Peak-to-center swing of the core opacity while it breathes.
         static let glowSwing: Double = 0.2
         /// Period of the brightness wave that travels down the main diagonal of the mesh, so the red visibly flows.
-        static let ripplePeriod: TimeInterval = 11
+        static let ripplePeriod: TimeInterval = 6
         /// Peak-to-center swing of a cell's opacity as the main ripple passes over it.
-        static let rippleSwing: Double = 0.25
+        static let rippleSwing: Double = 0.35
         /// Period of a second, slower wave across the other diagonal that breaks the regular beat of the first.
-        static let rippleCrossPeriod: TimeInterval = 17
-        /// Peak-to-center swing of the cross wave, half the main one so it only modulates the flow.
-        static let rippleCrossSwing: Double = 0.12
+        static let rippleCrossPeriod: TimeInterval = 11
+        /// Peak-to-center swing of the cross wave, well under the main one so it only modulates the flow.
+        static let rippleCrossSwing: Double = 0.15
         /// Phase lag per diagonal step (row + column) between neighbouring cells, in radians: about one wave on screen.
         static let rippleSpacing: Double = 0.9
         /// Core (hot `lilyAuroraCore`) opacity before the glow swing is applied.

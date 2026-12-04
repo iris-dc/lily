@@ -292,19 +292,24 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 ### `DesignTokens` (`lily/Config/DesignTokens.swift:DesignTokens`)
 
 - Nested enums: `Spacing` (`xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 24`, `xxl 32`), `Radius` (`md 16`, `card 22`, `bubble 18`,
-  `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`, `viewerTransition 0.28`),
+  `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`, `viewerTransition 0.28`,
+  `tabBarFade 0.15`, 2026-12-04: the tab bar's fade out before a detail hides it and in after it is shown again),
   `Layout` (`screenMargin = Spacing.lg`, `detailMargin = Spacing.xl`, `fieldHeight 50`, `controlHeight 44`, `popupMaxWidth 520`;
   the one-time code's boxes, 2026-12-03 (`CodeBoxesField`): `codeBoxHeight 56`, each box at least this tall,
   `codeBoxCursorWidth 1.5`, the accent rim of the box the next digit lands in, `codeDigitMinimumScale 0.6`, how far
   a digit shrinks at the largest type sizes;
   iPad `wideMinWidth 1000`, `readableWidth 720`, `cardMinWidth 340`, `cardMaxWidth 520`, `chatsSidebarIdealWidth 360`),
-  `Opacity` (`glassTint 0.22`, `darkGlassTint 0.45` (2026-12-03: the black every plain glass surface is tinted with,
-  `LilyTheme.glass`, so cards, fields, chips and glass buttons read as smoked glass over the aurora),
+  `Opacity` (`glassTint 0.22`, `glassUnderlay 0.35` (2026-12-04: the black laid under every plain glass surface,
+  `LilyTheme.glass`, and under the tab bar, one value so the cards and the bar are the same darkness; it replaced
+  `darkGlassTint 0.45`, the black tint of 2026-12-03, removed because a tint is the material's own),
   `secondaryOnAccent 0.82` in `+Polls.swift`, white at which reads 4.66:1 on the accent,
   `pressedTextButton 0.6` in `+Layout.swift`, ...), `Aurora` (`landingIntensity 0.85`, `contentIntensity 0.55`, `frameInterval 1/30`,
-  `revealDuration 3.5`, `driftPeriods [7, 9, 11, 13]`, `glowPeriod 9`, `ripplePeriod 11`, `rippleCrossPeriod 17`
-  (2026-12-03, the owner's "colours move faster": `[19, 23, 29, 37]`, 23, 29 and 41 before; `emberOpacity` was
-  removed the same day with the aurora's amber ember), `driftWeights [0.5, 0.3, 0.2]`, `grainSeed 0x4C69_6C79`),
+  `revealDuration 3.5`, `driftPeriods [4, 5, 7, 9]`, `glowPeriod 5`, `ripplePeriod 6`, `rippleCrossPeriod 11`,
+  `driftAmplitude 0.16`, `edgeDriftAmplitude 0.14`, `rippleSwing 0.35`, `rippleCrossSwing 0.15`, `glowSwing 0.2`,
+  `coreOpacity 0.55` (2026-12-04, the owner's "make the background move even more": `[7, 9, 11, 13]`, 9, 11 and
+  17, amplitudes 0.15 and 0.08 and swings 0.25 and 0.12 on 2026-12-03, the owner's "colours move faster";
+  `[19, 23, 29, 37]`, 23, 29 and 41 before that; `emberOpacity` was removed 2026-12-03 with the aurora's amber
+  ember), `driftWeights [0.5, 0.3, 0.2]`, `grainSeed 0x4C69_6C79`),
   `Typography` (`headlineSize 44`, `headlineTracking -1.8`, `titleTracking -0.5`), `Symbols` (SF Symbol names:
   `home = "house"`, `explore = "magnifyingglass"` (`"binoculars"` until 2026-12-03), `game = "calendar"`,
   `profile = "person"`, `groups = "person.3"`, `tournament = "trophy"`, `passwordShow = "eye"` and
@@ -317,7 +322,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `minimizedCircleClearance` tokens were reverted 2026-11-19, the owner's call — and the in-bar overlay itself
   was reverted 2026-11-22, the composite the one badge on every width (the Shell Views contract) —,
   `badgeGlyphPointSize` 23, `badgeHeight` 20, `badgeFontSize` 13, `badgeHorizontalPadding` 5, `badgeCountCap` 99,
-  `badgeTextColor` white, `unselectedGlyphColor` white (2026-11-19: the fade knobs and `paneVisibleAlpha` were
+  `badgeTextColor` white, `unselectedGlyphColor` white, `underlayFade 10` (2026-12-04: how far into the bar's room
+  its dark underlay comes in, `TabBarUnderlay`) (2026-11-19: the fade knobs and `paneVisibleAlpha` were
   deleted with the hand-run fade; 2026-11-20: `badgeZPosition` with the platter-sibling mount; 2026-11-22: the
   overlay machinery deleted with the revert),
   and `Layout.profileCornerSize` 36 (the corner profile button's circle, 2026-11-07) with
@@ -527,7 +533,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `+TournamentResults` split `AppBranding` and `AppBranding.Tournaments` under SwiftLint's type-body limit.
 - `DesignTokens` aliases keep one source: `Layout.tournamentTileWidth = groupTileWidth`, `Symbols.currency = Symbols.price`, and since 2026-12-01 `Symbols.addPeople = invite`, `Symbols.picked = pollChosen`, `Symbols.pickable = pollChoice`. `Symbols.fileGlyphs` is ordered,
   first match wins, `Symbols.file` for the rest. `Aurora.driftPeriods` are pairwise incommensurate, `driftWeights` sum
-  to one, `grainSeed` is deterministic so every launch and test sees the same grain (`lily/Config/DesignTokens.swift:DesignTokens.Aurora`).
+  to one, `driftAmplitude` and `edgeDriftAmplitude` stay under a sixth (two neighbouring mesh points start a third
+  apart, so a sixth each would let them cross and fold the mesh), `glowSwing` stays 0.2 so the core's crest,
+  `coreOpacity` × (1 + `rippleSwing` + `rippleCrossSwing`) × (1 + `glowSwing`) = 0.55 × 1.5 × 1.2 = 0.99, does not
+  clip (2026-12-04),
+  `grainSeed` is deterministic so every launch and test sees the same grain (`lily/Config/DesignTokens.swift:DesignTokens.Aurora`).
   `TabBar.symbolWeight` exists because the iOS 26 tab bar ignores `symbolVariants` and `fontWeight`; the `TabBar` badge constants (2026-11-12) exist because the bar also never moves its own badge (`badgePositionAdjustment` probed at zero effect), so the Chats count is drawn into the glyph image (`TabBadgeRenderer`), and a drawn bitmap must name its own symbol size and colours (`badgeGlyphPointSize`, `unselectedGlyphColor`) since the bar neither resizes nor tints it; the minimized bar's 48 pt circle draws bitmaps unscaled (and scales template symbols to its own bounds), so `TabBarBareCircle` swaps the mirrored composite for the plain template glyph there — the count fades with the menu, the owner-approved follow-up to the 2026-11-22 revert (the Shell Views contract; `docs/notes/design-and-ui.md`).
 - A UI test that reads an `AccessibilityIdentifiers` literal mirrors it by hand in `lilyUITests` (as it does the launch arguments): a rename
   here must be repeated there (`lily/Config/AccessibilityIdentifiers.swift:AccessibilityIdentifiers`). Only `introPager`
