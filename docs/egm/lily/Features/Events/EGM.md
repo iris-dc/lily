@@ -23,7 +23,8 @@ by every layer. Contracts live out of tree under `docs/egm/` because `lily/` may
   the on-device `EventFilter` and its persisted form, and the pure decision types (`EventListScreenState`,
   `Participation`, `EventPanelAction` (what the map's panel offers, 2026-12-04), `CreateIntentPolicy`,
   `PickerSettlePolicy`, `MapFraming`, `EventScope`; for the map, 2026-12-04, `MapEntry` (a pin's game or
-  tournament), `MapTap` (which pin a tap is for) and `MapSelectionEcho` (MapKit's late report of that tap)).
+  tournament) and `MapTap` (which pin a tap is for); `MapSelectionEcho`, which told MapKit's late report of that
+  tap apart, was deleted the same day).
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteEventRepository` (GET/POST/PUT/
   DELETE under `/api/events` and `/api/groups/{id}/events`, position only on Explore), `MockEventRepository` with
   Berlin fixtures and Laurel's refusal order, `UserDefaultsEventFilterStore` under `lily.events.filter`,
@@ -43,8 +44,9 @@ by every layer. Contracts live out of tree under `docs/egm/` because `lily/` may
   the primary where there is nothing to join; redesigned 2026-11-27, the primary rule 2026-11-30), the
   host's Edit in the toolbar's "…" menu (`EventMenu`, 2026-11-29; a toolbar text button before) and the
   pushed "Who's in" list (`EventPeopleView`), the generic `EventDraftForm` and sheets, the filter sheet, the events
-  map with the panel its selected pin pulls up (`EventMapPanel`: the event's facts with Join or Leave, Directions
-  and Invite; 2026-12-04, a card per event before; since later that day Explore's tournaments stand on the map
-  too, under a trophy pin, their page of the panel being Tournaments' `TournamentMapPanelPage`, and the map
-  answers every tap itself) and the location picker, and the
+  map with the panel its selected pin pulls up (`EventMapPanel`: the event's facts with the way to its page, Join
+  or Leave, Directions and Invite; 2026-12-04, a card per event before; since later that day Explore's tournaments
+  stand on the map too, under a trophy pin, their page of the panel being Tournaments' `TournamentMapPanelPage`,
+  and the map answers every tap itself, MapKit's selecting tap standing down for it, so the selected pin is the one
+  MapKit draws on top) and the location picker, and the
   cards and rows reused by Groups and Tournaments.

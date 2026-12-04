@@ -325,21 +325,39 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   cannot hold both. Details, drawn only while pulled up: `MapPanelDescription(text: description)` (a rule, then
   the description, up to `Layout.mapPanelDescriptionLines`, when its `nonBlankTrimmed` text is set), a
   `MapPanelFact` of
-  `Copy.registrationCloses` with the date when `registrationClosesAt` is set, and a `MapPanelPageLink(value:
-  shown.destination, person: organiser, caption: People.organisedBy(name:), title:
-  AppBranding.Events.tournamentPage)` ("Tournament page"), which the stack's
-  `navigationDestination(for: TournamentDestination.self)` answers with the detail. The heading with the facts
-  (not the pager) and the details each wear `pullUpPanelTap(isExpanded:)`. Actions: `primary` under
-  `mapPanelPrimary`, switching on `viewModel.panelAction` ([`../Models/EGM.md`](../Models/EGM.md)): `.join` a
-  prominent `AsyncButton(Copy.join)` → `viewModel.join()`; `.signIn` a prominent `Button` with the same title →
-  `chrome.host.present(.signIn)`; `.team` a prominent `NavigationLink(value: shown.destination)` titled
+  `Copy.registrationCloses` with the date when `registrationClosesAt` is set. The page hands the panel
+  `hasDetails`, true when the description (`nonBlankTrimmed`) or `registrationClosesAt` is set: a tournament
+  with neither has nothing to pull up, and its panel has the one height, a grabber that is a mark only and no
+  tap on its words (round 4 of 2026-12-04; until then the way to the page was the last row of the details, led
+  by the organiser's avatar and "Organised by …"). The heading with the facts
+  (not the pager) wears `pullUpPanelTap(isExpanded:isEnabled: hasDetails)` and the details
+  `pullUpPanelTap(isExpanded:)`. Actions, in a `MapPanelFoot(page: shown.destination, pageTitle:
+  AppBranding.Events.tournamentPage, action: viewModel.panelAction.drawn, location: shown.location, onInvite:)`
+  ([Components](../../../Core/UI/Components/EGM.md); `drawn` reads a guest's `.signIn` as `.join`,
+  [`../Models/EGM.md`](../Models/EGM.md)). First the way to the tournament's page, at rest and pulled
+  up alike: the foot's `MapPanelPageLink` ("Tournament page", `mapPanelPage`), which the stack's
+  `navigationDestination(for: TournamentDestination.self)` answers with the detail. Under it `primary` under
+  `mapPanelPrimary`, switching on `viewModel.panelAction` ([`../Models/EGM.md`](../Models/EGM.md)): `.join` and
+  `.signIn` are one control (`case .join, .signIn:`), a prominent `AsyncButton(Copy.join)` that calls
+  `chrome.host.present(.signIn)` while the action is `.signIn` and `viewModel.join()` otherwise, so a guest's
+  join and an entrant-to-be's are the same view and signing in swaps nothing (two buttons until the second
+  review of 2026-12-04); `.team` a prominent `NavigationLink(value: shown.destination)` titled
   `Copy.joinWithTeam`, since a team's name is asked for in a sheet the panel does not have; `.full` a prominent
   `AsyncButton(Copy.full)` with no action, so disabled; `.entered` `MapPanelNotice(text: Copy.enteredNotice)` and
   `.closed` `MapPanelNotice(text: Copy.registrationClosed)`, a line in `.secondary`; `.none` a `Spacer`. The
-  panel never offers a leave: its confirmation lives on the detail. Then `MapPanelSideActions(location:
+  panel never offers a leave: its confirmation lives on the detail. Then the foot's `MapPanelSideActions(location:
   shown.location, onInvite:)`: Directions (`mapPanelDirections`) → `shown.location.openInMaps()` and, only while
   `viewModel.permissions.canInvite` (the page hands `nil` otherwise), Invite (`mapPanelInvite`) →
-  `chrome.host.present(.inviteToTournament(shown.id))`. The header, the facts, the fill row, the page link, the
+  `chrome.host.present(.inviteToTournament(shown.id))`. A join morphs in place (round 4 of 2026-12-04): the
+  panel wears `.detailMorph(on: MapPanelMorphKey(subject: shown, action: viewModel.panelAction.drawn,
+  canInvite:))` (Components' key, shared with the game's page: the tournament drawn, the panel action as drawn
+  and whether the caller may invite), the detail screens' one spring, under which the foot replaces the main
+  control as a whole through a blur (`.id(action)`, `.blurReplace`), the Invite circle scales in and the digits
+  of the entries roll; nothing moves under Reduce Motion. The control's identity and the morph's key are both the
+  action as drawn, so a guest who signs in from the panel keeps the same "Join tournament", and the sign-in alone
+  swaps and animates nothing
+  [`lily/Features/Tournaments/Views/TournamentMapPanelPage.swift:TournamentMapPanelPage.hasDetails`,
+  `TournamentMapPanelPage.actions`]. The header, the facts, the fill row, the foot with its page link, the
   description, the notice and the side actions are [Components](../../../Core/UI/Components/EGM.md)', shared with
   the game's page.
 - `[lily/Features/Tournaments/Views/BracketView.swift:BracketView.body]`: `.accessibilityElement(children:
@@ -482,3 +500,7 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   Badminton Open reads "Join tournament" and "0 of 8 players", a tap makes it "1 of 8 players" with "You're in"
   and Invite, which opens the invite sheet; the Kickers Cup reads "Join with your team", which opens its page. It
   was looked at by screenshot on the iPhone 17 Pro simulator (iOS 26.5; `docs/notes/tournaments.md`, 2026-12-04).
+  No test walks a tournament's page link or a tournament with nothing to pull up; the game's page holds both
+  (`testTheMapPanelPullsUpAndSendsAGuestToSignIn`, `testAMapPanelWithNothingToPullUpStaysAtRest`), through the
+  shared `MapPanelFoot` and `PullUpPanel`. The morph was looked at on film for a game's join and leave
+  (`docs/notes/events.md`, 2026-12-04 round 4).

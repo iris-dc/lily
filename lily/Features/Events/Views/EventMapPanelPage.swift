@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// One event in the map's panel: who, when, where and how full at rest, with the join, the way there and the invite
-/// under them; pulled up, what the host wrote and the way to the event's own page. The join and the leave are the
-/// detail's own (`EventDetailViewModel`), so the rules, the refusals and the list behind stay the same.
+/// One event in the map's panel: who, when, where and how full at rest, with the way to the event's own page, the
+/// join, the way there and the invite under them; pulled up, what the host wrote. The join and the leave are the
+/// detail's own (`EventDetailViewModel`), so the rules, the refusals and the list behind stay the same, and what
+/// they change morphs in place as on the event's page.
 struct EventMapPanelPage: View {
     /// The list's copy of the event; the view model's is the one drawn, since it takes a join's answer first.
     let event: SportEvent
@@ -23,16 +24,23 @@ struct EventMapPanelPage: View {
     private var shown: SportEvent { viewModel.event }
 
     var body: some View {
-        PullUpPanel(isExpanded: $isExpanded, onDismiss: chrome.onDismiss) {
+        PullUpPanel(isExpanded: $isExpanded, hasDetails: hasDetails, onDismiss: chrome.onDismiss) {
             summary
         } details: {
             details
         } actions: {
             actions
         }
+        .detailMorph(on: MapPanelMorphKey(subject: shown, action: viewModel.panelAction.drawn, canInvite: canInvite))
         // A join on the event's own page, or a reload, reaches the list first.
         .onChange(of: event) { _, listed in viewModel.show(listed) }
     }
+
+    private var canInvite: Bool { viewModel.permissions.canInvite }
+
+    private var wish: String? { shown.lookingFor?.nonBlankTrimmed }
+
+    private var hasDetails: Bool { shown.description?.nonBlankTrimmed != nil || wish != nil }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -50,7 +58,7 @@ struct EventMapPanelPage: View {
                     spots
                 }
             }
-            .pullUpPanelTap(isExpanded: $isExpanded)
+            .pullUpPanelTap(isExpanded: $isExpanded, isEnabled: hasDetails)
         }
     }
 
@@ -81,7 +89,7 @@ struct EventMapPanelPage: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             MapPanelDescription(text: shown.description)
-            if let wish = shown.lookingFor?.nonBlankTrimmed {
+            if let wish {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     Text(AppBranding.Events.lookingForTitle)
                         .foregroundStyle(.secondary)
@@ -93,38 +101,29 @@ struct EventMapPanelPage: View {
                 .font(LilyTheme.Fonts.caption)
                 .accessibilityElement(children: .combine)
             }
-            pageLink
         }
         .pullUpPanelTap(isExpanded: $isExpanded)
     }
 
-    /// The way to everything the panel leaves out: who is in, the chat, the host's tools.
-    private var pageLink: some View {
-        MapPanelPageLink(value: shown,
-                         person: hostName,
-                         caption: AppBranding.People.hostedBy(name: hostName),
-                         title: AppBranding.Events.eventPage)
-    }
-
+    /// The page is the way to everything the panel leaves out: who is in, the chat, the host's tools.
     private var actions: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
+        MapPanelFoot(page: shown,
+                     pageTitle: AppBranding.Events.eventPage,
+                     action: viewModel.panelAction.drawn,
+                     location: shown.location,
+                     onInvite: canInvite ? { chrome.host.present(.inviteToEvent(shown.id)) } : nil) {
             primary
-                .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPrimary)
-            MapPanelSideActions(location: shown.location,
-                                onInvite: viewModel.permissions.canInvite
-                                    ? { chrome.host.present(.inviteToEvent(shown.id)) }
-                                    : nil)
         }
     }
 
     @ViewBuilder private var primary: some View {
         switch viewModel.panelAction {
-        case .join:
-            AsyncButton(AppBranding.joinAction) { await viewModel.join() }
-                .lilyProminentButton()
-        case .signIn:
-            Button(AppBranding.joinAction) { chrome.host.present(.signIn) }
-                .lilyProminentButton()
+        case .join, .signIn:
+            // One control for a guest and a member, so signing in swaps nothing.
+            AsyncButton(AppBranding.joinAction) {
+                if viewModel.panelAction == .signIn { chrome.host.present(.signIn) } else { await viewModel.join() }
+            }
+            .lilyProminentButton()
         case .leave:
             AsyncButton(AppBranding.leaveAction) { await viewModel.leave() }
                 .lilyGlassButton()

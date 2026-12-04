@@ -24,9 +24,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (same file, 2026-11-07: `pollInterval` = 2 s, how often the locked delete flow re-reads `GET /api/me`),
   `Events` extras in `lily/Config/AppConfig+Events.swift` (`mapStackRadiusMeters` 11 (an event joins the first stack
   whose first spot lies within it), `mapStackDecimals` 4 (only names a stack: its first spot rounded),
-  `mapSelectionEchoSeconds` 1 (2026-12-04: how long after the map answered a tap MapKit's own report of it, which
-  comes about half a second later, may still arrive; a selection MapKit reports within it is that tap's echo,
-  `MapSelectionEcho`; `lily/Config/AppConfig+Events.swift:AppConfig.Events.mapSelectionEchoSeconds`),
+  (`mapSelectionEchoSeconds`, 1 s, stood here for some hours of 2026-12-04: the window in which a selection MapKit
+  reported after a tap the map had answered was dropped as that tap's echo, `MapSelectionEcho`; both were deleted
+  the same day, when MapKit's selecting tap was made to stand down for the map's),
   `placeSuggestionCount` 3, `placeSuggestionDebounce` 300 ms, `placeSuggestionMinimumQuery` 2,
   `placeSearchRegionMeters` 100,000 (the side of the region the geocoder and the suggestions favour around the draft's
   spot or the user; a hint only, so a city name still lands on the city); 2026-11-06;
@@ -138,7 +138,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   therefore opens in Safari), `path = "/join"`, `tokenPattern =
   "^[A-Za-z0-9_-]{22}$"` (128 random bits as base64url without padding, the backend's pattern), `redacted =
   "<redacted>"` (what a link or a token prints as) and `copiedDuration = .seconds(2)` (how long Copy reads "Copied").
-- Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
+- Smaller areas: `Inbox.pageSize = 50`; `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22): `profileDismissalWait = .seconds(1)` (2026-12-04: how long `AppNavigation.closeProfile()` waits to be told the profile sheet has gone, twice a sheet's dismissal, so the wait ends by the callback on any device and by the clock only if it never comes; `lily/Config/AppConfig+Shell.swift:AppConfig.Shell.profileDismissalWait`), `tabBarFindAttempts = 20`, `tabBarFindRetryDelay = 0.1` (the circle guard's bounded find of the bar and its circle: a pane churn re-runs the full search with a fresh budget once a bar is observed, and the SwiftUI update re-arms a guard whose adopted bar died — no observation outlives its hierarchy), `tabBarCircleMaxWidth = 64` (only a pane no wider than this is a swap candidate, judged on model bounds that the collapse morph never moves; the expanded platter and the ~100 pt tab-switch transient never qualify), `tabBarDrawableAlphaMinimum = 0.01` (the condemnation walk's floor: an ancestor below it reads as hiding the mirror); `Moderation` (`commentMaxLength = 500`, `maxBlocks = 500`,
   `supportEmail = "support@iskra.red"`, `termsURL` and `privacyURL` = `API.productionBaseURL.appending(path:)` `terms` / `privacy`); `People.maxConversations = 200`, `People.maxSharedHistory = 20` (Laurel's `profile.max-shared-history`); `Activity.visibleBatch = 5` (how many rows an Activity section opens with and grows by, 2026-11-25); `Interests.offered: [EventType]` (`lily/Config/AppConfig+Interests.swift`, 2026-12-01: the sports the interests picker offers, `EventType.known` without `.other`, which says nothing about what to put first — 33 types in the known order — and `Interests.entryCheckDeadline: Duration = .seconds(3)`, how long the landing stays up after a registration on it while the profile is read; past it the shell shows and the account is asked on its next launch instead; and, 2026-12-02, `Interests.pendingSnapshot = "interests-pending"`, the name of the snapshot that says an account registered on this device has not been shown the interests page yet, which `InterestsPrompt` keeps per user in the `ListSnapshotStore` — the interests are asked once, of an account that registers, and changed on Profile); `Feedback`
   (`messageMaxLength = 2000`, `replyEmailMaxLength = 254`, `detailMaxLength = 80`); `Currency` (`defaultCode = "EUR"`,
   `offered`, 14 codes); `Push` (`reregisterInterval = 24 * 60 * 60`, `tokenTimeout = .seconds(10)`, `platform = "ios"`, `mutedKindsKey = "push.mutedKinds"` (2026-11-26),
@@ -226,10 +226,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   own, one entry each." for one — two catalog keys in all seven languages), `Tournaments.Match.score(_:_:)`,
   `Tournaments.Match.status(_: MatchStatus)`, `Feedback.tooLong(limit:)`, `Moderation.blockConfirmationTitle(name:)`.
 - The map's panel for a selected pin (2026-12-04), all in `lily/Config/AppBranding+EventsMap.swift`, an extension
-  of `AppBranding.Events`: `eventPage` ("Event page", the link from a pulled-up panel to the event's own page)
+  of `AppBranding.Events`: `eventPage` ("Event page", the link from the panel to the event's own page: a capsule
+  in the panel's foot, at rest and pulled up alike, since round 4 of that day; a row of the pulled-up details
+  before)
   and `tournamentPage` ("Tournament page", the same link on a tournament's page of the panel, added later that
   day), `showDetails` and `hideDetails` ("Show details", "Hide details", the grabber's two labels, for those who cannot
-  drag), `position(_:of:)` ("%lld of %lld", which of the games and tournaments on one spot the panel shows) and
+  drag; a panel with nothing to pull up has no grabber button, so neither is read there), `position(_:of:)`
+  ("%lld of %lld", which of the games and tournaments on one spot the panel shows) and
   the pager's steps
   `previousHere` and `nextHere`, the role keys "Previous (here)" and "Next (here)" with the English values
   "Previous" and "Next" (`lily/Config/AppBranding+EventsMap.swift:AppBranding.Events.eventPage`,
@@ -304,7 +307,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 ### `DesignTokens` (`lily/Config/DesignTokens.swift:DesignTokens`)
 
 - Nested enums: `Spacing` (`xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 24`, `xxl 32`), `Radius` (`md 16`, `card 22`, `bubble 18`,
-  `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`, `viewerTransition 0.28`,
+  `quote 10`, `screen 32`, `pollPill 14`), `Duration` (`fast 0.2`, `normal 0.35`, `slow 0.6`,
+  `landingFade = slow`, 2026-12-04: the cross-fade between the landing and the shell in `AppRootView`, which
+  `AppNavigation.leaveShell()` waits out before a sign-out ends the session; `viewerTransition 0.28`,
   `tabBarFade 0.15`, 2026-12-04: the tab bar's fade out before a detail hides it and in after it is shown again;
   `mapPanelLeave 0.1`, 2026-12-04: the fade of the map's panel as it leaves, shorter than the rise of the one
   taking its place; named `mapCardLeave` for the hours that day the panel was cards),
@@ -359,8 +364,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   send it away), `mapPanelDragResistance 0.2` (the share of the finger's travel the panel follows where the drag
   leads nowhere at once), `mapPanelMarkSize 44`, `mapPanelMeterWidth 48`, `mapPanelCloseSize 30`,
   `mapPanelTitleLines 2`, `mapPanelDescriptionLines 4`, `mapPanelWishLines 2`; `Opacity.mapPanelGrabber 0.3`,
-  `mapPanelWash 0.1` (the ink wash under the panel's chips and its close button: plain fills, since glass on the
-  panel's glass reads muddy), `mapPanelRule 0.12` (the rule between the summary and the details);
+  `mapPanelWash 0.1` (the ink wash under the panel's chips, its close button and, since round 4 of that day, the
+  capsule that links to the page: plain fills, since glass on the panel's glass reads muddy), `mapPanelRule 0.12`
+  (the rule between the summary and the details);
   `Symbols.directions = "arrow.triangle.turn.up.right.diamond"` and `Symbols.previous = "chevron.left"` (the step
   back between the events of one spot; the step on is the app's one `Symbols.chevron`)
   (`lily/Config/DesignTokens+MapPanel.swift:DesignTokens.Layout`, `DesignTokens.Opacity`,
@@ -392,9 +398,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   bottom bar, whose inset the keyboard's safe area swallows). In `DesignTokens.swift`,
   `Layout.pressedCardScale` is 0.97 (`mapCardListMaxHeight`, `mapSelectedCardWidth` and `floatingButtonFootprint`
   stood beside it until 2026-12-04, when the map's card list, and the room it kept beside the "+", were deleted;
-  `DesignTokens+Groups.swift` lost `accessibilityPreviewLines` the same way). `mapTapSlop 10` (2026-12-04) is
-  how far a finger on the map may travel and still be tapping (`MapTapRecognizer`; UIKit's own tap recognizer
-  forgave a 36 pt drag; `lily/Config/DesignTokens.swift:DesignTokens.Layout.mapTapSlop`). What a map pin takes a
+  `DesignTokens+Groups.swift` lost `accessibilityPreviewLines` the same way). `tapSlop 10` (2026-12-04) is
+  how far a finger may travel and still be tapping, for the recognizers that judge it themselves:
+  `MapTapRecognizer` on the Explore map (UIKit's own tap recognizer forgave a 36 pt drag) and `TouchDownRecognizer`
+  under every `lilyTextButton` (past it the touch is a scroll, not a press). It stands beside `controlHeight`; it
+  was `mapTapSlop`, the map's alone, until the text buttons shared it later that day
+  (`lily/Config/DesignTokens.swift:DesignTokens.Layout.tapSlop`). What a map pin takes a
   tap on besides itself (`MapTap`, 2026-12-04), as measured of MapKit's own selection: `mapPinTapMargin 20` (this far
   around the pin) and the title under it, reckoned at `mapPinTitleCharacterWidth 6` a character plus
   `mapPinTitlePadding 16`, no wider than `mapPinTitleMaxWidth 170` (where MapKit wraps a title), and
@@ -403,7 +412,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `mapPinTitleCharacterWidth`, `mapPinTitlePadding`, `mapPinTitleMaxWidth`, `mapPinTitleHeight`,
   `mapPinTitleTwoLineHeight`, `mapPinTitleWrapLength`; until tournaments crowded the map the same day the title's
   room was one rectangle for every pin, `mapPinTitleWidth 170` by `mapPinTitleHeight 44`, and the tokens marked
-  where a tap was left to MapKit). The People card's avatar stack
+  where a tap was left to MapKit). `mapFurnitureMargin 10` (2026-12-04, beside `mapPinTapMargin`) is how far
+  around MapKit's "Legal" link and its logo a touch is left to MapKit, which answers a tap there itself, by where
+  it fell (`MapTapGesture.isOnMapFurniture(at:in:)`; the margin rings those two alone, not the map's controls;
+  `lily/Config/DesignTokens.swift:DesignTokens.Layout.mapFurnitureMargin`). The People card's avatar stack
   (2026-11-27, `lily/Config/DesignTokens+Groups.swift`): `Layout.peopleStackCount` 3 and `avatarStackOverlap` 0.33 —
   `AvatarStack`'s circles and their overlap (the rim tokens of 2026-11-27 left with the rim, which read as a black
   outline, 2026-11-28). The event detail's how-full panel: `Layout.capacityPanelHeight` 36 (2026-11-28,
@@ -447,8 +459,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   to the host, beside its item `event-edit` (2026-11-29; `event-edit` was the toolbar's Edit text button
   before), `map-selected-card` (`mapSelectedCard`: since 2026-12-04 the container of the panel the map pulls up
   for the selected pin, which a UI test finds among `otherElements`; the selected card's links, buttons, before)
-  with the panel's `map-panel-grabber`, `map-panel-close`, `map-panel-page` (the link to the event's page),
-  `map-panel-primary` (the main control), `map-panel-directions` and `map-panel-invite` (2026-12-04), ...),
+  with the panel's `map-panel-grabber` (only on a panel with details to pull up), `map-panel-close`,
+  `map-panel-page` (the link to the event's or the tournament's page, on the panel at rest too since round 4 of
+  that day), `map-panel-primary` (the main control), `map-panel-directions` and `map-panel-invite` (2026-12-04), ...),
   +Groups (`chat-list`, `chat-composer`, `create-group`, `group-create-tournament`, the group detail's pinned-bar
   create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (48
   literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and

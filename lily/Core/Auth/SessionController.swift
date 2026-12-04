@@ -120,10 +120,11 @@ final class SessionController {
     }
 
     /// Ends the session on the device, then at the pool; the local part comes first, so a late duplicate cannot undo a
-    /// choice made meanwhile.
-    func signOut() async {
+    /// choice made meanwhile. `preparation` is the caller's own (a sheet to lower): it runs beside the observers'
+    /// last word and the session ends once both are done, so what shows the end waits for neither after the other.
+    func signOut(after preparation: (() async -> Void)? = nil) async {
         await holdingSignOutSlot {
-            guard await endLocalSession() else { return }
+            guard await endLocalSession(after: preparation) else { return }
             await signOutOfPool()
         }
     }
@@ -172,9 +173,11 @@ final class SessionController {
     /// unregister), then the store and the state clear before anyone is told it ended. `false` when the session changed
     /// hands during that last word (a sign-in landed meanwhile), which stands.
     @discardableResult
-    private func endLocalSession() async -> Bool {
+    private func endLocalSession(after preparation: (() async -> Void)? = nil) async -> Bool {
         let ending = state
+        let prepared = preparation.map { work in Task { await work() } }
         await notifySessionWillEnd()
+        await prepared?.value
         return settleEndedSession(from: ending, saying: ending.user.map { "Signed out user \($0.id)" } ?? "Signed out")
     }
 
@@ -193,16 +196,11 @@ final class SessionController {
         return true
     }
 
-    private func notifySessionWillEnd() async {
-        for observer in observers {
-            await observer.observer?.sessionWillEnd()
-        }
-    }
-
-    /// The deleted end's last word; internal for `+AccountDeletion`.
-    func notifySessionWillEndWithoutNetwork() async {
-        for observer in observers {
-            await observer.observer?.sessionWillEndWithoutNetwork()
+    /// Each observer's last word, one after another. Internal for `+AccountDeletion`, whose end asks for the word
+    /// that stays off the network.
+    func notifySessionWillEnd(_ lastWord: (any SessionObserver) async -> Void = { await $0.sessionWillEnd() }) async {
+        for entry in observers {
+            if let observer = entry.observer { await lastWord(observer) }
         }
     }
 

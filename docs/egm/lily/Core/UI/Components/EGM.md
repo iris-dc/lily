@@ -4,7 +4,7 @@ Source: `lily/Core/UI/Components/`
 
 ## Overview
 
-The reusable SwiftUI pieces every feature screen is built from, 62 files with no subfolders: the screen scaffold and
+The reusable SwiftUI pieces every feature screen is built from, 63 files with no subfolders: the screen scaffold and
 its aurora (`ContentScreen`, `AuroraBackground`, `FilmGrainOverlay`), the glass surface modifiers (`lilyGlass`,
 `glassUnderlay`; 2026-12-04), the button, chip, picker and field modifiers that give
 the app its one look, the cards, titles, rows, avatars, sport marks (`sportFill`)
@@ -14,7 +14,8 @@ shared error popup (`errorPopup`), the create-or-edit page and the sheet around 
 the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
 2026-12-03), the panel a map pulls up for a selected pin and its parts (`PullUpPanel`, `MapPanelHeader`,
 `MapPanelFactRow`, `MapPanelFact`, `MapPanelChip`, `MapPanelPager`, `MapPanelFillRow`, `MapPanelPageLink`,
-`MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`, `MapPanelSideActions`; 2026-12-04) and the
+`MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`, `MapPanelFoot`, `MapPanelSideActions`; 2026-12-04)
+and the
 UIKit-backed growing text
 field (`GrowingTextView`). The arithmetic behind the aurora is in [Effects](../Effects/EGM.md), fonts and colors in
 [Theme](../Theme/EGM.md), row packing, the panel's drag and the layout mode in [Layout](../Layout/EGM.md), and
@@ -50,7 +51,10 @@ use the generated `Color.lily*` asset symbols.
   round, 2026-11-11);
   `lilyTextButton(font: Font = LilyTheme.Fonts.button, color: Color = .lilyInk, minHeight: CGFloat = DesignTokens.Layout.controlHeight)`
   applies `LilyTextButtonStyle(font:color:minHeight:)`, a `ButtonStyle` for text-only actions ("See all", Reset, the
-  sign-in form's text actions, the terms' links and Sign out, Settings' Sign out, a poll's footer); `lilyToolbarTextButton()` is
+  sign-in form's text actions, the terms' links and Sign out, Settings' Sign out, a poll's footer), whose body is
+  the private `LilyTextButtonLabel` (2026-12-04: a view that keeps `isTouched`, whether a finger is on it, in
+  `@State`);
+  `lilyToolbarTextButton()` is
   `.tint(Color.lilyInk)` for a plain text item in an iOS 26 toolbar (Cancel, Done, Send, Reset; the event detail's
   Edit was one until 2026-11-29, when it moved into its "…" menu).
 - Pickers [`lily/Core/UI/Components/PickerModifiers.swift:View.lilyMenuPicker`]: `lilyMenuPicker()` is
@@ -214,12 +218,15 @@ use the generated `Color.lily*` asset symbols.
   `motion.allowsMovement`; at least the capsule's round end once anyone is in), the `CapacityMeter` colours by
   `isFull`/`isNearlyFull`; callers gate on `playerLimit.hasCapacity` — a game without a limit shows a plain caption.
 - The map's panel (2026-12-04): `PullUpPanel<Summary: View, Details: View, Actions: View>(isExpanded:
-  Binding<Bool>, onDismiss: () -> Void, summary:, details:, actions:)`, the last three `@ViewBuilder` closures
+  Binding<Bool>, hasDetails: Bool, onDismiss: () -> Void, summary:, details:, actions:)`, the last three
+  `@ViewBuilder` closures
   [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel`]: a glass panel standing on a map's bottom edge with two
-  heights, the grabber, the summary and the actions at rest and the details between them once pulled up; with it
-  `func pullUpPanelTap(isExpanded: Binding<Bool>) -> some View`
-  [`lily/Core/UI/Components/PullUpPanel.swift:View.pullUpPanelTap(isExpanded:)`], which makes a tap on that part
-  of the panel's words pull the panel up or fold it. Its parts
+  heights, the grabber, the summary and the actions at rest and the details between them once pulled up;
+  `hasDetails` (added later on 2026-12-04) says whether `details` draws anything, and a panel without any has the
+  one height; with it
+  `func pullUpPanelTap(isExpanded: Binding<Bool>, isEnabled: Bool = true) -> some View`
+  [`lily/Core/UI/Components/PullUpPanel.swift:View.pullUpPanelTap(isExpanded:isEnabled:)`], which makes a tap on
+  that part of the panel's words pull the panel up or fold it, while `isEnabled`. Its parts
   [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelHeader`, `MapPanelFactRow`, `MapPanelFact`, `MapPanelChip`,
   `MapPanelPager`]: `MapPanelHeader(symbolName:, title:, subtitle:, onClose:)` (the sport mark, an `AvatarCircle`
   `.sport` at `Layout.mapPanelMarkSize`; the title in `Fonts.itemTitle` and ink up to `Layout.mapPanelTitleLines`
@@ -239,15 +246,24 @@ use the generated `Color.lily*` asset symbols.
   `MapPanelFillRow<Chips: View>(meter: CapacityMeter?, text:, hasChips: Bool, chipsSymbolName:, chips:)`, how
   full: the meter (`nil` where there is no limit to fill), the words, and chips beside them or under them
   [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelFillRow`]; and `MapPanelPageLink<Value:
-  Hashable>(value:, person:, caption:, title:)`, the way from a pulled-up panel to the page of what it shows
+  Hashable>(value:, title:)`, the way from a panel to the page of what it shows, at rest and pulled up alike
+  (until later on 2026-12-04 it took `person:` and `caption:` too and was a row of the pulled-up details, led by
+  the host's avatar)
   [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelPageLink`]. And in `MapPanelActions.swift`:
   `MapPanelStartFact(startsAt: Date)`, the start as a fact with how soon beside it; `MapPanelDescription(text:
   String?)`, what opens a pulled-up panel's details; `MapPanelNotice(text:)`, a line in place of the main
-  control where there is nothing to press ("You host this event", "You're in"); and
+  control where there is nothing to press ("You host this event", "You're in");
+  `MapPanelFoot<Page: Hashable, Action: Hashable, Primary: View>(page:, pageTitle: String, action:, location:
+  EventLocation, onInvite: (() -> Void)?, primary:)` (2026-12-04, later), the foot of a panel, which a page hands
+  to `PullUpPanel` as its actions: the way to `page` over the row of the main control and the side actions,
+  `action` being what the main control draws, the identity it is replaced by;
+  `nonisolated struct MapPanelMorphKey<Subject: Equatable, Action: Equatable>: Equatable` with `subject`, `action`
+  and `canInvite` (2026-12-04, later), what a join or a leave moves in a panel, the value both pages key
+  `detailMorph(on:)` on (its `action` the same drawn action the foot takes); and
   `MapPanelSideActions(location: EventLocation, onInvite: (() -> Void)?)`, the way to the place in Maps and the
   invite, `onInvite` being `nil` for a caller who may not invite
   [`lily/Core/UI/Components/MapPanelActions.swift:MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`,
-  `MapPanelSideActions`].
+  `MapPanelFoot`, `MapPanelMorphKey`, `MapPanelSideActions`].
 - Detail screens (2026-11-27, the event/group/tournament detail redesign): `DetailHeader(symbolName:, tint:
   AvatarCircle.Tint = .sport, title:, caption: String? = nil, status: String? = nil)`
   [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`], the centered top of a detail screen — the subject's
@@ -290,7 +306,8 @@ use the generated `Color.lily*` asset symbols.
   `DetailBarMorph` the same day, when the three details' scroll content joined the bars in wearing it) — one
   implicit animation keyed on what the subtree draws, so a landed write cross-fades changed views in place and the
   layout slides — and `View.detailBarIconTransition()`, worn by a bar's icon circles so they arrive and leave
-  scaling through transparency
+  scaling through transparency. Since 2026-12-04 the two pages of the map's panel wear `detailMorph(on:)` too, and
+  the panel's Invite circle (`MapPanelSideActions`) the transition
   [`lily/Core/UI/Components/DetailActionBar.swift:View.detailMorph(on:)`, `View.detailBarIconTransition`].
 - Carousel: `TileCarousel<Item: Identifiable, SeeAll: Hashable, Tile>(items:, title:, seeAll:, seeAllIdentifier:, identifier:, rows: Int = 1, tileHeight: CGFloat, tile: (Item, _ fillsWidth: Bool) -> Tile)`,
   `TileLink<Value: Hashable, Tile>(value:, identifier:, tile:)`, `TileContent(avatar: AvatarCircle, title:, lines: [String])` (an `HStack` of the avatar, a `CaptionedTitle` and a spacer)
@@ -374,9 +391,23 @@ use the generated `Color.lily*` asset symbols.
   `lilyGlassButton` tints `labelColor ?? .accentColor` because `tint(nil)` would not restore the accent
   [`lily/Core/UI/Components/ButtonModifiers.swift:View.lilyGlassButton`]. The accent never colours text below the
   headline size: `LilyTextButtonStyle` draws the label in `color` (ink by default) while enabled and `.secondary` while
-  not (`@Environment(\.isEnabled)`), at `DesignTokens.Opacity.pressedTextButton` while pressed, and applies
-  `tappableLabel(minHeight:)` itself, so the hit area is the style's and no site adds one
-  [`lily/Core/UI/Components/ButtonModifiers.swift:LilyTextButtonStyle.makeBody`]; `lilyToolbarTextButton` is a tint
+  not (`@Environment(\.isEnabled)`), at `DesignTokens.Opacity.pressedTextButton` while held, and applies
+  `tappableLabel(minHeight:)` itself, so the hit area is the style's and no site adds one. Held (2026-12-04) is
+  `isEnabled && (configuration.isPressed || isTouched)`: `isTouched` is written by a `TouchDownGesture`
+  ([Effects](../Effects/EGM.md)) on the label, after `tappableLabel`, so over the whole hit area, and turns true as
+  the finger lands, where `isPressed` inside a scroll view comes about 150 ms late and, for a quick tap, on and
+  off in the same instant, so nothing was drawn (measured on the sign-in sheet's "Resend code";
+  `docs/notes/design-and-ui.md`, 2026-12-04 round 4). The dim is applied with no animation and lifted over
+  `.easeOut(Duration.fast)`, so a tap that is over in a few frames is still seen. The animation is scoped to the
+  dimming alone (`.animation(isHeld ? nil : ...) { $0.opacity(...) }`), never to what the tap itself changes in
+  the label: keyed on the whole label, the password eye's glyph swap rode the 0.2 s ease. `.onChange(of:
+  configuration.isPressed)` clears `isTouched` when the button gives a press up: a context menu rising under the
+  finger (a poll's footer action inside a chat row) would otherwise leave the lifted preview dimmed. Known and
+  accepted: a scroll that starts on a text button dims
+  it for the first `DesignTokens.Layout.tapSlop` (10 pt) of travel and fades back. Every `lilyTextButton` gets
+  all of this; a disabled one never dims
+  [`lily/Core/UI/Components/ButtonModifiers.swift:LilyTextButtonStyle.makeBody`, `LilyTextButtonLabel`];
+  `lilyToolbarTextButton` is a tint
   and not a style because a `.borderless` or custom style collapses an iOS 26 toolbar item to an icon-sized circle and
   the bar dims a disabled tinted label itself [`lily/Core/UI/Components/ButtonModifiers.swift:View.lilyToolbarTextButton`].
   `ValidationHint` puts the accent on the glyph only, `ChevronLink` and `GlassNavigationRow` on nothing: the chevron is
@@ -429,29 +460,40 @@ use the generated `Color.lily*` asset symbols.
   so the release visibly lets go; under Reduce Motion the dim stays and the shrink goes
   [`lily/Core/UI/Components/PressFeedbackButtonStyle.swift:PressFeedbackButtonStyle.makeBody`].
 - `PullUpPanel` (2026-12-04): `ViewThatFits(in: .vertical)` over two columns of the grabber, the words (the
-  summary and, only while `isExpanded`, the details under `.transition(.opacity)`) and the actions: the column as
+  summary and, only while pulled up, the details under `.transition(.opacity)`) and the actions: the column as
   it is, or the same with the words in a `ScrollView` (`scrollBounceBehavior(.basedOnSize)`) between the grabber
   and the actions, for a map too short for the panel (the largest type sizes), so the actions stay in reach. The
   surface is `lilyGlass(in: .rect(cornerRadius: Layout.mapPanelRadius))`, and the column's `contentShape` is the
-  same rounded rectangle. The grabber (a plain `Button` under `mapPanelGrabber`, labelled `Events.showDetails` at
-  rest and `Events.hideDetails` pulled up, for those who cannot drag) toggles `isExpanded`. The panel itself takes
-  no tap: what a tap on the words does is the content's to say, by `pullUpPanelTap(isExpanded:)`
-  (`contentShape(.rect)` and an `onTapGesture` that toggles the binding) on the parts it chooses, so a control
+  same rounded rectangle. Pulled up is `isUp`, `isExpanded && hasDetails` (2026-12-04, later), not the binding
+  alone: the binding is the caller's and may stay set over a panel that has no details (a neighbour on the same
+  spot was pulled up), so the details, the offset, the height's animation and the drag's judgement all read
+  `isUp`. While `hasDetails`, the grabber (a plain `Button` under `mapPanelGrabber`, labelled `Events.showDetails`
+  at rest and `Events.hideDetails` pulled up, for those who cannot drag) toggles `isExpanded`. Without details the
+  panel has one height: the grabber is its mark alone (`grabberMark`, no button, no identifier,
+  `.accessibilityHidden(true)`), kept as the cue for the drag that sends the panel away; a drag up asks for
+  `.expand`, which writes `isExpanded = true` only `if hasDetails`, so such a panel stays as it is and writes
+  nothing through a binding a neighbour on the spot shares; and since `isUp`
+  is false every drag down is judged as from rest, so one sends the panel away even with the binding left set.
+  The panel itself takes
+  no tap: what a tap on the words does is the content's to say, by `pullUpPanelTap(isExpanded:isEnabled:)`
+  (`contentShape(.rect)` and a `TapGesture` that toggles the binding, attached by `.gesture(_:isEnabled:)`, so a
+  part marked with `isEnabled: false` takes no tap) on the parts it chooses, so a control
   that is disabled never passes its tap on to the panel. One `DragGesture(minimumDistance:
   Layout.mapPanelDragSlop, coordinateSpace: .global)` (measured on the screen: the panel moves with the finger, so
   in its own space a finger that carries it has not travelled, and a drag down from rest never reached the
   threshold; `LilySmokeTests.testTheMapPanelFollowsADrag`): on the whole column while the panel fits (`.gesture(drag, isEnabled: !scrolls)`), and
   on the grabber alone, as a simultaneous gesture, while its words scroll, so a drag over them is the scrolling's.
-  While it runs the panel is offset by `PullUpPanelDrag.offset(travel:isExpanded:)`; its end is judged by
-  `PullUpPanelDrag.outcome(travel:isExpanded:)` over `PullUpPanelDrag.settledTravel(travel:predicted:)`, the
-  drag's translation or, for a flick, its predicted end ([Layout](../Layout/EGM.md)): `.expand` and `.fold` set
-  `isExpanded`, `.stay` changes nothing, and `.dismiss` keeps the offset the finger left (`restingOffset`, from the
+  While it runs the panel is offset by `PullUpPanelDrag.offset(travel:isExpanded: isUp)`; its end is judged by
+  `PullUpPanelDrag.outcome(travel:isExpanded: isUp)` over `PullUpPanelDrag.settledTravel(travel:predicted:)`, the
+  drag's translation or, for a flick, its predicted end ([Layout](../Layout/EGM.md)): `.expand` sets
+  `isExpanded` (only with details to show), `.fold` clears it, `.stay` changes nothing, and `.dismiss` keeps the
+  offset the finger left (`restingOffset`, from the
   translation, not the prediction) and calls `onDismiss()`, so the panel fades where it was let go instead of
   jumping back first. The panel never removes itself: that is the caller's, in `onDismiss`. The change of height
-  and the return from a drag animate on `.snappy(Duration.normal)` (`.animation(_, value: isExpanded)` and `value:
+  and the return from a drag animate on `.snappy(Duration.normal)` (`.animation(_, value: isUp)` and `value:
   travel == 0`), `nil` unless `motion.allowsMovement`
   [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel.body`, `PullUpPanel.column(scrolls:_:)`,
-  `PullUpPanel.drag`, `PullUpPanel.grabber`, `View.pullUpPanelTap(isExpanded:)`].
+  `PullUpPanel.drag`, `PullUpPanel.grabber`, `PullUpPanel.isUp`, `View.pullUpPanelTap(isExpanded:isEnabled:)`].
 - The map panel's parts (2026-12-04): at an accessibility type size (`dynamicTypeSize.isAccessibilitySize`)
   `MapPanelFact` puts the detail under the words and lets the words wrap, so neither is cut; otherwise the words
   keep one line and the detail is `fixedSize()` at the trailing edge. `MapPanelHeader`'s title is
@@ -463,11 +505,32 @@ use the generated `Color.lily*` asset symbols.
 - The parts the panel's pages share (2026-12-04). `MapPanelFillRow` is a `ViewThatFits(in: .horizontal)`: one
   `MapPanelFactRow(symbolName: Symbols.lookingFor)` holding the fill, a spacer and the chips, else a column of
   the fill's row and, only while `hasChips`, a row headed by `chipsSymbolName` with the chips; the fill is the
-  meter at `Layout.mapPanelMeterWidth` (48) when one is given, then the words in ink on one line, `fixedSize()`.
+  meter at `Layout.mapPanelMeterWidth` (48) when one is given, then the words in ink on one line, `fixedSize()`,
+  under `.contentTransition(.numericText())` (2026-12-04, later), so a count a join moves rolls its digits under
+  the animation of the page around it instead of cutting.
   `MapPanelPageLink` is a `NavigationLink(value:)` in `PressFeedbackButtonStyle(motion:)` under the identifier
-  `mapPanelPage`: `person`'s `Layout.avatarSmall` initials circle, the caption in ink on one line, the title in
-  `.secondary` and `fixedSize()`, an accent `Symbols.chevron`, all in `Fonts.caption`, at least
-  `Layout.controlHeight` tall with `contentShape(.rect)`. `MapPanelStartFact` is a `MapPanelFact` under
+  `mapPanelPage`: the title in ink on one line, a spacer and an accent `Symbols.chevron`, in `Fonts.caption` at
+  `.semibold`, padded `Spacing.lg` at the sides, at least `Layout.controlHeight` tall, on a capsule washed at
+  `Opacity.mapPanelWash` (the chips' plain ink wash, so it reads as something to press), with
+  `contentShape(.capsule)` (2026-12-04, later; before, a bare row: the host's `Layout.avatarSmall` initials circle,
+  a caption naming them in ink, the title in `.secondary` and the chevron). `MapPanelFoot` is a
+  `VStack(spacing: Spacing.md)` of `MapPanelPageLink(value: page, title: pageTitle)` over an
+  `HStack(spacing: Spacing.sm)` of `primary()` and `MapPanelSideActions(location:onInvite:)`. The main control
+  carries `mapPanelPrimary`, then `.id(action)` and `.transition(.blurReplace)`: when what it draws changes (Join
+  turning into Leave) it is replaced as a whole, the one leaving blurring out as the next blurs in, so two labels
+  never read side by side (a plain cross-fade read "LeaveJoin" for two frames, the new capsule being narrower).
+  `action` is the action as drawn: the pages hand `panelAction.drawn`, in which a guest's `.signIn` is `.join`,
+  and draw the guest's and the member's Join as one control, so a guest signing in does not blur one Join into
+  another.
+  The foot holds no animation: the transition runs under the caller's, which both pages give by `detailMorph(on:)`
+  on the panel, so it is a cut under Reduce Motion or with no animation around it. The key of that morph is
+  `MapPanelMorphKey(subject:action:canInvite:)`, what a join or a leave moves: the count (the thing shown), the
+  main control (the page's panel action as drawn, `panelAction.drawn`, like the foot's identity) and the invite,
+  so a sign-in by itself moves the key no more than the control.
+  `MapPanelPageLink` is the one recorded exception to "buttons go through `lilyProminentButton` /
+  `lilyGlassButton`": it is a row on a wash, sized by `frame(minHeight:)` like `tappableLabel`, capsule-shaped
+  only to sit with the buttons under it (`docs/notes/design-and-ui.md`, 2026-12-04 round 4).
+  `MapPanelStartFact` is a `MapPanelFact` under
   `Symbols.time`: the start in `LilyTheme.DateStyles.dateTime`, the detail its named, abbreviated relative form
   in `AppLocale.locale`. `MapPanelDescription` always draws a `Divider` washed at `Opacity.mapPanelRule`, and
   under it the text only when its `nonBlankTrimmed` form is set (`.subheadline`, ink, up to
@@ -475,11 +538,12 @@ use the generated `Color.lily*` asset symbols.
   `.secondary` caption line filling the width from the leading edge. `MapPanelSideActions` always draws
   Directions (`lilyGlassIconButton()`, `Symbols.directions`, labelled `AppBranding.Events.openInMaps`,
   `mapPanelDirections`) and draws Invite (`Symbols.invite`, labelled `AppBranding.Groups.invite`,
-  `mapPanelInvite`) only when `onInvite` is not `nil`. The description and the side actions return their views
-  as siblings, so the caller's stack spaces them
+  `mapPanelInvite`) only when `onInvite` is not `nil`; the Invite circle wears `detailBarIconTransition()`
+  (2026-12-04, later), so it scales in and out through transparency under the same animation. The description
+  and the side actions return their views as siblings, so the caller's stack spaces them
   [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelFillRow`, `MapPanelPageLink`,
   `lily/Core/UI/Components/MapPanelActions.swift:MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`,
-  `MapPanelSideActions`].
+  `MapPanelFoot`, `MapPanelSideActions`].
 - `GrowingTextView`: `Metrics.height` = `min(max(contentHeight, lineHeight), lineHeight * CGFloat(max(maxLines, 1)))`
   [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.Metrics.height`]; `updateUIView` replaces the UIKit
   text only when `view.text != text` (dropping marked text) [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView.updateUIView`];
@@ -657,14 +721,18 @@ use the generated `Color.lily*` asset symbols.
   its sheet sessions itself); `TypeFilterPanel` writes the
   `EventType?` binding [`lily/Core/UI/Components/TileCarousel.swift:TileLink`,
   `lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterPanel`];
-  `PullUpPanel` writes its `isExpanded` binding, as `pullUpPanelTap` does the one it is given, and calls
-  `onDismiss`, `MapPanelHeader` calls `onClose` and
+  `PullUpPanel` writes its `isExpanded` binding, as `pullUpPanelTap` does the one it is given while enabled, and
+  calls `onDismiss`, `MapPanelHeader` calls `onClose` and
   `MapPanelPager` `onStep` (2026-12-04) [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel`,
-  `lily/Core/UI/Components/MapPanelParts.swift:MapPanelPager`]; `MapPanelPageLink` pushes its value through
-  `NavigationLink(value:)`, and `MapPanelSideActions` hands the place to Apple Maps
+  `lily/Core/UI/Components/MapPanelParts.swift:MapPanelPager`]; `MapPanelPageLink`, drawn by `MapPanelFoot`,
+  pushes its value through `NavigationLink(value:)`, and `MapPanelSideActions` hands the place to Apple Maps
   (`EventLocation.openInMaps()`, leaving the app) and calls `onInvite`
   [`lily/Core/UI/Components/MapPanelParts.swift:MapPanelPageLink`,
-  `lily/Core/UI/Components/MapPanelActions.swift:MapPanelSideActions`].
+  `lily/Core/UI/Components/MapPanelActions.swift:MapPanelFoot`, `MapPanelSideActions`].
+- UIKit, text buttons (2026-12-04): every `lilyTextButton` label carries a `TouchDownGesture`, so a
+  `TouchDownRecognizer` ([Effects](../Effects/EGM.md)) sits on its view; it only listens, cancels no touch and
+  recognises beside every other recognizer, and what it reports is written to the label's own `isTouched`
+  [`lily/Core/UI/Components/ButtonModifiers.swift:LilyTextButtonLabel`].
 - Randomness: the per-mount `UUID()` presenter token of `ErrorPopupModifier`. No logging, no I/O, no network, no haptics.
 
 ## Verification
@@ -681,11 +749,20 @@ use the generated `Color.lily*` asset symbols.
   `testTheSheetKeepsItsSizeFromGoToTheCodeStep` (the code field takes the caller's focus); the pushed draft
   pages by
   `LilyProfileTests.testProfileCardsPushTheirPagesOnTheSheet`; the map's panel, 2026-12-04, by
-  `LilySmokeTests.testTheMapPanelPullsUpAndSendsAGuestToSignIn`, which pulls it up by the grabber and sends it
-  away by the close button, and `testTheMapPanelFollowsADrag`, which drags it up, down and away and taps its
-  words, and, for the parts the pages share, `testTheMapPanelJoinsLeavesAndInvites` (a game's page: the fill
-  row's words, Directions, Invite) and `testTheMapPanelEntersATournament` (a tournament's page: the fill row,
+  `LilySmokeTests.testTheMapPanelPullsUpAndSendsAGuestToSignIn`, which finds the page link at rest, pulls the
+  panel up by the grabber, opens the page by the link and sends the panel away by the close button,
+  `testTheMapPanelFollowsADrag`, which drags it up, down and away and taps its
+  words, `testAMapPanelWithNothingToPullUpStaysAtRest` (later on 2026-12-04; a page with `hasDetails` false: the
+  link, no grabber button, a drag up and a tap on its words change nothing, one drag down sends it away) and, for
+  the parts the pages share, `testTheMapPanelJoinsLeavesAndInvites` (a game's page: the fill
+  row's words, Directions, Invite, and the main control changing hands both ways) and
+  `testTheMapPanelEntersATournament` (a tournament's page: the fill row,
   the notice "You're in", Invite); its drag rule is `lilyTests/UI/PullUpPanelDragTests.swift`, see
-  [Layout](../Layout/EGM.md)). Every
+  [Layout](../Layout/EGM.md)). The morph of the panel's foot was looked at on film
+  (`join-morph-frames.png`, `leave-morph-frames.png`), and the text buttons' press measured with timestamps logged
+  from the app (`resend-press-before.log`, `resend-press-after.log`: the dim 1 ms after touch-down at every press
+  length; before, 151 to 152 ms after it, and never for a quick tap), all under
+  `reviews/2026-12-04-corrections/round4/` (`docs/notes/events.md` and `docs/notes/design-and-ui.md`, 2026-12-04
+  round 4); no test pins either. Every
   component is checked as
   rendered, by screenshot on a simulator per `AGENTS.md`; `lilyUITests` drive them through `AccessibilityIdentifiers`.

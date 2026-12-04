@@ -196,7 +196,10 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag.settledTravel`]. `offset`: a resting panel dragged down
   (`travel > 0 && !isExpanded`) follows the finger one for one, since that drag takes it away; every other drag
   moves it by `travel * DesignTokens.Layout.mapPanelDragResistance` (0.2), a lean and no more
-  [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag.offset`].
+  [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag.offset`]. What `PullUpPanel` hands `outcome` and
+  `offset` as `isExpanded` is its own `isUp`, the binding and `hasDetails` together (2026-12-04, later): a panel
+  with nothing to pull up is always judged as resting, so a drag down sends it away and a drag up asks for an
+  `.expand` the panel does not follow ([Components](../Components/EGM.md)); the rules here are unchanged.
 - `AdaptiveCardGrid.columns(for:)`: one `.flexible()` top-aligned column unless `sizeClass == .regular`, then one
   `.adaptive(minimum: cardMinWidth, maximum: cardMaxWidth)`; `singleColumn` forces the compact branch
   (`singleColumn ? .compact : sizeClass`) [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid.columns(for:)`].
@@ -325,5 +328,6 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   threshold), `short` (a point short of it either way, and no travel, change nothing, at rest or pulled up),
   `flick` (the prediction wins only when it is the further) and `follows` (a resting panel goes down with the
   finger, every other drag moves it by the resistance). The gesture itself, in `PullUpPanel`, is walked by
-  `LilySmokeTests.testTheMapPanelFollowsADrag` (`lilyUITests/LilySmokeTests+Map.swift`); no film of it exists
+  `LilySmokeTests.testTheMapPanelFollowsADrag` and, for a panel with nothing to pull up,
+  `testAMapPanelWithNothingToPullUpStaysAtRest` (`lilyUITests/LilySmokeTests+Map.swift`); no film of it exists
   (`docs/notes/events.md`, 2026-12-04).

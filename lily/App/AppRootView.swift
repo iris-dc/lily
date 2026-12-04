@@ -28,18 +28,21 @@ struct AppRootView: View {
             // not presented, so the shell has to leave the accessibility tree by itself.
             MainTabView(dependencies: dependencies, showsContent: showsShell && !showsInterests)
                 .id(dependencies.navigation.shellGeneration)
+                // On its way out under the landing the shell keeps its content, so it must not keep its touches.
+                .allowsHitTesting(!dependencies.navigation.isLeavingShell)
             if showsInterests {
                 InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(),
                                           prompt: dependencies.interestsPrompt)
                     .transition(.opacity)
             }
-            if !showsShell {
+            if showsLanding {
                 // Copy is read into views as plain strings, so a new language needs the tree rebuilt, not re-rendered;
                 // the shell rebuilds each tab's tree itself and keeps its bar.
                 LandingView(dependencies: dependencies)
                     .id(language.language)
-                    // Kept up for the instant a registration's interests check is out; nothing on it may be tapped or
-                    // activated through an assistive technology then.
+                    // Up over a session still live for the instant a registration's interests check is out, and
+                    // while a sign-out says its last word; nothing on it may be tapped or activated through an
+                    // assistive technology then.
                     .allowsHitTesting(!session.state.isSignedIn)
                     .accessibilityHidden(session.state.isSignedIn)
             }
@@ -49,7 +52,7 @@ struct AppRootView: View {
         .environment(\.locale, language.locale)
         .environment(\.auroraFrozen, dependencies.freezesAurora)
         .layoutModeProvider()
-        .animation(.smooth(duration: DesignTokens.Duration.slow), value: showsShell)
+        .animation(.smooth(duration: DesignTokens.Duration.landingFade), value: showsLanding)
         .animation(.smooth(duration: DesignTokens.Duration.normal), value: showsInterests)
         .onChange(of: showsInterests) {
             if !showsInterests { Task { await sync.interestsDidSettle(active: scenePhase != .background) } }
@@ -74,6 +77,10 @@ struct AppRootView: View {
     /// A user who just registered on the landing stays on it until their interests check has answered, so what
     /// follows is the page or the shell, never the shell and then the page.
     private var showsShell: Bool { session.state.showsShell && !dependencies.interestsPrompt.holdsLanding }
+
+    /// Over the shell while signed out, and ahead of a sign-out asked for inside the app: the landing fades in over
+    /// the shell as it stands, and the session ends once it is covered (`AppNavigation.leaveShell()`).
+    private var showsLanding: Bool { !showsShell || dependencies.navigation.isLeavingShell }
 
     /// Only inside the app: a sign-out takes the page away with the session that was asked.
     private var showsInterests: Bool { showsShell && dependencies.interestsPrompt.isDue }

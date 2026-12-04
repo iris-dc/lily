@@ -88,9 +88,10 @@ nothing here performs I/O or touches shared state. Limits come from
   (2026-11-30).
 - `[lily/Features/Tournaments/Models/TournamentPanelAction.swift:TournamentPanelAction]` (2026-12-04): `nonisolated
   enum`, `Equatable`; `{ join, signIn, team, entered, full, closed, none }`; `init(tournament: Tournament, userID:
-  String?, now: Date = .now)`. What the main control of the Explore map's panel offers for the tournament it shows
+  String?, now: Date = .now)`; `var drawn: TournamentPanelAction` (2026-12-04, later). What the main control of
+  the Explore map's panel offers for the tournament it shows
   ([`../Views/EGM.md`](../Views/EGM.md), `TournamentMapPanelPage`): `TournamentParticipation` folded for a panel
-  with no sheets of its own.
+  with no sheets of its own; `drawn` is the control as it is drawn.
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions]`: `canEdit`, `canCancel`,
   `canRemoveEntries`, `canOpenChat`, `canInvite`, `canReport`, `showsEntries`, `showsStart`, `canStart`,
   `canJoinTeams`, `startBlockedReason?`, `showsMenu`, `static none`;
@@ -199,7 +200,11 @@ nothing here performs I/O or touches shared state. Limits come from
   `full`; `registrationClosed` → `closed`; and `hidden`, which is every guest, splits: `signIn` when `userID ==
   nil && tournament.isRegistrationOpen(now:) && !tournament.isFull` (a guest who could enter is offered the join,
   which leads to sign-in, for a team tournament too), `none` otherwise
-  [`lilyTests/Tournaments/TournamentPanelActionTests.swift`].
+  [`lilyTests/Tournaments/TournamentPanelActionTests.swift`]. `drawn` (2026-12-04, later) is `.join` for `.signIn`
+  and the action itself otherwise: a guest's join and an entrant-to-be's look the same and are one control on the
+  page, so the panel's foot, which replaces the main control whenever its identity changes, and the page's morph
+  key are both keyed on `drawn`, and a guest signing in swaps and animates nothing
+  (`[lily/Features/Tournaments/Models/TournamentPanelAction.swift:TournamentPanelAction.drawn]`).
 - `[lily/Features/Tournaments/Models/TournamentPermissions.swift:TournamentPermissions.init]`: `canEdit = canCancel =
   organiser && !isOver`; `canRemoveEntries = organiser && .registration`; `canOpenChat = chatEnabled && involved && context ==
   .standalone` (2026-11-23: from the room's own chat there is no chat to open); `canInvite = involved && registration
@@ -248,6 +253,7 @@ nothing here performs I/O or touches shared state. Limits come from
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`;
   `TournamentParticipationTests.onlyAStateWithAButtonOffersAnAction` pins `offersAction`; since 2026-12-04
   `TournamentPanelActionTests` pins the map panel's offer: `entering` (an individual joins, a team is sent to the
-  page), `entered` (with registration open or closed), `noRoom` (full; closed by the deadline and by a started
+  page), `drawn` (later that day: `signIn` is drawn as `join`, every other offer as itself), `entered` (with
+  registration open or closed), `noRoom` (full; closed by the deadline and by a started
   tournament), `guest` (`signIn`, team or not), `guestWithNoRoom` (`none`) and `throughTheViewModel`
   (`TournamentDetailViewModel.panelAction` and `show`, see [`../ViewModels/EGM.md`](../ViewModels/EGM.md))).

@@ -111,16 +111,16 @@ struct EventListView<Header: View>: View {
     private func withCreateButton(_ content: some View) -> some View {
         ZStack(alignment: .bottomTrailing) {
             content
-            if !hidesCreateButton {
-                CreateButton { kind in presentForUser(.wizard(CreationSeed(kind: kind))) }
-                    .padding(.trailing, DesignTokens.Layout.floatingButtonTrailingPadding)
-                    .padding(.bottom, DesignTokens.Layout.floatingButtonBottomPadding)
-                    .transition(.opacity)
-                    // Above the content for its whole life, or it would leave behind the map and read as a cut.
-                    .zIndex(1)
-            }
+            // Faded, never taken out: a glass button put back into the tree comes in with the system's own
+            // materialising, which over a fade of ours read as a blink. Its menu stays in the accessibility tree
+            // whatever is asked of it, and creating is as valid with a panel up as without.
+            CreateButton { kind in presentForUser(.wizard(CreationSeed(kind: kind))) }
+                .padding(.trailing, DesignTokens.Layout.floatingButtonTrailingPadding)
+                .padding(.bottom, DesignTokens.Layout.floatingButtonBottomPadding)
+                .opacity(hidesCreateButton ? 0 : 1)
+                .allowsHitTesting(!hidesCreateButton)
+                .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: hidesCreateButton)
         }
-        .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: hidesCreateButton)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

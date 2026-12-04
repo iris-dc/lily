@@ -27,6 +27,14 @@ struct EventPanelActionTests {
         #expect(action(.fixture(capacity: nil, participants: 30, startsAt: soon), userID: nil) == .signIn)
     }
 
+    @Test("A guest's join is drawn as a member's, so signing in swaps nothing; every other offer is drawn as itself")
+    func drawn() {
+        #expect(EventPanelAction.signIn.drawn == .join)
+        for action in [EventPanelAction.join, .leave, .full, .hosting, .none] {
+            #expect(action.drawn == action)
+        }
+    }
+
     @Test("A guest is offered nothing on a full game")
     func guestOnAFullGame() {
         #expect(action(.fixture(capacity: 2, participants: 2, startsAt: soon), userID: nil) == .none)

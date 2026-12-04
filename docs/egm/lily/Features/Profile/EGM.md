@@ -46,8 +46,10 @@ level; the six subdirectories below hold them.
   `DraftSubmitting` model over the store, as `DisplayNameViewModel` and `AboutViewModel`.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `ProfileView` (the profile's name or the guest prompt, Sign in, a guest's
   feedback gated behind an account), `SettingsScreen` (pushed from the signed-in root: language, currency, contact,
-  the privacy policy and the terms of use each pushed in place (owner correction and decision 2026-11-08), Sign out
-  and Delete account), `LegalScreen` (the shared reading rendering), `PrivacyPolicyScreen` and `TermsScreen` (the
+  the privacy policy and the terms of use each pushed in place (owner correction and decision 2026-11-08), Sign out,
+  which lowers the profile sheet and fades the landing in over the shell while the session says its last word
+  (2026-12-04), and Delete account),
+  `LegalScreen` (the shared reading rendering), `PrivacyPolicyScreen` and `TermsScreen` (the
   policy and the terms read in place over `AppBranding.Privacy` / `AppBranding.Terms`, 2026-11-08),
   `LegalDocumentScreen` (either of the two by its `LegalDocument`, what the sign-up footnote pushes inside the
   sign-in sheet; 2026-12-03, replacing `LegalSheet`), `DeleteAccountScreen` (the

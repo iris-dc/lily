@@ -30,7 +30,7 @@ extension SessionController: AccountDeletionSession {
         }
         await holdingSignOutSlot {
             let ending = state
-            await notifySessionWillEndWithoutNetwork()
+            await notifySessionWillEnd { await $0.sessionWillEndWithoutNetwork() }
             guard settleEndedSession(from: ending,
                                      saying: "Account deleted for user \(user.id): the session ended") else { return }
             await signOutOfPool()

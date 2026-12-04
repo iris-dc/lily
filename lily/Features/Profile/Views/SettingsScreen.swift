@@ -97,13 +97,25 @@ struct SettingsScreen: View {
     /// A full-width text action at the list's end, off the profile header.
     private var signOutButton: some View {
         Button {
-            Task { await dependencies.sessionController.signOut() }
+            Task { await signOut() }
         } label: {
             Text(AppBranding.signOutAction)
                 .frame(maxWidth: .infinity)
         }
         .lilyTextButton()
         .accessibilityIdentifier(AccessibilityIdentifiers.settingsSignOut)
+    }
+
+    /// The sheet goes down and the landing fades in while the session says its last word, so the way back to the
+    /// landing is seen and the session ends out of sight. Only the sign-out that covered the shell uncovers it: a
+    /// second tap is turned away at once, and must leave the first one's cover alone.
+    private func signOut() async {
+        var left = false
+        await dependencies.sessionController.signOut {
+            left = true
+            await dependencies.navigation.leaveShell()
+        }
+        if left { dependencies.navigation.shellLeaveDidSettle() }
     }
 
     /// The destructive end of the list (the relocation contract): the flow itself is `DeleteAccountScreen`; red, so it

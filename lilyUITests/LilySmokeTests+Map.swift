@@ -25,8 +25,9 @@ extension LilySmokeTests {
 
         let before = pin.frame
         let start = bareMap(above: pin)
-        // Towards the middle of the map, so the pinch after it cannot push the pin off the screen.
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: -40, dy: 30)))
+        // Up and towards the middle of the map: the pin stays clear of the panel under it, and the pinch after it
+        // cannot push the pin off the screen.
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: -40, dy: -30)))
         waitUntilHittableAndStill(pin)
         XCTAssertLessThan(pin.frame.minX, before.minX, "the map must still pan")
         XCTAssertTrue(panel.exists, "a pan must keep the panel")
@@ -37,12 +38,28 @@ extension LilySmokeTests {
         XCTAssertNotEqual(pin.frame, panned, "the map must still zoom")
         XCTAssertTrue(panel.exists, "a pinch must keep the panel")
 
+        let pinched = pin.frame
         bareMap(above: pin).doubleTap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "the first tap of a double tap must hide the panel")
+        waitUntilHittableAndStill(pin)
+        XCTAssertNotEqual(pin.frame, pinched, "a double tap must still zoom the map")
     }
 
-    /// The panel at rest and pulled up, for a guest: the "+" gives it the room, the grabber shows what the host
-    /// wrote and the way to the event's page, the join leads to sign-in, and the close button puts it all back.
+    /// MapKit answers a tap on its "Legal" link itself, by where the tap fell and with no control there to take the
+    /// touch: the map's own tap must still be heard on it.
+    @MainActor
+    func testTheMapsLegalLinkStillOpens() {
+        relaunchAsGuest()
+        showMap()
+        let legal = labelled("Legal")
+        XCTAssertTrue(legal.waitForExistence(timeout: 10))
+        legal.tap()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the link leaves the app for the page")
+    }
+
+    /// The panel at rest and pulled up, for a guest: the "+" gives it the room, the way to the event's page is there
+    /// from the start, the grabber shows what the host wrote, the join leads to sign-in, and the close button puts
+    /// it all back.
     @MainActor
     func testTheMapPanelPullsUpAndSendsAGuestToSignIn() {
         relaunchAsGuest()
@@ -54,18 +71,19 @@ extension LilySmokeTests {
         let pin = mapPin("Hills ride")
         let panel = app.otherElements["map-selected-card"]
         selectOnMap(pin, showing: panel)
-        XCTAssertTrue(create.waitForNonExistence(timeout: 5), "the + must give the panel its room")
-        XCTAssertFalse(app.buttons["map-panel-page"].exists, "at rest the panel keeps its details folded")
+        XCTAssertTrue(waitUntilNotHittable(create), "the + must give the panel its room")
+        let page = app.buttons["map-panel-page"]
+        let details = labelled("60 km with two proper climbs")
+        XCTAssertTrue(page.exists, "at rest the panel already links to the event's page")
+        XCTAssertFalse(details.exists, "at rest the panel keeps its details folded")
 
         app.buttons["map-panel-grabber"].tap()
-        let page = app.buttons["map-panel-page"]
-        XCTAssertTrue(page.waitForExistence(timeout: 5), "pulled up, the panel links to the event's page")
-        XCTAssertTrue(labelled("60 km with two proper climbs").exists, "pulled up, the panel shows what the host wrote")
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "pulled up, the panel shows what the host wrote")
         page.tap()
         XCTAssertTrue(app.navigationBars["Hills ride"].waitForExistence(timeout: 5), "the link opens the event")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(page.waitForExistence(timeout: 5), "back from the event the panel is as it was left")
-        XCTAssertFalse(create.waitForExistence(timeout: 2), "back from the event the + still gives the panel its room")
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "back from the event the panel is as it was left")
+        XCTAssertTrue(staysNotHittable(create), "back from the event the + still gives the panel its room")
 
         let join = app.buttons["map-panel-primary"]
         XCTAssertEqual(join.label, "Join")
@@ -77,7 +95,30 @@ extension LilySmokeTests {
 
         app.buttons["map-panel-close"].tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "the close button sends the panel away")
-        XCTAssertTrue(create.waitForExistence(timeout: 5), "the + comes back with the panel gone")
+        waitUntilHittableAndStill(create)
+    }
+
+    /// The "+" stays in the tree while the panel is up (it fades, and a menu cannot be hidden from the tree), so
+    /// what tells it gone is that a touch no longer reaches it.
+    @MainActor
+    private func waitUntilNotHittable(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while isOnScreenAndHittable(element), Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return !isOnScreenAndHittable(element)
+    }
+
+    /// Whether nothing brings the element back within reach for a while: a pop is still running when the screen
+    /// under it first counts as there.
+    @MainActor
+    private func staysNotHittable(_ element: XCUIElement, for duration: TimeInterval = 2) -> Bool {
+        let deadline = Date().addingTimeInterval(duration)
+        while Date() < deadline {
+            if isOnScreenAndHittable(element) { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        return true
     }
 
     /// The panel under the finger: a drag up pulls it up, a drag down folds it, and a drag down from rest sends it
@@ -89,22 +130,41 @@ extension LilySmokeTests {
         zoomMapIn()
         let pin = mapPin("Hills ride")
         let panel = app.otherElements["map-selected-card"]
-        let page = app.buttons["map-panel-page"]
+        let details = labelled("60 km with two proper climbs")
         selectOnMap(pin, showing: panel)
 
         dragPanel(panel, by: -120)
-        XCTAssertTrue(page.waitForExistence(timeout: 5), "a drag up pulls the panel up")
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "a drag up pulls the panel up")
         dragPanel(panel, by: 120)
-        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "a drag down folds it")
+        XCTAssertTrue(details.waitForNonExistence(timeout: 5), "a drag down folds it")
         XCTAssertTrue(panel.exists, "folded, the panel stays")
 
         labelled("Old Mill Car Park").tap()
-        XCTAssertTrue(page.waitForExistence(timeout: 5), "a tap on the panel's words pulls it up")
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "a tap on the panel's words pulls it up")
         app.buttons["map-panel-grabber"].tap()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "the grabber folds it")
+        XCTAssertTrue(details.waitForNonExistence(timeout: 5), "the grabber folds it")
 
         dragPanel(panel, by: 120)
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "a drag down from rest sends the panel away")
+    }
+
+    /// A game its host wrote nothing about has nothing to pull up: no grabber to press, the way to its page all the
+    /// same, and after a drag up and a tap on its words one drag down still sends it away.
+    @MainActor
+    func testAMapPanelWithNothingToPullUpStaysAtRest() {
+        relaunchAsGuest()
+        showMap()
+        keepOnMap(type: "climbing")
+        let panel = app.otherElements["map-selected-card"]
+        selectOnMap(mapPin("Bouldering intro"), showing: panel)
+        XCTAssertTrue(app.buttons["map-panel-page"].exists, "the way to the event's page is there")
+        XCTAssertFalse(app.buttons["map-panel-grabber"].exists, "with nothing to show there is nothing to pull up")
+
+        dragPanel(panel, by: -120)
+        labelled("Crux Climbing").tap()
+        XCTAssertFalse(panel.waitForNonExistence(timeout: 1), "a drag up and a tap leave the panel as it is")
+        dragPanel(panel, by: 120)
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "one drag down sends the panel away")
     }
 
     /// Drags the panel by its heading, down for a positive distance.
@@ -175,13 +235,17 @@ extension LilySmokeTests {
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
 
         // "Kickers Cup" stands half over a game's pin, down and to its left: a tap on the cup's far side is the
-        // cup's, and stays the cup's once MapKit has had its say and the map has moved.
+        // cup's, and stays the cup's whatever MapKit makes of the same tap and once the map has moved.
         let cup = mapPin("Kickers Cup")
         XCTAssertTrue(cup.waitForExistence(timeout: 5))
         cup.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.25)).tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 5))
         XCTAssertEqual(primary.label, "Join with your team")
         XCTAssertFalse(app.buttons["Leave"].waitForExistence(timeout: 2), "MapKit's late pick must not take the panel over")
+        // A tap on a pin already selected is where MapKit would hand the selection to the pin under it.
+        cup.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.25)).tap()
+        XCTAssertFalse(app.buttons["Leave"].waitForExistence(timeout: 2), "a second tap on the cup must keep the cup")
+        XCTAssertEqual(primary.label, "Join with your team")
         let bare = cup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 60, dy: -120))
         bare.press(forDuration: 0.1, thenDragTo: bare.withOffset(CGVector(dx: 30, dy: 20)))
         XCTAssertFalse(panel.waitForNonExistence(timeout: 2), "a pan after it must not drop the panel")
@@ -202,11 +266,15 @@ extension LilySmokeTests {
         app.maps.firstMatch.pinch(withScale: 3, velocity: 3)
     }
 
-    /// Leaves the games of one type on the map, through the filter sheet; the tournaments' pins stay.
+    /// Leaves the games of one type on the map, through the filter sheet; the tournaments' pins stay. The less
+    /// common types are folded behind the sheet's "See all".
     @MainActor
     private func keepOnMap(type: String) {
         app.buttons["events-filter"].tap()
         let chip = app.buttons["filter-type-\(type)"]
+        if !chip.waitForExistence(timeout: 2) {
+            app.buttons["filter-type-expand"].tap()
+        }
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()
         app.buttons["Done"].tap()

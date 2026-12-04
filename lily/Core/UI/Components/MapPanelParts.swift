@@ -203,36 +203,33 @@ struct MapPanelFillRow<Chips: View>: View {
             .foregroundStyle(Color.lilyInk)
             .lineLimit(1)
             .fixedSize()
+            // A join moves the count under the panel's one animation; the digits roll instead of cutting.
+            .contentTransition(.numericText())
     }
 }
 
-/// The way from a pulled-up panel to the page of what it shows: who is behind it on the leading side, the page's
-/// name and the chevron on the trailing one.
+/// The way from a panel to the page of what it shows, at rest and pulled up alike: the page's name on a faint
+/// wash, so it reads as something to press, and the chevron.
 struct MapPanelPageLink<Value: Hashable>: View {
     let value: Value
-    /// The person behind it, for the initials, and the line that names them.
-    let person: String
-    let caption: String
     let title: String
     @Environment(\.motion) private var motion
 
     var body: some View {
         NavigationLink(value: value) {
             HStack(spacing: DesignTokens.Spacing.sm) {
-                AvatarCircle(initials: person.initials, size: DesignTokens.Layout.avatarSmall)
-                Text(caption)
+                Text(title)
                     .foregroundStyle(Color.lilyInk)
                     .lineLimit(1)
                 Spacer(minLength: DesignTokens.Spacing.sm)
-                Text(title)
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
                 Image(systemName: DesignTokens.Symbols.chevron)
                     .foregroundStyle(Color.lilyAccent)
             }
-            .font(LilyTheme.Fonts.caption)
+            .font(LilyTheme.Fonts.caption.weight(.semibold))
+            .padding(.horizontal, DesignTokens.Spacing.lg)
             .frame(minHeight: DesignTokens.Layout.controlHeight)
-            .contentShape(.rect)
+            .background(Color.lilyInk.opacity(DesignTokens.Opacity.mapPanelWash), in: .capsule)
+            .contentShape(.capsule)
         }
         .buttonStyle(PressFeedbackButtonStyle(motion: motion))
         .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPage)

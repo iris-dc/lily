@@ -19,6 +19,46 @@ struct SessionObserverTests {
         #expect(stateWhenTold == .signedOut)
     }
 
+    /// A caller's own preparation (the profile sheet going down) runs beside the observers' last word, and the session
+    /// ends only once both are done: the last word is not kept waiting for the sheet, nor the sheet cut short by it.
+    @Test func signOutEndsTheSessionOnceTheLastWordAndTheCallersPreparationAreBothDone() async {
+        let harness = SessionHarness()
+        let observer = SpySessionObserver()
+        harness.controller.addObserver(observer)
+        await harness.controller.signIn(with: .apple)
+        let preparation = RequestHold()
+        preparation.isEnabled = true
+
+        let signingOut = Task { await harness.controller.signOut(after: preparation.wait) }
+        await settle { preparation.isHolding && observer.willEndCount == 1 }
+        await drain()
+        #expect(harness.controller.state != .signedOut, "the last word is said, the preparation is not done")
+
+        preparation.release()
+        await signingOut.value
+        #expect(harness.controller.state == .signedOut && observer.endCount == 1)
+    }
+
+    /// A second sign-out while one is in flight is turned away before its preparation: what the caller prepared
+    /// for the first (a cover over the shell) is the first one's to take back.
+    @Test func aSignOutTurnedAwayNeverRunsItsPreparation() async {
+        let harness = SessionHarness()
+        let observer = SpySessionObserver()
+        harness.controller.addObserver(observer)
+        await harness.controller.signIn(with: .apple)
+        observer.holdsWillEnd = true
+        var prepared = 0
+
+        let first = Task { await harness.controller.signOut { prepared += 1 } }
+        await settle { observer.willEndCount == 1 && prepared == 1 }
+        await harness.controller.signOut { prepared += 1 }
+        #expect(prepared == 1 && harness.controller.state != .signedOut)
+
+        observer.releaseWillEnd()
+        await first.value
+        #expect(harness.controller.state == .signedOut)
+    }
+
     /// Observers hear of a sign-in in the turn the state changes, with where it happened: on the landing, or inside the
     /// app for a guest. A sign-in that fails tells nobody.
     @Test func aSignInTellsObserversWhetherTheShellWasAlreadyShowing() async {

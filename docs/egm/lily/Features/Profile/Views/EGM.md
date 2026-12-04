@@ -195,8 +195,29 @@ guest's sign-in were sheets before).
   `[lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.receive(_:)]`.
 - The path resets when a user id appears (`.onChange(of: session.state.user?.id)`: `path = NavigationPath()` for a
   non-nil id), so a guest who signed in on the pushed pages is back on the root, now their own profile; a
-  sign-out changes nothing here (the session's end closes the sheet)
+  sign-out changes nothing here (Settings' Sign out lowers the sheet before the session ends, since 2026-12-04;
+  any other end of the session closes it, `AppNavigation.sessionDidEnd()`)
   `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`.
+- Sign out is one motion (2026-12-04, the owner: logging out teleports to the landing). The tap starts a `Task`
+  that awaits the private `signOut()`: `sessionController.signOut(after:)` with a preparation that sets a local
+  flag and awaits `navigation.leaveShell()`, then `navigation.shellLeaveDidSettle()` only if that preparation
+  ran. `leaveShell()` runs beside the session's last word: the profile sheet goes
+  down and the landing fades in over the shell as it stands, and the session ends once the sheet has gone, the
+  fade has run and the last word is said, so it ends out of sight; the shell takes no touches and no keyboard
+  shortcuts meanwhile (`docs/egm/lily/Core/Navigation/EGM.md`, `docs/egm/lily/Core/Auth/EGM.md`,
+  `docs/egm/lily/App/EGM.md`). Only the sign-out that covered the shell uncovers it: a second tap while one is in
+  flight is turned away before its preparation runs, so it never left and must not clear the first one's cover;
+  for the one that did leave, `shellLeaveDidSettle()` uncovers the shell again if the sign-out stood down
+  (the session changed hands during the last word). Before the round the session ended under the sheet: the
+  root's cross-fade to the landing ran behind it, unseen, and the sheet was torn down with the old shell in one
+  frame. A first version lowered the sheet and only then signed out, which left about half a second of the
+  signed-in shell and then emptied it in one frame under a landing that had only begun to fade
+  (`docs/notes/shell-and-navigation.md`, 2026-12-04 round 4). Open: on a stalled network the inert landing stands
+  until the last word is said (the push device's unregistration and the statistics flush, up to 3 s each, one
+  after the other); and the account-deleted end, which the acknowledge tap on `DeleteAccountScreen` triggers,
+  still ends the session under the sheet, without this path
+  `[lily/Features/Profile/Views/SettingsScreen.swift:signOut]`,
+  `[lily/Features/Profile/Views/SettingsScreen.swift:signOutButton]`.
 - Feedback needs an account: a guest tapping the contact card gets the sign-in options pushed instead, logged at
   info under `.auth` `[lily/Features/Profile/Views/ProfileView.swift:openFeedback]`; a signed-in caller reaches the
   form from Settings, whose row pushes the page directly `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
@@ -253,7 +274,14 @@ guest's sign-in were sheets before).
 
 ## Side Effects
 
-- `session.signOut()` in a `Task` from Settings' Sign out `[lily/Features/Profile/Views/SettingsScreen.swift:signOutButton]`.
+- Settings' Sign out runs `Task { await signOut() }` (2026-12-04; the session's `signOut()` straight from the tap
+  before): `dependencies.sessionController.signOut { left = true; await dependencies.navigation.leaveShell() }`,
+  then `if left { dependencies.navigation.shellLeaveDidSettle() }`. It lowers the profile sheet and covers the
+  shell with the landing (`AppNavigation.isLeavingShell`) while the session says its last word, ends the
+  session, and clears the cover it set; a sign-out turned away clears nothing
+  `[lily/Features/Profile/Views/SettingsScreen.swift:signOut]`,
+  `[lily/Core/Navigation/AppNavigation.swift:AppNavigation.leaveShell()]`,
+  `[lily/Core/Auth/SessionController.swift:signOut(after:)]`.
 - The delete flow's network and session effects run through `DeleteAccountViewModel` (`../ViewModels/EGM.md`): the
   plan load on the page's `.task`, the `DELETE` and the poll from the alert's destructive action, the
   account-deleted session end from the acknowledge tap `[lily/Features/Profile/Views/DeleteAccountScreen.swift:DeleteAccountScreen]`.
@@ -298,7 +326,10 @@ guest's sign-in were sheets before).
   and flip back —
   `LilySettingsTests.testNotificationSwitchesFlipInSettings`, 2026-11-26; `LilySettingsTests` the Settings
   push, the guest root, a language pick inside Settings, the privacy policy and the terms pushed in place with their
-  first sections rendered, Sign out, the delete flow end to end on the mock backend — where, since 2026-12-03,
+  first sections rendered, Sign out (`testSigningOutFromSettingsReturnsToTheLanding`: the landing's button
+  appears and the shell's tab bar goes; the motion, the sheet going down while the landing fades in over the
+  shell, was filmed 2026-12-04, `docs/notes/shell-and-navigation.md`), the delete flow end to end on the mock
+  backend — where, since 2026-12-03,
   `assertTheDeletePageHasNoWayOut(but:)` pins the page's lock at the acknowledgment: no button in the bar, and
   an edge swipe and a drag on the sheet both leave the page up — and
   the deleted sender's tombstone under `-mock-deleted-user`). Not covered: the profile sheet dismissed by the

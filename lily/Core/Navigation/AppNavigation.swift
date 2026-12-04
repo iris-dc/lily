@@ -8,6 +8,12 @@ import SwiftUI
 /// would land on the previous one's pushed screens.
 @Observable
 final class AppNavigation: SessionObserver {
+    @ObservationIgnored private let sleep: Sleep
+
+    init(sleep: @escaping Sleep = systemSleep) {
+        self.sleep = sleep
+    }
+
     var selectedTab: AppTab = .explore
     var homePath = NavigationPath()
     var chatPath = NavigationPath() {
@@ -28,12 +34,73 @@ final class AppNavigation: SessionObserver {
     /// A create asked for by a shortcut, waiting for Explore to present its sheet.
     var pendingCreate: CreateIntent?
     /// Whether the profile sheet is up, presented once from the shell root (`MainTabView`); the corner button on every
-    /// tab root sets it. Cleared with the session like every per-user state, and by the shell whenever the terms sheet
-    /// must present — the profile sheet yields, since an ancestor cannot present over a live descendant presentation.
-    var isProfilePresented = false
+    /// tab root sets it. Cleared with the session like every per-user state, and by whatever shows a screen under it
+    /// (a push onto a tab, an invite link's sheet): an ancestor cannot present over a live descendant presentation.
+    var isProfilePresented = false {
+        // Raised again before it had gone: the dismissal that was waited for will not be told.
+        didSet { if isProfilePresented { profileSettled() } }
+    }
+    /// Whether the landing is drawn over the shell ahead of the session's end (`leaveShell()`): the root reads it,
+    /// and nothing reaches the shell meanwhile.
+    private(set) var isLeavingShell = false
+    /// Whether the sheet was asked down by `closeProfile()` and has not yet gone.
+    @ObservationIgnored private var isProfileClosing = false
+    /// Who waits for the profile sheet to have gone (`closeProfile()`).
+    @ObservationIgnored private var profileWaiters: [CheckedContinuation<Void, Never>] = []
     /// Counts the sessions that ended. The root keys the shell on it, so a sign-out takes the shell away as it was
     /// (the crossfade never shows its screens turning into a guest's) and a new one is built under the landing.
     private(set) var shellGeneration = 0
+
+    /// For a sign-out asked for inside the app, run beside the session's last word: the profile sheet goes down and
+    /// the landing fades in over the shell as it stands, and this returns once the sheet has gone and the fade has
+    /// run, so the session ends out of sight. Ended in view, the shell empties in one frame under a landing that
+    /// has only begun to fade in.
+    func leaveShell() async {
+        isLeavingShell = true
+        async let lowered: Void = closeProfile()
+        try? await sleep(.seconds(DesignTokens.Duration.landingFade))
+        await lowered
+    }
+
+    /// The sign-out is over, however it ended: one that stood down leaves the shell in view.
+    func shellLeaveDidSettle() {
+        isLeavingShell = false
+    }
+
+    /// Lowers the profile sheet and returns once it has gone, or at once with no sheet up: a session ended under
+    /// the sheet tears it down in one frame. The wait is bounded, since a sign-out must never hang on a view's
+    /// callback.
+    func closeProfile() async {
+        guard isProfilePresented || isProfileClosing else { return }
+        isProfileClosing = true
+        isProfilePresented = false
+        do {
+            try await Deadline.within(AppConfig.Shell.profileDismissalWait, sleep: sleep) { [weak self] in
+                await self?.profileGone()
+            }
+        } catch {
+            // Never told: the wait is over for everyone, not only for this caller.
+            profileSettled()
+        }
+    }
+
+    /// The profile sheet has finished going away (its `onDismiss`).
+    func profileDidDismiss() {
+        profileSettled()
+    }
+
+    private func profileGone() async {
+        guard isProfileClosing else { return }
+        await withCheckedContinuation { profileWaiters.append($0) }
+    }
+
+    /// The sheet is down, or up again: either way nobody waits any longer.
+    private func profileSettled() {
+        isProfileClosing = false
+        let waiters = profileWaiters
+        profileWaiters = []
+        waiters.forEach { $0.resume() }
+    }
 
     /// Shows the Home tab with `destination` pushed onto its stack. The profile sheet yields: a screen asked for
     /// from inside it (a create from a group's detail, a chat's system row) would otherwise land out of sight.
@@ -138,6 +205,8 @@ final class AppNavigation: SessionObserver {
     }
 
     func sessionDidEnd() {
+        profileSettled()
+        isLeavingShell = false
         shellGeneration += 1
         selectedTab = .explore
         selectedConversation = nil

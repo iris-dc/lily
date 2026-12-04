@@ -35,7 +35,11 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   owner-approved follow-up — see `docs/notes/design-and-ui.md`); every tab's
   tree carries `.id(language)` where
   `language = dependencies.language.language`. The profile sheet mounts on the `TabView` (2026-11-07):
-  `.sheet(isPresented: $navigation.isProfilePresented) { ProfileView(dependencies:language:) }` with
+  `.sheet(isPresented: $navigation.isProfilePresented, onDismiss: dependencies.navigation.profileDidDismiss) {
+  ProfileView(dependencies:language:) }` (the `onDismiss` since 2026-12-04: once the sheet has gone,
+  `AppNavigation.profileDidDismiss()` lets go whoever waits in `closeProfile()`, which a sign-out from Settings
+  does through `leaveShell()`, so that the session is not ended under a sheet that would then be torn down in one
+  frame; `docs/egm/lily/Core/Navigation/EGM.md`) with
   `.presentationDragIndicator(.visible)` (2026-11-15: the grabber on every swipe-closable sheet) — above each tab's
   `.id(language)` (a language pick rebuilds the tabs while the sheet re-renders in place) and inside the root's
   `.id(shellGeneration)`. `unreadChats =
@@ -146,7 +150,11 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `!showsContent` every tab's content is `Color.clear.toolbarVisibility(.hidden, for: .tabBar)`, so no screen loads or
   asks for the position behind the landing or, since 2026-12-01, under the interests page (`AppRootView` passes
   `showsShell && !showsInterests`), and the bar stays built but hidden; `.animation(nil, value: showsContent)`
-  keeps the bar from sliding in.
+  keeps the bar from sliding in. `showsContent` follows the session's `showsShell`, not the root's `showsLanding`
+  (2026-12-04): while a sign-out asked for inside the app fades the landing in over the shell
+  (`AppNavigation.isLeavingShell`), the tabs keep their content, and they empty only when the session has ended,
+  under a landing that already covers them. They take no touches meanwhile: the root puts
+  `.allowsHitTesting(!navigation.isLeavingShell)` on this view (`docs/egm/lily/App/EGM.md`).
 - `[MainTabView.swift:MainTabView.body]`: `.onChange(of: layoutMode.isRegular, initial: true)` writes
   `dependencies.navigation.usesSplitChats`; the navigation model never reads size classes itself.
 - `[MainTabView.swift:MainTabView.body]`: the terms-over-sheet yield was removed 2026-11-08 with the terms gate
@@ -196,7 +204,9 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 - Navigation writes: `[HomeOverview.swift:HomeOverview.groupsList]` `dependencies.navigation.open(group:)` (the
   whole-screen empty state and its Explore jump were removed 2026-11-14 with the segmented redesign);
   `[MainTabView.swift:MainTabView.body]` binds `selectedTab` and `isProfilePresented` (presenting `ProfileView` as the
-  profile sheet, which mounts its own `.errorPopup`), sets `usesSplitChats`; `[ProfileCornerButton.swift:ProfileCornerButton]` sets `isProfilePresented = true`;
+  profile sheet, which mounts its own `.errorPopup`), calls `navigation.profileDidDismiss()` from that sheet's
+  `onDismiss` (2026-12-04: it lets go whoever waits in `AppNavigation.closeProfile()`, a sign-out from Settings,
+  and changes nothing after any other dismissal), sets `usesSplitChats`; `[ProfileCornerButton.swift:ProfileCornerButton]` sets `isProfilePresented = true`;
   `[HomeTab.swift:HomeTab]` and `[ChatTab.swift:ChatTab]` bind `homePath` and `chatPath`.
 - `[MainTabView.swift:MainTabView.tabLabel(for:symbol:)]`: builds `UIImage(systemName:withConfiguration:)` glyphs (UIKit); `chatTabLabel(count:selected:)` asks the `@State` `TabBadgeRenderer` for the badged composite, rendered once per count and colour and cached (2026-11-12).
 - `[TabBarBareCircle.swift:TabBarBareCircle.GuardView]`: installs KVO on the bar's and the adopted circle

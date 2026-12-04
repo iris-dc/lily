@@ -71,19 +71,46 @@ extension View {
 }
 
 /// The look behind `lilyTextButton(font:color:minHeight:)`. A style rather than a `.borderless` button with an explicit
-/// foreground style, because an explicit style would never dim: the disabled look needs `isEnabled` read here.
+/// foreground style, because an explicit style would never dim: the disabled look needs `isEnabled` read by the
+/// label the style builds.
 struct LilyTextButtonStyle: ButtonStyle {
     let font: Font
     let color: Color
     let minHeight: CGFloat
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        LilyTextButtonLabel(configuration: configuration, font: font, color: color, minHeight: minHeight)
+    }
+}
+
+/// The label of a `lilyTextButton`, dimmed while a finger is on it. The finger is heard as it lands
+/// (`TouchDownGesture`), beside the button's own pressed state, which inside a scroll view comes a beat late and for
+/// a quick tap not at all.
+private struct LilyTextButtonLabel: View {
+    let configuration: ButtonStyleConfiguration
+    let font: Font
+    let color: Color
+    let minHeight: CGFloat
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isTouched = false
+
+    private var isHeld: Bool { isEnabled && (configuration.isPressed || isTouched) }
+
+    var body: some View {
         configuration.label
             .font(font)
             .foregroundStyle(isEnabled ? AnyShapeStyle(color) : AnyShapeStyle(.secondary))
-            .opacity(configuration.isPressed ? DesignTokens.Opacity.pressedTextButton : 1)
+            // Dimmed at once, back over a moment: a quick tap is over in a few frames and would not be seen. The
+            // dimming alone is animated, never what the tap itself changes in the label.
+            .animation(isHeld ? nil : .easeOut(duration: DesignTokens.Duration.fast)) { label in
+                label.opacity(isHeld ? DesignTokens.Opacity.pressedTextButton : 1)
+            }
             .tappableLabel(minHeight: minHeight)
+            .gesture(TouchDownGesture { isTouched = $0 })
+            // A press the button gave up (a context menu rising under the finger) ends the dimming with it.
+            .onChange(of: configuration.isPressed) { _, isPressed in
+                if !isPressed { isTouched = false }
+            }
     }
 }
 

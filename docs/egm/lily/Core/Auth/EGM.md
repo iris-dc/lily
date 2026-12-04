@@ -7,7 +7,8 @@ Source: `lily/Core/Auth/`
 The session state machine. `SessionController` owns `SessionState` (`signedOut`, `guest`, `signedIn`) and is the one
 place that mutates it: it starts from the cached choice in `SessionStore`, so the first frame shows the right screen with
 no network answer awaited; verifies that cache against the pool once per process in `restore()`; holds the single
-in-flight authentication slot; runs the sign-out protocol (observers' last word, then store and state, then the pool);
+in-flight authentication slot; runs the sign-out protocol (observers' last word, with a caller's preparation
+beside it since 2026-12-04, then store and state, then the pool);
 and reports failures through `ErrorCenter`. The email sign-up and confirmation steps live in the `+EmailConfirmation`
 extension; the account-deleted end and its stand-down in `+AccountDeletion`. Children: the protocols in `Interfaces/`,
 the value types in `Models/`, the Cognito, mock and store
@@ -21,7 +22,9 @@ implementations in `Implementations/`.
   dependencies: `authService`, `logger`.
 - Methods (`SessionController.swift`): `restore() async`; `@discardableResult signIn(with: AuthProvider) async -> Bool`;
   `signIn(withEmail: EmailCredentials) async -> EmailAuthResult`; `continueAsGuest()`;
-  `addObserver(_: any SessionObserver)`; `signOut() async`; `endExpiredSession() async`; `beginAccountDeletion()`,
+  `addObserver(_: any SessionObserver)`; `signOut(after preparation: (() async -> Void)? = nil) async`
+  (2026-12-04; `signOut()` before: `preparation` is the caller's own, a sheet to lower, run beside the observers'
+  last word); `endExpiredSession() async`; `beginAccountDeletion()`,
   `cancelAccountDeletion()` and `endDeletedSession() async` (`SessionController+AccountDeletion.swift`, which also
   declares the `AccountDeletionSession` conformance the delete flow's view model holds — [Interfaces](./Interfaces/EGM.md));
   `authenticating<Outcome>(_ kind: AuthProvider.Kind, busy: Outcome, _ attempt: () async -> Outcome) async -> Outcome`;
@@ -47,10 +50,28 @@ implementations in `Implementations/`.
 - One authentication at a time (`SessionController.swift:authenticating`): while `authenticatingProvider` is set another
   attempt returns `busy` with no popup. `signUp` and `confirmSignUp` hold the slot for their whole flow.
 - One sign-out at a time (`SessionController.swift:holdingSignOutSlot`, `isSigningOut`); a second caller does nothing.
-- Sign-out order (`SessionController.swift:signOut`, `endLocalSession`): await every observer's
+- Sign-out order (`SessionController.swift:signOut(after:)`, `endLocalSession(after:)`): await every observer's
   `sessionWillEnd()` while still signed in; then, only if `state` is unchanged, `sessionStore.clear()`,
   `state = .signedOut`, `sessionDidEnd()` to observers; last `authService.signOut()`, whose failure is only logged. A
   sign-in that landed during the last word stands: `endLocalSession()` answers `false` and `signOut()` skips the pool.
+- A caller's preparation (2026-12-04): `signOut(after:)` hands `preparation` to `endLocalSession(after:)`, which
+  starts it in a `Task` before the last word (only when there is one), awaits `notifySessionWillEnd()` and then
+  the task, and only then settles the end. The preparation and the last word run side by side and the session
+  ends once both are done, so what shows the end waits for neither after the other; the sign-out slot is held
+  throughout. A sign-out turned away by that slot (another one is in flight) never runs its preparation: what the
+  first caller prepared, a cover over the shell, is the first one's to take back, and a caller learns whether it
+  ran only from inside its own closure. Settings' Sign out
+  passes a closure over `AppNavigation.leaveShell()` (the profile sheet lowered, the landing faded in over the
+  shell), so the session ends out of sight (`docs/egm/lily/Core/Navigation/EGM.md`). `nil`, the default, is the
+  sign-out as it was; `endExpiredSession()` and the restore's dropped session call `endLocalSession()` with none,
+  and `endDeletedSession()` does not go through it
+  (`SessionController.swift:signOut(after:)`, `SessionController.swift:endLocalSession(after:)`,
+  `SessionController.swift:holdingSignOutSlot`).
+- One notifier for the last word (2026-12-04): `notifySessionWillEnd(_ lastWord:)` gives each live observer its
+  last word, one after another, in registration order; the default says `sessionWillEnd()`, and
+  `endDeletedSession()` passes `{ await $0.sessionWillEndWithoutNetwork() }`. It replaced two notifiers, one per
+  word, which kept the class under SwiftLint's 200-line type body
+  (`SessionController.swift:notifySessionWillEnd(_:)`).
 - Expired session (`SessionController.swift:endExpiredSession`): with nobody signed in nothing happens (debug line);
   otherwise, inside `holdingSignOutSlot`, `endLocalSession()`, then `AppError.sessionExpired` is reported unless it is
   already the current popup, then `authService.signOut()` through the shared `signOutOfPool()`, whose failure is only
@@ -101,7 +122,8 @@ implementations in `Implementations/`.
 - `SessionStore`: `save(.guest)` in `continueAsGuest` and after a guest choice during the restore check; `clear()` in
   `endLocalSession` (`SessionController.swift`).
 - `ErrorCenter.report(_:)` from `report(_:during:fallback:)`; `ErrorCenter.report(.sessionExpired)` from `endExpiredSession()`.
-- Spawned tasks: `restoreCheck` (in `restore()`).
+- Spawned tasks: `restoreCheck` (in `restore()`); the caller's preparation in `endLocalSession(after:)`
+  (2026-12-04), spawned only when one is given and awaited before the end settles.
 - Observer callbacks: `sessionWillEnd()` (awaited), `sessionWillEndWithoutNetwork()` (awaited, the account-deleted end
   only), `sessionDidEnd()`, `sessionDidRestore()`, `sessionDidSignIn(overShell:isNewAccount:)`.
 - Network through `authService` (`restoreSession`, `signIn`, `signUp`, `confirmSignUp`, `resendConfirmationCode`,
@@ -117,4 +139,9 @@ implementations in `Implementations/`.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Auth`; which sign-ins are
-  told as a new account's is `SessionObserverTests.aSignInThatCompletesARegistrationIsToldAsANewAccounts`).
+  told as a new account's is `SessionObserverTests.aSignInThatCompletesARegistrationIsToldAsANewAccounts`; that a
+  sign-out waits for both the last word and the caller's preparation is
+  `SessionObserverTests.signOutEndsTheSessionOnceTheLastWordAndTheCallersPreparationAreBothDone`, 2026-12-04: with
+  the last word said and the preparation held the state is still signed in, and releasing it ends the session
+  with one `sessionDidEnd()`; that a second sign-out while one is in flight is turned away before its
+  preparation is `SessionObserverTests.aSignOutTurnedAwayNeverRunsItsPreparation`, 2026-12-04).

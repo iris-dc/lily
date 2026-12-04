@@ -14,7 +14,6 @@ struct EventsMapView: View {
     /// Set once the camera has been put on the user, at init or when the position arrived, so later drift never moves it.
     @State private var hasCenteredOnUser: Bool
     @State private var selectedStackID: EventMapStack.ID?
-    @State private var echo = MapSelectionEcho()
     @Environment(\.motion) private var motion
     @Environment(\.layoutMode) private var layoutMode
 
@@ -77,7 +76,7 @@ struct EventsMapView: View {
 
     private var map: some View {
         MapReader { proxy in
-            Map(position: $position, selection: mapKitSelection) {
+            Map(position: $position, selection: $selectedStackID) {
                 UserAnnotation()
                 ForEach(stacks) { stack in
                     Annotation(stack.title, coordinate: stack.coordinate.clCoordinate, anchor: .bottom) {
@@ -90,7 +89,9 @@ struct EventsMapView: View {
                 }
             }
             // MapKit selects and deselects only once a double-tap zoom is ruled out, half a second after a tap; the
-            // map answers every tap itself, as the finger lifts.
+            // map answers every tap itself, as the finger lifts, and MapKit's own tap stands down for it
+            // (`MapTapGesture`). MapKit still learns the selection through the binding, so it draws the selected
+            // pin over its neighbours, and reports one it makes unasked (a pin activated through VoiceOver).
             .gesture(MapTapGesture { location in answerTap(at: location, in: proxy) })
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
             .mapControls { MapUserLocationButton() }
@@ -99,22 +100,8 @@ struct EventsMapView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.eventsMap)
     }
 
-    /// What MapKit reads and reports. The map answers every tap itself and drops a selection whose pin is gone, so
-    /// MapKit is heard only when it selects a pin unasked (one activated through VoiceOver). Its answer to a tap the
-    /// map already answered is dropped, since for crowded pins it may name another pin than the one the tap was
-    /// nearest to; so is every deselection, which it also reports when it is brought back in line with the map's
-    /// own pick, and which would take the panel down.
-    private var mapKitSelection: Binding<EventMapStack.ID?> {
-        Binding {
-            selectedStackID
-        } set: { reported in
-            guard let reported, !echo.isEcho(at: .now) else { return }
-            selectedStackID = reported
-        }
-    }
-
     /// Selects the pin the tap is for, or clears the selection on bare map (`MapTap`). A map that cannot yet say
-    /// where its pins stand leaves the tap to MapKit.
+    /// where its pins stand answers nothing.
     private func answerTap(at location: CGPoint, in proxy: MapProxy) {
         let stacks = stacks
         let pins = stacks.compactMap { stack in
@@ -124,7 +111,6 @@ struct EventsMapView: View {
         }
         guard !pins.isEmpty || stacks.isEmpty else { return }
         selectedStackID = MapTap.pin(at: location, pins: pins)
-        echo.tapAnswered(at: .now)
     }
 
     /// The panel rises in; the one leaving fades where it stands, faster than the next rises, so two spots' words

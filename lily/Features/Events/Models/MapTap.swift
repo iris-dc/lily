@@ -1,8 +1,8 @@
 import CoreGraphics
 
 /// Which pin a tap on the Explore map is for, judged from where the pins stand: the map answers every tap itself,
-/// as the finger lifts (`MapTapGesture`), where MapKit answers half a second later, once a double-tap zoom is ruled
-/// out. A pin takes a tap on itself, on the title MapKit writes under it and in a margin around it, as it does for
+/// as the finger lifts (`MapTapGesture`), where MapKit would answer half a second later, once a double-tap zoom is
+/// ruled out. A pin takes a tap on itself, on the title MapKit writes under it and in a margin around it, as it does for
 /// MapKit; the title is not in the view tree, so its room is reckoned from its length. Where pins crowd, a tap on a
 /// pin's body counts before one on a title, and a title before a margin; of equals the nearest pin wins.
 /// Anywhere else is bare map.

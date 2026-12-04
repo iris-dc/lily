@@ -256,7 +256,10 @@ Explore map"); this entry is what the panel offers.
 mark, the name over "Organised by …" (or over the group and the organiser), the start with how soon, the place with
 how far, and the entries ("0 of 8 players", "4 of 8 teams") with the format and a team's size as chips. Pulled up:
 the description, "Registration closes" with its date when one is set, and the row "Tournament page", which pushes
-the detail. Under them the main control, Directions, and Invite for whoever may invite (the organiser or an entrant
+the detail (superseded 2026-12-04, round 4: "Tournament page" is a capsule in the panel's foot, at rest too; a
+tournament with neither a description nor a registration close has nothing to pull up; and the join morphs in
+place. `events.md`, "The selected pin stays on top", same date). Under them the main control, Directions, and
+Invite for whoever may invite (the organiser or an entrant
 while registration is open), through `ExploreSheet.inviteToTournament(id)` and the shared `InvitePeopleSheet`.
 
 The main control is `TournamentPanelAction` (`Features/Tournaments/Models`,

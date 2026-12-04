@@ -8,8 +8,11 @@ The arithmetic behind the aurora and the launch: pure, `nonisolated`, UI-free ty
 value, the 4x4 mesh geometry (`AuroraGeometry`), the role layout and opacities of its cells (`AuroraRole`,
 `AuroraPalette`), the process-wide fade-in curve (`AuroraReveal`) and the deterministic grain tiles (`FilmGrain`), plus
 one main-actor UIKit switch, `LaunchAnimations`, which keeps UIKit's animations off from process start until the
-shell's first frame has committed so the iOS 26 tab bar places its selection pill instead of sliding it. The views that
-draw these (`AuroraBackground`, `FilmGrainOverlay`, `ContentScreen`) are in [Components](../Components/EGM.md); the
+shell's first frame has committed so the iOS 26 tab bar places its selection pill instead of sliding it, and, since
+2026-12-04, one UIKit gesture, `TouchDownGesture` over `TouchDownRecognizer`, which tells a view that a finger has
+landed on it at once, where a button inside a scroll view learns it late (the press of every `lilyTextButton`). The
+views that draw the aurora and the grain (`AuroraBackground`, `FilmGrainOverlay`, `ContentScreen`) and the text
+button's label that wears the gesture are in [Components](../Components/EGM.md); the
 colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opacity and seed is a
 `DesignTokens.Aurora` constant in `lily/Config`.
 
@@ -48,6 +51,15 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   (imports UIKit): `static func freeze(resumingAfter fallback: TimeInterval = AppConfig.Launch.animationsResumeFallback)`,
   called from `LilyAppDelegate`'s launch callback; `static func resumeAfterFirstFrame()`, called from
   `AppRootView`'s `.onAppear`.
+- `struct TouchDownGesture: UIGestureRecognizerRepresentable`
+  [`lily/Core/UI/Effects/TouchDownGesture.swift:TouchDownGesture`] (2026-12-04), main-actor isolated:
+  `let onChange: (Bool) -> Void`, called with `true` when a finger lands on the view the gesture is on and with
+  `false` when it lifts, is taken away or travels (a scroll); `makeCoordinator(converter:)`,
+  `makeUIGestureRecognizer(context:) -> TouchDownRecognizer`, `updateUIGestureRecognizer(_:context:)`, and the
+  nested `final class Coordinator: NSObject, UIGestureRecognizerDelegate`. Its recognizer is
+  `final class TouchDownRecognizer: UIGestureRecognizer`
+  [`lily/Core/UI/Effects/TouchDownGesture.swift:TouchDownRecognizer`], with `var onChange: ((Bool) -> Void)?` and
+  the four touch callbacks and `reset()` overridden.
 
 ## Invariants
 
@@ -99,8 +111,28 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   defers by exactly one main-queue turn so the frame being built commits first
   [`lily/Core/UI/Effects/LaunchAnimations.swift:LaunchAnimations.resumeAfterFirstFrame()`]. SwiftUI's own animations
   are untouched.
+- `TouchDownGesture` (2026-12-04) only listens: its recognizer never recognises, so it takes no touch from
+  anything. `TouchDownRecognizer` reports `onChange(true)` in `touchesBegan`, for the first touch alone (`guard
+  start == nil`), remembering where it landed in the window's space; it reports `onChange(false)` and sets
+  `.failed` when the touch ends, is cancelled, or is further than `DesignTokens.Layout.tapSlop` (10 pt) from where
+  it landed (a scroll, not a press). `reset()` reports the lift too, for a touch the system took away without
+  saying so, and a lift is reported only while a landing stands (`guard start != nil`), so each `true` is answered
+  by one `false`
+  [`lily/Core/UI/Effects/TouchDownGesture.swift:TouchDownRecognizer.touchesBegan`,
+  `TouchDownRecognizer.touchesMoved`, `TouchDownRecognizer.reset`, `TouchDownRecognizer.lift`]. The gesture makes
+  the recognizer with `cancelsTouchesInView = false` and its coordinator as delegate, which answers `true` to
+  `gestureRecognizer(_:shouldRecognizeSimultaneouslyWith:)` for every other recognizer; without that delegate
+  method a button under it learned of its own press only at release. `updateUIGestureRecognizer` hands the
+  recognizer the latest `onChange`
+  [`lily/Core/UI/Effects/TouchDownGesture.swift:TouchDownGesture.makeUIGestureRecognizer(context:)`,
+  `TouchDownGesture.Coordinator`]. A `UIGestureRecognizerRepresentable` is not a `Gesture`: it is attached with
+  `.gesture(_:)`, never `simultaneousGesture`, and its simultaneity is the coordinator's. Why it exists: inside a
+  scroll view a `ButtonStyle`'s `isPressed` turns true about 150 ms after the finger lands (151 to 152 ms measured
+  in the sign-in sheet), since the scroll view first rules out a scroll, and for a quick tap on and off in the
+  same instant; a recognizer hears the touch at once (`docs/notes/design-and-ui.md`, 2026-12-04 round 4).
 - Isolation: `AuroraGeometry`, `AuroraRole`, `AuroraPalette`, `AuroraReveal` and `FilmGrain` are `nonisolated` and free
-  of asset symbols, so they are `Sendable` and testable off the main actor; `LaunchAnimations` is main-actor isolated.
+  of asset symbols, so they are `Sendable` and testable off the main actor; `LaunchAnimations`, `TouchDownGesture`
+  and `TouchDownRecognizer` are main-actor isolated.
 
 ## Side Effects
 
@@ -109,6 +141,10 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `lily/Core/UI/Effects/LaunchAnimations.swift:LaunchAnimations.resume`].
 - Main-queue hops: `DispatchQueue.main.asyncAfter(deadline: .now() + fallback)` in `freeze`; `DispatchQueue.main.async`
   in `resumeAfterFirstFrame()` [`lily/Core/UI/Effects/LaunchAnimations.swift:LaunchAnimations`].
+- UIKit gesture: `TouchDownGesture` puts a `TouchDownRecognizer` on the view it is attached to and calls the
+  caller's `onChange` from the recognizer's touch callbacks and `reset()`; the recognizer writes only its own
+  `state` (`.failed`) and the point the finger landed on
+  [`lily/Core/UI/Effects/TouchDownGesture.swift:TouchDownRecognizer`].
 - Wall clock: `AuroraReveal.start` captures `Date()` once per process
   [`lily/Core/UI/Effects/AuroraReveal.swift:AuroraReveal.start`]; the time the geometry and grain functions take is
   passed in by the caller (`AuroraBackground`'s `TimelineView` date).
@@ -129,3 +165,8 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `docs/notes/design-and-ui.md` and `docs/notes/shell-and-navigation.md`; the 2026-12-03 periods by a 10 s
   recording of the landing, the glow moving from second to second; no recording of the 2026-12-04 numbers is on
   file).
+- `TouchDownGesture` (2026-12-04) has no unit test. What it gives a `lilyTextButton` was measured with timestamps
+  logged from the app on the simulator, the sign-in sheet's "Resend code": before, `isPressed` 151 to 152 ms after
+  touch-down and never drawn for a quick tap; after, the dim 1 ms after touch-down at every press length
+  (`resend-press-before.log`, `resend-press-after.log` under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`; `docs/notes/design-and-ui.md`).

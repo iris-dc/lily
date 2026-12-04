@@ -42,6 +42,41 @@ struct MapPanelNotice: View {
     }
 }
 
+/// What a join or a leave moves in a map panel: the count, the main control, the invite.
+nonisolated struct MapPanelMorphKey<Subject: Equatable, Action: Equatable>: Equatable {
+    let subject: Subject
+    let action: Action
+    let canInvite: Bool
+}
+
+/// The foot of a map panel: the way to the page over the row of the main control and the side actions. The main
+/// control changes hands as a whole when what it offers changes (Join turning into Leave), under the animation of
+/// the panel around it (`detailMorph`): the one leaving blurs out as the next blurs in, so two labels never read
+/// side by side.
+struct MapPanelFoot<Page: Hashable, Action: Hashable, Primary: View>: View {
+    let page: Page
+    let pageTitle: String
+    /// What the main control draws (`drawn`), the identity it is replaced by.
+    let action: Action
+    let location: EventLocation
+    /// `nil` for a caller who may not invite.
+    let onInvite: (() -> Void)?
+    @ViewBuilder let primary: () -> Primary
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.md) {
+            MapPanelPageLink(value: page, title: pageTitle)
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                primary()
+                    .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPrimary)
+                    .id(action)
+                    .transition(.blurReplace)
+                MapPanelSideActions(location: location, onInvite: onInvite)
+            }
+        }
+    }
+}
+
 /// The panel's two side actions: the way to the place in Maps, and the invite for a caller who may send one.
 struct MapPanelSideActions: View {
     let location: EventLocation
@@ -62,6 +97,7 @@ struct MapPanelSideActions: View {
             .lilyGlassIconButton()
             .accessibilityLabel(AppBranding.Groups.invite)
             .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelInvite)
+            .detailBarIconTransition()
         }
     }
 }

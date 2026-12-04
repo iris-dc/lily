@@ -25,7 +25,8 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Auth: [`./Auth/EGM.md`](./Auth/EGM.md) - the session state machine: `SessionController` owns `SessionState`
   (`signedOut`, `guest`, `signedIn`), starts from the cached choice in `SessionStore`, verifies it against the Cognito
   pool once per process in `restore()`, holds the single in-flight authentication slot, runs the sign-out protocol
-  (observers' last word, then store and state, then the pool) and reports failures through `ErrorCenter`. Children:
+  (observers' last word, beside it the caller's preparation since 2026-12-04, `signOut(after:)`, then store and
+  state, then the pool) and reports failures through `ErrorCenter`. Children:
   Interfaces, Models, Implementations (`CognitoAuthService` over `AmplifyCognitoClient`, the only file importing
   Amplify).
 - Changes: [`./Changes/EGM.md`](./Changes/EGM.md) - when a cached backend answer can be reused and when it must be
@@ -50,7 +51,10 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Logging: [`./Logging/EGM.md`](./Logging/EGM.md) - the one log facade (`Logging`, `LogCategory`) and the `os`
   conformer the composition root installs; ids only, never secrets.
 - Navigation: [`./Navigation/EGM.md`](./Navigation/EGM.md) - `AppNavigation`: the selected tab, the Home and Chats
-  paths, the conversation the Chats split view shows; a sign-out resets every per-user path. `InviteLinkRouter`
+  paths, the conversation the Chats split view shows; a sign-out resets every per-user path, and one asked for
+  inside the app first lowers the profile sheet and covers the shell with the landing (`leaveShell()`,
+  `isLeavingShell`; 2026-12-04), so the session ends out of sight and nothing reaches the shell meanwhile.
+  `InviteLinkRouter`
   (2026-12-02): the group chat invite link the app was opened with, kept behind the sign-in until its join sheet is
   done with it.
 - Networking: [`./Networking/EGM.md`](./Networking/EGM.md) - the seam to Laurel: `APIClient` and
@@ -76,7 +80,8 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and field
   modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftScreen` and `DraftSheet`), Layout
   (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, grids, `readableColumn`, `lilyFormSheet`,
-  tab-bar hiding), Effects (the `nonisolated` aurora and grain arithmetic, `LaunchAnimations`), Theme (`LilyTheme`)
+  tab-bar hiding), Effects (the `nonisolated` aurora and grain arithmetic, `LaunchAnimations`, and `TouchDownGesture`,
+  a finger heard as it lands, behind the text buttons' press; 2026-12-04), Theme (`LilyTheme`)
   and Interfaces (`DraftSubmitting`).
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and

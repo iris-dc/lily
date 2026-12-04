@@ -18,6 +18,14 @@ struct TournamentPanelActionTests {
         #expect(action(.fixture(teamSize: 5), userID: me) == .team)
     }
 
+    @Test("A guest's join is drawn as an entrant-to-be's, so signing in swaps nothing; every other offer as itself")
+    func drawn() {
+        #expect(TournamentPanelAction.signIn.drawn == .join)
+        for action in [TournamentPanelAction.join, .team, .entered, .full, .closed, .none] {
+            #expect(action.drawn == action)
+        }
+    }
+
     @Test("An entrant is told they are in, whether or not registration is still open")
     func entered() {
         #expect(action(.fixture(myEntryId: "entry"), userID: me) == .entered)

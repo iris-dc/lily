@@ -93,3 +93,62 @@
   modifier chains. Evidence, `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/`: the contact
   sheets `rec-before/push-sheet.png`, `rec-after/push-sheet.png` and `rec-after/both.png`. Seen on the simulator only;
   the phone's iOS 27 is not checked. Supersedes the slide of 2026-10-18 and of 2026-11-24 above.
+- **Signing out is one motion: the sheet goes down while the landing fades in over the shell, and the session ends
+  once the shell is covered (2026-12-04, round 4; the owner: logging out teleports to the landing).** Filmed before
+  the round (`sign-out-before-frames.png`): the Settings page inside the profile sheet stood still for about 0.7 s,
+  then the landing was there in one frame. The root's 0.6 s cross-fade (`AppRootView`) ran under the full-height
+  sheet, and the sheet was then torn down unanimated with the old shell (`shellGeneration`).
+  A first version, turned down on film. It lowered the sheet and signed out only once the sheet had gone (a stored
+  action run from the sheet's `onDismiss`; it no longer exists). The recording showed two faults
+  (`sign-out-intermediate-empty-shell-frames.png`). About half a second of the signed-in shell stood between the
+  sheet and the fade, since the dismissal's callback comes about 0.65 s after the dismissal starts and the
+  session's last word ran only after it. And then the shell emptied in one frame, under a landing that had only
+  begun its 0.6 s fade: the stores are cleared at the session's end and the tabs hold nothing under the landing.
+  That emptying was always there; the sheet had hidden it.
+  The design that stands. Three things run side by side and the session ends when all are done.
+  `SessionController.signOut(after:)` takes the caller's preparation and runs it beside the observers' last word
+  (`auth-and-backend.md`, same date). The preparation is `AppNavigation.leaveShell()`: it sets `isLeavingShell`,
+  lowers the profile sheet (`closeProfile()`) and sleeps `DesignTokens.Duration.landingFade` (new, equal to `slow`,
+  0.6 s, and now the root's animation too), and returns once the sheet has gone and the fade has run, in whichever
+  order they come. `AppRootView` draws the landing while `showsLanding`, `!showsShell ||
+  navigation.isLeavingShell`, and keys its animation on it; `MainTabView`'s `showsContent` still follows
+  `showsShell`, so the shell keeps its content while the landing fades in over it.
+  Nothing reaches the shell while it leaves. The landing takes no touches and is hidden from assistive technology
+  until the session has ended (`session.state.isSignedIn`, as it already was for a registration's interests
+  check), so over a shell that kept its content a touch fell through to a live shell holding a valid token: a
+  tab, the profile corner, the map panel's Join (found in review). `AppRootView` now puts
+  `.allowsHitTesting(!navigation.isLeavingShell)` on `MainTabView`, and `ShellCommands.inShell` refuses the
+  keyboard shortcuts while `isLeavingShell`.
+  Only the sign-out that covered the shell uncovers it. `SettingsScreen.signOut()` hands `signOut(after:)` a
+  closure that sets a local flag and awaits `leaveShell()`, and calls `shellLeaveDidSettle()` only if that
+  closure ran. A second tap is turned away by the session's one sign-out slot before its preparation, and must
+  not clear the first one's cover. `shellLeaveDidSettle()` and `sessionDidEnd()` clear `isLeavingShell`, so a
+  sign-out that stood down leaves the shell in view.
+  `closeProfile()` is async. It clears `isProfilePresented` and returns once `profileDidDismiss()` is called (the
+  sheet's `onDismiss` in `MainTabView`), at once with no sheet up. A second ask while the sheet is on its way down
+  waits for the same dismissal. Raising the sheet again (the `didSet` of `isProfilePresented`) or `sessionDidEnd()`
+  lets every waiter go, since neither is followed by the callback. The wait is bounded by
+  `Deadline.within(AppConfig.Shell.profileDismissalWait)` (1 s, twice a sheet's dismissal), because a sign-out must
+  never hang on a view's callback; when the deadline wins the wait is over for everyone, the closing flag clears
+  and a later ask with the sheet down returns at once. `AppNavigation` takes `init(sleep: Sleep = systemSleep)`
+  for the deadline and for the fade.
+  Filmed after (`sign-out-after-frames.png`): the sheet slides down while the landing fades in over the shell as it
+  stands, the last word runs meanwhile, and the session ends once the shell is covered. One motion, no beat on the
+  shell, no empty shell.
+  Unit tests. The suite `AppNavigationLeavingTests` (`lilyTests/Navigation/AppNavigationLeavingTests.swift`), all
+  on a held clock (`HeldSleep`), so a wait that ends was ended by the test and never by the real deadline:
+  `closingTheProfileReturnsOnceTheSheetHasGone`, `closingAProfileThatIsNotUpReturnsAtOnce`,
+  `aRaisedSheetAndASessionEndBothLetTheWaitGo`, `aDismissalNeverToldHoldsTheCallersOnlyUntilTheDeadline`,
+  `leavingTheShellCoversItUntilTheSheetHasGoneAndTheFadeHasRun(fadeFirst:)` (both orders) and
+  `aLeaveThatSettledWithoutTheSessionEndingUncoversTheShell`. The first three ran on the real clock at first and
+  could not fail; with `profileDidDismiss()` broken on purpose two tests fail now. `AppNavigationTests` holds
+  none of them. `SessionObserverTests.signOutEndsTheSessionOnceTheLastWordAndTheCallersPreparationAreBothDone` and
+  `aSignOutTurnedAwayNeverRunsItsPreparation`. UI:
+  `LilySettingsTests.testSigningOutFromSettingsReturnsToTheLanding`. No test taps the shell or presses a
+  shortcut while it leaves.
+  Evidence, `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`: the three contact sheets
+  named above. Open: on a stalled network the inert landing stands until the last word is said (the push device's
+  unregistration and the statistics flush, up to 3 s each, one after the other); an account deletion's
+  acknowledgment and an expired session still end the session without this path, the deletion one under the sheet.
+  Seen on the simulator only. Supersedes, for Settings' Sign out, "dismisses it over the landing" of 2026-11-07 in
+  `auth-and-backend.md`.

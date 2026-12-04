@@ -77,7 +77,9 @@ lily/
                  the one connection, its rooms, its renewal and the resume protocol
     Navigation/  AppNavigation (selected tab + the Home and Chats stack paths, for pushes made from outside a tab: open(group:) on
                  Home, open(chat:) and openInChat(_:) on Chats; startTab(for:); isProfilePresented, the profile sheet's
-                 flag (2026-11-07); a SessionObserver, reset on sign-out), InviteLinkRouter (the group chat invite link the
+                 flag (2026-11-07); closeProfile(), which lowers that sheet and returns once it has gone, and leaveShell(),
+                 which also lets the landing fade in over the shell (isLeavingShell, under which the shell takes no touches)
+                 before a sign-out asked for inside the app ends the session (2026-12-04, round 4); a SessionObserver, reset on sign-out), InviteLinkRouter (the group chat invite link the
                  app was opened with, kept behind the sign-in until its join sheet is done; 2026-12-02)
     System/      Pasteboard interface + SystemPasteboard (UIPasteboard), so copying is testable; FileManager+RemoveIfPresent (remove when
                  there, nothing when not, throw when refused); Calendar+NextFullHour (the forms' proposed start, a date on the hour kept);
@@ -118,7 +120,9 @@ lily/
                  (UTF-16 length, as the backend counts text), Collection+FirstOf (the one first-present-issue rule of the forms),
                  String+CodePoints (codePointCount and prefix(codePoints:), the backend's measure of a display name; 2026-10-31)
     UI/          Theme (fonts, aurora role-to-color mapping, LilyTheme.glass, the app's one plain glass; 2026-12-03; a GlassSurface since 2026-12-04, the system's glass over a dark underlay, beside tintedGlass for glass that carries a colour), Effects (aurora geometry, roles, film grain: pure, testable math;
-                 LaunchAnimations, UIKit's animations off until the shell's first frame so the tab bar's pill is placed, not slid),
+                 LaunchAnimations, UIKit's animations off until the shell's first frame so the tab bar's pill is placed, not slid;
+                 TouchDownGesture, a finger on a view heard as it lands and as it leaves, over TouchDownRecognizer, which
+                 never recognises: what dims a lilyTextButton at once; 2026-12-04, round 4),
                  Components (aurora background, content-screen scaffold, glass cards, button modifiers, picker modifiers (lilyMenuPicker; 2026-11-02), FadingPresence (a presence fade; 2026-11-02), provider buttons, error popup,
                  ScreenTitle + ScreenSubtitle, AvatarCircle, PressFeedbackButtonStyle (the dim-and-shrink press of a card or a bubble; 2026-12-02), HoneycombLayout (equal circles packed like a honeycomb; 2026-12-02), PasswordField (a password field: one secure field and an eye that draws what was typed over its dots; 2026-12-03), CodeBoxesField (a one-time code as glass boxes over one transparent field, its caret held at the end; 2026-12-03; with CodeDigits, the code's digits rule, since 2026-12-04), GlassModifiers (lilyGlass(_:in:) and glassUnderlay(_:in:): a surface's glass over its dark underlay; 2026-12-04), SportFill (the sport marks' maroon-to-accent fill and
                  LilyTheme.sportGradient; 2026-11-06), String+Initials (the one initials rule, beside AvatarCircle),
@@ -129,11 +133,15 @@ lily/
                  drawn by EntriesBar and the map card; 2026-11-06; the map's panel in the card's place since 2026-12-04),
                  PullUpPanel (a glass panel on a map's bottom edge with two heights, pulled up and folded by its grabber or a drag,
                  or by a tap on the words its content marks with pullUpPanelTap, and sent away by a drag down from rest;
-                 2026-12-04) + MapPanelParts (what a map panel is made of: MapPanelHeader,
+                 2026-12-04; one height, with a grabber that is a mark only, for a panel with no details, since round 4
+                 of that day) + MapPanelParts (what a map panel is made of: MapPanelHeader,
                  MapPanelFactRow, MapPanelFact, MapPanelChip, MapPanelPager; 2026-12-04; later that day also MapPanelFillRow,
-                 the how-full row with its chips, and MapPanelPageLink, the row to the page) + MapPanelActions (what the
+                 the how-full row with its chips, and MapPanelPageLink, the row to the page (a capsule naming the page,
+                 without the host's avatar and line, since round 4 of that day)) + MapPanelActions (what the
                  game's and the tournament's pages of the panel also share: MapPanelStartFact, MapPanelDescription,
-                 MapPanelNotice, and MapPanelSideActions, the Directions and Invite circles; 2026-12-04), TypeFilterButton + TypeFilterPanel (the type dropdown of both Discover screens), GlassGlyph (a symbol as a mark in the
+                 MapPanelNotice, and MapPanelSideActions, the Directions and Invite circles; 2026-12-04; and MapPanelFoot,
+                 the page link over the main control and the side actions, the control replaced as a whole when what it
+                 draws changes, and MapPanelMorphKey, what a join moves; round 4 of that day), TypeFilterButton + TypeFilterPanel (the type dropdown of both Discover screens), GlassGlyph (a symbol as a mark in the
                  amber glass circle, drawn through AvatarCircle; the preview card's type glyph; removed 2026-11-06), AsyncButton (an async action that keeps its look in flight: join, leave,
                  Message, the tournament controls; `BusyButton` and its spinner until 2026-11-29), TileCarousel + TileLink + TileContent (the group and tournament carousels, swapping to
                  TileGrid on a regular width), CardHeader (the chips-and-time header of the event and tournament cards), OwnerTitleBlock
@@ -174,7 +182,8 @@ lily/
                  its body, the title under it or the margin around it, in that order where pins crowd, else bare map;
                  2026-12-04, at first whether a tap landed clear of the pins, their margins and their titles),
                  MapSelectionEcho (tells MapKit's late report of a tap the map already answered from a selection of
-                 MapKit's own; 2026-12-04), MapCardListEdges (whether the map's card list runs past either edge and how
+                 MapKit's own; 2026-12-04; removed 2026-12-04, round 4: MapKit's selecting tap stands down for the map's),
+                 MapCardListEdges (whether the map's card list runs past either edge and how
                  many cards wait below; 2026-11-06; removed 2026-12-04 with the card list), EventPanelAction (what the map
                  panel's main control offers: the detail's Participation, plus sign-in for a guest; 2026-12-04),
                  EventsPresentation, EventDraft (with its editing init and Rules; the price field's text lives on it) and the
@@ -391,7 +400,7 @@ lily/
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
-                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06 (removed 2026-12-04 with the card list), with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01); Chat/ holds MessageLinksTests, MessageLinkOpenerTests and ChatHistoryCacheSessionTests (the room cache's sign-out forgetting the linked text) and UI/ CodeBoxesFieldTests (2026-12-03; the suite in it is CodeDigitsTests since 2026-12-04) and TabBarFadeTests (2026-12-04); Events/ EventPanelActionTests and UI/ PullUpPanelDragTests (the map's pull-up panel, 2026-12-04)); Support/ holds fakes
+                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Navigation/ holds AppNavigationLeavingTests beside AppNavigationTests (the profile sheet lowered and the shell left for a sign-out, on a held clock; 2026-12-04); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06 (removed 2026-12-04 with the card list), with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01); Chat/ holds MessageLinksTests, MessageLinkOpenerTests and ChatHistoryCacheSessionTests (the room cache's sign-out forgetting the linked text) and UI/ CodeBoxesFieldTests (2026-12-03; the suite in it is CodeDigitsTests since 2026-12-04) and TabBarFadeTests (2026-12-04); Events/ EventPanelActionTests and UI/ PullUpPanelDragTests (the map's pull-up panel, 2026-12-04)); Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
                  TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
@@ -467,8 +476,22 @@ and `tournaments.md`, same date), each added to its line above. New: `Features/E
 `Core/UI/Components/MapPanelActions.swift` (out of the same page),
 `Features/Tournaments/Models/TournamentPanelAction.swift` and
 `Features/Tournaments/Views/TournamentMapPanelPage.swift`; the tests `lilyTests/Events/MapSelectionEchoTests.swift`
-and `lilyTests/Tournaments/TournamentPanelActionTests.swift`. `MapPanelFillRow` and `MapPanelPageLink` joined
+and `lilyTests/Tournaments/TournamentPanelActionTests.swift`. (`MapSelectionEcho.swift` and its tests removed
+2026-12-04, round 4; the next paragraph.) `MapPanelFillRow` and `MapPanelPageLink` joined
 `Core/UI/Components/MapPanelParts.swift`; `lilyTests/Events/MapTapTests.swift` was rewritten for
 `MapTap.pin(at:pins:)`, `EventMapStackTests.swift` gained the tournament cases, `CreateIntentPolicyTests.swift` the
 tournament's invite sheet and `lilyUITests/LilySmokeTests+Map.swift` the tournament walk;
 `Features/Events/Views/MapTapGesture.swift` gained `MapTapRecognizer`. No file was renamed or deleted.
+
+The owner's fourth round, 2026-12-04 (the why in `events.md`, `design-and-ui.md` and `shell-and-navigation.md`, same
+date), each added to its line above. New: `Core/UI/Effects/TouchDownGesture.swift` (`TouchDownGesture`,
+`TouchDownRecognizer`) and the tests `lilyTests/Navigation/AppNavigationLeavingTests.swift` (the profile sheet
+lowered and waited for, the shell covered meanwhile, all on a held clock). Deleted:
+`Features/Events/Models/MapSelectionEcho.swift` and `lilyTests/Events/MapSelectionEchoTests.swift`.
+`MapPanelFoot` and `MapPanelMorphKey` joined
+`Core/UI/Components/MapPanelActions.swift`, `LilyTextButtonLabel` (private) `ButtonModifiers.swift`;
+`MapTapGesture.swift` gained `isMapSelectionTap(_:)`, `isOnMapFurniture(at:in:)` and `enclosingMap(of:)`.
+Tests: `lilyUITests/LilySmokeTests+Map.swift` gained `testAMapPanelWithNothingToPullUpStaysAtRest` and
+`testTheMapsLegalLinkStillOpens`; `lilyTests/Events/MapTapGestureTests.swift` the selecting-tap and map-furniture
+cases; `lilyTests/Auth/SessionObserverTests.swift` the sign-out with a preparation and the one turned away;
+`EventPanelActionTests.swift` and `TournamentPanelActionTests.swift` each a `drawn` case. No file was renamed.

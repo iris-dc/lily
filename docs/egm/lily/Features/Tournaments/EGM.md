@@ -65,8 +65,8 @@ engineering notes are in
   and the `CreateTournamentViewModel` and `EditTournamentViewModel` draft sheets (`CreateFlow`, `WriteGate`). Every
   dependency is a protocol or a shared store.
 - Views: [`./Views/EGM.md`](./Views/EGM.md) - the carousel, Discover, group segment and cards; a tournament's page
-  of the Explore map's pull-up panel (`TournamentMapPanelPage`, 2026-12-04: the facts with Join, Directions and
-  Invite, a team sent to the tournament's page); the detail screen with
+  of the Explore map's pull-up panel (`TournamentMapPanelPage`, 2026-12-04: the facts with the way to the
+  tournament's page, Join, Directions and Invite, a team sent to that page); the detail screen with
   its centered header (the caller's state as its status chip since 2026-12-01, the bar's notice before), facts and
   People cards, the caller's Your team card (roster management: invite, add by name, remove;
   2026-11-29; the captaincy hand-over — the card's Change captain menu of 2026-11-30, then a Make captain button

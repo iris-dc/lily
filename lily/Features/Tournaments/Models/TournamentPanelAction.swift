@@ -9,6 +9,9 @@ nonisolated enum TournamentPanelAction: Equatable {
     /// Nothing to offer: a guest looking at a tournament that is full or no longer takes entries.
     case none
 
+    /// The control as it is drawn: a guest's join and an entrant-to-be's look the same, so signing in swaps nothing.
+    var drawn: TournamentPanelAction { self == .signIn ? .join : self }
+
     init(tournament: Tournament, userID: String?, now: Date = .now) {
         switch TournamentParticipation(tournament: tournament, userID: userID, now: now) {
         case .join: self = .join

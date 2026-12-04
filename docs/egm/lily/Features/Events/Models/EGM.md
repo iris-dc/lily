@@ -5,8 +5,8 @@ Source: `lily/Features/Events/Models/`
 ## Overview
 
 The value types of the Events feature, all `nonisolated` and `Sendable`, with no storage or network of their own
-(one exception since 2026-12-04: `MapSelectionEcho`, a small class that remembers one instant, main-actor
-isolated by the app target's default). The
+(`MapSelectionEcho`, a small main-actor class that remembered one instant, was the one exception for some hours
+of 2026-12-04 and was deleted the same day). The
 wire-shaped models (`SportEvent`, `EventLocation`, `EventParticipant`, `Price`, the request bodies
 `CreateEventPayload` and `UpdateEventPayload`) keep Laurel's key names and omit optionals; `EventType` and `SkillLevel`
 are `WireNamedKind` enums that tolerate unknown values. `EventDraft` is the create/edit form model with its `Issue`
@@ -14,8 +14,9 @@ list and `Rules`; `EventFilter`, `PersistedEventFilter` and `DateWindow` are the
 decision types the view models and views switch on (`EventScope`, `EventListScreenState`, `Participation`,
 `EventPanelAction`, `PlayerLimit`, `CreateIntentPolicy`, `PickerSettlePolicy`, `MapFraming`, `EventListLayout`,
 `EventsPresentation`, `ExploreSheet`, `PlaceDraft`, `PlacePickingDraft`, `EventMapStack` over `MapEntry`,
-`MapTap`, `MapSelectionEcho`;
-`MapCardListEdges` was deleted 2026-12-04 with the map's card list). Limits come from `AppConfig.Events`, copy from
+`MapTap`;
+`MapCardListEdges` was deleted 2026-12-04 with the map's card list, and `MapSelectionEcho` later that day, when
+MapKit's selecting tap was made to stand down for the map's). Limits come from `AppConfig.Events`, copy from
 `AppBranding.Events`.
 
 ## Interface
@@ -93,12 +94,11 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `DesignTokens.Layout` tokens that follow the measurements of MapKit's own selection zone
   (`docs/notes/events.md`, 2026-12-04). Pure geometry, no MapKit import. (Until tournaments crowded the map later
   on 2026-12-04 the type answered `isClearOfPins(_:anchors:) -> Bool`, one 170 by 44 title room for every pin,
-  and a tap that was not clear was left to MapKit.)
-- `MapSelectionEcho` (`lily/Features/Events/Models/MapSelectionEcho.swift:MapSelectionEcho`, 2026-12-04): `final
-  class` with `tapAnswered(at now: Date)` and `isEcho(at now: Date) -> Bool`. It tells MapKit's late answer to a
-  tap the map already answered from a selection of MapKit's own: the map answers every tap as the finger lifts,
-  MapKit reports its pick for the same tap about half a second later (a deselection, then a selection), and where
-  pins crowd that pick is not always the pin the tap was nearest to.
+  and a tap that was not clear was left to MapKit.) (`MapSelectionEcho`, with `tapAnswered(at:)` and
+  `isEcho(at:)`, stood beside it for some hours of 2026-12-04: it told MapKit's late answer to a tap the map had
+  already answered, which the map then dropped. It was deleted the same day with its file and its tests: MapKit's
+  selecting tap now waits for the map's recognizer to fail, so there is no late answer to tell apart;
+  [Views](../Views/EGM.md), `MapTapGesture`.)
 - `MapEntry` (`lily/Features/Events/Models/MapEntry.swift:MapEntry`, 2026-12-04): `nonisolated enum`,
   `Identifiable, Equatable, Sendable`; `event(SportEvent)`, `tournament(Tournament)`: one thing a pin of the
   Explore map stands for. `id: String`, `location: EventLocation`, `title: String` (the event's title, the
@@ -116,9 +116,11 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   behind unselectable.
 - `EventPanelAction` (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction`, 2026-12-04):
   `nonisolated enum`, `Equatable`; `join`, `signIn`, `leave`, `full`, `hosting`, `none`;
-  `init(event: SportEvent, userID: String?, now: Date = .now)`. What the main control of the map's panel offers
+  `init(event: SportEvent, userID: String?, now: Date = .now)`; `var drawn: EventPanelAction` (2026-12-04,
+  later). What the main control of the map's panel offers
   for the event it shows (see [Views](../Views/EGM.md)): the detail's `Participation` with one more case, the
-  join a guest is offered, which leads to sign-in. (`MapCardListEdges`, the edges and the "+N more" count of the
+  join a guest is offered, which leads to sign-in; `drawn` is the control as it is drawn.
+  (`MapCardListEdges`, the edges and the "+N more" count of the
   map's card list, 2026-11-06, was deleted 2026-12-04 with that list.)
 - `PlacePickingDraft` (`PlacePickingDraft.swift`, 2026-11-11): the place bookkeeping every create draft shares —
   requirements `locationName`, `locationDetail` (2026-11-12), `coordinate`, `spotPickedOnMap`, `suggestedName`;
@@ -227,7 +229,11 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   guest looking at an upcoming game with room; a game without a limit or with extras allowed always has room),
   `none` otherwise (a started game for anyone but its host, a guest on a full game). The host of a started game
   still reads `hosting`, as `Participation` answers it
-  (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.init`).
+  (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.init`). `drawn` (2026-12-04, later) is
+  `.join` for `.signIn` and the action itself otherwise: a guest's join and a member's look the same and are one
+  control on the page, so the panel's foot, which replaces the main control whenever its identity changes, and the
+  page's morph key are both keyed on `drawn`, and a guest signing in swaps and animates nothing
+  (`lily/Features/Events/Models/EventPanelAction.swift:EventPanelAction.drawn`).
 - `MapTap.pin(at:pins:)` (2026-12-04) ranks a tap against each pin and answers the best: 0 on the pin's body, the
   square of `mapPinSize * mapPinSelectedScale` (46 pt) about the pin's centre, which is `mapPinSize / 2` above the
   anchor; 1 on the title's room, centred on the anchor and running down from it, `titleLength *
@@ -238,14 +244,6 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   a neighbour's margin; of equal ranks the pin whose centre is nearest, so the order of `pins` never decides. A
   tap in nobody's zone, and any tap with no pins, is `nil`
   (`lily/Features/Events/Models/MapTap.swift:MapTap.pin(at:pins:)`).
-- `MapSelectionEcho.isEcho(at:)` (2026-12-04) is `false` until `tapAnswered(at:)` was called, then `true` while
-  `now` is no later than `AppConfig.Events.mapSelectionEchoSeconds` (1 s, inclusive) after the latest answered
-  tap; each `tapAnswered` replaces the one before, and asking does not use the tap up: every report inside the
-  window is the echo, since MapKit reports a deselection and then a selection for one tap. A report it calls an
-  echo is dropped by the caller
-  ([Views](../Views/EGM.md), `EventsMapView.mapKitSelection`, which drops every deselection besides, whatever
-  this type says of it), so a selection MapKit makes on its own inside that
-  second is lost too (`lily/Features/Events/Models/MapSelectionEcho.swift:MapSelectionEcho.isEcho(at:)`).
 - `MapEntry.id` (2026-12-04) is `"event:<id>"` or `"tournament:<id>"`: unique across both kinds, since a game
   and a tournament are different rows and may share an id. `symbolName` is `event.type.symbolName` for a game and
   `DesignTokens.Symbols.tournament` (the trophy) for a tournament, whatever its sport, so the two are told apart
@@ -276,8 +274,6 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `SkillLevel.swift`).
 - `MapFraming` builds an `MKCoordinateRegion` (MapKit import, no map interaction); `EventScope.snapshotList` names
   snapshot files but performs no I/O (`MapFraming.swift`, `SportEvent.swift`).
-- `MapSelectionEcho` keeps the instant of the last answered tap in memory (`tapAnswered(at:)` writes it); it reads
-  no clock of its own, the caller hands it `now` (`MapSelectionEcho.swift`).
 
 ## Verification
 
@@ -285,8 +281,8 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `EventDraftTests.swift`, `EventDraftPriceTests.swift`, `EventFilterTests.swift`, `EventTypeTests.swift`,
   `SkillLevelTests.swift`, `EventListScreenStateTests.swift`, `CreateIntentPolicyTests.swift`,
   `PickerSettlePolicyTests.swift`, `MapFramingTests.swift`, `PlaceDraftTests.swift`, `CreateEventPayloadTests.swift`,
-  `EventMapStackTests.swift`, `MapTapTests.swift`, `MapSelectionEchoTests.swift` and `EventPanelActionTests.swift`
-  (all three 2026-12-04),
+  `EventMapStackTests.swift`, `MapTapTests.swift` and `EventPanelActionTests.swift`
+  (the last two 2026-12-04),
   `EventDraftPlaceTests.swift`,
   `EventPermissionsTests.swift` (2026-11-15; since 2026-12-01 its `aStartedGamesOutsiderIsOfferedNothing` and
   `aDetailReachedFromItsChatOffersNoChat` compare with `.none` where they read `showsActionRow`)).
@@ -294,7 +290,8 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   `lilyTests/Events/EventDetailViewModelTests.swift` (`onlyAStateWithAButtonOffersAnAction`).
 - `EventPanelActionTests` (`lilyTests/Events/EventPanelActionTests.swift`, 2026-12-04): `signedIn` (join, leave,
   full and hosting as the detail offers them), `guest` (`signIn` for a game with room, a game without a limit
-  included), `guestOnAFullGame` (`none`), `started` (`none` for a caller who is not the host and for a guest) and
+  included), `drawn` (later that day: `signIn` is drawn as `join`, every other offer as itself),
+  `guestOnAFullGame` (`none`), `started` (`none` for a caller who is not the host and for a guest) and
   `throughTheViewModel` (`EventDetailViewModel.panelAction` and `show`, see [ViewModels](../ViewModels/EGM.md)).
   `CreateIntentPolicyTests.anIntentOverAnOpenSheetIsConsumedWithoutPresenting` takes `.inviteToEvent` and
   `.inviteToTournament` among the open sheets since the same day. (`MapCardListEdgesTests` was deleted
@@ -305,9 +302,8 @@ decision types the view models and views switch on (`EventScope`, `EventListScre
   make a room 76 pt wide), `bareMap` (21 pt past the body, between two pins, and no pins at all are `nil`),
   `crowdedPins` (of two bodies that cover each other's centre the nearest centre wins, in either order) and
   `bodyThenTitleThenMargin` (a pin standing on another's title keeps a tap on its body; a title's end inside a
-  neighbour's margin stays the title's; alone, the margin takes the tap). `MapSelectionEchoTests`
-  (`lilyTests/Events/MapSelectionEchoTests.swift`): `echoOfATap` (0.55 s, 0.56 s and the window's last instant
-  are echoes), `noTap`, `late` (0.1 s past the window is not) and `twoTaps` (the latest tap is the one a report
-  answers). `EventMapStackTests` (`lilyTests/Events/EventMapStackTests.swift`): beside the spot rules of
+  neighbour's margin stays the title's; alone, the margin takes the tap). (`MapSelectionEchoTests` was deleted
+  later on 2026-12-04 with its type.) `EventMapStackTests` (`lilyTests/Events/EventMapStackTests.swift`): beside
+  the spot rules of
   2026-11-06, `aTournamentStacksWithAGame` (one pin under the place, two entry ids though the rows share an id)
   and `aTournamentAlone` (its name and the trophy; a game keeps its sport's glyph).

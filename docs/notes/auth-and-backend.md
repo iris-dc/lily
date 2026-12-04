@@ -83,7 +83,11 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   session), `LilySettingsTests` end to end on `MockMeRepository`'s state machine.
 - **Session ends and the profile sheet (2026-11-07, relocation slice 4).** `AppNavigation.sessionDidEnd()` now also
   clears `isProfilePresented`, so every end path composes with the sheet: Settings' Sign out dismisses it over the
-  landing while `shellGeneration` rebuilds the shell (the migrated `testSigningOutReturnsToTheLanding`); the
+  landing while `shellGeneration` rebuilds the shell (the migrated `testSigningOutReturnsToTheLanding`) (superseded
+  2026-12-04, round 4: the landing's cross-fade ran unseen under the sheet, so Sign out now lowers the sheet and
+  fades the landing in over the shell while the session says its last word, `signOut(after:)` over
+  `AppNavigation.leaveShell()`; the entry of that date below and `shell-and-navigation.md`; the account-deleted
+  end is unchanged); the
   account-deleted end keeps its pinned order — only the acknowledge tap ends the session, then the flag clears and the
   chain collapses; and a terms debt arising while the sheet is up (a sign-in from the sheet under
   `-mock-terms-pending`, or `noteTermsRequired()`) makes `MainTabView` drop the sheet first, so the root's terms sheet
@@ -218,3 +222,28 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   not checked. Supersedes, in the 2026-12-03 entry above: `wantsLargeSheet`, the `.focused` put on `PasswordField` and
   on `CodeBoxesField` from outside, `PasswordField.Identifiers`, `CodeBoxesField.sanitized` and the suite's name
   `CodeBoxesFieldTests`.
+- **A sign-out takes the caller's preparation beside the last word (2026-12-04, round 4; the owner: logging out
+  teleports to the landing).** `SessionController.signOut(after preparation: (() async -> Void)? = nil)`: the
+  private `endLocalSession(after:)` starts the preparation in a `Task` (only when there is one), awaits the
+  observers' last word (`notifySessionWillEnd()`), then awaits the task, and only then clears the store and the
+  state. So the session ends once both are done and what shows the end waits for neither after the other. The
+  preparation is whatever the caller has to do before the end may be seen; Settings' Sign out hands it a closure
+  over `AppNavigation.leaveShell()`, which lowers the profile sheet and lets the landing fade in over the shell
+  (the why, the film and the navigation side are in `shell-and-navigation.md`, same date). With no preparation
+  `signOut()` is what it was. The order after that is unchanged: the store clears, the state flips, observers hear
+  `sessionDidEnd()`, then the pool; a sign-in that landed meanwhile still stands, and the one-sign-out slot is
+  held for the whole of it, the preparation included. A second sign-out while one is in flight is turned away by
+  that slot before its preparation runs: what the first caller prepared (a cover over the shell) is the first
+  one's to take back, which is why Settings notes inside its closure whether it ran.
+  `endExpiredSession()` and the restore's dropped session call `endLocalSession()` with no preparation.
+  The two last-word notifiers are one: `notifySessionWillEnd(_ lastWord:)`, whose default says `sessionWillEnd()`
+  to each observer in turn; `endDeletedSession()` passes `{ await $0.sessionWillEndWithoutNetwork() }`. The
+  deleted end's own notifier is gone; the fold kept `SessionController` under SwiftLint's 200-line type body.
+  Tests: `SessionObserverTests.signOutEndsTheSessionOnceTheLastWordAndTheCallersPreparationAreBothDone`
+  (the last word is said and the preparation held: still signed in; the preparation released: signed out, one
+  `sessionDidEnd()`) and `aSignOutTurnedAwayNeverRunsItsPreparation` (with the first sign-out held in its last
+  word, a second one runs no preparation and ends nothing). Open: an expired session and an account deletion's
+  acknowledgment still end the session with no preparation, so without this path (the deletion's under the
+  profile sheet); and on a stalled network the last word can take up to 3 s for the push device's unregistration
+  and 3 s for the statistics flush, one after the other, during which the inert landing stands over a shell that
+  takes no touches.

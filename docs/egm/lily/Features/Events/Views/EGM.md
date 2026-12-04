@@ -215,11 +215,20 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   2026-12-04): a `UIGestureRecognizerRepresentable` whose recognizer reports a tap's place in the
   space of the view it is on as the finger lifts; `static isOnAControl(_ view: UIView?) -> Bool` is the touch
   filter (a `UIControl`, or MapKit's `MKUserTrackingButton`, `MKCompassButton`, `MKScaleView`,
-  or any view inside one). The recognizer is `MapTapRecognizer`
+  or any view inside one). Three more statics since round 4 of 2026-12-04:
+  `isMapSelectionTap(_ recognizer: UIGestureRecognizer) -> Bool`, whether a recognizer is one of MapKit's single
+  taps that select and deselect; `isOnMapFurniture(at point: CGPoint, in map: MKMapView) -> Bool`, whether a
+  point of a map lies on the "Legal" link or the logo, the views MapKit lays over the map that take no touches of
+  their own; and `enclosingMap(of view: UIView?) -> MKMapView?`, the
+  `MKMapView` a view sits in. The recognizer is `MapTapRecognizer`
   (`lily/Features/Events/Views/MapTapGesture.swift:MapTapRecognizer`), a `final class` over `UIGestureRecognizer`
   with no members of its own to call: one finger down and up again that never travelled further than
-  `DesignTokens.Layout.mapTapSlop` (a `UITapGestureRecognizer` until a short pan read as a tap, later on
-  2026-12-04).
+  `DesignTokens.Layout.tapSlop` (a `UITapGestureRecognizer` until a short pan read as a tap, later on
+  2026-12-04; the token was `mapTapSlop` until the text buttons' recognizer shared it the same day). Its
+  delegate is the nested `MapTapGesture.Coordinator`
+  (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture.Coordinator`): simultaneous recognition, the
+  touch filter (the controls and, since round 4 of 2026-12-04, the map's furniture) and, since the same round,
+  the rule that MapKit's selecting tap waits for this recognizer to fail.
 - `EventLocationMap(event: SportEvent)` (`lily/Features/Events/Views/EventLocationMap.swift`): the event's spot pinned
   (`EventMapPin`, selected look) at `AppConfig.Location.pickerRegionMeters` scale, `interactionModes: []`, height
   `DesignTokens.Layout.detailMapHeight`, clipped to `Radius.md`, identifier
@@ -261,14 +270,22 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the map cross-fade in place when the picker flips (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`);
   `.sideBySide` draws the content column at
   `DesignTokens.Layout.exploreContentFraction` beside a permanent map pane (`accessibilityElement(children:
-  .contain)` before `AccessibilityIdentifiers.exploreMapPane`) with no picker. The create button is in the tree
-  only while `!hidesCreateButton` (`showsMapAlone && isMapPanelUp && !layoutMode.isRegular`, 2026-12-04): on a
-  compact width, with the map as the whole content and its panel up, the "+" leaves on an opacity transition
-  (`.easeInOut(Duration.fast)` on `hidesCreateButton`, at `.zIndex(1)` so it leaves above the map) and comes back
-  when the panel goes, since on a phone the panel stands where the "+" floats. On a regular width the panel is a
+  .contain)` before `AccessibilityIdentifiers.exploreMapPane`) with no picker. The create button is always in
+  the tree and is hidden by fading while `hidesCreateButton` (`showsMapAlone && isMapPanelUp &&
+  !layoutMode.isRegular`, 2026-12-04): on a compact width, with the map as the whole content and its panel up,
+  the "+" goes to `opacity(0)` with `allowsHitTesting(false)` under `.animation(.easeInOut(duration:
+  Duration.fast), value: hidesCreateButton)` on the button itself, and comes back the same way when the panel
+  goes, since on a phone the panel stands where the "+" floats. It is faded and never taken out (it was removed
+  on an opacity transition, at `.zIndex(1)`, until round 4 of 2026-12-04): a glass button put back into the tree
+  comes in with the system's own materialising, which over the app's fade the owner saw as a blink on the phone
+  (iOS 27; not reproduced on the iOS 26.5 simulator, so the phone check is owed). The faded button is not hidden
+  from accessibility: `.accessibilityHidden(true)` does not take a SwiftUI `Menu` out of the accessibility tree,
+  and creating is as valid with a panel up as without; a UI test therefore asks whether a touch reaches the "+",
+  not whether it exists. On a regular width the panel is a
   column at the leading edge and the two never meet, so the "+" stays; in `.sideBySide` it is over the content
   column whatever the pane's panel does
-  (`lily/Features/Events/Views/EventListView.swift:EventListView.withCreateButton`).
+  (`lily/Features/Events/Views/EventListView.swift:EventListView.withCreateButton`,
+  `EventListView.hidesCreateButton`).
 - `listContent` (`EventListView+Content`) switches on `viewModel.screenState` (the view model's own
   `EventListScreenState`, see [ViewModels](../ViewModels/EGM.md)): `.loading` a
   `ProgressView`, `.failed` / `.empty` / `.filteredOut` an `EmptyStateView` (filtered-out offers
@@ -413,33 +430,64 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   recognizer and refusing a touch for which `MapTapGesture.isOnAControl` holds, so the map's location button
   stays its own). `MapTapRecognizer` takes the first touch only when it is the one touch on screen and fails
   for any other; it remembers where that finger landed (in the window's space), fails once the finger is more
-  than `DesignTokens.Layout.mapTapSlop` (10 pt) from there at any moment or a second finger joins, ends in
-  `touchesEnded`, is cancelled with the touch and forgets the start in `reset()`. It counts no taps and keeps no
+  than `DesignTokens.Layout.tapSlop` (10 pt) from there at any moment or a second finger joins, ends in
+  `touchesEnded`, fails when the touch is cancelled (`.failed`, the one legal way out of `.possible` besides
+  recognising; it set `.cancelled` until the review of 2026-12-04) and forgets the start in `reset()`. It counts
+  no taps and keeps no
   time: each lift within the slop is a tap, a held finger included. UIKit's own tap recognizer stood here first
   and forgave a finger a 36 pt drag, so a short pan read as a tap on bare map and dropped the panel
   (`lily/Features/Events/Views/MapTapGesture.swift:MapTapRecognizer`).
   It fires as the finger lifts, where MapKit's selection and a SwiftUI tap gesture on a `Map` wait about half a
-  second for a double tap to be ruled out. `answerTap(at:in:)` makes one `MapTap.Pin(id: stack.id, anchor:,
+  second for a double tap to be ruled out. A tap it recognises is its alone (round 4 of 2026-12-04): the
+  coordinator's `gestureRecognizer(_:shouldBeRequiredToFailBy:)` answers `MapTapGesture.isMapSelectionTap(other)`,
+  so MapKit's selecting tap waits for `MapTapRecognizer` to fail and never answers a tap the app has answered.
+  `isMapSelectionTap` is true for a `UITapGestureRecognizer` of one tap and one touch whose view sits inside an
+  `MKMapView` (`enclosingMap(of:)`) and whose delegate is not itself a gesture recognizer. MapKit's
+  `_MKMapContentView` carries three such single taps (probed on a real `MKMapView`, iOS 26.5): two whose delegate
+  is the `MKMapView`, the selecting taps, and one whose delegate is `_MKOneHandedZoomGestureRecognizer`, which
+  arms the one-handed zoom (a tap, then a drag) and has to go on being recognised. The first version of the rule
+  made all three wait, which killed that zoom (found in review). The rule is put in the negative on purpose: if
+  a later iOS changes the selecting taps' delegate they still stand down, and the failure it risks instead (the
+  one-handed zoom held back) is the milder one. It does not read the view the app's recognizer is on, since
+  SwiftUI may not attach a representable's recognizer to a view. MapKit's double tap, pans and pinches are not
+  held back. Why the selecting tap must stand down: MapKit ran it about 0.55 s after the app's, and when the
+  annotation under it was already selected it moved its selection on to an overlapping neighbour. The app
+  dropped that report (`MapSelectionEcho`, deleted), so the panel stayed right, but MapKit's own selection
+  decides which pin is drawn on top, and the unselected neighbour covered the selected pin (the owner's report;
+  `docs/notes/events.md`, 2026-12-04 round 4)
+  (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture.Coordinator`,
+  `MapTapGesture.isMapSelectionTap(_:)`).
+  The map's furniture is MapKit's (round 4 of 2026-12-04). MapKit answers a tap on its "Legal" link inside the
+  selecting tap's handler, by where the tap fell; the label and the logo take no touches of their own. With the
+  selecting tap standing down the link was dead (found in review; `legal-link-regression-before-fix.log`, the new
+  UI test failing on the unfixed tree). So the coordinator's `gestureRecognizer(_:shouldReceive:)`, after the
+  control filter, refuses a touch that lies on the furniture: `isOnMapFurniture(at:in:)` is true when the
+  point, in the enclosing `MKMapView`, lies within `DesignTokens.Layout.mapFurnitureMargin` (10 pt) of a direct
+  subview of that map that takes no touches of its own (`!isUserInteractionEnabled`), is visible (`!isHidden`,
+  `alpha > 0`) and has a frame: the "Legal" link and the logo. The stack of the map's controls is interactive and
+  is the controls' own (`isOnAControl`), so the margin does not ring the controls; a first version counted every
+  visible subview but the one the touch landed in, and did. The
+  app's recognizer never receives a touch on the furniture, so nothing waits for it and MapKit alone answers
+  there, half a second late as it always did. A touch outside any `MKMapView` is received as before
+  (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture.isOnMapFurniture(at:in:)`,
+  `MapTapGesture.enclosingMap(of:)`).
+  `answerTap(at:in:)` makes one `MapTap.Pin(id: stack.id, anchor:,
   titleLength: stack.title.count)` per stack, the anchor from `MapProxy.convert(_:to: .local)` (a stack the
-  proxy cannot place is left out); while it can place none though there are stacks it returns, and the tap is
-  left to MapKit. Otherwise it sets `selectedStackID` to the stack `MapTap.pin(at:pins:)` names (a tap on a pin's
+  proxy cannot place is left out); while it can place none though there are stacks it returns, and that tap is
+  answered by nobody, MapKit's selecting tap having stood down. Otherwise it sets `selectedStackID` to the stack
+  `MapTap.pin(at:pins:)` names (a tap on a pin's
   body, on the title under it or in the margin around it, in that order where pins crowd, the nearest among
-  equals; [Models](../Models/EGM.md)) or to `nil` for bare map, and then calls `echo.tapAnswered(at: .now)`
-  (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.answerTap(at:in:)`). MapKit still reports its
-  own pick for the same tap about half a second later, a deselection and then a selection, and for crowded pins
-  it may name another pin, so
-  `Map(selection:)` is given `mapKitSelection`, not the state: a binding that reads `selectedStackID` and whose
-  setter (`guard let reported, !echo.isEcho(at: .now)`) returns without writing for every deselection, whenever
-  it comes, and for anything reported while `echo.isEcho(at: .now)` (`MapSelectionEcho`, a `@State`: within
-  `AppConfig.Events.mapSelectionEchoSeconds`, 1 s, of the last tap the map answered). It writes only a selection
-  outside that window, so MapKit is heard only when it selects a pin unasked (an annotation activated through
-  VoiceOver), and whatever it reports within a second of a touch tap is dropped. A deselection is never
-  MapKit's to make: it also reports one when it is brought back in line with the map's own pick, which would
-  take the panel down, and the selection clears through the map's own tap on bare map, the panel's `onDismiss`
-  and the `onChange(of: stacks.map(\.id))` that drops a selection whose pin is gone
-  (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.mapKitSelection`). After a dropped report
-  MapKit's own idea of the selection may differ from `selectedStackID`; the pins and the panel are drawn from
-  `selectedStackID` alone. A pin has no tap gesture of
+  equals; [Models](../Models/EGM.md)) or to `nil` for bare map
+  (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.answerTap(at:in:)`).
+  `Map(position:selection:)` takes the plain `$selectedStackID` binding (again since round 4 of 2026-12-04; for
+  some hours of that day a binding `mapKitSelection`, whose setter dropped every deselection and whatever MapKit
+  reported within `AppConfig.Events.mapSelectionEchoSeconds` of an answered tap). MapKit learns the app's
+  selection through it, so the selected pin is the one it draws over its neighbours, and a selection MapKit
+  makes unasked (an annotation activated through VoiceOver) reaches the state with no window in which it is
+  lost. Nothing filters what MapKit reports, a deselection included; with its selecting tap standing down, a log
+  stream showed it reporting nothing after a tap. The selection also clears through the map's own tap on bare
+  map, the panel's `onDismiss` and the `onChange(of: stacks.map(\.id))` that drops a selection whose pin is gone
+  (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.map`). A pin has no tap gesture of
   its own (each had an `onTapGesture` from 2026-11-06, and until tournaments crowded the map on 2026-12-04 the
   map's tap only cleared the selection, for a tap `MapTap.isClearOfPins` held for, leaving the margin and the
   title to MapKit). A tap in the margin beside a pin, or under it where its title could be, therefore selects
@@ -487,27 +535,46 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (a `Divider` washed at
   `Opacity.mapPanelRule`, then the description, `.subheadline`, up to `Layout.mapPanelDescriptionLines`, 4) and
   `AppBranding.Events.lookingForTitle` over the host's wish (up to `Layout.mapPanelWishLines`, 2), each only when
-  its `nonBlankTrimmed` text is set, and `pageLink`: a `MapPanelPageLink(value: shown, person: hostName, caption:
-  People.hostedBy(name:), title: AppBranding.Events.eventPage)` (Components; identifier `mapPanelPage`), a
-  `NavigationLink(value:)` that the stack's `navigationDestination(for: SportEvent.self)` answers with the detail. Taps:
-  the heading with the facts (not the pager) and the details each wear `pullUpPanelTap(isExpanded:)`, so a tap on
-  those words pulls the panel up or folds it and never opens the event, whose page is this one row; the pager's
+  its `nonBlankTrimmed` text is set. The page hands the panel `hasDetails`, true when the description or the wish
+  is set: a game with neither has nothing to pull up, and its panel has the one height, a grabber that is a mark
+  only and no tap on its words (round 4 of 2026-12-04; until then the way to the page was the last row of the
+  details, led by the host's avatar and "Hosted by …", so every panel had something to pull up). Taps:
+  the heading with the facts (not the pager) wears `pullUpPanelTap(isExpanded:isEnabled: hasDetails)` and the
+  details `pullUpPanelTap(isExpanded:)`, so a tap on
+  those words pulls the panel up or folds it and never opens the event; the pager's
   steps, the page link and the actions keep their own taps, and a disabled control passes none on to the panel.
-  Actions:
-  `primary` under `mapPanelPrimary`, switching on `viewModel.panelAction`: `.join` a prominent `AsyncButton` →
-  `viewModel.join()`; `.signIn` a prominent `Button` with the same `AppBranding.joinAction` title →
-  `chrome.host.present(.signIn)`; `.leave` a glass `AsyncButton` → `viewModel.leave()`, with no confirmation, like
+  Actions, in a `MapPanelFoot(page: shown, pageTitle: AppBranding.Events.eventPage, action:
+  viewModel.panelAction.drawn, location: shown.location, onInvite:)` (Components; `drawn` reads a guest's
+  `.signIn` as `.join`, [Models](../Models/EGM.md)). First the way to the event's page,
+  at rest and pulled up alike (round 4 of 2026-12-04: the owner asked for a button that opens the full page while
+  an event is selected): the foot's `MapPanelPageLink` under `mapPanelPage`, a `NavigationLink(value:)` that the
+  stack's `navigationDestination(for: SportEvent.self)` answers with the detail. Under it
+  `primary` under `mapPanelPrimary`, switching on `viewModel.panelAction`: `.join` and `.signIn` are one
+  control (`case .join, .signIn:`), a prominent `AsyncButton(AppBranding.joinAction)` that calls
+  `chrome.host.present(.signIn)` while the action is `.signIn` and `viewModel.join()` otherwise, so a guest's
+  Join and a member's are the same view and signing in swaps nothing (two buttons, a plain one for the guest,
+  until the second review of 2026-12-04); `.leave` a glass `AsyncButton` → `viewModel.leave()`, with no
+  confirmation, like
   the detail's; `.full` a prominent `AsyncButton(AppBranding.eventFullAction)` with no action, so disabled;
   `.hosting` `MapPanelNotice(text: AppBranding.hostingNotice)`, the line in `.secondary`; `.none` a `Spacer`.
-  Then `MapPanelSideActions(location: shown.location, onInvite:)`: Directions
+  Then the foot's `MapPanelSideActions(location: shown.location, onInvite:)`: Directions
   (`lilyGlassIconButton()`, `Symbols.directions`, labelled `AppBranding.Events.openInMaps`, `mapPanelDirections`)
   → `shown.location.openInMaps()`, and, only while `viewModel.permissions.canInvite` (the page hands `nil`
   otherwise), Invite
   (`lilyGlassIconButton()`, `Symbols.invite`, labelled `AppBranding.Groups.invite`, `mapPanelInvite`) →
-  `chrome.host.present(.inviteToEvent(shown.id))`
-  (`lily/Features/Events/Views/EventMapPanelPage.swift:EventMapPanelPage`). The start fact, the description, the
-  notice and the side actions are [Components](../../../Core/UI/Components/EGM.md)' since the tournament's page
-  shared them (2026-12-04); they were this page's own.
+  `chrome.host.present(.inviteToEvent(shown.id))`.
+  A join and a leave morph in place (round 4 of 2026-12-04, the owner's ask for a smoother switch between Join
+  and Leave): the panel wears `.detailMorph(on: MapPanelMorphKey(subject: shown, action:
+  viewModel.panelAction.drawn, canInvite:))` (Components' key, shared with the tournament's page: the event
+  drawn, the panel action as drawn and whether the caller may invite), the detail screens' one spring. Under it
+  the foot replaces the main control as a whole through a blur (`.id(action)`, `.blurReplace`; a plain cross-fade
+  read "LeaveJoin" for two frames), the Invite circle scales in and out and the digits of the spots roll; nothing
+  moves under Reduce Motion. The control's identity and the morph's key are both the action as drawn, so a
+  guest who signs in from the panel keeps the same Join, and the sign-in alone swaps and animates nothing
+  (`lily/Features/Events/Views/EventMapPanelPage.swift:EventMapPanelPage`, `EventMapPanelPage.hasDetails`,
+  `EventMapPanelPage.actions`). The start fact, the description, the
+  notice, the foot and the side actions are [Components](../../../Core/UI/Components/EGM.md)' since the
+  tournament's page shared them (2026-12-04); all but the foot were this page's own.
 - Picker (`LocationPickerView`): converts the map frame's centre through `MapProxy.convert` on
   `.onMapCameraChange(frequency: .onEnd)` and writes `coordinate` only when
   `PickerSettlePolicy.isAChoice(spot, current:, isFirstSettle:)`; a chosen spot opens at
@@ -559,40 +626,75 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   pins either line).
 - MapKit: `Map` with `UserAnnotation()` and `MapUserLocationButton()`; `MapReader` / `MapProxy.convert` in the
   picker and, since 2026-12-04, in the events map, which also attaches a UIKit recognizer of the app's own to its
-  `Map` (`MapTapGesture` over `MapTapRecognizer`). The detail's map card and the panel's Directions leave the app
-  for Apple Maps through `EventLocation.openInMaps()`.
+  `Map` (`MapTapGesture` over `MapTapRecognizer`) and, through that recognizer's delegate, makes MapKit's
+  selecting taps wait for it to fail, so MapKit's own tap selection does not run for a tap the app took, while
+  the tap that arms the one-handed zoom is left alone and a touch on the "Legal" link or the logo is left to
+  MapKit whole; the map writes MapKit's selection through the `Map`'s plain `selection` binding. The detail's
+  map card and the panel's Directions leave the app for Apple Maps through `EventLocation.openInMaps()`.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventListScreenStateTests.swift`,
   `MapFramingTests.swift`, `PickerSettlePolicyTests.swift`, and since 2026-12-04 `MapTapTests.swift` (which pin a
-  tap is for), `MapSelectionEchoTests.swift` (which of MapKit's reports are dropped), `EventMapStackTests.swift`
+  tap is for), `EventMapStackTests.swift`
   (what shares a pin),
-  `MapTapGestureTests.swift` (the control filter alone) and, for what the panel's main control offers and `show`,
+  `MapTapGestureTests.swift` (the control filter and, since round 4 of 2026-12-04, over a real `MKMapView` laid
+  out without a window: `selectionTaps`, every recognizer the rule makes wait is a single tap whose delegate is
+  the map, the single tap whose delegate is a gesture recognizer, the one-handed zoom's, and every other gesture
+  are left alone; `tapsElsewhere`, a single tap on a plain view is nobody to wait for; `furniture`, the middle of
+  each subview the map lays over itself that takes no touches is furniture, the map's centre is not, nor is the
+  corner the controls stand in, and `enclosingMap(of:)` finds the map; `MapSelectionEchoTests.swift` was deleted
+  with its type that day) and, for
+  what the panel's main control offers and `show`,
   `EventPanelActionTests.swift`; the panel's drag is `lilyTests/UI/PullUpPanelDragTests.swift`); the screens are
   exercised by `./scripts/ci.sh ui`
   (`lilyUITests`; `LilyEventEditTests.openEditSheet` reaches the edit sheet through "event-more" then "event-edit"
   since 2026-11-29, and a non-host's detail is asserted to have no "event-more").
-- The map's panel (2026-12-04), in `lilyUITests/LilySmokeTests+Map.swift`. The first three zoom the map in
+- The map's panel (2026-12-04), in `lilyUITests/LilySmokeTests+Map.swift`. Three zoom the map in
   (`zoomMapIn`, a pinch) and walk "Hills ride", which stands clear of every other pin:
   `testATapOnTheMapHidesTheSelectedCard` (a tap beside the pins and the first tap of a double tap hide the panel;
-  a tap on the pin's title, a pan and a pinch keep it), `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (the "+"
-  leaves with the panel up and comes back; the grabber shows the description and the page link; the link opens the
-  event and Back returns to the pulled-up panel with the "+" still away; a guest's Join presents sign-in; the
-  close button sends the panel away) and `testTheMapPanelFollowsADrag` (a drag up by the heading pulls the panel
+  a tap on the pin's title, a pan and a pinch keep it; the pan goes up, so the pin stays clear of the panel under
+  it; and after the double tap the pin's frame has changed, so a double tap still zooms the map),
+  `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (no touch reaches the "+" while the panel is up,
+  `waitUntilNotHittable` over `isOnScreenAndHittable`, since the faded button stays in the tree; the page link is
+  there at rest and the description is not; the grabber shows the description; the link opens the
+  event and Back returns to the pulled-up panel with the "+" still out of reach, watched for two seconds after the
+  pop, `staysNotHittable`; a guest's Join presents sign-in;
+  the close button sends the panel away and the "+" takes a touch again) and `testTheMapPanelFollowsADrag` (a drag
+  up by the heading pulls the panel
   up, a drag down folds it, a tap on its words pulls it up again, the grabber folds it, and a drag down from rest
-  sends it away). `testTheMapPanelJoinsLeavesAndInvites` keeps the tennis filter and "Doubles, all levels" at the
+  sends it away; pulled up is told by the description, since the page link is there at rest too).
+  `testAMapPanelWithNothingToPullUpStaysAtRest` (round 4 of 2026-12-04) leaves the climbing games on the map
+  and selects "Bouldering intro", which states neither a description nor a wish: the page link is there, no
+  grabber button exists, a drag up and a tap on its place change nothing, and one drag down sends the panel
+  away. `keepOnMap(type:)` opens the filter's "See all" when the type's chip is folded behind it.
+  `testTheMapsLegalLinkStillOpens` (round 4 of 2026-12-04) taps MapKit's "Legal" on the map and waits for the app
+  to go to the background for the page; it fails on a tree whose selecting tap stands down without the furniture
+  rule (`legal-link-regression-before-fix.log`).
+  `testTheMapPanelJoinsLeavesAndInvites` keeps the tennis filter and "Doubles, all levels" at the
   opening zoom, among the tournaments' pins (signed in: Join becomes Leave and
   "3 spots left" becomes "2 spots left", Invite appears once joined and opens the invite sheet, Leave becomes Join
   again). `testTheMapPanelEntersATournament` (signed in, zoomed in) joins the "Moabit Badminton Open" from the
   panel ("0 of 8 players" becomes "1 of 8 players", "You're in" and Invite appear, Invite opens the invite sheet),
   then taps "Kickers Cup", which stands half over a game's pin, on its side away from that pin: the panel offers
-  "Join with your team", no "Leave" (the neighbouring game's control) may appear within two seconds (MapKit's
-  late pick must not take the panel over), a 36 pt pan of the map after it must leave the panel up and the cup's
+  "Join with your team", no "Leave" (the neighbouring game's control) may appear within two seconds (MapKit must
+  not take the panel over with a pick of its own; since round 4 of 2026-12-04 because its tap stands down, where
+  the app dropped its late report before), a second tap on the cup, already selected, must keep the cup for
+  another two seconds (the case in which MapKit handed its selection to the pin under it), a 36 pt pan of the
+  map after it must leave the panel up and the cup's
   (the travel UIKit's tap recognizer forgave; `MapTapRecognizer`'s slop has no unit test, this pan and the 50 pt
   one of `testATapOnTheMapHidesTheSelectedCard` hold it), and the control opens the tournament's page. And
   `lilyUITests/lilyUITests.swift:LilySmokeTests.testMapSelectedCardStaysAboveTheTabBar` (the panel's bottom edge
   against the tab bar's top). `LilySmokeTests+Map` asks for a pin as `app.otherElements[title]`, because the
   panel's heading carries the same words as text. Rendering was looked at by screenshot on the iPhone 17 Pro and
   iPad Pro 13-inch simulators (iOS 26.5; `docs/notes/events.md`, 2026-12-04); not on a phone, and no film of the
-  drag exists.
+  drag exists. Round 4 of 2026-12-04 has its own evidence under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`: the selected pin over its
+  neighbour (`crowded-pins-selected-on-top.png`), the panel at rest, pulled up and with nothing to pull up
+  (`panel-rest.png`, `panel-up.png`, `panel-bare.png`) and the join and the leave on film
+  (`join-morph-frames.png`, `leave-morph-frames.png`, `joined.png`). No test pins the order the pins are drawn
+  in, the morph or the "+"'s fade; the "+" owes a look on the phone, where it blinked. The one-handed zoom itself
+  was not verified by hand or on the phone, and XCUITest cannot synthesize it: `MapTapGestureTests.selectionTaps`
+  alone pins that its tap is left alone. Open: the selected pin can lie under the panel, one row taller now, and
+  the camera does not move to clear it; and the invisible "+" stays reachable by VoiceOver and Voice Control
+  while the panel is up (a `Menu` cannot be hidden from the tree), where what an activation does was not tried.

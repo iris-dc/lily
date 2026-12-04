@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One tournament in the map's panel: who organises it, when, where and how many entries are in at rest, with the
-/// join, the way there and the invite under them; pulled up, what the organiser wrote, when registration closes
-/// and the way to the tournament's own page. An individual's join is the detail's own (`TournamentDetailViewModel`);
+/// way to the tournament's own page, the join, the way there and the invite under them; pulled up, what the
+/// organiser wrote and when registration closes. An individual's join is the detail's own (`TournamentDetailViewModel`);
 /// a team is entered on the page, where its name is asked for, and so is a leave, where it is confirmed.
 struct TournamentMapPanelPage: View {
     /// The list's copy; the view model's is the one drawn, since it takes a join's answer first.
@@ -30,15 +30,22 @@ struct TournamentMapPanelPage: View {
     private var organiser: String { Tombstone.displayName(shown.organizerName, deleted: shown.deleted) }
 
     var body: some View {
-        PullUpPanel(isExpanded: $isExpanded, onDismiss: chrome.onDismiss) {
+        PullUpPanel(isExpanded: $isExpanded, hasDetails: hasDetails, onDismiss: chrome.onDismiss) {
             summary
         } details: {
             details
         } actions: {
             actions
         }
+        .detailMorph(on: MapPanelMorphKey(subject: shown, action: viewModel.panelAction.drawn, canInvite: canInvite))
         // An entry made on the tournament's own page, or a reload, reaches the list first.
         .onChange(of: tournament) { _, listed in viewModel.show(listed) }
+    }
+
+    private var canInvite: Bool { viewModel.permissions.canInvite }
+
+    private var hasDetails: Bool {
+        shown.description?.nonBlankTrimmed != nil || shown.registrationClosesAt != nil
     }
 
     private var summary: some View {
@@ -57,7 +64,7 @@ struct TournamentMapPanelPage: View {
                     entries
                 }
             }
-            .pullUpPanelTap(isExpanded: $isExpanded)
+            .pullUpPanelTap(isExpanded: $isExpanded, isEnabled: hasDetails)
         }
     }
 
@@ -88,33 +95,28 @@ struct TournamentMapPanelPage: View {
                              text: Copy.registrationCloses,
                              detail: closes.formatted(LilyTheme.DateStyles.dateTime))
             }
-            MapPanelPageLink(value: shown.destination,
-                             person: organiser,
-                             caption: AppBranding.People.organisedBy(name: organiser),
-                             title: AppBranding.Events.tournamentPage)
         }
         .pullUpPanelTap(isExpanded: $isExpanded)
     }
 
     private var actions: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
+        MapPanelFoot(page: shown.destination,
+                     pageTitle: AppBranding.Events.tournamentPage,
+                     action: viewModel.panelAction.drawn,
+                     location: shown.location,
+                     onInvite: canInvite ? { chrome.host.present(.inviteToTournament(shown.id)) } : nil) {
             primary
-                .accessibilityIdentifier(AccessibilityIdentifiers.mapPanelPrimary)
-            MapPanelSideActions(location: shown.location,
-                                onInvite: viewModel.permissions.canInvite
-                                    ? { chrome.host.present(.inviteToTournament(shown.id)) }
-                                    : nil)
         }
     }
 
     @ViewBuilder private var primary: some View {
         switch viewModel.panelAction {
-        case .join:
-            AsyncButton(Copy.join) { await viewModel.join() }
-                .lilyProminentButton()
-        case .signIn:
-            Button(Copy.join) { chrome.host.present(.signIn) }
-                .lilyProminentButton()
+        case .join, .signIn:
+            // One control for a guest and an entrant-to-be, so signing in swaps nothing.
+            AsyncButton(Copy.join) {
+                if viewModel.panelAction == .signIn { chrome.host.present(.signIn) } else { await viewModel.join() }
+            }
+            .lilyProminentButton()
         case .team:
             NavigationLink(value: shown.destination) {
                 Text(Copy.joinWithTeam)

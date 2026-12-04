@@ -20,6 +20,8 @@ nonisolated enum DesignTokens {
         static let fast: TimeInterval = 0.2
         static let normal: TimeInterval = 0.35
         static let slow: TimeInterval = 0.6
+        /// The cross-fade between the landing and the shell (`AppRootView`); `AppNavigation.leaveShell()` waits it out.
+        static let landingFade: TimeInterval = slow
         /// The tab bar's fade out before a detail hides it, and in after it is shown again.
         static let tabBarFade: TimeInterval = 0.15
         /// The fade of the map's panel as it leaves: shorter than the rise of the one taking its place.
@@ -37,6 +39,9 @@ nonisolated enum DesignTokens {
         /// button under it read as one set. Buttons themselves take their size from `controlSize`, not from here.
         static let fieldHeight: CGFloat = 50
         static let controlHeight: CGFloat = 44
+        /// How far a finger may travel and still be tapping, for the recognizers that judge it themselves
+        /// (`MapTapRecognizer`, `TouchDownRecognizer`).
+        static let tapSlop: CGFloat = 10
         /// A one-time code's boxes (`CodeBoxesField`): each at least this tall, the accent rim of the box the next
         /// digit lands in this wide, and a digit shrinking no further than this at the largest type sizes.
         static let codeBoxHeight: CGFloat = 56
@@ -61,12 +66,12 @@ nonisolated enum DesignTokens {
         /// Width of a typed price field: the filter sheet's cap and the form's price.
         static let priceFieldWidth: CGFloat = 96
         static let mapPinSize: CGFloat = 40
-        /// How far a finger on the map may travel and still be tapping (`MapTapRecognizer`).
-        static let mapTapSlop: CGFloat = 10
         /// What a pin takes a tap on besides itself (`MapTap`), as measured of MapKit's own selection: this far
         /// around it, and the title under it, reckoned at this much a character plus this, no wider than MapKit
         /// wraps a title at; one line tall, or two for a title longer than the wrap length.
         static let mapPinTapMargin: CGFloat = 20
+        /// How far around MapKit's "Legal" link and logo a touch is left to MapKit (`MapTapGesture.isOnMapFurniture`).
+        static let mapFurnitureMargin: CGFloat = 10
         static let mapPinTitleCharacterWidth: CGFloat = 6
         static let mapPinTitlePadding: CGFloat = 16
         static let mapPinTitleMaxWidth: CGFloat = 170

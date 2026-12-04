@@ -26,11 +26,13 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 - `AppRootView` (`lily/App/AppRootView.swift:AppRootView`): `init(dependencies:)` seeds `@State sync`;
   body is `MainTabView(dependencies:, showsContent: showsShell && !showsInterests)` (the terms sheet and its yield
   machinery were removed 2026-11-08 — owner decision: the app never prompts to accept terms) keyed by
-  `navigation.shellGeneration`, under
+  `navigation.shellGeneration` and wearing `.allowsHitTesting(!navigation.isLeavingShell)` (2026-12-04), under
   `InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(), prompt: dependencies.interestsPrompt)`
   while `showsInterests` (2026-12-01: `showsShell && dependencies.interestsPrompt.isDue`; the shell's tabs hold
   nothing under the page, as under the landing), under `LandingView`
-  keyed by `language.language` while `!showsShell` (`showsShell` is
+  keyed by `language.language` while `showsLanding` (2026-12-04: `!showsShell ||
+  dependencies.navigation.isLeavingShell`, so the landing is also drawn over the shell ahead of a sign-out asked
+  for inside the app; `!showsShell` alone before. `showsShell` is
   `session.state.showsShell && !dependencies.interestsPrompt.holdsLanding` since 2026-12-01, and the landing takes
   touches only while `!session.state.isSignedIn`), with `.errorPopup(dependencies.errorCenter)`,
   then `.motionProvider()` outermost (`lily/Core/UI/Layout/MotionPreference.swift`), so every sheet reads `\.motion` too;
@@ -39,7 +41,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   new group Cmd-Shift-N (only if `AppConfig.FeatureFlags.groups`), new tournament Cmd-Shift-T (only if
   `AppConfig.FeatureFlags.tournaments`), Cmd-1 to Cmd-N select `AppTab.shown`; `private func inShell(_:)` gates every action
   (the session's shell showing and, since 2026-12-01, `interestsPrompt.coversShell` false: no interests page and no
-  landing held for a registration's check).
+  landing held for a registration's check; since 2026-12-04 also `navigation.isLeavingShell` false: not in a shell
+  on its way out under the landing).
 - `AppDependencies` (`lily/App/AppDependencies.swift:AppDependencies`): `final class` storing the services typed by their
   protocols and the stores and controllers by their concrete types: the session (`authService`, `tokenProvider?`, `sessionController`, `identity`), the data
   layer (`eventRepository`, `profileRepository`, `profile: ProfileStore`, `feedbackRepository`, `interactionRecorder`, `locationService`, `geocoder` (`GeocodingService`, default `MockGeocodingService()` so tests need no wiring),
@@ -244,6 +247,19 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   `AppConfig.Interests.entryCheckDeadline`, and a guest who registers or signs in inside the shell is never held
   (`lily/App/AppRootView.swift:AppRootView.showsShell`,
   `lily/Features/Interests/State/InterestsPrompt.swift:InterestsPrompt.sessionDidSignIn`).
+  The landing covers the shell before a sign-out ends the session (2026-12-04). It is drawn while `showsLanding`,
+  `!showsShell || navigation.isLeavingShell`, and the root's cross-fade is `.animation(.smooth(duration:
+  DesignTokens.Duration.landingFade), value: showsLanding)` (0.6 s; keyed on `showsShell` with `Duration.slow`
+  before). `MainTabView` is still handed `showsShell && !showsInterests`, so while `isLeavingShell` is set the
+  shell keeps its content and the landing fades in over it as it stands; the session ends once it is covered
+  (`AppNavigation.leaveShell()`, `docs/egm/lily/Core/Navigation/EGM.md`), and only then do the tabs empty and
+  `shellGeneration` rebuild the shell, out of sight. Ended in view, the shell emptied in one frame under a landing
+  that had only begun to fade in. Until the session has ended the covering landing takes no touches and no
+  assistive activation, by the same two modifiers as above (the user is still signed in). So that those touches
+  do not fall through to a shell that keeps its content and a valid token (a tab, the profile corner, the map
+  panel's Join), `MainTabView` wears `.allowsHitTesting(!navigation.isLeavingShell)`: a shell on its way out
+  keeps its content, not its touches
+  (`lily/App/AppRootView.swift:AppRootView.showsLanding`, `AppRootView.body`).
   The root is the one place `motionProvider()` and `layoutModeProvider()` are applied; the layout provider sits inside
   the sheet modifier, the motion provider outside it (`lily/App/AppRootView.swift:AppRootView.body`).
 - The root wears `inviteLinkSheets(dependencies:)` (2026-12-02) directly on its `ZStack`, under the locale, the
@@ -256,7 +272,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
   can only arrive as a universal link there (`lily/App/AppDependencies+GroupChats.swift:AppDependencies.openingLaunchURL(from:)`).
 - Every shell command is a no-op outside the shell and, since 2026-12-01, while the interests prompt covers it
   (`!dependencies.interestsPrompt.coversShell`: under the page, where a wizard asked for would pop up the moment
-  it closes, and on the landing held for a registration's check), and
+  it closes, and on the landing held for a registration's check) and, since 2026-12-04, while the shell is on its
+  way out under the landing (`!navigation.isLeavingShell`: a shortcut is no more to reach it than a touch), and
   the group and tournament commands exist only under their
   feature flags (`lily/App/ShellCommands.swift:ShellCommands.inShell`); both notification-center callbacks are
   `nonisolated` and only a `PushTap` crosses to the main actor (`lily/App/LilyAppDelegate.swift:LilyAppDelegate`);
