@@ -81,7 +81,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   `trailingInset` clearing the floating "+" (it sat above the button), and its `.plain` NavigationLink style, which
   kept the pressed dim after the pop, became `MapCardButtonStyle` (dim exactly while pressed,
   `DesignTokens.Opacity.pressedCard`). (Superseded 2026-12-04: the card is a pull-up panel, across the map's width
-  on a phone, where the "+" leaves while it is up, and `trailingInset` is gone; see the entry of that date.) Tests:
+  on a phone, where the "+" leaves while it is up (superseded 2026-12-05: it rides above the panel), and
+  `trailingInset` is gone; see the entry of that date.) Tests:
   `PlaceDraftTests.underNameOrSpotEitherHalfIsEnough`,
   `PlaceResolverTests`, `CreateEventViewModelTests` (geocoded submit, `placeNotFound`, the reverse-named spot and its
   fallback), the updated issue lists; UI: `LilyEventEditTests.testANonHostSeesNoEditButton` asserts the detail's map,
@@ -665,7 +666,10 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   takes the "+" out of the tree, on an opacity transition, while
   the map is the whole content, its panel is up and the width is compact (`hidesCreateButton`): on a phone the
   panel stands where the "+" floats. (Superseded 2026-12-04, round 4: the "+" stays in the tree and fades by its
-  opacity, taking no touch meanwhile; the condition is unchanged. Below.) On a regular width the panel is a
+  opacity, taking no touch meanwhile; the condition is unchanged. Below.) (Superseded 2026-12-05, round 5: the
+  map reports `panelReach`, how far up its panel reaches, where it reported `isPanelUp`; `EventListView` keeps
+  `mapPanelReach` in place of `isMapPanelUp`, `hidesCreateButton` is gone, and the "+" rides above the panel
+  instead of leaving. The last entry of this file.) On a regular width the panel is a
   column at the leading edge and the two
   never meet, so the "+" stays; on a wide window it is over the content column, not the map pane.
   `presentFromMap(_:)` guards the screen's one sheet slot (nothing while a sheet is up, and never the wizard,
@@ -704,7 +708,9 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   "Looking for", which it does not state, and the tap on the panel's words lands on its place, "Old Mill Car
   Park".) (2026-12-04, round 4: the page link is on the panel at rest, so only the description tells it pulled
   up; the "+" is asked whether a touch reaches it, not whether it exists; and two new tests walk a panel with
-  nothing to pull up and the map's "Legal" link. Below.)
+  nothing to pull up and the map's "Legal" link. Below.) (2026-12-05, round 5: the "+" is asked to stand above
+  the panel and close over it, at rest, pulled up and back from the event's page, to be back in its resting frame
+  once the panel is closed, and to ride above the panel of the pin selected again. The last entry of this file.)
   Evidence: screenshots from the iPhone 17 Pro and iPad Pro 13-inch simulators (iOS 26.5) under
   `reviews/2026-12-04-corrections/map-panel/`: `phone-guest-rest-open-user-rest-joined.png`,
   `pager-and-ax-before-scroll.png` (the pager on a spot with two events, captured with the mock feed temporarily at
@@ -716,13 +722,17 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   which leads to sign-in (the detail shows a guest no control); a full game shows the disabled "Event is full" to
   a signed-in caller who is not in, and no main control to a guest; the host sees "You host this event" in place
   of the main control; several events on one spot are a pager, not a list; on a phone the "+" leaves while the
-  panel is up; the date is the app's one date-time style, with the year.
+  panel is up (superseded 2026-12-05, round 5: the owner, shown three options, chose the "+" riding above the
+  panel); the date is the app's one date-time style, with the year.
   Open: not checked on the phone (iOS 27; the simulator is 26.5); no film of the drag was taken; the new strings
   owe a native read in ru, es, fr, uk, pl and pt; tournaments on the map are the next step (done 2026-12-04,
   later: the next entry); the leave from the
   panel asks for no confirmation, like the detail's.
   Review of the panel (2026-12-04, same day) and what it changed: the "+" came back over the panel after a page
-  pushed from it was popped (`isPanelUp` is written again in `onAppear`; the UI test asserts it); the pager follows
+  pushed from it was popped (`isPanelUp` is written again in `onAppear`; the UI test asserts it) (2026-12-05:
+  `panelReach` is told on change only and not taken back when the map disappears, so the "+" stays above the
+  panel through the push and the pop; the test asserts it there); the
+  pager follows
   the shown event's id, not a position, so a reload that reorders a spot cannot change the page under the user;
   the panel's drag is measured on the screen (`coordinateSpace: .global`), since in the panel's own space a finger
   carrying the panel down has not travelled and the drag never dismissed (`testTheMapPanelFollowsADrag` failed on
@@ -884,7 +894,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   window (removed 2026-12-04, round 4), with VoiceOver too, are the things to try there. "Tournament page" owes a
   native read in ru, es, fr, uk, pl and pt.
 - **The selected pin stays on top, the "+" fades in place, the way to the page stands at rest and Join morphs into
-  Leave (2026-12-04, round 4 of the owner's corrections; four reports about the Explore map).** Each with its
+  Leave (2026-12-04, round 4 of the owner's corrections; four reports about the Explore map).** (The "+" fading
+  in place superseded 2026-12-05, round 5: it rides above the panel; the next entry.) Each with its
   cause and its fix, as they stand after two reviews of the round. The evidence for all four is under
   `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`, from the simulator (iOS 26.5).
   The selected pin under its neighbour. The owner: with two overlapping pins, the unselected one was drawn over
@@ -933,7 +944,12 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   removal. `.accessibilityHidden(true)` does not take a SwiftUI `Menu` out of the accessibility tree, so the
   button is not hidden from it (creating is as valid with a panel up as without), and a UI test asks whether a
   touch reaches the "+", not whether it exists (`waitUntilNotHittable` and `staysNotHittable` in
-  `lilyUITests/LilySmokeTests+Map.swift`).
+  `lilyUITests/LilySmokeTests+Map.swift`). (Superseded 2026-12-05, round 5. The owner saw the blink again on this
+  tree, and the phone's recording, cut frame by frame, showed the fade itself steady: the likely cause named here
+  was not the cause. What blinks is the corner, where the panel's red Join and round Directions button leave and a
+  round red "+" arrives a frame later. The "+" now rides above the panel and is never faded while it fits;
+  `hidesCreateButton`, the opacity, `allowsHitTesting` and the animation on the button are gone from
+  `EventListView`, and so are the two test helpers. The next entry.)
   The way to the page, at rest. The owner asked for a button that opens the full event page while an event is
   selected. `MapPanelPageLink(value:title:)` is now the page's name ("Event page", "Tournament page") in semibold
   caption ink on a faint ink wash capsule (`Opacity.mapPanelWash`) with the accent chevron, under the identifier
@@ -970,7 +986,10 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   UI, in `LilySmokeTests+Map`: `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (the link is on the panel at rest;
   no touch reaches the "+" while the panel is up, nor for two seconds after Back from the event's page,
   `staysNotHittable`, and one does again after the close button; `isOnScreenAndHittable` in place of raw
-  `isHittable`); `testTheMapPanelFollowsADrag` (the description, "60 km with two proper climbs", is what tells
+  `isHittable`) (superseded 2026-12-05, round 5: the "+" stands wholly above the panel at each of those moments,
+  `assertRidesAbove`, and is back in its resting frame after the close button; `waitUntilNotHittable` and
+  `staysNotHittable` are deleted); `testTheMapPanelFollowsADrag` (the description, "60 km with two proper climbs",
+  is what tells
   the panel pulled up, where the link did); the new `testAMapPanelWithNothingToPullUpStaysAtRest` ("Bouldering
   intro", left on the map by the climbing filter: the link is there, no grabber button exists, a drag up and a
   tap on "Crux Climbing" change nothing, and one drag down sends the panel away); the new
@@ -985,7 +1004,114 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   `joined.png`.
   Open: the selected pin can lie under the panel, which is one row taller now, and the camera does not move to
   clear it. The invisible "+" stays reachable by VoiceOver and Voice Control while the panel is up (a `Menu`
-  cannot be hidden from the tree); what an activation does there was not tried. The one-handed zoom itself was
+  cannot be hidden from the tree); what an activation does there was not tried. (Superseded 2026-12-05, round 5:
+  the "+" is on screen and within reach above the panel; the point survives only where there is no room above the
+  panel. The next entry.) The one-handed zoom itself was
   not verified by hand or on the phone (XCUITest cannot synthesize it); only `MapTapGestureTests.selectionTaps`
-  pins that its tap is left alone. The "+" owes a look on the phone, where it blinked and the simulator did not;
+  pins that its tap is left alone. The "+" owes a look on the phone, where it blinked and the simulator did not
+  (2026-12-05: the owner looked, it still blinked, and the phone's recording says why; the next entry);
   the rest is the simulator's evidence too. Supersedes the echo guard and its open point in the entry above.
+- **The "+" rides above the map's panel (2026-12-05, round 5 of the owner's corrections; the owner again, from the
+  phone: the "+" still blinks when the panel goes).** After round 4's fade in place (commit 1eaa433) the owner
+  reported the blink again and sent a screen recording from the phone (iOS 27, 30 fps). The evidence is under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`.
+  What the recording shows. Cut frame by frame, the "+"'s own fade is steady: a 16 pt patch inside the circle
+  rises in redness, never stepping back, at every one of the recording's eight returns
+  (`phone-plus-patch-redness-luma-per-frame.txt`, the patch's redness and luma frame by frame; the frames are
+  `phone-plus-return-frames-30fps.png` and `phone-plus-return-corner-frames.png`). What reads as a blink is the
+  corner. The panel's red Join capsule and its round glass Directions button stand there and fade out in two
+  frames (the panel leaves in 0.1 s, `Duration.mapPanelLeave`); the corner is empty for about one frame; then a
+  round red "+" fades in over five or six frames (by the patch's numbers, from the first change to full).
+  Both earlier suspects, iOS 27's glass reacting to its alpha and the glass reading its backdrop again, are not
+  what the recording shows. So no way of leaving that corner and coming back to it cures the blink, however
+  smooth the fade. The owner was shown three options (the panel above the "+"; the "+" riding above the panel;
+  the "+" coming back later, with a pop) and chose the second.
+  The map says how far up its panel reaches, not whether one is up. `EventsMapView` takes
+  `(viewModel:panelReach:host:)`, `panelReach` in place of `isPanelUp`: the panel's height with the air under it
+  (its `Spacing.sm` bottom padding), measured by `onGeometryChange` on the panel, and zero with no panel. The
+  height (`panelHeight`) is kept from one pin's panel to the next, so the reach never drops between them, and
+  forgotten when the selection clears (`onChange(of: selectedStack == nil)`): a panel dismissed while pulled up
+  would otherwise be told as the next one's reach. A first panel's reach is therefore told once that panel has
+  been laid out. The reach is told on change only (`onChange(of: reach, initial: true)`) and never taken back
+  when the map disappears: a page pushed over the map, or another tab, leaves the panel up, and the "+" is where
+  it was on the way back.
+  The screen. `EventListView` keeps the reach as `mapPanelReach`, measures the height of the area the "+" floats
+  in (`floatingAreaHeight`, `onGeometryChange` on the `ZStack` of `withCreateButton`) and puts
+  `ridesAbovePanel(reach:in:)` on the `CreateButton`, before its trailing padding, the one padding the screen
+  still gives the button: the modifier rests it above the bottom edge itself. The reach it hands over is the
+  map's on a compact width with the map as the whole content, and zero otherwise (`panelReachUnderCreateButton`,
+  the condition `hidesCreateButton` had). When the map leaves the screen (`showsMapAlone` turns false) the screen
+  sets `mapPanelReach` to zero: the map that told it is gone with its panel, and the next one starts with none.
+  That `onChange(of: showsMapAlone)` is on the screen's `body`, beside the one for `presentation`, and not on
+  the "+": a change of layout takes the "+" and its modifiers away in the same turn.
+  The map pane of the side-by-side layout is handed `.constant(0)`, since nothing floats over it. On a regular
+  width nothing changes: the panel is a column at the leading edge and the two never meet. The opacity,
+  `allowsHitTesting` and the animation round 4 put on the button are gone from the screen, with `isMapPanelUp`
+  and `hidesCreateButton`.
+  The lift, in the new `lily/Core/UI/Layout/FloatingButtonLift.swift`: two pure functions and the modifier that
+  applies them. `FloatingButtonLift.lift(panelReach:buttonHeight:containerHeight:)` is where the button stands:
+  zero with no panel; else `panelReach + floatingButtonPanelGap - floatingButtonBottomPadding`, which puts the
+  foot of the button's layout box `DesignTokens.Layout.floatingButtonPanelGap` (12 pt) above the panel's top
+  edge, about 9 pt of air as drawn, since the scaled circle overhangs its box by about 3 pt; and `nil` where the
+  lifted button's top would come within `floatingButtonTopClearance` (64 pt) of the top of the area, the room
+  kept for the map's location button (a pulled-up panel on a short screen).
+  `FloatingButtonLift.move(from:to:isAway:)` is how it gets there, as a `FloatingButtonLift.Move`: `.rise`, up
+  with the panel at once; `.fall(after:)`, down with no wait beside a panel that folds and
+  `Duration.mapPanelLeave` after one that has gone (no reach left), since that one fades where it stood and a
+  button coming down at once would cross it; `.giveWay`, out of sight, where there is no room; and
+  `.comeBack(after:)`, to its place unseen and into sight once the panel is out of the way, `mapPanelLeave`
+  after one that has gone and `Duration.normal`, the time a fold takes, after one that folds.
+  The private modifier `RidesAbovePanel` rests the button `floatingButtonBottomPadding` above the bottom edge of
+  its container (the padding and the arithmetic that reads it stand in one file), measures it, offsets it by the
+  lift and applies the move. A rise runs on `.snappy(Duration.fast)`: the pace the panel rises on at a selection
+  and faster than it grows when pulled up, so the button keeps ahead of the panel's edge once the panel's height
+  is known. A fall runs on `.snappy(Duration.normal)`, the panel's own pace when it folds, after its wait. Giving
+  way and coming back are fades (ease in-out, `Duration.fast`). The button takes no touch from the moment it
+  gives way until its fade back has finished (`takesTouches`, set again in the animation's completion), so
+  nothing unseen takes a touch. Under Reduce Motion the lift cuts, the fades still run, since nothing moves, and
+  the wait before coming back is dropped, since the panel cuts too. The button is moved or faded and never
+  taken out of the tree, so its return is the modifier's to time; while it fits it is never hidden, so it is on
+  screen with a panel up and a tap reaches it.
+  New tokens, in `lily/Config/DesignTokens+MapPanel.swift`: `Layout.floatingButtonPanelGap` 12 and
+  `Layout.floatingButtonTopClearance` 64.
+  Two reviews of the round (same day) and what they changed. The first: a panel dismissed while pulled up left
+  its height behind, and the next selection sent the "+" too high and then down again on the delayed fall, so
+  `panelHeight` is now forgotten with the selection. The map also wrote the reach again in `onAppear` and zero
+  in `onDisappear`, as `isPanelUp` had been written; with that pair, coming back from a pushed page or another
+  tab replayed the rise, so both writes are gone. The screen's zero when the map leaves and the pane's
+  `.constant(0)` came with that. The fall waited `mapPanelLeave` behind a folding panel too; it now waits only
+  after a panel that has gone. The bottom padding moved from `EventListView` into the modifier. `lift` lost a
+  `max(…, 0)` that nothing could reach, the gap being larger than the resting padding, and the unit case written
+  for it went with it. The second: the timing rules, which the modifier carried inline, became
+  `FloatingButtonLift.move` and are unit-tested. The faded button took touches again as its fade back began,
+  while still unseen; `takesTouches` holds them off until the fade has finished. The screen's zero stood on the
+  `ZStack` of `withCreateButton`, where a change of layout (an iPad window going from compact straight to wide)
+  took the modifier away in the same turn and the zero was never written; it moved to `body`.
+  Tests. Unit, `FloatingButtonLiftTests` (`lilyTests/UI/FloatingButtonLiftTests.swift`, `@MainActor`), five
+  cases. For `lift`: `noPanel` (no panel, no lift, whatever the room), `overAPanel` (the foot stands the gap
+  above the panel's top edge) and `noRoom` (the tallest panel that just fits, and `nil` for a point more). For
+  `move`: `riseAndFall` (up at once, for a panel coming up and for one pulled up; down with no wait beside a
+  panel that folds; down `mapPanelLeave` after one that has gone) and `givingWayAndComingBack` (no room is
+  `.giveWay`, from in sight or already away; back after `Duration.normal` beside a panel still up, after
+  `mapPanelLeave` when it has gone). UI,
+  `testTheMapPanelPullsUpAndSendsAGuestToSignIn` in `lilyUITests/LilySmokeTests+Map.swift`: the "+" rides above
+  the panel (`assertRidesAbove`: hittable and still, its bottom edge at or above the panel's top and less than
+  40 pt over it, so a "+" left too high fails) at rest, pulled up and back from the event's page; after the
+  close button its frame equals the one it rested in before the pin was selected; and the pin selected again,
+  after the panel was closed pulled up, has the "+" riding above the new panel as it stands, at rest.
+  `waitUntilNotHittable` and `staysNotHittable` are deleted. The modifier itself has no unit test: nothing
+  drives the animations it runs for a move, `takesTouches`, the return from another tab or Reduce Motion.
+  Evidence, from the simulator: `sim-plus-rides-above-panel.png` (four frames: no panel, the "+" above the
+  corner of "Hills ride"'s panel at rest, above it pulled up, and back at rest with the panel closed); the moves
+  cut into frames, `sim-plus-rise-frames.png`, `sim-plus-fall-frames.png` and
+  `sim-plus-follows-pull-up-frames.png` (the "+" keeping above the panel as it is pulled up);
+  `sim-plus-stays-on-return-from-tab-frames.png` (back from the Home tab, the "+" already above the panel as
+  the map comes in, with no second rise); and the last two frames of
+  `sim-russian-xl-sign-in_sign-up_plus-after-reselect_plus-after-tab.png` (the "+" over the panel after the pin
+  was selected again, and after the return from the tab).
+  Open: not checked on the phone (iOS 27), where the blink was seen. The lifted "+" can stand over a pin near
+  the panel's top right corner. The selected pin can still lie under the panel, since the camera does not move.
+  Where there is no room above the panel the faded "+" is as round 4's was (transparent, taking no touch, still
+  in the accessibility tree, since a `Menu` cannot be hidden from it), so that round's open point about
+  VoiceOver and Voice Control survives for that case alone. Supersedes, in the entry above: the "+" fading in
+  place, its likely cause, and the two UI-test helpers.

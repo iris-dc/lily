@@ -109,12 +109,16 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
 - **The sign-in sheet: its options as a page, a sign-up form that scrolls in the half sheet, an eye on the
   password, the code in six boxes (2026-12-03, the owner's corrections: "Create your account: at half size part of
   the text can't be seen", "no option to show the password", "Check your email: Resend code and Back to sign in too
-  far apart; six boxes instead of a plain field").** All four are in `Features/SignIn/Views` and
+  far apart; six boxes instead of a plain field").** (The sign-up form scrolling in the half sheet superseded
+  2026-12-05 for the ordinary type sizes: the sheet rests as tall as the form's column; the entry of that date
+  below.) All four are in `Features/SignIn/Views` and
   `Core/UI/Components`; the view models and `SessionController` are unchanged.
   (1) **`SignInSheet` is split.** `SignInOptionsScreen` is the options as a page: the title, the three provider
   buttons centred in the smallest height seen (`restHeight`), the push of the email form, and the `SignInViewModel`,
   which it owns and cancels when it disappears (covered by the email form, or gone with its sheet). `SignInSheet`
-  keeps the `NavigationStack`, Close, the detents and their selection (`restDetent`, `formDetent`),
+  keeps the `NavigationStack`, Close, the detents and their selection (`restDetent`, `formDetent`) (superseded
+  2026-12-05: the stored detent and `formDetent` are gone; the sheet keeps `isLarge` and derives one `detent`
+  binding from it and `restDetent`; below),
   `lilyFormSheet()`, the popup and the dismissal once a user exists. The split serves the one-layer-of-sheets rule
   (`design-and-ui.md`, same date): the guest's profile pushes the same page on its own stack with
   `detent: .constant(.large)`, that sheet being full height already. For the same rule the sign-up footnote's two
@@ -130,7 +134,10 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   detent, and a swipe there grew the sheet instead of scrolling, so at that size the last lines were out of reach.
   `SignInSheet` sets `.presentationContentInteraction(.scrolls)`: a swipe on the form scrolls it and the sheet
   keeps its size. The UI test swipes from the sheet's lower half, because a swipe that starts on the title, under
-  the bar, is still the bar's.
+  the bar, is still the bar's. (Superseded 2026-12-05: the owner read a form that scrolls at rest as text that
+  does not fit, so the sheet now rests as tall as the sign-up form's column and nothing is cut.
+  `.presentationContentInteraction(.scrolls)` stays for a column that even the fitted sheet cannot hold; the UI
+  test is replaced. The entry of that date below.)
   (3) **Show password.** `PasswordField` (`Core/UI/Components`) is one SwiftUI `SecureField` with an eye at its
   trailing edge (`auth-password-reveal`; `DesignTokens.Symbols.passwordShow` "eye" and `passwordHide` "eye.slash";
   read out as `AppBranding.showPasswordAction` / `hidePasswordAction`, "Show password" / "Hide password", in the seven
@@ -179,7 +186,8 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   `testTheEyeShowsThePasswordAndKeepsTheKeyboard` (the shown text, `auth-password-shown`, reads as typed; the
   secure field keeps the focus through the eye both ways; typed on after showing and after hiding, the password
   ends as "long-enough!?"), `testAChangeOfStepHidesTheShownPassword` (the shown text goes with the step) and
-  `testTheSignUpFormScrollsInTheHalfSheet`; in `LilySignInTests.swift`:
+  `testTheSignUpFormScrollsInTheHalfSheet` (replaced 2026-12-05 by `testTheSignUpFormRestsWhereAllOfItShows`); in
+  `LilySignInTests.swift`:
   `testEmailSignUpConfirmsWithTheCodeAndLandsInApp` (the two actions touch; seven typed digits leave six) and
   `testSignUpShowsTheAgreementFootnoteWithWorkingLinks` (the terms are a page pushed over the form, Back returns
   to it with the email kept); `LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet` (the options
@@ -201,7 +209,9 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   never moves under it). `settleSheet()`, called on a change of `restsLarge` and of `viewModel.isBusy`, grows the
   sheet for what needs it and gives the size back when nothing does, never while a call is out (`guard restsLarge ||
   !viewModel.isBusy`). `goBack()` sets the detent to medium itself, since the code step keeps the sheet large focused
-  or not and the options rest half.
+  or not and the options rest half. (2026-12-05: "medium" asked by the form now means wherever the sheet rests,
+  which for the sign-up form is taller than half; `goBack()` therefore also clears the height the form reported, so
+  the options rest half. The entry of that date below.)
   The focus is bound on the fields themselves, not on the containers around them. `PasswordField<Focus>` and
   `CodeBoxesField<Focus>` (`Focus: Hashable`) take `focus:` (a `FocusState<Focus?>.Binding`) and `focusValue:` and put
   `.focused(focus, equals: focusValue)` on the secure field and on the code's text field. A binding on the password's
@@ -247,3 +257,84 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   profile sheet); and on a stalled network the last word can take up to 3 s for the push device's unregistration
   and 3 s for the statistics flush, one after the other, during which the inert landing stands over a shell that
   takes no touches.
+- **The sign-in sheet rests as tall as the form it shows (2026-12-05, round 5 of the owner's corrections; the
+  owner's second recording from the phone, iOS 27).** On the sign-up form ("Create your account") at rest, the
+  agreement under the buttons stood cut at the half sheet's bottom edge (`phone-sign-up-footnote-cut.png`). The
+  form scrolled there by design since 2026-12-03 (above, "(2) The sign-up form scrolls in the half sheet"); the
+  owner reads a cut line at rest as text that does not fit. The evidence is under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`.
+  The rule. The sheet rests half while what the form says shows there, and otherwise as tall as shows the form's
+  whole column. `SignInFormFit` (`lily/Features/SignIn/Models/SignInFormFit.swift`, a `nonisolated` value with no
+  view in it; `Features/SignIn/Models` is a new folder) holds three heights: `contentHeight`, the form's column
+  with its padding, zero while no form is laid out; `topInset`, what stands over a page of the sheet, the bar; and
+  `bottomInset`, the sheet's own bottom inset, which a page may draw under. `restHeight(overHalf:footPadding:)`
+  answers the height of the resting sheet that shows the whole column, `contentHeight + topInset - bottomInset`,
+  or `nil` while the half sheet already shows all of it but the column's own padding at its foot (that height
+  less `footPadding` is no more than `half`), and `nil` with no column.
+  Who writes what. `EmailSignInView` takes `fit: Binding<SignInFormFit>` and reports its column's height through
+  `onGeometryChange` on the column. `SignInOptionsScreen` takes `formFit:` the same way, hands it on to the form
+  and writes the two insets from its own `GeometryReader` (`onChange(of: proxy.safeAreaInsets, initial: true)`),
+  not while the email form is presented: the options page is at rest when it is read, and on the form the
+  keyboard and the push move those insets about. The options page also clears `contentHeight` whenever the email
+  form stops being presented (`onChange(of: viewModel.isEmailFormPresented)`), however it left, so the sheet
+  never goes on resting for a form that is gone; the clear runs in `.smooth(Duration.normal)`, the animation of
+  the form's own way back, so a pop that did not go through `goBack()` shrinks the sheet where it would have
+  snapped. `SignInSheet` owns the value (`formFit`). Both parameters
+  default to a constant, which the guest's profile leaves: its sheet is full height already and nothing reads
+  the fit there.
+  The sheet. `SignInSheet` keeps `isLarge` where it stored a detent, and reads the half sheet's height once, as
+  the sheet comes up (`halfHeight`, from `onGeometryChange` on its stack, taken from the first positive sample
+  while the detent is `.medium`). `restDetent` is `.large` at the accessibility type sizes, as before; else
+  `.height(fit)` when `formFit.restHeight(overHalf: halfHeight, footPadding:
+  DesignTokens.Layout.signInColumnPadding)` answers one; else `.medium`. `signInColumnPadding` is a new token
+  (`lily/Config/DesignTokens+Layout.swift`, equal to `Spacing.xl`, 24): the padding around the columns of both
+  pages of the sheet and the foot padding of the fit are one value, because the fitted height counts the form's
+  padding at the foot as room the half sheet may cut.
+  The detents are `[restDetent, .large]` and the selection is one derived binding, `detent`: it reads `isLarge ?
+  .large : restDetent` and a write sets `isLarge` to whether `.large` was asked. So the detents on offer and the
+  one selected never disagree, which a stored `.medium` would have once the rest became a height; and the
+  form's ask for `.medium` when the focus goes (`settleSheet()`, `goBack()`) means wherever the sheet rests, the
+  job `formDetent` had. Nothing is reset on a change of type size, as the stored detent had to be: the detent is
+  derived, and `restDetent` answers for the new size. `EmailSignInView.goBack()` clears `fit.contentHeight` in
+  the same animation in which it asks for `.medium`, so the sheet shrinks with the pop and the providers rest
+  half again; the options page's clearing covers every other way out, in the same animation.
+  `.presentationContentInteraction(.scrolls)` stays: a column the fitted sheet still cannot hold (the largest
+  type sizes short of the accessibility ones) scrolls at rest.
+  Measured on the simulator (iPhone 17 Pro, iOS 26.5), facts worth keeping. A `.height(h)` detent gives the
+  sheet's root content a geometry height of exactly h, the bottom safe-area inset left out. `.medium` gives
+  435.67 there, not half of the 778 `maxDetentValue`, which is why the half height is read from the sheet and
+  not reckoned. On a page of the sheet the bar is a 70 pt top inset and the bottom inset is 34. In English at
+  the default type size the form's column is 416.67 tall in sign-in mode: 416.67 + 70 - 34 = 452.67, 17 pt over
+  half, all of it inside the column's 24 pt foot padding, so the sheet stays half and the push from the
+  providers moves nothing. In sign-up mode it is 474.33: the rest height is 510.33, about 75 pt over half. In
+  Russian at the XL type size the sign-in column is 426.33, 2.7 pt more than the half sheet shows, so there the
+  sheet grows 26.67 pt, to 462.33, as the email form is pushed, and rests at 544.33 for the sign-up form. The
+  column reported no transient heights during the push, two values only. The form's own scroll-view insets
+  cannot be used for this: during the push they pass through top 93.67 and bottom 0, and with the keyboard up
+  the bottom is 308; that is why the options page supplies them.
+  Two reviews of the round (same day) and what they changed. The first: the one token for the columns' padding
+  and the fit's foot padding, where `Spacing.xl` stood in three places; the options page's clearing of the
+  column's height, where `goBack()` alone cleared it; the half height taken only from a positive sample; and the
+  sheet's reset on a change of type size removed, the detent being derived. The second: the options page's
+  clearing is animated, where it snapped the sheet to half.
+  Tests. Unit, `SignInFormFitTests` (`lilyTests/SignIn/SignInFormFitTests.swift`, `@MainActor`), four cases:
+  `nothingToFit` (no form laid out, the sheet rests half), `halfShowsIt` (a column the half sheet shows whole,
+  or all but its foot padding, exactly the padding over included), `tallerThanHalf` (a point more than the
+  padding over, and the sign-up form's 474: the height that shows all of it, padding too) and
+  `withoutABottomInset` (no bottom inset to draw under, so the sheet is that much taller). UI, in
+  `lilyUITests/LilySignInTests+Fields.swift`: `testTheSignUpFormRestsWhereAllOfItShows` replaces
+  `testTheSignUpFormScrollsInTheHalfSheet`. It notes the back button's row with the sign-in form in the half
+  sheet, changes to sign-up, drops the keyboard with Return on the password, and asserts that the row rests more
+  than 20 pt higher than at half and below three tenths of the screen (taller than half, short of the whole
+  screen), that the agreement is hittable and wholly on screen with no scroll, and that after Back the Close
+  button's row is where the back button's stood at half, within 2 pt. No test walks the fitted height in
+  another language or at another type size, or a way out of the form other than Back.
+  Evidence, from the simulator: `sim-sign-in-half_sign-up-fitted_options-half.png` (the sign-in form in the half
+  sheet, the sign-up form in the fitted sheet with the agreement whole, the providers half again),
+  `sim-sign-up-drag-to-rest-frames.png` (the sign-up form from the whole sheet with the keyboard up down to its
+  rest, cut into frames) and the first two frames of
+  `sim-russian-xl-sign-in_sign-up_plus-after-reselect_plus-after-tab.png` (Russian at XL: the sign-in form in a
+  sheet a little taller than half, and the sign-up form with the agreement whole).
+  Open: not checked on the phone (iOS 27); the numbers above are the simulator's, and the rule reads them from
+  the running sheet, not from constants. Supersedes, above: the stored detent with `formDetent`, and for the
+  ordinary type sizes "the sign-up form scrolls in the half sheet" of 2026-12-03.

@@ -57,7 +57,7 @@ extension LilySmokeTests {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the link leaves the app for the page")
     }
 
-    /// The panel at rest and pulled up, for a guest: the "+" gives it the room, the way to the event's page is there
+    /// The panel at rest and pulled up, for a guest: the "+" rides above it, the way to the event's page is there
     /// from the start, the grabber shows what the host wrote, the join leads to sign-in, and the close button puts
     /// it all back.
     @MainActor
@@ -67,11 +67,12 @@ extension LilySmokeTests {
         zoomMapIn()
         let create = app.buttons["events-create"]
         XCTAssertTrue(create.waitForExistence(timeout: 5))
+        let resting = create.frame
 
         let pin = mapPin("Hills ride")
         let panel = app.otherElements["map-selected-card"]
         selectOnMap(pin, showing: panel)
-        XCTAssertTrue(waitUntilNotHittable(create), "the + must give the panel its room")
+        assertRidesAbove(create, panel, "the + must ride above the panel")
         let page = app.buttons["map-panel-page"]
         let details = labelled("60 km with two proper climbs")
         XCTAssertTrue(page.exists, "at rest the panel already links to the event's page")
@@ -79,11 +80,12 @@ extension LilySmokeTests {
 
         app.buttons["map-panel-grabber"].tap()
         XCTAssertTrue(details.waitForExistence(timeout: 5), "pulled up, the panel shows what the host wrote")
+        assertRidesAbove(create, panel, "the + must follow the panel as it is pulled up")
         page.tap()
         XCTAssertTrue(app.navigationBars["Hills ride"].waitForExistence(timeout: 5), "the link opens the event")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(details.waitForExistence(timeout: 5), "back from the event the panel is as it was left")
-        XCTAssertTrue(staysNotHittable(create), "back from the event the + still gives the panel its room")
+        assertRidesAbove(create, panel, "back from the event the + still rides above the panel")
 
         let join = app.buttons["map-panel-primary"]
         XCTAssertEqual(join.label, "Join")
@@ -96,29 +98,19 @@ extension LilySmokeTests {
         app.buttons["map-panel-close"].tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "the close button sends the panel away")
         waitUntilHittableAndStill(create)
+        XCTAssertEqual(create.frame, resting, "the + comes back down with the panel gone")
+
+        // The panel left pulled up was taller than the one that comes next at rest.
+        selectOnMap(pin, showing: panel)
+        assertRidesAbove(create, panel, "the + must ride above the next panel as it stands")
     }
 
-    /// The "+" stays in the tree while the panel is up (it fades, and a menu cannot be hidden from the tree), so
-    /// what tells it gone is that a touch no longer reaches it.
+    /// The "+" stands still, within reach, wholly above the panel's top edge and close over it.
     @MainActor
-    private func waitUntilNotHittable(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while isOnScreenAndHittable(element), Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        }
-        return !isOnScreenAndHittable(element)
-    }
-
-    /// Whether nothing brings the element back within reach for a while: a pop is still running when the screen
-    /// under it first counts as there.
-    @MainActor
-    private func staysNotHittable(_ element: XCUIElement, for duration: TimeInterval = 2) -> Bool {
-        let deadline = Date().addingTimeInterval(duration)
-        while Date() < deadline {
-            if isOnScreenAndHittable(element) { return false }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
-        return true
+    private func assertRidesAbove(_ create: XCUIElement, _ panel: XCUIElement, _ message: String) {
+        waitUntilHittableAndStill(create)
+        XCTAssertLessThanOrEqual(create.frame.maxY, panel.frame.minY, message)
+        XCTAssertLessThan(panel.frame.minY - create.frame.maxY, 40, message)
     }
 
     /// The panel under the finger: a drag up pulls it up, a drag down folds it, and a drag down from rest sends it

@@ -22,6 +22,11 @@ nonisolated extension DesignTokens.Layout {
     static let mapPanelMeterWidth: CGFloat = 48
     /// The close button's circle.
     static let mapPanelCloseSize: CGFloat = 30
+    /// From the panel's top edge to the layout box of the floating "+" riding above it (`FloatingButtonLift`); the
+    /// drawn circle overhangs its box by about 3 pt, so about 9 pt of air shows.
+    static let floatingButtonPanelGap: CGFloat = 12
+    /// The room kept free under the top of the map, for the location button the "+" must not ride into.
+    static let floatingButtonTopClearance: CGFloat = 64
     /// A panel title wraps to this many lines before it is cut; so do the description and the host's wish once the
     /// panel is pulled up.
     static let mapPanelTitleLines = 2

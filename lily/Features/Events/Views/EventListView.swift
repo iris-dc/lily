@@ -19,8 +19,10 @@ struct EventListView<Header: View>: View {
     /// The wizard behind `presentedSheet`'s wizard case, made once per presentation in `present(_:)` and owned above
     /// both presenters, so a mid-flow width-class change re-hosts the same flow instead of destroying it.
     @State var wizardModel: AppCreationWizardModel?
-    /// Whether the map has its panel up: the "+" gives it the room.
-    @State var isMapPanelUp = false
+    /// How far up the map's panel reaches, zero with none: the "+" rides above it.
+    @State var mapPanelReach: CGFloat = 0
+    /// The height of the area the "+" floats in.
+    @State private var floatingAreaHeight: CGFloat = 0
     /// The header's measured height: a spinner or empty state is centred in what the screen leaves under it.
     @State var headerHeight: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -76,6 +78,11 @@ struct EventListView<Header: View>: View {
         // the detail is right on return, not only on the next appearance.
         .task(id: dependencies.eventChanges.version) { await viewModel.loadIfStaleNearTheUser() }
         .onChange(of: presentation) { viewModel.presentationChanged(to: presentation) }
+        // The map that told the reach is gone with its panel, and the next one starts with none. Here and not on
+        // the "+", which a change of layout takes away in the same turn.
+        .onChange(of: showsMapAlone) {
+            if !showsMapAlone { mapPanelReach = 0 }
+        }
         // Coming back to the foreground is the one moment location permission may have changed (Settings), and the
         // user may have moved meanwhile, so the position is asked for again; the cache answers within its TTL.
         .onChange(of: scenePhase) {
@@ -106,27 +113,24 @@ struct EventListView<Header: View>: View {
         }
     }
 
-    /// The button floats inside the safe area, so it sits above the floating tab bar rather than under it; the corner
-    /// paddings carry the fourth design round's down-left nudge.
+    /// The button floats inside the safe area, so it sits above the floating tab bar rather than under it; where it
+    /// rests over the bottom edge is `ridesAbovePanel`'s, and the trailing padding carries the design's leftward nudge.
     private func withCreateButton(_ content: some View) -> some View {
         ZStack(alignment: .bottomTrailing) {
             content
-            // Faded, never taken out: a glass button put back into the tree comes in with the system's own
-            // materialising, which over a fade of ours read as a blink. Its menu stays in the accessibility tree
-            // whatever is asked of it, and creating is as valid with a panel up as without.
             CreateButton { kind in presentForUser(.wizard(CreationSeed(kind: kind))) }
+                .ridesAbovePanel(reach: panelReachUnderCreateButton, in: floatingAreaHeight)
                 .padding(.trailing, DesignTokens.Layout.floatingButtonTrailingPadding)
-                .padding(.bottom, DesignTokens.Layout.floatingButtonBottomPadding)
-                .opacity(hidesCreateButton ? 0 : 1)
-                .allowsHitTesting(!hidesCreateButton)
-                .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: hidesCreateButton)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { floatingAreaHeight = $0 }
     }
 
-    /// On a phone the map's panel stands where the "+" floats, so the "+" is away while the panel is up; on a wider
-    /// map the panel is a column at the leading edge and the two never meet.
-    private var hidesCreateButton: Bool { showsMapAlone && isMapPanelUp && !layoutMode.isRegular }
+    /// On a phone the map's panel stands where the "+" floats, so the "+" rides above it; on a wider map the panel
+    /// is a column at the leading edge and the two never meet.
+    private var panelReachUnderCreateButton: CGFloat {
+        showsMapAlone && !layoutMode.isRegular ? mapPanelReach : 0
+    }
 
     /// What the map needs from this screen: the makers behind its panel and the screen's one sheet slot.
     var mapHost: EventsMapHost {
@@ -137,7 +141,7 @@ struct EventListView<Header: View>: View {
 
     /// The map beside the content column: always there, nothing floating over it, its panel at its own bottom.
     private var mapPane: some View {
-        EventsMapView(viewModel: viewModel, isPanelUp: $isMapPanelUp, host: mapHost)
+        EventsMapView(viewModel: viewModel, panelReach: .constant(0), host: mapHost)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.exploreMapPane)
     }

@@ -10,6 +10,8 @@ struct EmailSignInView: View {
     /// The sheet's detent, the sheet's own state: the form grows the sheet before a field takes the focus and gives it
     /// back when the focus goes (`focus(_:)`, `goBack`).
     @Binding private var detent: PresentationDetent
+    /// What the form needs of the resting sheet, the sheet's to act on; the form reports its column's height.
+    @Binding private var fit: SignInFormFit
     private let language: AppLanguage
     /// The legal document pushed over the form.
     @State private var presentedLegal: LegalDocument?
@@ -19,10 +21,14 @@ struct EmailSignInView: View {
 
     private enum Field { case email, password, code }
 
-    init(session: SessionController, language: AppLanguage, detent: Binding<PresentationDetent>) {
+    init(session: SessionController,
+         language: AppLanguage,
+         detent: Binding<PresentationDetent>,
+         fit: Binding<SignInFormFit> = .constant(SignInFormFit())) {
         _viewModel = State(initialValue: EmailSignInViewModel(session: session))
         self.language = language
         _detent = detent
+        _fit = fit
     }
 
     /// A scroll view, not a fixed column: at accessibility type sizes the form with the keyboard up outgrows the sheet,
@@ -45,8 +51,9 @@ struct EmailSignInView: View {
                         agreementFootnote
                     }
                 }
-                .padding(DesignTokens.Spacing.xl)
+                .padding(DesignTokens.Layout.signInColumnPadding)
                 .readableColumn()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fit.contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -165,8 +172,12 @@ struct EmailSignInView: View {
     }
 
     private func goBack() {
-        // The options rest half, whatever kept the whole sheet for the form (the code step does, focused or not).
-        withAnimation(.smooth(duration: DesignTokens.Duration.normal)) { detent = .medium }
+        // The options rest half, whatever kept the sheet taller for the form: the code step, focused or not, and a
+        // column the half sheet cut.
+        withAnimation(.smooth(duration: DesignTokens.Duration.normal)) {
+            fit.contentHeight = 0
+            detent = .medium
+        }
         guard focusedField != nil else {
             dismiss()
             return

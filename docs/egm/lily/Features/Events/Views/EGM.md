@@ -27,8 +27,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   dependencies: AppDependencies, refreshHeader: @escaping () async -> Void, @ViewBuilder header:)`. State:
   `presentation: EventsPresentation`, `presentedSheet: ExploreSheet?`,
   `wizardModel: AppCreationWizardModel?` (made once per presentation in `present(_:)`, owned above
-  both presenters so a mid-flow width-class change re-hosts the wizard), `isMapPanelUp` (2026-12-04, written by
-  the map), `headerHeight`. Members: `showsMapAlone`,
+  both presenters so a mid-flow width-class change re-hosts the wizard), `mapPanelReach: CGFloat` (2026-12-05: how
+  far up the map's panel reaches, zero with none, written by the map; `isMapPanelUp: Bool` for the day before),
+  `headerHeight`. Members: `showsMapAlone`,
   `sheetContent(for:)` (sign-in and, since 2026-12-04, the invite sheet of `.inviteToEvent(id)` and of
   `.inviteToTournament(id)`; the shared presenter hosts the wizard itself, since 2026-11-14),
   `mapHost: EventsMapHost` and `presentFromMap(_ sheet: ExploreSheet)` (2026-12-04, what the map's panel gets),
@@ -178,9 +179,11 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (full screen on the iPhone, like the create forms; a dropdown popover before 2026-11-05), the filled/outline glyph and
   the VoiceOver value on the button, one `filterPanelOpened`/`filterPanelClosed` pair per sheet session.
 - `EventsMapView` (`lily/Features/Events/Views/EventsMapView.swift`): `init(viewModel: EventListViewModel,
-  isPanelUp: Binding<Bool>, host: EventsMapHost)` (2026-12-04; `trailingInset: CGFloat = 0` before, room kept free
-  beside the selected cards for a floating button): `isPanelUp` tells the screen whether the selected pin's panel
-  is up, `host` is what the panel needs from that screen;
+  panelReach: Binding<CGFloat>, host: EventsMapHost)` (2026-12-05; `isPanelUp: Binding<Bool>` on 2026-12-04, and
+  before that `trailingInset: CGFloat = 0`, room kept free beside the selected cards for a floating button):
+  `panelReach` tells the screen how far up from the bottom of the safe area the selected pin's panel reaches,
+  zero with none, for a screen that floats something where the panel stands; `host` is what the panel needs
+  from that screen;
   `EventMapPin(symbolName: String, isSelected: Bool, count: Int = 1, selectionAnimation: Animation? = nil)`
   (`lily/Features/Events/Views/EventsMapView.swift:EventMapPin`; the glyph is its member's, the sport of a game or
   the trophy of a tournament, where it took `type: EventType` before tournaments joined the map on 2026-12-04;
@@ -271,21 +274,37 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `.sideBySide` draws the content column at
   `DesignTokens.Layout.exploreContentFraction` beside a permanent map pane (`accessibilityElement(children:
   .contain)` before `AccessibilityIdentifiers.exploreMapPane`) with no picker. The create button is always in
-  the tree and is hidden by fading while `hidesCreateButton` (`showsMapAlone && isMapPanelUp &&
-  !layoutMode.isRegular`, 2026-12-04): on a compact width, with the map as the whole content and its panel up,
-  the "+" goes to `opacity(0)` with `allowsHitTesting(false)` under `.animation(.easeInOut(duration:
-  Duration.fast), value: hidesCreateButton)` on the button itself, and comes back the same way when the panel
-  goes, since on a phone the panel stands where the "+" floats. It is faded and never taken out (it was removed
-  on an opacity transition, at `.zIndex(1)`, until round 4 of 2026-12-04): a glass button put back into the tree
-  comes in with the system's own materialising, which over the app's fade the owner saw as a blink on the phone
-  (iOS 27; not reproduced on the iOS 26.5 simulator, so the phone check is owed). The faded button is not hidden
-  from accessibility: `.accessibilityHidden(true)` does not take a SwiftUI `Menu` out of the accessibility tree,
-  and creating is as valid with a panel up as without; a UI test therefore asks whether a touch reaches the "+",
-  not whether it exists. On a regular width the panel is a
-  column at the leading edge and the two never meet, so the "+" stays; in `.sideBySide` it is over the content
-  column whatever the pane's panel does
+  the tree and rides above the map's panel (2026-12-05): `withCreateButton` puts
+  `.ridesAbovePanel(reach: panelReachUnderCreateButton, in: floatingAreaHeight)` on `CreateButton`, before its
+  trailing padding (`floatingButtonTrailingPadding`), the one padding the screen gives the button: the modifier
+  rests it `floatingButtonBottomPadding` above the bottom edge itself
+  (`lily/Core/UI/Layout/FloatingButtonLift.swift:View.ridesAbovePanel(reach:in:)`,
+  [Layout](../../../Core/UI/Layout/EGM.md)). `panelReachUnderCreateButton` is `mapPanelReach` while
+  `showsMapAlone && !layoutMode.isRegular` and zero otherwise; `floatingAreaHeight` is the height of the
+  `ZStack` the content and the button share, read by `onGeometryChange`. `onChange(of: showsMapAlone)` on the
+  screen's `body`, beside the one for `presentation`, sets `mapPanelReach` to zero when the map leaves the
+  screen: the map that told the reach is gone with its panel, and the next one starts with none. It stands on
+  `body` and not on the "+", which a change of layout (an iPad window going from compact straight to wide) takes
+  away in the same turn, the zero then never being written. So on a compact width, with the map as the whole
+  content and its panel up, the "+" stands above the panel's top edge, `DesignTokens.Layout.floatingButtonPanelGap`
+  (12 pt) from the edge to the button's layout box, about 9 pt of air as drawn, since on a phone the panel
+  stands where the "+" floats: it rises with the panel, keeps above it as it is pulled up, comes down beside it
+  as it folds, and comes down after it once it has gone. A page pushed over the map, or another tab, leaves the
+  "+" where it is, the reach not being taken back when the map disappears. While it fits it is never hidden and
+  a touch reaches it, so creating is as valid with a panel up as without. Where the room above the panel cannot
+  hold it under the map's location button (`floatingButtonTopClearance`, 64 pt) it fades away, taking no touch
+  until it is back in sight, and comes back when there is room; a faded `Menu` stays in the accessibility tree
+  (`.accessibilityHidden(true)` does not take it out). The screen itself puts no opacity, hit-testing or
+  animation on the button. Before: on 2026-12-04 the "+" was taken out of the tree on an opacity transition
+  while the panel was up, and from round 4 of that day faded in place under `hidesCreateButton`. The owner saw
+  it blink on the phone (iOS 27) both ways, and a frame-by-frame cut of the phone's recording showed the fade
+  itself steady: what blinks is the corner, where the panel's red Join and round Directions button leave and a
+  round red "+" arrives a frame later (`docs/notes/events.md`, 2026-12-05). On a regular width the panel is a
+  column at the leading edge and the two never meet, so the "+" stays where it rests; in `.sideBySide` it is
+  over the content column whatever the pane's panel does, and the pane's map is handed `panelReach:
+  .constant(0)`, nothing floating over it
   (`lily/Features/Events/Views/EventListView.swift:EventListView.withCreateButton`,
-  `EventListView.hidesCreateButton`).
+  `EventListView.panelReachUnderCreateButton`, `EventListView.mapPane`, `EventListView.body`).
 - `listContent` (`EventListView+Content`) switches on `viewModel.screenState` (the view model's own
   `EventListScreenState`, see [ViewModels](../ViewModels/EGM.md)): `.loading` a
   `ProgressView`, `.failed` / `.empty` / `.filteredOut` an `EmptyStateView` (filtered-out offers
@@ -294,6 +313,7 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   all with the map.
 - Triggers (`EventListView`): `.task(id: dependencies.eventChanges.version)` → `loadIfStaleNearTheUser()`;
   `scenePhase` becoming `.active` → `refreshUserLocation()`; `presentation` change → `presentationChanged(to:)`;
+  `showsMapAlone` turning false → `mapPanelReach = 0` (2026-12-05);
   `navigation.pendingCreate` (with `initial: true`) → `consumePendingCreate()`, which applies
   `CreateIntentPolicy.decide` and clears `pendingCreate` when consumed.
 - `presentForUser` routes the "+"'s request through `CreateIntentPolicy.sheet(for:isSignedIn:)`: a guest gets
@@ -420,9 +440,17 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   one implicit `.snappy(Duration.fast)` on `selectedStackID` (nil
   under Reduce Motion, read from `\.motion`); the panel sits at `.zIndex(1)`, so it leaves above the map instead of
   sliding out under it. The
-  map tells its screen whether the panel is up: `onChange(of: selectedStack != nil, initial: true)` writes
-  `isPanelUp`, `onDisappear` sets it `false`, and `onAppear` writes it again, since a page pushed over the map
-  makes it disappear with its selection kept.
+  map tells its screen how far up the panel reaches (2026-12-05; whether it was up, `isPanelUp`, the day
+  before). `panelHeight` is the panel's height with the `Spacing.sm` of air under it, read by `onGeometryChange`
+  on the padded panel. It is kept from one pin's panel to the next, so the reach never drops between them, and
+  set back to zero when the selection clears (`onChange(of: selectedStack == nil)`): a panel dismissed while
+  pulled up would otherwise be told as the next one's reach, sending the screen's button too high and then down
+  again. The private `reach` is that height while a stack is selected and zero otherwise, so a first panel's
+  reach is told once it has been laid out. `onChange(of: reach, initial: true)` is the one place `panelReach` is
+  written: on every change, and never taken back on disappearing. A page pushed over the map, or another tab,
+  leaves the panel up, and the screen that floats over it is as it was on the way back (an `onAppear` and
+  `onDisappear` pair, as `isPanelUp` had, replayed the button's rise on every return)
+  (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.body`, `EventsMapView.selectedStackPanel`).
   Since 2026-12-04 the map answers every tap itself: `.gesture(MapTapGesture { ... })` on the `Map` inside a
   `MapReader`
   (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture`, a `UIGestureRecognizerRepresentable` over a
@@ -646,7 +674,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   corner the controls stand in, and `enclosingMap(of:)` finds the map; `MapSelectionEchoTests.swift` was deleted
   with its type that day) and, for
   what the panel's main control offers and `show`,
-  `EventPanelActionTests.swift`; the panel's drag is `lilyTests/UI/PullUpPanelDragTests.swift`); the screens are
+  `EventPanelActionTests.swift`; the panel's drag is `lilyTests/UI/PullUpPanelDragTests.swift`, and how far the
+  "+" rises above the panel, and when it moves, `lilyTests/UI/FloatingButtonLiftTests.swift`, 2026-12-05); the
+  screens are
   exercised by `./scripts/ci.sh ui`
   (`lilyUITests`; `LilyEventEditTests.openEditSheet` reaches the edit sheet through "event-more" then "event-edit"
   since 2026-11-29, and a non-host's detail is asserted to have no "event-more").
@@ -655,12 +685,16 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `testATapOnTheMapHidesTheSelectedCard` (a tap beside the pins and the first tap of a double tap hide the panel;
   a tap on the pin's title, a pan and a pinch keep it; the pan goes up, so the pin stays clear of the panel under
   it; and after the double tap the pin's frame has changed, so a double tap still zooms the map),
-  `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (no touch reaches the "+" while the panel is up,
-  `waitUntilNotHittable` over `isOnScreenAndHittable`, since the faded button stays in the tree; the page link is
-  there at rest and the description is not; the grabber shows the description; the link opens the
-  event and Back returns to the pulled-up panel with the "+" still out of reach, watched for two seconds after the
-  pop, `staysNotHittable`; a guest's Join presents sign-in;
-  the close button sends the panel away and the "+" takes a touch again) and `testTheMapPanelFollowsADrag` (a drag
+  `testTheMapPanelPullsUpAndSendsAGuestToSignIn` (the "+" rides above the panel, 2026-12-05: `assertRidesAbove`
+  waits for it to be hittable and still and asserts its bottom edge at or above the panel's top and less than
+  40 pt over it, so a "+" left too high fails as one under the panel does; the page link is
+  there at rest and the description is not; the grabber shows the description, and the "+" has followed the
+  panel up; the link opens the event and Back returns to the pulled-up panel with the "+" still above it; a
+  guest's Join presents sign-in; the close button sends the panel away and the "+" is back in the frame it rested
+  in before the pin was selected; and the pin selected again, the panel having been closed while pulled up, has
+  the "+" riding above the next panel as it stands, at rest. Until 2026-12-05 the test asked that no touch reach
+  the "+" while the panel was up, through `waitUntilNotHittable` and `staysNotHittable`, both deleted) and
+  `testTheMapPanelFollowsADrag` (a drag
   up by the heading pulls the panel
   up, a drag down folds it, a tap on its words pulls it up again, the grabber folds it, and a drag down from rest
   sends it away; pulled up is told by the description, since the page link is there at rest too).
@@ -692,9 +726,21 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`: the selected pin over its
   neighbour (`crowded-pins-selected-on-top.png`), the panel at rest, pulled up and with nothing to pull up
   (`panel-rest.png`, `panel-up.png`, `panel-bare.png`) and the join and the leave on film
-  (`join-morph-frames.png`, `leave-morph-frames.png`, `joined.png`). No test pins the order the pins are drawn
-  in, the morph or the "+"'s fade; the "+" owes a look on the phone, where it blinked. The one-handed zoom itself
+  (`join-morph-frames.png`, `leave-morph-frames.png`, `joined.png`). The "+" riding above the panel (2026-12-05)
+  has its evidence under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`: the phone's
+  recording cut into frames (`phone-plus-return-frames-30fps.png`, `phone-plus-return-corner-frames.png`, and
+  `phone-plus-patch-redness-luma-per-frame.txt`, the "+"'s own fade steady at each of eight returns) and, from
+  the simulator, `sim-plus-rides-above-panel.png` (no panel, a panel at rest, pulled up, and closed again),
+  `sim-plus-rise-frames.png`, `sim-plus-fall-frames.png`, `sim-plus-follows-pull-up-frames.png` (the "+" keeping
+  above the panel as it is pulled up), `sim-plus-stays-on-return-from-tab-frames.png` (back from another tab the
+  "+" is already above the panel, with no second rise) and the last two frames of
+  `sim-russian-xl-sign-in_sign-up_plus-after-reselect_plus-after-tab.png` (the "+" after the pin was selected
+  again, and after the return from the tab). No test pins the order the pins are drawn in, the morph, the "+"'s
+  place on the way back from another tab, or its rise, fall and fades as drawn (which move it makes and after
+  what wait is `FloatingButtonLiftTests`'; the modifier that runs them is untested); the "+" owes a look on the
+  phone (iOS 27), where it blinked. The one-handed zoom itself
   was not verified by hand or on the phone, and XCUITest cannot synthesize it: `MapTapGestureTests.selectionTaps`
-  alone pins that its tap is left alone. Open: the selected pin can lie under the panel, one row taller now, and
-  the camera does not move to clear it; and the invisible "+" stays reachable by VoiceOver and Voice Control
-  while the panel is up (a `Menu` cannot be hidden from the tree), where what an activation does was not tried.
+  alone pins that its tap is left alone. Open: the selected pin can lie under the panel, and the camera does not
+  move to clear it; the lifted "+" can stand over a pin near the panel's top right corner; and where there is no
+  room above the panel the faded "+" stays reachable by VoiceOver and Voice Control (a `Menu` cannot be hidden
+  from the tree), where what an activation does was not tried.

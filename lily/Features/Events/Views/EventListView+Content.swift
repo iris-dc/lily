@@ -100,7 +100,7 @@ extension EventListView {
     @ViewBuilder
     var content: some View {
         if showsMapAlone {
-            EventsMapView(viewModel: viewModel, isPanelUp: $isMapPanelUp, host: mapHost)
+            EventsMapView(viewModel: viewModel, panelReach: $mapPanelReach, host: mapHost)
         } else {
             listContent
         }

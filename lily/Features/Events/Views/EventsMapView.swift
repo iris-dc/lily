@@ -7,19 +7,24 @@ import SwiftUI
 /// (`EventMapPanel`).
 struct EventsMapView: View {
     let viewModel: EventListViewModel
-    /// Whether the panel is up, for a screen that floats something where it stands.
-    @Binding var isPanelUp: Bool
+    /// How far up from the bottom of the safe area the panel reaches, zero with none: for a screen that floats
+    /// something where it stands.
+    @Binding var panelReach: CGFloat
     let host: EventsMapHost
     @State private var position: MapCameraPosition
     /// Set once the camera has been put on the user, at init or when the position arrived, so later drift never moves it.
     @State private var hasCenteredOnUser: Bool
     @State private var selectedStackID: EventMapStack.ID?
+    /// The panel's height with the air under it, as last laid out. Kept from one pin's panel to the next, so the
+    /// reach never drops between them; forgotten with the selection, or a panel left pulled up would be told as
+    /// the next one's reach.
+    @State private var panelHeight: CGFloat = 0
     @Environment(\.motion) private var motion
     @Environment(\.layoutMode) private var layoutMode
 
-    init(viewModel: EventListViewModel, isPanelUp: Binding<Bool>, host: EventsMapHost) {
+    init(viewModel: EventListViewModel, panelReach: Binding<CGFloat>, host: EventsMapHost) {
         self.viewModel = viewModel
-        _isPanelUp = isPanelUp
+        _panelReach = panelReach
         self.host = host
         let userRegion = Self.userRegion(for: viewModel)
         _position = State(initialValue: userRegion.map { .region($0) } ?? .userLocation(fallback: .automatic))
@@ -36,6 +41,8 @@ struct EventsMapView: View {
         stacks.first { $0.id == selectedStackID }
     }
 
+    private var reach: CGFloat { selectedStack == nil ? 0 : panelHeight }
+
     private var selectionAnimation: Animation? {
         motion.allowsMovement ? .snappy(duration: DesignTokens.Duration.fast) : nil
     }
@@ -51,10 +58,12 @@ struct EventsMapView: View {
         }
         // The panel rises on this; under Reduce Motion it cuts in place.
         .animation(selectionAnimation, value: selectedStackID)
-        .onChange(of: selectedStack != nil, initial: true) { _, isUp in isPanelUp = isUp }
-        // A page pushed over the map makes it disappear with its selection kept, so the way back says so again.
-        .onAppear { isPanelUp = selectedStack != nil }
-        .onDisappear { isPanelUp = false }
+        // Told on every change and never taken back on disappearing: a page pushed over the map, or another tab,
+        // leaves the panel up, and the screen that floats over it is as it was on the way back.
+        .onChange(of: reach, initial: true) { _, reach in panelReach = reach }
+        .onChange(of: selectedStack == nil) { _, isCleared in
+            if isCleared { panelHeight = 0 }
+        }
         // A pin the filter hides, or a stack a reload regrouped, must drop its selection too, or its panel would pop
         // out unanimated and pop back already selected when the type returns.
         .onChange(of: stacks.map(\.id)) {
@@ -130,6 +139,7 @@ struct EventsMapView: View {
                 .frame(maxWidth: layoutMode.isRegular ? DesignTokens.Layout.mapPanelMaxWidth : .infinity)
                 .padding(.horizontal, DesignTokens.Layout.mapPanelMargin)
                 .padding(.bottom, DesignTokens.Spacing.sm)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
                 .id(selectedStack.id)
                 .transition(panelTransition)
         }

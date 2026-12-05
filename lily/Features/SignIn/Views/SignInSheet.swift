@@ -5,10 +5,16 @@ import SwiftUI
 /// (`EmailSignInView.backButton`), so the two titles sit at one height; with a bar on the form alone, its title sat a
 /// bar's height lower than this one.
 struct SignInSheet: View {
-    /// Medium for the providers and the form at rest; the form grows the sheet to large before a field takes the focus,
-    /// so the keyboard never pushes the sheet and its bar's comings and goings move nothing, and gives it back when the
-    /// focus goes (`EmailSignInView.focus`).
-    @State private var detent: PresentationDetent = .medium
+    /// Whether the sheet is whole. At rest it is half for the providers and for a form the half sheet shows whole,
+    /// and as tall as the form's column otherwise (`restDetent`); the form grows it to large before a field takes
+    /// the focus, so the keyboard never pushes the sheet and its bar's comings and goings move nothing, and gives it
+    /// back when the focus goes (`EmailSignInView.focus`). The detent is read from this and from where the sheet
+    /// rests, so the detents on offer and the one selected never disagree.
+    @State private var isLarge = false
+    /// What the email form needs of the resting sheet.
+    @State private var formFit = SignInFormFit()
+    /// The half sheet's height, read once as the sheet comes up.
+    @State private var halfHeight: CGFloat?
     private let session: SessionController
     private let errorCenter: ErrorCenter
     /// Rides along for the legal documents the email form's sign-up footnote pushes.
@@ -24,15 +30,17 @@ struct SignInSheet: View {
 
     var body: some View {
         NavigationStack {
-            SignInOptionsScreen(session: session, language: language, detent: formDetent)
-                .onChange(of: typeSize, initial: true) { detent = restDetent }
+            SignInOptionsScreen(session: session, language: language, detent: detent, formFit: $formFit)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { closeButton }
                 }
         }
-        .presentationDetents([.medium, .large], selection: $detent)
-        // A page taller than the half sheet (the sign-up form with its footnote) scrolls there; a swipe that grew
-        // the sheet instead left its last lines out of reach at that size.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if halfHeight == nil, height > 0, detent.wrappedValue == .medium { halfHeight = height }
+        }
+        .presentationDetents([restDetent, .large], selection: detent)
+        // A page taller than the sheet at rest (the form at the largest type sizes short of the accessibility
+        // ones) scrolls there; a swipe that grew the sheet instead left its last lines out of reach at that size.
         .presentationContentInteraction(.scrolls)
         .lilyFormSheet()
         .errorPopup(errorCenter)
@@ -42,13 +50,23 @@ struct SignInSheet: View {
         }
     }
 
-    /// Where the sheet rests with no keyboard up: half, or full at the accessibility type sizes, where half shows the
-    /// title alone.
-    private var restDetent: PresentationDetent { typeSize.isAccessibilitySize ? .large : .medium }
+    /// Where the sheet rests with no keyboard up: half, as tall as the email form's column where half would cut it
+    /// (the sign-up form with its agreement), or full at the accessibility type sizes, where half shows the title
+    /// alone.
+    private var restDetent: PresentationDetent {
+        if typeSize.isAccessibilitySize { return .large }
+        guard let halfHeight,
+              let height = formFit.restHeight(overHalf: halfHeight,
+                                              footPadding: DesignTokens.Layout.signInColumnPadding) else {
+            return .medium
+        }
+        return .height(height)
+    }
 
-    /// The form's view of the detent: it asks for medium when the focus goes, which here means the resting detent.
-    private var formDetent: Binding<PresentationDetent> {
-        Binding(get: { detent }, set: { detent = $0 == .medium ? restDetent : $0 })
+    /// The sheet's detent, and the form's view of it: the form asks for medium when the focus goes, which here
+    /// means wherever the sheet rests.
+    private var detent: Binding<PresentationDetent> {
+        Binding(get: { isLarge ? .large : restDetent }, set: { isLarge = $0 == .large })
     }
 
     private var closeButton: some View {

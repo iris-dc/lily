@@ -1,7 +1,7 @@
 import XCTest
 
-/// The email form's fields: the eye that shows the password, and the half sheet that scrolls. A test declared in an
-/// extension is discovered by XCTest only when it is `@objc`.
+/// The email form's fields: the eye that shows the password, and the sheet resting where the form shows whole. A test
+/// declared in an extension is discovered by XCTest only when it is `@objc`.
 extension LilySignInTests {
     /// The eye shows the password as typed and hides it again over the one field, which keeps the focus and the
     /// keyboard through both and, typed on after either, everything typed before (a masked field that regains the
@@ -33,35 +33,38 @@ extension LilySignInTests {
                       "typing on after hiding keeps what was typed before")
     }
 
-    /// The sign-up form with its footnote is taller than the half sheet: a swipe scrolls it there, where it once grew
-    /// the sheet and left the last lines out of reach at that size.
+    /// The sign-up form with its agreement is taller than the half sheet, which once cut its last lines: the sheet
+    /// rests as tall as shows all of it, short of the whole screen, and goes back to half with the way back to the
+    /// providers.
     @objc @MainActor
-    func testTheSignUpFormScrollsInTheHalfSheet() {
+    func testTheSignUpFormRestsWhereAllOfItShows() {
         openEmailForm()
+        let back = app.buttons["auth-back"]
+        waitUntilHittableAndStill(back)
+        let halfY = back.frame.minY
         app.buttons["auth-mode-toggle"].tap()
-        let title = app.staticTexts["Create your account"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        // The mode change focuses the email field; Return on the password ends the editing, and the sheet rests half.
+        XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
+        // The mode change focuses the email field; Return on the password ends the editing, and the sheet rests.
         let password = app.secureTextFields["auth-password"]
         password.tap()
         XCTAssertTrue(waitForKeyboardFocus(password))
         password.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return drops the keyboard")
-        let back = app.buttons["auth-back"]
         waitUntilHittableAndStill(back)
         let restY = back.frame.minY
-        XCTAssertGreaterThan(restY, app.frame.height * 0.3, "the sheet is back at its half size")
+        XCTAssertGreaterThan(restY, app.frame.height * 0.3, "the sheet rests short of the whole screen")
+        XCTAssertLessThan(restY, halfY - 20, "and taller than half, for the agreement under the buttons")
 
         let footnote = app.staticTexts["auth-agreement"]
-        XCTAssertGreaterThan(footnote.frame.maxY, app.frame.maxY, "the footnote starts below the half sheet's fold")
-        // From the sheet's lower half: a swipe that starts on the title, under the bar, is the bar's.
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-        let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        low.press(forDuration: 0.05, thenDragTo: mid, withVelocity: .fast, thenHoldForDuration: 0)
-        waitUntilHittableAndStill(footnote)
-        XCTAssertEqual(back.frame.minY, restY, accuracy: 1, "the swipe scrolls the form; the sheet keeps its size")
-        XCTAssertTrue(footnote.isHittable, "the footnote scrolls into view in the half sheet")
+        XCTAssertTrue(footnote.isHittable, "the agreement shows without a scroll")
         XCTAssertLessThanOrEqual(footnote.frame.maxY, app.frame.maxY, "all of it")
+
+        back.tap()
+        let apple = app.buttons["Continue with Apple"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 5))
+        let close = app.buttons["sign-in-close"]
+        waitUntilHittableAndStill(close)
+        XCTAssertEqual(close.frame.minY, halfY, accuracy: 2, "the providers rest half again")
     }
 
     /// A mode change hides a shown password again: the code step and the way back to sign in never open on it.

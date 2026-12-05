@@ -312,11 +312,18 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `AppNavigation.leaveShell()` waits out before a sign-out ends the session; `viewerTransition 0.28`,
   `tabBarFade 0.15`, 2026-12-04: the tab bar's fade out before a detail hides it and in after it is shown again;
   `mapPanelLeave 0.1`, 2026-12-04: the fade of the map's panel as it leaves, shorter than the rise of the one
-  taking its place; named `mapCardLeave` for the hours that day the panel was cards),
+  taking its place; named `mapCardLeave` for the hours that day the panel was cards; since 2026-12-05 also how
+  long the floating "+" waits before it comes down, or fades back, after a panel that has gone,
+  `RidesAbovePanel`),
   `Layout` (`screenMargin = Spacing.lg`, `detailMargin = Spacing.xl`, `fieldHeight 50`, `controlHeight 44`, `popupMaxWidth 520`;
   the one-time code's boxes, 2026-12-03 (`CodeBoxesField`): `codeBoxHeight 56`, each box at least this tall,
   `codeBoxCursorWidth 1.5`, the accent rim of the box the next digit lands in, `codeDigitMinimumScale 0.6`, how far
   a digit shrinks at the largest type sizes;
+  `signInColumnPadding = Spacing.xl` in `+Layout.swift`, 2026-12-05: the padding around the columns of the
+  sign-in sheet's two pages (`SignInOptionsScreen.column`, `EmailSignInView.body`) and the foot padding
+  `SignInSheet.restDetent` hands `SignInFormFit.restHeight(overHalf:footPadding:)`, one token because the sheet's
+  fitted height counts the email form's padding at the foot as room the half sheet may cut
+  (`lily/Config/DesignTokens+Layout.swift:DesignTokens.Layout`);
   iPad `wideMinWidth 1000`, `readableWidth 720`, `cardMinWidth 340`, `cardMaxWidth 520`, `chatsSidebarIdealWidth 360`),
   `Opacity` (`glassTint 0.22`, `glassUnderlay 0.35` (2026-12-04: the black laid under every plain glass surface,
   `LilyTheme.glass`, and under the tab bar, one value so the cards and the bar are the same darkness; it replaced
@@ -363,7 +370,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   drag travels before the panel reads it as one), `mapPanelDragThreshold 40` (how far to pull it up, fold it or
   send it away), `mapPanelDragResistance 0.2` (the share of the finger's travel the panel follows where the drag
   leads nowhere at once), `mapPanelMarkSize 44`, `mapPanelMeterWidth 48`, `mapPanelCloseSize 30`,
-  `mapPanelTitleLines 2`, `mapPanelDescriptionLines 4`, `mapPanelWishLines 2`; `Opacity.mapPanelGrabber 0.3`,
+  `mapPanelTitleLines 2`, `mapPanelDescriptionLines 4`, `mapPanelWishLines 2`, and since 2026-12-05, for the
+  floating "+" that rides above the panel on a phone (`FloatingButtonLift`, `lily/Core/UI/Layout`),
+  `floatingButtonPanelGap 12` (from the panel's top edge to the button's layout box; the drawn circle overhangs
+  its box by about 3 pt, so about 9 pt of air shows) and
+  `floatingButtonTopClearance 64` (the room kept free under the top of the map for its location button, which
+  the "+" must not ride into: where the lifted button would reach into it, the button fades away instead);
+  `Opacity.mapPanelGrabber 0.3`,
   `mapPanelWash 0.1` (the ink wash under the panel's chips, its close button and, since round 4 of that day, the
   capsule that links to the page: plain fills, since glass on the panel's glass reads muddy), `mapPanelRule 0.12`
   (the rule between the summary and the details);

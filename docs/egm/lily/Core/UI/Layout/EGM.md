@@ -11,7 +11,10 @@ once from the system's Reduce Motion by `motionProvider()` and read as `\.motion
 the intro, the attachment viewer, the transcript); `UsableWidth` is the width a row may use once the window's safe-area regions (the
 iPad sidebar) are subtracted; `FlowArrangement` is the pure row-packing arithmetic behind `FlowLayout` (in
 [Components](../Components/EGM.md)) and `PullUpPanelDrag` the pure reading of a drag on `PullUpPanel` (also there;
-2026-12-04); the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
+2026-12-04); `FloatingButtonLift` is how far a floating button rises to stand above a panel that came up under
+it and how it gets there, and `ridesAbovePanel(reach:in:)` rests the button over its container's bottom edge and
+carries it there and back (2026-12-05, the "+" on the Explore map);
+the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
 sizing shape the regular widths; and the tab bar's hide-and-show across a `NavigationStack` is owned by `TabBarHiding`
 (`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`), which fades the bar by its opacity before the system hides
 it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 2026-12-04). Three UIKit seams:
@@ -64,6 +67,23 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   finger lifts);
   `static func offset(travel: CGFloat, isExpanded: Bool) -> CGFloat` (how far the panel follows the finger
   meanwhile).
+- `nonisolated enum FloatingButtonLift` [`lily/Core/UI/Layout/FloatingButtonLift.swift:FloatingButtonLift`]
+  (2026-12-05): `static func lift(panelReach: CGFloat, buttonHeight: CGFloat, containerHeight: CGFloat) ->
+  CGFloat?`, how far a floating button rises to stand clear of a panel that reaches `panelReach` above the bottom
+  edge the button and the panel are both laid out from; `nil` where the room above the panel cannot hold the
+  button. `enum Move: Equatable { case rise, fall(after: TimeInterval), giveWay, comeBack(after: TimeInterval) }`
+  [`lily/Core/UI/Layout/FloatingButtonLift.swift:FloatingButtonLift.Move`], what the button does about a new
+  place to stand: up with the panel at once; down once the wait has passed; out of sight, there being no room;
+  to its place unseen and into sight once the wait has passed. `static func move(from lift: CGFloat, to target:
+  CGFloat?, isAway: Bool) -> Move` [`lily/Core/UI/Layout/FloatingButtonLift.swift:FloatingButtonLift.move`], how
+  the button gets from where it stands to `target`, `lift`'s answer.
+  `func ridesAbovePanel(reach panelReach: CGFloat, in containerHeight: CGFloat) -> some View`
+  [`lily/Core/UI/Layout/FloatingButtonLift.swift:View.ridesAbovePanel(reach:in:)`], backed by the private
+  `RidesAbovePanel` modifier: on a floating button in a container `containerHeight` tall, it rests the button
+  `DesignTokens.Layout.floatingButtonBottomPadding` above the container's bottom edge and rides it above a panel
+  that reaches `panelReach` up from that edge (zero with none). The caller adds no bottom padding of its own.
+  One caller, Explore's `CreateButton` (`EventListView.withCreateButton`,
+  [Events Views](../../../Features/Events/Views/EGM.md)).
 - `struct AdaptiveCardGrid<Data: RandomAccessCollection, Content: View>: View where Data.Element: Identifiable`
   [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid`]: `data`, `singleColumn = false`,
   `content: (Data.Element) -> Content`; a `LazyVGrid` whose columns come from
@@ -200,6 +220,46 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `offset` as `isExpanded` is its own `isUp`, the binding and `hasDetails` together (2026-12-04, later): a panel
   with nothing to pull up is always judged as resting, so a drag down sends it away and a drag up asks for an
   `.expand` the panel does not follow ([Components](../Components/EGM.md)); the rules here are unchanged.
+- `FloatingButtonLift.lift` (2026-12-05): `panelReach <= 0` answers `0`, whatever the room. Otherwise the lift is
+  `panelReach + DesignTokens.Layout.floatingButtonPanelGap - DesignTokens.Layout.floatingButtonBottomPadding`:
+  the button rests `floatingButtonBottomPadding` (3 pt) above the edge, so the foot of its layout box comes to
+  stand `floatingButtonPanelGap` (12 pt) above the panel's top, about 9 pt of air as drawn, since the scaled
+  circle overhangs its box by about 3 pt. The sum is positive for any panel, the gap being larger
+  than the resting padding, so it is not clamped. The answer is `nil`
+  when the lifted button's top, `floatingButtonBottomPadding + lift + buttonHeight`, is more than
+  `containerHeight - DesignTokens.Layout.floatingButtonTopClearance` (64 pt, the room kept under the top of the
+  map for its location button), as with a pulled-up panel on a short screen; a top exactly on that line fits
+  [`lily/Core/UI/Layout/FloatingButtonLift.swift:FloatingButtonLift.lift`].
+- `FloatingButtonLift.move` (2026-12-05) holds the timing rules, in this order. A `nil` target is `.giveWay`,
+  whether the button is in sight or already away. With `isAway`, any target that fits is `.comeBack(after:)`.
+  A target above the current lift is `.rise`. Anything else is `.fall(after:)`. The wait reads one fact, whether
+  the panel has gone (`target == 0`, no reach left): a fall waits `DesignTokens.Duration.mapPanelLeave` (0.1 s)
+  after a panel that has gone and nothing beside one that folds; a return waits `mapPanelLeave` after a panel
+  that has gone and `DesignTokens.Duration.normal` after one that folds. The reason is one: the button never
+  comes down or back into a panel still on its way out. A panel that has gone fades where it stood; one that
+  folds takes its own time, which a button coming down beside it keeps pace with and one coming back into sight
+  waits out [`lily/Core/UI/Layout/FloatingButtonLift.swift:FloatingButtonLift.move`].
+- `RidesAbovePanel` (2026-12-05) keeps the button's measured height, the current `lift`, `isAway` and
+  `takesTouches`, draws the content at `offset(y: -lift)`, `opacity(isAway ? 0 : 1)` and
+  `allowsHitTesting(takesTouches)`, pads it by `floatingButtonBottomPadding` at the bottom, so the resting
+  padding and the arithmetic that reads it stand in one file, and on `onChange(of: target, initial: true)`
+  applies `FloatingButtonLift.move(from: lift, to: target, isAway: isAway)`, `target` being
+  `FloatingButtonLift.lift` over its inputs. `.rise` sets the lift on `.snappy(duration:
+  DesignTokens.Duration.fast)`: the pace the map's panel rises on at a selection and faster than it grows when
+  pulled up, so the button keeps ahead of the panel's edge once the panel's height is known. `.fall(after:)`
+  sets it on `.snappy(duration: DesignTokens.Duration.normal)` delayed by the wait. Both are `nil`, a cut,
+  unless `\.motion.allowsMovement`. `.giveWay` clears `takesTouches` at once and fades the button away on
+  `.easeInOut(duration: Duration.fast)`. `.comeBack(after:)` takes the lift at once, unseen, and fades the
+  button back on the same curve after the wait; `takesTouches` is set again only in that animation's completion
+  (`takesTouches = !isAway`, so not if the button gave way again meanwhile). So nothing unseen takes a touch:
+  from the moment the button gives way until its fade back has finished it is not hit-tested. The fades run
+  under either motion preference, a fade in place being allowed either way; under Reduce Motion the wait before
+  coming back is dropped, since a panel that cuts leaves nothing to wait for. The button is moved or faded and
+  never taken out of the tree, so its return is this modifier's to time; while it fits it is never hidden. Why
+  it rides and does not leave: a round red button that went and came back in the corner where the panel's own
+  round and red buttons stand read as a blink on the phone, however steady its fade (`docs/notes/events.md`,
+  2026-12-05)
+  [`lily/Core/UI/Layout/FloatingButtonLift.swift:RidesAbovePanel.body(content:)`, `RidesAbovePanel.move(to:)`].
 - `AdaptiveCardGrid.columns(for:)`: one `.flexible()` top-aligned column unless `sizeClass == .regular`, then one
   `.adaptive(minimum: cardMinWidth, maximum: cardMaxWidth)`; `singleColumn` forces the compact branch
   (`singleColumn ? .compact : sizeClass`) [`lily/Core/UI/Layout/AdaptiveCardGrid.swift:AdaptiveCardGrid.columns(for:)`].
@@ -273,7 +333,7 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   read `\.motion`: nothing moves, so the fade runs under either preference
   [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-  `PullUpPanelDrag`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
+  `PullUpPanelDrag`, `FloatingButtonLift`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
   `TabBarFadeAnchor` and `KeyboardDismissal` are main-actor isolated.
 
@@ -292,6 +352,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   [`lily/Core/UI/Layout/TabBarHiding.swift:TabBarHiding`];
   `@State` `width`/`height` change from `onGeometryChange`, `isHidden` inside `withAnimation`; `isFaded` and the
   `pendingHide` task belong to `AnimatesTabBar`, which sleeps `Duration.tabBarFade` in that task.
+  `RidesAbovePanel` (2026-12-05) writes its `@State` `buttonHeight` from `onGeometryChange`, `lift` and
+  `isAway` inside `withAnimation` (the lift taken while the button is away is written plain), and
+  `takesTouches` plain as the button gives way and in the completion of its fade back, with no task and no
+  timer: the waits are animation delays
+  [`lily/Core/UI/Layout/FloatingButtonLift.swift:RidesAbovePanel.move(to:)`].
 - UIKit: `KeyboardDismissal` enumerates `UIApplication.shared.connectedScenes`, calls `endEditing(true)` (resigns the
   first responder), adds and removes a `NotificationCenter` observer (its block runs `MainActor.assumeIsolated`) and
   awaits `center.notifications(named: keyboardDidHideNotification)`
@@ -311,7 +376,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites are `lilyTests/UI/LayoutModeTests.swift`,
   `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`,
-  `HoneycombArrangementTests.swift`, `PullUpPanelDragTests.swift` (2026-12-04), `TabBarHidingTests.swift`,
+  `HoneycombArrangementTests.swift`, `PullUpPanelDragTests.swift` (2026-12-04), `FloatingButtonLiftTests.swift`
+  (2026-12-05), `TabBarHidingTests.swift`,
   `TabBarFadeTests.swift` (2026-12-04),
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
@@ -331,3 +397,19 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `LilySmokeTests.testTheMapPanelFollowsADrag` and, for a panel with nothing to pull up,
   `testAMapPanelWithNothingToPullUpStaysAtRest` (`lilyUITests/LilySmokeTests+Map.swift`); no film of it exists
   (`docs/notes/events.md`, 2026-12-04).
+  `FloatingButtonLiftTests` (2026-12-05, `@MainActor`) has five cases. Three pin `lift`: `noPanel` (no panel is
+  no lift, even in a container of no height), `overAPanel` (the button's foot stands the gap above the panel's
+  reach) and `noRoom` (the tallest panel that just fits is carried, a point more answers `nil`). Two pin `move`:
+  `riseAndFall` (a higher target is `.rise`, from rest and for a panel pulled up; a lower one above zero is
+  `.fall(after: 0)`, a panel folding taking the button down with it; zero is `.fall(after: mapPanelLeave)`) and
+  `givingWayAndComingBack` (`nil` is `.giveWay`, in sight or away; away, a target that fits is
+  `.comeBack(after: Duration.normal)` and zero `.comeBack(after: mapPanelLeave)`). The modifier that applies
+  the moves has no unit test: `LilySmokeTests.testTheMapPanelPullsUpAndSendsAGuestToSignIn`
+  (`lilyUITests/LilySmokeTests+Map.swift`) asserts the "+" above the panel and less than 40 pt over it at rest,
+  pulled up, back from the event's page and over the panel of the pin selected again after the first was closed
+  pulled up, and in its resting frame once the panel is closed. The moves were looked at frame by frame on the
+  simulator (`sim-plus-rise-frames.png`, `sim-plus-fall-frames.png`, `sim-plus-follows-pull-up-frames.png`,
+  `sim-plus-stays-on-return-from-tab-frames.png`,
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`); nothing tests the animations the
+  modifier runs for a move, `takesTouches` or what Reduce Motion changes, and the phone (iOS 27) has not been
+  checked (`docs/notes/events.md`, 2026-12-05).

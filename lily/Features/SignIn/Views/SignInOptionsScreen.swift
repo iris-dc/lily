@@ -14,11 +14,18 @@ struct SignInOptionsScreen: View {
     private let language: AppLanguage
     /// The detent of the sheet the page sits in, which the email form grows before a field takes the focus.
     @Binding private var detent: PresentationDetent
+    /// What the email form needs of that sheet at rest: the form's to fill in, but for what stands around a page,
+    /// which is read here, where no keyboard and no push in flight move it.
+    @Binding private var formFit: SignInFormFit
 
-    init(session: SessionController, language: AppLanguage, detent: Binding<PresentationDetent>) {
+    init(session: SessionController,
+         language: AppLanguage,
+         detent: Binding<PresentationDetent>,
+         formFit: Binding<SignInFormFit> = .constant(SignInFormFit())) {
         self.session = session
         self.language = language
         _detent = detent
+        _formFit = formFit
         _viewModel = State(initialValue: SignInViewModel(session: session))
     }
 
@@ -35,11 +42,22 @@ struct SignInOptionsScreen: View {
                 .onChange(of: proxy.size.height, initial: true) { _, height in
                     if height > 0 { restHeight = min(restHeight ?? height, height) }
                 }
+                .onChange(of: proxy.safeAreaInsets, initial: true) { _, insets in
+                    guard !viewModel.isEmailFormPresented else { return }
+                    formFit.topInset = insets.top
+                    formFit.bottomInset = insets.bottom
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $viewModel.isEmailFormPresented) {
-            EmailSignInView(session: session, language: language, detent: $detent)
+            EmailSignInView(session: session, language: language, detent: $detent, fit: $formFit)
+        }
+        // However the form left, the sheet no longer rests for it, and goes back to half as the form's own way
+        // back takes it.
+        .onChange(of: viewModel.isEmailFormPresented) { _, isPresented in
+            guard !isPresented else { return }
+            withAnimation(.smooth(duration: DesignTokens.Duration.normal)) { formFit.contentHeight = 0 }
         }
         // Covered by the email form or gone with its sheet: no provider may finish signing in behind either.
         .onDisappear { viewModel.cancel() }
@@ -52,7 +70,7 @@ struct SignInOptionsScreen: View {
             providers
             Spacer(minLength: 0)
         }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(DesignTokens.Layout.signInColumnPadding)
         .readableColumn()
     }
 

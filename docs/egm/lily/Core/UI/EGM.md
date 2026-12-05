@@ -9,7 +9,7 @@ adaptive behaviour. `Components` holds the views and view modifiers (the `Conten
 button, chip and field modifiers, cards, rows, tiles, the error popup, the draft page and its sheet, the password
 and one-time code fields, the growing text field);
 `Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-`PullUpPanelDrag`, the grids, the tab bar's hiding);
+`PullUpPanelDrag`, `FloatingButtonLift`, the grids, the tab bar's hiding);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
 `FilmGrain`, `LaunchAnimations`) and, since 2026-12-04, `TouchDownGesture`, a finger heard as it lands; `Theme`
 maps semantics to fonts, glass and the aurora's colors (`LilyTheme`); and
@@ -46,7 +46,12 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
   `FlowArrangement` row packing and `HoneycombArrangement` circle packing, and `PullUpPanelDrag`, how `PullUpPanel`
-  reads a drag (2026-12-04); `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
+  reads a drag (2026-12-04); `FloatingButtonLift` (where the button stands, `lift`, and how it gets there,
+  `move`) with `ridesAbovePanel(reach:in:)`, a floating button rested over its container's bottom edge and
+  carried up to stand above a panel that came up under it, down beside a panel that folds and after one that
+  has gone, faded away only where there is no room above the panel and taking no touch while unseen
+  (2026-12-05, the "+" on the Explore map);
+  `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
   `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout; since
   2026-12-04 it fades out by its opacity before the system hides it, `TabBarFade`, and floats over the dark
