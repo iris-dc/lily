@@ -14,7 +14,7 @@ final class FirstPageReveal {
     @ObservationIgnored private var quiet: Task<Void, Never>?
     @ObservationIgnored private var limit: Task<Void, Never>?
     /// The screen is not on yet: the push that brings it on still runs, or it left the window.
-    @ObservationIgnored private var isArriving = true
+    @ObservationIgnored private(set) var isArriving = true
     /// The layout went quiet: the push's end shows the rows, if it is still to come.
     @ObservationIgnored private(set) var isSettled = false
     @ObservationIgnored private let sleep: Sleep

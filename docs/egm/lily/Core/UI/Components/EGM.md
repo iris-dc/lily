@@ -285,8 +285,11 @@ use the generated `Color.lily*` asset symbols.
   the `AvatarStack` trailing and the chevron when the row opens the full list (the trailing `detail`/`detailMark`
   text pair left with the one-row card) — generic over the destination so Core/UI
   stays free of the feature models; `DetailActionBar<Icons, Primary>(icons:, primary:)`
-  [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`], the pinned bottom bar a detail mounts via
-  `safeAreaInset(edge: .bottom)` — the quiet icon actions leading, the primary control trailing in a
+  [`lily/Core/UI/Components/DetailActionBar.swift:DetailActionBar`], the pinned bottom bar a detail mounts with
+  `pinnedBottomBar(_:)` ([Layout](../Layout/EGM.md); since 2026-12-05, so the bar stands in its place from the
+  first frame of the detail's push; a plain `safeAreaInset(edge: .bottom)` before, under which it dropped once
+  the fading tab bar gave up its room; the bar itself is unchanged and knows nothing of how it is mounted) — the
+  quiet icon actions leading, the primary control trailing in a
   `.frame(maxWidth: .infinity)` slot, `Layout.detailMargin`/`Spacing.md` padding under `readableColumn()`,
   transparent over the content; it holds buttons alone since 2026-12-01 (removed that day: the `notice: String? =
   nil` parameter of 2026-11-30, a state line centred above the buttons row, and `DetailBarNotice(text:)`, the

@@ -52,7 +52,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `EventPeopleView` owns its own `EventPeopleViewModel` held in `@State` (the registering stack's re-render re-runs
   the destination closure with a fresh model); the detail
   pushes `viewModel.openedRoom`'s chat in place through the shared `chatDestination(item:dependencies:)`
-  (2026-11-15); the join/leave control sits in the pinned `DetailActionBar` (`safeAreaInset(edge: .bottom)`) beside
+  (2026-11-15); the join/leave control sits in the pinned `DetailActionBar` (mounted with
+  `pinnedBottomBar { actionBar }` since 2026-12-05, `lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`;
+  `safeAreaInset(edge: .bottom)` before) beside
   the chat and invite icon shortcuts — the chat takes the primary slot as "Open chat" where the caller has nothing
   to join or leave (2026-11-30); the host's line reads in the header and the bar holds buttons alone (2026-12-01;
   the bar's `notice` the day before) — and the toolbar holds `EventMenu` under
@@ -62,8 +64,12 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the detail-subpage rule):
   on a compact width the floating tab bar fades away with the push and back in with the pop — the stack root's
   `animatesTabBar` owns the animation (the bar's opacity first, then the system's hide, 2026-12-04) — and nothing
-  changes on a regular width. Known cost: the detail is laid out with the bar's safe area until the hide lands, so
-  its pinned bar drops about 0.25 s into the push.
+  changes on a regular width. The tab bar holds its room in the bottom safe area until the hide lands, a moment
+  into the push; `pinnedBottomBar` (right after `.hidesTabBarOnCompact()`) stands the detail on the window's own
+  bottom inset from the first frame on a compact width of a tab's stack, so the pinned bar is in its place as the
+  detail slides in (2026-12-05; until then it stood that room higher and dropped about 0.25 s into the push), and
+  leaves the safe area as it is on a regular width and in the profile sheet
+  ([Layout](../../../Core/UI/Layout/EGM.md); filmed, `docs/notes/shell-and-navigation.md`, 2026-12-05).
 - `EventMenu(onEdit: () -> Void)` (`lily/Features/Events/Views/EventMenu.swift:EventMenu`, 2026-11-29): the "more"
   menu of an event, which manages the event itself — one item, the host's Edit (`AppBranding.Events.Edit.action`,
   `DesignTokens.Symbols.edit`, identifier `eventEdit` = "event-edit") — under a `Label(AppBranding.Events.event,

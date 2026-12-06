@@ -17,7 +17,9 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
 - `InboxView(viewModel: InboxViewModel)` `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`: `ContentScreen` with a
   bottom-anchored `ScrollView` and `LazyVStack` in a `readableColumn()`, title `AppBranding.Inbox.title`,
   `hidesTabBarOnCompact()`; rows from `viewModel.rows` (`DaySeparator` for `.day`, `InboxItemRow` for `.item`); the
-  "Load earlier" button carries no identifier (no test reads it).
+  "Load earlier" button carries no identifier (no test reads it). The list wears `.overlay { placeholder }` and
+  then `standsOnTheWindow()` (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.standsOnTheWindow`, 2026-12-05), in
+  that order.
 - `InboxRow(inbox: InboxStore, isSelected: Bool = false, onOpen: () -> Void)` `[lily/Features/Inbox/Views/InboxRow.swift:InboxRow]`:
   a `ConversationRow` button with the inbox symbol avatar, the `inbox.hasUnread` dot and the caption
   `inbox.newestVisible?.caption ?? AppBranding.Inbox.emptyCaption`; identifier `AccessibilityIdentifiers.inboxRow`.
@@ -71,6 +73,15 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `isLoadingOlder`; the placeholder draws only when `rows` is empty: a spinner while `isInitialLoad`, the failed state
   while `loadFailed`, else the empty state `[lily/Features/Inbox/Views/InboxView.swift:loadEarlierSlot]`,
   `[lily/Features/Inbox/Views/InboxView.swift:placeholder]`.
+- The list is anchored at its end (`defaultScrollAnchor(.bottom)`), so an inbox shorter than the screen is
+  aligned to the list's end and its cards stand on the bottom safe area. The tab bar holds its room in that area
+  until its hide lands, a moment into the push, and the cards stood that room higher for the first frames and
+  settled down then. With `standsOnTheWindow()` on the list (2026-12-05), on a compact width of the Chats stack
+  the list stands on the window's own bottom inset from the first frame of the push; on a regular width (the
+  split view's detail) the safe area is left as it is. `.overlay { placeholder }` goes before the modifier, so
+  the placeholder stands with the list; an overlay added after it would be laid out on the container's safe area
+  and move when the tab bar gives up its room. The rule is the `lily/Core/UI/Layout` contract's
+  `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`, `[lily/Features/Inbox/Views/InboxView.swift:list]`.
 - Every time caption takes `viewModel.now()`, never the wall clock `[lily/Features/Inbox/Views/InboxItemRow.swift:ReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Tournaments.swift:MatchReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`.
@@ -94,3 +105,22 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/InboxItemRowTests.swift`, `DeletionNoticeTests.swift`).
+- Where the cards stand during the push (2026-12-05) has no test here: XCUITest reads frames only once the app is
+  idle, after the push. The rules under `standsOnTheWindow()` are pinned by `lilyTests/UI/WindowFootTests.swift`.
+  Filmed on the iPhone 17 Pro simulator (iOS 26.5;
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`;
+  `docs/notes/inbox-people-and-push.md`, 2026-12-05). An inbox of two cards (a scratch cut of the mock,
+  reverted): `sim-before-short-inbox-drops-frames.png`, without the modifier the cards stand higher for the
+  first frames and settle down; `sim-after-short-inbox-in-place-frames.png`, with it they stand in place from
+  the first frame. The push and the pop on the tree as it stands: `sim-final-tree-inbox-push-frames.png`,
+  `sim-final-tree-inbox-pop-frames.png`. The mock's five-card inbox at open and at its end is identical with and
+  without the modifier, its last card clear of the home indicator
+  (`sim-final-tree-long-inbox-open-and-end.png`, `sim-before-long-inbox-open-and-end.png`). The short inbox's
+  "after" sheet and the push were filmed again on 2026-12-06, when `standsOnTheWindow()` took to adding the
+  window's room as a clear bottom inset in place of `safeAreaPadding` (the `lily/Core/UI/Layout` contract); the
+  pop and the long-inbox pair remain from the padding form, the same layout at rest. The phone (iOS 27) has not
+  been checked.
+- Observed on the two long-inbox sheets and open (the owner's call, not fixed): on the iOS 26.5 simulator an
+  inbox taller than the screen opens at its oldest card, the top, not at its newest, despite
+  `defaultScrollAnchor(.bottom)`. It is the same with and without `standsOnTheWindow()`, so it is older than that
+  change.

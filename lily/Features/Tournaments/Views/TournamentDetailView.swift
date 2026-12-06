@@ -48,7 +48,7 @@ struct TournamentDetailView: View {
         .navigationTitle(viewModel.name)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .pinnedBottomBar { actionBar }
         // This detail's entries ride its own view model, so an entry or removal made there reaches the People card
         // at once; another tournament's push (two details on one stack) builds a fresh one from the value.
         .navigationDestination(for: TournamentPeopleDestination.self) { people in

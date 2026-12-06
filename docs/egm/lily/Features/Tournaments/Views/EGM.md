@@ -70,7 +70,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   the last 2026-11-29), `confirmation:
   TournamentConfirmation?`, `contentWidth`; renders `content(shown, isPreview:)` (`+Content.swift`, 2026-11-27) for
   `viewModel.shownDetail` or
-  `emptyState` by `viewModel.state`; mounts the pinned bar in `safeAreaInset(edge: .bottom)` and registers
+  `emptyState` by `viewModel.state`; mounts the pinned bar with `pinnedBottomBar { actionBar }`
+  (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`, 2026-12-05; `safeAreaInset(edge: .bottom)`
+  before) and registers
   `navigationDestination(for: TournamentPeopleDestination.self)`; toolbar `TournamentMenu` only while
   `permissions.showsMenu`; the shared
   `chatDestination(item: $viewModel.openedRoom, dependencies:)` (`lily/Features/Chat/Views/ChatDestinations.swift`,
@@ -79,7 +81,11 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   detail (the profile precedent, 2026-11-15). Wears `.hidesTabBarOnCompact()` after its inline title (2026-11-24,
   the detail-subpage rule): on a compact width the floating tab bar fades away with the push and back in with the
   pop — the stack root's `animatesTabBar` owns the animation, by the bar's opacity since 2026-12-04 — and nothing
-  changes on a regular width.
+  changes on a regular width. The tab bar holds its room in the bottom safe area until the hide lands, a moment
+  into the push, so on a compact width of a tab's stack `pinnedBottomBar` stands the detail on the window's own
+  bottom inset from the first frame and the pinned bar is in its place as the detail slides in (2026-12-05; it
+  stood that room higher and dropped until then); on a regular width and in the profile sheet the safe area is
+  left as it is (the `lily/Core/UI/Layout` contract; filmed, `docs/notes/shell-and-navigation.md`, 2026-12-05).
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.content]` (2026-11-27,
   replacing `TournamentHeader`): the detail's blocks as an extension — `header` (`DetailHeader` with the sport's
   mark, the name, format · status as the caption and, since 2026-12-01, the private `callerStatus(in:)` as its `status`

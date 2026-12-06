@@ -57,7 +57,7 @@ struct GroupChatInfoView: View {
         .navigationTitle(chat.name)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .pinnedBottomBar { actionBar }
         .chatDestination(item: $detail.openedChat, dependencies: dependencies)
         .toolbar {
             if viewModel.showsMenu {

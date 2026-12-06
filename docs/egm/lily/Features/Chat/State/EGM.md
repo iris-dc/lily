@@ -27,7 +27,9 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   (newest live-unread and newest read message id per room).
 - `[lily/Features/Chat/State/FirstPageReveal.swift:FirstPageReveal]` `@Observable @MainActor final class FirstPageReveal`.
   `init(isShown: Bool, sleep: @escaping Sleep = systemSleep)`; `private(set) var isShown: Bool`;
-  `@ObservationIgnored private(set) var isSettled`. `noteLayout(hasRows:onSettled:)`, `arrived()`, `departed()`,
+  `@ObservationIgnored private(set) var isSettled` and `@ObservationIgnored private(set) var isArriving = true`
+  (readable since 2026-12-05, private until then: the transcript hands it to the scroll policy with each geometry
+  report). `noteLayout(hasRows:onSettled:)`, `arrived()`, `departed()`,
   `historyEnded(hasRows:loaded:onSettled:)`, `showsSpinner(hasRows:isAwaitingHistory:) -> Bool`, `show()`.
 - `[lily/Features/Chat/State/ViewerHero.swift:ViewerHero]` `@Observable @MainActor final class ViewerHero`,
   `init(logger: (any Logging)? = nil)`. Observed: `shownID: String?`, `progress: CGFloat` (0 fitted to the screen,
@@ -71,6 +73,12 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   when it is the limit or the screen has arrived (`!isArriving`); a cancelled sleep, a cancelled task or a shown
   state fires nothing. `[FirstPageReveal.swift:FirstPageReveal.arrived]` runs `onSettled` if the layout settled while
   the push ran; `departed()` makes the way back a transition again.
+- `[FirstPageReveal.swift:FirstPageReveal.isArriving]` True from `init` until `arrived()` (the push that brings
+  the screen on, or the pop back to it, has ended) and true again after `departed()`, so also while another
+  screen covers the room, whether the rows show or not. It is not observed. Since 2026-12-05 it has a second
+  reader beside the reveal's own timers: the transcript's `geometryChanged` copies it to
+  `TranscriptScrollPolicy.isScreenArriving` before every report, so an offset that falls while the screen
+  arrives is not read as a scroll up (`../Models/EGM.md`, `../Views/EGM.md`).
 - `[FirstPageReveal.swift:FirstPageReveal.historyEnded]` Rows wait for a quiet layout; no rows and `loaded` shows at
   once; no rows and not loaded (a failed page) stays hidden. `showsSpinner` is `!isShown` with rows, else
   `isAwaitingHistory`. `[FirstPageReveal.swift:FirstPageReveal.show]` cancels both timers and drops `onSettled`.

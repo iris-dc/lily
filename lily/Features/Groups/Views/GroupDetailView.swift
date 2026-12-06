@@ -84,7 +84,7 @@ struct GroupDetailView: View {
         .navigationTitle(group.name)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .pinnedBottomBar { actionBar }
         // This detail's roster rides its own view model, so a change made there reaches the People card and the
         // header count at once; another group's push (two details on one stack) builds a fresh one from the value.
         // The pushed screen keeps the model it was built with, so it is re-identified when an access change

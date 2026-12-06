@@ -229,6 +229,8 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
 - iOS 26 layering: a toolbar item draws its own glass capsule, so a segmented `Picker` in one needs
   `.sharedBackgroundVisibility(.hidden)`; the tab bar floats, so only a full-bleed `Map` ignores the bottom safe
   area, with overlays as siblings in a `ZStack`.
+- A screen with `hidesTabBarOnCompact()` pins its bar with `pinnedBottomBar(_:)`, never `safeAreaInset(edge: .bottom)`,
+  and content that stands on the bottom safe area takes `standsOnTheWindow()`: the tab bar keeps its room while it fades.
 - A container that carries an `accessibilityIdentifier` needs `.accessibilityElement(children: .contain)` first, or
   the identifier is stamped on every child and overrides theirs.
 - Sheets that are forms use `lilyFormSheet()` and `readableColumn()`; one with a single submit uses

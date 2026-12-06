@@ -37,4 +37,7 @@ extension EnvironmentValues {
     /// The window's full height, safe areas included, as the root measured it; `nil` above the root or before its first
     /// layout. What `ContentScreen` sizes its aurora by, so a sheet's background keeps one size while the sheet's does not.
     @Entry var windowHeight: CGFloat?
+    /// The bottom safe-area inset the window itself keeps (the home indicator's room), the keyboard's and any
+    /// bar's left out; zero until the root has been measured.
+    @Entry var windowBottomInset: CGFloat = 0
 }

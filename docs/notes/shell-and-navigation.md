@@ -90,7 +90,10 @@
   the pushed detail lays out with the bar's safe area until the hide lands, so a pinned bottom bar drops about 0.25 s
   into the push (about 0.17 s before). Making the details lay out against the window's inset from their first frame
   was considered and left for later: twelve screens apply `hidesTabBarOnCompact()` at different depths of their
-  modifier chains. Evidence, `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/`: the contact
+  modifier chains. (Resolved 2026-12-05, round 6, the entry of that date below: the seven of the twelve with
+  something standing on the bottom safe area wear `standsOnTheWindow()`, which stands the page on the window's own
+  inset from its first frame: six through `pinnedBottomBar`, for a bar or the composer, and the inbox for its
+  list.) Evidence, `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/`: the contact
   sheets `rec-before/push-sheet.png`, `rec-after/push-sheet.png` and `rec-after/both.png`. Seen on the simulator only;
   the phone's iOS 27 is not checked. Supersedes the slide of 2026-10-18 and of 2026-11-24 above.
 - **Signing out is one motion: the sheet goes down while the landing fades in over the shell, and the session ends
@@ -152,3 +155,121 @@
   acknowledgment and an expired session still end the session without this path, the deletion one under the sheet.
   Seen on the simulator only. Supersedes, for Settings' Sign out, "dismisses it over the landing" of 2026-11-07 in
   `auth-and-backend.md`.
+- **A bar pinned at the foot of a pushed screen stands in its place from the first frame (2026-12-05, round 6; the
+  owner from the phone: on opening any event, tournament or group the buttons at the bottom stand a bit up and
+  "teleport" down once the page is open).** This is the known cost of the 2026-12-04 fade above, seen on the phone.
+  Filmed before the change on the simulator (iPhone 17 Pro, iOS 26.5): the detail slides in with its bar 47 pt
+  above its resting place, and the bar drops there a moment into the push
+  (`sim-before-detail-bar-drops-47pt-frames.png`); a chat's composer does the same
+  (`sim-before-chat-composer-drops-frames.png`).
+  The cause is the order the fade needs. Since 2026-12-04 (commit 07c42f1) `AnimatesTabBar.fadeOutThenHide()`
+  (`Core/UI/Layout/TabBarHiding.swift`) fades the tab bar's opacity first and hides it only after
+  `DesignTokens.Duration.tabBarFade` (0.15 s), because the system's own hide is a one-frame cut. For that first
+  moment of the push the tab bar still holds its room in the bottom safe area. A bar mounted with
+  `safeAreaInset(edge: .bottom)` on the pushed screen therefore stood that room higher, and came down when the tab
+  bar was hidden.
+  The fix is in `Core/UI/Layout/PinnedBottomBar.swift`, in three pieces. `standsOnTheWindow()` (the private
+  `StandsOnTheWindow` modifier) lays a screen that hides the tab bar out against the window's own bottom inset.
+  `pinnedBottomBar { … }` is `safeAreaInset(edge: .bottom, content: bar)` under `standsOnTheWindow()`. And
+  `WindowFoot` holds the two rules: `applies(onAnimatedStack:layoutMode:)`, where a page stands on the window
+  (`onAnimatedStack && !layoutMode.isRegular`), and `room(windowInset:over:)`, `max(windowInset - inset, 0)`, what
+  the window's own inset still adds to a page's safe area over the inset already there.
+  `pinnedBottomBar` takes the place of `safeAreaInset(edge: .bottom) { … }` on the six screens that hide the tab
+  bar and pin something at their foot: `EventDetailView`, `TournamentDetailView`, `GroupDetailView`,
+  `GroupChatInfoView`, `UserProfileView`, and `ChatView` for its `MessageComposer` (`chat.md`, same date).
+  `InboxView` wears `standsOnTheWindow()` on its list, which is anchored at its end
+  (`defaultScrollAnchor(.bottom)`): an inbox shorter than the screen is aligned to the list's end, so its cards
+  stand on the same safe area, and they stood higher for the first frames of the push and settled down as a bar
+  did (found in this round's review; `inbox-people-and-push.md`, same date). An overlay or a background that
+  stands with the content goes before the modifier, as the inbox's placeholder overlay does: one added after is
+  laid out on the container's safe area and moves when the tab bar gives up its room.
+  Where `WindowFoot.applies` (a stack that animates the tab bar, `\.tabBarHiding` set: Home, Explore and Chats;
+  and a compact width), the page ignores the container's bottom safe area and adds `WindowFoot.room` back at its
+  foot as a clear bottom inset, a `safeAreaInset` that draws nothing and takes no touch (`safeAreaPadding` until
+  2026-12-06, the dated paragraph below). A `GeometryReader`, its content framed to its full size, reads the
+  inset at its foot in the same layout pass and under whatever animation moves that inset (the keyboard's). With
+  no keyboard the reader's foot is the screen's edge, the inset it reads is zero and the room added is the
+  window's whole inset (the home indicator's room), whatever room the tab bar still holds. Under a keyboard the
+  reader's foot is the keyboard's top and the inset it reads is the keyboard's whole height: that inset reaches
+  down to the screen's edge and so holds the window's within it, and nothing is added. A keyboard on its way up
+  meets the window's inset without a hop, the clear inset making up the difference while the keyboard's inset is
+  the smaller. So the page's bottom safe area is the window's own from the first frame, or the keyboard's under
+  a keyboard, and the composer still rides the keyboard with no gap over it. Elsewhere the safe area is left as
+  it is: on a regular width, and on a stack whose root animates no tab bar, which is the profile sheet's (no tab
+  bar comes and goes under the page in either). Both cases are one tree, differing only in the edges ignored and
+  the clear inset's height, so a window that changes width rebuilds nothing.
+  **2026-12-06: the window's room is a clear inset, not padding.**
+  `LilyChatTests.testAnInviteLinkInAMessageOpensTheJoinSheet` kept failing on the gate. With `safeAreaPadding`
+  outside the composer's `safeAreaInset`, the key typed at the moment the composer takes its second line was
+  lost far more often under XCUITest's typing: the 49-character invite link typed 16 times lost a key in 9, 9, 9
+  and 6 of 16 typings, against 1, 1 and 2 of 16 on the old mount. Isolated by variants:
+  `safeAreaInset(bar).safeAreaPadding(.bottom, 0)` alone 9 of 16; `ignoresSafeArea(.container, [])` alone 2 of
+  16; reading the three environment values alone 0 of 16. So with a `safeAreaPadding` around a bar whose height
+  changes, UI-test typing lost the key typed as the bar grew, and with a clear `safeAreaInset` of the same
+  height it did not. `StandsOnTheWindow` now adds the room as `safeAreaInset(edge: .bottom, spacing: 0)`
+  holding `Color.clear` at the room's height with `allowsHitTesting(false)`; that form lost 1, 2 and 1 of 16.
+  The reader, the frame, the ignored edge and `WindowFoot` are as described above. This is a finding about
+  synthesized typing: whether a person typing would lose a key was not established (a hand is far slower than
+  `typeText`). The table is `log-keystrokes-lost-at-the-composers-line-wrap.txt`; how it was measured is in
+  `build-test-and-simulator.md`, 2026-12-06.
+  The window's inset is a new environment value, `\.windowBottomInset` (`Core/UI/Layout/UsableWidth.swift`, beside
+  `\.windowWidth` and `\.windowHeight`). `LayoutModeProvider` (`Core/UI/Layout/LayoutMode.swift`, the root's
+  `layoutModeProvider()`) measures it on a clear background that ignores the keyboard's safe area: at the root no
+  bar's room counts, and there the keyboard's does not either. It is zero until the root has been measured.
+  Unchanged: which screens hide the tab bar and when (`TabBarHiding`, `hidesTabBarOnCompact()`), and the fade
+  itself. The other screens that hide the bar were left as they are: the people lists (`GroupMembersView`,
+  `EventPeopleView`, `TournamentPeopleView`) and the two loaders until they show their detail. They pin nothing at
+  their foot and are not anchored at their end; they are still laid out with the tab bar's room until the hide
+  lands, which was not filmed.
+  What the fix cost, found by the gate's run on the final tree: a pushed room's bottom inset no longer changes
+  during the push, and the glide that change used to start was what left a room just opened following its
+  bottom. Without it the chat's scroll policy read the bars settling as a scroll up, and the keyboard then rose
+  over the newest rows instead of carrying them up. Fixed in the policy
+  (`TranscriptScrollPolicy.isScreenArriving`); the measurements, the rule, the tests and the evidence are in
+  `chat.md`, same date. A page that stands on the window has a constant bottom inset through its push, so scroll
+  logic that leaned on the change has to be told of the push itself.
+  Filmed on the tree as it stands (the same simulator; contact sheets cut from a simulator recording by frame
+  index, each named `sim-final-tree-<name>-frames.png`): `detail-push` and `detail-pop` (the event's bar stands in
+  place from the first frame of the push); `chat-push`, `chat-keyboard`, `chat-keyboard-down`, `chat-send`,
+  `chat-back-from-group` and `chat-keyboard-after-back` (the composer the same, and the rows with it under the
+  keyboard: these replace the chat sheets filmed before the regression was found, which showed the composer and
+  not the rows) and `chat-pop` (from that earlier film, for the pop only); `inbox-push` and `inbox-pop`; the pops
+  are clean. For the inbox's line, an inbox of
+  two cards (a scratch cut of the mock, reverted), aligned to the list's end:
+  `sim-before-short-inbox-drops-frames.png`, without `standsOnTheWindow()` its cards stand higher for the first
+  frames and settle down; `sim-after-short-inbox-in-place-frames.png`, with it they stand in place from the first
+  frame. The mock's five-card inbox, at open and scrolled to its end, is identical with and without the modifier
+  (`sim-final-tree-long-inbox-open-and-end.png`, `sim-before-long-inbox-open-and-end.png`), and its last card
+  clears the home indicator: the re-review asked whether a room the page adds itself would let it sit under the
+  indicator, and it does not. Filmed again on the clear-inset form (2026-12-06) and overwritten under the same
+  names: `detail-push`, `detail-pop`, `inbox-push`, `chat-push`, `chat-keyboard`, `chat-keyboard-down` and
+  `sim-after-short-inbox-in-place-frames.png`; the app's log of that film has no "stopped following" line.
+  `chat-send`, `chat-back-from-group`, `chat-keyboard-after-back`, `chat-pop`, `inbox-pop` and the long-inbox
+  pair remain from the padding form, the same layout at rest. The earlier sheets
+  (`sim-after-detail-bar-in-place-frames.png`,
+  `sim-after-chat-composer-in-place-frames.png`, `sim-after-chat-keyboard-rise-frames.png`) remain as the form
+  before the review, one private modifier that mounted the bar itself.
+  The regular-width path, checked on an iPad at the final review's asking (2026-12-06, iPad Pro 13-inch
+  simulator): an event's detail with its bar at the foot, the Chats split view with a room and its composer, and
+  the inbox in the detail column, each captured with the modifier and with `StandsOnTheWindow.body` returning
+  `content` alone (a scratch pass-through, reverted), differ only in clock text. The difference averages 0.01 to
+  0.04 of 255 below the status bar, and the differing boxes are the time captions
+  (`sim-final-tree-ipad-detail-bar-and-split-composer.png`; `ipad.md`, same date).
+  Unit tests: `WindowFootTests` (`lilyTests/UI/WindowFootTests.swift`), four cases.
+  `appliesOnACompactAnimatedStack`: a page stands on the window only on a compact stack whose root fades the tab
+  bar away, not on the profile sheet's stack and not on a regular or a wide width. `noKeyboard`: with no inset at
+  the page's foot the window's whole inset is added. `keyboard`: under a keyboard nothing is added, and one on
+  its way up meets the window's inset without a hop. `homeButton`: a window with no inset of its own adds none.
+  The suite was proven by breaking `room` once (it returned `windowInset`): three expectations failed. The
+  modifier that applies the rules has no test, and no automated test can see the drop: XCUITest reads frames only
+  once the app is idle, which is after it. So the fix itself rests on the films. Nine iPhone UI test classes and
+  the iPad class are run on the final tree before the commit: the eight that walk these screens (`LilyChatTests`,
+  `LilyTournamentTests`, `LilyGroupsTests`, `LilyPeopleTests`, `LilyGroupChatTests`, `LilyEventEditTests`,
+  `LilyRosterTests`, `LilySmokeTests`), which passed on the tree before the review, one test by the clock's luck
+  over the chat's regression above; `LilyProfileTests`, which shares the typing helper the gate had corrected
+  (`replaceText`; `build-test-and-simulator.md`, same date); and `LilyIPadTests` (`./scripts/ci.sh ui-ipad`).
+  Evidence,
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`: the sheets named above.
+  Open: seen on the simulator only, the phone's iOS 27 is not checked; an inbox taller than the screen opens at
+  its oldest card, which is older than this round (`inbox-people-and-push.md`, same date). Resolves the known
+  cost of 2026-12-04 above.

@@ -46,8 +46,14 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
   `messageButton` (an `AsyncButton` since 2026-11-29 — no spinner, no dimming in flight, the view model guarding
   the second tap; a `BusyButton` with `showsSpinner: false` the day before — with
   `lilyProminentButton()`, identifier `AccessibilityIdentifiers.profileMessage`,
-  `profile-message`, standing in the primary slot of a `DetailActionBar` pinned with `safeAreaInset(edge: .bottom)`
-  and mounted only while `canMessage`, its icons slot empty; in the content column until 2026-11-28),
+  `profile-message`, standing in the primary slot of a `DetailActionBar` pinned with `pinnedBottomBar { … }`
+  (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`, 2026-12-05; `safeAreaInset(edge: .bottom)`
+  before: the tab bar holds its room in the bottom safe area until its hide lands, a moment into the push, and
+  the bar stood that room higher and dropped; now, on a compact width of a tab's stack, the profile stands on the
+  window's own bottom inset from the first frame, while on a regular width and on the stack of the caller's own
+  profile sheet (`ProfileView`) the safe area is left as it is; the `lily/Core/UI/Layout` contract; filmed,
+  `docs/notes/shell-and-navigation.md`, 2026-12-05) and mounted only while `canMessage`, its icons slot empty,
+  the modifier applied either way; in the content column until 2026-11-28),
   `content` (the state switch), `loaded(_:)` (the bio `Text`, identifier
   `AccessibilityIdentifiers.profileBio`, then the three sections), the three sections drawn with the shared `RowsSection`
   (`lily/Core/UI/Components/RowsSection.swift`, extracted 2026-11-25 for Profile's Activity screen: a `SectionTitle`

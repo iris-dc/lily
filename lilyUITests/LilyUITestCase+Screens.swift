@@ -52,7 +52,8 @@ extension LilyUITestCase {
     func enterMessage(_ text: String) -> XCUIElement {
         let composer = app.descendants(matching: .any)["chat-composer"]
         enter(text, into: composer)
-        if composer.value as? String != text { replaceText(in: composer, with: text) }
+        for _ in 0..<2 where composer.value as? String != text { replaceText(in: composer, with: text) }
+        XCTAssertEqual(composer.value as? String, text, "the composer holds the message as typed")
         return composer
     }
 

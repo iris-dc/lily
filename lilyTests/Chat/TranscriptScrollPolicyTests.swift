@@ -146,6 +146,33 @@ struct TranscriptScrollPolicyTests {
                             isLastInRun: true))
     }
 
+    /// A pushed room's bars settle while the push runs, and UIKit places the scroll view as their insets arrive: the
+    /// offset falls with nothing else changed. That is no scroll up, so the room still follows when it is on and the
+    /// keyboard carries its rows up; the same fall once the screen is on ends following.
+    @Test func anOffsetThatFallsWhileTheScreenArrivesIsNoScrollUp() {
+        var policy = settled()
+        policy.isScreenArriving = true
+        let overshot = snapshot(offsetY: 1_217)
+        let placed = snapshot(offsetY: 1_200)
+        _ = policy.geometryChanged(from: placed, to: overshot, hasRows: true, canLoadOlder: true, oldestID: oldest)
+        #expect(policy.geometryChanged(from: overshot, to: placed, hasRows: true, canLoadOlder: true, oldestID: oldest) == .none)
+        #expect(policy.isFollowing, "the bars settling are not the reader leaving the bottom")
+
+        policy.isScreenArriving = false
+        let keyboard = snapshot(offsetY: 1_200, bottomInset: 380)
+        #expect(policy.geometryChanged(from: placed, to: keyboard, hasRows: true, canLoadOlder: true, oldestID: oldest)
+                == .glideToBottom)
+    }
+
+    @Test func theSameFallOnceTheScreenIsOnEndsFollowing() {
+        var policy = settled()
+        let overshot = snapshot(offsetY: 1_217)
+        let placed = snapshot(offsetY: 1_200)
+        _ = policy.geometryChanged(from: placed, to: overshot, hasRows: true, canLoadOlder: true, oldestID: oldest)
+        _ = policy.geometryChanged(from: overshot, to: placed, hasRows: true, canLoadOlder: true, oldestID: oldest)
+        #expect(!policy.isFollowing)
+    }
+
     func settled() -> TranscriptScrollPolicy {
         var policy = TranscriptScrollPolicy()
         _ = policy.geometryChanged(from: .empty, to: snapshot(), hasRows: true, canLoadOlder: true, oldestID: oldest)

@@ -21,15 +21,22 @@ extension EnvironmentValues {
     @Entry var layoutMode: LayoutMode = .compact
 }
 
-/// Measures the root's width, reads its size class and publishes the resulting `LayoutMode`, and the width itself as
-/// `\.windowWidth`, to every descendant.
+/// Measures the root's width, reads its size class and publishes the resulting `LayoutMode`, and the window's width,
+/// height and bottom inset (`\.windowWidth`, `\.windowHeight`, `\.windowBottomInset`), to every descendant.
 private struct LayoutModeProvider: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
+    @State private var bottomInset: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
+            // Read where the keyboard's room does not count, at the root, where no bar's does either.
+            .background {
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { bottomInset = $0 }
+                    .ignoresSafeArea(.keyboard)
+            }
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             // The safe area and the keyboard shrink the root's size and grow its insets by the same amount, so the sum
             // is the window's height whatever is up.
@@ -39,6 +46,7 @@ private struct LayoutModeProvider: ViewModifier {
             .environment(\.layoutMode, LayoutMode.resolve(sizeClass: sizeClass, width: width))
             .environment(\.windowWidth, width > 0 ? width : nil)
             .environment(\.windowHeight, height > 0 ? height : nil)
+            .environment(\.windowBottomInset, bottomInset)
     }
 }
 

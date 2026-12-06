@@ -17,6 +17,8 @@ struct InboxView: View {
         ContentScreen {
             list
                 .overlay { placeholder }
+                // The newest cards stand at the list's end, on the bottom safe area.
+                .standsOnTheWindow()
         }
         .navigationTitle(Copy.title)
         .navigationBarTitleDisplayMode(.inline)

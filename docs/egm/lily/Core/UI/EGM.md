@@ -9,7 +9,8 @@ adaptive behaviour. `Components` holds the views and view modifiers (the `Conten
 button, chip and field modifiers, cards, rows, tiles, the error popup, the draft page and its sheet, the password
 and one-time code fields, the growing text field);
 `Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-`PullUpPanelDrag`, `FloatingButtonLift`, the grids, the tab bar's hiding);
+`PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, the grids, the tab bar's hiding, the footing of a screen
+that hides it);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
 `FilmGrain`, `LaunchAnimations`) and, since 2026-12-04, `TouchDownGesture`, a finger heard as it lands; `Theme`
 maps semantics to fonts, glass and the aurora's colors (`LilyTheme`); and
@@ -43,7 +44,8 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   over the dark underlay of `LilyTheme.glass`, which is also `lilyChip()`'s default; `glassUnderlay(in:)` lays
   the same black under the glass buttons (2026-12-04; a black tint on 2026-12-03).
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
-  width and published with `windowWidth` / `windowHeight` by `layoutModeProvider()`; `MotionPreference` (full, reduced)
+  width and published with `windowWidth` / `windowHeight` / `windowBottomInset` (the window's own bottom inset,
+  the keyboard's and any bar's left out; 2026-12-05) by `layoutModeProvider()`; `MotionPreference` (full, reduced)
   resolved once from Reduce Motion and published as `\.motion` by `motionProvider()`; `UsableWidth.of`; the pure
   `FlowArrangement` row packing and `HoneycombArrangement` circle packing, and `PullUpPanelDrag`, how `PullUpPanel`
   reads a drag (2026-12-04); `FloatingButtonLift` (where the button stands, `lift`, and how it gets there,
@@ -55,7 +57,16 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout; since
   2026-12-04 it fades out by its opacity before the system hides it, `TabBarFade`, and floats over the dark
-  band `TabBarUnderlay`); `onArrival`,
+  band `TabBarUnderlay`); `standsOnTheWindow()`, for a screen that hides the tab bar and has something standing
+  on the bottom safe area: on a compact width of a stack that animates the tab bar the page stands on the
+  window's own bottom inset, or on the keyboard under one, from the first frame of its push, so nothing drops
+  when the fading tab bar gives up its room (`WindowFoot` holds the two rules, where a page stands on the window
+  and what the window's inset adds there, unit-tested), and
+  `pinnedBottomBar(_:)`, which pins a bottom bar on such a screen in place of `safeAreaInset(edge: .bottom)`
+  (2026-12-05; `pinnedBottomBar` for the `DetailActionBar` of the event, tournament and group details, of a
+  group chat's info screen and of a person's profile, and for the chat's composer; `standsOnTheWindow()` alone
+  for the inbox's list, anchored at its end);
+  `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
   2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`.
 - Effects: [./Effects/EGM.md](./Effects/EGM.md) - `nonisolated` arithmetic: `AuroraGeometry` (16 mesh points and cell

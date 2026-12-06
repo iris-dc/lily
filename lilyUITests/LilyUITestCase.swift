@@ -189,7 +189,9 @@ class LilyUITestCase: XCTestCase {
     func replaceText(in field: XCUIElement, with text: String) {
         XCTAssertTrue(field.waitForExistence(timeout: 5), "missing text field")
         let current = field.value as? String ?? ""
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        // A text view's text ends on its last line: the middle of one that holds two is the gap between them.
+        let end = field.elementType == .textView ? CGVector(dx: 0.95, dy: 0.9) : CGVector(dx: 0.95, dy: 0.5)
+        field.coordinate(withNormalizedOffset: end).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
         field.typeText(text)
     }

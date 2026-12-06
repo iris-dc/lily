@@ -48,7 +48,7 @@ struct EventDetailView: View {
         .navigationTitle(event.title)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .safeAreaInset(edge: .bottom) { actionBar }
+        .pinnedBottomBar { actionBar }
         .toolbar {
             if viewModel.canEdit {
                 ToolbarItem(placement: .topBarTrailing) { EventMenu(onEdit: { isEditing = true }) }

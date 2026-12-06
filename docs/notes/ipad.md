@@ -23,8 +23,22 @@
   `LilyIPadTests.testANewChatFromTheSplitListOpensInTheDetailColumn`; the screens were captured on the 13-inch
   iPad in both orientations (`/tmp/gc-shots-ipad`). The record of the feature is in `groups.md`, 2026-12-01.
   Seen in that capture and left, because both are shared and older than the feature: a detail screen's pinned bar
-  (`safeAreaInset(edge: .bottom)` on every detail) rides up with the keyboard of a sheet presented over it, so on
+  (`safeAreaInset(edge: .bottom)` on every detail; superseded 2026-12-05: `pinnedBottomBar`, which leaves the safe
+  area of a regular width as it is, so the rest of this sentence still holds; checked on the iPad 2026-12-06,
+  the entry of that date below, where the screens are the same picture with the modifier and without it)
+  rides up with the keyboard of a sheet presented over it, so on
   an iPad it shows beside the sheet above the keyboard (here "Add people" behind the rename sheet; the same for
   any detail with a typing sheet); and a `.medium`-detent sheet (`RenameGroupChatSheet`, like `TeamNameSheet` and
   `AddPlayerSheet`) draws its field and capsules flat, without the glass rim the full form sheets have. The
   compose glyph is bare in the list column's bar, as the system draws that column's items, in the app's tint.
+- 2026-12-06 — **`pinnedBottomBar` and `standsOnTheWindow()` change nothing on a regular width** (round 6 of
+  2026-12-05; the final review asked for the iPad). On the iPad Pro 13-inch simulator three screens were captured
+  twice, once with the modifier and once with `StandsOnTheWindow.body` returning `content` alone (a scratch
+  pass-through, reverted): an event's detail with its bar at the foot, the Chats split view with a room and its
+  composer, and the inbox in the detail column. The pairs differ only in clock text: the difference averages 0.01
+  to 0.04 of 255 below the status bar, and the differing boxes are the time captions. Evidence:
+  `sim-final-tree-ipad-detail-bar-and-split-composer.png` under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`. `./scripts/ci.sh ui-ipad`
+  (`LilyIPadTests`) is run on the final tree before the commit, beside the nine iPhone classes. The modifier and
+  why the phone needs it are in `shell-and-navigation.md`, 2026-12-05. A sheet's keyboard over a detail, the
+  2026-12-02 observation above, was not among the captures.

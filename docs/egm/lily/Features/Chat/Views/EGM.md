@@ -48,7 +48,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[ChatView.swift:ChatView]` `init(viewModel: ChatViewModel, dependencies:)` (no `onGone`: the split view's
   watcher is the one mechanism); owns the view model, a `ViewerHero` and a `ComposerGiveBack` (`../State/EGM.md`,
   handed to the transcript and to the composer) as `@State`; transcript, `ViewerStage`
-  overlay, composer inset, toolbar info link (the room offers no menu), empty and failed placeholders through
+  overlay, the composer pinned under the transcript with `pinnedBottomBar { MessageComposer(…) }`
+  (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`, 2026-12-05; a plain
+  `safeAreaInset(edge: .bottom)` before), toolbar info link (the room offers no menu), empty and failed
+  placeholders through
   `FadingPresence` (`lily/Core/UI/Components/FadingPresence.swift`) on `Animation.firstPageFade`.
 - `[ChatTranscript.swift:ChatTranscript]` `init(viewModel:dependencies:hero:giveBack:)`; `static let endMarkerID`;
   `let giveBack: ComposerGiveBack`; `@State`
@@ -73,7 +76,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   space under the rows and above the end marker.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript]` `geometryChanged(to:laidOutRows:)`, `scrollPhaseChanged(from:to:)`,
   `apply(_: TranscriptScrollPolicy.Action)`, `historyEnded()`, `isRowArriving: Bool`, `closeSlack() async`,
-  `screenArrived()`, `showFirstPage()`, `spinner` (a `ProgressView` in a `FadingPresence`),
+  `screenArrived()`, `screenDeparted()` (2026-12-05), `showFirstPage()`, `spinner` (a `ProgressView` in a
+  `FadingPresence`),
   `summarizeArrival(of:)`, `log(_:)`; private `keepRoomGivenBack(from:to:)`;
   `TranscriptScrollPolicy.Phase.init(_: ScrollPhase)`.
   `[ChatTranscript+Pins.swift:ChatTranscript.pinnedBar]` the `PinnedBar` in the top safe-area bar.
@@ -187,7 +191,24 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   (2026-11-23), so the pushed detail offers no Open chat back into the room it came from. A group chat takes the
   group's branch (2026-12-01): the same `GroupInfoDestination(group:)`, which `groupDestinations` resolves to
   `GroupChatInfoView` with `.fromChat`, under the label `AppBranding.GroupChats.kind` ("Group chat") where a group's
-  reads `AppBranding.Groups.title`.
+  reads `AppBranding.Groups.title`. The composer is a bottom safe-area inset of the transcript, mounted by
+  `pinnedBottomBar` (2026-12-05) on the transcript inside `ContentScreen`, where the plain
+  `safeAreaInset(edge: .bottom)` stood. On a compact width of a stack whose root animates the tab bar (Home,
+  Explore, Chats) the transcript and the composer stand on the window's own bottom inset from the first frame of
+  the push, or on the keyboard under a keyboard: the tab bar holds its room in the bottom safe area until its
+  hide lands, a moment into the push, and a composer pinned to that safe area stood that room higher and dropped.
+  The inset at the page's foot is read in the same layout pass and under the keyboard's own animation. With a
+  keyboard up it is the keyboard's whole height, which reaches the screen's edge and so holds the window's inset
+  within it, and nothing is added; with none, the window's inset is added. So the composer rides the keyboard
+  with no gap over it. In the split view's detail (a regular width) and in the profile sheet the safe area is
+  left as it is. The rule is `StandsOnTheWindow`'s, over `WindowFoot` (the `lily/Core/UI/Layout` contract;
+  `pinnedBottomBar` is the composer as a bottom `safeAreaInset` under `standsOnTheWindow()`). What it changed
+  for the transcript: a pushed room's bottom inset is now constant from the first frame, where it used to change
+  during the push with the tab bar's room and start a glide whose rest ended in following. Without that glide
+  the policy saw the bars settle: the offset falls as the navigation bar's top inset arrives, with nothing else
+  changed, and that read as a scroll up, so following ended before the room was on and the keyboard then rose
+  over the newest rows. The transcript therefore tells the policy while the screen arrives (`isScreenArriving`,
+  the `geometryChanged` rule below; `docs/notes/chat.md`, 2026-12-05).
 - `[lily/Features/GroupChats/Views/NewChatComposer.swift:NewChatComposer]` The compose button on both Chats roots
   shows only while `HomeContent(for:) == .overview` (a signed-in caller), the rule `ChatsView` picks its content by;
   the created chat opens through `navigation.open(chat:)` (2026-12-01; the contract is
@@ -227,7 +248,17 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   bound to the end marker, before its first row arrives; `policy.isRowArriving` is set from
   `[ChatTranscript+Scrolling.swift:ChatTranscript.isRowArriving]` (`motion.allowsMovement && arrivals.isArriving`,
   false under Reduce Motion, where a row is whole from its first frame) before every report and, in
-  `scrollPhaseChanged`, before every phase;
+  `scrollPhaseChanged`, before every phase; `policy.isScreenArriving` is set from `firstPageReveal.isArriving`
+  before every report (2026-12-05): true until `onArrival` reports that the push, or the pop back to the room,
+  has ended (`screenArrived` calls `firstPageReveal.arrived()`), and true again once the screen has left its
+  window (`onDeparture: screenDeparted`, which calls `firstPageReveal.departed()`), so also while another screen
+  covers the room; an offset that falls while the bars settle is therefore not taken for the reader scrolling
+  up, and a room just opened still follows its bottom. A back swipe cancelled on the screen above the room is no
+  arrival (`onArrival`'s rule, the `lily/Core/UI/Layout` contract). A room that comes on with no push animation
+  (joined from an invite link at launch) has its arrival reported before its insets: the insets' own change then
+  starts a glide and the room stays following
+  `[ChatTranscript.swift:ChatTranscript.body]`, `[ChatTranscript+Scrolling.swift:ChatTranscript.screenArrived]`,
+  `[ChatTranscript+Scrolling.swift:ChatTranscript.screenDeparted]`;
   `canLoadOlder = hasOlder && !isLoadingOlder`; `.loadOlder` calls `policy.willLoadOlder` before loading;
   `.animateToBottom` defers the scroll into a task under `withAnimation(.messageArrival(motion))`;
   `.glideToBottom` (2026-11-13) the same a turn later under
@@ -360,7 +391,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `navigation.selectedTab = .explore`. Navigation: `openInbox()`, `open(chat:)`, `selectedConversation`, the
   `chatPath` binding, `NavigationLink` values (profiles, tournament, group info, inbox, event).
 - `[ChatView.swift:ChatView]` `viewModel.appear()` on task, `cancel()` on disappear, `sceneDidEnterBackground()` on
-  `.background`, `loadHistory()`; builds `ViewerHero(logger:)` and `ComposerGiveBack()`; `hidesTabBarOnCompact()`.
+  `.background`, `loadHistory()`; builds `ViewerHero(logger:)` and `ComposerGiveBack()`; `hidesTabBarOnCompact()`;
+  `pinnedBottomBar` (2026-12-05), which sets the bottom safe area the transcript and the composer are laid out in.
 - `[ChatTranscript.swift:ChatTranscript]` Presents the viewer cover, QuickLook, `PollVotersSheet`, `ReportSheet`
   (`makeReportViewModel(for:title:)`) and the block confirmation — a centered `.alert(item:)` with an explicit
   Cancel since 2026-11-29, a `.confirmationDialog(item:)` before (`viewModel.block(senderOf:)`); `openViewer` runs
@@ -378,7 +410,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   settle, reports while `tracker.logsThisReport` (`AppConfig.Chat.transcriptOpeningLogWindow` after appear) or on an
   action, following transitions, first-page reveal, phase changes, arrival summaries, and one line per room kept
   from the composer ("keeps <n> of <m> pt the composer gave back under the arriving row", points and the group id
-  only); `position.scrollTo(id: endMarkerID, anchor: .bottom)` and `scrollTo(y:)`.
+  only); `position.scrollTo(id: endMarkerID, anchor: .bottom)` and `scrollTo(y:)`. Since 2026-12-05 the screen's
+  coming and going are always logged, so a phone's log shows whether the arrival the policy waits for came:
+  `screenArrived()` logs "arrived", or "arrived, the first page still hidden, ..." with the geometry as before
+  (only that second line until then), and `screenDeparted()` logs "left the window" before
+  `firstPageReveal.departed()` `[ChatTranscript+Scrolling.swift:ChatTranscript.screenArrived]`,
+  `[ChatTranscript+Scrolling.swift:ChatTranscript.screenDeparted]`.
   `[ChatTranscript+Scrolling.swift:ChatTranscript.keepRoomGivenBack]` consumes the composer's word through
   `giveBack.claims` and writes `slack`; `[ChatTranscript+Scrolling.swift:ChatTranscript.closeSlack]` is a
   `Task.sleep` until `slack.endsAt`, then the write of `slack = nil`.
@@ -419,7 +456,9 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The logic these views delegate to is pinned under
   `lilyTests/Chat`: `TranscriptScrollPolicyTests` (+Appends, +Pages, +ShortRooms, +Arrivals; the last two hold the
-  rules the transcript's `isRowArriving` and its empty loaded room's `hasRows` feed), `TranscriptArrivalsTests`
+  rules the transcript's `isRowArriving` and its empty loaded room's `hasRows` feed; the base file holds the two
+  for `isScreenArriving`, `anOffsetThatFallsWhileTheScreenArrivesIsNoScrollUp` and
+  `theSameFallOnceTheScreenIsOnEndsFollowing`, 2026-12-05), `TranscriptArrivalsTests`
   (`isArriving`, `retiringTimes`), `RowClockTests` (the clock `ChatRowView` draws from), `ComposerSlackTests` (the
   height `ComposerSlackSpace` takes), `ComposerGiveBackTests` (what the composer announces and the transcript
   claims), `ChatTimelineTests`
@@ -436,3 +475,29 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `testAnInviteLinkInAMessageOpensTheJoinSheet`; the compose button, a group chat's info label and the
   chat following its info screen on Back in `LilyGroupChatTests`). No UI test taps a link that leaves for the
   browser; the opener's unit test pins that branch and its log line.
+- The composer's mount and the room's following (2026-12-05; `docs/notes/chat.md`, same date). That a room just
+  opened follows its bottom, so the keyboard carries the newest message up, is asserted by
+  `assertTheNewestMessageIsAboveTheComposer` (`lilyUITests/LilyChatTests+Composer.swift`: the newest line's foot
+  at or above the composer's top, the keyboard up), used by `testTappingTheTranscriptDismissesTheKeyboard` and
+  `testTheKeyboardStaysDownAfterComingBackToTheRoom`. With the policy's `!isScreenArriving` clause removed both
+  fail (the newest line at y 720, the composer at 491) and the unit test fails with two issues; with it all pass.
+  Where the composer stands during a push is seen on film only, XCUITest reading frames once the app is idle,
+  after the push. Evidence, iPhone 17 Pro simulator (iOS 26.5),
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`: `sim-before-chat-composer-drops-frames.png`
+  (the old mount); `sim-found-transcript-left-under-keyboard-old-vs-first-fix.png`,
+  `log-found-policy-stops-following-on-push.txt` (the regression as found) and
+  `log-final-tree-room-opening-follows.txt` (the room opening on the final tree); and the final tree's sheets,
+  each `sim-final-tree-chat-<name>-frames.png`: `push`, `keyboard`, `keyboard-down`, `send`, `back-from-group`
+  and `keyboard-after-back`, with `pop` from the earlier film, valid for the pop only (`push`, `keyboard` and
+  `keyboard-down` filmed again 2026-12-06 on the form that adds the window's room as a clear inset, the others
+  from the padding form, the same layout at rest; `log-keystrokes-lost-at-the-composers-line-wrap.txt` tables
+  why the padding went: under XCUITest's typing a key was lost as the composer took its second line in 6 to 9
+  of 16 typings of a 49-character link, against 1 or 2 of 16 on the old mount and with the clear inset; the
+  `lily/Core/UI/Layout` contract). The earlier chat sheets
+  showed the composer and not the rows, and are replaced by these. Two scratch runs, logged and not tests:
+  `log-final-tree-cancelled-back-swipe-and-wrapped-retype.txt` (a back swipe cancelled on the group's screen,
+  then the real way back and the keyboard: the newest row at y 399 above the composer at 491) and
+  `log-final-tree-room-from-link-without-push-follows.txt` (a room joined from an invite link at launch, with a
+  scratch history of 14 rows: the insets' change starts a glide, the room stays following and the keyboard
+  carries the rows). The rules `standsOnTheWindow()` applies are pinned by `lilyTests/UI/WindowFootTests.swift`.
+  The phone (iOS 27) has not been checked.

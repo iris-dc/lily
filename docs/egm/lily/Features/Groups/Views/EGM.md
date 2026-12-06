@@ -28,8 +28,14 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   AppCreationWizardModel?` (made once per presentation in `GroupDetailView+Create.swift`'s `presentWizard`, owned
   above both presenters), `confirmation: GroupConfirmation?`; reads `@Environment(\.dismiss)` and `\.layoutMode`; binds
   `$viewModel.openedChat` into the shared `chatDestination(item:dependencies:)`
-  (`lily/Features/Chat/Views/ChatDestinations.swift`, 2026-11-15); mounts the pinned bar in `safeAreaInset(edge:
-  .bottom)` and registers `navigationDestination(for: GroupMembersDestination.self)`, drawn only while a members
+  (`lily/Features/Chat/Views/ChatDestinations.swift`, 2026-11-15); mounts the pinned bar with
+  `pinnedBottomBar { actionBar }` (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`, 2026-12-05;
+  `safeAreaInset(edge: .bottom)` before: the tab bar holds its room in the bottom safe area until its hide lands,
+  a moment into the push, and the bar stood that room higher and dropped; now, on a compact width of a tab's
+  stack, the detail stands on the window's own bottom inset from the first frame and the bar is in its place as
+  the detail slides in, while on a regular width and in the profile sheet the safe area is left as it is; the
+  `lily/Core/UI/Layout` contract; filmed, `docs/notes/shell-and-navigation.md`, 2026-12-05) and registers
+  `navigationDestination(for: GroupMembersDestination.self)`, drawn only while a members
   model exists (2026-11-27); wears `.hidesTabBarOnCompact()` after its inline
   title (2026-11-24, the detail-subpage rule: on a compact width the floating tab bar fades away with the push and
   back in with the pop, the stack root's `animatesTabBar` owning the animation, by the bar's opacity since

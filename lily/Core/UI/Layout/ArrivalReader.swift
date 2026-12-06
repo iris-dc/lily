@@ -42,9 +42,11 @@ private struct ArrivalReader: UIViewRepresentable {
                 departed?()
                 return
             }
-            // A coordinator that cannot take the completion (`false`) would never run it.
+            // A coordinator that cannot take the completion (`false`) would never run it. A transition let go half-way
+            // (a back swipe cancelled) ends too, with the view off the window again: that is no arrival.
             let queued = hostingController?.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] _ in
-                self?.arrived?()
+                guard let self, window != nil else { return }
+                arrived?()
             } ?? false
             if !queued { arrived?() }
         }

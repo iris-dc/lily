@@ -164,3 +164,28 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
 - 2026-12-01 — **The Chats tab starts group chats.** A compose button on the Chats root opens the new-chat sheet;
   the chat it creates is a group of kind `group_chat`, listed among the rooms as "Group chat · N members". The
   record is in `groups.md` under the same date.
+- 2026-12-05 — **The inbox's cards stand in their place from the first frame of its push** (round 6, found in
+  that round's review). The list is anchored at its end (`defaultScrollAnchor(.bottom)`), so an inbox shorter
+  than the screen is aligned to the list's end and its cards stand on the bottom safe area. For the first moment
+  of a push that area still holds the room of the fading tab bar: the cards stood higher for the first frames
+  and settled down once the bar was hidden, as the details' pinned bars did. `InboxView` now wears
+  `standsOnTheWindow()` on its list (`Core/UI/Layout/PinnedBottomBar.swift`), after the placeholder overlay,
+  which stands with the list. On a compact width the list stands on the window's own bottom inset from the first
+  frame; in the split view's detail nothing changes. The cause, the modifier and its rules are in
+  `shell-and-navigation.md` under the same date.
+  Filmed on the iPhone 17 Pro simulator (iOS 26.5), under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`. An inbox of two cards (a scratch cut
+  of the mock, reverted): `sim-before-short-inbox-drops-frames.png`, without the modifier, the cards stand higher
+  for the first frames and settle down; `sim-after-short-inbox-in-place-frames.png`, with it, they stand in place
+  from the first frame. The mock's five-card inbox, at open and scrolled to its end, is identical with and
+  without the modifier (`sim-final-tree-long-inbox-open-and-end.png`, `sim-before-long-inbox-open-and-end.png`),
+  its last card clear of the home indicator. The push and the pop on the tree as it stands:
+  `sim-final-tree-inbox-push-frames.png`, `sim-final-tree-inbox-pop-frames.png`. The rules are pinned by
+  `WindowFootTests`. (2026-12-06: the modifier adds the window's room as a clear bottom inset in place of
+  `safeAreaPadding`, for the chat composer's sake, `shell-and-navigation.md`; the short inbox's "after" sheet and
+  the push were filmed again on that form under the same names, the pop and the long-inbox pair remain from the
+  padding form, the same layout at rest.) The phone (iOS 27) is not checked.
+  **Open, an observation and not a fix:** on the iOS 26.5 simulator an inbox taller than the screen opens at its
+  oldest card, the top, not at its newest, despite `defaultScrollAnchor(.bottom)`. It is the same with and
+  without this round's change (the two long-inbox sheets above), so it is older than the round. Not fixed here;
+  the owner's call.

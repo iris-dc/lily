@@ -28,7 +28,7 @@ struct UserProfileView: View {
         .navigationTitle(viewModel.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
-        .safeAreaInset(edge: .bottom) {
+        .pinnedBottomBar {
             if viewModel.canMessage {
                 DetailActionBar {
                     EmptyView()

@@ -108,9 +108,16 @@ arrives and the sign-in and join sheets the waiting link asks for).
 - `GroupChatInfoView` roots in `ContentScreen { ScrollView }` with `.refreshable` (the roster), `detailMargin`
   padding, `readableColumn()` and `.detailMorph(on: chat)`: a `DetailHeader` (`DesignTokens.Symbols.groupChat` in the
   `.secondary` tint, the name, `chat.caption()`) over a `DetailSection` titled `AppBranding.Groups.membersSection`
-  holding `MembersList`; inline title, `.hidesTabBarOnCompact()`, the bar in `safeAreaInset(edge: .bottom)`, and the
+  holding `MembersList`; inline title, `.hidesTabBarOnCompact()`, the bar in `pinnedBottomBar { actionBar }`
+  (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`, 2026-12-05; `safeAreaInset(edge: .bottom)`
+  before), and the
   shared `chatDestination(item: $detail.openedChat, dependencies:)`, so Open chat pushes the chat in place
-  `[lily/Features/GroupChats/Views/GroupChatInfoView.swift:GroupChatInfoView]`.
+  `[lily/Features/GroupChats/Views/GroupChatInfoView.swift:GroupChatInfoView]`. Why the bar is pinned that way:
+  the tab bar holds its room in the bottom safe area until its hide lands, a moment into the push, and a bar
+  pinned to that safe area stood that room higher and dropped; on a compact width of a tab's stack the screen
+  now stands on the window's own bottom inset from the first frame, and on a regular width and in the profile
+  sheet the safe area is left as it is (the `lily/Core/UI/Layout` contract; filmed,
+  `docs/notes/shell-and-navigation.md`, 2026-12-05).
 - The pinned bar: while `viewModel.detail.showsOpenChat` (the screen was not reached from the chat) the primary is
   the prominent Open chat, with Add people (while `viewModel.canAddPeople`) and the invite link (while
   `canShareInviteLink`, 2026-12-02) as `lilyGlassIconButton()`s beside it; otherwise, while `canAddPeople`, Add

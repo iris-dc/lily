@@ -6,7 +6,8 @@ Source: `lily/Core/UI/Layout/`
 
 How every adaptive view decides and measures, and the one motion preference. `LayoutMode` (compact, regular, wide) is
 resolved from the window's horizontal size class and width and published through the environment by
-`layoutModeProvider()` together with `windowWidth` and `windowHeight`; `MotionPreference` (full, reduced) is resolved
+`layoutModeProvider()` together with `windowWidth`, `windowHeight` and `windowBottomInset` (the last 2026-12-05);
+`MotionPreference` (full, reduced) is resolved
 once from the system's Reduce Motion by `motionProvider()` and read as `\.motion` by every animation site (the aurora,
 the intro, the attachment viewer, the transcript); `UsableWidth` is the width a row may use once the window's safe-area regions (the
 iPad sidebar) are subtracted; `FlowArrangement` is the pure row-packing arithmetic behind `FlowLayout` (in
@@ -17,7 +18,11 @@ carries it there and back (2026-12-05, the "+" on the Explore map);
 the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
 sizing shape the regular widths; and the tab bar's hide-and-show across a `NavigationStack` is owned by `TabBarHiding`
 (`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`), which fades the bar by its opacity before the system hides
-it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 2026-12-04). Three UIKit seams:
+it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 2026-12-04);
+`standsOnTheWindow()` lays a screen that hides the tab bar out against the window's own bottom inset from the
+first frame of its push, whatever room the fading tab bar still holds, `pinnedBottomBar(_:)` pins a bar at such a
+screen's foot, and `WindowFoot` holds the two rules under both, where a page stands on the window and what the
+window's inset adds there (2026-12-05). Three UIKit seams:
 `onArrival` (a screen's navigation transition has finished), `KeyboardDismissal` (end editing and wait for the
 keyboard to be gone) and `TabBarFadeAnchor` (the system tab bar's opacity). `withoutAnimation(_:)`
 runs a state change with implicit animations disabled (2026-11-26); `segmentFade(on:)` cross-fades the pane under a
@@ -31,7 +36,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `var isRegular: Bool` (`self != .compact`). `@Entry var layoutMode: LayoutMode = .compact` on `EnvironmentValues`
   [`lily/Core/UI/Layout/LayoutMode.swift:EnvironmentValues.layoutMode`]. `func layoutModeProvider() -> some View`
   [`lily/Core/UI/Layout/LayoutMode.swift:View.layoutModeProvider`]: measures the root with `onGeometryChange` and
-  publishes `\.layoutMode`, `\.windowWidth` and `\.windowHeight` to every descendant (`DesignTokens.Layout.wideMinWidth`).
+  publishes `\.layoutMode`, `\.windowWidth`, `\.windowHeight` and, since 2026-12-05, `\.windowBottomInset` to every
+  descendant (`DesignTokens.Layout.wideMinWidth`).
 - `nonisolated enum MotionPreference: Equatable, Sendable { case full, reduced }`
   [`lily/Core/UI/Layout/MotionPreference.swift:MotionPreference`]: `static func resolve(reduceMotion: Bool) -> MotionPreference`;
   `var allowsMovement: Bool` (`self == .full`). `@Entry var motion: MotionPreference = .full` on `EnvironmentValues`
@@ -43,6 +49,10 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   frame's width less the parts that overlap the window's leading and trailing safe-area regions. `@Entry var windowWidth: CGFloat?`
   and `@Entry var windowHeight: CGFloat?` [`lily/Core/UI/Layout/UsableWidth.swift:EnvironmentValues.windowWidth`,
   `EnvironmentValues.windowHeight`], `nil` until `layoutModeProvider()` sets them.
+  `@Entry var windowBottomInset: CGFloat = 0`
+  [`lily/Core/UI/Layout/UsableWidth.swift:EnvironmentValues.windowBottomInset`] (2026-12-05): the bottom safe-area
+  inset the window itself keeps (the home indicator's room), the keyboard's and any bar's left out; zero above the
+  root and until `layoutModeProvider()` has measured it. One reader, `StandsOnTheWindow`.
 - `nonisolated enum FlowArrangement` [`lily/Core/UI/Layout/FlowArrangement.swift:FlowArrangement`] (CoreGraphics only):
   `struct Row: Equatable, Sendable { var indices: [Int]; var width: CGFloat; var height: CGFloat }`;
   `static func proposedWidth(ideal: CGFloat, lineWidth: CGFloat) -> CGFloat?`;
@@ -138,6 +148,30 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   a screen registers with the stack's `TabBarHiding` at its `navigationDepth`, under `\.tabBarHideToken` when an
   item push's presenter set one and a per-view `UUID` otherwise; nothing is released on disappear (a tab switch and
   a cover fire it too). With no `TabBarHiding` in the environment it sets `toolbarVisibility` itself.
+- `nonisolated enum WindowFoot` [`lily/Core/UI/Layout/PinnedBottomBar.swift:WindowFoot`] (2026-12-05), the rules
+  of a page that stands on the window's own bottom inset:
+  `static func applies(onAnimatedStack: Bool, layoutMode: LayoutMode) -> Bool`
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:WindowFoot.applies(onAnimatedStack:layoutMode:)`], where a page
+  stands on the window: only where a tab bar comes and goes under it;
+  `static func room(windowInset: CGFloat, over inset: CGFloat) -> CGFloat`
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:WindowFoot.room(windowInset:over:)`], what the window's own bottom
+  inset still adds to a page's safe area over the inset already at its foot.
+  `func standsOnTheWindow() -> some View` [`lily/Core/UI/Layout/PinnedBottomBar.swift:View.standsOnTheWindow`]
+  (2026-12-05), backed by the private `StandsOnTheWindow` modifier: goes on a screen with `hidesTabBarOnCompact()`
+  whose content stands on the bottom safe area (a pinned bar, a composer, a list anchored at its end). On a stack
+  whose root animates the tab bar and a compact width the page's bottom safe area is the window's own from the
+  first frame of the push, or the keyboard's under a keyboard; elsewhere (a regular width, or a stack whose root
+  animates no tab bar, as the profile sheet's) the safe area is left as it is. An overlay or a background that
+  stands with the content goes before the modifier: one added after is laid out on the container's safe area and
+  moves when the tab bar gives up its room.
+  `func pinnedBottomBar(@ViewBuilder _ bar: () -> some View) -> some View`
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`] (2026-12-05): goes on such a screen in place
+  of `safeAreaInset(edge: .bottom)`; it is `safeAreaInset(edge: .bottom, content: bar)` under
+  `standsOnTheWindow()`, so `bar` is pinned at the screen's foot and stands there from the first frame of the
+  push. Callers: `pinnedBottomBar` on `EventDetailView`, `TournamentDetailView`, `GroupDetailView`,
+  `GroupChatInfoView` and `UserProfileView` for their `DetailActionBar` ([Components](../Components/EGM.md)) and
+  on `ChatView` for its `MessageComposer` ([Chat Views](../../../Features/Chat/Views/EGM.md));
+  `standsOnTheWindow()` alone on `InboxView`'s list ([Inbox Views](../../../Features/Inbox/Views/EGM.md)).
 - `func onArrival(perform arrived: @escaping () -> Void, onDeparture departed: @escaping () -> Void) -> some View`
   [`lily/Core/UI/Layout/ArrivalReader.swift:View.onArrival`]: `arrived` once the hosting controller's navigation
   transition has completed (at once when there is none), `departed` when the view leaves its window; backed by a
@@ -171,7 +205,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   counts as regular [`lily/Core/UI/Layout/LayoutMode.swift:LayoutMode.isRegular`].
 - `layoutModeProvider()`: width is `onGeometryChange(for: CGFloat.self, of: \.size.width)`; height is
   `size.height + safeAreaInsets.top + safeAreaInsets.bottom`; published as `windowWidth = width > 0 ? width : nil`,
-  `windowHeight = height > 0 ? height : nil`, `layoutMode = LayoutMode.resolve(sizeClass:width:)`
+  `windowHeight = height > 0 ? height : nil`, `layoutMode = LayoutMode.resolve(sizeClass:width:)`. The bottom
+  inset (2026-12-05) is `onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom)` on a `Color.clear` in
+  the content's `background` that wears `ignoresSafeArea(.keyboard)`: read where the keyboard's room does not
+  count, at the root, where no bar's does either. It is published as measured, `windowBottomInset = bottomInset`,
+  zero before the first measure
   [`lily/Core/UI/Layout/LayoutMode.swift:LayoutModeProvider`].
 - `MotionPreference.resolve` is `reduceMotion ? .reduced : .full`, and only `.full` `allowsMovement`; a drag that follows
   the finger is the user's own motion and is not judged by it, a fade in place is allowed either way
@@ -284,9 +322,14 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `fadeOutThenHide()` sets `isFaded`, waits `DesignTokens.Duration.tabBarFade` (0.15 s) in a task and only then
   sets `isHidden` (inside `withAnimation(.easeInOut(duration: DesignTokens.Duration.normal))`); a change the
   other way in that time cancels the task, so a pop calls the hide off. `showThenFadeIn()` cancels a waiting
-  hide, clears `isHidden` and then `isFaded`: the bar is shown transparent and fades in. Known cost: the pushed
-  screen is laid out with the bar's safe area until the hide lands, so a bar pinned to its bottom drops about
-  0.25 s into the push [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`,
+  hide, clears `isHidden` and then `isFaded`: the bar is shown transparent and fades in. The cost of that order:
+  the tab bar holds its room in the bottom safe area until the hide lands, so a pushed screen is laid out with
+  that room for the first moment of its push. A screen with something standing on the bottom safe area wears
+  `standsOnTheWindow()`, alone or through `pinnedBottomBar(_:)`, which takes the page out of that room
+  (2026-12-05, the `StandsOnTheWindow` rule below; a bar pinned with `safeAreaInset(edge: .bottom)` dropped about
+  0.25 s into the push until then); a screen that hides the tab bar and wears neither (the people lists, the two
+  loaders) is still laid out with that room until the hide lands
+  [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`,
   `AnimatesTabBar.fadeOutThenHide`, `AnimatesTabBar.showThenFadeIn`].
   `TabBarFadeAnchor.setFaded` ignores an unchanged value and otherwise animates the bar's `alpha` to 0 or 1 over
   `Duration.tabBarFade` (`.beginFromCurrentState`, ease in-out). The app has one bar and every tab's stack its
@@ -306,9 +349,59 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   releases itself; without one it sets
   `toolbarVisibility(layoutMode.isRegular ? .automatic : .hidden, for: .tabBar)`
   [`lily/Core/UI/Layout/HidesTabBarOnCompact.swift:HidesTabBarOnCompact.body`].
+- `WindowFoot.applies` (2026-12-05) is `onAnimatedStack && !layoutMode.isRegular`: a page stands on the window
+  only where a tab bar comes and goes under it, a compact stack whose root fades the bar away. Not the profile
+  sheet's stack, and not a regular or a wide width, where the tabs are not at the foot
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:WindowFoot.applies(onAnimatedStack:layoutMode:)`].
+  `WindowFoot.room` (2026-12-05) is `max(windowInset - inset, 0)`. With nothing at the page's foot (`inset` zero)
+  it is all of the window's inset. Under a keyboard, whose inset reaches down to the screen's edge and so holds
+  the window's within it, it is nothing. For an inset smaller than the window's it is the difference, so a
+  keyboard on its way up meets the window's inset without a hop. A window with no inset of its own adds none
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:WindowFoot.room(windowInset:over:)`].
+- `StandsOnTheWindow` (2026-12-05) has one switch, `applies`:
+  `WindowFoot.applies(onAnimatedStack: tabBarHiding != nil, layoutMode: layoutMode)`,
+  that is a stack whose root animates the tab bar (`animatesTabBar(depth:)` sets `\.tabBarHiding`: Home, Explore
+  and Chats) on a compact width. Its body is one tree for both answers: a `GeometryReader` whose content is
+  framed to the reader's full size (`frame(maxWidth: .infinity, maxHeight: .infinity)`) under a clear bottom
+  inset, `safeAreaInset(edge: .bottom, spacing: 0)` holding `Color.clear` at
+  `frame(height: applies ? room(over: proxy.safeAreaInsets.bottom) : 0)` with `allowsHitTesting(false)`, the
+  reader wearing `ignoresSafeArea(.container, edges: applies ? .bottom : [])`; a branch would rebuild the screen
+  when a window changes width. `room(over:)` is `WindowFoot.room(windowInset: windowBottomInset, over:)`. The
+  window's room is an inset and not `safeAreaPadding` (2026-12-06; the padding on 2026-12-05): with the padding,
+  UI-test typing lost the key typed as a bar inside grew, the composer taking its second line. Measured under
+  XCUITest's typing, a 49-character link typed 16 times: a key lost in 9, 9, 9 and 6 of 16 typings with the
+  padding, 1, 1 and 2 of 16 on the old mount, 1, 2 and 1 of 16 with the clear inset. This is a finding about
+  synthesized typing; that a person typing loses a key was not established
+  (`docs/notes/build-test-and-simulator.md`, 2026-12-06). Where it applies, the inset is read and the room added
+  in one layout pass, under whatever
+  animation moves the inset (the keyboard's). With no keyboard the reader's foot is the screen's edge, the
+  container's inset being ignored: the inset it reads is zero and the room added is the window's whole inset,
+  whatever room the tab bar still holds. Under a keyboard, which ends that ignoring, the reader's foot is the
+  keyboard's top and the inset it reads is the keyboard's whole height, the window's inset within it: nothing is
+  added. So the page's bottom safe area is the window's own from the first frame of the push, or the keyboard's
+  under a keyboard, and what rides the keyboard (the chat's composer) keeps no gap over it. Where it does not
+  apply nothing is ignored and the clear inset has no height, so the safe area is the container's: on a regular
+  width, and on a stack with no `TabBarHiding` in the
+  environment (the profile sheet's, presented from above the tabs' stacks), where no tab bar comes and goes under
+  the page. The switch reads the environment, not the stack: a sheet presented from inside a tab's stack would
+  inherit that stack's `TabBarHiding`, and none of the callers is shown in one. What the modifier lays out is
+  what it is applied to: an overlay or a background that stands with the content goes before it (`InboxView`'s
+  `.overlay { placeholder }` does); one added after is laid out on the container's safe area and moves when the
+  tab bar gives up its room. A page that stands on the window has a constant bottom inset through its push, where
+  a page on the container's safe area saw it change with the tab bar's room; scroll logic that leaned on that
+  change has to be told of the push itself (the chat's transcript: `TranscriptScrollPolicy.isScreenArriving`,
+  [Chat Models](../../../Features/Chat/Models/EGM.md)). The modifier holds no state
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:StandsOnTheWindow.body(content:)`, `StandsOnTheWindow.applies`,
+  `StandsOnTheWindow.room(over:)`, `View.standsOnTheWindow`].
+  `pinnedBottomBar(_:)` is `safeAreaInset(edge: .bottom, content: bar).standsOnTheWindow()`: the bar is a bottom
+  safe-area inset of the screen it is on, as under a plain `safeAreaInset(edge: .bottom)`, and the screen with
+  its bar stands on the window [`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`].
 - `onArrival` is not once-only: `didMoveToWindow` runs each time the view joins or leaves a window. `window == nil`
   calls `departed`; otherwise `arrived` is queued on `hostingController?.transitionCoordinator?.animate(alongsideTransition: nil, completion:)`
-  and called at once when there is no hosting controller, no coordinator, or the coordinator declines; the hosting
+  and called at once when there is no hosting controller, no coordinator, or the coordinator declines; the queued
+  completion reports the arrival only while the view is still in a window (`guard let self, window != nil`,
+  2026-12-05): a transition let go half-way, a back swipe cancelled on the screen above, ends too, with the view
+  off the window again, and that is no arrival; the hosting
   controller is the first `UIViewController` up the `UIResponder.next` chain; the reader view has
   `isUserInteractionEnabled = false` [`lily/Core/UI/Layout/ArrivalReader.swift:ArrivalReader.ReaderView.didMoveToWindow`].
 - `Binding.isPresent`: `get` is `wrappedValue != nil`; `set` writes `nil` only on `false`, `true` is a no-op
@@ -333,24 +426,33 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   read `\.motion`: nothing moves, so the fade runs under either preference
   [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-  `PullUpPanelDrag`, `FloatingButtonLift`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
+  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
   `TabBarFadeAnchor` and `KeyboardDismissal` are main-actor isolated.
 
 ## Side Effects
 
-- Environment writes: `layoutModeProvider()` sets `\.layoutMode`, `\.windowWidth`, `\.windowHeight`
+- Environment writes: `layoutModeProvider()` sets `\.layoutMode`, `\.windowWidth`, `\.windowHeight` and
+  `\.windowBottomInset` (2026-12-05)
   [`lily/Core/UI/Layout/LayoutMode.swift:LayoutModeProvider.body`]; `motionProvider()` sets `\.motion`
   [`lily/Core/UI/Layout/MotionPreference.swift:MotionProvider.body`]; `animatesTabBar(depth:)` sets `\.tabBarHiding`,
   `\.navigationDepth` and `toolbarVisibility(_, for: .tabBar)`, and mounts `TabBarFade` and `TabBarUnderlay`
   [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`];
   `hidesTabBarOnCompact()` sets `toolbarVisibility` when no `TabBarHiding` is present
   [`lily/Core/UI/Layout/HidesTabBarOnCompact.swift:HidesTabBarOnCompact.body`].
+- Safe area (2026-12-05): `standsOnTheWindow()` reads `\.tabBarHiding`, `\.layoutMode` and `\.windowBottomInset`
+  and writes nothing to the environment; it changes the safe area of the screen it is on: on a compact width of
+  a stack that animates the tab bar, the container's bottom inset ignored and the window's own put back as a
+  clear bottom `safeAreaInset` that takes no touch (2026-12-06; `safeAreaPadding` the day before), where no
+  keyboard already holds it
+  [`lily/Core/UI/Layout/PinnedBottomBar.swift:StandsOnTheWindow.body(content:)`]. `pinnedBottomBar(_:)` adds the
+  bar as a bottom `safeAreaInset` under it [`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`].
 - Observable and view state: `TabBarHiding.hide` inserts into `depths`, `prune` reassigns it, `release` removes an
   entry, and `hidesTabBarOnCompact()` mutates the shared instance from `onAppear` alone; the item push's presenter
   (`chatDestination`, the Chat Views contract) calls `release`
   [`lily/Core/UI/Layout/TabBarHiding.swift:TabBarHiding`];
-  `@State` `width`/`height` change from `onGeometryChange`, `isHidden` inside `withAnimation`; `isFaded` and the
+  `LayoutModeProvider`'s `@State` `width`, `height` and `bottomInset` (the last 2026-12-05) change from
+  `onGeometryChange`; `AnimatesTabBar`'s `isHidden` changes inside `withAnimation`; `isFaded` and the
   `pendingHide` task belong to `AnimatesTabBar`, which sleeps `Duration.tabBarFade` in that task.
   `RidesAbovePanel` (2026-12-05) writes its `@State` `buttonHeight` from `onGeometryChange`, `lift` and
   `isAway` inside `withAnimation` (the lift taken while the button is away is written plain), and
@@ -377,13 +479,59 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites are `lilyTests/UI/LayoutModeTests.swift`,
   `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`,
   `HoneycombArrangementTests.swift`, `PullUpPanelDragTests.swift` (2026-12-04), `FloatingButtonLiftTests.swift`
-  (2026-12-05), `TabBarHidingTests.swift`,
+  (2026-12-05), `WindowFootTests.swift` (2026-12-05), `TabBarHidingTests.swift`,
   `TabBarFadeTests.swift` (2026-12-04),
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
   `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
   the segment cross-fade by film (`docs/notes/design-and-ui.md`, 2026-11-30); the tab bar's fade on a push by film
   (`docs/notes/shell-and-navigation.md`, 2026-12-04; seen on the iOS 26.5 simulator, not on the phone).
+  `WindowFootTests` (2026-12-05, `@MainActor`, suite "WindowFoot") pins `WindowFoot` in four cases:
+  `appliesOnACompactAnimatedStack` (a page stands on the window only on a compact stack whose root fades the tab
+  bar away: not on the profile sheet's stack, not on a regular or a wide width), `noKeyboard` (with no inset at
+  the page's foot the window's whole inset is added), `keyboard` (under a keyboard nothing is added; nothing at
+  the window's inset either, and below it the difference, so the two meet without a hop) and `homeButton` (a
+  window with no inset of its own adds none). The suite was proven by breaking `room` once (it returned
+  `windowInset`): three expectations failed. The modifier that applies the rules, `StandsOnTheWindow`, and the
+  measure of `\.windowBottomInset` have no unit test, and no UI test can see what they cure: XCUITest reads
+  frames only once the app is idle, which is after the drop. They rest on films of the iPhone 17 Pro simulator
+  (iOS 26.5), contact sheets cut from a simulator recording by frame index
+  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`; `docs/notes/shell-and-navigation.md`
+  and `docs/notes/inbox-people-and-push.md`, 2026-12-05). Before: `sim-before-detail-bar-drops-47pt-frames.png`
+  and `sim-before-chat-composer-drops-frames.png`. The tree as it stands, each `sim-final-tree-<name>-frames.png`:
+  `detail-push` and `detail-pop`; `chat-push`, `chat-keyboard`, `chat-keyboard-down`, `chat-send`,
+  `chat-back-from-group` and `chat-keyboard-after-back`, with `chat-pop` from an earlier film, for the pop only;
+  `inbox-push` and `inbox-pop` (the event's bar and the composer stand in place from the first frame, the
+  composer and the newest rows riding the keyboard; the pops are clean). The chat's sheets replace earlier ones
+  that showed the composer and not the rows: the gate found that a room mounted this way stopped following its
+  bottom during the push, which is cured in the chat's scroll policy and recorded in `docs/notes/chat.md`
+  (2026-12-05) and the Chat Models and Views contracts. An inbox of two cards, aligned to the list's end:
+  `sim-before-short-inbox-drops-frames.png`
+  (without `standsOnTheWindow()` the cards stand higher for the first frames and settle down) against
+  `sim-after-short-inbox-in-place-frames.png`. A five-card inbox at open and scrolled to its end is identical
+  with and without the modifier, its last card clear of the home indicator
+  (`sim-final-tree-long-inbox-open-and-end.png`, `sim-before-long-inbox-open-and-end.png`). Of these,
+  `detail-push`, `detail-pop`, `inbox-push`, `chat-push`, `chat-keyboard`, `chat-keyboard-down` and
+  `sim-after-short-inbox-in-place-frames.png` were filmed again on the clear-inset form (2026-12-06) and
+  overwritten under the same names, the app's log of that film holding no "stopped following" line; `chat-send`,
+  `chat-back-from-group`, `chat-keyboard-after-back`, `chat-pop`, `inbox-pop` and the long-inbox pair remain
+  from the padding form, the same layout at rest. The lost keys are tabled in
+  `log-keystrokes-lost-at-the-composers-line-wrap.txt`. The three
+  `sim-after-*` sheets of a detail and a chat remain as the form before the round's review, one private modifier
+  that mounted the bar itself. The regular-width path, where the modifier leaves the safe area as it is, was
+  checked on the iPad Pro 13-inch simulator (2026-12-06): an event's detail with its bar at the foot, the Chats
+  split view with a room and its composer, and the inbox in the detail column, each captured with the modifier
+  and with `StandsOnTheWindow.body` returning `content` alone (a scratch pass-through, reverted), differ only in
+  clock text (the difference averages 0.01 to 0.04 of 255 below the status bar, and the differing boxes are the
+  time captions): `sim-final-tree-ipad-detail-bar-and-split-composer.png` (`docs/notes/ipad.md`, 2026-12-06).
+  The nine iPhone UI test classes that walk these screens or share their typing helper (named in the note) and
+  the iPad class (`./scripts/ci.sh ui-ipad`, `LilyIPadTests`) are run on the final tree before the commit; the
+  phone (iOS 27) has not been checked.
+  `onArrival`'s rule that a transition let go half-way is no arrival (2026-12-05) has no test: a scratch run on
+  the simulator cancelled a back swipe on the group's screen over a room, then went back for real and raised the
+  keyboard, and the room's newest row stood at y 399 above the composer at 491
+  (`log-final-tree-cancelled-back-swipe-and-wrapped-retype.txt` in the same folder; `docs/notes/chat.md`,
+  2026-12-05).
   `TabBarFadeTests` puts a tab bar controller on screen with an anchor in each of two tabs:
   `theAnchorFadesTheBarOfTheControllerItsStackSitsIn`, `aTabComingOnScreenPutsTheBarWhereItsOwnStackHasIt`,
   `aTabThatIsNotOnScreenHasNoSay` and `anAnchorOutsideATabBarControllerDoesNothing`. `FlowArrangementTests`'

@@ -50,6 +50,11 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
     /// in the middle of the row's way in and left it short of the composer. No ride starts when the bottom falls away
     /// under the row, and a rest reported between one of its frames and the pin is not the reader leaving.
     var isRowArriving = false
+    /// Whether the screen is not on yet (the push or the pop back that brings it on still runs, or another screen
+    /// covers it), as the transcript knows when it hands a report over. The bars settle then and UIKit places the
+    /// scroll view as their insets arrive: an offset that falls meanwhile is never a scroll up. Read as one, it
+    /// ended following before the room was on, and the keyboard rose over the newest rows instead of carrying them.
+    var isScreenArriving = false
     private(set) var hasSettled = false
     /// Whether the reader follows the bottom.
     private(set) var isFollowing = false
@@ -241,8 +246,8 @@ nonisolated struct TranscriptScrollPolicy: Equatable, Sendable {
     private func wasScrolledUp(from previous: Snapshot, to current: Snapshot) -> Bool {
         let isPinLanding = lastActionWasPin
             && (current.contentHeight == previous.contentHeight || current.isAtBottom)
-        return isFollowing && !isPinLanding && !isSliding && !isRowArriving && !current.fitsTheScreen
-            && current.wasScrolledUp(from: previous)
+        return isFollowing && !isPinLanding && !isSliding && !isRowArriving && !isScreenArriving
+            && !current.fitsTheScreen && current.wasScrolledUp(from: previous)
     }
 
     private mutating func follow() {

@@ -27,8 +27,10 @@ extension LilyChatTests {
         XCTAssertTrue(waitForKeyboardFocus(composer))
         waitUntilHittableAndStill(composer)
         XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY, "the composer sits above the keyboard")
+        assertTheNewestMessageIsAboveTheComposer(composer)
     }
 
+    /// A room just opened follows its bottom, so the keyboard carries the newest message up instead of covering it.
     /// A tap anywhere on the transcript gives the keyboard up, as messaging apps do; the field brings it back.
     @objc @MainActor
     func testTappingTheTranscriptDismissesTheKeyboard() {
@@ -40,6 +42,8 @@ extension LilyChatTests {
         XCTAssertTrue(waitForKeyboardFocus(composer))
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        waitUntilHittableAndStill(composer)
+        assertTheNewestMessageIsAboveTheComposer(composer)
 
         let list = app.descendants(matching: .any)["chat-list"].firstMatch
         list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
@@ -47,5 +51,13 @@ extension LilyChatTests {
 
         composer.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "the field still brings it back")
+    }
+
+    /// The Kickers' newest line stands above the composer: the transcript followed its bottom up with the keyboard.
+    @MainActor
+    private func assertTheNewestMessageIsAboveTheComposer(_ composer: XCUIElement) {
+        let newest = app.staticTexts["Ha. See you Thursday."].firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 5), "the newest message is on screen")
+        XCTAssertLessThanOrEqual(newest.frame.maxY, composer.frame.minY, "the keyboard carried the newest message up")
     }
 }

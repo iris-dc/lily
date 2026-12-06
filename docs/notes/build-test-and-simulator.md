@@ -172,7 +172,8 @@ build/results/ui-tests.xcresult --output-path <dir> --test-id "LilyGroupsTests/t
 the "App UI hierarchy" text) showed the sent bubble reading "Se you at seven": the keyboard, still sliding in,
 dropped the second keystroke, and the bubble is looked up by its exact text. The product was right; the typing
 was not. `enterMessage(_:)` (`LilyUITestCase+Screens`) types into the composer, reads the field back and replaces
-the text when it differs; the three tests that send a message and look for its bubble use it. Read the hierarchy
+the text when it differs (2026-12-05: up to twice, and then asserts what the composer holds; the section of that
+date below); the three tests that send a message and look for its bubble use it. Read the hierarchy
 attachment before calling a UI failure a flake.
 
 ## 2026-12-03: the first CI run of the detail redesign failed shard 2 in three tournament tests
@@ -203,3 +204,56 @@ every 0.1 s instead of an `XCTNSPredicateExpectation` over `hittable`. The helpe
 base class being at its file-length limit. Only the next CI run on `main` can confirm the fix: read its shard 2,
 and if it fails again fetch the result bundle (`xcrun xcresulttool export attachments`, the "App UI hierarchy"
 text) for the control's frame against the bars before changing anything else.
+
+## 2026-12-05: a tap at a fraction of the transcript depends on the clock, and a retype of wrapped text on the line
+
+Two lessons from the gate of round 6 (the pinned bottom bar; `shell-and-navigation.md` and `chat.md`, same date).
+
+**A tap by fraction.** `LilyChatTests.testTappingTheTranscriptDismissesTheKeyboard` taps the list at a normalized
+offset (0.5, 0.2) to send the keyboard down. What stands at that point is the room's content, which differs with
+the clock: on the gate's full run the tap landed on the event row and opened the event, where earlier the same
+day it had landed beside it and passed, over a regression that left the newest rows under the keyboard
+(`chat.md`). A tap by fraction says nothing of where the rows are: assert the row's place instead
+(`assertTheNewestMessageIsAboveTheComposer`, the newest line's foot at or above the composer's top).
+
+**A retype of text that wraps.** `LilyChatTests.testAnInviteLinkInAMessageOpensTheJoinSheet` failed twice on the
+same gate. The app's log showed the product right, the row arriving pinned and the room following: a keystroke
+of the long link had been dropped, as in the 2026-12-01 section above. That happens with the old mount too (the
+link was retyped in 1 of 5 runs there and 2 of 5 here, and all ten passed). (2026-12-06, the next section: five
+runs a side were too few. The test kept failing; over sixteen typings the key was lost far more often with the
+new mount, and the mount was changed. The retype's correction stands.) The fault was the retype.
+`replaceText(in:with:)` (`LilyUITestCase`) tapped the field's middle to put the cursor at the end of its text,
+and the middle of a composer that holds two lines is the gap between them, so the deletes ran from the wrong
+place; and `enterMessage(_:)` retyped once without reading the result, which could leave garbage. Now
+`replaceText` taps a text view on its last line (dy 0.9; a text field keeps the middle), and `enterMessage(_:)`
+(`LilyUITestCase+Screens`) replaces up to twice and asserts that the composer holds the message as typed. Scratch
+proof: four replacements of wrapped text all put the cursor right; one of them dropped a keystroke again, which
+the verify-and-retry loop caught (`log-final-tree-cancelled-back-swipe-and-wrapped-retype.txt`,
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`). `replaceText` is also the helper of
+`LilyEventEditTests`, `LilyGroupChatTests` and `LilyProfileTests`, so the round's UI run is nine classes, the
+eight named in `shell-and-navigation.md` and `LilyProfileTests`, re-run on the final tree before the commit.
+
+## 2026-12-06: counting lost keystrokes, and what `safeAreaPadding` around a growing bar costs
+
+`LilyChatTests.testAnInviteLinkInAMessageOpensTheJoinSheet` kept failing on the gate after its retype was
+corrected (the section above).
+
+**The recipe that found why.** Type one long text N times in a scratch test and count the typings whose field
+does not read back as typed (here the 49-character invite link, 16 times; it takes the composer onto its second
+line). Run the variants A/B back to back, the old tree among them, and repeat a variant, since the counts move
+from run to run. Hold the Mac awake: this Mac sleeps after a minute idle, so the runs are wrapped in
+`caffeinate -i -s`. Distrust any run under load: at a load of 20 to 50 even the old mount lost keys in 11 to 14
+of 16 typings, at random places.
+
+**The finding.** The key lost was the one typed at the moment the composer takes its second line. With the
+window's room added by `safeAreaPadding` outside the composer's `safeAreaInset` (`standsOnTheWindow()` as it
+stood on 2026-12-05) a key was lost in 9, 9, 9 and 6 of 16 typings, against 1, 1 and 2 of 16 on the old mount. By
+variants: `safeAreaInset(bar).safeAreaPadding(.bottom, 0)` alone 9 of 16; `ignoresSafeArea(.container, [])`
+alone 2 of 16; reading the three environment values alone 0 of 16; the final form, the room as a clear
+`safeAreaInset`, 1, 2 and 1 of 16. So with a `safeAreaPadding` around a bar whose height changes, UI-test typing
+lost the key typed as the bar grew, and with a clear `safeAreaInset` of the same height it did not. This is a
+finding about synthesized typing: whether a person typing would lose a key was not established (a hand is far
+slower than `typeText`). The table is `log-keystrokes-lost-at-the-composers-line-wrap.txt` under
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`; the modifier's side is in
+`shell-and-navigation.md`, the 2026-12-06 paragraph of its 2026-12-05 entry. The nine iPhone UI classes and the
+iPad class are run on the final tree before the commit.

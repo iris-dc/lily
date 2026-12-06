@@ -21,6 +21,7 @@ extension ChatTranscript {
         // pin with it, whose landing moved the row for two frames.
         let hasFirstPage = laidOutRows > 0 || (viewModel.rows.isEmpty && viewModel.room.hasHistory)
         tracker.policy.isRowArriving = isRowArriving
+        tracker.policy.isScreenArriving = firstPageReveal.isArriving
         let action = tracker.policy.geometryChanged(from: previous,
                                                     to: current,
                                                     hasRows: hasFirstPage,
@@ -84,8 +85,13 @@ extension ChatTranscript {
     }
 
     func screenArrived() {
-        if !firstPageReveal.isShown { log("arrived, the first page still hidden, \(describe(tracker.geometry))") }
+        log(firstPageReveal.isShown ? "arrived" : "arrived, the first page still hidden, \(describe(tracker.geometry))")
         firstPageReveal.arrived()
+    }
+
+    func screenDeparted() {
+        log("left the window")
+        firstPageReveal.departed()
     }
 
     func showFirstPage() {

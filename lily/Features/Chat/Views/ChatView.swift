@@ -29,7 +29,7 @@ struct ChatView: View {
             ChatTranscript(viewModel: viewModel, dependencies: dependencies, hero: hero, giveBack: giveBack)
                 .overlay { placeholder }
                 .overlay { ViewerStage(hero: hero) }
-                .safeAreaInset(edge: .bottom) {
+                .pinnedBottomBar {
                     MessageComposer(viewModel: viewModel, giveBack: giveBack)
                         .opacity(ViewerGeometry.chromeOpacity(progress: hero.progress, drag: hero.drag))
                 }
