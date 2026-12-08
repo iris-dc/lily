@@ -1,16 +1,18 @@
 import SwiftUI
 
-/// The type pickers' small search field: the magnifier, the shared placeholder and the glass capsule, one look for
-/// the wizard's grid and the edit form's compact chips. The caller owns the query and names the field for its tests.
+/// The small search field that narrows what a screen already holds: the magnifier, a placeholder and the glass
+/// capsule, one look for the type pickers (the wizard's grid, the compact chips) and Find's coaches. The caller owns
+/// the query and names the field for its tests; the placeholder is the type pickers' unless another is given.
 struct TypeSearchField: View {
     @Binding var query: String
     let identifier: String
+    var prompt: String = AppBranding.Create.typeSearch
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Image(systemName: DesignTokens.Symbols.search)
                 .foregroundStyle(.secondary)
-            TextField(AppBranding.Create.typeSearch, text: $query)
+            TextField(prompt, text: $query)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier(identifier)
         }

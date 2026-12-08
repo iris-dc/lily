@@ -7,11 +7,19 @@ enum HomeIDs {
     static let create = "home-create"
 }
 
+/// The tabs' ⌘ shortcuts, mirroring `ShellCommands`, which numbers the shown tabs in bar order.
+enum TabShortcut {
+    static let home = 1
+    static let explore = 2
+    static let coaches = 3
+    static let chats = 4
+}
+
 /// How the tests reach the screens behind the tabs (the inbox, a room, a card on Home or Explore) and the sign-in sheet
 /// with its email form. The base file holds the launch and the gesture primitives; the helpers here are built on them
 /// and shared by every test class.
 extension LilyUITestCase {
-    /// Selects a tab by its ⌘ shortcut (mirroring `ShellCommands`: ⌘1 Home, ⌘2 Explore, ⌘3 Chats) from a screen that
+    /// Selects a tab by its ⌘ shortcut (`TabShortcut`) from a screen that
     /// hides the tab bar — a detail or a room — until `arrival` shows. A keystroke typed while a push or pop is still
     /// settling is dropped, so it is repeated, bounded, as the context-menu primitive repeats its press.
     @MainActor

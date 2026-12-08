@@ -64,3 +64,16 @@ nonisolated extension PlacePickingDraft {
         (spotPickedOnMap, suggestedName) = (true, nil)
     }
 }
+
+nonisolated extension PlacePickingDraft where Self: Equatable {
+    /// Whether the draft differs from `pristine` by the user's doing. A flow's own prepare only proposes a spot (a
+    /// coordinate the user neither picked on the map nor took from a suggestion), so such a proposal is read as if
+    /// unchanged: how a wizard tells a draft worth asking about from one it may close silently.
+    func isUserEdit(since pristine: Self) -> Bool {
+        var judged = self
+        if !judged.spotPickedOnMap, judged.suggestedName == nil {
+            judged.coordinate = pristine.coordinate
+        }
+        return judged != pristine
+    }
+}

@@ -15,6 +15,7 @@ final class RealtimeHarness {
     let eventChanges = ChangeTracker()
     let tournaments = FakeTournamentRepository()
     let tournamentChanges = ChangeTracker()
+    let coachChanges = ChangeTracker()
     let pasteboard = SpyPasteboard()
     let identity = FakeIdentityProvider(currentUserID: TestFixtures.user.id)
     let changes = ChangeTracker()
@@ -98,7 +99,8 @@ final class RealtimeHarness {
                       links: SystemRowLinks(events: events,
                                             tournaments: tournaments,
                                             eventChanges: eventChanges,
-                                            tournamentChanges: tournamentChanges),
+                                            tournamentChanges: tournamentChanges,
+                                            coachChanges: coachChanges),
                       pasteboard: pasteboard,
                       cache: cache,
                       realtime: controller,

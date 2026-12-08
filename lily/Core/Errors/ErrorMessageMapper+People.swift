@@ -10,6 +10,9 @@ nonisolated extension ErrorMessageMapper {
             ErrorMessage(title: localized("Couldn't load this profile"), body: localized("Please try again in a moment."))
         case .profileUpdateFailed:
             ErrorMessage(title: localized("Couldn't save your name"), body: localized("Please try again in a moment."))
+        case .displayNameRequired:
+            ErrorMessage(title: localized("Your name is missing"),
+                         body: localized("Coaches are listed under their name. Add yours and save again."))
         case .aboutUpdateFailed:
             ErrorMessage(title: localized("Couldn't save your description"), body: localized("Please try again in a moment."))
         case .interestsUpdateFailed:

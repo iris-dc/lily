@@ -24,7 +24,7 @@ struct AppDependenciesInboxTests {
     @Test func theInboxClearsOnSignOut() async {
         let dependencies = await makeSignedInMockDependencies()
         await dependencies.inbox.reload()
-        #expect(dependencies.inbox.items.count == 5 && dependencies.inbox.hasUnread)
+        #expect(dependencies.inbox.items.count == 9 && dependencies.inbox.hasUnread, "five fixtures and four booking notices")
 
         await dependencies.sessionController.signOut()
 
@@ -38,9 +38,12 @@ struct AppDependenciesInboxTests {
         let viewModel = dependencies.makeInboxViewModel()
 
         await viewModel.appear()
-        #expect(dependencies.inbox.items.count == 5 && !dependencies.inbox.hasUnread, "opening the inbox marks it read")
+        #expect(dependencies.inbox.items.count == 9 && !dependencies.inbox.hasUnread, "opening the inbox marks it read")
         let cards = viewModel.rows.filter { if case .item = $0 { true } else { false } }
-        #expect(cards.count == 5, "every fixture is a kind this build draws")
+        #expect(cards.count == 9, "every fixture is a kind this build draws")
+        #expect(dependencies.inbox.items.prefix(4).map(\.kind)
+                == [.bookingReminder, .bookingDeclined, .bookingCancelled, .bookingApproved], "the oldest items")
+        #expect(dependencies.inbox.items.last?.id == MockInboxFixtures.eventInviteID, "the newest stays the event invite")
 
         let invite = try #require(dependencies.inbox.items.first { $0.invite != nil })
         await viewModel.accept(invite)

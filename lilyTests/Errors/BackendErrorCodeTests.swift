@@ -47,6 +47,13 @@ struct BackendErrorCodeTests {
             "TEAM_FULL": .teamFull, "ENTRY_NOT_FOUND": .entryNotFound, "NOT_ENOUGH_ENTRIES": .notEnoughEntries,
             "NOT_IN_MATCH": .notInMatch, "MATCH_NOT_READY": .matchNotReady, "MATCH_NOT_FOUND": .matchNotFound,
             "DRAW_NOT_ALLOWED": .drawNotAllowed, "EVENT_STARTED": .eventStarted,
+            "COACH_NOT_FOUND": .coachNotFound, "OFFER_NOT_FOUND": .offerNotFound, "CANNOT_BOOK_SELF": .cannotBookSelf,
+            "SLOT_UNAVAILABLE": .slotUnavailable, "BOOKING_LIMIT": .bookingLimit, "BOOKING_ID_REUSED": .bookingAlreadyRequested,
+            "BOOKING_ID_TAKEN": .bookingRequestFailed, "BOOKING_NOT_FOUND": .bookingNotFound,
+            "BOOKING_NOT_PENDING": .bookingNotPending, "BOOKING_STARTED": .bookingStarted,
+            "BOOKING_NOT_ACTIVE": .bookingNotActive, "REVIEW_NOT_ALLOWED": .reviewNotAllowed,
+            "OFFER_CHANGED": .offerChanged, "REVIEW_NOT_FOUND": .reviewNotFound,
+            "DISPLAY_NAME_REQUIRED": .displayNameRequired,
         ]
         for (raw, error) in expected {
             #expect(BackendErrorCode(rawValue: raw)?.appError == error, "\(raw)")
@@ -56,8 +63,9 @@ struct BackendErrorCodeTests {
                 == .termsRequired)
     }
 
-    /// Laurel's 71 codes are the enum's 64 less the retired `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived on, as
-    /// `REPORT_NOT_FOUND` (the operator's per-report routes, which the app never calls) always has.
+    /// Laurel's 86 codes (71, the coaches plan's 14 and `DISPLAY_NAME_REQUIRED`) are the enum's 79 less the retired
+    /// `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived on, as `REPORT_NOT_FOUND` (the operator's per-report
+    /// routes, which the app never calls) always has.
     @Test(arguments: codesWithoutACase)
     func laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose(code: String) {
         #expect(BackendErrorCode(rawValue: code) == nil)
@@ -67,7 +75,7 @@ struct BackendErrorCodeTests {
     }
 
     @Test func theEnumAndTheCodesWithoutACaseAreLaurelsList() {
-        #expect(BackendErrorCode.allCases.count == 64)
+        #expect(BackendErrorCode.allCases.count == 79)
         #expect(Set(Self.codesWithoutACase).isDisjoint(with: BackendErrorCode.allCases.map(\.rawValue)))
     }
 }

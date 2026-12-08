@@ -4,8 +4,8 @@ import Foundation
 /// and user. The order in `run` is load-bearing: the account loads before the connection, because
 /// `RemoteRealtimeEndpointProvider` reads `me.realtimeEndpoint`; the connection comes before Mine, because a connection
 /// that opens reloads Mine itself (the resume protocol), so the store's own load afterwards is usually a no-op; the
-/// inbox follows Mine, the block list the inbox (every room's rows read it), and the push offer and registration come
-/// last. Ahead of all of it comes the interests check, so an account that just registered sees its page before anything loads,
+/// inbox follows Mine, the block list the inbox (every room's rows read it), then the caller's bookings and own
+/// coach (while the coaches feature is on), and the push offer and registration come last. Ahead of all of it comes the interests check, so an account that just registered sees its page before anything loads,
 /// and the two permission alerts (the position Explore's lists ask for, the notifications offer) wait for that page to
 /// close (`interestsDidSettle`) instead of landing on top of it. A run stops at the first await after it was
 /// cancelled, so the phase it read is never applied over a newer one; the check before `setDesired` matters most,
@@ -18,6 +18,12 @@ import Foundation
 /// Explore's lists load alongside the chain for a guest or a signed-in user, so the tab holds a fresh answer before it
 /// is first opened; a signed-out visitor is on the landing and is asked for nothing.
 final class ShellSync {
+    /// The caller's side of the coaches feature: their bookings, and their own coach if they are one.
+    struct Coaching {
+        let bookings: any BookingsStore
+        let coach: any CoachProfileStore
+    }
+
     private let session: SessionController
     private let me: MeStore
     private let realtime: RealtimeSessionController
@@ -27,6 +33,7 @@ final class ShellSync {
     private let push: PushCoordinator
     private let lists: ShellLists
     private let interests: InterestsPrompt
+    private let coaching: Coaching
     /// A run reached its push step under the interests page and left the permission offer for the page's closing.
     private var holdsPushOffer = false
 
@@ -38,9 +45,11 @@ final class ShellSync {
          blocks: BlockListStore,
          push: PushCoordinator,
          lists: ShellLists,
-         interests: InterestsPrompt) {
+         interests: InterestsPrompt,
+         coaching: Coaching) {
         self.session = session
         self.interests = interests
+        self.coaching = coaching
         self.me = me
         self.realtime = realtime
         self.myGroups = myGroups
@@ -70,7 +79,7 @@ final class ShellSync {
         guard !Task.isCancelled else { return }
         if active { await inbox.loadIfStale() }
         guard !Task.isCancelled else { return }
-        if active { await blocks.loadIfNeeded() }
+        if active { await loadBlocksThenCoaching() }
         guard !Task.isCancelled, active else { return }
         await offerAndRegisterPush()
         await explore
@@ -83,6 +92,16 @@ final class ShellSync {
         guard !Task.isCancelled else { return false }
         if active { await interests.refresh() }
         return !Task.isCancelled
+    }
+
+    /// The block list, then the caller's bookings and own coach while the coaches feature is on. The two stores
+    /// answer a guest without a request and clear themselves when the session ends.
+    private func loadBlocksThenCoaching() async {
+        await blocks.loadIfNeeded()
+        guard !Task.isCancelled, AppConfig.FeatureFlags.coaches else { return }
+        await coaching.bookings.loadIfStale()
+        guard !Task.isCancelled else { return }
+        await coaching.coach.loadIfStale()
     }
 
     /// A signed-in user entering the app is asked for the permission once; a grant registers the device at once. Not

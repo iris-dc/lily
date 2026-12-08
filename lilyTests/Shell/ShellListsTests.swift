@@ -10,10 +10,13 @@ struct ShellListsTests {
     private let groups = FakeGroupRepository()
     private let identity = FakeIdentityProvider(currentUserID: TestFixtures.user.id)
     private let logger = SpyLogger()
+    private let coaches: CoachListHarness
     private let lists: ShellLists
 
     init() {
         let errorCenter = ErrorCenter(logger: logger)
+        let coaches = CoachListHarness(identity: identity)
+        self.coaches = coaches
         lists = ShellLists(homeEvents: makeEventListViewModel(scope: .joined, repository: events, identity: identity),
                            homeTournaments: Self.makeTournaments(scope: .mine,
                                                                  repository: tournaments,
@@ -32,7 +35,8 @@ struct ShellListsTests {
                                                                     repository: tournaments,
                                                                     identity: identity,
                                                                     errorCenter: errorCenter,
-                                                                    logger: logger))
+                                                                    logger: logger),
+                           coaches: coaches.makeViewModel())
     }
 
     private static func makeTournaments(scope: TournamentScope,
@@ -59,6 +63,18 @@ struct ShellListsTests {
         #expect(events.requestedPositions == [AppConfig.Location.mockCenter], "the first request carries the position")
         #expect(tournaments.requestedPositions.allSatisfy { $0 == AppConfig.Location.mockCenter })
         #expect(groups.requestedPositions.allSatisfy { $0 == AppConfig.Location.mockCenter.coarse })
+        #expect(coaches.repository.listRequests.isEmpty, "Find loads when its tab first shows, not at launch")
+    }
+
+    /// Find's list outlives the session like the others, so it empties with it.
+    @Test func theSessionEndingClearsFindsCoaches() async {
+        coaches.repository.listed = [.fixture()]
+        await lists.coaches.load()
+        #expect(lists.coaches.coaches.count == 1)
+
+        lists.sessionDidEnd()
+
+        #expect(lists.coaches.coaches.isEmpty && lists.coaches.isInitialLoad)
     }
 
     /// Within the lists' TTL a later run (a return to the foreground) asks nothing.

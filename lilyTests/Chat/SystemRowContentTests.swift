@@ -32,7 +32,8 @@ struct SystemRowContentTests {
         content = SystemRowContent(links: SystemRowLinks(events: events,
                                                          tournaments: tournaments,
                                                          eventChanges: eventChanges,
-                                                         tournamentChanges: tournamentChanges),
+                                                         tournamentChanges: tournamentChanges,
+                                                         coachChanges: ChangeTracker()),
                                    groupID: "g",
                                    logger: logger)
     }

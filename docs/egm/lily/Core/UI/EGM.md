@@ -10,11 +10,17 @@ button, chip and field modifiers, cards, rows, tiles, the error popup, the draft
 and one-time code fields, the growing text field);
 `Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
 `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, the grids, the tab bar's hiding, the footing of a screen
-that hides it);
+that hides it, and, since 2026-12-07, `WindowPresentationProbe`, whether anything is presented over the root,
+and `ScrollEnd` with `restsOnItsEnd(marker:)`, a list that opens on its end and stays there, and, since
+2026-12-08, `StackPage`, a stack's page built only for an entry its path holds);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
-`FilmGrain`, `LaunchAnimations`) and, since 2026-12-04, `TouchDownGesture`, a finger heard as it lands; `Theme`
+`FilmGrain`, `LaunchAnimations`) and, since 2026-12-04, `TouchDownGesture`, a finger heard as it lands, and, since
+2026-12-07, `BottomEdgeFade`, the mask a list fades into its pinned bar with, and, since 2026-12-08,
+`SheetTopFade`, the mask a sheet's form fades out under the grabber with; `Theme`
 maps semantics to fonts, glass and the aurora's colors (`LilyTheme`); and
-`Interfaces` holds the one protocol a shared view needs from a feature model (`DraftSubmitting`). Visual constants
+`Interfaces` holds the one protocol a shared view needs from a feature model (`DraftSubmitting`) and, since
+2026-12-07 (slice Y5 of the coaches plan), the one a feature needs from the windows (`PresentationProbing`).
+Visual constants
 live in `DesignTokens` (`lily/Config`), copy in `AppBranding`; the generated `Color.lily*` asset symbols are
 main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layout`'s enums, `LilyTheme.DateStyles`) is
 `nonisolated` and asset-free, and the views are main-actor.
@@ -26,13 +32,19 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `-freeze-aurora`), `FilmGrainOverlay`, `lilyProminentButton` / `lilyGlassButton` / `lilyIconButton` /
   `lilyTextButton` / `lilyToolbarTextButton` (text actions in ink, never the accent; a `lilyTextButton` dims as
   the finger lands, through Effects' `TouchDownGesture`, since 2026-12-04), `AsyncButton` and
-  `DraftSubmitButton` (no button draws a spinner since 2026-11-29), `lilyChip`,
+  `DraftSubmitButton` (no button draws a spinner since 2026-11-29), `ToolbarSubmitButton` (2026-12-07: a draft's
+  Save or Add in a navigation bar as a toolbar text action, which the bar does not redraw as a prominent button
+  is redrawn there), `lilyChip`,
   `ChoiceChip`, `lilyField`, `GlassCard`, `FlowLayout`, `HoneycombLayout`, titles, `ChevronLink`, `ValidationHint`, `AvatarCircle`
   (accent, secondary or sport tint; the sport mark a maroon-to-accent `sportFill` with a white glyph),
   `ConversationRow`, `TileCarousel`,
   the detail screens' shared pieces (`DetailHeader` with the caller's `status` chip, `DetailSection`,
   `AvatarStack`, `PeopleSummaryRow`, `DetailActionBar` with `DetailBarPrimaryLabel`; 2026-11-27; the bar's
-  `DetailBarNotice` was removed 2026-12-01, when the state line moved to the header),
+  `DetailBarNotice` was removed 2026-12-01, when the state line moved to the header; the header's title and chip
+  are also views of their own, `DetailTitle` and `DetailStatusChip`, since 2026-12-06, for a header with another
+  mark), `RatingStars` with `RatingLine` (a rating's five stars, lit to the nearest half by the pure
+  `RatingStarFill`, in the star colour nothing else wears; 2026-12-06, for the coaches screens; the line is
+  read aloud as one element, the rating once and the number of reviews, since 2026-12-08),
   `EntriesBar` over `CapacityMeter`, `PullUpPanel` with the `MapPanel…` parts (the glass panel a map pulls up for
   a selected pin, at two heights, or at one when it has no details; its foot, `MapPanelFoot`, holds the way to
   the page over the main control, which is replaced as a whole when what it draws changes; 2026-12-04),
@@ -64,11 +76,20 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   and what the window's inset adds there, unit-tested), and
   `pinnedBottomBar(_:)`, which pins a bottom bar on such a screen in place of `safeAreaInset(edge: .bottom)`
   (2026-12-05; `pinnedBottomBar` for the `DetailActionBar` of the event, tournament and group details, of a
-  group chat's info screen and of a person's profile, and for the chat's composer; `standsOnTheWindow()` alone
-  for the inbox's list, anchored at its end);
+  group chat's info screen, of a person's profile and, since 2026-12-06, of a coach's page, for the bar under a
+  coach's schedule and for the chat's composer; `standsOnTheWindow()` alone for the inbox's list);
+  `restsOnItsEnd(marker:)` (2026-12-07), which opens a scroll view on its end and brings it back there whenever
+  the content, the room or the bars' insets change size, until a scroll takes it away, by the pure, unit-tested
+  rule `ScrollEnd` (the inbox's list, which the default anchor alone left a bar's height short after a push);
+  `StackPage` (2026-12-08), which goes around the page a `navigationDestination` builds and builds it only for
+  an entry the stack's path holds, by the pure, unit-tested rule `StackPageRule`: a stack that has just taken
+  another's place is asked once for the old stack's top page, with the path already empty, and that page is
+  not built (the six coach destinations, where a landing replaces the Coaches stack);
   `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
-  2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`.
+  2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`; `WindowPresentationProbe` (2026-12-07), the
+  `PresentationProbing` of the app: true while some window's root view controller presents anything (a sheet, a
+  cover, an alert), read by the review prompt before it raises its sheet over the shell.
 - Effects: [./Effects/EGM.md](./Effects/EGM.md) - `nonisolated` arithmetic: `AuroraGeometry` (16 mesh points and cell
   intensities, phases reduced modulo their period in `Double` before `Float`), `AuroraRole` / `AuroraPalette` (the 4x4
   role layout), `AuroraReveal` (one process-wide smoothstep fade from a lazy `start`), `FilmGrain` (seeded xorshift64
@@ -77,13 +98,21 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   (2026-12-04), a `UIGestureRecognizerRepresentable` over `TouchDownRecognizer` that never recognises and cancels
   no touch: it reports a finger landing on a view and leaving it (lifted, cancelled, or moved past
   `DesignTokens.Layout.tapSlop`), at once, where a button inside a scroll view learns of its press about 150 ms
-  late.
+  late; and `BottomEdgeFade` (2026-12-07; the interests page's private mask before), a SwiftUI view for `.mask`
+  that fades a scrolling list out at its bottom edge over `DesignTokens.Layout.pinnedBarFadeHeight`, into the bar
+  pinned under it (the interests page, a wizard step that fades into its bar and the review sheet over its
+  pinned Post button); and, in the same file, `SheetTopFade` (2026-12-08), the top of a mask for a form that
+  scrolls in a sheet: clear over the band the grabber stands in (`DesignTokens.Layout.sheetGrabberRoom`), then
+  a fade over `sheetTopFadeHeight`, so scrolled rows fade out under the grabber (the review sheet).
 - Theme: [./Theme/EGM.md](./Theme/EGM.md) - `LilyTheme`: the SF Pro `Fonts`, the `nonisolated` `DateStyles.dateTime`
-  (a `static var` re-reading `AppLocale.locale`), `GlassSurface` (a material and the darkness under it), `glass`
+  (a `static var` re-reading `AppLocale.locale`; `weekdayTime` and `dayTime` beside it since 2026-12-06, for a
+  coach's next free start), `GlassSurface` (a material and the darkness under it), `glass`
   (the app's one plain glass: the system's `.regular`, untinted, over a dark underlay; 2026-12-04),
   `tintedGlass(_:)` for glass that carries a colour, `selectionGlass(isSelected:)` /
   `selectionLabelColor(isSelected:)`,
   and `auroraColors(intensities:)` mapping `AuroraPalette.roles` to `Color.lily*` with the opacity clamped to one.
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `DraftSubmitting` (`AnyObject`, `Observable`; `issues`,
   `isSubmitting`, `canSubmit`, `isDone`, `prepare()`, `submit()`, `issue(for:)`), the contract `DraftScreen` drives;
-  `prepare()` is both a requirement and an empty default so a conformer's own runs.
+  `prepare()` is both a requirement and an empty default so a conformer's own runs. `PresentationProbing`
+  (2026-12-07; `isPresenting`), whether something is presented over the app's root right now, for whoever must
+  not present on top of it; the conformer is Layout's `WindowPresentationProbe`.

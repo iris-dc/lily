@@ -5,7 +5,10 @@ Source: `lily/Core/UI/Theme/`
 ## Overview
 
 `LilyTheme`: semantic styling that is not a plain color asset. Colors live in `Assets.xcassets` as the generated
-`Color.lily*` symbols (main-actor isolated); here are the SF Pro font set (`Fonts`), the one date-and-time style
+`Color.lily*` symbols (main-actor isolated; since 2026-12-06, slice Y2 of the coaches plan, `Color.lilyStar`
+among them: `LilyStar.colorset`, `#F2B33D` in both appearances, the rating stars' amber, read by `RatingStars`,
+the coach page's stats row and the review sheet's five stars to tap, `CoachReviewSheet`, and by nothing outside
+ratings); here are the SF Pro font set (`Fonts`), the one date-and-time style
 (`DateStyles`), what a glass surface is made of (`GlassSurface`: the system's material and the dark layer under
 it), the app's one plain glass (`glass`, the system's own over a dark underlay; 2026-12-04), glass that carries a
 colour (`tintedGlass`), the selected look of toggling controls (`selectionGlass`, `selectionLabelColor`) and the
@@ -43,7 +46,14 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   .omitted, locale: AppLocale.locale)` ("15 Jan 2027"), the day alone for what is past or far (a profile's shared
   history captions); `static var time: Date.FormatStyle` = `Date.FormatStyle(date: .omitted, time: .shortened,
   locale: AppLocale.locale)` ("18:30"), the time alone for a finish on the start's own day (the facts card's
-  "Until …" line, 2026-11-11).
+  "Until …" line, 2026-11-11); and, since 2026-12-06, two styles for a coach's next free start
+  (`Coach.nextFreeLine(now:calendar:)`, `lily/Features/Coaches/Models/CoachFacts.swift`, which sets the zone on
+  the style it picks): `static var weekdayTime: Date.FormatStyle` =
+  `Date.FormatStyle(locale: AppLocale.locale).weekday(.abbreviated).hour().minute()` ("Tue 18:00"), a start inside
+  the coming week, which its weekday names, and `static var dayTime: Date.FormatStyle` =
+  `Date.FormatStyle(locale: AppLocale.locale).day().month(.abbreviated).hour().minute()` ("9 Dec, 18:00"), a start
+  further out
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.DateStyles.weekdayTime`, `LilyTheme.DateStyles.dayTime`].
 - `static var sportGradient: LinearGradient` [`lily/Core/UI/Components/SportFill.swift:LilyTheme.sportGradient`]:
   `.lilyAccentDeep` at the bottom-leading corner to `.lilyAccent` at the top-trailing one, the fill of every sport mark
   (`View.sportFill(in:)`, see [Components](../Components/EGM.md)); declared beside its one consumer, in `Components`.
@@ -84,7 +94,8 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
 - `auroraColors` returns `min(AuroraPalette.roles.count, intensities.count)` colors (`zip`); there is no guard on
   `intensities.count`, the caller passes the 16 values of `AuroraGeometry.cellIntensities(at:)`
   [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`].
-- `DateStyles.dateTime`, `date` and `time` are computed `static var`s, never `static let`s: a `let` would freeze
+- `DateStyles.dateTime`, `date`, `time`, `weekdayTime` and `dayTime` are computed `static var`s, never `static
+  let`s: a `let` would freeze
   the first language, the `var` re-reads `AppLocale.locale` on every access
   [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.DateStyles.dateTime`].
 - Glass is dark by what is under it, never by a tint (2026-12-04; the rule is in `AGENTS.md`): the plain glass is the
@@ -110,7 +121,9 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; `lilyTests/UI/DateStylesTests.swift` pins `DateStyles`).
+- Run: `./scripts/ci.sh unit` (from the repository root; `lilyTests/UI/DateStylesTests.swift` pins `DateStyles`;
+  `weekdayTime` and `dayTime` are exercised through `lilyTests/Coaches/CoachFactsTests.swift`, which words a start
+  inside the week and one beyond it).
   Fonts, the plain and the selection glass and the aurora colors are checked as rendered, by screenshot on a
   simulator per `AGENTS.md` (the medium button face: `docs/notes/design-and-ui.md`, 2026-12-03; the glass over
   its underlay: the same note, 2026-12-04).

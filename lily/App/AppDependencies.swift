@@ -29,6 +29,8 @@ final class AppDependencies {
     let geocoder: any GeocodingService
     /// Explore's filter between launches; see `AppDependencies+Events.swift`.
     let eventFilterStore: any EventFilterStore
+    /// Find's filter between launches; see `AppDependencies+Coaches.swift`.
+    let coachFilterStore: any CoachFilterStore
     /// `-freeze-aurora`: every aurora stays on its first frame; see `AppDependencies+Knobs.swift`.
     let freezesAurora: Bool
     /// The language the copy is in and the user's choice behind it; the root view re-renders from it.
@@ -38,6 +40,11 @@ final class AppDependencies {
     let eventChanges = ChangeTracker()
     /// Groups, chat, inbox and moderation collaborators; see `AppDependencies+Groups.swift`.
     let groups: GroupDependencies
+    /// The coaches, own-coach and bookings boundaries; see `AppDependencies+Coaches.swift`.
+    let coachRepositories: CoachRepositories
+    /// The caller's bookings, their own coach, the booking writes and the coach change counter; lazy like `lists`,
+    /// built where its stores register as session observers.
+    private(set) lazy var coaches = makeCoachDependencies()
     /// The device registration and the game behind a tapped reminder; see `AppDependencies+Push.swift`.
     let push: PushDependencies
     /// Where the tabs' lists and Mine keep their last answer for the next launch's first frame; see `AppDependencies+Shell.swift`.
@@ -65,17 +72,18 @@ final class AppDependencies {
          locationService: any LocationService,
          geocoder: any GeocodingService = MockGeocodingService(),
          groupRepositories: GroupRepositories,
+         coachRepositories: CoachRepositories,
          pushRegistrar: any PushRegistrar,
          deviceRepository: any DeviceRepository,
          language: LanguageStore? = nil,
          currency: CurrencyStore? = nil,
-         eventFilterStore: any EventFilterStore = NoOpEventFilterStore(),
+         filterStores: FilterStores = FilterStores(),
          listSnapshots: any ListSnapshotStore = NoOpListSnapshotStore(),
          errorCenter: ErrorCenter? = nil,
          freezesAurora: Bool = false,
          defaults: UserDefaults = .standard) {
         self.logger = logger
-        self.eventFilterStore = eventFilterStore
+        (eventFilterStore, coachFilterStore) = (filterStores.events, filterStores.coaches)
         self.freezesAurora = freezesAurora
         self.listSnapshots = listSnapshots
         // The stored choices as they are: launch arguments are `makeDefault`'s to read.
@@ -88,9 +96,8 @@ final class AppDependencies {
         self.tokenProvider = tokenProvider
         self.identity = identity
         self.eventRepository = eventRepository
-        self.profileRepository = profileRepository
-        self.feedbackRepository = feedbackRepository
-        self.interactionRecorder = interactionRecorder
+        (self.profileRepository, self.feedbackRepository) = (profileRepository, feedbackRepository)
+        (self.interactionRecorder, self.coachRepositories) = (interactionRecorder, coachRepositories)
         (self.locationService, self.geocoder) = (locationService, geocoder)
         self.sessionController = SessionController(authService: authService,
                                                    sessionStore: sessionStore,
@@ -126,9 +133,10 @@ final class AppDependencies {
     /// is wired to end the session (`AppDependencies+Session.swift`).
     private func finishWiring(recorder: any SessionObserver, expiry: (any SessionExpiryReporter)?) {
         navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)
-        let observers: [any SessionObserver] = groups.sessionObservers
+        let observers: [any SessionObserver] = groups.sessionObservers + coaches.sessionObservers
             + [navigation, inviteLinks, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
+        wireBookingNotices()
         wireSessionExpiry(expiry)
     }
 
@@ -168,13 +176,12 @@ final class AppDependencies {
                                locationService: makeLocationService(arguments: arguments, logger: logger),
                                geocoder: makeGeocoder(arguments: arguments, logger: logger),
                                groupRepositories: repositories.groups,
+                               coachRepositories: repositories.coaches,
                                pushRegistrar: repositories.pushRegistrar,
                                deviceRepository: repositories.devices,
                                language: language,
                                currency: makeCurrencyStore(startsFresh: startsFresh, defaults: defaults, logger: logger),
-                               eventFilterStore: makeEventFilterStore(startsFresh: startsFresh,
-                                                                      defaults: defaults,
-                                                                      logger: logger),
+                               filterStores: makeFilterStores(startsFresh: startsFresh, defaults: defaults, logger: logger),
                                listSnapshots: snapshots,
                                errorCenter: makeErrorCenter(arguments: arguments, logger: logger),
                                freezesAurora: freezesAurora(arguments: arguments, logger: logger),

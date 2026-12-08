@@ -131,3 +131,50 @@ The app ships in English (the source language and the fallback), Russian, Spanis
 - 2026-11-27 — Six new keys for the detail redesign (People, About, Hosting, Going, Organised by, Nobody has joined yet), machine-translated into all six languages; a native read is owed. "Hosted by %@", "Run by %@" and "Organised by %@" left the catalog with their last users.
 - 2026-11-28 — Three more keys for the one-row People card ("Hosted by %@" and "Organised by %@" back with their pre-redesign translations, "%lld going" new with plural variations in all six languages); the native read owed since 2026-11-27 covers these too.
 - 2026-12-03 — Two new keys for the eye in the sign-in form's password field, "Show password" and "Hide password" (`AppBranding.showPasswordAction` / `hidePasswordAction`, what VoiceOver reads in place of the glyph), in all six languages (ru "Показать пароль" / "Скрыть пароль", es "Mostrar contraseña" / "Ocultar contraseña", fr "Afficher le mot de passe" / "Masquer le mot de passe", uk "Показати пароль" / "Приховати пароль", pl "Pokaż hasło" / "Ukryj hasło", pt "Mostrar senha" / "Ocultar senha"); no key left the catalog; the native read owed since 2026-11-27 covers these too.
+- 2026-12-07 — **The coaches feature's 219 keys (891 → 1,110).** Counted, not copied: the catalog on `staging`
+  holds 891 keys and the tree's 1,110; 219 are new, no key left and no earlier key's translations changed.
+  `lily/InfoPlist.xcstrings` is untouched (the feature asks for no new permission). By slice, as each recorded
+  its own in `coaches.md`: 45 (the data layer: errors, a booking's status, a review's tags), 37 (the tab, Find,
+  the filter, a coach's page), 30 (booking and My sessions), 74 (the coach's side), 30 (reviews and booking
+  notices) and 3 from the review fixes ("Called off (sessions)", "No coach here lists prices in %@", "Show %@").
+  All 219 stand at the catalog's tail and every one carries a value in ru, es, fr, uk, pl and pt, checked key by
+  key over the catalog's JSON; English is the key itself for 196 of them. Five are plural keys with variations
+  in all seven languages (one/other in en, es, fr and pt; one/few/many/other in ru, uk and pl): "Show %lld
+  coaches", "%lld reviews", "See all %lld reviews", "%lld sessions this week" and "%lld stars"; the first of them
+  says the same in every Slavic category on purpose, the count after a colon ("Показать тренеров: %lld", "Pokaż
+  trenerów: %lld"). The file is still reproduced byte for byte by the json round trip.
+  **Role keys with an explicit `en` value, eighteen.** A booking's standing, where a session takes another
+  gender than an invite or a tournament: `Declined (booking)`, `Cancelled (booking)`, `Expired (booking)`,
+  `Finished (booking)`. Find and its filter: `New (coach)`, and three "Any" that each agree with their noun
+  (ru «Любое», «Любая», «Любой»): `Any (distance)`, `Any (price)`, `Any (rating)`; `Any (price)`, which this
+  file's Reference names as an example, was not in the catalog on `staging` and is back with Find's price cap.
+  The booking grid and My sessions: `Free (time)` (the grid's legend, not the price's "Free"), `Waiting for approval
+  (section)` (plural over several requests in the Slavic languages while the status keeps the singular),
+  `Upcoming (sessions)`, `Past (sessions)`, `Called off (sessions)`. The coach's side: `From (time)` and
+  `To (time)` (the events filter's "From" and "Until" speak of dates), `Open (hours)`, `Closed (hours)`,
+  `Later (sessions)`. The reasons are in the slices' "Copy" bullets in `coaches.md`.
+  **The terms the slices agreed on** (slice Y1's choice, kept by the later ones): a coach is тренер /
+  entrenador / coach / тренер / trener / treinador; a session занятие / sesión / séance / заняття / trening /
+  sessão; a request заявка / solicitud / demande / заявка / prośba / pedido (ru, es, fr, uk, pl, pt). The pane
+  "My sessions" is «Мои занятия» / Mis sesiones / Mes séances / «Мої заняття» / Moje treningi / Minhas sessões,
+  the words one error body sends the user to, so the segment's title and that body must stay the same words.
+  **Owed.** A native read of all 219 keys in the six languages. Russian was read once, on the simulator, for the
+  review sheet's and the booking notices' sentences only (slice Y5, which reworded the request's sentence, the
+  reminder's and one tag after it); every other Russian value and the other five languages have had no read at
+  all. First among them the review fixes' "Called off" (ru «Не состоятся», es «No se realizarán», fr «N’auront
+  pas lieu», uk «Не відбудуться», pl «Nie odbędą się», pt «Não se vão realizar»), which is a section title. Left
+  for the owner to word, since it is new copy in seven languages: the day's cap on requests (a `429` with a long
+  wait) still shows under the rate limit's title, "Slow down a moment", over "Too many requests. Try again
+  later.".
+- 2026-12-08 — **A coach's name: three new keys, one reworded (1,110 → 1,113).** The become-a-coach flow's
+  about page asks for the name a coach is listed under. New, in all seven languages: "Enter your name" (the
+  page's hint while the field is empty: ru «Введите ваше имя», es «Escribe tu nombre», fr «Saisissez votre nom»,
+  uk «Введіть ваше ім’я», pl «Wpisz swoją nazwę», pt «Introduza o seu nome»), and the popup for a save the backend
+  refuses with `DISPLAY_NAME_REQUIRED`: "Your name is missing" over "Coaches are listed under their name. Add yours
+  and save again." Reworded: the page's caption, whose key now begins "Your name, a headline for your card, …"
+  (the old key is gone; its six translations were extended, not rewritten). Reused from the profile, so the field
+  speaks as its own page does: "Your name" (the placeholder), "Shown on the events you host, in groups and in
+  chats." (the line under the field), "Keep your name under %lld characters", and "Choose a name other players
+  will see" for the name every account starts with, typed. Polish keeps «nazwa» for the display name, as the
+  profile does. `scripts/l10n-check.py` passes and the json round trip still reproduces the file byte for byte.
+  **Owed.** A native read of the three new keys and the reworded caption in the six languages, with the 219.

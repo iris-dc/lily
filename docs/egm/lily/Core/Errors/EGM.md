@@ -5,7 +5,9 @@ Source: `lily/Core/Errors/`
 ## Overview
 
 The app's single typed failure and the one funnel that shows it. `AppError` is the `nonisolated`, `Equatable`, `Sendable`
-enum every repository and service throws (111 cases), with `wrapping(_:)` to normalise any thrown error and
+enum every repository and service throws (134 cases since 2026-12-08; 133 since 2026-12-07, 131 before), with
+`wrapping(_:)` to normalise
+any thrown error and
 `isCancellation(_:)` to tell a caller leaving mid-request from a fault. `ErrorMessageMapper` turns every case into a
 localized `ErrorMessage` through one exhaustive switch that routes to per-area `nonisolated extension` files, each
 chaining to the next and ending in `unknownMessage`. `ErrorCenter`, an `@Observable` main-actor class mounted once on
@@ -59,6 +61,24 @@ draws.
     progress), `inviteeAlreadyEntered`, `cannotInviteToTournament`, `tournamentInviteLimit` (`INVITE_LIMIT` on an invite:
     the tournament has invited `tournaments.max-invited` distinct people) and `tournamentChatUnavailable` (the
     tournament's room missing from the backend: the same chat-opener remap as the event's);
+  - coaches (2026-12-06): `coachesUnavailable`, `coachNotFound`, `offerNotFound`, `cannotBookSelf`,
+    `slotUnavailable`, `bookingLimit`, `bookingAlreadyRequested` (`BOOKING_ID_REUSED`: an earlier request under the
+    same client id stands with other details), `bookingRequestFailed`, `bookingsUnavailable`, `bookingNotFound`,
+    `bookingNotPending`, `bookingStarted`, `bookingNotActive`, `notYourBooking` (`FORBIDDEN` on a booking route,
+    remapped by `RemoteBookingRepository`), `bookingActionFailed`, `reviewNotAllowed`, `reviewFailed`,
+    `coachUpdateFailed`, `scheduleUnavailable` and `availabilityUpdateFailed`; and, since 2026-12-07 (slice Y5),
+    `offerChanged` (`OFFER_CHANGED`: the coach changed the offer's length or price after the caller saw it;
+    nothing was booked) and `reviewNotFound` (`REVIEW_NOT_FOUND`: the review is gone, deleted by an operator; what
+    a report of it is answered); and, since 2026-12-08, `displayNameRequired` (`DISPLAY_NAME_REQUIRED`: the
+    caller's coach was not saved because the account has no display name of its own yet; a coach is listed
+    under a name, never under the backend's default), declared beside `coachUpdateFailed`, with its copy on the
+    people arm beside the name's own save. It is the one refusal the own-coach store's writes expect, logged
+    at warning (`lily/Features/Coaches/State/MyCoachStore.swift:writeGate`). Which of the coaches cases are
+    refusals a booking's own state or the caller's standing earns
+    (logged at warning by `WriteGate` and `CreateFlow`, `.rateLimited` among them) and which mean the screen held
+    an older booking is told by `AppError.isBookingRefusal` and `saysTheBookingMoved`, declared beside their one
+    caller, not in this directory (`lily/Features/Coaches/Implementations/BookingWriter.swift:isBookingRefusal`,
+    `saysTheBookingMoved`);
   - and `unknown`.
 - `AppError.wrapping(_ error: any Error) -> AppError`, `AppError.isCancellation(_ error: any Error) -> Bool`
   (`lily/Core/Errors/AppError.swift:wrapping`, `isCancellation`).
@@ -74,8 +94,12 @@ draws.
   `peopleMessage(for:)` (`+People.swift`, chaining to `groupChatMessage(for:)` in `+GroupChats.swift` for the five
   group chat cases and the two invite link cases (2026-12-02), with a private `groupChatLimitMessage`, 2026-12-01, which chains on to `accountMessage(for:)` in
   `+Profile.swift` for the delete-account cases); `tournamentMessage(for:)` (`+Tournaments.swift`, its own arm of `message(for:)`, private `entryMessage`,
-  `matchMessage`, `tournamentInviteMessage`, `tournamentLimitMessage`, `tournamentMembershipLimitMessage`); private
-  `transportMessage(for:)` in `ErrorMessageMapper.swift` for `.network`, `.rateLimited` and `.requestTooLarge`.
+  `matchMessage`, `tournamentInviteMessage`, `tournamentLimitMessage`, `tournamentMembershipLimitMessage`);
+  `coachMessage(for:)` (`+Coaches.swift`, 2026-12-06, its own arm, private `bookingRequestMessage`,
+  `bookingActionMessage`, `coachingMessage`, `bookingLimitMessage`, `bookingAlreadyRequestedMessage`,
+  `reviewNotAllowedMessage` and, since 2026-12-07, `staleMessage(for:)`, what changed under the caller); private
+  `transportMessage(for:)` in `ErrorMessageMapper.swift` for `.network`, `.rateLimited`, `.requestTooLarge` and,
+  since 2026-12-06, `.unknown`, which takes its `default`.
 - `PresentedError` (`lily/Core/Errors/ErrorCenter.swift:PresentedError`): `struct: Identifiable, Equatable` (main-actor);
   `id: UUID`, `error: AppError`, `message: ErrorMessage`.
 - `ErrorCenter` (`lily/Core/Errors/ErrorCenter.swift:ErrorCenter`): `@Observable final class`;
@@ -86,17 +110,26 @@ draws.
 
 ## Invariants
 
-- `message(for:)` is an exhaustive `switch` over all 111 cases with no `default`, so a new `AppError` case that is not
-  routed is a compile error; `.network`, `.rateLimited` and `.requestTooLarge` go to `transportMessage(for:)` (the
-  `retryAfter` value is not used in the copy; `.requestTooLarge` reads "Couldn't send that / It's larger than the server
+- `message(for:)` is an exhaustive `switch` over all 134 cases with no `default`, so a new `AppError` case that is not
+  routed is a compile error; `.network`, `.rateLimited`, `.requestTooLarge` and `.unknown` go to `transportMessage(for:)`
+  (`.requestTooLarge` reads "Couldn't send that / It's larger than the server
   accepts."), every other case goes to an area function (`ErrorMessageMapper.swift:message(for:)`).
+- `.rateLimited`'s title is "Slow down a moment" whatever the wait. Its body follows the `retryAfter` it carries
+  (2026-12-07, slice Y5; before, the value was not used in the copy): a wait longer than
+  `AppConfig.API.longRetryAfter` (60 s) reads "Too many requests. Try again later.", a shorter one or none reads
+  "Too many requests. Try again in a few seconds."; the comparison is strict, and the number itself is never
+  shown. The long form is for a cap counted over a day, such as a day's booking requests
+  (`AppConfig.Coaches.maxRequestsPerDay`), whose `Retry-After` is hours
+  (`ErrorMessageMapper.swift:transportMessage(for:)`, `lily/Config/AppConfig.swift:longRetryAfter`).
 - Every area switch ends in a `default` that chains or returns `unknownMessage`, so no path traps:
   `eventMessage -> hostMessage -> eventInviteMessage` (`.eventStarted`, `.inviteeAlreadyJoined`,
   `.cannotInviteToEvent`, `.eventInviteLimit`; 2026-11-15; `hostMessage` also answers `.eventChatUnavailable` —
   "Chat unavailable" over "The chat isn't available for this event."), `groupMessage -> groupWriteMessage -> inviteMessage`, `chatMessage -> pollAndPinMessage`,
   `peopleMessage -> groupChatMessage -> accountMessage` (`peopleMessage` itself answers the profile saves,
   `.interestsUpdateFailed` among them since 2026-12-01: "Couldn't save your interests" over "Please try again in a
-  moment."; 2026-12-01: the group chat cases ride the people arm of
+  moment.", and, since 2026-12-08, `.displayNameRequired`, which `message(for:)` routes to the people arm: "Your
+  name is missing" over "Coaches are listed under their name. Add yours and save again."; 2026-12-01: the group
+  chat cases ride the people arm of
   `message(for:)`, because one more arm broke SwiftLint's complexity limit; `groupChatMessage` answers "Couldn't
   create the chat", "Couldn't update the chat" and "Couldn't load people", each over "Please try again in a
   moment.", `.groupChatLimit` as "Too many group chats / You can own at most 100 group chats. Delete one to start
@@ -107,13 +140,23 @@ draws.
   `DeletionSettle` lands them), `tournamentMessage -> entryMessage -> matchMessage -> tournamentInviteMessage` (which also answers
   `.tournamentInviteLimit`: "Can't invite more people / This tournament has invited as many people as it can.";
   `tournamentMessage` itself answers `.tournamentChatUnavailable` — "Chat unavailable" over "The chat isn't available
-  for this tournament."); `.createIdReused`
+  for this tournament."), `coachMessage -> bookingRequestMessage -> bookingActionMessage -> coachingMessage ->
+  staleMessage`
+  (2026-12-06; `.bookingLimit` names `AppConfig.Coaches.maxPendingPerBooker`, `.reviewNotAllowed` the review
+  window in days, `.bookingAlreadyRequested` says the earlier request went through and where to find it; the
+  fifth switch, `staleMessage`, since 2026-12-07 (slice Y5): `.offerChanged` reads "This offer has changed" over
+  "The coach changed its length or price. Check it and ask again.", `.reviewNotFound` "Review not found" over
+  "This review is no longer available.", and its `default` is the chain's `unknownMessage`, which was
+  `coachingMessage`'s before; both cases ride the coaches arm of `message(for:)`, so the main switch keeps its
+  ten arms);
+  `.createIdReused`
   shares `.tryAgain`'s copy in `eventMessage` (`CreateFlow` settles it before any popup); `authMessage`,
   `attachmentMessage` and `moderationMessage` fall straight to `unknownMessage` (`ErrorMessageMapper*.swift`).
 - Every title and body is read through `localized(_:)` (`lily/Core/Localization/Localized.swift`); the limits in the copy
   come from `AppConfig` (`Groups.maxMemberships`, `Moderation.supportEmail`, `People.maxConversations`,
   `GroupChats.maxChats` and, through the shared hint, `GroupChats.memberRange`,
-  `Tournaments.maxOrganizedOpen`, `Tournaments.maxPerUser`, `Chat.Attachments.videoMaxDurationSeconds`); the
+  `Tournaments.maxOrganizedOpen`, `Tournaments.maxPerUser`, `Chat.Attachments.videoMaxDurationSeconds`,
+  `Coaches.maxPendingPerBooker`, `Coaches.reviewWindow`); the
   attachment-too-large body is computed from the `AttachmentCaps` carried in the error, bytes to MiB (1024 x 1024) by integer division
   (`ErrorMessageMapper+Chat.swift:attachmentCapsBody`).
 - `wrapping` in order: an `AppError` unchanged; any `URLError` to `.network`; anything else (a `CancellationError`
@@ -133,11 +176,12 @@ draws.
   (`ErrorCenter.swift:beginPresenting`, `isTopPresenter`).
 - `autoDismissDelay` is only stored: `nil` keeps the popup up until dismissed (`-hold-popups`); the view schedules the
   dismissal, nothing in this directory does (`ErrorCenter.swift:autoDismissDelay`).
-- `AppError`, `ErrorMessage` and `ErrorMessageMapper` are `nonisolated`, and all eight per-area files are
+- `AppError`, `ErrorMessage` and `ErrorMessageMapper` are `nonisolated`, and all nine per-area files are
   `nonisolated extension ErrorMessageMapper`, so copy can be read from any isolation; `PresentedError` and `ErrorCenter`
-  are main-actor. The main switch has ten arms: nine area functions (`authMessage`, `transportMessage` and
-  `eventMessage` in the root file, the other six in the `+Area` files; `groupChatMessage` in `+GroupChats.swift` and
-  `accountMessage` in `+Profile.swift` are chained from `peopleMessage`, not arms) plus `.unknown`; the chained files keep each
+  are main-actor. The main switch has ten arms, each an area function (`authMessage`, `transportMessage` and
+  `eventMessage` in the root file, the other seven in the `+Area` files; `groupChatMessage` in `+GroupChats.swift` and
+  `accountMessage` in `+Profile.swift` are chained from `peopleMessage`, not arms); `.unknown` had an arm of its own
+  until 2026-12-06, when the coaches arm took its place and it joined the transport arm; the chained files keep each
   area switch under SwiftLint's complexity limit.
 - Invite link copy (2026-12-02): `.inviteLinkNotFound` reads `AppBranding.GroupChats.InviteLink.deadTitle` over
   `deadMessage` ("This invite link no longer works" / "Ask someone in the chat for a new one."), the same words the
@@ -159,3 +203,24 @@ draws.
   copy and its limits are also pinned by
   `lilyTests/GroupChats/RemoteGroupChatRepositoryTests.theNewErrorsNameTheChatAndItsLimits`, the invite link copy by
   `RemoteGroupChatInviteLinkTests.theLinkErrorsSayWhatHappenedToTheLink`).
+- The case list and its copy: `lilyTests/Errors/AppErrorCases.swift` lists every case once (`AppErrorCases.all`,
+  with an exhaustive `listed(_:)` switch that fails to compile on a case left out, and
+  `AppErrorCasesTests.everyCaseIsListedOnce`); `ErrorMessageMapperTests.everyErrorHasCopy`
+  (`lilyTests/Errors/ErrorHandlingTests.swift`) runs over that list and fails for any case but `.unknown` that
+  reads the generic copy, so the two cases of 2026-12-07 and the one of 2026-12-08 are held to copy of their
+  own.
+- The coaches copy of 2026-12-06: `CoachesConfigTests.bookingRefusalsHaveTheirOwnCopy` (the titles of the
+  refusals, the limit and the review window in the bodies of `.bookingLimit` and `.reviewNotAllowed`, `.unknown`
+  still the generic copy), `CoachesConfigTests.everyFallbackNamesItsRoute` (the eight fallbacks read eight
+  different titles) and `CoachesConfigTests.bookingRefusalsAreExpectedAndFaultsAreNot` (`isBookingRefusal`,
+  `saysTheBookingMoved`).
+- The copy of 2026-12-07 (slice Y5): `lilyTests/Coaches/CoachesConfigTests.swift`,
+  `CoachesConfigTests.anOfferThatChangedAndAReviewThatWentHaveTheirOwnCopy` (the title and body of
+  `.offerChanged`, the title of `.reviewNotFound`, a `Retry-After` of 5400 s reading "Try again later." and one
+  of 30 s "Try again in a few seconds."); `ErrorMessageMapperTests.rateLimitedHasItsOwnTitle` holds that a short
+  wait and none read alike.
+- The copy of 2026-12-08: `CoachesConfigTests.aSaveRefusedForWantOfANameHasItsOwnCodeAndCopy` (the sampled body
+  of the 409 `DISPLAY_NAME_REQUIRED` maps to `.displayNameRequired` over the fallback `.coachUpdateFailed`, and
+  reads the title and body above); `AppErrorCases.all` lists the case, and
+  `BackendErrorCodeTests.everyCodeHasItsOwnCopy` (`lilyTests/Errors/BackendErrorCodeTests.swift`) holds its code
+  to copy that is not the generic one.

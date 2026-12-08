@@ -70,7 +70,9 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   [`lily/Features/Groups/Implementations/MockInviteRepository.swift`:`MockInviteRepository`];
   `MockMeRepository: MeRepository`, `init(identity:, logger:)`
   [`lily/Features/Groups/Implementations/MockMeRepository.swift`:`MockMeRepository`];
-  `MockModerationRepository: ModerationRepository`, `init(logger:, now:)` (`report`, `blocks`, `block`; no unblock)
+  `MockModerationRepository: ModerationRepository`, `init(logger:, reviews: MockCoachRepository? = nil, now:)`
+  (`report`, `blocks`, `block`; no unblock; `reviews`, 2026-12-07, is the mock coaches world a reported review is
+  looked up in, when the run has one)
   [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository`].
 - Fixture dates are built from `TimeInterval.hour` and `.day` (`lily/Core/System/TimeInterval+Units.swift`): days ago
   and hours ago times the unit [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.makeGroup`].
@@ -144,6 +146,15 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   except for a user already in the list, who is answered the list unchanged
   [`lily/Features/Groups/Implementations/MockMeRepository.swift`:`MockMeRepository.me`]
   [`lily/Config/AppConfig+Moderation.swift`:`AppConfig.Moderation.maxBlocks`].
+- `MockModerationRepository.report` judges a review's report like the backend (2026-12-07). When the payload's
+  `targetType` is `.review` and the repository was given a coaches world, the `targetId` is split at its first
+  slash into the coach's id and the review's: an id without the two parts throws `.reportFailed`; a coach the
+  world does not hold throws `.coachNotFound` (`COACH_NOT_FOUND`, from `MockCoachRepository.holdsReview(_:ofCoach:)`);
+  a coach without a review of that id throws `.reviewNotFound` (`REVIEW_NOT_FOUND`). Only then is the report
+  accepted. Without a coaches world every review is taken as there, and a report on any other kind is accepted
+  and forgotten as before
+  [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository.report`]
+  [`lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`MockCoachRepository.holdsReview`].
 - Mock state is built once in `init` from one `now()` read and lives in instance properties; it resets only with a
   new instance [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.init`].
 
@@ -173,7 +184,9 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
 - Logging, ids only, under `.groups`: debug for `groups(in:)`, candidates (from `candidates(groupID:)` only, never on
   an invite), `me()` and the mock deletion plan; info for the mock deletion (claimed, replayed, already deleted),
   create, join, leave,
-  direct start, hide and unhide, room register/admit/leave, terms acceptance and reports; `MockInviteLedger.send` logs
+  direct start, hide and unhide, room register/admit/leave, terms acceptance and reports (a review's mock report
+  too: "Mock report filed on review <coachId>/<reviewId>" stays under `.groups`; a refused one logs nothing);
+  `MockInviteLedger.send` logs
   info under the target's `logCategory` [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteLedger.send`].
 - Clock reads through the injected `now()` (once in `MockGroupRepository.init`, then per create, delete, direct start,
   join, invite, terms acceptance and report); `UUID()` for each mock report receipt id
@@ -189,3 +202,10 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   chat moved Mine's order, role and count pins in `MockGroupRepositoryTests` and `MockGroupRepositoryRefusalTests`
   (2026-12-01); the routes a chat keeps and loses are pinned by
   `lilyTests/GroupChats/MockGroupChatRepositoryTests.aChatKeepsOnlyTheGroupRoutesItShares`.
+- A review's mock report (2026-12-07): `lilyTests/Coaches/MockRequestCapsTests.swift`,
+  `MockRequestCapsTests.theWorldAnswersTheOtherMocks` (a `MockModerationRepository` given the world accepts a
+  report of a review the coach has and throws `.reviewNotFound` for one that is gone; `holdsReview` throws
+  `.coachNotFound` for a coach who is not there), and through the composition root and the report sheet's view
+  model `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
+  `AppDependenciesCoachNoticeTests.aReviewIsReportedThroughTheExistingFlow` (the gone review reaches the popup as
+  `.reviewNotFound`). The malformed-id branch (`.reportFailed`) has no test.

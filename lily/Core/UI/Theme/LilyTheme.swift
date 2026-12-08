@@ -45,6 +45,16 @@ enum LilyTheme {
 
         /// The time alone, for a finish on the start's own day.
         static var time: Date.FormatStyle { Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLocale.locale) }
+
+        /// A start inside the coming week, which its weekday names ("Tue 18:00").
+        static var weekdayTime: Date.FormatStyle {
+            Date.FormatStyle(locale: AppLocale.locale).weekday(.abbreviated).hour().minute()
+        }
+
+        /// A start further out, with its day and month ("9 Dec, 18:00").
+        static var dayTime: Date.FormatStyle {
+            Date.FormatStyle(locale: AppLocale.locale).day().month(.abbreviated).hour().minute()
+        }
     }
 
     /// What a glass surface is made of: the system's material and how dark the layer under it is.

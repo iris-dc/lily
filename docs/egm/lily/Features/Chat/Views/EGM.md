@@ -4,11 +4,12 @@ Source: `lily/Features/Chat/Views/`
 
 ## Overview
 
-The SwiftUI screens and row primitives of the Chats tab and of one open room: 52 files, no subdirectory. The tab is
+The SwiftUI screens and row primitives of the Chats tab and of one open room: 53 files, no subdirectory. The tab is
 `ChatsView` (compact widths) or `ChatsSplitView` (regular widths), both hosting one `ConversationList`, one
 destination set and one load task. A room is `ChatView`: a `ChatTranscript` (a bottom-anchored `ScrollView` whose
 scroll decisions are delegated to `TranscriptScrollPolicy` through a reference-type `ScrollTracker`) over a
-`MessageComposer`. Rows are `ChatRowView` drawing `MessageBubble`, `PendingMessageBubble`, `SystemMessageRow` or
+`MessageComposer`. Rows are `ChatRowView` drawing `MessageBubble`, `PendingMessageBubble`, `SystemMessageRow`,
+`BookingRequestCard` (a session asked of a coach, in the conversation of the two, 2026-12-07) or
 `DaySeparator`; bubbles are plain colour fills from `BubbleInk`, never glass, and a web address in a message's words
 is a link whose tap the transcript routes (`messageLinkOpening`, 2026-12-03). Polls, quotes, pins and attachments (the
 `+` menu and strip while composing, galleries on bubbles, the full-screen viewer whose open and close move two
@@ -38,7 +39,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[ConversationList.swift:ConversationList]` `dependencies`, `selection: ConversationSelection?`, `onOpenInbox`,
   `onOpenRoom: (SportGroup) -> Void`; `InboxRow` over `GroupRowList`, Clear/Delete long-press item, pull-to-refresh.
 - `[ChatDestinations.swift:View.chatDestination(item:dependencies:)]` (2026-11-15): the shared in-place room push of
-  the group, tournament, event and profile details (the event detail joined 2026-11-15) —
+  the group, tournament, event and profile details (the event detail joined 2026-11-15) and, since 2026-12-06, of
+  a coach's page (`CoachPageView`, the conversation with the coach) —
   `navigationDestination(item: Binding<SportGroup?>)` building `ChatView` through
   `dependencies.makeChatViewModel(for:)`. The chat registers its tab-bar hide with the stack's `TabBarHiding` under
   the push's own token (handed down as `\.tabBarHideToken`); an item push never moves the bound path, so the helper
@@ -126,7 +128,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[PendingMessageBubble.swift:PendingMessageBubble]` `message: PendingMessage`, `viewModel`, `isLastInRun = true`,
   `retiringTime: Double?`, `onTapQuote`.
   `[SystemMessageRow.swift:SystemMessageRow]` `message`, `viewModel`, `onTap`, `onOpen: (SystemRowDestination) ->
-  Void`. `[MessageContextMenu.swift:MessageContextMenu]` `items: MessageMenuItems`, `row`, `viewModel`, `onReport`,
+  Void`. `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) `message: ChatMessage`, `booking: BookingRef`,
+  `isOwn: Bool` (the reader is the one who asked), `now: Date`, `onOpen: () -> Void`: a `booking_requested` row as a
+  system card, one plain `Button` on the inbox's card fill (`inboxCard()`, `lilyHoverable()`) holding the coaches
+  mark (`AvatarCircle`, `DesignTokens.Symbols.coaches`), the caption `AppBranding.Coaches.Notice.requestedTitle`,
+  the sentence, a `Label` of the session's day and hours, the booker's note in quotation marks when the row has a
+  `text`, and a chevron. `[MessageContextMenu.swift:MessageContextMenu]` `items: MessageMenuItems`, `row`, `viewModel`, `onReport`,
   `onBlock`. `[QuoteBlock.swift:QuoteBlock]` `quote`, `isDeleted`, `own`; the bar in `BubbleInk.accent`, the sender's
   name in `BubbleInk.primary`; `QuoteBar(color:)`; `QuoteStack: Layout` (its spacing a private constant,
   `DesignTokens.Spacing.xs`).
@@ -300,6 +307,31 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   timeline's last date says; `clock.retiringTime(at:)` goes to `MessageBubble` and `PendingMessageBubble` alone (the
   latter with the row's `isLastInRun`); a context menu only when `MessageMenuItems.items(...).hasEnabledItems`; a
   system row gets a tap only for `.messagePinned` with a `replyTo`.
+- `[ChatRowView.swift:ChatRowView.systemRow]` (2026-12-07) A `.system` row of kind `.bookingRequested` that has its
+  `booking` is drawn as `BookingRequestCard`; every other system row is the centred `SystemMessageRow` as before
+  (`ChatTimeline` never hands over a `booking_requested` row without its booking, nor any such row in a build
+  without the coaches flag, `ChatTimeline.Input.showsBookings`, `../Models/EGM.md`). `isOwn` is
+  `message.isSent(by: dependencies.identity.currentUserID)`: the row is posted as the booker, so it is true for the
+  one who asked and false for the coach. A tap opens the Coaches pane of the reader's side through
+  `dependencies.bookingNotices` (`BookingNoticeOpening`, `lily/Features/Coaches/Interfaces`): `.booker` (My
+  sessions) when `isOwn`, else `.coach` (Coaching), with the booking's id and the source `"a conversation"`. Which
+  pane the role lands on is the opener's rule (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`: a
+  `.coach` notice lands on Coaching only for a caller who is a coach, on My sessions otherwise, and in a build
+  without the Coaches tab it opens nothing and logs a warning; the timeline shows no card there to tap).
+- `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) The card takes `readableColumn()` (slice Y6b): in
+  a transcript wider than `DesignTokens.Layout.readableWidth` (a conversation pushed on the Coaches stack of a
+  regular width, which is as wide as the window) it is a centred column of that width, and everywhere else,
+  every compact width and the split view's detail column included, it spans the transcript as before. The
+  sentence is
+  `AppBranding.Coaches.Notice.youRequested(offer:)` ("You asked for **Private lesson**") when `isOwn`, else
+  `requested(by:offer:)` ("**Piotr** asks for **Lesson**"), formatted with object-replacement markers that the
+  inbox's `SentenceEmphasis` swaps for the sender's name and the offer's name in bold, wherever a language puts
+  them. The hours are `SessionTimeFormat().session(from: booking.startsAt, to: booking.endsAt, relativeTo: now)`,
+  `now` being the caller's (`viewModel.now()`), never the wall clock. The note line is shown only when
+  `message.text` is not `nil`, through `AppBranding.Coaches.Dashboard.quoted(_:)`. The chevron's accessibility
+  label names the pane the tap opens: `Notice.openSessions` when `isOwn`, else `openCoaching`. The identifier is
+  `AccessibilityIdentifiers.bookingRequestCard(message.id)` (`booking-request-<message id>`) on the button. A plain
+  fill, never glass, like every row of a transcript.
 - `[MessageComposer.swift:MessageComposer]` The menu button only when `attachmentsEnabled || canCreatePolls`
   (`onPoll` nil unless `canCreatePolls`); send `.disabled(!canSend)`; the cooldown caption wins over the counter;
   Return goes through `ReturnKeyPolicy.action(modifiers:canSend:)`; a new `replyTarget` focuses the field. Its
@@ -421,7 +453,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `Task.sleep` until `slack.endsAt`, then the write of `slack = nil`.
 - `[ChatRowView.swift:ChatRowView]` `Task.sleep` until `clock.restsAt` (a `.task(id:)` on it), then the write of
   `restedAt`; `viewModel.vote(in:for:)`;
-  `SystemRowDestination.open(through: navigation)`. `[MessageContextMenu.swift:MessageContextMenu]`,
+  `SystemRowDestination.open(through: navigation)`; a tapped `BookingRequestCard` spawns a `Task` into
+  `dependencies.bookingNotices.open(for:bookingID:from:)` (2026-12-07; the tab, the pane, the change counter's bump
+  and the log line are the opener's, `docs/egm/lily/Features/Coaches/Services/EGM.md`).
+  `[MessageContextMenu.swift:MessageContextMenu]`,
   `[PendingMessageBubble.swift:PendingMessageBubble]` call `startReply(to:)` and `copy(_:)` directly and spawn
   `Task`s into `pin`, `unpin`, `retractVote`, `delete`, `retry`; `discard` runs synchronously under
   `withAnimation(.messageArrival(motion))` (`\.motion`).
@@ -475,6 +510,18 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `testAnInviteLinkInAMessageOpensTheJoinSheet`; the compose button, a group chat's info label and the
   chat following its info screen on Back in `LilyGroupChatTests`). No UI test taps a link that leaves for the
   browser; the opener's unit test pins that branch and its log line.
+- The session request's card (2026-12-07). On screen: `lilyUITests/LilyCoachReviewTests.swift`,
+  `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest` (`./scripts/ci.sh ui`):
+  as the mock coach, the conversation with Piotr, opened from the Coaching pane, carries a button whose identifier
+  begins with `booking-request-` and whose label holds "Piotr asks for Lesson" and the note; tapping it shows the
+  Coaching pane with the request, the conversation left behind and the tab bar back and hittable. The row behind
+  the card is pinned by `lilyTests/Chat/BookingRequestRowTests.swift`
+  (`../Models/EGM.md`), the rows a mock conversation carries and the booker's side by
+  `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
+  `AppDependenciesCoachNoticeTests.aConversationCarriesTheRequestAndANotificationOpensItsPane`, and the card's
+  absence in a build without the coaches flag by `CoachesFlagTests.aConversationShowsNoRequestCard`
+  (`lilyTests/Coaches/CoachesFlagTests.swift`, on the timeline, not on screen). No test reads the
+  card's bold runs, the "You asked for" wording on screen or the chevron's label.
 - The composer's mount and the room's following (2026-12-05; `docs/notes/chat.md`, same date). That a room just
   opened follows its bottom, so the keyboard carries the newest message up, is asserted by
   `assertTheNewestMessageIsAboveTheComposer` (`lilyUITests/LilyChatTests+Composer.swift`: the newest line's foot

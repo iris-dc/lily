@@ -73,6 +73,12 @@ final class StoreLoader {
         freshness.acknowledge(version: version)
     }
 
+    /// The same for the one change that moved the counter from `previous` to `version`: content that was not
+    /// current before stays stale, so a change made elsewhere meanwhile is still read.
+    func acknowledge(version: Int, after previous: Int) {
+        freshness.acknowledge(version: version, after: previous)
+    }
+
     /// Forgets every load; the next `loadIfStale` asks again.
     func reset() {
         freshness.reset()

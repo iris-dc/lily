@@ -40,7 +40,8 @@ services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way 
   (`lily/Features/Events/Services/EventLocation+Maps.swift:EventLocation.openInMaps`, 2026-12-04): hands the place
   to Apple Maps under its own name, for directions and a look around. Called by the Directions button of the map's
   panel (`EventMapPanelPage`) and by the detail's `EventLocationMap`, which had a private copy until then
-  ([Views](../Views/EGM.md)).
+  ([Views](../Views/EGM.md)); since 2026-12-06 a coach's page draws the same map card for the place a coach works
+  at (`Coach.place`), so its tap calls this too.
 
 ## Invariants
 
@@ -72,6 +73,7 @@ services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way 
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventOpenerTests.swift`,
   `lilyTests/Events/PlaceResolverTests.swift`; the view models' use in `CreateEventViewModelTests`,
   `CreateEventPlaceTests` and `EditEventPlaceTests`).
-- `EventLocation.openInMaps()` has no unit test: it only hands off to MapKit. Its two buttons are found by UI
-  tests and never tapped, since a tap would leave the app (`map-panel-directions` in
-  `LilySmokeTests.testTheMapPanelJoinsLeavesAndInvites`, `event-detail-map` in `LilyEventEditTests`).
+- `EventLocation.openInMaps()` has no unit test: it only hands off to MapKit. Its two buttons on the events'
+  screens are found by UI tests and never tapped, since a tap would leave the app (`map-panel-directions` in
+  `LilySmokeTests.testTheMapPanelJoinsLeavesAndInvites`, `event-detail-map` in `LilyEventEditTests`); the map card
+  of a coach's page (`coach-map`) is found by no UI test.

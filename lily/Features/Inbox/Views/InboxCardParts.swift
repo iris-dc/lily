@@ -49,7 +49,7 @@ struct NoticeSentence: View {
 
 /// Swaps a formatting marker for a strongly emphasised run, so the sentences' bold names land wherever a language
 /// puts them.
-private enum SentenceEmphasis {
+enum SentenceEmphasis {
     static func replace(_ marker: String, with name: String, in text: inout AttributedString) {
         guard let range = text.range(of: marker) else { return }
         var emphasised = AttributedString(name)
@@ -95,7 +95,9 @@ struct InboxInviteCard<Mark: View, Details: View>: View {
 }
 
 /// Accept and Decline under an open invite, regular-size capsules (inside a card the large ones read as a screen's
-/// call to action and dwarf its text); they keep their look while an answer is out.
+/// call to action and dwarf its text); they keep their look while an answer is out. Side by side while both
+/// words fit on one line there, else under each other: squeezed into one row at the largest type sizes each word
+/// broke into three lines.
 struct InboxInviteActions: View {
     let item: InboxItem
     let viewModel: InboxViewModel
@@ -103,15 +105,20 @@ struct InboxInviteActions: View {
     private typealias Copy = AppBranding.Inbox
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            Button(Copy.accept) { Task { await viewModel.accept(item) } }
-                .lilyProminentButton(sizing: .fitted, controlSize: .regular)
-                .accessibilityIdentifier(AccessibilityIdentifiers.inboxAccept(item.id))
-            Button(Copy.decline) { Task { await viewModel.decline(item) } }
-                .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-                .accessibilityIdentifier(AccessibilityIdentifiers.inboxDecline(item.id))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignTokens.Spacing.md) { buttons }
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) { buttons }
         }
         .padding(.top, DesignTokens.Spacing.xs)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button(Copy.accept) { Task { await viewModel.accept(item) } }
+            .lilyProminentButton(sizing: .fitted, controlSize: .regular)
+            .accessibilityIdentifier(AccessibilityIdentifiers.inboxAccept(item.id))
+        Button(Copy.decline) { Task { await viewModel.decline(item) } }
+            .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+            .accessibilityIdentifier(AccessibilityIdentifiers.inboxDecline(item.id))
     }
 }
 

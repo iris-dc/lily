@@ -5,7 +5,7 @@ Source: `lily/Config/`
 ## Overview
 
 Four `nonisolated enum` namespaces, each a root file plus `+Area.swift` files that are `nonisolated extension`s of the
-root or of one of its nested enums (88 files, about 4,700 lines). `AppConfig` is the non-visual configuration: API
+root or of one of its nested enums (96 files, about 5,600 lines). `AppConfig` is the non-visual configuration: API
 paths and base URLs, limits mirrored from the Laurel backend, launch-argument literals, feature flags, Cognito ids.
 `AppBranding` holds every user-facing string as a computed `static var` or `static func` whose body is
 `localized("English text")`, so the English text is the catalog key. `DesignTokens` holds the visual constants and
@@ -32,13 +32,74 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   spot or the user; a hint only, so a city name still lands on the city); 2026-11-06;
   `placeSuggestionTimeout` 8 s (how long a type-ahead ask may wait for MapKit's completer, 2026-11-12); plus `Creation.proposedDuration` = `.hour`, the finish time proposed when the host adds one, 2026-11-11), `Build`, `FeatureFlags`, `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22 for the circle guard),
   `Feedback`, `GroupChats` (2026-12-01), `Groups`, `Inbox`, `Interests` (`lily/Config/AppConfig+Interests.swift`,
-  2026-12-01), `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`.
+  2026-12-01), `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`, `Coaches`
+  (`lily/Config/AppConfig+Coaches.swift`, 2026-12-06).
+- `Coaches` (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches`, 2026-12-06): the limits mirrored from the
+  coaches plan's knobs and request constraints, which the drafts and the mock both judge by: `headlineLength =
+  1...80`, `aboutMaxLength = 1000`, `locationNameMaxLength` (= `Events.Creation.locationNameMaxLength`; the
+  events' place limit, which Laurel's L1 confirmed), `typesRange = 1...3`, `offersRange = 1...6`, `offerNameLength =
+  1...60`, `offerMinutesRange = 15...240`,
+  `offerMinutesStep = 15`, `defaultOfferMinutes = 60`, `slotStepMinutes = 30`, `minLead = .hour`, `bookingHorizon
+  = 60 * .day`, `listLimit = 50`, `reviewsPageSize = 20`, `reviewWindow = 90 * .day`, `maxPendingPerBooker = 10`,
+  `bookingsLookback = 90 * .day`, `maxWeeklyRules = 14`, `maxOverrideIntervals = 6`, `noteMaxLength = 500`,
+  `starsRange = 1...5`, `maxReviewTags = 4`, `reviewTextMaxLength = 600`, `daysPerRequestRange = 1...14`,
+  `weekLength = 7`, `weekdays = 1...7` (ISO, Monday 1). The same file adds `FeatureFlags.coaches = true`,
+  `LaunchArguments.mockCoach = "-mock-coach"`, `Lists.myCoachSnapshot = "coach-mine"`, the `API.Paths` roots
+  `coaches = /api/coaches`, `myCoach = /api/me/coach`, `myCoachSchedule = /api/me/coach/schedule`, `myBookings =
+  /api/me/bookings` with `coach(id:)`, `coachSlots(id:)`, `coachReviews(id:)`, `coachBookings(id:)`,
+  `myCoachOverride(date:)`, `booking(id:)`, `bookingApprove(id:)`, `bookingDecline(id:)`, `bookingCancel(id:)`,
+  `bookingReview(id:)`, and the `API.Query` names `offerID = "offerId"`, `from`, `days`, `role`.
+  Slice Y2 (2026-12-06, the Coaches tab) added to the same file `Coaches.pageReviewCount = 4` (the newest reviews
+  a coach's page shows before "See all reviews"), the nested `Coaches.Filter`
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches.Filter`), what the sliders of Find's filter offer:
+  `distanceRangeKilometers = 1...50` and `distanceStepKilometers = 1`, `ratingFloors = [3.0, 3.5, 4.0, 4.5, 5.0]`
+  (the stops after "any"), `priceSteps = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]` (`Decimal`;
+  the steps the price slider may move in) and `maxPriceStops = 20`; the far end of the distance and price sliders
+  and the near end of the rating slider mean "any". Also `Lists.coachesSnapshot = "coaches-find"` (Find's
+  coaches, kept for the first frame of the tab) and `Storage.Keys.coachFilter = "lily.coaches.filter"` (Find's
+  filter as last set, `PersistedCoachFilter` as JSON, restored on launch).
+  Slice Y4 (2026-12-07, the coach's side) added three values to `Coaches`, each built from the feature's own
+  `ClockTime` (`lily/Features/Coaches/Models/ClockTime.swift`) where it is a time of day: `firstRuleDays = [1, 2,
+  3, 4, 5]` and `firstRuleHours = ClockTime(hour: 8)...ClockTime(hour: 17)`, the rule of general availability a
+  new coach is offered first (working days, morning to late afternoon; `WeeklyHours.firstOffered`), and
+  `scheduleEditorRows = ClockTime(hour: 6)...ClockTime(hour: 21, minute: 30)`, the times of day the coach's own
+  week grid offers to open, the first row to the last; hours outside it show once they are open
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches.scheduleEditorRows`). The grid drew every row of the
+  range on every week until the review-fix pass of 2026-12-07; since then a week that holds nothing shows the
+  range whole, and any other week draws the rows that hold something and marks the rest of the range as gaps,
+  also before its first row and after its last, which a tap draws as rows. The same pass added
+  `scheduleEditorMargin = 60`: how far around the hours that hold something that grid draws closed rows, in
+  minutes, so a stretch is lengthened by a tap and anything further away is behind the gap's mark
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches.scheduleEditorMargin`). `CoachingScheduleViewModel.grid`
+  hands both to `WeekGrid.EditorRows(whole:margin:expanded:)`
+  (`lily/Features/Coaches/ViewModels/CoachingScheduleViewModel.swift:CoachingScheduleViewModel.grid`,
+  `lily/Features/Coaches/Models/WeekGrid.swift:WeekGrid.EditorRows`), and `CoachingScheduleView` hands
+  `scheduleEditorRows` to `CoachWeekGridView` as its `editorRange`.
+  Slice Y5 (2026-12-07, reviews and notifications) added four values to `Coaches`: two more of the backend's
+  knobs, which the mock judges a request by, `maxRequestsPerDay = 20` (the requests one person may make within a
+  day, whatever became of them; `max-requests-per-day`) and `requestRetention = 7 * .day` (how long a request
+  that was declined, or withdrawn before an answer, stays on the lists; `request-retention`)
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches.maxRequestsPerDay`,
+  `AppConfig.Coaches.requestRetention`), and the review prompt's patience, `reviewPromptLooks = 5` and
+  `reviewPromptWait: Duration = .seconds(1)`: the prompt waits for whatever is presented over the shell to go,
+  looking that many times at most with that long between two looks
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches.reviewPromptLooks`,
+  `AppConfig.Coaches.reviewPromptWait`; read by `ReviewPrompt.offerWhenFree`,
+  `lily/Features/Coaches/State/ReviewPrompt.swift`). The same slice added to the file
+  `LaunchArguments.mockReviewPrompt = "-mock-review-prompt"` (below) and `Lists.askedReviewsSnapshot =
+  "coach-reviews-asked"`, the name of the snapshot `ReviewPrompt` keeps per user in the `ListSnapshotStore`: the
+  finished sessions the review prompt already asked this caller about on this device
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Lists.askedReviewsSnapshot`).
 - `API` (`lily/Config/AppConfig.swift:AppConfig.API`): `localBaseURL = http://localhost:8080`,
   `productionBaseURL = https://api.iskra.red`; `baseURL` is `localBaseURL` under `#if DEBUG && targetEnvironment(simulator)`,
   else `productionBaseURL`; `sendsLocalUserHeader` is `true` under `#if DEBUG`; `requestTimeout = 15`,
   `tryAgainDelay = .milliseconds(400)`, `unauthorizedStatus = 401`, `rateLimitedStatus = 429`, `contentTooLargeStatus = 413`
   (a `REQUEST_TOO_LARGE` answer, never an expected refusal), `clientErrorStatuses = 400..<500`, `successStatuses = 200..<300`
   (a delivered request; the API client, the attachment uploader and the attachment loader all judge by it).
+  `longRetryAfter: TimeInterval = 60` (2026-12-07, slice Y5 of the coaches plan: a `Retry-After` longer than this
+  is no moment's throttle but a day's cap, the one on booking requests, so the popup of
+  `AppError.rateLimited(retryAfter:)` reads "Try again later" where a shorter or missing one reads "Try again in a
+  few seconds"; `ErrorMessageMapper` is its only reader) (`lily/Config/AppConfig.swift:AppConfig.API.longRetryAfter`).
   `Headers`: `X-Local-User-Id`, `X-App-Version`, `Authorization`, `Bearer `, `Accept`, `Content-Type`,
   `json = "application/json"`, `Retry-After` (the last added in `AppConfig+Chat.swift`).
   `Query`: `scope`, `lat`, `lon`, `before`, `after`, `q`, `type`, `cursor`, `limit`, `ids`.
@@ -69,7 +130,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `-mock-interests` (`mockInterests`, 2026-12-01, declared in `lily/Config/AppConfig+Interests.swift`: with the mock
   events a mock profile has never answered what it is into, as on the backend, so registering raises the interests
   page and it can be walked; an account that existed and signs in is not asked under it either, 2026-12-02;
-  without it the mock profile starts with the answer "none" and nothing is asked). Value-taking: `-api-base-url`,
+  without it the mock profile starts with the answer "none" and nothing is asked), `-mock-coach` (`mockCoach`,
+  2026-12-06) and `-mock-review-prompt` (`mockReviewPrompt`, 2026-12-07, slice Y5), both declared in
+  `lily/Config/AppConfig+Coaches.swift`: with the mock data the first makes the mock caller a coach with requests
+  waiting, and the second raises the review prompt over the shell for the mock caller's finished session, as a
+  real launch raises it; without the second a mock run never raises the prompt, so no other walk meets a sheet
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.LaunchArguments.mockReviewPrompt`; read by
+  `MockCoachOptions.init(arguments:logger:)`, `lily/App/AppDependencies+Coaches.swift`). Value-taking: `-api-base-url`,
   `-mock-user-id`,
   `-app-language`, `-realtime-endpoint`, `-open-url` (2026-12-02, `lily/Config/AppConfig+GroupChats.swift`: a link
   the app is opened with, as a universal link would be, since a UI test cannot tap one). `static func value(following: String, in: [String]) -> String?`;
@@ -77,13 +144,29 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - `FeatureFlags` (`lily/Config/AppConfig+FeatureFlags.swift:AppConfig.FeatureFlags`): `groups`, `chat`, and
   `tournaments` (`lily/Config/AppConfig+Tournaments.swift`) are plain `true` in every configuration (since 2026-11-13,
   with the AppSync transport); kept as named switches so a feature can be pulled from a build in one line.
+  `coaches` (`lily/Config/AppConfig+Coaches.swift`, 2026-12-06) is `true`; it was read by nothing in slice Y1
+  and, since slice Y2 (2026-12-06), is read by the shell: `AppTab.shown` (the tab list and the ⌘ shortcuts),
+  `MainTabView` (the Coaches tab) and `ShellSync.loadBlocksThenCoaching` (the caller's bookings and own coach);
+  the shell alone until slice Y5 (2026-12-07), since when `NotificationKind.offered` reads it too, so Settings
+  offers the two booking switches only while the feature is on
+  (`lily/Core/Push/Models/NotificationKind.swift:NotificationKind.offered`). Since the review-fix pass of
+  2026-12-07 it is also the default of three parameters, so a build without the feature shows nothing that
+  leads to a pane it does not have: `PushPayload.tap(from:coaches:)` (a booking notification asks for nothing),
+  `InboxItem.isVisible`, which calls `isVisible(coaches:)` with it (a booking notice is drawn, counted and
+  captioned no more than a kind the build does not know), and `ChatTimeline.Input.showsBookings` (a session
+  request is no row of its conversation)
+  (`lily/Core/Push/Models/PushPayload.swift:PushPayload.tap(from:coaches:)`,
+  `lily/Features/Inbox/Models/InboxItem.swift:InboxItem.isVisible`,
+  `lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.Input.showsBookings`). `AppNavigation` takes the
+  tabs the flags offer as `init(sleep:tabs:)`'s default, `AppTab.shown`, and answers `shows(.coaches)` from them.
 - `Build` (`lily/Config/AppConfig+Build.swift:AppConfig.Build`): `enum Configuration: Sendable { debug, staging, release }`;
   `static let configuration` is `.debug` under `#if DEBUG`, `.staging` under `#elseif STAGING`, else `.release`: the one
   place that names the kind of build (Debug and Staging run from Xcode development-signed, Release alone is archived).
 - `Cognito`: `region = "eu-central-1"`, `userPoolId = "eu-central-1_JmfE31ODT"`, `appClientId = "54dul3essertek166u2st78s4a"`,
   `confirmationCodeLength = 6`, `localeMetadataKey = "locale"`. `Auth`: `minimumPasswordLength = 8`,
   `mockConfirmationCode = "123456"`, `emailLocalPartMaxLength = 64` (`lily/Config/AppConfig+Validation.swift`).
-- `Storage.Keys`: `lily.session.stored`, `lily.language.preference`, `lily.events.filter`, `lily.currency.preference`;
+- `Storage.Keys`: `lily.session.stored`, `lily.language.preference`, `lily.events.filter`, `lily.currency.preference`
+  (and, in `AppConfig+Coaches.swift` since 2026-12-06, `lily.coaches.filter`, above);
   `previewSuitePrefix = "lily.preview."`. `Logging.subsystem = Bundle.main.bundleIdentifier ?? "iris.lily"`. `Version`:
   `CFBundleShortVersionString`, `CFBundleVersion`. `Launch.animationsResumeFallback = 3`. `ErrorPopup.autoDismissDelay = .seconds(4)`.
 - `Events`: `filterRadiusRangeKilometers = 5...150` and `filterRadiusStepKilometers = 5` (the distance slider),
@@ -97,7 +180,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - `Lists`: `staleAfter = 60`, `retryAfterFailure = 10`, `snapshotDirectoryName = "ListSnapshots"`, `snapshotFormat = 2`,
   `snapshotFormatFileName = "format"`, `guestSnapshotName = "guest"`, the snapshot names (`events-upcoming`,
   `events-joined`, `events-past` (2026-11-25), `tournaments-upcoming`, `tournaments-mine`, `groups-mine`, `groups-discover`, `profile`,
-  `groupEventsSnapshot(_:)`, `groupTournamentsSnapshot(_:)`). `Location`: `mockCenter = Coordinate(52.5200, 13.4050)`,
+  `groupEventsSnapshot(_:)`, `groupTournamentsSnapshot(_:)`; and, in `AppConfig+Coaches.swift`, `coach-mine` and
+  `coaches-find` since 2026-12-06 and `coach-reviews-asked` since 2026-12-07, above). `Location`: `mockCenter = Coordinate(52.5200, 13.4050)`,
   `fixTimeout = .seconds(8)`, `firstFixWait = .seconds(1.5)`, `fixTTL = .seconds(300)`, `failedFixTTL = .seconds(30)`.
   `Statistics`: `batchSize = 10`, `flushDelay = .seconds(30)`, `maxBuffered = 100`, `maxFilterTypes = 48`.
 - `Chat` (`lily/Config/AppConfig+Chat.swift:AppConfig.Chat`): `messageMaxLength = 2000`,
@@ -143,7 +227,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`messageMaxLength = 2000`, `replyEmailMaxLength = 254`, `detailMaxLength = 80`); `Currency` (`defaultCode = "EUR"`,
   `offered`, 14 codes); `Push` (`reregisterInterval = 24 * 60 * 60`, `tokenTimeout = .seconds(10)`, `platform = "ios"`, `mutedKindsKey = "push.mutedKinds"` (2026-11-26),
   `redactedToken = "<token>"`, `Payload` keys `kind`, `eventId`, `event_reminder`, `match_reminder`, `tournamentId`,
-  `matchId`); `Realtime` (`productionEndpoint: URL? = nil`, `reconnectBackoffSeconds = [1, 2, 4, 8, 16, 30]`,
+  `matchId` and, since 2026-12-07 (slice Y5 of the coaches plan), the two booking pushes' `booking_update` and
+  `booking_reminder` (`Payload.bookingUpdate`, `bookingReminder`: the `kind` Laurel's `BookingUpdatePush` and
+  `BookingReminderPush` write, which is also the push's mute name, `NotificationKind`'s raw value) with
+  `bookingId` and `recipientRole` (`Payload.bookingID`, `recipientRole`: which booking, and whether the push went
+  to its coach or to the person who booked; `PushPayload.tap(from:coaches:)` needs both, and the feature on)
+  (`lily/Config/AppConfig+Push.swift:AppConfig.Push.Payload`)); `Realtime` (`productionEndpoint: URL? = nil`, `reconnectBackoffSeconds = [1, 2, 4, 8, 16, 30]`,
   `maxReconnectsWithoutToken = 8`, `maxRoomSubscriptions = 10`, `maxConnectionAge = 21_600`, `mockEndpoint = mock://realtime`,
   and the AppSync socket's knobs and literals, 2026-11-13: `connectTimeout = 15`, `defaultKeepAliveTimeout = 300`,
   `subscribeRetryLimit = 6`, `retriedSubscribeError = "SubscriptionCheckFailed"`,
@@ -196,7 +285,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   the Profile card's and the editor's `title` ("Interests"), `emptySubtitle` ("Pick the sports you are into"),
   `footer` and `save` (aliasing `Events.Edit.save`); and `summary(of: [EventType]) -> String`, the card's line: the
   given sports' `displayName`s joined as a list in the app's locale), `Notifications` (`AppBranding+Notifications.swift`, 2026-11-26: the Settings row, the permission states, the
-  per-kind switch titles and captions), `History` (same file, 2026-11-25: the history row and screen's copy — `title`, `rowSubtitle`, `pastGamesTitle`,
+  per-kind switch titles and captions, `title(for: NotificationKind)` and `caption(for:)`, both exhaustive
+  switches; since 2026-12-07, slice Y5 of the coaches plan, they also word the two booking kinds:
+  `.bookingUpdate` "Coaching updates" with the caption "When a session is requested, confirmed, declined or
+  cancelled", and `.bookingReminder` "Session reminders" with "An hour before a session with a coach or a
+  client"; four catalog keys, each in all seven languages;
+  `lily/Config/AppBranding+Notifications.swift:AppBranding.Notifications.title(for:)`,
+  `AppBranding.Notifications.caption(for:)`), `History` (same file, 2026-11-25: the history row and screen's copy — `title`, `rowSubtitle`, `pastGamesTitle`,
   `noPastGames`, `pastTournamentsTitle`, `noPastTournaments`, `loadFailedTitle`), `DeleteAccount` (same file, 2026-11-07: the delete flow's copy —
   `title`, `approximate`, `messagesSentence` (the always-true "Your messages will show as Deleted user."),
   `irreversible`, `dialogTitle`, `confirmAction`, `deleting`, `deletedTitle`, `deletedMessage`, `acknowledgeAction`
@@ -210,7 +305,134 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `hostedBy(name:)`, `organisedBy(name:)` and the `%lld` plural `going(_:)`),
   `Legal` (the shared `Section` and `Paragraph` structs of the legal reading screens and
   the shared `changesTitle`; 2026-11-08), `Privacy` and `Terms` (the data-driven policy and terms over `Legal`'s
-  types; 2026-11-08), `Settings`, `Tournaments` (+ `Create`, `Schedule`, `Match`, `Standings`; the captaincy
+  types; 2026-11-08), `Settings`, `Coaches` (`lily/Config/AppBranding+Coaches.swift`, 2026-12-06: what the data
+  layer's own types read — a booking's status, `statusPending` "Waiting for approval", `statusApproved`
+  "Confirmed", and the role keys `statusDeclined`, `statusCancelled`, `statusExpired` ("Declined (booking)",
+  "Cancelled (booking)", "Expired (booking)", each with an explicit `en` value, a session taking another gender
+  than an invite or a tournament in half the languages); a review's six quick tags, `tagClearExplanations`,
+  `tagPunctual`, `tagGreatDrills`, `tagGoodValue`, `tagFriendly`, `tagMotivating`; and, since slice Y2 of
+  2026-12-06, the copy of the coaches screens in `lily/Config/AppBranding+CoachScreens.swift`: `findSegment`
+  "Find"; `Coaches.Find` (the search prompt `searchPrompt`, `new` under the role key "New (coach)" and
+  `noReviews`, `from(_:)` "from %@", `nextFree(_:)` "Next free: %@", `noFreeTime`, the empty and nothing-matches
+  titles and messages with `showAll`, and the way into coaching, `becomeTitle` "Coach on iskra" and
+  `becomeSubtitle`); `Coaches.Filter` (`sport`, `anySport`, `priceUpTo`, `minimumRating`, `availableOn`, `anyDay`,
+  the three role keys `anyDistance`, `anyPrice`, `anyRating`, "Any (distance)", "Any (price)", "Any (rating)", each
+  with the `en` value "Any" because "any" agrees with its noun in the gendered languages, the `%lld` plural
+  `show(_:)` "Show %lld coaches" and `showPending` "Show coaches"; since the review-fix pass of 2026-12-07 also
+  `noPrices(in:)` "No coach here lists prices in %@", the line that stands in the price slider's place, under
+  `priceUpTo`, when no coach on the list has a price in the user's currency, whose code it names; the sheet's
+  title, Reset and distance row are
+  `Events.Filter`'s); `Coaches.Page` (`ratingStat`, `reviewsStat`, `sessionsStat`, `prices`, `paidOnTheSpot`,
+  `fromYou(_:)`, `reviews` (= `reviewsStat`), the plurals `reviewCount(_:)` and `seeAllReviews(_:)`, `bookSession`
+  "Book a session" and `paused` "Not taking bookings right now"; `comingSoon` "Coming soon", the line of the
+  placeholder pages, was removed 2026-12-07 with the last of them, when slice Y5's review sheet took the place
+  of the page behind "Rate"; the catalog key stays, `ErrorMessageMapper` reading the same words). The same file
+  extends the root with `coachesTitle` "Coaches" (the tab's title and its
+  root's navigation title, `AppTab.title`) and `Rating.label(_:)` "Rating %@" (what `RatingStars` is read aloud
+  as), beside which stands, since 2026-12-08, `Rating.spoken(_:reviews:)`, what a whole `RatingLine` is read
+  aloud as: the number once, then how many reviews stand behind it, `label(_:)` and
+  `Coaches.Page.reviewCount(_:)` joined by `Groups.caption(_:)`, "Rating 4.9 · 38 reviews", with no catalog key
+  of its own (`lily/Config/AppBranding+CoachScreens.swift:AppBranding.Rating.spoken`); and, since slice Y3 of
+  2026-12-07 (booking and My sessions), the copy of booking in
+  `lily/Config/AppBranding+CoachBooking.swift`, a `nonisolated extension AppBranding.Coaches`:
+  `mySessionsSegment` "My sessions" (the root's second segment); `Coaches.Schedule`
+  (`lily/Config/AppBranding+CoachBooking.swift:AppBranding.Coaches.Schedule`, the schedule page: `title` "Pick a
+  time", the arrows' labels `previousWeek` and `nextWeek`, the legend's `free` under the role key "Free (time)"
+  with the `en` value "Free", since "Free" alone is the word for an offer without a price, `taken` "Taken" and
+  `yourPick` "Your pick", `emptyTitle` "No times this week" with `emptyMessage`, `loadFailedTitle` "Couldn't
+  load the times", `zoneNote(_:)` "Times are in your time zone: %@", `proceed`, which is
+  `AppBranding.Interests.proceed`, "Continue", and has no key of its own, and the constant `dayTimeSeparator`
+  (", ", between a day and its time on one line; not localized, the two parts are the system's wording) and,
+  since the review-fix pass of 2026-12-07, the constant `clockSeparator`, a `Character`, ":" (what stands
+  between a time's hour and its minutes: a grid cell too narrow for "09:30" splits its label there and sets the
+  hour over the minutes; not localized either,
+  `lily/Config/AppBranding+CoachBooking.swift:AppBranding.Coaches.Schedule.clockSeparator`); `Coaches.Request` (the request
+  sheet: `title` "Request a session", `notePlaceholder` "Note for the coach (optional)", `submit` "Request
+  booking", `approval(_:)` "%@ approves each request before it is booked." and `paidOnTheSpot(_:)` "%@, paid on
+  the spot"); `Coaches.Sessions` (My sessions: the section titles `waiting`, `upcoming` and `past` under the
+  role keys "Waiting for approval (section)", "Upcoming (sessions)" and "Past (sessions)", each with an explicit
+  `en` value, the first because the status `statusPending` speaks of one request and a section of several,
+  and, since the review-fix pass of 2026-12-07, a fourth section title between `upcoming` and `past`,
+  `calledOff` under the role key "Called off (sessions)" with the `en` value "Called off": the sessions declined
+  or cancelled whose time has not come yet, which are past ones once it has
+  (`lily/Config/AppBranding+CoachBooking.swift:AppBranding.Coaches.Sessions.calledOff`;
+  `lily/Features/Coaches/Models/SessionsAgenda.swift:SessionsAgenda.calledOff`),
+  `cancelRequest` "Cancel request", `cancelSession` "Cancel session", the confirmation's `cancelTitle` "Cancel
+  this session?", `cancelMessage` and `keepSession` "Keep session", `rate` "Rate", `finished` under the role
+  key "Finished (booking)" for a confirmed session that took place, the empty state's `emptyTitle` "No sessions
+  yet", `emptyMessage` and `findCoach` "Find a coach", and the guest prompt's `guestMessage`); thirty new
+  catalog keys; every key is in the catalog in all seven languages; and, since slice Y4 of 2026-12-07 (the
+  coach's side), the copy of becoming a coach and of coaching in `lily/Config/AppBranding+Coaching.swift`,
+  another `nonisolated extension AppBranding.Coaches`: `coachingSegment` "Coaching" (the root's third segment);
+  `Coaches.Become` (`lily/Config/AppBranding+Coaching.swift:AppBranding.Coaches.Become`, the paged flow: a title
+  and a caption per step, `sportsTitle` "What do you coach?" with `sportsCaption`, `aboutTitle`, which is
+  `AppBranding.About.title` and has no key of its own, with `aboutCaption` (since 2026-12-08 "Your name, a
+  headline for your card, and a few lines on how you coach.", the step asking for the name the coach is listed
+  under; "A headline for your card, and a few lines on how you coach." before, a key that left the catalog),
+  `offersTitle` "What do you offer?"
+  with `offersCaption`, `placeTitle` "Where do you coach?" with `placeCaption`, `hoursTitle` with `hoursCaption`;
+  the fields' `headlinePlaceholder` and `aboutPlaceholder` (the name field over them reads the profile editor's
+  `DisplayName.placeholder` and `DisplayName.footer`); `submit` "Start coaching"; and `message(for:
+  CoachDraft.Issue)`, the line under a step's fields for one issue, which since 2026-12-08 answers the name's
+  three issues through the private `nameMessage(for:)`, asked between the lists' and the fields' messages:
+  `.nameMissing` "Enter your name", `.nameIsPlaceholder` the profile editor's `DisplayName.defaultSubtitle` and
+  `.nameTooLong` its `DisplayName.tooLong(limit:)` over `AppConfig.DisplayName.length.upperBound`, so the name
+  is worded and limited as the profile's own editor has it
+  (`lily/Config/AppBranding+Coaching.swift:AppBranding.Coaches.Become.message(for:)`)); `Coaches.Offers` (the
+  list of a coach's
+  offers and the page that adds or edits one: `title`, `add` "Add offer", `newTitle`, `editTitle`,
+  `namePlaceholder`, which is `Groups.Create.nameField`, `length`, `price`, `delete`, `limit`, the line under a
+  full list, `lastOffer`, the line where the delete would stand on a coach's only offer, and `message(for:
+  CoachOfferDraft.Issue)`); `Coaches.Hours` (general availability: `title`,
+  `caption`, `add` "Add hours", `newTitle`, `editTitle`, `days`, `from` and `to` under the role keys "From
+  (time)" and "To (time)", a time of day where the filter's "From" and "Until" speak of dates, `delete`, `none`,
+  `limit`, `message(for: HoursRuleDraft.Issue)`, and the two constants `rangeSeparator`, a dash between
+  non-breaking spaces between the two ends of a run of days or of hours, and `listSeparator` ", " between the
+  runs of days a rule names; neither is localized, the ends being the system's wording; and, since the
+  review-fix pass of 2026-12-07, `showHours(_:)` "Show %@", what a gap's mark on the coach's own grid does, read
+  aloud with the hours it stands for, "Show 06:00 – 16:00",
+  `lily/Config/AppBranding+Coaching.swift:AppBranding.Coaches.Hours.showHours(_:)`); `Coaches.Dashboard`
+  (the Coaching pane: `requests` and the counted `requests(_:)`, `noRequestsTitle` with `noRequestsMessage`,
+  `newClient`, `sessionWithYou(_:)`, which takes the number already worded, `quoted(_:)`, a note in the
+  language's own quotation marks, `asked(_:)`, `approve`, `decline`, which is `Inbox.decline`, `declineTitle`,
+  `keepRequest`, `answerMessage`, the line under both confirmations, `thisWeek`, `later` under the role key
+  "Later (sessions)", the counted `sessionsThisWeek(_:)`, the three link rows' `schedule`, which is
+  `Create.tournamentSchedule`, `scheduleSubtitle`, `offersSubtitle`, `profile` and `profileSubtitle`, and
+  `paused`); `Coaches.ScheduleEditor` (the coach's schedule page: `weekTitle`, `weekCaption`, the legend's `open`
+  and `closed` under the role keys "Open (hours)" and "Closed (hours)", `booked`, `requested`, `changedDay`,
+  `resetDay`, `bookingsFootnote` and `tooManyStretches`); and `Coaches.Profile` (the coach profile page:
+  `sports`, `place`, which is `Create.eventPlace`, `listed` with `listedFootnote`, and `viewPage`). The same
+  slice made the price field's two hints properties of `Events.Create` in the root file, `priceUnreadable`
+  "Enter the price as a number" and `priceOutOfRange` "Enter a price with at most two decimals" (literals inside
+  `Events.Create.message(for:)` before; the keys are unchanged), which that function and
+  `Coaches.Offers.message(for:)` both read
+  (`lily/Config/AppBranding.swift:AppBranding.Events.Create.priceUnreadable`); and, since slice Y5 of 2026-12-07
+  (reviews and notifications), the copy of writing a review and of what the app says about a booking elsewhere
+  in `lily/Config/AppBranding+CoachReviews.swift`, a third `nonisolated extension AppBranding.Coaches`:
+  `Coaches.Review` (`lily/Config/AppBranding+CoachReviews.swift:AppBranding.Coaches.Review`, the review sheet:
+  `title(coach:)` "How was your session with %@?", the sheet's question, the coach by their whole name since
+  the app knows no first names; `notNow` "Not now"; `tagsCaption` "What stood out?", over the quick tags;
+  `textPlaceholder` "Tell others how it went (optional)"; `post` "Post review"; `write` "Write a review", on a
+  coach's page while the caller has a finished session with them not yet reviewed; the `%lld` plural
+  `stars(_:)` "%lld stars", a star of the input read aloud; and `report` "Report review", the item in a review
+  card's menu and the title of the report sheet it opens) and `Coaches.Notice`
+  (`lily/Config/AppBranding+CoachReviews.swift:AppBranding.Coaches.Notice`, a notice about a booking, read by
+  the inbox's five booking cards, the Chats row's caption and the chat's request card: the cards' captions
+  `requestedTitle` "Session request", `approvedTitle` "Session confirmed", `declinedTitle` "Request declined",
+  `cancelledTitle` "Session cancelled" and `reminderTitle` "Session reminder"; the sentences, each naming a
+  person and an offer, `requested(by:offer:)` "%@ asks for %@", `approved(by:offer:)` "%@ with %@ is confirmed"
+  (the offer first, worded so that no verb takes the coach's gender), `declined(by:offer:)` "%@ can't take %@",
+  `cancelled(by:offer:)` "%@ cancels %@" (whoever called the session off) and `session(offer:with:)` "%@ with
+  %@" (what a reminder is about); what a card's chevron is read aloud as, `openCoaching` "Open Coaching" on a
+  coach's notice and `openSessions` "Open My sessions" on a booker's, in the inbox and on the chat's card alike;
+  and `youRequested(offer:)` "You asked for %@", the chat card's line when the caller is the one who asked); 21
+  new catalog keys, every one in the catalog in all seven languages; the review-fix pass of 2026-12-07 added
+  three more, "Called off (sessions)", "No coach here lists prices in %@" and "Show %@", in all seven languages
+  too, the catalog standing at 1,110 keys then; the coach's name of 2026-12-08 added four, "Enter your name",
+  the about step's new caption and the popup's "Your name is missing" with its body "Coaches are listed under
+  their name. Add yours and save again." (both read by `ErrorMessageMapper`), and took the old caption out, in
+  all seven languages, the catalog standing at 1,113 keys), `Tournaments` (+ `Create`, `Schedule`, `Match`,
+  `Standings`; the captaincy
   hand-over's copy was removed 2026-12-01 with its catalog keys: `changeCaptain` "Change captain", the Your team
   card's hand-over menu of 2026-11-30, then `makeCaptainAction` "Make captain", the button on a teammate's row and
   the hand-over confirmation's button, and `makeCaptainConfirmation(name:)` "Make %@ the captain?").
@@ -324,6 +546,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `SignInSheet.restDetent` hands `SignInFormFit.restHeight(overHalf:footPadding:)`, one token because the sheet's
   fitted height counts the email form's padding at the foot as room the half sheet may cut
   (`lily/Config/DesignTokens+Layout.swift:DesignTokens.Layout`);
+  `sheetGrabberRoom = Spacing.lg` and `sheetTopFadeHeight = Spacing.xl` in the same file, 2026-12-08: the band
+  at a sheet's top edge that its grabber stands in, kept clear of scrolled rows, and how far under it they fade
+  out; together, 40 pt, they are where a sheet's form begins at rest, read by Core's `SheetTopFade` and by the
+  review sheet's top padding (`CoachReviewSheet`)
+  (`lily/Config/DesignTokens+Layout.swift:DesignTokens.Layout.sheetGrabberRoom`,
+  `DesignTokens.Layout.sheetTopFadeHeight`);
   iPad `wideMinWidth 1000`, `readableWidth 720`, `cardMinWidth 340`, `cardMaxWidth 520`, `chatsSidebarIdealWidth 360`),
   `Opacity` (`glassTint 0.22`, `glassUnderlay 0.35` (2026-12-04: the black laid under every plain glass surface,
   `LilyTheme.glass`, and under the tab bar, one value so the cards and the bar are the same darkness; it replaced
@@ -454,7 +682,74 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Layout.composerGiveBackTolerance` 1, beside `atBottomThreshold` 24 — a fall of the transcript's bottom within
   this many points of what the composer said a sent draft gives back is the composer's
   (`lily/Features/Chat/State/ComposerGiveBack.swift:ComposerGiveBack.claims`), and the room is kept under the
-  arriving row; any other fall is the keyboard's or the window's.
+  arriving row; any other fall is the keyboard's or the window's. Since 2026-12-07 `atBottomThreshold` has a
+  second reader beside the chat: a list that rests on its end counts as standing on it within the same 24 points
+  (`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd.isAtEnd`, which the inbox follows its newest card by).
+- The coaches screens (2026-12-06, slice Y2, `lily/Config/DesignTokens+Coaches.swift`): `Symbols.coaches =
+  "stopwatch"` (the Coaches tab, and the mark of whatever leads into coaching), a rating's stars `Symbols.star =
+  "star.fill"`, `starHalf = "star.leadinghalf.filled"` and `starEmpty = "star"`; `Layout.coachCardAvatar` 64 (a
+  coach's avatar on a Find card) and `coachHeroAvatar` 96 (in the page's hero), `ratingStarSpacing` 2,
+  `ratingBarHeight` 5, `ratingBarLabelWidth` 10 and `ratingBarCountWidth` 24 (one bar of a rating's distribution
+  and the columns its star number and count are set in); `Typography.ratingAverageSize` 48 (the average over a
+  coach's reviews); `Opacity.ratingBarFill` 0.85 (the filled part of a distribution bar, over the capacity
+  track's ground) (`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Symbols`, `DesignTokens.Layout`,
+  `DesignTokens.Typography`, `DesignTokens.Opacity`). The stars' colour is no token: it is the asset
+  `LilyStar.colorset` (`Color.lilyStar`), see [Theme](../Core/UI/Theme/EGM.md).
+- The booking screens (2026-12-07, slice Y3 of the coaches plan, the same file; named here by what each is for,
+  the values being the file's): `Symbols.chevronBack = "chevron.left"` (the week header's way to the week
+  before; the way on is the shared `chevron`). The week grid, in `Layout`: `slotRowHeight` (a cell's height),
+  `slotGap` (the gap between cells), `slotRowBreak` (the extra gap where the rows skip hours; removed in the
+  review-fix pass of 2026-12-07, when the skipped hours got a mark of their own, below),
+  `slotCornerRadius` (a cell's corner), `slotAxisWidth` (the column of row times), `slotClosedDot` (the dot of a
+  closed cell), `slotLegendSwatch` (a `CGSize`, a legend's swatch), `slotLabelMinimumScale` (how far a cell's
+  time may shrink before it is cut, at the type sizes between the default and the accessibility ones) and
+  `slotLabelInset` (the room the time keeps from the cell's edge); `slotChipSize` (a `CGSize`, a time chip on
+  the day-by-day form of the grid at the default type size; the form is drawn at the accessibility sizes only,
+  where the chip grows with its time). Also in `Layout`: `slotBarFade` (how far above the schedule's bar its
+  dark foot begins to come in; the bar reads it, and the page's scrolled content ends that much lower, clear of
+  the fade) and `requestNoteLines` (a `ClosedRange<Int>`, the lines a request's note may
+  grow to before it scrolls). In `Opacity`: `slotTakenFill` and `slotTakenLabel` (a taken start's ground and its
+  time, both well under a free one's) and `slotClosedDot` (the dot that marks a closed cell; `Layout` holds the
+  dot's size under the same name). The foot of the schedule's bar has no opacity token: it is plain black
+  (`lily/Features/Coaches/Views/CoachScheduleBar.swift:CoachScheduleBar.foot`). The row height, the axis width
+  and the chip's size are scaled with the type by their readers (`@ScaledMetric`,
+  `lily/Features/Coaches/Views/CoachWeekGridView.swift`)
+  (`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Layout`, `DesignTokens.Opacity`).
+- The coach's side (2026-12-07, slice Y4 of the coaches plan, the same file; named by what each is for, the
+  values being the file's): in `Symbols`, `coachOffers` (what a coach offers: the row that leads to the offers,
+  and an offer's line on a booking's card), `resetDay` (returning a changed day to the general hours) and
+  `viewPage` (the coach's own public page, as others see it). In `Layout`, for the coach's own week grid:
+  `slotOutline` (the outline of a requested half hour), `slotDayMark` (the dot under a changed day's date) and
+  `slotGridLargestType` (a `DynamicTypeSize`, the largest type size that grid and its week header follow: seven
+  columns of half hours are a chart, and past the standard sizes a column no longer holds a weekday or a time;
+  everything around the grid follows the user's size) (`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Symbols`,
+  `DesignTokens.Layout`). The file
+  imports SwiftUI for that one type. The fade a wizard step ends in above its bar is no token of this file: it
+  is the interests page's `Layout.pinnedBarFadeHeight` (`lily/Config/DesignTokens+Interests.swift`), read by
+  Core's `BottomEdgeFade`.
+- The mark of the hours a week grid leaves out (2026-12-07, the review-fix pass of the coaches plan, the same
+  file; it replaces `Layout.slotRowBreak`). Where the rows of either grid skip hours, `CoachGridGap`
+  (`lily/Features/Coaches/Views/CoachGridGap.swift:CoachGridGap`) draws one dashed line across the columns that
+  names them. In `Symbols`: `gridGap = "ellipsis"` (the mark, in the column of row times) and `expandRows =
+  "chevron.up.chevron.down"` (beside the hours on the coach's own grid, where the mark is a button that draws
+  them as rows). In `Layout`: `slotGapMark` 24 (the mark's least height on the booking grid; on the coach's
+  grid, where it is tapped, the mark is as tall as the shared `controlHeight`), `slotGapLine` 1 (the dashed
+  line's width, and the height of its frame) and `slotGapDash = [3, 4]` (a `[CGFloat]`, its dashes). In
+  `Opacity`: `slotGapLine` 0.34 (the line's ink: quieter than a time, plainly a line; `Layout` holds the line's
+  width under the same name) (`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Symbols`,
+  `DesignTokens.Layout`, `DesignTokens.Opacity`).
+- Reviews (2026-12-07, slice Y5 of the coaches plan, the same file): `Symbols.writeReview =
+  "square.and.pencil"` (writing a review of a coach: the mark of "Write a review" in the reviews section of a
+  coach's page). In `Layout`, for the review sheet (`lily/Features/Coaches/Views/CoachReviewSheet.swift`):
+  `reviewTextLines = 3...6` (a `ClosedRange<Int>`, the lines its text may grow to), `reviewPromptHeight` 296
+  (the height the sheet rests at before its question was measured; once measured, the sheet rests as tall as
+  the question), `reviewStarsWidth` 300 (the width the row of five stars shares, a fifth each, so a larger type
+  size grows the stars inside the row and never the row past the sheet) and `reviewStarsLargestType =
+  DynamicTypeSize.xxxLarge` (a `DynamicTypeSize` like `slotGridLargestType`: the largest type size the stars
+  follow, at which the five still stand side by side in that width; the rest of the sheet follows the user's
+  size)
+  (`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Symbols`, `DesignTokens.Layout`). The lit star of the
+  input is the rating's `Symbols.star` in `Color.lilyStar`, the unlit one `Symbols.starEmpty`.
 - Non-scalar members: `Symbols.fileGlyphs: [(type: UTType, symbol: String)]` (8 entries),
   `Duration.viewerFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)`,
   `Duration.viewerTransitionCurve` and `viewerThrowCurve: UnitCurve` (`lily/Config/DesignTokens+Attachments.swift`),
@@ -522,7 +817,76 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`draft-type-<wireName>`) to the root file (2026-11-15); `create-kind` (`createKind`, 2026-11-30) is what the
   flow creates ("New group"), in the bar on every step — unrelated to the removed kind page's cards; the
   final step keeps its kind's submit identifier — `create-submit`,
-  `create-group-submit`, `tournament-submit`).
+  `create-group-submit`, `tournament-submit`), +Coaches (2026-12-06, slice Y2,
+  `lily/Config/AccessibilityIdentifiers+Coaches.swift`, 17 literals and four builders, since slice Y3 of
+  2026-12-07 30 literals and ten builders, since slice Y4 of the same day 63 literals and 22 builders, since
+  slice Y5 of the same day 69 literals and 25 builders, since the review-fix pass of the same day 71
+  literals and 26 builders, and since 2026-12-08 72 literals and 26 builders: the root's
+  `coaches-segment` (the picker, drawn once there is more than one segment), `coaches-search` and
+  `coaches-filter`; `coach-become`, the row under Find's list; the filter sheet's `coach-filter-sport-any` (its
+  sport chips are the shared `filterType(_:)`), `coach-filter-distance`, `coach-filter-price`,
+  `coach-filter-rating`, `coach-filter-day-any` and `coach-filter-submit`; a coach's page's `coach-stats`,
+  `coach-prices`, `coach-map`, `coach-reviews`, `coach-reviews-see-all`, `coach-action-chat` and
+  `coach-action-book`; and the builders `coachRow(_ id:)` (`coach-row-<id>`), `coachFilterDay(_ day: Int)`
+  (`coach-filter-day-<ISO number>`), `coachOffer(_ id:)` (`coach-offer-<id>`) and `coachReview(_ id:)`
+  (`coach-review-<id>`, on the page and on the list of all reviews); slice Y3's thirteen literals: the schedule
+  page's `coach-schedule-offer` (the offer control), `coach-week-previous`, `coach-week-next` and
+  `coach-week-title` (the week header), `coach-week-grid` (the grid's container), `coach-schedule-selection`
+  and `coach-schedule-continue` (the pinned bar's chosen session and "Continue"); the request sheet's
+  `coach-request-summary`, `coach-request-note` and `coach-request-submit`; My sessions' three sections
+  `sessions-waiting`, `sessions-upcoming` and `sessions-past` (four with the review-fix pass's, below); and its
+  six builders: `coachScheduleOffer(_ id:)`
+  (`coach-schedule-offer-<id>`, one entry per offer in the offer menu, beside the literal of the same name),
+  `coachSlot(day:time:isFree:)` (one cell per start on the week grid, by its column, 0 being the week's first
+  day, and the digits of its time of day: `coach-slot-free-1-1800` for a start that can be chosen,
+  `coach-slot-taken-1-1800` for one that cannot), and for one booking in My sessions `sessionRow(_ id:)`
+  (`session-row-<id>`, the card), `sessionOpen(_ id:)` (`session-open-<id>`, the part of the card that opens
+  the coach), `sessionCancel(_ id:)` (`session-cancel-<id>`) and `sessionRate(_ id:)` (`session-rate-<id>`);
+  slice Y4's 33 literals: becoming a coach, `coach-wizard-submit` (the final step's button; Next, Cancel, the
+  step container and the kind in the bar keep the creation wizard's `create-next`, `create-cancel`,
+  `create-step` and `create-kind`), the about fields `coach-headline` and `coach-about`, the place fields
+  `coach-place-name`, `coach-place-detail` and `coach-place-map`; the offers list's `coach-offer-add` and the
+  offer editor's `coach-offer-name`, `coach-offer-length`, `coach-offer-length-value`, `coach-offer-price`,
+  `coach-offer-price-currency`, `coach-offer-save` and `coach-offer-delete`; general availability's
+  `coach-rules` and `coach-rule-add` and the rule editor's `coach-rule-from`, `coach-rule-to`, `coach-rule-save`
+  and `coach-rule-delete`; the Coaching pane's `coaching-requests`, `coaching-no-requests`,
+  `coaching-this-week`, `coaching-later`, `coaching-stats` and the three link rows `coaching-schedule`,
+  `coaching-offers` and `coaching-profile`; the coach's schedule page's `coach-hours-grid` and `coach-day-reset`
+  (the reset in a changed day's menu); the coach profile page's `coach-profile-listed`,
+  `coach-profile-view-page` and `coach-profile-save`; and its twelve builders: `coachOfferRow(_ id:)`
+  (`coach-offer-row-<id>`, one row per offer in the coach's own list), `coachRuleRow(_ index: Int)`
+  (`coach-rule-row-<index>`, a rule by its place in the list), `coachRuleDay(_ day: Int)`
+  (`coach-rule-day-<ISO number>`, a weekday chip in a rule's editor), for one request on the Coaching pane
+  `coachingRequest(_ id:)` (`coaching-request-<id>`, the card), `coachingPerson(_ id:)`
+  (`coaching-person-<id>`), `coachingApprove(_ id:)`, `coachingDecline(_ id:)` and `coachingChat(_ id:)`, for
+  one confirmed session `coachingSession(_ id:)` (`coaching-session-<id>`, the card) and `coachingCancel(_
+  id:)`, `coachHours(_ state:day:time:)` (one cell per half hour on the coach's own grid, by the state its
+  caller names, its column, 0 being the week's first day, and the digits of its time of day:
+  `coach-hours-open-1-1800`, with `closed`, `booked` or `requested` in the state's place) and `coachDay(_ day:
+  Int)` (`coach-day-<column>`, one date per column over that grid); slice Y5's six literals: the review sheet's
+  `coach-review-sheet` (the sheet's content, a container element), `coach-review-text` (the optional text),
+  `coach-review-post` ("Post review") and `coach-review-not-now` ("Not now"); `coach-write-review`, "Write a
+  review" in the reviews section of a coach's page; and `coach-review-report`, "Report review" in a review
+  card's menu, on the page and on the list of all reviews; and its three builders: `coachReviewStar(_ stars: Int)`
+  (`coach-review-star-<1...5>`, a star of the sheet's input), `coachReviewTag(_ tag: ReviewTag)`
+  (`coach-review-tag-<wireName>`, a quick tag, e.g. `coach-review-tag-punctual`) and `bookingRequestCard(_
+  messageID:)` (`booking-request-<message id>`, the request card in a conversation, read by
+  `lily/Features/Chat/Views/BookingRequestCard.swift`)
+  (`lily/Config/AccessibilityIdentifiers+Coaches.swift:AccessibilityIdentifiers.coachReviewSheet`,
+  `AccessibilityIdentifiers.coachReviewStar(_:)`, `AccessibilityIdentifiers.coachReviewTag(_:)`,
+  `AccessibilityIdentifiers.coachWriteReview`, `AccessibilityIdentifiers.coachReviewReport`,
+  `AccessibilityIdentifiers.bookingRequestCard(_:)`); the review-fix pass's two literals: `coach-reviews-retry`
+  (`coachReviewsRetry`, "Try again" in the reviews section of a coach's page, in the cards' place while the
+  first reviews failed to load and no read is out) and `sessions-called-off` (`sessionsCalledOff`, My sessions'
+  fourth section, between `sessions-upcoming` and `sessions-past`); and its one builder: `coachHoursGap(_ time:
+  ClockTime)` (`coach-hours-gap-<digits of the time>`, the mark of the hours the coach's own grid leaves out,
+  which is a button there, by the first time it skips: `coach-hours-gap-0600`; the booking grid's mark is
+  hidden from assistive technologies and carries no identifier)
+  (`lily/Config/AccessibilityIdentifiers+Coaches.swift:AccessibilityIdentifiers.coachReviewsRetry`,
+  `AccessibilityIdentifiers.sessionsCalledOff`, `AccessibilityIdentifiers.coachHoursGap(_:)`); and, since
+  2026-12-08, one more literal with the about fields: `coach-name` (`coachName`, the field for the name the
+  coach is listed under, over `coach-headline`, in the become-a-coach flow and on the coach profile page)
+  (`lily/Config/AccessibilityIdentifiers+Coaches.swift:AccessibilityIdentifiers.coachName`)).
 - Round 5 (2026-11-12, `Events.Create`): `whereHint` reworded to "Pick a suggested place or set the spot on the
   map." (the old either-half sentence left the catalog); `placeNotChosen`, the same sentence without the period (the
   three kinds' issue messages share it); `orPickOnMap` "Or set the spot on the map" (the map row's label while
@@ -547,13 +911,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Invariants
 
-- Every top-level declaration in all 87 files is `nonisolated`: the four root enums and every `extension`
-  (`grep -c nonisolated` is 44 across the 16 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
+- Every top-level declaration in all 96 files is `nonisolated`: the four root enums and every `extension`
+  (`grep -c nonisolated` is 50 across the 18 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
   `grep "^extension\|^enum\|^struct" lily/Config/AppBranding*.swift` returns nothing). No `Sendable`, `@MainActor` or
   other isolation annotation appears in the directory.
 - `AppConfig` is only `static let` constants and pure `static func` builders (`lily/Config/AppConfig.swift:AppConfig`).
   `baseURL` is local only under `#if DEBUG && targetEnvironment(simulator)`; `sendsLocalUserHeader` and
-  `LaunchArguments.isHonored` are `true` only under `#if DEBUG`; the three `FeatureFlags` are plain `true` in every
+  `LaunchArguments.isHonored` are `true` only under `#if DEBUG`; the four `FeatureFlags` are plain `true` in every
   configuration; `Build.configuration` is `.release` only when neither `DEBUG` nor `STAGING` is set.
   `LaunchArguments.value(following:in:)` returns `nil` when the flag is absent, is last, or the
   next argument starts with `flagPrefix`: a prefixed argument is a flag, never a value.
@@ -571,10 +935,37 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `URL(string:)!` is force-unwrapped on literals only (`API.localBaseURL`, `API.productionBaseURL`, `AppConfig.Legal.termsLink` and `privacyLink`,
   `Realtime.mockEndpoint`); `termsURL` and `privacyURL` are appended to `API.productionBaseURL`. The `/api/me` routes derive from
   `Paths.me` (`inbox`, `inboxRead`, `devices`, `meDeletionPlan`), as every nested path derives from its parent.
-- `AppBranding`: every localized member is a computed `static var` or a `static func`, never `static let`; the eight
+- Reviews and notifications (2026-12-07, slice Y5 of the coaches plan). `Coaches.maxRequestsPerDay` and
+  `requestRetention` mirror the backend's `max-requests-per-day` and `request-retention`; the app refuses nothing
+  by them itself, the mock judges by both, as the backend does: a request past the day's cap is
+  `.rateLimited(retryAfter:)` with the seconds until the oldest of the day's requests is a day old, and a request
+  declined, or withdrawn before an answer, leaves the lists once it is `requestRetention` old
+  (`lily/Features/Coaches/Implementations/MockCoachRepository+Bookings.swift:MockCoachRepository.waitForTheDaysCap`,
+  `MockCoachRepository.isRetired`). `API.longRetryAfter` is compared strictly: the popup reads "Try again later"
+  only for a `Retry-After` longer than 60 s, and "Try again in a few seconds" for one of 60 s or less and for a
+  missing one (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper.transportMessage`). The prompt
+  looks `Coaches.reviewPromptLooks` times at most and sleeps `reviewPromptWait` between two looks, never after
+  the last (`lily/Features/Coaches/State/ReviewPrompt.swift:ReviewPrompt.offerWhenFree`).
+  `LaunchArguments.mockReviewPrompt` only matters with the mock data: a mock run raises the review prompt when
+  the argument is given and never without it, and against the backend the prompt is always on
+  (`lily/App/AppDependencies+Coaches.swift:CoachRepositories.raisesReviewPrompt`), in a build whose shell draws
+  the Coaches tab: since the review-fix pass of 2026-12-07 the root hands the prompt that switch and
+  `navigation.shows(.coaches)` together, so with `FeatureFlags.coaches` off nothing is raised either way
+  (`lily/App/AppDependencies+Coaches.swift:CoachDependencies.init`). `Lists.askedReviewsSnapshot`
+  names a per-user snapshot (`ListSnapshotKey(list:userID:)`), so one caller never reads another's and it is
+  swept with the session like every other. A booking push's `kind` is its mute name:
+  `Push.Payload.bookingUpdate` and `bookingReminder` hold the raw values of `NotificationKind.bookingUpdate` and
+  `.bookingReminder` (`lily/Core/Push/Models/NotificationKind.swift:NotificationKind`).
+  `Notifications.title(for:)` and `caption(for:)` switch over `NotificationKind` without a `default`, so a kind
+  added there does not compile until it has its copy. `AccessibilityIdentifiers.coachReviewTag(_:)` is built
+  from the tag's `wireName`, so the identifier of a tag is the backend's name for it.
+- `AppBranding`: every localized member is a computed `static var` or a `static func`, never `static let`; the twelve
   `static let`s are non-localized constants (`name`, `Events.separatorGlyph = "·"`, `Events.captionSeparator`,
   `Events.Create.coordinateFormat = "%.4f, %.4f"`, `Inbox.title`, `Tournaments.Match.scoreSeparator = "–"`,
-  `Tournaments.Standings.rank = "#"`, `Standings.difference = "+/-"`) (`lily/Config/AppBranding.swift:AppBranding`).
+  `Tournaments.Standings.rank = "#"`, `Standings.difference = "+/-"`, eight until 2026-12-07, and the coaches'
+  four separators since: `Coaches.Schedule.dayTimeSeparator` and `clockSeparator`, `Coaches.Hours.rangeSeparator`
+  and `listSeparator`, what stands between two parts that are the system's wording)
+  (`lily/Config/AppBranding.swift:AppBranding`).
   `coordinateText(_:)` uses `String(format:)` and is never localized, since a localized decimal comma would collide
   with the separator.
 - Role keys: the same English word in another grammatical role gets a parenthesised key with its own catalog entry:
@@ -591,6 +982,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `separatorGlyph`).
   `Events.Create` has no `cancel` alias: every sheet reads `Forms.cancel`.
 - Validation copy never hard-codes a limit: `Events.Create.message(for:)`, `Groups.Create.message(for:)`,
+  `Coaches.Become.message(for:)` and `Coaches.Offers.message(for:)` (2026-12-07: the headline's, the about text's,
+  the place name's and an offer name's limits are read from `AppConfig.Coaches`; a draft with too many sports
+  reads the step's own caption, `sportsCaption`; a missing or unchosen spot reads the events' `pickOnMap` and
+  `placeNotChosen`; an offer's and a rule's row issues read `Offers.message(for:)` and `Hours.message(for:)`, a
+  full list `Offers.limit` or `Hours.limit`; since 2026-12-08 a name that is too long reads the profile's
+  `DisplayName.tooLong(limit:)` over `AppConfig.DisplayName.length.upperBound`),
   `GroupChats.hint(for:)` (2026-12-01: `.nameTooShort` "Give the chat a name of at least %lld characters" over
   `Groups.nameLength.lowerBound`, `.nameTooLong` the shared `Forms.nameTooLong(limit:)` over its upper bound,
   `.tooFewPeople` `pickAtLeast(GroupChats.pickedRange.lowerBound)`, `.tooManyPeople` "A chat holds at most %lld
@@ -655,7 +1052,83 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (suites `lilyTests/Config/AppBrandingTests.swift`, `GroupsConfigTests.swift`, `LaunchArgumentsTests.swift`; the group chat hints through `lilyTests/GroupChats/GroupChatModelsTests.everyDraftIssueHasAHint`).
+- Run: `./scripts/ci.sh unit` (suites `lilyTests/Config/AppBrandingTests.swift`, `GroupsConfigTests.swift`, `LaunchArgumentsTests.swift`; the coaches knobs, routes, flag, launch argument and snapshot name through `lilyTests/Coaches/CoachesConfigTests.swift`; the group chat hints through `lilyTests/GroupChats/GroupChatModelsTests.everyDraftIssueHasAHint`).
+  Slice Y2's values (2026-12-06) have no config suite of their own: `AppConfig.Coaches.Filter` is exercised by
+  `CoachPriceScaleTests` and `CoachFilterStoreTests`, `Storage.Keys.coachFilter` by `CoachFilterStoreTests`, the
+  copy by `CoachFactsTests` and `CoachFindStateTests`, the star symbols by `RatingStarFillTests`, and the
+  identifiers by the literals `lilyUITests/LilyCoachesTests` mirrors (`./scripts/ci.sh ui`); `./scripts/ci.sh
+  lint` checks every new string against the catalog.
+  Slice Y3's values (2026-12-07) have none either: of the booking copy `SessionsAgendaTests` reads
+  `Coaches.Sessions.finished` and `CoachFindStateTests.findAndMySessionsAreOfferedToEveryone` reads
+  `mySessionsSegment`; the titles, labels and button texts are read as literals by
+  `lilyUITests/LilyCoachBookingTests`, whose `CoachBookingIDs` mirrors the identifiers (`./scripts/ci.sh ui`);
+  no test reads the grid's layout and opacity tokens, which are checked as rendered; `./scripts/ci.sh lint`
+  checks the thirty new strings against the catalog.
+  Slice Y4's values (2026-12-07) have none either: `Coaches.firstRuleDays` and `firstRuleHours` are read through
+  `HoursRuleDraftTests` and `CoachProfileEditorTests`, `scheduleEditorRows` through
+  `CoachingScheduleViewModelTests` (all under `lilyTests/Coaches/`); of the copy,
+  `CoachWizardModelTests.everyIssueHasAStepOfTheWalkAndAMessage` asks `Coaches.Become.message(for:)` of every
+  issue, `CoachOfferDraftTests.everyIssueHasALineOfItsOwn` asks `Coaches.Offers.message(for:)` and
+  `CoachFindStateTests.coachingIsOfferedOnlyToACoachAfterMySessions` reads `coachingSegment`; the titles
+  and button texts are read as literals by `lilyUITests/LilyCoachingTests`, whose `CoachingIDs` mirrors the
+  identifiers (`./scripts/ci.sh ui`); no test reads the three symbols or the grid's outline, mark and type-size
+  tokens, which are checked as rendered; `./scripts/ci.sh lint` checks the new strings against the catalog.
+  Slice Y5's values (2026-12-07): `CoachesConfigTests.anOfferThatChangedAndAReviewThatWentHaveTheirOwnCopy` pins
+  `Coaches.maxRequestsPerDay` (20) and `requestRetention` (seven days) and, through the popup's two bodies,
+  `API.longRetryAfter` (a `Retry-After` of 5,400 s reads "Try again later", one of 30 s "Try again in a few
+  seconds"); `MockRequestCapsTests.theDaysCapCountsCancelledRequestsToo` and
+  `aDeclinedOrWithdrawnRequestLeavesAfterAWeek` run the mock against both knobs;
+  `ReviewPromptTests.itGivesUpAfterAFewLooksAndAsksOnTheNextOccasion` counts the looks by `reviewPromptLooks`
+  and each wait as `reviewPromptWait`, and `theAskedSessionsAreTheCallersAndGoWithTheSession` and
+  `theAskedListKeepsOnlyWhatCanStillBeReviewed` read the snapshot under `Lists.askedReviewsSnapshot` (all under
+  `lilyTests/Coaches/`);
+  `lilyTests/App/AppDependenciesCoachNoticeTests.swift` (`theMockRaisesThePromptOnlyWhenAskedTo`) launches the
+  mock with and without `LaunchArguments.mockReviewPrompt`; `lilyTests/Push/BookingPushTests.swift` builds
+  payloads from the four booking keys (`aBookingPayloadMissingAnIdOrARoleOpensNothing`), routes Laurel's own
+  payloads (`laurelsPayloadsRouteByTheRecipientsRole`) and pins the two switches' titles and wire names
+  (`theTwoKindsAreMutedByTheirWireNames`). Of the copy,
+  `CoachReviewViewModelTests.theQuestionNamesTheCoachAndTheSession` pins `Coaches.Review.title(coach:)`,
+  `BookingNoticeTests.theCardSaysWhoAndWhat` the five `Coaches.Notice` titles and sentences in English and
+  `theSentenceTakesStandInsForItsBoldRuns` the stand-ins,
+  `lilyTests/Chat/BookingRequestRowTests.swift` (`theRowReadsAsOneLineAndMarksTheCoachesListsStale`)
+  `Notice.requested(by:offer:)` as a system row's line; `Review.report` is read by
+  `AppDependenciesCoachNoticeTests.aReviewIsReportedThroughTheExistingFlow`. The other titles and button texts
+  are read as literals by `lilyUITests/LilyCoachReviewTests`, whose `CoachReviewIDs` mirrors
+  `coach-review-text`, `coach-review-post`, `coach-review-not-now`, `coach-review-tag-punctual`,
+  `coach-review-star-<n>`, `coach-write-review`, `coach-review-report` and the `booking-request-` prefix, and
+  which launches with the literal `-mock-review-prompt` (`./scripts/ci.sh ui`); `coach-review-sheet` is mirrored
+  by no test; `lilyUITests/LilySettingsTests` finds the two new switches as `notifications-toggle-booking_update`
+  and `notifications-toggle-booking_reminder`. No test reads `Symbols.writeReview` or the three review-sheet
+  layout tokens, which are checked as rendered; the captions of the two switches are pinned by no test;
+  `./scripts/ci.sh lint` checks the 25 new strings of the two copy files against the catalog.
+  The review-fix pass's values (2026-12-07) have no config suite either. The two editor knobs: `WeekGridLinesTests`
+  pins the rule they feed with their values written out (06:00 to 21:30, a margin of 60:
+  `theCoachsGridDrawsTheHoursThatMatterAndMarksTheRest`, `aWeekThatHoldsNothingShowsEveryRowOfTheEditor`,
+  `theMarginStaysInsideTheDay`), and `CoachingScheduleViewModelTests.thePageOpensOnThisWeekAndReadsItOnce` reads
+  `scheduleEditorRows` through the view model (a week without hours shows 06:00 to 21:30); no test reads
+  `scheduleEditorMargin` by name. The flag's three parameters: `CoachesFlagTests`
+  (`aBookingNotificationAsksForNothing`, `theInboxHidesEveryBookingNotice`, `aConversationShowsNoRequestCard`)
+  passes each `false` and `true` (all under `lilyTests/Coaches/`). Of the copy and the identifiers:
+  `SessionsAgendaTests.aBookingStandsInTheSectionOfItsStatus` pins what the called-off section holds, not its
+  title; `lilyUITests/LilyCoachBookingTests` mirrors `sessions-called-off`; `lilyUITests/LilyCoachingTests`
+  mirrors `coach-hours-gap-1400` and reads "14:00" in the mark's label, `Hours.showHours(_:)`
+  (`testAGapOnTheGridDrawsItsHoursToOpen`); `coach-reviews-retry` is mirrored by no test (the rule behind it is
+  `CoachPageViewModelTests.reviewsThatFailBesideTheCoachAreReported`). No test reads `Filter.noPrices(in:)`,
+  `Schedule.clockSeparator`, the two gap symbols or the gap's layout and opacity tokens, which are checked as
+  rendered; `./scripts/ci.sh lint` checks the three new strings against the catalog.
+  The values of 2026-12-08 (a coach's name, a rating read aloud, the review sheet's top) have no config suite
+  either. `CoachNameTests.theDraftJudgesTheNameByTheProfilesLimits` (`lilyTests/Coaches/CoachNameTests.swift`)
+  pins `Coaches.Become.message(for:)` for the three name issues ("Enter your name", `DisplayName.defaultSubtitle`
+  and `DisplayName.tooLong(limit: 32)`), and `CoachWizardModelTests.everyIssueHasAStepOfTheWalkAndAMessage`
+  still asks it of every issue; `RatingStarFillTests.aRatingLineIsReadAloudWithItsNumberOnce`
+  (`lilyTests/UI/RatingStarFillTests.swift`) pins `Rating.spoken(_:reviews:)` through `RatingLine.spokenText`:
+  the number once, `Rating.label(_:)` first and `Coaches.Page.reviewCount(_:)` last, for one review and for
+  several; the popup's two strings are pinned by
+  `CoachesConfigTests.aSaveRefusedForWantOfANameHasItsOwnCodeAndCopy`. `lilyUITests/LilyCoachingTests` mirrors
+  `coach-name` in `CoachingIDs` and reads "Enter your name" and the placeholder name's line as literals
+  (`testBecomingACoachLandsOnCoaching`, `./scripts/ci.sh ui`). No test reads `aboutCaption`, or
+  `Layout.sheetGrabberRoom` and `sheetTopFadeHeight`, which are checked as rendered; `./scripts/ci.sh lint`
+  checks the four new strings against the catalog.
 - Run: `./scripts/ci.sh lint` (`scripts/l10n-check.py` checks every `localized("...")` literal against
   `lily/Localizable.xcstrings`: one key per literal, every key used, every language present).
 - Invite links (2026-12-02): `lilyTests/GroupChats/GroupChatInviteLinkTests.theHostIsTheProductionAPIs` pins

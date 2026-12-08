@@ -2,7 +2,8 @@ import Foundation
 
 /// Decodes the backend's `Message` directly: same keys, same optionality, except that missing `attachments` read as
 /// none (the field arrived after the first rooms shipped). A `poll` message carries its poll instead of words; a
-/// `message_pinned` note carries the pinned message's quote in `replyTo`. Ids are server ULIDs, so their string order is their time
+/// `message_pinned` note carries the pinned message's quote in `replyTo`; a `booking_requested` row carries the
+/// session asked for in `booking` and the booker's note as its `text`. Ids are server ULIDs, so their string order is their time
 /// order; every store sorts by `id`.
 nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
     let id: String
@@ -31,10 +32,12 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
     let attachments: [Attachment]
     /// The question, options and counts of a `poll` message as of the answer it came in; absent on a tombstone.
     let poll: Poll?
+    /// The session a `booking_requested` row is about; absent on every other row and on a tombstone.
+    let booking: BookingRef?
 
     private enum CodingKeys: String, CodingKey {
         case id, groupId, senderUserId, senderName, deleted, kind, text, eventId, tournamentId, matchId, clientMessageId
-        case sentAt, isDeleted, replyTo, attachments, poll
+        case sentAt, isDeleted, replyTo, attachments, poll, booking
     }
 
     init(id: String,
@@ -52,7 +55,8 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
          isDeleted: Bool = false,
          replyTo: ReplyQuote? = nil,
          attachments: [Attachment] = [],
-         poll: Poll? = nil) {
+         poll: Poll? = nil,
+         booking: BookingRef? = nil) {
         self.id = id
         self.groupId = groupId
         self.senderUserId = senderUserId
@@ -69,6 +73,7 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
         self.replyTo = replyTo
         self.attachments = attachments
         self.poll = poll
+        self.booking = booking
     }
 
     /// Key for key like the synthesized decoder, except that missing `attachments` are none: every fixture and
@@ -90,7 +95,8 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
                   isDeleted: try container.decode(Bool.self, forKey: .isDeleted),
                   replyTo: try container.decodeIfPresent(ReplyQuote.self, forKey: .replyTo),
                   attachments: try container.decodeIfPresent([Attachment].self, forKey: .attachments) ?? [],
-                  poll: try container.decodeIfPresent(Poll.self, forKey: .poll))
+                  poll: try container.decodeIfPresent(Poll.self, forKey: .poll),
+                  booking: try container.decodeIfPresent(BookingRef.self, forKey: .booking))
     }
 
     var isSystem: Bool { !kind.isWrittenByMember }
@@ -121,11 +127,12 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
                     isDeleted: isDeleted,
                     replyTo: replyTo,
                     attachments: attachments,
-                    poll: poll)
+                    poll: poll,
+                    booking: booking)
     }
 
-    /// The same row after a delete: the text, the quote, the pictures and the poll are gone, the bubble stays as a
-    /// tombstone.
+    /// The same row after a delete: the text, the quote, the pictures, the poll and the booking are gone, the bubble
+    /// stays as a tombstone.
     func markingDeleted() -> ChatMessage {
         ChatMessage(id: id,
                     groupId: groupId,

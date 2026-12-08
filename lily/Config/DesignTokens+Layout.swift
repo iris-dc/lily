@@ -4,6 +4,10 @@ nonisolated extension DesignTokens.Layout {
     /// The padding around the columns of the sign-in sheet's pages. One token, because the sheet's fitted height
     /// counts the email form's padding at the foot as room the half sheet may cut (`SignInFormFit`).
     static let signInColumnPadding: CGFloat = DesignTokens.Spacing.xl
+    /// The band at a sheet's top edge that its grabber stands in, kept clear of scrolled rows, and how far under
+    /// it they fade out. Together they are where a sheet's form begins at rest.
+    static let sheetGrabberRoom: CGFloat = DesignTokens.Spacing.lg
+    static let sheetTopFadeHeight: CGFloat = DesignTokens.Spacing.xl
     /// A regular width at least this wide is `LayoutMode.wide`: room for Explore's content column and a map side by side.
     static let wideMinWidth: CGFloat = 1000
     /// Widest a column of reading text and controls gets on a wide screen; narrower screens are unaffected.

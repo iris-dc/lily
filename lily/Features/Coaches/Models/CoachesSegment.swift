@@ -1,0 +1,34 @@
+import Foundation
+
+/// The Coaches root's panes, in the picker's order: one at a time, each carrying its own title. With a single
+/// segment on offer the root draws no picker.
+nonisolated enum CoachesSegment: Hashable, CaseIterable, Sendable {
+    /// Coaches to find, with the search and the filter.
+    case find
+    /// The caller's own bookings as an agenda; a guest is asked to sign in there.
+    case mySessions
+    /// The coach's own side: requests to answer, the sessions agreed, and the way to their schedule and profile.
+    case coaching
+
+    /// The segments this caller is offered, in declaration order; Find and My sessions are anyone's, Coaching a
+    /// coach's.
+    static func offered(isCoach: Bool) -> [CoachesSegment] {
+        allCases.filter { $0.isOffered(isCoach: isCoach) }
+    }
+
+    /// The segment's short label in the picker.
+    var title: String {
+        switch self {
+        case .find: AppBranding.Coaches.findSegment
+        case .mySessions: AppBranding.Coaches.mySessionsSegment
+        case .coaching: AppBranding.Coaches.coachingSegment
+        }
+    }
+
+    private func isOffered(isCoach: Bool) -> Bool {
+        switch self {
+        case .find, .mySessions: true
+        case .coaching: isCoach
+        }
+    }
+}

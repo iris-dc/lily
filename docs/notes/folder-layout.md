@@ -24,6 +24,10 @@ lily/
                  refuses to refresh the token) + AppDependencies+Shell (makeShellSync) + AppDependencies+Currency
                  + AppDependencies+Feedback + AppDependencies+Profile (the display name, bio and interests editors' view models over the root's
                  ProfileStore, the interests one bumping the three change trackers on a save; 2026-10-31, 2026-12-01) + AppDependencies+LaunchArguments (the value-taking arguments' URL helpers)
+                 + AppDependencies+Coaches (CoachRepositories, the three boundaries the remote and mock wirings build;
+                 CoachDependencies: the bookings store, the own-coach store, the booking writer, the review prompt, the
+                 booking-notice opener and the coaches' change tracker; the factories of every coaches view model and
+                 wireBookingNotices; 2026-12-06 and 2026-12-07)
   Localizable.xcstrings, InfoPlist.xcstrings   the string catalogs: every line of copy in seven languages, and the usage descriptions
   PrivacyInfo.xcprivacy   the privacy manifest: the two required-reason API categories the app calls (UserDefaults, file timestamps),
                  shipped at the bundle root by the synchronized group (2026-11-01)
@@ -40,7 +44,13 @@ lily/
                  (the polls' and pins' constants, copy, tokens and identifiers; 2026-10-24) / +GroupChats (AppConfig+GroupChats: the
                  group chats' sizes, cap and routes, the invite link's shape (`InviteLinks`) and `-open-url`;
                  AppBranding+GroupChats: their copy; AccessibilityIdentifiers+GroupChats: their
-                 identifiers; the glyphs joined DesignTokens+Groups; 2026-12-01, links 2026-12-02) and one `+Area` file per feature beyond these
+                 identifiers; the glyphs joined DesignTokens+Groups; 2026-12-01, links 2026-12-02) / the coaches files
+                 (AppConfig+Coaches: the limits, the `coaches` flag, `-mock-coach` and `-mock-review-prompt`, the
+                 snapshot names and the routes; AppBranding+Coaches (a booking's status, a review's tags),
+                 +CoachScreens (the tab's title, the rating label, Find, the filter, a coach's page), +CoachBooking
+                 (the schedule page, the request sheet, My sessions), +Coaching (the become-a-coach flow, the
+                 dashboard, the coach's hours and editors) and +CoachReviews (the review sheet and the booking
+                 notices); DesignTokens+Coaches; AccessibilityIdentifiers+Coaches; 2026-12-06 and 2026-12-07) and one `+Area` file per feature beyond these
                  (`ls lily/Config` is the list; 2026-11-02) extension files so SwiftLint's type_body_length never trips on the four main types
   Core/
     Auth/        Models (AuthUser, AuthSession + StoredSession (guest, signed in, or signing out: a sign-out the pool has not confirmed yet),
@@ -79,18 +89,22 @@ lily/
                  Home, open(chat:) and openInChat(_:) on Chats; startTab(for:); isProfilePresented, the profile sheet's
                  flag (2026-11-07); closeProfile(), which lowers that sheet and returns once it has gone, and leaveShell(),
                  which also lets the landing fade in over the shell (isLeavingShell, under which the shell takes no touches)
-                 before a sign-out asked for inside the app ends the session (2026-12-04, round 4); a SessionObserver, reset on sign-out), InviteLinkRouter (the group chat invite link the
+                 before a sign-out asked for inside the app ends the session (2026-12-04, round 4); since 2026-12-06 and
+                 2026-12-07 the Coaches stack's path and the root's pane (coachesPath, coachesSegment), showCoaches(_:),
+                 the landing on that root with a named pane, pushOnCoaches(_:) for what a pane opens over itself,
+                 shows(_:) over the tabs the shell draws, and lowerShellSheets(), which lowers the profile sheet and
+                 the review of a session together; a SessionObserver, reset on sign-out), InviteLinkRouter (the group chat invite link the
                  app was opened with, kept behind the sign-in until its join sheet is done; 2026-12-02)
     System/      Pasteboard interface + SystemPasteboard (UIPasteboard), so copying is testable; FileManager+RemoveIfPresent (remove when
                  there, nothing when not, throw when refused); Calendar+NextFullHour (the forms' proposed start, a date on the hour kept);
                  TimeInterval+Units (the hour and the day a fixture or config date is built from)
     Push/        Models (PushEnvironment, DeviceRegistration + payload and removal, LastDeviceRegistration, PushAuthorization,
-                 PushPayload + PushTap (what a tapped notification opens: a game, or a tournament's match)), Interfaces (PushRegistrar, DeviceRepository, PushOptIn), Implementations (SystemPushRegistrar over
+                 PushPayload + PushTap (what a tapped notification opens: a game, or a tournament's match; since 2026-12-07 also a booking's pane on the Coaches tab), NotificationKind (the pushes Settings offers a switch for; the two booking kinds since 2026-12-07)), Interfaces (PushRegistrar, DeviceRepository, PushOptIn), Implementations (SystemPushRegistrar over
                  UNUserNotificationCenter and the relay, MockPushRegistrar, RemoteDeviceRepository, MockDeviceRepository,
                  PushEventRelay, NoPushOptIn), PushCoordinator (registration sync, the permission ask, the tapped reminder)
     Errors/      AppError, ErrorMessageMapper (single copy source; the groups, chat, moderation, people, tournament, poll,
                  account-deletion and group chat copy in ErrorMessageMapper+Groups / +Chat / +Events / +People / +Tournaments / +Polls /
-                 +Profile / +GroupChats (2026-12-01)), ErrorCenter (drives the popup)
+                 +Profile / +GroupChats (2026-12-01) / +Coaches (2026-12-06)), ErrorCenter (drives the popup)
     Localization/ AppLanguage (the seven languages, the system's pick), LanguagePreference (system or fixed, a StoredChoice), AppLocale
                  (the process-wide language for lookups and formats; the region read per call), localized(_:) (the one lookup every
                  line of copy goes through), LanguageStore (the user's choice, persisted and published)
@@ -122,7 +136,9 @@ lily/
     UI/          Theme (fonts, aurora role-to-color mapping, LilyTheme.glass, the app's one plain glass; 2026-12-03; a GlassSurface since 2026-12-04, the system's glass over a dark underlay, beside tintedGlass for glass that carries a colour), Effects (aurora geometry, roles, film grain: pure, testable math;
                  LaunchAnimations, UIKit's animations off until the shell's first frame so the tab bar's pill is placed, not slid;
                  TouchDownGesture, a finger on a view heard as it lands and as it leaves, over TouchDownRecognizer, which
-                 never recognises: what dims a lilyTextButton at once; 2026-12-04, round 4),
+                 never recognises: what dims a lilyTextButton at once; 2026-12-04, round 4; BottomEdgeFade, the mask
+                 that fades a scrolling list out into the bar pinned under it, moved here from the interests page for
+                 the wizard scaffold's fadesIntoBar and the review sheet; 2026-12-07),
                  Components (aurora background, content-screen scaffold, glass cards, button modifiers, picker modifiers (lilyMenuPicker; 2026-11-02), FadingPresence (a presence fade; 2026-11-02), provider buttons, error popup,
                  ScreenTitle + ScreenSubtitle, AvatarCircle, PressFeedbackButtonStyle (the dim-and-shrink press of a card or a bubble; 2026-12-02), HoneycombLayout (equal circles packed like a honeycomb; 2026-12-02), PasswordField (a password field: one secure field and an eye that draws what was typed over its dots; 2026-12-03), CodeBoxesField (a one-time code as glass boxes over one transparent field, its caret held at the end; 2026-12-03; with CodeDigits, the code's digits rule, since 2026-12-04), GlassModifiers (lilyGlass(_:in:) and glassUnderlay(_:in:): a surface's glass over its dark underlay; 2026-12-04), SportFill (the sport marks' maroon-to-accent fill and
                  LilyTheme.sportGradient; 2026-11-06), String+Initials (the one initials rule, beside AvatarCircle),
@@ -150,8 +166,15 @@ lily/
                  form sizing, own popup) over DraftScreen (the draft page itself, which the profile's editors push as it is: the submit in the bar, an optional Cancel, no way out while the write is out; 2026-12-03) + DraftSubmitButton + CaptionedControl (a caption over a control) + OptionalMarker (the one-word optional-field tag; 2026-11-11), GlassNavigationRow + GlassNavigationRowLabel (the glass
                  chevron row with a full-row tap target, an action Button or a NavigationLink(value:); 2026-11-10) and SettingsLinkRow
                  (a thin wrapper over its action shape: icon, title, subtitle, chevron; Profile's display name and contact rows share it; 2026-10-31),
-                 FilterDropdown (FilterDropdownButton + DropdownPanel, the dropdown scaffold of the Discover type filters; Explore's events filter is a form sheet since 2026-11-05), ...), Interfaces
-                 (DraftSubmitting: what DraftSheet (through DraftScreen since 2026-12-03) reads from a form's view model), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
+                 FilterDropdown (FilterDropdownButton + DropdownPanel, the dropdown scaffold of the Discover type filters; Explore's events filter is a form sheet since 2026-11-05),
+                 RatingStars (RatingStarFill, the pure half-star rule; RatingStars, five stars lit in Color.lilyStar,
+                 a colour of their own; RatingLine, the stars with the average and the count; 2026-12-06),
+                 ToolbarSubmitButton (a draft's Add or Save in a navigation bar as a toolbar text action, for the
+                 coach's editors; 2026-12-07), DetailHeader (with DetailTitle and DetailStatusChip drawn out of it,
+                 so a coach's page wears them too; 2026-12-06), ...), Interfaces
+                 (DraftSubmitting: what DraftSheet (through DraftScreen since 2026-12-03) reads from a form's view model;
+                 PresentationProbing: whether anything is presented over the app's root, for whoever must not present
+                 on top of it; 2026-12-07), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
                  TileGrid, FormSheet, UsableWidth, FlowArrangement (the pure wrapping arithmetic behind FlowLayout), HoneycombArrangement (the pure circle packing behind HoneycombLayout; 2026-12-02), PullUpPanelDrag (how PullUpPanel reads a drag: what a finished one asks for, where a flick was headed and how far the panel follows the finger; 2026-12-04), FloatingButtonLift (how far a floating button rises to stand above a panel that came up under it and how it gets there, and ridesAbovePanel, which rests the button over its container's bottom edge and carries it up and back down; the "+" on the Explore map; 2026-12-05), Binding+IsPresent
                  (confirmationDialog(item:)), HidesTabBarOnCompact + TabBarHiding (the stack root's animated tab-bar
                  visibility, by the hiding screen's depth), TabBarFade (the bar's opacity, set through UIKit, and TabBarUnderlay, the dark band the bar floats over; 2026-12-04),
@@ -160,7 +183,10 @@ lily/
                  bar still holds; pinnedBottomBar: a bar pinned at such a screen's foot; WindowFoot: the two
                  rules, where a page stands on the window and what the window's inset still adds over the inset
                  already there; `\.windowBottomInset` itself is in UsableWidth, measured by LayoutMode's
-                 provider; 2026-12-05))
+                 provider; 2026-12-05), RestsOnItsEnd (restsOnItsEnd(marker:): a scroll view that opens on its end
+                 and is brought back to it after every change of size until a scroll takes it away, and ScrollEnd,
+                 the pure rule of when it follows; the inbox; 2026-12-07), WindowPresentationProbe
+                 (PresentationProbing read off the windows' presented view controllers; 2026-12-07))
   Features/
     Landing/     First screen: the intro pager (IntroPager, IntroSlideView, IntroPageIndicator, IntroScreenFrame, IntroScreens),
                  the slides and their content (Models/IntroSlide, IntroContent, IntroFixtures, TapPulseCurve), LandingViewModel and the two
@@ -172,7 +198,7 @@ lily/
                  push the legal documents over the form); Models/SignInFormFit (what the email form needs of the
                  resting sheet: its column's height and the insets around a page, and the height at which the
                  sheet shows the whole column; 2026-12-05)
-    Shell/       MainTabView (TabView(selection:) over AppTab: Home, Explore, Chats; the unread badge on Chats; mounts the profile
+    Shell/       MainTabView (TabView(selection:) over AppTab: Home, Explore, Coaches (since 2026-12-06), Chats; the unread badge on Chats; mounts the profile
                  sheet above the per-tab language identity; 2026-11-07), TabBarBareCircle (keeps the minimized circle's mirrored glyph plain, so the count fades with the menu; 2026-11-22), ProfileCornerButton (the
                  top-left corner control on every tab root — initials or the person glyph — opening the profile sheet; 2026-11-07), HomeTab (the
                  Home stack), HomeView (hosts the create button's wizard through the shared presenter), HomeOverview (the segmented
@@ -181,8 +207,11 @@ lily/
                  Models (HomeSegment: the segmented Home's panes with their flags, copy and wizard seeds (2026-11-14; the pane states ride
                  the shared ListState in Core/Changes); CreateIntent, the keyboard shortcuts' request), Services (ShellSync: the restore (the tab follows through the session observers)
                  and opens a pending notification tap, and the per-user run: account, realtime, Mine, inbox, block list, push, in order,
-                 with Explore's lists loading alongside; ShellLists: the Home and Explore list view models the root owns for the app's
-                 lifetime, each seeded from its snapshot)
+                 with Explore's lists loading alongside; since 2026-12-06 the caller's bookings and own coach after
+                 the block list, ShellSync.Coaching; ShellLists: the Home and Explore list view models the root owns for the app's
+                 lifetime, each seeded from its snapshot, and since 2026-12-06 Find's coaches, loaded when the tab
+                 first shows (since 2026-12-08 while Find is the pane on screen)); the Coaches tab's own views are in
+                 Features/Coaches
     Events/      Models (SportEvent with optional Price and SkillLevel, EventType and SkillLevel (both keeping a wire value this build does
                  not know as unknown), EventFilter + PersistedEventFilter, DateWindow, Participation, MapFraming + PickerSettlePolicy (the
                  map's opening region; when a settle is the user's choice), EventMapStack (the events on one map spot,
@@ -237,7 +266,16 @@ lily/
                  real-dismissal guard every wizard presenter mounts or reuses; 2026-11-14), WizardStepScaffold (+
                  WizardCancelItem and WizardIssueHint), WizardStepCopy (per-step titles, captions, submit copy and identifiers),
                  WizardChoiceCard, WizardTypePicker (the searchable compact type grid, 2026-11-11), WizardProgressBar, WizardEntrance), Views/Event, Views/Group and Views/Tournament (the event,
-                 group and tournament flows' 7 + 6 + 9 one-idea glass pages)
+                 group and tournament flows' 7 + 6 + 9 one-idea glass pages). Since 2026-12-07 (coaches, slice Y4) the
+                 chrome is every paged flow's: Interfaces/WizardControlling holds WizardControlling<Step> and
+                 WizardStep (the seam and a step's chrome copy; CreationWizardControlling is its name for
+                 CreationStep), Views/WizardShell holds WizardShell (the stack, the discard question, the locks and
+                 the popup, which CreationWizardView now only fills); CreationWizardView also holds WizardMapPage,
+                 WizardPlaceMapRow is generic over its map step and holds PlaceMapRowLabel, CreationWizardPresenter
+                 holds wizardPresenter (the cover-or-sheet host over any wizard view, with WizardPresentable;
+                 creationWizardPresenter calls it), and WizardStepScaffold is generic over the step and takes
+                 fadesIntoBar (a page that ends above the bottom bar and fades out into it); Cancel stands at the
+                 leading edge as before; the become-a-coach flow in Features/Coaches is the second user
     Profile/     Guest and signed-in profile; Interfaces (ProfileRepository: GET and PUT /api/profile, the name, the bio or
                  the interests (2026-12-01); ProfileFieldDraft, what the two text editors' drafts share), remote and mock
                  implementations, Models (Profile with its bio and interests, ProfileUpdateRequest with one field per request,
@@ -343,7 +381,11 @@ lily/
                  MessageComposer, DaySeparator, SystemMessageRow, MessageContextMenu, ChatClearMenuItem (the Chats rows' clear item and its
                  confirmation; the room's own menu was removed 2026-11-03), PollBubble + PollOptionPill + PollComposerSheet + PollVotersSheet (polls; 2026-10-24), PinnedBar +
                  ChatTranscript+Pins (the pinned bar over the transcript), ChatTranscript+Scrolling, BubbleInk (the ink colour a bubble's small
-                 text reads in; 2026-10-27, reworked 2026-11-01), RowReveal, TranscriptWidth, ChatsSplitView (the Chats tab on a regular width; 2026-10-08))
+                 text reads in; 2026-10-27, reworked 2026-11-01), RowReveal, TranscriptWidth, ChatsSplitView (the Chats tab on a regular width; 2026-10-08)).
+                 Since 2026-12-07 (coaches, slice Y5) a session request is a row of a conversation: Models BookingRef
+                 (the `booking` a `booking_requested` row carries; MessageKind gained the kind), Views
+                 BookingRequestCard (the row drawn as a card that opens its Coaches pane), Implementations
+                 MockChatRepository+Bookings (the mock's request rows, one per booking between the two)
     GroupChats/  Group chats, groups of kind group_chat (2026-12-01): Models (GroupChatDraft, the create, add and rename
                  payloads), Interfaces (GroupChatRepository), Implementations (RemoteGroupChatRepository,
                  MockGroupChatRepository over the group mock, MockGroupChatFixtures (the "Friday padel" chat)), ViewModels
@@ -358,9 +400,11 @@ lily/
                  InviteLinkPresenter (the root's onOpenURL and its two sheets))
     People/      Profiles and direct conversations: Models (UserProfile with its bio and shared lists, GroupSummary, EventSummary,
                  TournamentSummary, UserProfileDestination, StartConversationPayload, Tombstone (the deleted-account name and
-                 mark, 2026-11-07)), Interfaces (UserRepository), Implementations
-                 (RemoteUserRepository, MockUserRepository over the group, event, tournament and profile mocks, MockUserFixtures
-                 (the fixture bios)), ViewModels (UserProfileViewModel), Views (UserProfileView, SharedGroupRow, SharedHistoryRows
+                 mark, 2026-11-07)), Interfaces (UserRepository; ConversationStarting, the one way a direct
+                 conversation is opened, for a profile's "Message" and a coach's chat circles; 2026-12-06), Implementations
+                 (RemoteUserRepository, MockUserRepository over the group, event, tournament and profile mocks and, for names, the
+                 coaches fixtures (2026-12-06), MockUserFixtures
+                 (the fixture bios), ConversationStarter (ConversationStarting over the user repository and Mine; 2026-12-06)), ViewModels (UserProfileViewModel), Views (UserProfileView, SharedGroupRow, SharedHistoryRows
                  (SharedEventRow and SharedTournamentRow), PersonRow (the avatar + name + badge row that opens a profile; MemberRow
                  and ParticipantRow are built on it)) (updated 2026-11-04)
     Tournaments/ Models (Tournament with TournamentFormat and TournamentStatus, TournamentScope, TournamentDestination and
@@ -396,33 +440,132 @@ lily/
                  the standalone TournamentScheduleFields and TournamentEntriesFields (2026-11-10; the create-only
                  TournamentBasicsControls and TournamentWhoMayJoinControls deleted 2026-11-11 — the group row is the
                  shared HostingGroupRow, read-only on an edit))
+    Coaches/     Coaches, the sessions booked with them and their reviews (the coaches plan's slices Y1 to Y6,
+                 2026-12-06 and 2026-12-07; the why is in coaches.md): Models (Coach with CoachOffer and CoachRating;
+                 Booking with BookingStatus and BookingRole; CoachReview with ReviewTag; CoachSlots with CoachSlot,
+                 ScheduleDay and CoachSchedule; HoursInterval and WeeklyHours with the hours arithmetic; ClockTime and
+                 CalendarDay (+QueryItems), the "HH:mm" and "yyyy-MM-dd" a coach's local calendar travels in;
+                 CoachDraft with its Issue list (+Editing: the sports, offers and rules edits,
+                 [WeeklyHours].normalized), CoachOfferDraft and HoursRuleDraft (what the two editors fill),
+                 BookingRequest and ReviewDraft, the inputs of the writes; CoachPayloads (SaveCoachPayload,
+                 HoursOverridePayload, BookingRequestPayload, ReviewPayload); SlotCalendar, the backend's slot rules
+                 as a value; WeekGrid with WeekSpan, the week a grid draws in the device's zone, its Line (a row of
+                 cells, or the mark of the hours two rows skip) and EditorRows (the rows the coach's own grid draws
+                 around what is open); CoachesSegment (the root's panes: Find, My sessions and, for a coach,
+                 Coaching); CoachFilter with PersistedCoachFilter (Find's filter and what is kept of it),
+                 CoachPriceScale (what the price slider spans), CoachFindState (what Find shows), CoachFacts (the
+                 price line, the length, the next free start, CoachWeekdays) and CoachPageOffer (what the page's bar
+                 offers); CoachDestinations (CoachDestination, CoachReviewsDestination, CoachScheduleDestination,
+                 CoachingDestination, CoachOfferRoute, CoachRuleRoute); CoachScheduleState (what the schedule page
+                 shows); SessionTimeFormat (how the booking screens word a day, a time, a session and a week) with
+                 CoachHoursFormat (its wording of hours, weekdays, "ago" and an ordinal); SessionsAgenda (My
+                 sessions' four sections: waiting, upcoming, called off, past; with Booking.isOver, standing and
+                 shownCoachName) and CoachingAgenda (the dashboard's sections, with Booking.clientLine, offerLine and
+                 shownBookerName); CoachWizardStep (the become-a-coach flow's path entries, the step that owns an
+                 issue, its chrome copy)), Interfaces (CoachRepository, MyCoachRepository, BookingRepository;
+                 BookingsStore and CoachProfileStore, what a screen reads of the two stores; BookingWriting;
+                 CoachFilterStore; BookingNoticeOpening), Implementations (RemoteCoachRepository,
+                 RemoteMyCoachRepository, RemoteBookingRepository; MockCoachRepository + MyCoach + Bookings, one world
+                 behind the three boundaries; MockCoachFixtures + Bookings + Reviews, the plan's six coaches and the
+                 caller's bookings relative to now; BookingWriter, the booking writes over CreateFlow, WriteGate and
+                 LostAnswer; UserDefaultsCoachFilterStore and NoOpCoachFilterStore), Services (BookingNoticeOpener,
+                 where an inbox card, a tapped notification and a conversation's card about a booking land), State
+                 (MyBookingsStore, the one source of the caller's bookings as the person who booked; MyCoachStore,
+                 the one source of the caller's own coach, with its snapshot and its writes; ReviewPrompt, the one
+                 presentation of the review sheet and the prompt that raises it), ViewModels (CoachListViewModel +
+                 Filter, Find's app-lifetime list; CoachPageViewModel; CoachReviewsViewModel; CoachScheduleViewModel
+                 (the offer and week on screen, the starts kept per offer and week, the choice) + Request (the
+                 request for the chosen start, and what the pinned bar and the sheet read of it);
+                 MySessionsViewModel (the bookings store as an agenda, the cancel); CoachReviewViewModel (the review
+                 of one finished session); CoachProfileEditor (the one draft behind the wizard and the editors);
+                 CoachWizardModel (the flow behind WizardControlling); CoachingDashboardViewModel (the coach's
+                 bookings and their answers); CoachingScheduleViewModel (the week of the coach's own hours, the tap
+                 that writes an override) + Cells (whether a half hour can be toggled, which dates under a column
+                 have hours of their own)), Views (CoachesTab, the tab's stack; CoachesView, the root with its panes
+                 and what it presents; Find: CoachFindView with CoachCard and CoachRatingLine, CoachFilterButton and
+                 CoachFilterSheet; a coach's page: CoachPageView with CoachPageSections (CoachHero, CoachStatsRow,
+                 CoachPricesSection, CoachPlaceSection) and CoachReviewViews (CoachReviewsSection,
+                 CoachRatingSummary, CoachReviewCard), CoachReviewsView (every review), CoachReviewSheet (writing
+                 one); CoachDestinationsModifier, coachDestinations(dependencies:); booking: CoachScheduleView with
+                 CoachScheduleBar (its pinned bar), CoachOfferControl and CoachRequestSheet; the week grid both
+                 sides draw: CoachWeekGridView (CoachWeekHeader, CoachSlotCell, CoachWeekGridView, CoachWeekDaysView
+                 for the accessibility type sizes, CoachGridLegend), CoachWeekDayHeader (the head a page keeps in
+                 place; on the coach's grid a changed day's dot and reset menu), CoachGridGap (the mark of the hours
+                 two rows skip, a button on the coach's grid) and CoachSlotRun with CoachSlotBlock (a booking drawn
+                 as one block from its first cell); My sessions: MySessionsView and SessionCard (with
+                 SessionFacts, SessionActionRow and SessionMark); the coach's side: CoachWizardView with CoachWizardPages (the
+                 five steps), CoachProfileFields (CoachAboutFields, CoachPlaceFields), CoachOfferViews
+                 (CoachEditorGround, CoachOffersList, CoachOfferEditorPage), CoachHoursViews (CoachRulesList,
+                 CoachRuleEditorPage), CoachingDashboardView with CoachingCards (CoachingRequestCard,
+                 CoachingSessionCard, CoachingPersonHeader), CoachingScheduleView and
+                 CoachingEditorViews (CoachingOffersView, CoachingOfferEditor, CoachingRuleEditor,
+                 CoachingProfileView)). By slice: Y1 the data layer and Y2 the tab, Find, the filter and a coach's
+                 page (2026-12-06); Y3 booking and My sessions, Y4 the coach's side, Y5 reviews and the booking
+                 notices, Y6 the review's fixes (2026-12-07); the paragraphs at the end of this file name each
+                 slice's files, and what a slice added and a later one took away again (BecomeCoachDestination,
+                 SessionReviewDestination, CoachPlaceholderPage) is only there
     Inbox/       Models (InboxItem with InboxItemKind, InviteStatus, InvitePayload, TournamentInvitePayload and EventInvitePayload (all over the shared
                  InviteAnswer), ReminderPayload, MatchReminderPayload, DeletionNoticePayloads (EventCancelledPayload,
-                 GroupOwnershipTransferredPayload) and the captions; InboxPage; InviteAcceptance (a group, a tournament
+                 GroupOwnershipTransferredPayload), BookingNoticePayload (what the five booking kinds carry, with the
+                 card's caption and sentence; 2026-12-07) and the captions; InboxPage; InviteAcceptance (a group, a tournament
                  or an event); InboxDestination; InboxTimeline (day chips, unknown kinds hidden)), Interfaces (InboxRepository),
-                 Implementations (RemoteInboxRepository, MockInboxRepository + MockInboxFixtures), State (InboxStore, the one source
+                 Implementations (RemoteInboxRepository, MockInboxRepository + MockInboxFixtures + MockInboxFixtures+Bookings
+                 (the mock's booking notices, read from the coaches mock; 2026-12-07)), State (InboxStore, the one source
                  of the caller's inbox), ViewModels (InboxViewModel: accept into a group, a tournament or an event, decline, open the
                  reminder's game or match or the ownership notice's group), Views (InboxView, InboxItemRow (the group invite and
                  game reminder cards) + InboxItemRow+Tournaments (the tournament invite and match reminder cards) + InboxItemRow+Events (the event invite card, 2026-11-15) +
-                 InboxItemRow+Notices (the account-deletion notice cards) over InboxCardParts, InboxRow (the pinned
-                 row on Chats))
+                 InboxItemRow+Notices (the account-deletion notice cards) + InboxItemRow+Bookings (the five booking
+                 notice cards, 2026-12-07) over InboxCardParts, InboxRow (the pinned
+                 row on Chats)); InboxView's cards stand in a plain stack that rests on its end since 2026-12-07
+                 (Core/UI/Layout/RestsOnItsEnd)
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
-                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Navigation/ holds AppNavigationLeavingTests beside AppNavigationTests (the profile sheet lowered and the shell left for a sign-out, on a held clock; 2026-12-04); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06 (removed 2026-12-04 with the card list), with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01); Chat/ holds MessageLinksTests, MessageLinkOpenerTests and ChatHistoryCacheSessionTests (the room cache's sign-out forgetting the linked text) and UI/ CodeBoxesFieldTests (2026-12-03; the suite in it is CodeDigitsTests since 2026-12-04) and TabBarFadeTests (2026-12-04); Events/ EventPanelActionTests and UI/ PullUpPanelDragTests (the map's pull-up panel, 2026-12-04); UI/ FloatingButtonLiftTests (the "+" riding above that panel) and SignIn/ SignInFormFitTests (the sign-in sheet's resting height) (2026-12-05); UI/ WindowFootTests (where a screen stands on the window and what the window's own bottom inset still adds there, 2026-12-05)); Support/ holds fakes
+                 DisplayNameDraftTests, AboutDraftTests and both repositories' tests (2026-11-04); Networking/ holds SendFailingWithTests, LostRaceTests, WriteGateTests, LostAnswerTests, CreateFlowTests and WireNamedKindTests; Realtime/ holds RealtimeRoomCompactionTests and Tournaments/ TournamentUnseenValuesTests beside the suites at their limits (2026-11-01); Navigation/ holds AppNavigationLeavingTests beside AppNavigationTests (the profile sheet lowered and the shell left for a sign-out, on a held clock; 2026-12-04); Errors/ BackendErrorCodeTests, Realtime/ RealtimeMembershipChangeRoutingTests and Tournaments/ MockTournamentRefusalsTests+Caps the same way (2026-11-02); App/ holds PrivacyManifestTests beside the AppDependencies suites, Chat/ MessageArrivalTests and UI/ MotionPreferenceTests (2026-11-01); Events/ holds CreateEventOutcomeTests beside CreateEventViewModelTests since 2026-11-01, and MapCardListEdgesTests since 2026-11-06 (removed 2026-12-04 with the card list), with CreateEventPlaceTests, EditEventPlaceTests and EventDraftPlaceTests from the 2026-11-06 pre-merge review; Location/ holds PlaceSuggestionTests since then; Create/ holds CreationStepsTests, CreationStepsGroupTests, CreationStepsTournamentTests, CreationWizardPolicyTests, CreationWizardModelTests and CreationWizardModelKindsTests (the creation wizard, 2026-11-10/11); Realtime/ holds AppSyncRealtimeTransportTests, AppSyncRealtimeTransportSubscribeTests and RealtimeCatchUpFallbackTests (the AppSync transport, 2026-11-13); Events/ EventPermissionsTests, EventLoaderViewModelTests, EventDetailRoomTests, MockEventRoomsTests, RemoteEventInviteRepositoryTests and MockEventInviteRepositoryTests with Inbox/ EventInboxContractTests and InboxViewModelEventTests (the event rooms and invites, 2026-11-15); Shell/ TabBarBareCircleTests (the circle guard's pane rule, 2026-11-22); GroupChats/ holds GroupChatModelsTests, RemoteGroupChatRepositoryTests, MockGroupChatRepositoryTests, PeoplePickerTests, NewGroupChatViewModelTests, GroupChatSheetsViewModelTests (the add-people and rename sheets), GroupChatInfoViewModelTests and GroupChatRoomTests (the roster's chat rules, the locally ended room and the chat's resume), with App/ AppDependenciesGroupChatTests (group chats, 2026-12-01); Interests/ holds InterestsPromptTests and InterestsViewModelTests, with Shell/ ShellSyncInterestsTests, App/ AppDependenciesInterestsTests and Profile/ ProfileStoreInterestsTests beside the suites at their limits (the interests, 2026-12-01); Chat/ holds MessageLinksTests, MessageLinkOpenerTests and ChatHistoryCacheSessionTests (the room cache's sign-out forgetting the linked text) and UI/ CodeBoxesFieldTests (2026-12-03; the suite in it is CodeDigitsTests since 2026-12-04) and TabBarFadeTests (2026-12-04); Events/ EventPanelActionTests and UI/ PullUpPanelDragTests (the map's pull-up panel, 2026-12-04); UI/ FloatingButtonLiftTests (the "+" riding above that panel) and SignIn/ SignInFormFitTests (the sign-in sheet's resting height) (2026-12-05); UI/ WindowFootTests (where a screen stands on the window and what the window's own bottom inset still adds there, 2026-12-05);
+                 Coaches/ holds the coaches feature's suites (2026-12-06 and 2026-12-07), one file a suite unless named: the values and the wire
+                 (CoachModelTests, CoachCodingTests, CoachTimeValuesTests, HoursIntervalTests, SlotCalendarTests, WeekGridTests,
+                 WeekGridLinesTests, CoachesConfigTests, RemoteCoachRepositoryTests), the mock (MockCoachFixtureTests,
+                 MockCoachRepositoryTests, MockBookingRulesTests, MockReviewRulesTests, MockRequestCapsTests), the stores and the
+                 writes (MyBookingsStoreTests, MyCoachStoreTests, BookingWriterTests, BookingRefusalTests, CoachesFreshStampTests),
+                 Find and a coach's page (CoachFilterTests with CoachFilterStoreTests, CoachPriceScaleTests with
+                 CoachFindStateTests, CoachFactsTests, CoachListViewModelTests, CoachListFilterTests,
+                 CoachListSportChangeTests, CoachPageViewModelTests, CoachReviewsViewModelTests, CoachGoneTests), booking and
+                 My sessions (SessionsAgendaTests, SessionTimeFormatTests, CoachScheduleViewModelTests,
+                 CoachScheduleRequestTests, OfferChangedTests, MySessionsViewModelTests), the coach's side
+                 (CoachDraftEditingTests with WeeklyHoursNormalizedTests, CoachOfferDraftTests, HoursRuleDraftTests,
+                 CoachHoursFormatTests, CoachingAgendaTests, CoachProfileEditorTests, CoachWizardModelTests,
+                 CoachWizardGuardTests, CoachingDashboardViewModelTests, CoachingDashboardAnswerTests,
+                 CoachingScheduleViewModelTests with CoachSlotRunTests, CoachingScheduleOverrideTests,
+                 CoachingScheduleTruthTests), reviews and notices (ReviewPromptTests, ReviewPromptSessionTests,
+                 CoachReviewViewModelTests, BookingNoticeTests with BookingNoticeOpenerTests) and the build without the
+                 feature (CoachesFlagTests); beside the suites of other folders the feature added App/
+                 AppDependenciesCoachTests and AppDependenciesCoachNoticeTests, Navigation/ AppNavigationCoachesTests (what a
+                 pane opens stands on the path; both shell sheets lowered), Shell/ ShellSyncCoachingTests, People/
+                 ConversationStarterTests, Chat/ BookingRequestRowTests, Push/ BookingPushTests, UI/ RatingStarFillTests and
+                 UI/ ScrollEndTests (when a list that rests on its end follows it)); Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
                  TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
                  group chat fixtures and contract JSON, the invite link's fixtures and Laurel's three link samples; 2026-12-01,
                  links 2026-12-02; GroupChats/ gained InviteLinkSecrecyTests, which fails when a log line carries a token), LocationDoubles, PushDoubles, FeedbackDoubles,
                  ProfileDoubles (FakeProfileRepository, the Profile fixture and InterestsPrompt.make), AttachmentDoubles, CreateEventHarness, CreationWizardHarness, EventDetailHarness,
-                 FakeTournamentRepository (+ Matches), TournamentHarness, PollFixtures and ChatPollDoubles (the poll samples and fakes; 2026-10-24)), the
+                 FakeTournamentRepository (+ Matches), TournamentHarness, PollFixtures and ChatPollDoubles (the poll samples and fakes; 2026-10-24),
+                 and for the coaches feature (2026-12-06 and 2026-12-07) CoachDoubles (FakeCoachRepository, FakeMyCoachRepository,
+                 FakeBookingRepository, CoachHarness), CoachScreenDoubles (CoachListHarness, SpyCoachFilterStore,
+                 FakeConversationStarter, SpyBookingsStore, SpyCoachProfileStore, SpyBookingNoticeOpener,
+                 FakePresentationProbe), CoachScheduleHarness (the booking page's view model over fakes), CoachingHarness
+                 (CoachingDashboardHarness, ParkedBookingWriter, ScriptedScheduleRepository, CoachingScheduleHarness) and
+                 MockCoachWorld (the coaches mock on a held clock)), the
                  shared test tools (RequestHold with the HoldsRequests protocol, Recorded, ScriptedAttempt, SpyLogger, TestFixtureFiles,
                  ImageFiles) and fixtures (TestFixtures,
                  GroupFixtures with the groups and invites contract JSON, InboxFixtures with the inbox's, PeopleFixtures with the profile,
                  conversation and participants contract JSON, TournamentFixtures with the tournament, entry, match, standing, room and
                  tournament-note contract JSON, TournamentInboxFixtures with Laurel B3's inbox, accept, invite and room-event JSON
-                 (an `extension ContractSamples` since 2026-11-02), EventInboxFixtures with the event-invite and accept JSON the same way (2026-11-15);
+                 (an `extension ContractSamples` since 2026-11-02), EventInboxFixtures with the event-invite and accept JSON the same way (2026-11-15),
+                 CoachFixtures with the coaches fixtures, CoachTime (the zones and instants the zone tests name) and Laurel's own
+                 JSON for a coach, the slots, the schedule, the bookings and the reviews, and CoachNoticeSamples with Laurel's JSON
+                 for the request's body, the five booking inbox items, the conversation's request row and the booking pushes
+                 (2026-12-06 and 2026-12-07, the same way);
                  Fixtures/pairings holds the shared pairing fixtures TournamentScheduleTests reproduces)
 lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Screens (the screen-reaching helpers)
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
@@ -432,8 +575,17 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Links (a web address as a link, the invite link opening its join sheet; 2026-12-03), + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
                  LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests,
                  LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01; + Invites, the
-                 link sheet and the join a link opens through `-open-url`; 2026-12-02), LilyIPadTests: end-to-end
-                 walks against the real app in a simulator
+                 link sheet and the join a link opens through `-open-url`; 2026-12-02), the coaches feature's four
+                 classes (2026-12-06 and 2026-12-07): LilyCoachesTests (the tab, Find's search and filter, a coach's
+                 page, a guest's and a signed-in caller's way to booking and the chat), LilyCoachBookingTests (a
+                 request made and withdrawn, a taken start, My sessions, a guest there), LilyCoachingTests (becoming a
+                 coach, a request approved and another declined, a half hour closed and the day reset, a gap on the
+                 grid drawn open, an offer added) and LilyCoachReviewTests (the review prompt and a posted review, a
+                 review reported, a request's notice opening Coaching and its conversation's card), with
+                 LilyChatTests + Inbox (where the inbox rests when it opens; 2026-12-07), TabShortcut (the tabs' ⌘
+                 numbers by name) in LilyUITestCase+Screens and openCoachesTab() in LilyUITestCase; LilyIPadTests
+                 (+ Coaches, the tab, the filter and the session request on a regular width; the close-out's iPad
+                 pass of the coaches feature): end-to-end walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer
 .github/         GitHub Actions workflow and the Dependabot config
@@ -534,3 +686,231 @@ gained `anOffsetThatFallsWhileTheScreenArrivesIsNoScrollUp` and `theSameFallOnce
 (`lilyUITests/LilyUITestCase.swift`) puts the cursor on a text view's last line and `enterMessage(_:)`
 (`LilyUITestCase+Screens.swift`) replaces up to twice and asserts what the composer holds
 (`build-test-and-simulator.md`, same date). No file was renamed or deleted.
+
+The coaches feature, 2026-12-06 and 2026-12-07, slice by slice in the six paragraphs that follow; the Coaches line
+above describes the folder as it stands after the last of them, and these paragraphs say what each slice added,
+changed and took away.
+
+The coaches data layer, slice Y1, 2026-12-06 (the why in `coaches.md`, same date). New: the folder
+`Features/Coaches/` with `Models` (`Coach`, `Booking`, `CoachReview`, `CoachSlots`, `HoursInterval`, `ClockTime`,
+`CalendarDay` and `CalendarDay+QueryItems`, `CoachDraft`, `BookingRequest`, `CoachPayloads`, `SlotCalendar`,
+`WeekGrid`), `Interfaces` (`CoachRepository`, `MyCoachRepository`, `BookingRepository`, `BookingsStore`,
+`CoachProfileStore`, `BookingWriting`), `Implementations` (the three remote repositories, `MockCoachRepository`
+with `+MyCoach` and `+Bookings`, `MockCoachFixtures` with `+Bookings` and `+Reviews`, `BookingWriter`) and `State`
+(`MyBookingsStore`, `MyCoachStore`);
+`Config/AppConfig+Coaches.swift` (`AppConfig.Coaches`, the `coaches` flag, `-mock-coach`, the `coach-mine` snapshot
+name, the routes and query names), `Config/AppBranding+Coaches.swift` (a booking's status and a review's tags),
+`Core/Errors/ErrorMessageMapper+Coaches.swift` and `App/AppDependencies+Coaches.swift` (`CoachRepositories`,
+`CoachDependencies` and what a screen takes from the root). Changed: `App/AppDependencies.swift`,
+`+Repositories.swift` and `+Mock.swift` (the coach repositories and `-mock-coach`), `Core/Errors/AppError.swift`
+(twenty cases), `Core/Errors/ErrorMessageMapper.swift` (the coaches arm; `.unknown` rides the transport arm),
+`Core/Networking/APIFailureMapping.swift` (twelve codes), `Core/Logging/Interfaces/Logging.swift`
+(`LogCategory.coaches`), `Core/System/TimeInterval+Units.swift` (`minute`),
+`Features/People/Implementations/MockUserRepository.swift` (the coaches world's people have names) and
+`Localizable.xcstrings` (45 keys, 891 to 936). Tests: the folder `lilyTests/Coaches/` (fifteen suites when the
+slice ended; the lilyTests line above lists the folder as it stands),
+`lilyTests/App/AppDependenciesCoachTests.swift`, and in `lilyTests/Support/` `CoachFixtures.swift` (the fixtures,
+`CoachTime` and the contract samples, the plan's then and Laurel's own JSON since slice Y6a), `CoachDoubles.swift`
+(`FakeCoachRepository`, `FakeMyCoachRepository`,
+`FakeBookingRepository`, `CoachHarness`) and `MockCoachWorld.swift` (the mock on a held clock). The contracts are
+under `docs/egm/lily/Features/Coaches/`. No file was renamed or deleted.
+
+The Coaches tab, Find, the filter and a coach's page, slice Y2, 2026-12-06 (the why in `coaches.md` and
+`shell-and-navigation.md`, same date). New in `Features/Coaches/`: the folders `ViewModels`
+(`CoachListViewModel` with `+Filter`, `CoachPageViewModel`, `CoachReviewsViewModel`) and `Views` (`CoachesTab`,
+`CoachesView`, `CoachFindView`, `CoachCard`, `CoachFilterButton`, `CoachFilterSheet`, `CoachPageView`,
+`CoachPageSections`, `CoachReviewViews`, `CoachReviewsView`, `CoachDestinationsModifier`, which then held a
+`CoachPlaceholderPage` for the two pages the later slices built); in `Models` `CoachesSegment`, `CoachFilter`,
+`PersistedCoachFilter`, `CoachPriceScale`, `CoachFindState`, `CoachDestinations` (then with
+`BecomeCoachDestination`), `CoachPageOffer` and `CoachFacts`; in `Interfaces` `CoachFilterStore`; in
+`Implementations` `UserDefaultsCoachFilterStore` and `NoOpCoachFilterStore`. New elsewhere:
+`Features/People/Interfaces/ConversationStarting.swift` with
+`Implementations/ConversationStarter.swift` (the one way a direct conversation is opened, for a profile's "Message"
+and a coach's chat circle); `Core/UI/Components/RatingStars.swift` (`RatingStarFill`, `RatingStars`, `RatingLine`);
+`Config/AppBranding+CoachScreens.swift` (the tab's title, `AppBranding.Rating`, and the copy of Find, the filter and
+the page), `Config/DesignTokens+Coaches.swift` (the tab's and the stars' glyphs, the avatar and rating-bar sizes) and
+`Config/AccessibilityIdentifiers+Coaches.swift`; the colour `Assets.xcassets/LilyStar.colorset`. Changed:
+`Features/Shell/Models/AppTab.swift` (`coaches`, `shown(coaches:chat:)`), `Features/Shell/Views/MainTabView.swift`
+(the tab), `Features/Shell/Services/ShellLists.swift` (`coaches`) and `ShellSync.swift` (`Coaching`),
+`Core/Navigation/AppNavigation.swift` (`coachesPath`, `coachesSegment`), `Core/Statistics/Models/Interaction.swift`
+(`coach_viewed`), `Core/UI/Components/TypeSearchField.swift` (a `prompt`) and `DetailHeader.swift` (`DetailTitle`
+and `DetailStatusChip` drawn out of it), `Core/UI/Theme/LilyTheme.swift` (`DateStyles.weekdayTime`, `dayTime`),
+`Features/Events/Views/EventLocationMap.swift` (takes a location and a glyph, so a coach's page draws it too) with
+`EventDetailView.swift`, `Features/People/ViewModels/UserProfileViewModel.swift` (through `ConversationStarting`),
+`Config/AppConfig+Coaches.swift` (`Coaches.Filter`, `pageReviewCount`, the `coaches-find` snapshot name, the filter's
+storage key), `App/AppDependencies.swift` (`coachFilterStore`; the two filter stores arrive as `FilterStores`),
+`+Events.swift` (`FilterStores`, `makeFilterStores`), `+Coaches.swift` (the three view-model factories and
+`makeCoachFilterStore`), `+People.swift` (`makeConversationStarter`) and `+Shell.swift`, `Localizable.xcstrings` (37
+keys, 936 to 973) and `scripts/ci.sh` (`LilyCoachesTests` in shard 3). Tests: in `lilyTests/Coaches/`
+`CoachFilterTests.swift` (with `CoachFilterStoreTests`), `CoachPriceScaleTests.swift` (with `CoachFindStateTests`),
+`CoachFactsTests.swift`, `CoachListViewModelTests.swift`, `CoachListFilterTests.swift`,
+`CoachPageViewModelTests.swift` and `CoachReviewsViewModelTests.swift`; `lilyTests/UI/RatingStarFillTests.swift`,
+`lilyTests/People/ConversationStarterTests.swift`, `lilyTests/Shell/ShellSyncCoachingTests.swift` and
+`lilyTests/Support/CoachScreenDoubles.swift` (`CoachListHarness`, `SpyCoachFilterStore`, `FakeConversationStarter`,
+`SpyBookingsStore`, `SpyCoachProfileStore`); the UI class `lilyUITests/LilyCoachesTests.swift`, with `TabShortcut`
+in `LilyUITestCase+Screens.swift` and `openCoachesTab()` in `LilyUITestCase.swift`. The contracts gained
+`docs/egm/lily/Features/Coaches/ViewModels/` and `Views/`. No file was renamed or deleted.
+
+Booking and My sessions, slice Y3, 2026-12-07 (the why in `coaches.md`, same date). New in `Features/Coaches/`:
+three models (`SessionsAgenda`, `CoachScheduleState`, `SessionTimeFormat`), two view models
+(`CoachScheduleViewModel`, `MySessionsViewModel`) and seven view files (`CoachScheduleView`, `CoachScheduleBar`,
+`CoachWeekGridView`, `CoachOfferControl`, `CoachRequestSheet`, `MySessionsView`, `SessionCard`); and
+`Config/AppBranding+CoachBooking.swift`
+(`AppBranding.Coaches.mySessionsSegment`, `.Schedule`, `.Request`, `.Sessions`). Changed:
+`Features/Coaches/Models/CoachesSegment.swift` (`mySessions`), `CoachDestinations.swift`
+(`SessionReviewDestination`, which left again with slice Y5), `WeekGrid.swift` (`isFree(_:)`),
+`BookingRequest.swift` (`Identifiable`, a sheet's
+item) and `CoachFacts.swift` (`CoachOffer.termsText`); `Features/Coaches/Views/CoachesView.swift` (the
+second pane and its refresh) and `CoachDestinationsModifier.swift` (the schedule page in the placeholder's place,
+the placeholder behind "Rate" until slice Y5); `Core/Navigation/AppNavigation.swift` (`showCoaches(_:)`, `coachesLanding`);
+`Core/UI/Components/ButtonModifiers.swift` (`lilyGlassIconButton(controlSize:)`, for the week's arrows);
+`App/AppDependencies+Coaches.swift` (`makeCoachScheduleViewModel(for:)`, `makeMySessionsViewModel()`);
+`Config/AccessibilityIdentifiers+Coaches.swift` and `Config/DesignTokens+Coaches.swift` (the grid's metrics and
+opacities, `chevronBack`); `Localizable.xcstrings` (30 keys, 973 to 1003) and `scripts/ci.sh`
+(`LilyCoachBookingTests` in shard 4; shard 3 since the close-out). Tests: in `lilyTests/Coaches/` `SessionsAgendaTests.swift`,
+`SessionTimeFormatTests.swift`, `CoachScheduleViewModelTests.swift`, `CoachScheduleRequestTests.swift` and
+`MySessionsViewModelTests.swift`, with `lilyTests/Support/CoachScheduleHarness.swift`; additions to
+`WeekGridTests`, `CoachPriceScaleTests` (the segments) and `AppNavigationTests`; the UI class
+`lilyUITests/LilyCoachBookingTests.swift`, and `LilyCoachesTests` follows the root's picker and the schedule's
+title. No file was renamed or deleted.
+
+The coach's side, slice Y4, 2026-12-07 (the why in `coaches.md`, same date). New in `Features/Coaches/`: in
+`Models` `CoachDraft+Editing`, `CoachOfferDraft`, `HoursRuleDraft`, `CoachHoursFormat`, `CoachingAgenda` and
+`CoachWizardStep`; in `ViewModels` `CoachProfileEditor`, `CoachWizardModel`, `CoachingDashboardViewModel` and
+`CoachingScheduleViewModel`; in `Views` `CoachWizardView`, `CoachWizardPages`, `CoachProfileFields`,
+`CoachOfferViews`, `CoachHoursViews`, `CoachingDashboardView`, `CoachingCards`, `CoachingScheduleView`,
+`CoachingEditorViews`, `CoachWeekDayHeader` (out of `CoachWeekGridView.swift`) and `CoachSlotRun`. New elsewhere:
+`Config/AppBranding+Coaching.swift` (`AppBranding.Coaches.Become`, `.Offers`, `.Hours`, `.Dashboard`,
+`.ScheduleEditor`, `.Profile`), `Core/UI/Effects/BottomEdgeFade.swift` (the mask, out of
+`InterestsOnboardingScreen.swift`), `Features/Create/Interfaces/WizardControlling.swift` (`WizardControlling<Step>`,
+`WizardStep`) and `Features/Create/Views/WizardShell.swift`. Changed: in `Features/Coaches` `Models/CoachDraft.swift`,
+`CoachDestinations.swift` (`CoachingDestination`, `CoachOfferRoute`, `CoachRuleRoute`; `BecomeCoachDestination`
+left), `CoachesSegment.swift` (`coaching`), `CoachFacts.swift`, `Coach.swift` and `CoachPayloads.swift`
+(`composedLocationName`), `Views/CoachWeekGridView.swift`, `CoachesView.swift`, `CoachFindView.swift` and
+`CoachDestinationsModifier.swift`; in `Features/Create` (the chrome made generic over the step, its line above)
+`Interfaces/CreationWizardControlling.swift`, `State/CreationWizardModel.swift`, `Views/CreationWizardView.swift`,
+`CreationWizardPresenter.swift` (`wizardPresenter`), `WizardStepScaffold.swift` (`fadesIntoBar`),
+`WizardStepCopy.swift`, `WizardPlaceMapRow.swift` and the three place pages;
+`Features/Events/Models/PlacePickingDraft.swift` (`isUserEdit(since:)`), `Price.swift` (`isAcceptable(amount:)`,
+out of `EventDraft.swift`) and `EventDraft.swift`; `Features/Interests/Views/InterestsPicker.swift`
+(`prefersChips`) and `InterestsOnboardingScreen.swift`; `App/AppDependencies+Coaches.swift`
+(`makeCoachProfileEditor()`, `makeCoachWizardModel()`, `makeCoachingDashboardViewModel()`,
+`makeCoachingScheduleViewModel()`); `Config/AppBranding.swift` (the price field's two hints as properties, shared
+with a coach's offer), `AppConfig+Coaches.swift`, `DesignTokens+Coaches.swift` and
+`AccessibilityIdentifiers+Coaches.swift`; `Localizable.xcstrings` (74 keys, 1,003 to 1,077) and `scripts/ci.sh`
+(`LilyCoachingTests` in shard 2). Tests: in `lilyTests/Coaches/` `CoachDraftEditingTests.swift` (with
+`WeeklyHoursNormalizedTests`), `CoachOfferDraftTests.swift`, `HoursRuleDraftTests.swift`,
+`CoachHoursFormatTests.swift`, `CoachingAgendaTests.swift`, `CoachProfileEditorTests.swift`,
+`CoachWizardModelTests.swift`, `CoachingDashboardViewModelTests.swift`, `CoachingDashboardAnswerTests.swift`,
+`CoachingScheduleViewModelTests.swift` (with `CoachSlotRunTests`) and `CoachingScheduleOverrideTests.swift`, with
+`lilyTests/Support/CoachingHarness.swift`; the UI class `lilyUITests/LilyCoachingTests.swift`, and
+`LilyCoachesTests` follows the guest's card. No file was deleted. (This paragraph was written with the close-out,
+from the slice's hand-over and the tree; the slice left none.)
+
+Reviews and notifications, coaches slice Y5, 2026-12-07 (the why in `coaches.md`, `inbox-people-and-push.md` and
+`chat.md`, same date). New: `Features/Coaches/Services/BookingNoticeOpener.swift` (a new folder),
+`Interfaces/BookingNoticeOpening.swift`, `State/ReviewPrompt.swift`, `ViewModels/CoachReviewViewModel.swift` and
+`Views/CoachReviewSheet.swift`; `Features/Inbox/Models/BookingNoticePayload.swift`,
+`Views/InboxItemRow+Bookings.swift` and `Implementations/MockInboxFixtures+Bookings.swift`;
+`Features/Chat/Models/BookingRef.swift`, `Views/BookingRequestCard.swift` and
+`Implementations/MockChatRepository+Bookings.swift`; `Core/UI/Interfaces/PresentationProbing.swift` with
+`Core/UI/Layout/WindowPresentationProbe.swift`; `Config/AppBranding+CoachReviews.swift`
+(`AppBranding.Coaches.Review` and `.Notice`). Changed: in `Features/Coaches` `Models/BookingRequest.swift`
+(`minutes`, `price`, `agrees(with:)`), `CoachPayloads.swift`, `Coach.swift` (`hasSameTerms(as:)`) and
+`CoachDestinations.swift`; `Implementations/BookingWriter.swift`, `MockCoachRepository.swift` and
+`MockCoachRepository+Bookings.swift`; `ViewModels/CoachScheduleViewModel.swift`, `CoachPageViewModel.swift` and
+`CoachReviewsViewModel.swift`; `Views/MySessionsView.swift`, `CoachDestinationsModifier.swift`,
+`CoachReviewViews.swift`, `CoachPageView.swift`, `CoachReviewsView.swift`, `CoachFilterSheet.swift`,
+`CoachesView.swift` and `CoachesTab.swift`; `Features/Inbox` (`InboxItem`, `InboxItem+Caption`, `InboxItemRow`,
+`InboxCardParts`, `InboxViewModel`, `InboxStore`, `MockInboxRepository`); `Features/Chat` (`MessageKind`,
+`ChatMessage`, `ChatTimeline`, `SystemRowContent`, `SystemRowLinks`, `ChatRowView`, `MockChatRepository`);
+`Features/Groups/Models/Report.swift` (`ReportTarget.Kind.review`) and
+`Implementations/MockModerationRepository.swift`; `Features/Shell/Views/MainTabView.swift` (the review sheet, the
+prompt's task, the tab bar held whole); `Features/Profile` (the notifications screen lists
+`NotificationKind.offered`); `Core/Push` (`NotificationKind`, `PushPayload`, `PushCoordinator`);
+`Core/Navigation/AppNavigation.swift` (`coachesStack`, `keepsTabBarWhole`); `Core/Errors/AppError.swift` (two
+cases), `ErrorMessageMapper.swift` and `ErrorMessageMapper+Coaches.swift`; `Core/Networking/APIFailureMapping.swift`
+(two codes); `Config/AppConfig.swift`, `AppConfig+Coaches.swift`, `AppConfig+Push.swift`,
+`AppBranding+Notifications.swift`, `AppBranding+CoachScreens.swift`, `DesignTokens+Coaches.swift` and
+`AccessibilityIdentifiers+Coaches.swift`; `App/AppDependencies.swift`, `+Coaches`, `+Repositories`, `+GroupMocks`,
+`+Inbox` and `+Chat`; `Localizable.xcstrings` (30 keys, 1,077 to 1,107); `scripts/ci.sh` (`LilyCoachReviewTests` in
+shard 1; shard 4 since the close-out); `AGENTS.md` (`-mock-review-prompt`). Tests: in `lilyTests/Coaches/` `OfferChangedTests.swift`,
+`MockRequestCapsTests.swift`, `ReviewPromptTests.swift`, `CoachReviewViewModelTests.swift` and
+`BookingNoticeTests.swift`; `lilyTests/Push/BookingPushTests.swift`, `lilyTests/Chat/BookingRequestRowTests.swift`,
+`lilyTests/App/AppDependenciesCoachNoticeTests.swift` and `lilyTests/Support/CoachNoticeSamples.swift` (Laurel's
+samples); additions to the suites the changed files had; the UI class `lilyUITests/LilyCoachReviewTests.swift`,
+and `LilyCoachBookingTests` and `LilySettingsTests` follow the review sheet, the landing and the two switches.
+Deleted: nothing as a file; `SessionReviewDestination` and `CoachPlaceholderPage` left their files.
+
+The review's fixes and the close-out, coaches slice Y6 (Y6a and Y6b), 2026-12-07 and 2026-12-08 (the why in `coaches.md`,
+`shell-and-navigation.md`, `inbox-people-and-push.md`, `chat.md` and `design-and-ui.md`, same date). New:
+`Core/UI/Layout/RestsOnItsEnd.swift` (`restsOnItsEnd(marker:)` and the pure rule `ScrollEnd`),
+`Core/UI/Components/ToolbarSubmitButton.swift`, `Features/Coaches/Views/CoachGridGap.swift`,
+`Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift` and `CoachingScheduleViewModel+Cells.swift`
+(each split from its view model's file). Changed: `Core/Navigation/AppNavigation.swift` (`init(sleep:tabs:)`,
+`shows(_:)`, `pushOnCoaches(_:)`, `lowerShellSheets()`, `lowersReviewSheet`) and `InviteLinkRouter.swift` (lowers
+both sheets); `Core/Changes/ContentFreshness.swift` and `StoreLoader.swift` (`acknowledge(version:after:)`);
+`Core/Networking/CreateFlow.swift` (`isExpected`: an expected refusal is logged at warning);
+`Core/Push/Models/PushPayload.swift` (`tap(from:coaches:)`); `Features/Inbox/Models/InboxItem.swift`
+(`isVisible(coaches:)`) and `BookingNoticePayload.swift` (its switches over the kinds exhaustive),
+`ViewModels/InboxViewModel.swift`, `Implementations/MockInboxFixtures+Bookings.swift`, `Views/InboxView.swift` (a
+plain stack that rests on its end) and `InboxCardParts.swift` (`InboxInviteActions` stacks its buttons where they
+do not fit); `Features/Chat/Models/ChatTimeline.swift` (`Input.showsBookings`) and `Views/BookingRequestCard.swift`;
+in `Features/Coaches` `Models/WeekGrid.swift` (`Line`, `EditorRows`, `lines(within:)`,
+starts past the horizon not drawn), `SessionsAgenda.swift` (`calledOff`), `Booking.swift` (`cancelling(by:)`),
+`CoachFacts.swift` (a free offer named beside the priced ones) and
+`CoachPriceScale.swift` (`init?(coaches:currencyCode:cap:)`); `Interfaces/CoachProfileStore.swift` (`create(_:)`, `create(_:after:)` since 2026-12-08,
+`offersBecomingCoach(signedIn:)`) with `State/MyCoachStore.swift` and `MyBookingsStore.swift`;
+`Implementations/BookingWriter.swift` and `MockCoachRepository+Bookings.swift`; `State/ReviewPrompt.swift`
+(`lower()`, the sessions held back per signed-in session); `Services/BookingNoticeOpener.swift` (opens nothing in
+a build without the tab); `ViewModels/CoachProfileEditor.swift` (`storedCoach`, removed 2026-12-08), `CoachPageViewModel.swift` (`reviewsFailed`; a
+coach who is gone is read once), `CoachScheduleViewModel.swift` (`isClosed`), `CoachingScheduleViewModel.swift`
+(one serial queue of reads and writes, `expand(_:)`), `CoachingDashboardViewModel.swift` (`onConversation`),
+`CoachListViewModel.swift` and `+Filter` (the load as the model's own task, `priceCurrencyCode`) and
+`CoachWizardModel.swift` (what is typed on a pushed editor kept while its entry stands on the path:
+`typedOffer(on:)`, `typedRule(on:)`, `keep(_:on:)`); the views that follow them (`CoachWeekGridView`,
+`CoachingScheduleView`, `CoachScheduleView`, `CoachRequestSheet`, `MySessionsView`, `SessionCard`, `CoachFindView`,
+`CoachPageView`, `CoachReviewViews`, `CoachReviewSheet`, `CoachFilterSheet`, `CoachOfferViews`, `CoachHoursViews`,
+`CoachingEditorViews`, `CoachWizardView`, `CoachWizardPages`, `CoachesView`, `CoachingDashboardView`);
+`App/AppDependencies+Coaches.swift` (the wiring of the above); `Config/AppConfig+Coaches.swift`
+(`scheduleEditorMargin`), `DesignTokens+Coaches.swift` (`gridGap`,
+`expandRows`, `slotGapMark`, `slotGapLine`, `slotGapDash`), `DesignTokens+Groups.swift` (a comment: the chat's
+`atBottomThreshold` serves `ScrollEnd` too), `AccessibilityIdentifiers+Coaches.swift` and the coaches copy files;
+`Localizable.xcstrings` (3 keys, 1,107 to 1,110). `Features/Create/Views/WizardStepScaffold.swift` was changed and
+changed back: Y6a moved `WizardCancelItem` to the trailing edge and Y6b returned it to the leading edge, where it
+stands on `staging`. Tests: in `lilyTests/Coaches/` `CoachesFlagTests.swift`, `ReviewPromptSessionTests.swift`,
+`CoachGoneTests.swift`, `CoachListSportChangeTests.swift`, `CoachingScheduleTruthTests.swift`,
+`CoachWizardGuardTests.swift`, `CoachesFreshStampTests.swift`, `BookingRefusalTests.swift`,
+`WeekGridLinesTests.swift` and `CoachCodingTests.swift`; `lilyTests/Navigation/AppNavigationCoachesTests.swift`
+and `lilyTests/UI/ScrollEndTests.swift`; the UI file `lilyUITests/LilyChatTests+Inbox.swift`; additions to the
+suites the changed files had; `lilyTests/Support/CoachFixtures.swift` carries Laurel's own JSON in place of the
+plan's samples. The close-out (Y6b, 2026-12-08) added `lilyUITests/LilyIPadTests+Coaches.swift` (three walks; the
+class's layout constants went internal for it) and changed, for a regular width, `Views/CoachFilterSheet.swift`
+(the submit as the form's last row), `Views/CoachRequestSheet.swift` (`.large` alone) and
+`Features/Chat/Views/BookingRequestCard.swift` (`readableColumn()`); `Models/WeekGrid.swift` (`lines(within:)`
+never builds a gap backwards; `WeekGridLinesTests.rowsLessThanAStepApartAreNoGap`); `scripts/ci.sh` (the four
+coaches classes placed by measured seconds: `build-test-and-simulator.md`, 2026-12-08); one renamed UI test,
+`LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` (it said "three
+sections"); comments in six files. The iPad pass is recorded in `ipad.md`, 2026-12-08. No file was renamed or
+deleted.
+
+**After the first end-to-end run (2026-12-08, slice Y7; `coaches.md`, same date).** New: `Core/UI/Layout/StackPage.swift`
+(`StackPageRule`, `StackPage`: a stack builds a page only for an entry its path holds), `Features/Profile/Interfaces/
+DisplayNaming.swift` (the caller's display name as a screen outside Profile reads and writes it; `ProfileStore`
+conforms), `Features/Coaches/Models/CoachSaveOutcome.swift` (how a save of the caller's coach ended). Changed:
+`Core/UI/Effects/BottomEdgeFade.swift` gained `SheetTopFade`; `Core/UI/Components/RatingStars.swift` (`RatingLine` read
+aloud once); `Features/Coaches/Views/SessionCard.swift` now holds `SessionFacts` (it was `CoachingSessionFacts` in
+`CoachingCards.swift`); `State/MyCoachStore.swift` (a staleness counter of its own, `markStale()`, a typed outcome);
+`ViewModels/CoachProfileEditor.swift` and `CoachWizardModel.swift`, `Views/CoachProfileFields.swift` (the name);
+`Views/CoachDestinationsModifier.swift` (every destination through `StackPage`); `Views/CoachesView.swift` (two
+tasks); `Core/Networking/APIFailureMapping.swift` and `Core/Errors` (`DISPLAY_NAME_REQUIRED`). Tests:
+`lilyTests/Coaches/CoachNameTests.swift` (`CoachNameTests`, `MockCoachNameTests`), `CoachRequestCountTests.swift`
+(the request counts at the API client), `MyCoachStoreFreshnessTests.swift` (when the own coach is read, and what a
+create and a save answer), `lilyTests/Profile/ProfileNameTests.swift` (`DisplayNaming` over `ProfileStore`),
+`lilyTests/UI/StackPageRuleTests.swift`, `lilyTests/Support/CoachEditorDoubles.swift` (`CoachHarness.makeEditor`,
+`FakeDisplayNames`). No file was renamed or deleted.
+
+**Before the commit (2026-12-08; `coaches.md`, same date).** No file was added, renamed or deleted. Changed:
+`Features/Coaches/State/ReviewPrompt.swift` (`show`, which `open` and the prompt's `raise` share: a sheet opened by
+hand is the asking too), with two cases in `lilyTests/Coaches/ReviewPromptSessionTests.swift`; the doc comments of
+`Features/Create/Views/CreationWizardView.swift` and `WizardPlaceMapRow.swift` lost their dated asides.

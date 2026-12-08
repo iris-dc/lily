@@ -3,7 +3,8 @@ import Foundation
 /// The inbox without a backend: the fixture items for whoever is signed in, a read marker kept for the run, and an
 /// accept that admits into the group mock's Climbing Buddies, enters the tournament mock's Padel Open (the private
 /// group and tournament nothing else reaches) or joins the event mock's game. Under `-mock-deleted-user` the two
-/// deletion notices join the fixtures.
+/// deletion notices join the fixtures; a run with the coaches world carries its booking notices
+/// (`MockInboxFixtures.bookingNotices`), which answer nothing and open a pane.
 final class MockInboxRepository: InboxRepository {
     private var items: [InboxItem]
     private var lastReadID: String?
@@ -20,8 +21,9 @@ final class MockInboxRepository: InboxRepository {
          identity: any IdentityProvider,
          logger: any Logging,
          deletedUser: Bool = false,
+         bookingNotices: [InboxItem] = [],
          now: @escaping () -> Date = { .now }) {
-        var items = MockInboxFixtures.make(now: now())
+        var items = MockInboxFixtures.make(now: now()) + bookingNotices
         if deletedUser { items += MockInboxFixtures.deletionNotices(now: now()) }
         // The deletion notices' ids predate the event invite's; the page contract is ascending by id.
         self.items = items.sorted { $0.id < $1.id }

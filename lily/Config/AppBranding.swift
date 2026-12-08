@@ -124,6 +124,10 @@ nonisolated enum AppBranding {
                 String(format: coordinateFormat, coordinate.latitude, coordinate.longitude)
             }
 
+            /// The price field's two hints, shared with a coach's offer.
+            static var priceUnreadable: String { localized("Enter the price as a number") }
+            static var priceOutOfRange: String { localized("Enter a price with at most two decimals") }
+
             /// The line under a field for one issue, naming the limit from `AppConfig.Events.Creation` where there is one.
             static func message(for issue: EventDraft.Issue) -> String {
                 textMessage(for: issue) ?? valueMessage(for: issue)
@@ -153,8 +157,8 @@ nonisolated enum AppBranding {
                 case .capacityOutOfRange:
                     localized("Between \(limits.capacityRange.lowerBound) and \(limits.capacityRange.upperBound) players")
                 case .capacityBelowParticipants: localized("Keep at least as many spots as players who joined")
-                case .priceUnreadable: localized("Enter the price as a number")
-                case .priceOutOfRange: localized("Enter a price with at most two decimals")
+                case .priceUnreadable: priceUnreadable
+                case .priceOutOfRange: priceOutOfRange
                 default: ""
                 }
             }

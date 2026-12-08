@@ -1,0 +1,194 @@
+import SwiftUI
+
+/// The centred top of a coach's page: the initials in a large circle, the name with the headline under it, the
+/// sports as chips, and for a coach who paused the reason the page offers no booking.
+struct CoachHero: View {
+    let coach: Coach
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.md) {
+            AvatarCircle(initials: coach.shownName.initials, size: DesignTokens.Layout.coachHeroAvatar)
+            DetailTitle(title: coach.shownName, caption: coach.headline)
+            FlowLayout(centersRows: true) {
+                ForEach(coach.types, id: \.self) { type in
+                    EventTypeChip(type: type).fixedSize()
+                }
+            }
+            if !coach.listed {
+                DetailStatusChip(text: AppBranding.Coaches.Page.paused)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Three numbers: the rating (or "New"), how many reviews stand behind it and how many sessions the coach has
+/// given. Side by side, each over its caption, while that fits; at the largest type sizes one under the other,
+/// each beside its caption, so no number is ever shrunk or cut.
+struct CoachStatsRow: View {
+    let coach: Coach
+
+    private typealias Copy = AppBranding.Coaches.Page
+
+    var body: some View {
+        GlassCard {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    column(Copy.ratingStat) { rating }
+                    Divider()
+                    column(Copy.reviewsStat) { Text(Self.number(coach.rating.count)) }
+                    Divider()
+                    column(Copy.sessionsStat) { Text(Self.number(coach.sessionCount)) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    row(Copy.ratingStat) { rating }
+                    row(Copy.reviewsStat) { Text(Self.number(coach.rating.count)) }
+                    row(Copy.sessionsStat) { Text(Self.number(coach.sessionCount)) }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityIdentifiers.coachStats)
+    }
+
+    /// One lit star before the average; a coach nobody reviewed reads "New".
+    @ViewBuilder private var rating: some View {
+        if let average = coach.rating.average {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Image(systemName: DesignTokens.Symbols.star)
+                    .font(.body)
+                    .foregroundStyle(Color.lilyStar)
+                    .accessibilityHidden(true)
+                Text(RatingStars.text(average))
+            }
+        } else {
+            Text(AppBranding.Coaches.Find.new)
+        }
+    }
+
+    /// A number over its caption, read as one.
+    private func column(_ caption: String, @ViewBuilder value: () -> some View) -> some View {
+        VStack(spacing: DesignTokens.Spacing.xs) {
+            self.value(value)
+            self.caption(caption)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// A caption with its number at the trailing edge, read as one.
+    private func row(_ caption: String, @ViewBuilder value: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+            self.caption(caption)
+            Spacer(minLength: 0)
+            self.value(value)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func value(@ViewBuilder _ value: () -> some View) -> some View {
+        value()
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(Color.lilyInk)
+            .fixedSize()
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(LilyTheme.Fonts.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize()
+    }
+
+    private static func number(_ value: Int) -> String {
+        value.formatted(.number.locale(AppLocale.locale))
+    }
+}
+
+/// What the coach offers, one row per offer: its name over its length, the price at the trailing edge, and under
+/// them how it is paid.
+struct CoachPricesSection: View {
+    let offers: [CoachOffer]
+
+    var body: some View {
+        DetailSection(title: AppBranding.Coaches.Page.prices) {
+            GlassCard {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    ForEach(offers) { offer in
+                        row(offer)
+                        Divider()
+                    }
+                    Label(AppBranding.Coaches.Page.paidOnTheSpot, systemImage: DesignTokens.Symbols.price)
+                        .font(LilyTheme.Fonts.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityIdentifiers.coachPrices)
+        }
+    }
+
+    /// The price at the trailing edge while the offer's name fits beside it on one line, under the length
+    /// otherwise, so a long name or a large type size never squeezes the name into a column.
+    private func row(_ offer: CoachOffer) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+                nameAndLength(of: offer)
+                Spacer(minLength: DesignTokens.Spacing.sm)
+                price(of: offer)
+            }
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                nameAndLength(of: offer)
+                price(of: offer)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityIdentifiers.coachOffer(offer.id))
+    }
+
+    private func nameAndLength(of offer: CoachOffer) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(offer.name)
+                .font(LilyTheme.Fonts.itemTitle)
+            Text(offer.lengthText)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func price(of offer: CoachOffer) -> some View {
+        Text(offer.priceText)
+            .font(LilyTheme.Fonts.itemTitle)
+            .monospacedDigit()
+            .fixedSize()
+    }
+}
+
+/// Where the coach works: the place and, when the user's position is known, how far it is, then the map that hands
+/// the spot to Apple Maps, as an event's page has it.
+struct CoachPlaceSection: View {
+    let coach: Coach
+    var distance: String?
+
+    var body: some View {
+        DetailSection(title: AppBranding.Events.Create.whereSection) {
+            VStack(spacing: DesignTokens.Spacing.md) {
+                GlassCard {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                        Label(coach.locationName, systemImage: DesignTokens.Symbols.location)
+                        if let distance {
+                            Label(AppBranding.Coaches.Page.fromYou(distance), systemImage: DesignTokens.Symbols.distance)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .labelStyle(.iconColumn)
+                }
+                EventLocationMap(location: coach.place,
+                                 symbolName: coach.types.first?.symbolName ?? DesignTokens.Symbols.pickedLocation,
+                                 identifier: AccessibilityIdentifiers.coachMap)
+            }
+        }
+    }
+}

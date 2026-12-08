@@ -20,29 +20,23 @@ final class UserProfileViewModel {
 
     private let repository: any UserRepository
     private let identity: any IdentityProvider
-    private let myGroups: MyGroupsStore
+    private let conversations: any ConversationStarting
     private let errorCenter: ErrorCenter
     private let logger: any Logging
-    private let gate: WriteGate
     private var hasLoggedOpen = false
 
     init(destination: UserProfileDestination,
          repository: any UserRepository,
          identity: any IdentityProvider,
-         myGroups: MyGroupsStore,
+         conversations: any ConversationStarting,
          errorCenter: ErrorCenter,
-         logger: any Logging,
-         tryAgainDelay: Duration = AppConfig.API.tryAgainDelay) {
+         logger: any Logging) {
         self.destination = destination
         self.repository = repository
         self.identity = identity
-        self.myGroups = myGroups
+        self.conversations = conversations
         self.errorCenter = errorCenter
         self.logger = logger
-        gate = WriteGate(category: .groups,
-                         logger: logger,
-                         tryAgainDelay: tryAgainDelay,
-                         report: { errorCenter.report($0) })
     }
 
     var userID: String { destination.userId }
@@ -79,19 +73,13 @@ final class UserProfileViewModel {
         }
     }
 
-    /// A `TRY_AGAIN` is safe to repeat: the backend keeps one conversation per pair, so a repeat answers the same room.
-    /// The conversation goes into Mine before its chat opens (so the Chats tab lists it too), and the chat is pushed on
-    /// this stack, so Back returns to the profile rather than to the Chats list.
+    /// The conversation goes into Mine before its chat opens (`ConversationStarting`), and the chat is pushed on this
+    /// stack, so Back returns to the profile rather than to the Chats list.
     func message() async {
         guard canMessage, !isStartingConversation else { return }
         isStartingConversation = true
         defer { isStartingConversation = false }
-        await gate.run("Starting a conversation with \(userID)") {
-            let conversation = try await repository.startConversation(with: userID)
-            myGroups.add(conversation)
-            logger.info(.groups, "Conversation \(conversation.id) started with \(userID)")
-            openedConversation = conversation
-        }
+        if let conversation = await conversations.start(with: userID) { openedConversation = conversation }
     }
 
     /// One line per screen instance, however often the view's task restarts.

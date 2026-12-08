@@ -52,6 +52,16 @@ nonisolated struct Price: Hashable, Codable, Sendable {
         return amount
     }
 
+    /// What the backend accepts for a typed amount: below its integer-digit limit and at most two decimals; a minus
+    /// is unreadable text, refused by `parseAmount`.
+    static func isAcceptable(amount: Decimal) -> Bool {
+        guard amount < AppConfig.Events.Creation.priceLimitExclusive else { return false }
+        var scaled = amount * AppConfig.Events.Creation.priceMinorUnitsPerUnit
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        return rounded == scaled
+    }
+
     private var isWholeAmount: Bool {
         var value = amount
         var whole = Decimal()

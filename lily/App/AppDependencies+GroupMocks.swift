@@ -14,6 +14,7 @@ extension GroupRepositories {
     private static func makeDataMocks(identity: any IdentityProvider,
                                       logger: any Logging,
                                       events: MockEventRepository,
+                                      coaching: MockCoachRepository?,
                                       deletedFixtures: Bool) -> DataMocks {
         let groups = MockGroupRepository(identity: identity, logger: logger)
         // The event mock was built before the group mock exists; close the loop so its writes reach the rooms.
@@ -27,7 +28,8 @@ extension GroupRepositories {
                                         events: events,
                                         identity: identity,
                                         logger: logger,
-                                        deletedUser: deletedFixtures)
+                                        deletedUser: deletedFixtures,
+                                        bookingNotices: bookingNotices(of: coaching))
         let invites = MockTournamentInviteRepository(groups: groups, tournaments: tournaments, identity: identity, logger: logger)
         let eventInvites = MockEventInviteRepository(groups: groups, events: events, identity: identity, logger: logger)
         return DataMocks(groups: groups,
@@ -35,6 +37,14 @@ extension GroupRepositories {
                          inbox: inbox,
                          tournamentInvites: invites,
                          eventInvites: eventInvites)
+    }
+
+    /// The inbox's booking notices, written from the coaches world as it starts; none without one.
+    private static func bookingNotices(of coaching: MockCoachRepository?) -> [InboxItem] {
+        guard let coaching else { return [] }
+        return MockInboxFixtures.bookingNotices(coaches: coaching.storedCoaches,
+                                                bookings: coaching.storedBookings,
+                                                now: coaching.now())
     }
 
     /// The invite mock reads the group mock's rosters, the group chat mock makes its chats there, the inbox mock admits
@@ -46,15 +56,22 @@ extension GroupRepositories {
     /// in-memory bus the controller subscribes to, and the chat mock, the uploader and the loader's session share one
     /// attachment store. `mockPicker` swaps the system pickers for the bundled photo, clip and document
     /// (`-mock-attachment-picker`); `deletedFixtures` makes the chat, tournament, inbox (and, built by the
-    /// caller, event) mocks serve the deleted-flagged fixtures (`-mock-deleted-user`).
+    /// caller, event) mocks serve the deleted-flagged fixtures (`-mock-deleted-user`). `coaching` is the coaches
+    /// world, when the run has one: the inbox carries its booking notices, a conversation with a coach or a client
+    /// the request's card, and a report of a review is judged against its reviews.
     static func mock(identity: any IdentityProvider,
                      logger: any Logging,
                      events: MockEventRepository,
                      profiles: MockProfileRepository,
+                     coaching: MockCoachRepository? = nil,
                      autoReplies: Bool = false,
                      mockPicker: Bool = false,
                      deletedFixtures: Bool = false) -> GroupRepositories {
-        let mocks = makeDataMocks(identity: identity, logger: logger, events: events, deletedFixtures: deletedFixtures)
+        let mocks = makeDataMocks(identity: identity,
+                                  logger: logger,
+                                  events: events,
+                                  coaching: coaching,
+                                  deletedFixtures: deletedFixtures)
         let transport = MockRealtimeTransport(logger: logger)
         let attachments = MockAttachmentStore()
         MockAttachmentURLProtocol.serve(attachments)
@@ -62,14 +79,15 @@ extension GroupRepositories {
                                  invites: MockInviteRepository(groups: mocks.groups, identity: identity, logger: logger),
                                  inbox: mocks.inbox,
                                  me: MockMeRepository(identity: identity, logger: logger),
-                                 moderation: MockModerationRepository(logger: logger),
+                                 moderation: MockModerationRepository(logger: logger, reviews: coaching),
                                  chat: MockChatRepository(groups: mocks.groups,
                                                           transport: transport,
                                                           identity: identity,
                                                           logger: logger,
                                                           attachments: attachments,
                                                           autoReplies: autoReplies,
-                                                          deletedSender: deletedFixtures),
+                                                          deletedSender: deletedFixtures,
+                                                          bookings: coaching),
                                  users: MockUserRepository(groups: mocks.groups,
                                                            events: events,
                                                            tournaments: mocks.tournaments,

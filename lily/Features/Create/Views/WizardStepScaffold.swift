@@ -8,19 +8,60 @@ import SwiftUI
 /// button — Next, or the submit button on the final step — its capsule sitting directly over the content and the
 /// aurora (the same round's supersession of the opaque-bar pin). On the final step a
 /// stale issue an earlier step owns is named in a hint that pops back to that step. Per-step copy and identifiers
-/// come from `WizardStepCopy.swift`. The scaffold draws transparent content only: the one aurora lives in the wizard
-/// shell (`CreationWizardView`), so a push composites one live aurora and grain instead of two full layers (the
-/// third round's performance pass).
-struct WizardStepScaffold<Content: View>: View {
-    let wizard: any CreationWizardControlling
-    let step: CreationStep
+/// come from the step (`WizardStep`; the creation flow's are in `WizardStepCopy.swift`). The scaffold draws
+/// transparent content only: the one aurora lives in the wizard's shell (`WizardShell`), so a push composites one
+/// live aurora and grain instead of two full layers (the third round's performance pass). Generic over the step,
+/// so every paged flow in this style wears the same chrome.
+struct WizardStepScaffold<Step: WizardStep, Content: View>: View {
+    let wizard: any WizardControlling<Step>
+    let step: Step
     /// The focused field's scroll anchor; the page passes its focus value and marks the field with `.id`.
     var scrollTarget: AnyHashable?
+    /// Whether the page ends above the bottom bar and fades out into it, instead of scrolling on under the bar's
+    /// transparent capsule: for a page that is all content to its last row (a honeycomb of choices, a list that
+    /// grows), where rows under the button would only blur through it.
+    var fadesIntoBar = false
     let onCancel: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.motion) private var motion
 
     var body: some View {
+        layout
+            // The navigation hosting paints an opaque page background that would hide the shell's aurora; cleared
+            // here, the page is truly transparent and the one aurora shows through every step.
+            .containerBackground(Color.clear, for: .navigation)
+            .navigationTitle(step.wizardTitle)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                WizardCancelItem(action: onCancel)
+                ToolbarItem(placement: .principal) {
+                    Text(step.wizardKindTitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier(AccessibilityIdentifiers.createKind)
+                }
+            }
+    }
+
+    /// The page over its bottom bar: an inset the content scrolls under by default; a page that fades into the bar
+    /// stands above it instead, its last rows fading out where the bar begins.
+    @ViewBuilder private var layout: some View {
+        if fadesIntoBar {
+            VStack(spacing: 0) {
+                page(bottomRoom: DesignTokens.Layout.pinnedBarFadeHeight)
+                    // The mask reaches under the navigation bar, where the page scrolls on; only its bottom edge fades.
+                    .mask { BottomEdgeFade().ignoresSafeArea(edges: .top) }
+                bottomBar
+            }
+        } else {
+            page(bottomRoom: DesignTokens.Layout.wizardBarClearance)
+                .safeAreaInset(edge: .bottom) { bottomBar }
+        }
+    }
+
+    /// The scrolling page. With the keyboard up its safe area swallows the bottom bar's inset, so the content
+    /// carries the bar's clearance itself and the last rows scroll clear of the transparent capsule.
+    private func page(bottomRoom: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
@@ -28,30 +69,13 @@ struct WizardStepScaffold<Content: View>: View {
                     enteringContent
                 }
                 .padding(DesignTokens.Layout.screenMargin)
-                // With the keyboard up its safe area swallows the bottom bar's inset, so the content carries the
-                // bar's clearance itself and the last rows scroll clear of the transparent capsule.
-                .padding(.bottom, DesignTokens.Layout.wizardBarClearance)
+                .padding(.bottom, bottomRoom)
                 .readableColumn()
             }
             .onChange(of: scrollTarget) { reveal(scrollTarget, in: proxy) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.createStep)
-        .safeAreaInset(edge: .bottom) { bottomBar }
-        // The navigation hosting paints an opaque page background that would hide the shell's aurora; cleared here,
-        // the page is truly transparent and the one aurora shows through every step.
-        .containerBackground(Color.clear, for: .navigation)
-        .navigationTitle(step.wizardTitle)
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            WizardCancelItem(action: onCancel)
-            ToolbarItem(placement: .principal) {
-                Text(step.wizardKindTitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.createKind)
-            }
-        }
     }
 
     /// The caption and the page's fields ease in together on entry; the progress mark above them stays put and
@@ -102,7 +126,7 @@ struct WizardStepScaffold<Content: View>: View {
     }
 
     /// The earlier step's stale issue in the shared hint look, the step's own name under it; tapping pops back there.
-    private func blockedHint(step blocked: CreationStep, message: String) -> some View {
+    private func blockedHint(step blocked: Step, message: String) -> some View {
         Button {
             wizard.pop(to: blocked)
         } label: {

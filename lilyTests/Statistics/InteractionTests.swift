@@ -159,6 +159,14 @@ struct InteractionTests {
         #expect(encoded as NSDictionary == expected as NSDictionary)
     }
 
+    /// Laurel's `COACH_VIEWED` reads exactly `kind`, `occurredAt` and `coachId`; never the name, the place or a price.
+    @Test func coachViewedCarriesTheCoachIdOnly() throws {
+        let encoded = try ContractSamples.jsonObject(of: Interaction.coachViewed(coachID: "coach-1", at: Self.date))
+
+        let expected: [String: String] = ["kind": "coach_viewed", "occurredAt": Self.dateText, "coachId": "coach-1"]
+        #expect(encoded as NSDictionary == expected as NSDictionary)
+    }
+
     @Test func theBatchWrapsInteractionsAndTheReceiptDecodes() throws {
         let batch = try ContractSamples.jsonObject(
             of: InteractionBatch(interactions: [.presentationChanged(.list, at: Self.date)]))

@@ -12,7 +12,7 @@ one `log(_:_:_:)` requirement, and the per-level convenience methods that forwar
 
 - `LogCategory` (`lily/Core/Logging/Interfaces/Logging.swift:LogCategory`): `nonisolated enum: String, CaseIterable,
   Sendable`; cases (raw value equal to the name) `auth`, `events`, `groups`, `chat`, `inbox`, `network`, `cache`, `ui`,
-  `location`, `statistics`, `push`, `localization`, `tournaments`, `feedback`, `currency`.
+  `location`, `statistics`, `push`, `localization`, `tournaments`, `feedback`, `currency`, `coaches` (2026-12-06).
 - `LogLevel` (`lily/Core/Logging/Interfaces/Logging.swift:LogLevel`): `nonisolated enum: Sendable`; `debug`, `info`,
   `warning`, `error`.
 - `Logging` (`lily/Core/Logging/Interfaces/Logging.swift:Logging`): protocol (main-actor by the target's default) with

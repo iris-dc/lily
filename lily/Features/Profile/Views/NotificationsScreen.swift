@@ -53,7 +53,7 @@ struct NotificationsScreen: View {
                 .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
                 .accessibilityIdentifier(AccessibilityIdentifiers.notificationsOpenSettings)
         case .authorized:
-            ForEach(NotificationKind.allCases, id: \.self) { kind in
+            ForEach(NotificationKind.offered, id: \.self) { kind in
                 toggleRow(kind)
             }
         }

@@ -22,11 +22,16 @@ it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 
 `standsOnTheWindow()` lays a screen that hides the tab bar out against the window's own bottom inset from the
 first frame of its push, whatever room the fading tab bar still holds, `pinnedBottomBar(_:)` pins a bar at such a
 screen's foot, and `WindowFoot` holds the two rules under both, where a page stands on the window and what the
-window's inset adds there (2026-12-05). Three UIKit seams:
+window's inset adds there (2026-12-05). Four UIKit seams:
 `onArrival` (a screen's navigation transition has finished), `KeyboardDismissal` (end editing and wait for the
-keyboard to be gone) and `TabBarFadeAnchor` (the system tab bar's opacity). `withoutAnimation(_:)`
+keyboard to be gone), `TabBarFadeAnchor` (the system tab bar's opacity) and, since 2026-12-07 (slice Y5 of the
+coaches plan), `WindowPresentationProbe` (whether a window's root presents anything, behind `PresentationProbing`
+of [Interfaces](../Interfaces/EGM.md)). `withoutAnimation(_:)`
 runs a state change with implicit animations disabled (2026-11-26); `segmentFade(on:)` cross-fades the pane under a
-segmented picker when the selection changes (2026-11-30). Nothing here looks at the
+segmented picker when the selection changes (2026-11-30); `restsOnItsEnd(marker:)` opens a scroll view on its
+end and keeps it there while the content or the room around it changes size, by the pure rule `ScrollEnd`
+(2026-12-07, for the inbox); `StackPage` builds a stack's page only for an entry its path holds, by the pure
+rule `StackPageRule` (2026-12-08, for the coach destinations). Nothing here looks at the
 device; the mode is the only switch. Widths, counts and durations come from `DesignTokens` in `lily/Config`.
 
 ## Interface
@@ -169,7 +174,9 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   of `safeAreaInset(edge: .bottom)`; it is `safeAreaInset(edge: .bottom, content: bar)` under
   `standsOnTheWindow()`, so `bar` is pinned at the screen's foot and stands there from the first frame of the
   push. Callers: `pinnedBottomBar` on `EventDetailView`, `TournamentDetailView`, `GroupDetailView`,
-  `GroupChatInfoView` and `UserProfileView` for their `DetailActionBar` ([Components](../Components/EGM.md)) and
+  `GroupChatInfoView`, `UserProfileView` and, since 2026-12-06, `CoachPageView`
+  ([Coaches Views](../../../Features/Coaches/Views/EGM.md)) for their `DetailActionBar`
+  ([Components](../Components/EGM.md)), on `CoachScheduleView` for its `CoachScheduleBar` (the same folder) and
   on `ChatView` for its `MessageComposer` ([Chat Views](../../../Features/Chat/Views/EGM.md));
   `standsOnTheWindow()` alone on `InboxView`'s list ([Inbox Views](../../../Features/Inbox/Views/EGM.md)).
 - `func onArrival(perform arrived: @escaping () -> Void, onDeparture departed: @escaping () -> Void) -> some View`
@@ -187,6 +194,10 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `static func dismissAndWait(atMost timeout: Duration) async`, ends editing on the key window and, if a hide began,
   waits for `keyboardDidHideNotification` bounded by `Deadline.within` (`lily/Core/Concurrency`); `static func
   dismiss()` (2026-11-13) ends editing at once with no wait, the chat transcript's tap-to-dismiss.
+- `struct WindowPresentationProbe: PresentationProbing`
+  [`lily/Core/UI/Layout/WindowPresentationProbe.swift:WindowPresentationProbe`] (2026-12-07, slice Y5),
+  main-actor, no stored state and the memberwise `init()`: `var isPresenting: Bool`, read off the app's windows.
+  Built once by the composition root for the review prompt (`lily/App/AppDependencies+Coaches.swift`).
 - `func withoutAnimation(_ change: () -> Void)` [`lily/Core/UI/Layout/WithoutAnimation.swift:withoutAnimation`]
   (2026-11-26): runs the change in a `Transaction` with `disablesAnimations` set, so everything it moves lands in the
   same frame (Activity's fold, the compact type pickers' expand and collapse).
@@ -196,6 +207,32 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   in, both in place, whatever the two are built of. Callers: Home's segment content (`HomeOverview`), a group's
   segment (`GroupDetailView`), a tournament's segment (`TournamentDetailView`) and Explore's switchable list-or-map
   content (`EventListView`).
+- `nonisolated struct ScrollEnd: Equatable, Sendable` [`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd`]
+  (2026-12-07): where a scroll view's content ends against what is visible of it. Stored: `contentHeight`,
+  `visibleHeight` (the height the content is seen through, the bars' insets taken off), `insets` (the bars'
+  insets, top and bottom together) and `shortfall` (how far the content's end lies below the visible part's;
+  zero or less where the end is in view), all `CGFloat`, with the memberwise `init`. `var isAtEnd: Bool`;
+  `func isResized(since previous: ScrollEnd) -> Bool`; `func follows(after previous: ScrollEnd, followed: Bool)
+  -> Bool`; and, in an extension, `nonisolated init(_ geometry: ScrollGeometry)`
+  [`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd.isAtEnd`, `ScrollEnd.isResized(since:)`,
+  `ScrollEnd.follows(after:followed:)`, `ScrollEnd.init`].
+- `func restsOnItsEnd(marker: some Hashable & Sendable) -> some View`
+  [`lily/Core/UI/Layout/RestsOnItsEnd.swift:View.restsOnItsEnd(marker:)`] (2026-12-07), backed by the private
+  `RestsOnItsEnd<Marker>` modifier: goes on a `ScrollView` whose content ends in a zero-height view with the id
+  `marker`, outside any lazy stack so the scroll view always knows where it is. The one caller is `InboxView`'s
+  list, a plain stack of cards over the marker `inbox-end`
+  ([Inbox Views](../../../Features/Inbox/Views/EGM.md)); the chat transcript keeps its own policy
+  (`TranscriptScrollPolicy`, [Chat](../../../Features/Chat/EGM.md)).
+- `nonisolated enum StackPageRule` [`lily/Core/UI/Layout/StackPage.swift:StackPageRule`] (2026-12-08):
+  `static func builds(pathHoldsPages: Bool, hasStood: Bool) -> Bool`
+  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.builds(pathHoldsPages:hasStood:)`], whether a stack builds
+  a page it is asked for.
+- `struct StackPage<Page: View>: View` [`lily/Core/UI/Layout/StackPage.swift:StackPage`] (2026-12-08):
+  `let pathHoldsPages: () -> Bool` (whether the stack's bound path holds any page right now) and
+  `@ViewBuilder let page: () -> Page`, built as `StackPage(pathHoldsPages:page:)`. It goes inside a
+  `navigationDestination` closure, around the page that closure builds. One caller: the six coach destinations
+  (`CoachDestinations.page(_:)`, [Coaches Views](../../../Features/Coaches/Views/EGM.md)), which answer
+  `pathHoldsPages` from `AppNavigation.coachesPath`.
 
 ## Invariants
 
@@ -360,8 +397,9 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   [`lily/Core/UI/Layout/PinnedBottomBar.swift:WindowFoot.room(windowInset:over:)`].
 - `StandsOnTheWindow` (2026-12-05) has one switch, `applies`:
   `WindowFoot.applies(onAnimatedStack: tabBarHiding != nil, layoutMode: layoutMode)`,
-  that is a stack whose root animates the tab bar (`animatesTabBar(depth:)` sets `\.tabBarHiding`: Home, Explore
-  and Chats) on a compact width. Its body is one tree for both answers: a `GeometryReader` whose content is
+  that is a stack whose root animates the tab bar (`animatesTabBar(depth:)` sets `\.tabBarHiding`: Home, Explore,
+  Chats and, since 2026-12-06, Coaches) on a compact width. Its body is one tree for both answers: a
+  `GeometryReader` whose content is
   framed to the reader's full size (`frame(maxWidth: .infinity, maxHeight: .infinity)`) under a clear bottom
   inset, `safeAreaInset(edge: .bottom, spacing: 0)` holding `Color.clear` at
   `frame(height: applies ? room(over: proxy.safeAreaInsets.bottom) : 0)` with `allowsHitTesting(false)`, the
@@ -417,6 +455,14 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `try? await Deadline.within(timeout)` (a timeout is swallowed); the key window is the first `isKeyWindow` across
   `UIApplication.shared.connectedScenes`, and with none `endEditing` is not called
   [`lily/Core/UI/Layout/KeyboardDismissal.swift:KeyboardDismissal.dismissAndWait`].
+- `WindowPresentationProbe.isPresenting` (2026-12-07) is true iff some window of some connected `UIWindowScene`
+  has a `rootViewController` whose `presentedViewController` is not `nil`. SwiftUI's sheets, covers and alerts
+  are view controllers presented from a window's root, wherever in the tree their modifier stands, so one look
+  at the roots answers for the whole app: the profile sheet, a form sheet, a confirmation alert, the review
+  sheet itself. It is computed on every read and remembers nothing; a presentation that is still on its way down
+  counts as presented until UIKit clears it. With no window (a unit-test host without a scene) it is false. It
+  does not look below the root's first presentation and names nothing
+  [`lily/Core/UI/Layout/WindowPresentationProbe.swift:WindowPresentationProbe.isPresenting`].
 - `SegmentFade` wraps the content in its own `VStack(spacing: 0)`, gives the content `.transition(.opacity)` and
   `.id(selection)`, and puts `.animation(.easeInOut(duration: DesignTokens.Duration.fast), value: selection)` on
   that `VStack` (`Duration.fast` since 2026-12-01; `Duration.normal` before): the container that holds a view
@@ -425,10 +471,47 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   and the per-selection identity makes the switch a swap even where both segments draw one view type. It does not
   read `\.motion`: nothing moves, so the fade runs under either preference
   [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
+- `ScrollEnd` (2026-12-07): `isAtEnd` is `shortfall <= DesignTokens.Layout.atBottomThreshold` (24 pt, the
+  threshold the chat's transcript reads too), so content that fits, whose shortfall is negative, stands on its
+  end. `isResized(since:)` is true when `contentHeight`, `visibleHeight` or `insets` differs from the previous
+  report (cards arriving, the bars settling after a push, a rotation); a scroll changes none of the three.
+  `follows(after:followed:)` answers `followed` unchanged for a report that is a change of size, and `isAtEnd`
+  for one that is not: a scroll, the reader's or the system's to the top, decides by where it leaves the list,
+  and a change of size decides nothing, since it is what the list is brought back to its end after. So a list
+  that followed stays followed through the push's reports even while it is short of its end, and a reader of
+  earlier cards is not fetched by a card that lands or by a rotation. `init(_:)` reads a `ScrollGeometry` against
+  the visible part: `visibleHeight` is `containerSize.height` (the insets already off), `insets` is
+  `contentInsets.top + contentInsets.bottom`, and `shortfall` is `contentSize.height - (contentOffset.y +
+  contentInsets.top + containerSize.height)`, the offset counting from under the top inset
+  [`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd.follows(after:followed:)`, `ScrollEnd.init`].
+- `RestsOnItsEnd` (2026-12-07) sets `defaultScrollAnchor(.bottom)` and binds a `ScrollPosition` that starts on
+  the bottom edge; it keeps `follows` in `@State`, `true` at first, and updates it from each `ScrollEnd` report
+  through `follows(after:followed:)`. Three more `onScrollGeometryChange` observers, one a size (the content's
+  height, the container's height, the insets' sum), each call `pin()`, which scrolls to `marker` with the
+  `.bottom` anchor while `follows` holds and does nothing otherwise. One observer a size because of two changes
+  of one observed value in the same update only the first is reported, and the bars' insets come right behind
+  the room's own height. Why not the default anchor alone: it places the end once, against the first layout, and
+  the bars' insets, which arrive after it on a push, then leave the list short of its end by the top bar's
+  height. `pin()` is not animated and reads no `\.motion`
+  [`lily/Core/UI/Layout/RestsOnItsEnd.swift:RestsOnItsEnd.body`, `RestsOnItsEnd.pin`].
+- `StackPageRule.builds` (2026-12-08) is `pathHoldsPages || hasStood`. A page is built for an entry the path
+  holds, and one that has stood stays while it is popped, when the path is empty already and the page still
+  slides away. Asked for with the path empty and never having stood, a page is not built: a stack that has just
+  taken another's place (a landing that replaces the stack) is asked once for the page that stood on top of the
+  old one, and that page never stood on this stack
+  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.builds(pathHoldsPages:hasStood:)`].
+- `StackPage` (2026-12-08) keeps `hasStood` in `@State`, `false` at first, set by `onAppear` of the page it
+  built and never cleared. Its body calls `pathHoldsPages()` on every evaluation, so a caller that reads an
+  observable path in the closure has the page follow the path; where the rule answers no the body is empty:
+  `page()` is not called, so none of the page's state exists and none of its tasks run. Why: built for the new
+  stack, the old stack's top page would start with state of its own and load everything again for a screen
+  that is gone a moment later. It asks only whether the path holds any page, not which: the answer is for the
+  caller's whole path [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
+  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `ScrollEnd`, `StackPageRule`,
+  `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
-  `TabBarFadeAnchor` and `KeyboardDismissal` are main-actor isolated.
+  `TabBarFadeAnchor`, `KeyboardDismissal` and `WindowPresentationProbe` are main-actor isolated.
 
 ## Side Effects
 
@@ -470,6 +553,16 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   write outlives the anchor (2026-12-04) [`lily/Core/UI/Layout/TabBarFade.swift:TabBarFadeAnchor.apply`].
 - `Binding.isPresent()`'s setter writes `nil` to the source binding when set to `false`
   [`lily/Core/UI/Layout/Binding+IsPresent.swift:Binding.isPresent`].
+- `WindowPresentationProbe.isPresenting` (2026-12-07) only reads: `UIApplication.shared.connectedScenes`, each
+  window scene's `windows`, and each root's `presentedViewController`. It writes nothing and presents nothing
+  [`lily/Core/UI/Layout/WindowPresentationProbe.swift:WindowPresentationProbe.isPresenting`].
+- `restsOnItsEnd(marker:)` (2026-12-07) moves the scroll view it is on: `position.scrollTo(id: marker, anchor:
+  .bottom)` on a change of the content's height, the container's height or the insets while the list follows
+  its end. Its state (`position`, `follows`) is the modifier's own `@State`; it writes nothing a caller reads
+  [`lily/Core/UI/Layout/RestsOnItsEnd.swift:RestsOnItsEnd.pin`].
+- `StackPage` (2026-12-08) writes its own `@State` `hasStood` from the built page's `onAppear` and reads what
+  the caller's `pathHoldsPages` reads; it writes nothing a caller reads and nothing to the environment
+  [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
 - No logging, no I/O, no network, no `DispatchQueue` hops; the suspensions are `KeyboardDismissal`'s wait and the
   one `Task` of `AnimatesTabBar.fadeOutThenHide`, which sleeps `Duration.tabBarFade` before the hide and is
   cancelled by the next change (2026-12-04).
@@ -480,7 +573,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `MotionPreferenceTests.swift`, `UsableWidthTests.swift`, `FlowArrangementTests.swift`,
   `HoneycombArrangementTests.swift`, `PullUpPanelDragTests.swift` (2026-12-04), `FloatingButtonLiftTests.swift`
   (2026-12-05), `WindowFootTests.swift` (2026-12-05), `TabBarHidingTests.swift`,
-  `TabBarFadeTests.swift` (2026-12-04),
+  `TabBarFadeTests.swift` (2026-12-04), `ScrollEndTests.swift` (2026-12-07), `StackPageRuleTests.swift`
+  (2026-12-08),
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
   `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
@@ -561,3 +655,29 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`); nothing tests the animations the
   modifier runs for a move, `takesTouches` or what Reduce Motion changes, and the phone (iOS 27) has not been
   checked (`docs/notes/events.md`, 2026-12-05).
+  `WindowPresentationProbe` (2026-12-07) has no unit test: it reads the live windows, which a unit-test host
+  does not present on, and the rule that reads it is pinned through a fake `PresentationProbing`
+  (`lilyTests/Coaches/ReviewPromptTests.swift`: `ReviewPromptTests.itWaitsForAnotherPresentationToGo`,
+  `ReviewPromptTests.itGivesUpAfterAFewLooksAndAsksOnTheNextOccasion`,
+  `ReviewPromptTests.aCancelledWaitRaisesNothing`). On a simulator
+  `LilyCoachReviewTests.testThePromptAsksOnceAndAPostedReviewShowsOnTheCoachsPage`
+  (`lilyUITests/LilyCoachReviewTests.swift`, `./scripts/ci.sh ui`) walks the answer "nothing is presented": the
+  prompt's sheet comes up over the shell after the sign-in. No test puts another sheet up on a simulator and
+  watches the prompt wait for it.
+  `ScrollEndTests` (2026-12-07, `lilyTests/UI/ScrollEndTests.swift`) pins the rule in six cases:
+  `theBarsSettlingAfterAPushDoNotEndTheFollowing` (the push as the simulator reports it, the room's height first
+  and the bars' insets behind it, which leave the list 116 pt short and still followed),
+  `cardsArrivingDoNotEndTheFollowing`, `aScrollAwayFromTheEndEndsTheFollowingAndOneBackToItResumesIt`,
+  `aReaderOfEarlierCardsIsLeftWhereTheyAre` (a card that lands and a rotation), `withinTheThresholdTheListCountsAsOnItsEnd`
+  and `theGeometryIsReadAgainstTheVisiblePart` (`init(_:)` at the end and at the top). The modifier has no unit
+  test; on a simulator `LilyChatTests.testTheInboxOpensOnItsNewestCard` (`lilyUITests/LilyChatTests+Inbox.swift`,
+  `./scripts/ci.sh ui`) opens the inbox on its longest mock list (`-mock-deleted-user`) at the default type size
+  and on the plain mock list at the largest, and asserts each time that the newest card's last button rests less
+  than 100 pt above the window's foot.
+  `StackPageRuleTests` (2026-12-08, `lilyTests/UI/StackPageRuleTests.swift`) pins the rule in three cases:
+  `aPageIsBuiltForAnEntryThePathHolds` (standing or not), `aPageThatStoodOnThePathStaysWhileItIsPopped` and
+  `aPageAskedForWithAnEmptyPathThatNeverStoodThereIsNotBuilt`. The view has no unit test, and no test counts
+  the pages a replaced stack is asked for: that ask is SwiftUI's own. On a simulator
+  `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`
+  (`lilyUITests/LilyCoachBookingTests.swift`, `./scripts/ci.sh ui`) walks a landing from a pushed schedule page
+  through the wrapped destinations: the page is pushed and drawn, and the request lands on the tab's root.

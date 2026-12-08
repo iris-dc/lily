@@ -29,6 +29,9 @@ final class MockChatRepository: ChatRepository {
     let autoReplies: Bool
     /// Whether the Kickers room carries a line whose sender deleted their account (`-mock-deleted-user`).
     let deletedSender: Bool
+    /// The coaches world, when the run has one: a conversation with a coach or a client carries a card for every
+    /// session asked between the two.
+    let bookings: MockCoachRepository?
     let now: () -> Date
     private let sleep: Sleep
 
@@ -39,6 +42,7 @@ final class MockChatRepository: ChatRepository {
          attachments: MockAttachmentStore,
          autoReplies: Bool,
          deletedSender: Bool = false,
+         bookings: MockCoachRepository? = nil,
          now: @escaping () -> Date = { .now },
          sleep: @escaping Sleep = systemSleep) {
         self.groups = groups
@@ -48,6 +52,7 @@ final class MockChatRepository: ChatRepository {
         self.attachments = attachments
         self.autoReplies = autoReplies
         self.deletedSender = deletedSender
+        self.bookings = bookings
         self.now = now
         self.sleep = sleep
     }
@@ -168,6 +173,7 @@ final class MockChatRepository: ChatRepository {
             pins[groupID] = MockChatFixtures.pins(in: rooms[groupID] ?? [])
             pollVoters = pollVoters.merging(MockChatFixtures.pollVoters(in: rooms[groupID] ?? [])) { $1 }
         }
+        addRequestRows(to: group)
         return (group, rooms[groupID] ?? [])
     }
 

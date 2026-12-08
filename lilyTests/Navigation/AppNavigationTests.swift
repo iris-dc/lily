@@ -70,8 +70,15 @@ struct AppNavigationTests {
     }
 
     @Test func tabsAreInBarOrder() {
-        #expect(AppTab.allCases == [.home, .explore, .chat], "the profile is no tab; the corner button presents it")
-        #expect(AppTab.shown == AppTab.allCases, "debug builds have chat on, so every tab is drawn")
+        #expect(AppTab.allCases == [.home, .explore, .coaches, .chat], "the profile is no tab; the corner button presents it")
+        #expect(AppTab.shown == AppTab.allCases, "every feature is on, so every tab is drawn")
+    }
+
+    /// A tab behind a flag that is off is left out and the rest keep their order, so the shortcuts never skip a number.
+    @Test func aTabBehindAFlagThatIsOffIsNotShown() {
+        #expect(AppTab.shown(coaches: false, chat: true) == [.home, .explore, .chat])
+        #expect(AppTab.shown(coaches: true, chat: false) == [.home, .explore, .coaches])
+        #expect(AppTab.shown(coaches: false, chat: false) == [.home, .explore])
     }
 
     /// On a regular width the Chats tab is a split view: a room or the inbox is selected into its detail column,
@@ -130,12 +137,63 @@ struct AppNavigationTests {
         }
     }
 
+    /// A request just sent lands on the Coaches root with My sessions showing, whatever was pushed there.
+    @Test func showCoachesLandsOnTheRootWithTheSegment() {
+        let navigation = AppNavigation()
+        navigation.selectedTab = .home
+        navigation.coachesPath.append("coach")
+        navigation.coachesPath.append("schedule")
+        navigation.isProfilePresented = true
+
+        navigation.showCoaches(.mySessions)
+
+        #expect(navigation.selectedTab == .coaches && navigation.coachesPath.isEmpty)
+        #expect(navigation.coachesSegment == .mySessions && !navigation.isProfilePresented)
+        #expect(navigation.coachesLanding == 1, "the root is told to show the pane from its top")
+        navigation.coachesSegment = .find
+        #expect(navigation.coachesLanding == 1, "a pane picked on the root is no landing")
+    }
+
+    /// A landing that left pushed pages behind starts a new stack, whose root comes up at rest; one on a root
+    /// that was already on top keeps the stack, and whatever that root presents.
+    @Test func aLandingOverPushedPagesStartsANewStack() {
+        let navigation = AppNavigation()
+        navigation.showCoaches(.coaching)
+        #expect(navigation.coachesStack == 0 && navigation.coachesLanding == 1)
+
+        navigation.coachesPath.append("coach")
+        navigation.showCoaches(.mySessions)
+        #expect(navigation.coachesStack == 1 && navigation.coachesLanding == 2 && navigation.coachesPath.isEmpty)
+    }
+
+    /// A landing shows the tab bar whole until the landed root is scrolled, the tab is left or the session ends.
+    @Test func aLandingKeepsTheTabBarWholeUntilTheRootIsScrolled() {
+        let navigation = AppNavigation()
+        #expect(!navigation.keepsTabBarWhole)
+
+        navigation.showCoaches(.mySessions)
+        #expect(navigation.keepsTabBarWhole)
+        navigation.selectedTab = .coaches
+        #expect(navigation.keepsTabBarWhole, "the same tab picked again is no leave")
+        navigation.letTabBarMinimize()
+        #expect(!navigation.keepsTabBarWhole)
+
+        navigation.showCoaches(.mySessions)
+        navigation.selectedTab = .home
+        #expect(!navigation.keepsTabBarWhole, "another tab's bar minimises as ever")
+
+        navigation.showCoaches(.mySessions)
+        navigation.sessionDidEnd()
+        #expect(!navigation.keepsTabBarWhole)
+    }
+
     /// The pushed screens were the previous user's; the next one starts where a guest does.
     @Test func signOutResetsTheTabAndTheStacks() {
         let navigation = AppNavigation()
         navigation.open(group: .fixture(id: "a"))
         navigation.open(chat: .fixture(id: "a"))
         navigation.explorePath.append("event")
+        navigation.coachesPath.append("coach")
 
         navigation.usesSplitChats = true
         navigation.open(chat: .fixture(id: "b"))
@@ -146,6 +204,7 @@ struct AppNavigationTests {
 
         #expect(navigation.selectedTab == .explore)
         #expect(navigation.homePath.isEmpty && navigation.chatPath.isEmpty && navigation.explorePath.isEmpty)
+        #expect(navigation.coachesPath.isEmpty && navigation.coachesSegment == .find)
         #expect(navigation.selectedConversation == nil && navigation.pendingCreate == nil)
         #expect(!navigation.isProfilePresented, "the profile sheet never survives into the next session")
     }

@@ -1,8 +1,8 @@
 # iskra
 
 A meetup-style iOS app for sport events: find an event near you, join it in a tap, run a group with its own chat, enter
-or set up a tournament. iOS 26+, SwiftUI, Liquid Glass, dark. The code name is **lily**: the Xcode project, scheme,
-module and bundle id (`iris.lily`) keep it; the home screen says iskra.
+or set up a tournament, book a session with a coach. iOS 26+, SwiftUI, Liquid Glass, dark. The code name is **lily**:
+the Xcode project, scheme, module and bundle id (`iris.lily`) keep it; the home screen says iskra.
 
 ## What it does
 
@@ -16,6 +16,11 @@ module and bundle id (`iris.lily`) keep it; the home screen says iskra.
   inside the group.
 - **Tournaments**: single elimination or round robin, players or teams, self-reported results that the
   other side confirms, schedules and reminders.
+- **Coaches**: find a coach by sport, distance, price, rating and weekday, pick one of their offers and a free start
+  in their week, and ask for the session; the coach approves or declines each request. Anyone becomes a coach
+  (sports, offers with a length and a price paid on the spot, weekly hours, single days opened or closed on a
+  grid). After a session the person who booked rates it; both sides are told in the inbox, by push and, for a
+  request, in their direct conversation.
 - **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a few words
   about yourself and the sports you are into (asked once when you register; matching events, groups and tournaments come
   first), showing another player what you share with them (groups, games, tournaments); direct conversations,
@@ -33,8 +38,8 @@ so the release paths stay compiling.
  ┌───────────────────────────┐          ┌────────────────────────────┐
  │  iskra  (this repository) │  tokens  │  Amazon Cognito            │
  │  SwiftUI, iOS 26          │◀────────▶│  user pool "lily-users"    │
- │  Home · Explore · Chats · │          │  email + password          │
- │  profile in the corner    │          └────────────────────────────┘
+ │  Home · Explore · Coaches │          │  email + password          │
+ │  · Chats · profile corner │          └────────────────────────────┘
  └─────────────┬─────────────┘
                │  HTTPS, Bearer access token
                ▼
@@ -47,7 +52,7 @@ so the release paths stay compiling.
 ```
 
 The app keeps no credentials of its own: Cognito signs people in, the backend validates the token and reads the user
-id from it. Guests can browse events, public groups and tournaments without signing in. The app keeps what it has
+id from it. Guests can browse events, public groups, tournaments and coaches without signing in. The app keeps what it has
 loaded in memory and asks the backend again only when it is stale or something changed, because the backend runs on a
 tight budget; the tabs' lists also keep their last answer on disk, so a launch shows them at once and refreshes
 behind; pictures and files are cached on disk.
@@ -59,7 +64,9 @@ against the live backend. Live message delivery over AppSync Events is built on 
 backend's publisher, the CDK stack) but the realtime stack is not deployed yet, so until then the app catches up over
 REST when a room opens or comes back to the foreground — and keeps doing so whenever the socket is unavailable. Push
 reminders are built on every side but cannot deliver until the Apple Developer Program account exists (the steps are
-in `docs/notes/inbox-people-and-push.md`).
+in `docs/notes/inbox-people-and-push.md`). Coaches are built on every side too and have run on fixtures and against a
+backend on a Mac, not the live one: their routes (Laurel) are deployed, their two tables (rose) not yet, and until they
+are the coach screens fail to load (`docs/notes/coaches.md`).
 
 ## Run it
 
@@ -83,7 +90,8 @@ every build from Xcode reports `1.0 (1)`); a release bumps the marketing version
 `xcrun agvtool new-marketing-version <x.y>`.
 
 Useful launch arguments (debug builds only): `-mock-events` and `-mock-auth` run the app on in-memory fixtures with
-no backend; `-start-as-guest` skips the landing; `-app-language ru` shows a language; `-api-base-url
+no backend (`-mock-coach` beside them makes the mock user a coach); `-start-as-guest` skips the landing;
+`-app-language ru` shows a language; `-api-base-url
 http://<mac-name>.local:8080` points a phone at a Laurel running on your Mac; `-open-url
 https://api.iskra.red/join#MockMorningRunnersLink` opens the app with a group chat's invite link (that one is the
 mock's). A debug build on the simulator talks to
@@ -107,7 +115,7 @@ GitHub Actions runs the same script on every push and pull request to `main`. Lo
 ```
 lily/           the app: App (entry, composition root), Config (constants, copy, tokens), Core (networking,
                 auth, realtime, localisation, UI components), Features (Landing, SignIn, Shell, Events, Create,
-                Groups, GroupChats, Chat, Inbox, People, Tournaments, Profile, Interests, Feedback)
+                Groups, GroupChats, Chat, Inbox, People, Tournaments, Coaches, Profile, Interests, Feedback)
 lilyTests/      unit tests (Swift Testing) with fakes for every interface
 lilyUITests/    end-to-end tests against the real app in a simulator
 scripts/        ci.sh (lint, build, tests), the localisation check, the app-icon renderer

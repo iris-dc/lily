@@ -9,15 +9,15 @@ new facts there, dated, not here.** `README.md` is the short human introduction 
 ## The product
 
 iskra is a meetup-style iOS app for sport events: find events near you, join one in a tap, run a group with its own
-chat, enter or set up a tournament. iOS 26+, SwiftUI, Liquid Glass, dark only for now. The display name is iskra
-(`INFOPLIST_KEY_CFBundleDisplayName = iskra`, `AppBranding.name`); the Xcode project, targets, module, scheme, folders
-and bundle id (`iris.lily`) keep the code name `lily`. Design: modern
-and minimalistic, reusable SwiftUI components, consistent spacing and typography, no visual clutter.
+chat, enter or set up a tournament, book a session with a coach. iOS 26+, SwiftUI, Liquid Glass, dark only for now. The
+display name is iskra (`INFOPLIST_KEY_CFBundleDisplayName = iskra`, `AppBranding.name`); the Xcode project, targets,
+module, scheme, folders and bundle id (`iris.lily`) keep the code name `lily`. Design: modern and minimalistic, reusable
+SwiftUI components, consistent spacing and typography, no visual clutter.
 
-Feature flags (`AppConfig.FeatureFlags`): groups, chat and tournaments are on in every configuration since the AppSync
-realtime transport landed (2026-11-13); the flags stay as named switches so a feature can be pulled from a build in one
-line. The Staging configuration (`STAGING`, its scheme made locally, see `docs/notes/build-test-and-simulator.md`)
-remains Release's optimised build for trying the app on a phone.
+Feature flags (`AppConfig.FeatureFlags`): groups, chat, tournaments and coaches are on in every configuration (the first
+three since the AppSync realtime transport landed, 2026-11-13); the flags stay as named switches so a feature can be
+pulled from a build in one line. The Staging configuration (`STAGING`, its scheme made locally, see
+`docs/notes/build-test-and-simulator.md`) remains Release's optimised build for trying the app on a phone.
 
 ## Repositories and backend
 
@@ -30,7 +30,7 @@ remains Release's optimised build for trying the app on a phone.
 - **Identity stays in Cognito** (email + password through Amplify Swift, configured in code; Apple and Google later).
   The backend never issues credentials: it validates the Cognito **access token** (`Authorization: Bearer <token>`)
   and reads the user id from `sub`. Anonymous reads are the routes Laurel's `SecurityConfig` permits (events, public
-  groups, tournaments, the legal pages: `docs/notes/auth-and-backend.md`); anything else, or a bad token, answers 401.
+  groups, tournaments, coaches, the legal pages: `docs/notes/auth-and-backend.md`); anything else, or a bad token: 401.
 - Plans and wire contracts shared with Laurel and rose are under `~/.claude/projects/-Users-makshr-lily/groups-plan/`.
 
 ## Build, test and lint
@@ -126,10 +126,10 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Errors` (`AppError`, `ErrorCenter`,
   `ErrorMessageMapper` + its per-area files), `Logging`, `Validation` (`CredentialsValidator`, `String.wireLength`,
   `String.codePointCount`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
-  `FileManager.removeItemIfPresent`, `TimeInterval.hour`/`.day`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
+  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
   how every typed field is read), `UI` (`Components`, `Layout`, `Effects`, `Theme`, `Interfaces`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
-  `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Profile`, `Interests`, `Feedback`.
+  `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Coaches`, `Profile`, `Interests`, `Feedback`.
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
   `StubBackend`, `GroupHarness`, `RealtimeHarness`, `TournamentHarness`, `PushHarness`, `SpyLogger`, `HeldSleep`,
   `DateClock`, `RequestHold`).
@@ -153,6 +153,7 @@ source of the caller's groups (rooms, conversations and group chats are groups o
 and `group_chat`; `communities` leaves them out). The chat room cache (`ChatHistoryCache`) is the truth the realtime
 controller and `ChatViewModel` both write. `InboxStore` is the one source for the inbox. `InterestsPrompt` decides who
 sees the interests page. `LayoutMode` (compact, regular, wide) is how every adaptive view decides, never the device.
+Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/coaches.md` (Stores and writes).
 
 ## Conventions that bite
 
@@ -190,16 +191,16 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
 - **Wire types** keep the backend's key names, omit optionals (never `null`), read and write ISO-8601 instants, and
   tolerate new enum values: `WireNamedKind` with `case unknown(String)` (`EventType`, `SkillLevel`, `MessageKind`,
   `GroupKind`, `InboxItemKind`, `AttachmentKind`, `TournamentFormat`, `TournamentStatus`, `EntryStatus`, `MatchStatus`,
-  `MatchSlot`, `InviteStatus`, `InviteCandidateSource`, `MembershipChange.Kind`); `GroupVisibility` and `MemberRole`
-  stay strict on purpose (a binary access rule; a ladder the app also writes). Hand-written `init(from:)` only to
-  default a missing key.
+  `MatchSlot`, `InviteStatus`, `InviteCandidateSource`, `MembershipChange.Kind`, `BookingStatus`, `BookingRole`,
+  `ReviewTag`); `GroupVisibility` and `MemberRole` stay strict on purpose (a binary access rule; a ladder the app also
+  writes). Hand-written `init(from:)` only to default a missing key.
 - **Launch arguments** (`AppConfig.LaunchArguments`, debug builds only): `-reset-session`, `-start-as-guest`,
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
-  `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-hold-popups`, `-freeze-aurora`,
-  `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`, `-mock-user-id <sub>`,
-  `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal link would be: a group
-  chat invite link, `https://api.iskra.red/join#<token>`). UI tests launch with `-reset-session -mock-location -mock-auth -mock-events
-  -freeze-aurora -app-language en` and must keep passing without a backend.
+  `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-mock-coach`, `-mock-review-prompt`,
+  `-hold-popups`, `-freeze-aurora`, `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`,
+  `-mock-user-id <sub>`, `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal
+  link would be: a group chat invite link, `https://api.iskra.red/join#<token>`). UI tests launch with `-reset-session
+  -mock-location -mock-auth -mock-events -freeze-aurora -app-language en` and must keep passing without a backend.
 - **Code comments** carry a short "why" only: no dates, review references or "until then" narrative; history: `docs/notes/`.
 - **Mocks mirror the backend's rules** (`MockEventRepository`, `MockGroupRepository`, `MockChatRepository`,
   `MockTournamentRepository`, ...): the same refusals and orders as Laurel, fixtures around Berlin
@@ -238,6 +239,8 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
 - One layer of sheets: a sheet never presents another sheet. What a screen inside a sheet opens is a page pushed on
   that sheet's stack (the profile's editors, Settings' contact form and delete flow, the sign-in sheet's legal pages);
   a page that writes hides the back button and locks the sheet's swipe while the write is out (`DraftScreen`).
+- The paged wizard's chrome (`WizardShell`, `WizardStepScaffold`) is shared by the creation flows and the coach flow and
+  was settled by eye: a flow never restyles it; what one flow needs is an option the others do not pass.
 - Adaptive layout switches on `LayoutMode` from the window's size class; compact must stay pixel-identical to the
   iPhone screens. Rows never size themselves with `containerRelativeFrame` (the iPad sidebar is a safe-area inset);
   measure usable width (`UsableWidth`).
@@ -313,6 +316,7 @@ sees the interests page. `LayoutMode` (compact, regular, wide) is how every adap
 - `inbox-people-and-push.md`: the Chats tab and inbox, direct invites, profiles and direct conversations, push
   notifications and the pending Apple Developer account steps.
 - `tournaments.md`: entries and teams, brackets, standings, results and disputes, scheduling, invites, contract checks.
+- `coaches.md`: coaches, offers and hours, slots and the week grid, bookings and their approval, reviews, the mock world.
 - `localization.md`: the seven languages, the catalog rules, the Russian register pass.
 - `ipad.md`: `LayoutMode`, the split Chats view, grids, readable columns, form sheets, the wide landing.
 - `profile-and-feedback.md`: the contact form, the interests page and when it is due.

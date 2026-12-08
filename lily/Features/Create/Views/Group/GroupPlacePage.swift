@@ -78,7 +78,7 @@ struct GroupPlacePage<Model: GroupDraftEditing>: View {
     }
 
     private var mapRow: some View {
-        WizardPlaceMapRow(mapStep: .groupMap,
+        WizardPlaceMapRow(mapStep: CreationStep.groupMap,
                           identifier: AccessibilityIdentifiers.createGroupPickOnMap,
                           placeChosen: viewModel.draft.placeChosen,
                           hasSpot: viewModel.draft.coordinate != nil)

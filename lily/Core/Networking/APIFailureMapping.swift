@@ -95,6 +95,31 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     case drawNotAllowed = "DRAW_NOT_ALLOWED"
     /// An invite into an event that already started; a join stays allowed, so only the invites close.
     case eventStarted = "EVENT_STARTED"
+    /// Also a paused coach on a booking request, and `GET /api/me/coach` for someone who is no coach.
+    case coachNotFound = "COACH_NOT_FOUND"
+    case offerNotFound = "OFFER_NOT_FOUND"
+    /// The offer's length or price is no longer what the request says the caller saw; nothing was written.
+    case offerChanged = "OFFER_CHANGED"
+    case cannotBookSelf = "CANNOT_BOOK_SELF"
+    /// Not an open start, held, too soon, too far ahead, or the coach blocked the caller; one answer for all.
+    case slotUnavailable = "SLOT_UNAVAILABLE"
+    case bookingLimit = "BOOKING_LIMIT"
+    /// The same client id sent again with other details. A booking has no update to send instead, so this is not
+    /// `.createIdReused`: the stored request stands.
+    case bookingIdReused = "BOOKING_ID_REUSED"
+    /// Like `GROUP_ID_TAKEN`: the generic request failure, and the lookup by client id finds another person's.
+    case bookingIdTaken = "BOOKING_ID_TAKEN"
+    /// Also a booking the caller is no party to.
+    case bookingNotFound = "BOOKING_NOT_FOUND"
+    case bookingNotPending = "BOOKING_NOT_PENDING"
+    case bookingStarted = "BOOKING_STARTED"
+    case bookingNotActive = "BOOKING_NOT_ACTIVE"
+    case reviewNotAllowed = "REVIEW_NOT_ALLOWED"
+    /// A report of a review an operator deleted meanwhile.
+    case reviewNotFound = "REVIEW_NOT_FOUND"
+    /// A save of the caller's coach while the account still has no display name of its own: a coach is listed
+    /// under a name.
+    case displayNameRequired = "DISPLAY_NAME_REQUIRED"
 
     /// Exhaustive, so a code added above without a mapping fails to compile.
     var appError: AppError {
@@ -161,6 +186,21 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .matchNotReady: .matchNotReady
         case .drawNotAllowed: .drawNotAllowed
         case .eventStarted: .eventStarted
+        case .coachNotFound: .coachNotFound
+        case .offerNotFound: .offerNotFound
+        case .offerChanged: .offerChanged
+        case .cannotBookSelf: .cannotBookSelf
+        case .slotUnavailable: .slotUnavailable
+        case .bookingLimit: .bookingLimit
+        case .bookingIdReused: .bookingAlreadyRequested
+        case .bookingIdTaken: .bookingRequestFailed
+        case .bookingNotFound: .bookingNotFound
+        case .bookingNotPending: .bookingNotPending
+        case .bookingStarted: .bookingStarted
+        case .bookingNotActive: .bookingNotActive
+        case .reviewNotAllowed: .reviewNotAllowed
+        case .reviewNotFound: .reviewNotFound
+        case .displayNameRequired: .displayNameRequired
         }
     }
 }

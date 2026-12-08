@@ -85,6 +85,7 @@ struct AppDependenciesSnapshotTests {
                                interactionRecorder: NoOpInteractionRecorder(),
                                locationService: MockLocationService(),
                                groupRepositories: mock.groups.repositories,
+                               coachRepositories: mock.coachRepositories,
                                pushRegistrar: MockPushRegistrar(logger: logger),
                                deviceRepository: MockDeviceRepository(identity: FakeIdentityProvider(), logger: logger),
                                listSnapshots: snapshots,

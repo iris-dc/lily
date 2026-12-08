@@ -36,7 +36,8 @@ to the edit form's.
   directly under the field (a pick applies the suggestion and clears the rows), the optional detail line
   (`PlaceDetailField`, `create-group-location-detail`, `OptionalMarker` under the capsule; 2026-11-12), then the
   shared `WizardPlaceMapRow` (`create-group-pick-on-map`) pushing `LocationPickerView` as
-  the path element `CreationStep.groupMap`. Owns
+  the path element `CreationStep.groupMap` (named in full since 2026-12-07: the row is generic over the value it
+  pushes; the picker is the shared `WizardMapPage`, [`../EGM.md`](../EGM.md)). Owns
   `locationNameMissing`/`locationNameTooLong`/`coordinateMissing`/`placeNotChosen` (round 5, 2026-11-12: a typed
   name must be a tapped suggestion or come with a set spot),
   conditional on the visibility choice; the caption states that rule (`groupPlaceCaption`, 2026-11-11). A private

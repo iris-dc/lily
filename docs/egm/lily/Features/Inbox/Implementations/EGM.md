@@ -7,7 +7,8 @@ Source: `lily/Features/Inbox/Implementations/`
 The two concrete `InboxRepository` types and the fixture builder the mock uses. `RemoteInboxRepository` maps each
 protocol method to one `APIRequest` under `/api/me/inbox` through `APIClient.send(_:failingWith:)`.
 `MockInboxRepository` keeps the fixture items in memory (five since the event invite, 2026-11-15; seven with the deletion notices under
-`-mock-deleted-user`), mirrors the backend's monotonic read marker and invite refusals, and delegates admission to the
+`-mock-deleted-user`; since 2026-12-07 the booking notices it is given on top, four in a mock run of the app and
+five when the mock caller is a coach, `-mock-coach`), mirrors the backend's monotonic read marker and invite refusals, and delegates admission to the
 group, tournament and event mocks; `MockInboxFixtures` builds those items from the
 other features' fixtures, so previews, UI tests and `-mock-events` runs need no backend.
 
@@ -19,7 +20,7 @@ other features' fixtures, so previews, UI tests and `-mock-events` runs need no 
   `decline(itemID:)` (answers `InviteDeclination.item`).
 - `final class MockInboxRepository: InboxRepository`
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository]`:
-  `init(groups: MockGroupRepository, tournaments: MockTournamentRepository, events: MockEventRepository (2026-11-15), identity: any IdentityProvider, logger: any Logging, deletedUser: Bool = false, now: @escaping () -> Date = { .now })`;
+  `init(groups: MockGroupRepository, tournaments: MockTournamentRepository, events: MockEventRepository (2026-11-15), identity: any IdentityProvider, logger: any Logging, deletedUser: Bool = false, bookingNotices: [InboxItem] = [] (2026-12-07), now: @escaping () -> Date = { .now })`;
   private `items: [InboxItem]` (sorted by id at init, so a fixture built out of order keeps the wire's ascending
   order; 2026-11-15), `lastReadID: String?`; helpers `admittance(for:entering:)`, `invite(at:)`,
   `requireUser()`.
@@ -31,6 +32,14 @@ other features' fixtures, so previews, UI tests and `-mock-events` runs need no 
   "Doubles, all levels" game, 2026-11-15) and `deletionNotices(now:)` (the
   cancelled "Friday 5-a-side" snapshot, no event behind it, and Sunday Padel Crew handed to the caller), built from
   `MockTournamentFixtures`, `MockEventFixtures` and `MockGroupFixtures`.
+- `nonisolated extension MockInboxFixtures` (2026-12-07)
+  `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:bookingNotices]`: `bookingReminderID`,
+  `bookingDeclinedID`, `bookingCancelledID`, `bookingRequestedID`, `bookingApprovedID` (prefix `01J8MOCKNA` plus a
+  zero-padded 16-digit index, 1 to 5) and `bookingNotices(coaches: [String: Coach], bookings: [String: Booking],
+  now:) -> [InboxItem]`, the booking notices of a mock inbox written from the mock coaches world as stored (the
+  caller under its marker): private `snapshot(_:_:with:startsAt:at:)` (a notice to the caller as the booker about a
+  session the world no longer holds) and `stored(_:_:_:for:at:)` (a notice about a booking the world holds, written
+  for one role).
 
 ## Invariants
 
@@ -61,6 +70,30 @@ other features' fixtures, so previews, UI tests and `-mock-events` runs need no 
 - Fixtures are built once from `now()` at init — `deletionNotices` appended only under `deletedUser` — and each
   pending tournament invite is registered with `tournaments.noteInvitee(of:)`
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:init]`.
+- The booking notices are not built by the repository: `init` takes them as `bookingNotices` (default none, so a
+  repository built without the coaches world holds the five fixtures as before) and adds them to `make(now:)`
+  before the sort by id. The composition root writes them from the one mock coaches world the run has
+  (`MockInboxFixtures.bookingNotices(coaches: coaching.storedCoaches, bookings: coaching.storedBookings, now:)`)
+  and passes none when there is no such world. They answer nothing: `accept` and `decline` on one throw
+  `inviteNotPending` like any item without an invite payload
+  `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:init]`,
+  `[lily/App/AppDependencies+GroupMocks.swift:bookingNotices]`.
+- `bookingNotices(coaches:bookings:now:)` answers up to five items, one of each booking kind. Three are snapshots
+  written for the caller as the booker, of sessions the world does not hold (as an inbox keeps them): a reminder of
+  a session with Marta (the session at 18:00 Berlin time six days ago, the notice an hour before it), Jonas
+  declining (five days old) and Tomasz cancelling (four days old, `cancelledBy: .coach`); each takes the coach's
+  name, place and first offer from `coaches` and is dropped when the world has no such coach or the coach no
+  offer. Two are about bookings the world holds: Piotr's request written for the coach
+  (`MockCoachFixtures.piotrRequestID`, two days and an hour old), present only when the mock caller is a coach,
+  and Aylin's approval of the caller's upcoming session written for the booker
+  (`MockCoachFixtures.callerUpcomingBookingID`, two days old); either is dropped when `bookings` has no such
+  booking. Every id starts with `01J8MOCKNA`, which sorts before the other fixtures' `01J8MOCKNB`, and no notice
+  is newer than any of them (the approval is as old as the tournament invite, two days; the rest are older), so
+  the booking notices are the oldest items of the page and the cards the inbox opens on stay where they were (the
+  newest is still the event invite)
+  `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:bookingNotices]`,
+  `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:snapshot]`,
+  `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:stored]`.
 - Fixture ids order lexically as created; ages are 2 days, 10 min, 5 min, 60 s and (the notices) 40 s and 30 s
   before `now`; a builder answering
   `nil` (a missing group, event or match fixture) is dropped; invites expire after `AppConfig.Inbox.mockInviteExpiry`
@@ -96,3 +129,12 @@ other features' fixtures, so previews, UI tests and `-mock-events` runs need no 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/MockInboxRepositoryTests.swift`, `RemoteInboxRepositoryTests.swift`).
+- The booking notices (2026-12-07), through the composition root: `lilyTests/App/AppDependenciesInboxTests.swift`,
+  `AppDependenciesInboxTests.theInboxClearsOnSignOut` (nine items: five fixtures and four booking notices) and
+  `AppDependenciesInboxTests.theMockInboxWorksThroughTheFactories` (nine cards, the four oldest items
+  `bookingReminder`, `bookingDeclined`, `bookingCancelled`, `bookingApproved` in that order, the newest still
+  `MockInboxFixtures.eventInviteID`);
+  `lilyTests/App/AppDependenciesCoachNoticeTests.swift`, `AppDependenciesCoachNoticeTests.theInboxNoticesOpenTheirPanes`
+  (under `-mock-coach` the inbox holds one notice of each of the five kinds; the request's names
+  `MockCoachFixtures.piotrRequestID`, is written for the coach and captions "Piotr asks for Lesson"). No unit test
+  calls `MockInboxFixtures.bookingNotices` directly.

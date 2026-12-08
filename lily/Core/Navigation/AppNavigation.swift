@@ -1,20 +1,28 @@
 import Observation
 import SwiftUI
 
-/// The shell's navigation state: the selected tab, the paths of the Home and Chats stacks, and on a regular width the
-/// conversation the Chats split view shows. Anything that opens a screen from elsewhere (a group detail's "Open chat",
+/// The shell's navigation state: the selected tab, the paths of the tabs' stacks, the Coaches root's segment, and on a
+/// regular width the conversation the Chats split view shows. Anything that opens a screen from elsewhere (a group detail's "Open chat",
 /// an accepted invite, a system row's game, a keyboard shortcut) selects a tab and goes through it, so the tab bar and
 /// the stack roots are the only views that bind to it. Reset on sign-out like every per-user state, or the next user
 /// would land on the previous one's pushed screens.
 @Observable
 final class AppNavigation: SessionObserver {
     @ObservationIgnored private let sleep: Sleep
+    /// The tabs the shell draws; a route to one that is switched off in this build goes nowhere.
+    @ObservationIgnored private let tabs: [AppTab]
+    /// Lowers what the shell presents over its tabs beside the profile sheet (the review of a session), set once
+    /// by the composition root: whatever lowers the one lowers the other.
+    @ObservationIgnored var lowersReviewSheet: () -> Void = {}
 
-    init(sleep: @escaping Sleep = systemSleep) {
+    init(sleep: @escaping Sleep = systemSleep, tabs: [AppTab] = AppTab.shown) {
         self.sleep = sleep
+        self.tabs = tabs
     }
 
-    var selectedTab: AppTab = .explore
+    var selectedTab: AppTab = .explore {
+        didSet { if selectedTab != oldValue { keepsTabBarWhole = false } }
+    }
     var homePath = NavigationPath()
     var chatPath = NavigationPath() {
         // A stack shorter than the one with the chat on top no longer holds that chat.
@@ -26,6 +34,22 @@ final class AppNavigation: SessionObserver {
     /// Explore's stack, bound so its root can fade the tab bar with a detail's push (`animatesTabBar`); nothing
     /// routes here from elsewhere — Explore pushes value links only.
     var explorePath = NavigationPath()
+    /// The Coaches stack, bound for the same fade; a coach's page and what it opens are pushed here by value. What
+    /// a pane of the root opens over itself is pushed here too (`pushOnCoaches`), never by an item binding: a
+    /// landing reads from this path whether the root is on top.
+    var coachesPath = NavigationPath()
+    /// Which pane the Coaches root shows. Kept here, not in the view, so whatever sends the user to the tab can
+    /// name the pane, and the next user starts on Find.
+    var coachesSegment: CoachesSegment = .find
+    /// Counts the landings on the Coaches root asked for from elsewhere (`showCoaches(_:)`). The root keys its
+    /// scroll view on it, so a landing shows the pane from its top, however far the root was scrolled before.
+    private(set) var coachesLanding = 0
+    /// Counts the landings that left pushed pages behind. The tab keys its stack on it: a root whose scroll view
+    /// is replaced under a pushed page comes back with the title it was left with, small over a list at its top.
+    private(set) var coachesStack = 0
+    /// Whether the tab bar stays whole: a landing shows a root at rest, and a bar the list before had minimised
+    /// would stay a circle over it. Let go by the landed root's next scroll and by a change of tab.
+    private(set) var keepsTabBarWhole = false
     /// Whether the Chats tab draws the split view (regular width), where a room is selected rather than pushed. The
     /// shell keeps it in step with the window's layout; the model stays ignorant of size classes.
     var usesSplitChats = false
@@ -35,7 +59,8 @@ final class AppNavigation: SessionObserver {
     var pendingCreate: CreateIntent?
     /// Whether the profile sheet is up, presented once from the shell root (`MainTabView`); the corner button on every
     /// tab root sets it. Cleared with the session like every per-user state, and by whatever shows a screen under it
-    /// (a push onto a tab, an invite link's sheet): an ancestor cannot present over a live descendant presentation.
+    /// (a push onto a tab, an invite link's sheet; `lowerShellSheets()`): an ancestor cannot present over a live
+    /// descendant presentation.
     var isProfilePresented = false {
         // Raised again before it had gone: the dismissal that was waited for will not be told.
         didSet { if isProfilePresented { profileSettled() } }
@@ -102,18 +127,30 @@ final class AppNavigation: SessionObserver {
         waiters.forEach { $0.resume() }
     }
 
-    /// Shows the Home tab with `destination` pushed onto its stack. The profile sheet yields: a screen asked for
-    /// from inside it (a create from a group's detail, a chat's system row) would otherwise land out of sight.
-    func openInHome(_ destination: some Hashable) {
+    /// The shell's own sheets (the profile, the review of a session) yield to a screen shown under or beside
+    /// them: one asked for from inside the profile, a notification's page or an invite link's sheet would
+    /// otherwise land out of sight or wait behind them.
+    func lowerShellSheets() {
         isProfilePresented = false
+        lowersReviewSheet()
+    }
+
+    /// Whether the shell draws `tab` in this build.
+    func shows(_ tab: AppTab) -> Bool {
+        tabs.contains(tab)
+    }
+
+    /// Shows the Home tab with `destination` pushed onto its stack; the shell's sheets yield.
+    func openInHome(_ destination: some Hashable) {
+        lowerShellSheets()
         selectedTab = .home
         homePath.append(destination)
     }
 
     /// Shows the Chats tab with `destination` pushed onto its stack (the detail column's stack on a regular width);
-    /// the profile sheet yields here too.
+    /// the shell's sheets yield here too.
     func openInChat(_ destination: some Hashable) {
-        isProfilePresented = false
+        lowerShellSheets()
         selectedTab = .chat
         chatPath.append(destination)
     }
@@ -144,7 +181,7 @@ final class AppNavigation: SessionObserver {
         if usesSplitChats {
             select(.room(id: group.id))
         } else if pushedChats.contains(where: { $0.id == group.id && $0.path == chatPath }) {
-            isProfilePresented = false
+            lowerShellSheets()
             selectedTab = .chat
         } else {
             openInChat(ChatDestination(group: group))
@@ -177,6 +214,34 @@ final class AppNavigation: SessionObserver {
 
     func popExploreToRoot() {
         explorePath = NavigationPath()
+    }
+
+    func popCoachesToRoot() {
+        coachesPath = NavigationPath()
+    }
+
+    /// Pushes `destination` over what the Coaches stack shows: the way a pane of the root opens a page (the
+    /// conversation with whoever booked), so the page stands on the path a landing judges the stack by.
+    func pushOnCoaches(_ destination: some Hashable) {
+        coachesPath.append(destination)
+    }
+
+    /// Lands on the Coaches root with `segment` showing, whatever was pushed there: where a request just sent and
+    /// a notice about a booking take the user. Nothing moves in a build without the tab.
+    func showCoaches(_ segment: CoachesSegment) {
+        guard shows(.coaches) else { return }
+        lowerShellSheets()
+        selectedTab = .coaches
+        if !coachesPath.isEmpty { coachesStack += 1 }
+        popCoachesToRoot()
+        coachesSegment = segment
+        coachesLanding += 1
+        keepsTabBarWhole = true
+    }
+
+    /// The user scrolls the root a landing showed: the bar minimises again as on every root.
+    func letTabBarMinimize() {
+        if keepsTabBarWhole { keepsTabBarWhole = false }
     }
 
     /// Where a launch lands once the session is restored: a signed-in user on Home, their groups and games; everyone
@@ -215,12 +280,15 @@ final class AppNavigation: SessionObserver {
         popHomeToRoot()
         popChatToRoot()
         popExploreToRoot()
+        popCoachesToRoot()
+        coachesSegment = .find
+        keepsTabBarWhole = false
     }
 
     /// Shows the Chats tab with the detail column at its root on `selection`; a screen pushed over the previous
     /// conversation would otherwise hide the new one.
     private func select(_ selection: ConversationSelection) {
-        isProfilePresented = false
+        lowerShellSheets()
         selectedTab = .chat
         popChatToRoot()
         selectedConversation = selection

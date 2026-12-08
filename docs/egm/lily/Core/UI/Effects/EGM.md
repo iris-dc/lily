@@ -10,7 +10,11 @@ value, the 4x4 mesh geometry (`AuroraGeometry`), the role layout and opacities o
 one main-actor UIKit switch, `LaunchAnimations`, which keeps UIKit's animations off from process start until the
 shell's first frame has committed so the iOS 26 tab bar places its selection pill instead of sliding it, and, since
 2026-12-04, one UIKit gesture, `TouchDownGesture` over `TouchDownRecognizer`, which tells a view that a finger has
-landed on it at once, where a button inside a scroll view learns it late (the press of every `lilyTextButton`). The
+landed on it at once, where a button inside a scroll view learns it late (the press of every `lilyTextButton`),
+and, since 2026-12-07, one SwiftUI mask, `BottomEdgeFade`, which lets a scrolling list fade out into the bar pinned
+under it (moved here from the interests page when a wizard step came to need it too), and, since 2026-12-08, a
+second in the same file, `SheetTopFade`, which keeps a form that scrolls in a sheet out of the band the sheet's
+grabber stands in and fades its rows out under that band. The
 views that draw the aurora and the grain (`AuroraBackground`, `FilmGrainOverlay`, `ContentScreen`) and the text
 button's label that wears the gesture are in [Components](../Components/EGM.md); the
 colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opacity and seed is a
@@ -60,6 +64,17 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `final class TouchDownRecognizer: UIGestureRecognizer`
   [`lily/Core/UI/Effects/TouchDownGesture.swift:TouchDownRecognizer`], with `var onChange: ((Bool) -> Void)?` and
   the four touch callbacks and `reset()` overridden.
+- `struct BottomEdgeFade: View` [`lily/Core/UI/Effects/BottomEdgeFade.swift:BottomEdgeFade`] (2026-12-07; private
+  to `InterestsOnboardingScreen.swift` before), main-actor isolated, no inputs: a view meant as the argument of
+  `.mask`. Callers: the interests page ([Interests Views](../../../Features/Interests/Views/EGM.md)),
+  `WizardStepScaffold` for a step that fades into its bar (`fadesIntoBar`, which the five steps of the
+  become-a-coach flow pass; [Create Views](../../../Features/Create/Views/EGM.md)) and the review sheet while its
+  Post button is pinned under the form (`CoachReviewSheet`, `lily/Features/Coaches/Views`).
+- `struct SheetTopFade: View` [`lily/Core/UI/Effects/BottomEdgeFade.swift:SheetTopFade`] (2026-12-08), main-actor
+  isolated, no inputs: the top of a mask for a form that scrolls in a sheet, a view of a fixed height that the
+  caller stacks over whatever masks the rest. One caller, the review sheet (`CoachReviewSheet`,
+  [Coaches Views](../../../Features/Coaches/Views/EGM.md)), with `BottomEdgeFade` or a plain `Rectangle` under
+  it.
 
 ## Invariants
 
@@ -130,9 +145,25 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   scroll view a `ButtonStyle`'s `isPressed` turns true about 150 ms after the finger lands (151 to 152 ms measured
   in the sign-in sheet), since the scroll view first rules out a scroll, and for a quick tap on and off in the
   same instant; a recognizer hears the touch at once (`docs/notes/design-and-ui.md`, 2026-12-04 round 4).
+- `BottomEdgeFade` (2026-12-07) is opaque over the whole of what it masks except a strip at the bottom,
+  `DesignTokens.Layout.pinnedBarFadeHeight` tall, where it runs from opaque to clear: the masked list is drawn in
+  full down to that strip and fades out inside it, instead of being cut in a line where the bar begins. It fades
+  the bottom edge alone; a caller whose list scrolls on under the navigation bar gives the mask
+  `.ignoresSafeArea(edges: .top)` so the top stays whole (the interests page and the wizard's scaffold do; the
+  review sheet has no bar over its list and stands the mask under `SheetTopFade`), and every caller ends its
+  content in the
+  same height of padding so the last row can be scrolled clear of the fade
+  [`lily/Core/UI/Effects/BottomEdgeFade.swift:BottomEdgeFade.body`].
+- `SheetTopFade` (2026-12-08) is a `VStack(spacing: 0)` of a clear band `DesignTokens.Layout.sheetGrabberRoom`
+  (16 pt) tall over a gradient from clear to opaque `DesignTokens.Layout.sheetTopFadeHeight` (24 pt) tall, so it
+  is 40 pt tall whatever it masks: nothing shows in the band the sheet's grabber stands in, and a row scrolled
+  up fades out under it instead of running on beneath the grabber. It masks the top alone; the caller puts it
+  first in a `VStack(spacing: 0)` over the mask of the rest, and pads its form's top by the same two tokens, so
+  at rest the form begins where the fade ends and nothing of it is dimmed
+  [`lily/Core/UI/Effects/BottomEdgeFade.swift:SheetTopFade.body`].
 - Isolation: `AuroraGeometry`, `AuroraRole`, `AuroraPalette`, `AuroraReveal` and `FilmGrain` are `nonisolated` and free
-  of asset symbols, so they are `Sendable` and testable off the main actor; `LaunchAnimations`, `TouchDownGesture`
-  and `TouchDownRecognizer` are main-actor isolated.
+  of asset symbols, so they are `Sendable` and testable off the main actor; `LaunchAnimations`, `TouchDownGesture`,
+  `TouchDownRecognizer`, `BottomEdgeFade` and `SheetTopFade` are main-actor isolated.
 
 ## Side Effects
 
@@ -170,3 +201,7 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   touch-down and never drawn for a quick tap; after, the dim 1 ms after touch-down at every press length
   (`resend-press-before.log`, `resend-press-after.log` under
   `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-04-corrections/round4/`; `docs/notes/design-and-ui.md`).
+- `BottomEdgeFade` (2026-12-07) has no unit test: a mask is checked as rendered, on the interests page, on the
+  steps of the become-a-coach flow and on the review sheet once it is written in, by screenshot on a simulator
+  per `AGENTS.md`. `SheetTopFade` (2026-12-08) has none either: it is checked as rendered on the review sheet,
+  at rest and with the form scrolled under the grabber, the same way.

@@ -32,13 +32,15 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Changes: [`./Changes/EGM.md`](./Changes/EGM.md) - when a cached backend answer can be reused and when it must be
   fetched again (`ContentFreshness`), the app-wide change counters (`ChangeTracker`), what a list shows for a state
   (`ListState`), the app-lifetime stores' load bookkeeping (`StoreLoader`), and the snapshot layer that keeps a
-  list's last answer on the device (`ListSnapshotStore`, `FileListSnapshotStore`).
+  list's last answer on the device (`ListSnapshotStore`, `FileListSnapshotStore`). Since 2026-12-07 a store that
+  records a change for its own write stamps itself current for that one change only
+  (`acknowledge(version:after:)`), so a change it had not read yet is still read.
 - Concurrency: [`./Concurrency/EGM.md`](./Concurrency/EGM.md) - six helpers giving async code its cancellation and
   ordering rules: `Deadline`, `HeadStart`, `SingleFlight`, `SlotGate`, `DetachedWork`, and the injectable `Sleep`.
 - Currency: [`./Currency/EGM.md`](./Currency/EGM.md) - the currency the user types prices in and judges the price cap
   in (`CurrencyStore`: the Profile choice, else the device region's, else the default); prices on events keep their
   own currency, nothing is converted.
-- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (111 cases, `wrapping(_:)`,
+- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (133 cases, `wrapping(_:)`,
   `isCancellation(_:)`); `ErrorCenter`, the one funnel that shows it; `ErrorMessageMapper`, one exhaustive switch
   routing to per-area `nonisolated extension` files.
 - Foundation: [`./Foundation/EGM.md`](./Foundation/EGM.md) - `String.trimmed` and `nonBlankTrimmed`, how every typed
@@ -51,22 +53,35 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
 - Logging: [`./Logging/EGM.md`](./Logging/EGM.md) - the one log facade (`Logging`, `LogCategory`) and the `os`
   conformer the composition root installs; ids only, never secrets.
 - Navigation: [`./Navigation/EGM.md`](./Navigation/EGM.md) - `AppNavigation`: the selected tab, the Home and Chats
-  paths, the conversation the Chats split view shows; a sign-out resets every per-user path, and one asked for
+  paths (and, bound by their roots for the tab bar's fade, Explore's and, since 2026-12-06, the Coaches stack's,
+  with the pane the Coaches root shows and, since 2026-12-07, the landing on that root from elsewhere,
+  `showCoaches(_:)`, which starts a new stack when pages were pushed and keeps the tab bar whole until the root
+  is scrolled; a pane of that root opens a page over itself through `pushOnCoaches(_:)`, and in a build without
+  the tab, `shows(_:)`, a landing moves nothing), the conversation the Chats split view shows; whatever shows a
+  screen under or beside the shell's own sheets lowers the profile sheet and the review of a session together
+  (`lowerShellSheets()`, 2026-12-07); a sign-out resets every
+  per-user path, and one asked for
   inside the app first lowers the profile sheet and covers the shell with the landing (`leaveShell()`,
   `isLeavingShell`; 2026-12-04), so the session ends out of sight and nothing reaches the shell meanwhile.
   `InviteLinkRouter`
   (2026-12-02): the group chat invite link the app was opened with, kept behind the sign-in until its join sheet is
-  done with it.
+  done with it; a link it keeps lowers the shell's sheets.
 - Networking: [`./Networking/EGM.md`](./Networking/EGM.md) - the seam to Laurel: `APIClient` and
   `URLSessionAPIClient`, `APIRequest`, `APIFailureMapping.swift` (`BackendErrorCode` exhaustive, 401 to `sessionExpired`,
-  429 to `rateLimited`), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat), `LostAnswer` (the read-back after a
+  429 to `rateLimited`; 78 codes since 2026-12-07), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat; a
+  refusal the caller names as expected, `isExpected`, logs at warning and a fault at error, on `WriteGate` and,
+  since 2026-12-07, on `CreateFlow`),
+  `LostAnswer` (the read-back after a
   lost answer every write shares), `CreateFlow` (a create whose answer was lost is refetched under its client id, a
   reused id is updated), `ProgressDataTask`.
 - Preferences: [`./Preferences/EGM.md`](./Preferences/EGM.md) - how a Profile choice (language, currency) survives a
   relaunch: `ChoiceStore`, `StoredChoice`, `UserDefaultsChoiceStore`, one string per choice.
 - Push: [`./Push/EGM.md`](./Push/EGM.md) - `PushCoordinator` keeps Laurel's device registry in step with this device,
-  asks for the permission after the user committed to a game, opens the event or match behind a tapped reminder,
-  unregisters before a sign-out; failures are logged, never shown.
+  asks for the permission after the user committed to a game, opens the event or match behind a tapped reminder
+  and, since 2026-12-07, the pane of a booking behind a tapped booking notification (two more kinds a device may
+  mute, `booking_update` and `booking_reminder`; in a build without the coaches feature the payload reader makes
+  no booking tap and Settings offers no switch for the two), unregisters before a sign-out; failures are logged,
+  never shown.
 - Realtime: [`./Realtime/EGM.md`](./Realtime/EGM.md) - `RealtimeSessionController`, the one realtime connection of a
   signed-in foregrounded app: subscribes the user's channel plus the open room and recent groups, applies envelopes
   to the chat room cache and the stores, renews before token expiry, backs off on failures, follows channel epochs and
@@ -76,13 +91,17 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   batches (`InteractionRecorder`, `RemoteInteractionRecorder`, `NoOpInteractionRecorder`); ids, types and flags only,
   never a guest.
 - System: [`./System/EGM.md`](./System/EGM.md) - the `Pasteboard` seam, `Calendar.nextFullHour(after:)`,
-  `FileManager.removeItemIfPresent(at:)`.
+  `FileManager.removeItemIfPresent(at:)`, and `TimeInterval.minute` (2026-12-06), `.hour` and `.day`.
 - UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and field
   modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftScreen` and `DraftSheet`), Layout
   (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, grids, `readableColumn`, `lilyFormSheet`,
-  tab-bar hiding), Effects (the `nonisolated` aurora and grain arithmetic, `LaunchAnimations`, and `TouchDownGesture`,
-  a finger heard as it lands, behind the text buttons' press; 2026-12-04), Theme (`LilyTheme`)
-  and Interfaces (`DraftSubmitting`).
+  tab-bar hiding, and since 2026-12-07 `WindowPresentationProbe` and `restsOnItsEnd(marker:)` over the pure
+  `ScrollEnd`, a list that opens on its end and stays there), Effects (the `nonisolated` aurora and grain
+  arithmetic, `LaunchAnimations`, `TouchDownGesture`,
+  a finger heard as it lands, behind the text buttons' press; 2026-12-04, and `BottomEdgeFade`, the mask a list
+  fades into its pinned bar with; 2026-12-07), Theme (`LilyTheme`)
+  and Interfaces (`DraftSubmitting` and, since 2026-12-07, `PresentationProbing`: whether something is presented
+  over the app's root).
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and
   `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`.

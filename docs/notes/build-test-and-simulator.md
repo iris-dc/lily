@@ -257,3 +257,69 @@ slower than `typeText`). The table is `log-keystrokes-lost-at-the-composers-line
 `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-05-corrections/`; the modifier's side is in
 `shell-and-navigation.md`, the 2026-12-06 paragraph of its 2026-12-05 entry. The nine iPhone UI classes and the
 iPad class are run on the final tree before the commit.
+
+## 2026-12-08: the coaches classes placed in shards by measured seconds, and what the close-out's runs taught
+
+**The shards.** The coaches feature added four UI classes; its slices had put one in each shard by class count,
+with no timings. The close-out measured every class on this Mac (the reserved iPhone 17 Pro class simulator,
+iOS 26.5, `-parallel-testing-enabled NO`, one run each, seconds of test time summed from the `Test Case ...
+passed (N seconds)` lines): the coaches classes and nine others from the review-fix gate's logs
+(`build/results/y6a-gate-ui-{a,b,c}.log`), the five that gate did not run from a run of their own
+(`y6b-measure-rest.log`). The close-out's own gate ran fourteen of them again on the final tree
+(`y6b-gate-ui.log`, 128 tests in 4,653 s): every class within 5 s of the table, the coaches classes at 236, 181,
+160 and 143 s.
+
+| Class | Tests | Seconds |
+|---|---|---|
+| `LilyChatTests` | 25 | 882 |
+| `LilyTournamentTests` | 15 | 612 |
+| `LilySmokeTests` | 18 | 535 |
+| `LilyEventEditTests` | 9 | 458 |
+| `LilySignInTests` | 19 | 418 |
+| `LilyGroupsTests` | 12 | 390 |
+| `LilyGroupChatTests` | 8 | 330 |
+| `LilyProfileTests` | 8 | 317 |
+| `LilyCoachingTests` | 5 | 235 |
+| `LilySettingsTests` | 9 | 213 |
+| `LilyCoachesTests` | 6 | 178 |
+| `LilyRosterTests` | 6 | 173 |
+| `LilyCoachBookingTests` | 4 | 156 |
+| `LilyCoachReviewTests` | 3 | 143 |
+| `LilyPeopleTests` | 4 | 122 |
+| `LilyStateTests` | 3 | 79 |
+| `LilyDiscoverTests` | 2 | 75 |
+| `LilyLanguageTests` | 1 | 31 |
+
+Without the coaches classes the four shards stood at 1,274, 1,109, 992 and 1,260 s. By class count they had
+become 1,417, 1,344, 1,170 and 1,416 s (247 s between the lightest and the heaviest). Placed by the seconds:
+shard 1 keeps Chat, Profile and Discover, 1,274 s; shard 2 takes `LilyCoachingTests`, 1,344 s; shard 3, the
+lightest, takes `LilyCoachesTests` and `LilyCoachBookingTests`, 1,326 s; shard 4 takes `LilyCoachReviewTests`,
+1,403 s: 129 s between the lightest and the heaviest, the mean 1,337 s. No placement of the four does better
+than 129 s. These are a Mac's seconds; `ci.sh`'s comment still gives the runner's figure from before the
+feature ("about 18 minutes of tests each"), and each shard is now 0 to 334 Mac seconds longer, against a job
+limit of 60 minutes: read the next CI run's shard times before trusting it. The iPad class gained three walks
+(`LilyIPadTests+Coaches.swift`, 27, 28 and 33 s): 10 tests in 216 s before, 13 in 300 s now.
+
+**A device that ran another build's test runner executes none of a class added since.** The first run of a
+throwaway capture class printed `Executed 0 tests` and `** TEST EXECUTE SUCCEEDED **` (xcodebuild exits 0); the
+class was in the built bundle, the same run on the other simulator found its class. After `xcrun simctl
+shutdown` and `boot` of the device the same command ran the tests. So the rule "restart the device after
+deleting a UI test" holds for adding one too, and `ci.sh`'s `require_executed_tests` is what keeps such a run
+from passing as green.
+
+**Two simulators run from one build.** After one `xcodebuild build-for-testing`, two `xcodebuild
+test-without-building` runs on the same `-derivedDataPath`, one on the iPhone and one on the iPad, each with its
+own `-resultBundlePath`, ran side by side without disturbing each other (the capture runs of the close-out). A
+build while a test run is out was not tried.
+
+**A pixel proof against another branch without touching the checkout.** To prove that a shared screen draws as
+on `staging`: `git archive --format=tar --output=<tar> staging`, unpack it under `/tmp`, copy the same throwaway
+capture class into its `lilyUITests/`, `xcodebuild build-for-testing` there with its own `-derivedDataPath` and
+`-clonedSourcePackagesDirPath` pointing at the worktree's `build/DerivedData/SourcePackages` (no second clone of
+the packages; about eight minutes on this Mac), run the class from both builds on the same simulator with the
+status bar pinned (`xcrun simctl status_bar <udid> override --time 9:41 ...`, restarting the device between the
+two runners), and compare the PNGs pair by pair (`PIL.ImageChops.difference`; `/tmp/coaches/y6b/compare.py`).
+With `-freeze-aurora` the app draws the same pixels twice: of the creation flows' fourteen pages nine were
+identical to the last bit and five differed by at most 3 of 255 on under 0.4 % of their pixels, in one band
+each (the bottom bar's capsule, the discard alert: system glass). The record of what was compared is in
+`coaches.md`, the close-out.

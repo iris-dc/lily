@@ -14,6 +14,8 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
     let eventInvite: EventInvitePayload?
     let eventCancelled: EventCancelledPayload?
     let groupOwnershipTransferred: GroupOwnershipTransferredPayload?
+    /// What the five booking kinds carry: the session the notice is about and which side it was written for.
+    let booking: BookingNoticePayload?
 
     init(id: String,
          kind: InboxItemKind,
@@ -24,7 +26,8 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
          matchReminder: MatchReminderPayload? = nil,
          eventInvite: EventInvitePayload? = nil,
          eventCancelled: EventCancelledPayload? = nil,
-         groupOwnershipTransferred: GroupOwnershipTransferredPayload? = nil) {
+         groupOwnershipTransferred: GroupOwnershipTransferredPayload? = nil,
+         booking: BookingNoticePayload? = nil) {
         self.id = id
         self.kind = kind
         self.createdAt = createdAt
@@ -35,10 +38,15 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
         self.eventInvite = eventInvite
         self.eventCancelled = eventCancelled
         self.groupOwnershipTransferred = groupOwnershipTransferred
+        self.booking = booking
     }
 
-    /// Whether this build can draw the item: a known kind with its payload.
-    var isVisible: Bool {
+    /// Whether this build can draw the item: a known kind with its payload, of a feature the build carries.
+    var isVisible: Bool { isVisible(coaches: AppConfig.FeatureFlags.coaches) }
+
+    /// `coaches` says whether the build carries the coaches feature; without it a booking notice is drawn, counted
+    /// and captioned no more than a kind the build does not know, since the pane it leads to is not there.
+    func isVisible(coaches: Bool) -> Bool {
         switch kind {
         case .groupInvite: invite != nil
         case .eventReminder: reminder != nil
@@ -47,6 +55,8 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
         case .eventInvite: eventInvite != nil
         case .eventCancelled: eventCancelled != nil
         case .groupOwnershipTransferred: groupOwnershipTransferred != nil
+        case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder:
+            coaches && booking != nil
         case .unknown: false
         }
     }
@@ -68,13 +78,15 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
                          matchReminder: matchReminder,
                          eventInvite: eventInvite?.responding(status, at: date),
                          eventCancelled: eventCancelled,
-                         groupOwnershipTransferred: groupOwnershipTransferred)
+                         groupOwnershipTransferred: groupOwnershipTransferred,
+                         booking: booking)
     }
 }
 
-/// `group_invite`, `event_reminder`, `tournament_invite`, `match_reminder`, `event_invite`, `event_cancelled` or
-/// `group_ownership_transferred`; anything else keeps its name, so a page or a stream from a newer backend still
-/// decodes.
+/// `group_invite`, `event_reminder`, `tournament_invite`, `match_reminder`, `event_invite`, `event_cancelled`,
+/// `group_ownership_transferred` or one of the five notices about a booking (`booking_requested`,
+/// `booking_approved`, `booking_declined`, `booking_cancelled`, `booking_reminder`); anything else keeps its name,
+/// so a page or a stream from a newer backend still decodes.
 nonisolated enum InboxItemKind: WireNamedKind {
     case groupInvite
     case eventReminder
@@ -83,10 +95,17 @@ nonisolated enum InboxItemKind: WireNamedKind {
     case eventInvite
     case eventCancelled
     case groupOwnershipTransferred
+    case bookingRequested
+    case bookingApproved
+    case bookingDeclined
+    case bookingCancelled
+    case bookingReminder
     case unknown(String)
 
     static let known: [InboxItemKind] = [.groupInvite, .eventReminder, .tournamentInvite, .matchReminder,
-                                         .eventInvite, .eventCancelled, .groupOwnershipTransferred]
+                                         .eventInvite, .eventCancelled, .groupOwnershipTransferred,
+                                         .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled,
+                                         .bookingReminder]
 
     private static let groupInviteName = "group_invite"
     private static let eventReminderName = "event_reminder"
@@ -95,6 +114,11 @@ nonisolated enum InboxItemKind: WireNamedKind {
     private static let eventInviteName = "event_invite"
     private static let eventCancelledName = "event_cancelled"
     private static let groupOwnershipTransferredName = "group_ownership_transferred"
+    private static let bookingRequestedName = "booking_requested"
+    private static let bookingApprovedName = "booking_approved"
+    private static let bookingDeclinedName = "booking_declined"
+    private static let bookingCancelledName = "booking_cancelled"
+    private static let bookingReminderName = "booking_reminder"
 
     var wireName: String {
         switch self {
@@ -105,6 +129,11 @@ nonisolated enum InboxItemKind: WireNamedKind {
         case .eventInvite: Self.eventInviteName
         case .eventCancelled: Self.eventCancelledName
         case .groupOwnershipTransferred: Self.groupOwnershipTransferredName
+        case .bookingRequested: Self.bookingRequestedName
+        case .bookingApproved: Self.bookingApprovedName
+        case .bookingDeclined: Self.bookingDeclinedName
+        case .bookingCancelled: Self.bookingCancelledName
+        case .bookingReminder: Self.bookingReminderName
         case .unknown(let name): name
         }
     }

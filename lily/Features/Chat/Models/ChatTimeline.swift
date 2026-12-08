@@ -14,6 +14,8 @@ nonisolated enum ChatTimeline {
         var currentUserID: String?
         var groupingWindow: TimeInterval = AppConfig.Chat.groupingWindow
         var calendar = Calendar.autoupdatingCurrent
+        /// Whether the build carries the coaches feature: without it a session request is a kind it does not know.
+        var showsBookings = AppConfig.FeatureFlags.coaches
     }
 
     /// One room's rows, kept until their inputs change: the transcript's body runs once a frame while a row arrives
@@ -82,10 +84,13 @@ nonisolated enum ChatTimeline {
         return rows
     }
 
-    /// A blocked sender's rows are hidden, and so is a row of a kind this build does not know: nothing is better than
-    /// a wrong line, and the day dividers and runs are judged over what is shown.
+    /// A blocked sender's rows are hidden, and so is a row of a kind this build does not know, a session request
+    /// in a build without coaches (a card that leads to a tab that is not there) and one that lost its booking
+    /// (deleted: a card about nothing): nothing is better than a wrong line, and the day dividers and runs are
+    /// judged over what is shown.
     private static func isShown(_ message: ChatMessage, _ input: Input) -> Bool {
-        !input.blockedUserIDs.contains(message.senderUserId) && !message.kind.isUnknown
+        guard !input.blockedUserIDs.contains(message.senderUserId), !message.kind.isUnknown else { return false }
+        return message.kind != .bookingRequested || (input.showsBookings && message.booking != nil)
     }
 
     /// The caller's newest message runs on into their first unsent one as it will once that is stored, so the

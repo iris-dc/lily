@@ -7,13 +7,19 @@ Source: `lily/Features/People/ViewModels/`
 `UserProfileViewModel` is the model of another person's profile screen: it loads a `UserProfile` through
 `UserRepository`, exposes a three-case `State`, and offers one write, `message()`, which starts (or answers again) the
 direct conversation with the person, puts it into Mine and hands the conversation to the view through
-`openedConversation`, which pushes its chat on the profile's own stack, so Back returns to the profile. Failures go through a `WriteGate` and the
+`openedConversation`, which pushes its chat on the profile's own stack, so Back returns to the profile. Since
+2026-12-06 (slice Y2 of the coaches plan) the write itself is `ConversationStarting`'s
+([Interfaces](../Interfaces/EGM.md); `ConversationStarter` in [Implementations](../Implementations/EGM.md) holds
+the `WriteGate` and the Mine insert this class held until then), shared with a coach's page and the Coaching
+pane. A failed load goes to the
 shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](../Views/EGM.md).
 
 ## Interface
 
 - `@Observable final class UserProfileViewModel` `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`;
-  `init(destination: UserProfileDestination, repository: any UserRepository, identity: any IdentityProvider, myGroups: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay)`.
+  `init(destination: UserProfileDestination, repository: any UserRepository, identity: any IdentityProvider, conversations: any ConversationStarting, errorCenter: ErrorCenter, logger: any Logging)`
+  (2026-12-06: `conversations` in place of `myGroups: MyGroupsStore` and `tryAgainDelay:`, which went to
+  `ConversationStarter`).
 - `enum State: Equatable { case loading; case loaded(UserProfile); case failed }`
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel.State]`.
 - `destination: UserProfileDestination`; read-only `state` (starts `.loading`) and `isStartingConversation`;
@@ -22,7 +28,8 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   (`destination.userId`), `displayName` (`profile?.displayName ?? destination.displayName`), `profile: UserProfile?`
   (the payload of `.loaded`), `isSelf` (`identity.currentUserID == userID`), `canMessage`
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`.
-- `func load() async`, `func message() async`; private `gate: WriteGate`, `hasLoggedOpen`, `logOpenOnce()`.
+- `func load() async`, `func message() async`; private `hasLoggedOpen`, `logOpenOnce()` (the private `gate:
+  WriteGate` left 2026-12-06).
 
 ## Invariants
 
@@ -34,18 +41,18 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   `[lily/Features/People/Models/UserProfileDestination.swift:UserProfileDestination]`.
 - `message()` is single-flight: `guard canMessage, !isStartingConversation`, the flag set and reset with `defer`
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`.
-- Order inside the gate: `repository.startConversation(with:)`, then `myGroups.add(conversation)`, then the log line,
-  then `openedConversation = conversation`, so the conversation is in Mine (and on the Chats tab) before its chat opens
-  in place `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`.
+- `message()` awaits `conversations.start(with: userID)` and sets `openedConversation` only when it answers a
+  conversation, which is then already in Mine (and on the Chats tab) before its chat opens in place; a `nil`
+  answer (a failure the starter reported, or a cancellation) changes nothing here (2026-12-06; until then the
+  order ran inside this class's own gate: `repository.startConversation(with:)`, `myGroups.add(conversation)`,
+  the log line, `openedConversation = conversation`) `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`.
 - `load()` logs the open once per instance however often the view's `.task` restarts, sets `.loading` only when no
   profile is held, and on a failure keeps a loaded profile on screen (`.failed` only when `profile == nil`); a
   cancellation is silent `[lily/Features/People/ViewModels/UserProfileViewModel.swift:load]`,
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:logOpenOnce]`.
-- The `WriteGate` is built with category `.groups`, `tryAgainDelay` (400 ms by default) and
-  `report: { reporter.report($0) }`, `isExpected` left at its default, so every failed write logs at error; the gate
-  repeats one `TRY_AGAIN` through `LostRace.attemptTwice`, answers `false` silently on cancellation, and the Bool is
-  discarded `[lily/Features/People/ViewModels/UserProfileViewModel.swift:init]`,
-  `[lily/Core/Networking/WriteGate.swift:WriteGate.run]`, `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
+- This class holds no `WriteGate` since 2026-12-06: the gate, its `.groups` category, the one `TRY_AGAIN` repeat
+  and the report to the popup are `ConversationStarter`'s ([Implementations](../Implementations/EGM.md))
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:init]`.
 - `UserProfile.bio`, `sharedGroups`, `sharedEvents` and `sharedTournaments` pass through untouched: no filtering or
   sorting here
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`.
@@ -53,20 +60,21 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
 
 ## Side Effects
 
-- `repository.profile(userID:)` on every `load()`; `repository.startConversation(with:)` inside
-  `gate.run("Starting a conversation with <id>")` `[lily/Features/People/ViewModels/UserProfileViewModel.swift:load]`,
+- `repository.profile(userID:)` on every `load()`; `conversations.start(with: userID)` from `message()`
+  (2026-12-06), behind which the injected starter sends `startConversation`, adds the conversation to Mine, logs
+  "Conversation <id> started with <id>" and reports a failure
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:load]`,
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`.
-- `myGroups.add(conversation)`: `MyGroupsStore.add` removes a same-id entry, inserts per `SportGroup.mineOrder` and
-  records a change `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`,
-  `[lily/Features/Groups/State/MyGroupsStore.swift:add]`.
-- `errorCenter.report(error)` on a failed load and, through the gate, on a failed write
+- `errorCenter.report(error)` on a failed load; a failed write is reported by the starter, not here
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:load]`.
-- Logging under `.groups`: info "Profile <id> opened" once, info "Conversation <id> started with <id>", error
+- Logging under `.groups`: info "Profile <id> opened" once, error
   "Loading profile <id> failed" `[lily/Features/People/ViewModels/UserProfileViewModel.swift:logOpenOnce]`,
-  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`,
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:load]`.
-- No `Task {}` spawns, no `.errorPopup` mounts, no direct `ErrorCenter` calls.
+- No `Task {}` spawns and no `.errorPopup` mounts; the failed load's report is its one direct `ErrorCenter` call
+  since 2026-12-06.
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (`lilyTests/People/UserProfileViewModelTests.swift`).
+- Run: `./scripts/ci.sh unit` (`lilyTests/People/UserProfileViewModelTests.swift`, which builds the view model
+  over a real `ConversationStarter` since 2026-12-06, so its message tests still walk the gate and the Mine
+  insert; the starter's own suite is `lilyTests/People/ConversationStarterTests.swift`).

@@ -10,7 +10,8 @@ user-edit flag behind the discard confirmation and the submit lock the chrome re
 kind view-model types (`EventModel: EventDraftEditing`, `GroupModel: GroupDraftEditing`,
 `TournamentModel: TournamentDraftEditing`), so the shell stays statically typed and only the composition root
 (`lily/App/AppDependencies+Create.swift`, whose `AppCreationWizardModel` typealias call sites hold) names concrete
-types; the pages read it through `CreationWizardControlling`
+types; the pages read it through `CreationWizardControlling`, the creation flow's name for
+`WizardControlling<CreationStep>` since 2026-12-07
 ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)), which `CreationWizardModel+Gating.swift` conforms to.
 `CreationWizardFactories` carries the injected factory closures, one per kind. The draft's judging stays with the
 kind's view model; this type only routes its issues through `CreationSteps` and logs the flow's key events.
@@ -55,8 +56,11 @@ kind's view model; this type only routes its issues through `CreationSteps` and 
   pristine draft the factory made, with `prepare()`'s own write excluded by shape — a coordinate the user neither
   picked on the map (`spotPickedOnMap`) nor took from a suggestion (`suggestedName`) is read as if unchanged — so an
   edit during prepare's await counts and the proposal alone never does. One generic rule serves every kind over the
-  shared place bookkeeping (`CreationWizardModel.isUserEdit(_:since:)` over `PlacePickingDraft & Equatable`,
-  [`../../Events/Models/EGM.md`](../../Events/Models/EGM.md)).
+  shared place bookkeeping: since 2026-12-07 it is the drafts' own, `PlacePickingDraft.isUserEdit(since:)` for an
+  `Equatable` draft ([`../../Events/Models/EGM.md`](../../Events/Models/EGM.md)), which `noteDraftChanged()` asks
+  of the entered kind's draft against the pristine one (`CreationWizardModel.noteDraftChanged`; the model's
+  private `isUserEdit(_:since:)` before) and the become-a-coach flow asks the same way (`CoachWizardModel`,
+  [`../../Coaches/ViewModels/EGM.md`](../../Coaches/ViewModels/EGM.md)).
 - Gating routes through `CreationSteps` per kind: `allowsNext(from:)` is the step-owns-no-live-issue rule,
   `firstBlockingIssue(on:)` the first owned issue in field order wrapped as `CreationIssue`,
   `blockingMessage(on:)` its copy through the kind's branding (`AppBranding.Events.Create.message(for:)`,

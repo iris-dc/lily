@@ -12,10 +12,13 @@ struct UserProfileViewModelTests {
         UserProfileViewModel(destination: destination,
                              repository: users,
                              identity: harness.identity,
-                             myGroups: harness.store,
+                             conversations: ConversationStarter(repository: users,
+                                                                myGroups: harness.store,
+                                                                errorCenter: harness.errorCenter,
+                                                                logger: harness.logger,
+                                                                tryAgainDelay: .zero),
                              errorCenter: harness.errorCenter,
-                             logger: harness.logger,
-                             tryAgainDelay: .zero)
+                             logger: harness.logger)
     }
 
     @Test func loadShowsTheProfileAndLogsTheOpenOnce() async {

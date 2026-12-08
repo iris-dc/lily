@@ -17,6 +17,9 @@ final class InboxStore: SessionObserver {
     private let loader: StoreLoader
     /// The id to page before for the earlier page, when the last page named one.
     private var olderCursor: String?
+    /// Told of every item that arrives live, so what the item is about can be read again (a booking's notice makes
+    /// the coaches lists stale). Not observed: it is wiring, set once by the composition root.
+    @ObservationIgnored var onLiveItem: ((InboxItem) -> Void)?
 
     private let repository: any InboxRepository
     private let identity: any IdentityProvider
@@ -129,6 +132,7 @@ final class InboxStore: SessionObserver {
             items.insert(item, at: items.firstIndex { $0.id > item.id } ?? items.endIndex)
             logger.debug(.inbox, "Inbox item \(item.id) arrived (\(item.kind.wireName))")
         }
+        onLiveItem?(item)
     }
 
     /// The item as an accept or a decline just answered it; one not held (a page that moved on) is left out.

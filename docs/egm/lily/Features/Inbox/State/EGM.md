@@ -8,7 +8,9 @@ Source: `lily/Features/Inbox/State/`
 inbox row need it before the screen is ever opened. It loads the newest page through the shared `StoreLoader` (the
 lists' staleness rules, one request at a time, answers for a previous caller dropped), pages earlier items on demand,
 applies live items the realtime controller hands it, keeps the read marker, and clears everything on sign-out as a
-`SessionObserver`. Items are ascending by id (server ULIDs), so the newest is last.
+`SessionObserver`. Items are ascending by id (server ULIDs), so the newest is last. Since 2026-12-07 every live
+item is also handed on to one listener (`onLiveItem`), which the composition root uses to mark the coaches lists
+stale when a booking notice arrives.
 
 ## Interface
 
@@ -20,6 +22,9 @@ applies live items the realtime controller hands it, keeps the read marker, and 
 - `func loadIfStale() async`, `func reload() async`, `@discardableResult func loadOlder() async -> Bool` (whether
   items not held before arrived), `func apply(_ item: InboxItem)` (a live `inbox_item`), `func replace(_ item: InboxItem)`
   (an answered invite), `func markRead() async`, `func sessionDidEnd()` `[lily/Features/Inbox/State/InboxStore.swift]`.
+- `@ObservationIgnored var onLiveItem: ((InboxItem) -> Void)?` (2026-12-07): told of every item `apply(_:)` takes.
+  Wiring, not state: set once by the composition root, `nil` until then
+  `[lily/Features/Inbox/State/InboxStore.swift:onLiveItem]`.
 - `SessionObserver` requires `sessionWillEnd() async`, `sessionDidEnd()` and `sessionDidRestore()`
   `[lily/Core/Auth/Interfaces/SessionObserver.swift:SessionObserver]`; `InboxStore` defines `sessionDidEnd()`.
 - Consumers: [ViewModels](../ViewModels/EGM.md) and the `InboxRow` in [Views](../Views/EGM.md).
@@ -42,9 +47,19 @@ applies live items the realtime controller hands it, keeps the read marker, and 
   `[lily/Features/Inbox/State/InboxStore.swift:loadOlder]`, `[lily/Config/AppConfig+Inbox.swift:AppConfig.Inbox.pageSize]`.
 - `apply(_:)` replaces a held item by id or inserts it in id order; `replace(_:)` touches only a held item
   `[lily/Features/Inbox/State/InboxStore.swift:apply]`, `[lily/Features/Inbox/State/InboxStore.swift:replace]`.
+- `apply(_:)` calls `onLiveItem` once per live item, after the item is placed, whether it replaced a held item or
+  was inserted, and whatever its kind (the listener filters). A page (`loadIfStale`, `reload`, `loadOlder`) and
+  `replace(_:)` never call it: only what arrives live is handed on. The closure is not observed and is not cleared
+  with the session: it is the app's wiring, not the caller's data. The composition root's listener bumps the
+  coach-changes counter for an item with a `booking` payload and leaves any other alone
+  `[lily/Features/Inbox/State/InboxStore.swift:apply]`, `[lily/Features/Inbox/State/InboxStore.swift:onLiveItem]`,
+  `[lily/App/AppDependencies+Coaches.swift:wireBookingNotices]`.
 - `hasUnread` compares the newest visible item's id with the read marker: an item of a kind this build cannot draw
-  lights nothing, while `markRead()` still sends `newest.id`, hidden or not
-  `[lily/Features/Inbox/State/InboxStore.swift:hasUnread]`, `[lily/Features/Inbox/State/InboxStore.swift:markRead]`.
+  lights nothing, while `markRead()` still sends `newest.id`, hidden or not. `newestVisible` and `hasUnread` ask
+  `InboxItem.isVisible`, which hides the five booking kinds in a build with `AppConfig.FeatureFlags.coaches` off
+  (2026-12-07): such a notice then captions no Chats row and lights neither the dot nor the tab badge
+  `[lily/Features/Inbox/State/InboxStore.swift:hasUnread]`, `[lily/Features/Inbox/State/InboxStore.swift:newestVisible]`,
+  `[lily/Features/Inbox/State/InboxStore.swift:markRead]`, `[lily/Features/Inbox/Models/InboxItem.swift:isVisible]`.
 - `markRead()` sends once per newer newest id: the marker moves locally first, the answer is merged with `newer`, a
   refused PUT is a warning and never a popup, a cancellation is silent
   `[lily/Features/Inbox/State/InboxStore.swift:markRead]`.
@@ -63,9 +78,18 @@ applies live items the realtime controller hands it, keeps the read marker, and 
 - Logging under `.inbox`: info "Loaded N inbox items"; debug on an earlier page loaded or dropped, a live item updated
   or arrived, the marker moved; warning on a refused marker; error on a failed earlier page; `.cache` debug on the
   sign-out clearing `[lily/Features/Inbox/State/InboxStore.swift]`.
+- `onLiveItem?(item)` on every `apply(_:)` (2026-12-07); what the listener does is its own (in the app, a
+  `ChangeTracker.recordChange()` on the coach-changes counter for a booking notice)
+  `[lily/Features/Inbox/State/InboxStore.swift:apply]`.
 - No disk, UserDefaults, timers or spawned tasks of its own.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/InboxStoreTests.swift`, `InboxStoreReadingTests.swift`,
   `InboxStoreConcurrencyTests.swift`).
+- `onLiveItem` (2026-12-07): `lilyTests/Coaches/BookingNoticeTests.swift`,
+  `BookingNoticeTests.aLiveNoticeIsUnreadAndIsHandedOn` (a live booking notice lights `hasUnread`, is the newest
+  visible item and reaches the listener once); through the composition root,
+  `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
+  `AppDependenciesCoachNoticeTests.aLiveBookingNoticeMarksTheCoachesListsStale` (an event reminder arriving live
+  leaves the coach-changes counter alone, a booking notice moves it by one).

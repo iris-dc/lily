@@ -30,16 +30,22 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   `ChatRepository` (fourteen async routes: newest/older/newer pages, send, delete, markRead, clearHistory, upload
   tickets, attachment refresh, vote, polls, voters, pin and unpin), `ChatHistoryCache`, `AttachmentCache`,
   `MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem`; two extensions supply defaults.
-- Models: [`./Models/EGM.md`](./Models/EGM.md) - 50 files of value types: the wire shapes exchanged with Laurel's chat
-  routes, `AttachmentCaps` per room kind, drafts, `ChatRoomState` merging pages and live rows in id order, and the
+- Models: [`./Models/EGM.md`](./Models/EGM.md) - 51 files of value types: the wire shapes exchanged with Laurel's chat
+  routes (since 2026-12-07 the `booking_requested` row of a direct conversation, a session asked of a coach, with
+  its `BookingRef`; a row that lost its booking is hidden, and so is every such row in a build without the coaches
+  flag, `ChatTimeline.Input.showsBookings`), `AttachmentCaps` per room kind, drafts,
+  `ChatRoomState` merging pages and live rows in id order, and the
   presentation rules (`ChatTimeline`, `TranscriptScrollPolicy`, gallery layout, viewer geometry and motion, message
   menus, and `MessageLinks`, the memo that marks the `http` and `https` addresses in a message's words as links where
-  the host they open is spelled out, forgotten with the session, 2026-12-03); `SystemRowContent`, `SystemRowLinks` and
+  the host they open is spelled out, forgotten with the session, 2026-12-03); `SystemRowContent`, `SystemRowLinks`
+  (which bumps the events, tournaments or, since 2026-12-07, coaches change counter for a live system row) and
   `LinkedContent` are main-actor, every other type is `nonisolated`, and all are `Sendable` but `MovingPicture`.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteChatRepository` over
   `/api/groups/{id}` chat paths with a fixed fallback `AppError` per route; `MockChatRepository` (rooms above a
   per-caller history floor, echoing writes over the mock realtime bus) built from the pure `MockChatFixtures`
-  (the fixture group chat's scripted thread in `MockChatFixtures+GroupChats`, 2026-12-01);
+  (the fixture group chat's scripted thread in `MockChatFixtures+GroupChats`, 2026-12-01; one `booking_requested`
+  row per session asked between the two of a conversation, added from the mock coaches world when the room is
+  read, `MockChatRepository+Bookings`, 2026-12-07);
   `InMemoryChatHistoryCache` and `DiskAttachmentCache` (Caches/Attachments, LRU within 200 MiB, both cleared on
   sign-out); the attachment pipeline (`DeviceMediaPreparer` over image, video and file preparers,
   `URLSessionAttachmentUploader`) with its mocks; `DisplayLinkFrameClock`.
@@ -67,6 +73,8 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   both wearing the compose button that starts a group chat, `newChatComposer` from `lily/Features/GroupChats`,
   2026-12-01),
   `ConversationList`, `ChatView` with `ChatTranscript` over `MessageComposer`, bubbles, quotes, polls, pins,
-  galleries and `AttachmentViewerSheet`; scroll decisions are delegated to `TranscriptScrollPolicy` through a
+  galleries, `AttachmentViewerSheet` and `BookingRequestCard` (the session request's card, whose tap opens the
+  reader's pane of the Coaches tab, 2026-12-07); scroll decisions are delegated to `TranscriptScrollPolicy`
+  through a
   reference-type `ScrollTracker`. A link tapped in a message is routed by the transcript (`messageLinkOpening`
   over Services' `MessageLinkOpener`, 2026-12-03).

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The lists the Home and Explore tabs draw, owned for the app's lifetime rather than by a tab's tree: each starts from
+/// The lists the Home, Explore and Coaches tabs draw, owned for the app's lifetime rather than by a tab's tree: each starts from
 /// the snapshot the last run left (`ListSnapshotStore`), so a tab's first frame shows content; Explore's are loaded
 /// by `ShellSync` right after launch, so the tab holds a fresh answer before it is first opened; and a tree rebuilt
 /// for a new language, or a tab left and reopened, keeps what it had. Outliving the session, they clear with it, so
@@ -15,17 +15,22 @@ final class ShellLists: SessionObserver {
     let exploreEvents: EventListViewModel
     let discover: DiscoverGroupsViewModel
     let exploreTournaments: TournamentListViewModel
+    /// Find's coaches. Loaded when the Coaches tab first shows, not at launch: a user who never opens the tab costs
+    /// no request, and from the second launch on the tab opens on the last answer kept on the device.
+    let coaches: CoachListViewModel
 
     init(homeEvents: EventListViewModel,
          homeTournaments: TournamentListViewModel,
          exploreEvents: EventListViewModel,
          discover: DiscoverGroupsViewModel,
-         exploreTournaments: TournamentListViewModel) {
+         exploreTournaments: TournamentListViewModel,
+         coaches: CoachListViewModel) {
         self.homeEvents = homeEvents
         self.homeTournaments = homeTournaments
         self.exploreEvents = exploreEvents
         self.discover = discover
         self.exploreTournaments = exploreTournaments
+        self.coaches = coaches
     }
 
     /// What Explore does on appearance, done ahead of it: each list's position-first load (`loadIfStaleNearTheUser`),
@@ -45,6 +50,7 @@ final class ShellLists: SessionObserver {
         exploreEvents.clear()
         discover.clear()
         exploreTournaments.clear()
+        coaches.clear()
     }
 
     private func loadDiscoverIfStale() async {

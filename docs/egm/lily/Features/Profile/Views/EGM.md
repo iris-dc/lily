@@ -70,7 +70,11 @@ guest's sign-in were sheets before).
   `UIApplication.openSettingsURLString`; authorized shows one `GlassCard` `Toggle` per `NotificationKind` (accent
   tint, title and caption from `AppBranding.Notifications`, the identifier `notifications-toggle-<wire>` on the
   `Toggle` itself so a test finds the switch; the inbox footnote under them was removed the same day, owner's
-  call). The state re-reads on `.task` and whenever
+  call). The kinds are `NotificationKind.offered` since 2026-12-07 (slice Y5 of the coaches plan;
+  `NotificationKind.allCases` before): event reminders, match reminders and cancelled events as before, then the
+  two booking kinds, "Coaching updates" (`bookingUpdate`, `notifications-toggle-booking_update`) and "Session
+  reminders" (`bookingReminder`, `notifications-toggle-booking_reminder`), five switches in the cases' order
+  `[lily/Core/Push/Models/NotificationKind.swift:NotificationKind.offered]`. The state re-reads on `.task` and whenever
   `scenePhase` returns `.active` (back from the system settings).
 - `SettingsScreen(dependencies: AppDependencies, language: AppLanguage)`
   `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`: the signed-in settings pushed from the profile
@@ -267,6 +271,14 @@ guest's sign-in were sheets before).
   `DesignTokens.Layout.controlHeight` (44), so it ends on a row's edge
   `[lily/Features/Profile/Views/SettingsChoiceRow.swift:SettingsChoiceRow]`, `[lily/Config/DesignTokens+Settings.swift]`,
   `[lily/Config/DesignTokens.swift:DesignTokens.Layout.controlHeight]`.
+- The Notifications screen draws a switch for exactly the kinds of `NotificationKind.offered`, in that order,
+  and never names a kind itself (2026-12-07): the two booking kinds are offered only while
+  `AppConfig.FeatureFlags.coaches` is on, so with the coaches feature pulled from a build the screen shows the
+  three switches it showed before; each switch reads `viewModel.isEnabled(kind)` and writes
+  `viewModel.set(kind, enabled:)`, whatever the kind
+  `[lily/Features/Profile/Views/NotificationsScreen.swift:NotificationsScreen.content]`,
+  `[lily/Features/Profile/Views/NotificationsScreen.swift:NotificationsScreen.toggleRow]`,
+  `[lily/Core/Push/Models/NotificationKind.swift:NotificationKind.isAboutBookings]`.
 - The current choice carries the `.isSelected` trait and a check mark; a pick closes the popover before writing the
   selection `[lily/Features/Profile/Views/SettingsChoiceRow.swift:list]`.
 - The card's value is one line with `DesignTokens.Layout.menuLabelMinimumScale` (0.8)
@@ -324,7 +336,11 @@ guest's sign-in were sheets before).
   `testSkippingTheInterestsPageLeavesThemToProfile`, 2026-12-01, and the card's nudge for an account that existed
   and was not asked by `testAnAccountThatExistedIsNotAskedItsInterests`, 2026-12-02; the notification switches flip
   and flip back —
-  `LilySettingsTests.testNotificationSwitchesFlipInSettings`, 2026-11-26; `LilySettingsTests` the Settings
+  `LilySettingsTests.testNotificationSwitchesFlipInSettings`, 2026-11-26, which since 2026-12-07 also finds the
+  two booking switches, `notifications-toggle-booking_update` and `notifications-toggle-booking_reminder`, beside
+  the event reminders' (that every one of the five kinds is offered while the coaches flag is on is pinned in
+  the unit tests by `lilyTests/Push/BookingPushTests.swift`, `theTwoKindsAreMutedByTheirWireNames`; no test
+  runs with the flag off); `LilySettingsTests` the Settings
   push, the guest root, a language pick inside Settings, the privacy policy and the terms pushed in place with their
   first sections rendered, Sign out (`testSigningOutFromSettingsReturnsToTheLanding`: the landing's button
   appears and the shell's tab bar goes; the motion, the sheet going down while the landing fades in over the

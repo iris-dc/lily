@@ -23,11 +23,22 @@ enum WizardOnlySheet: String, Identifiable, WizardPresentable {
 }
 
 extension View {
-    /// Hosts the creation wizard over a screen: a full-screen cover on a compact width, a form sheet elsewhere, both
-    /// over the one presented item, so a width-class change mid-flow re-hosts the same flow instead of destroying it.
-    /// `sheetContent` draws the screen's other items (the wizard never reaches it). `onDismissed` runs on a real
-    /// dismissal alone — the item cleared through a presenter's binding, never a re-host — the one moment the flow's
-    /// close may be booked (the abandoned log, once and never after a create).
+    /// Hosts a wizard over a screen: a full-screen cover on a compact width, a form sheet elsewhere, both over the
+    /// one presented item, so a width-class change mid-flow re-hosts the same flow instead of destroying it.
+    /// `wizard` draws the flow (it mounts its own popup and dismissal rules); `sheetContent` draws the screen's
+    /// other items (the wizard never reaches it). `onDismissed` runs on a real dismissal alone — the item cleared
+    /// through a presenter's binding, never a re-host — the one moment the flow's close may be booked (the
+    /// abandoned log, once and never after a create).
+    func wizardPresenter<Item: WizardPresentable, Wizard: View, SheetContent: View>(
+        item: Binding<Item?>,
+        onDismissed: @escaping () -> Void,
+        @ViewBuilder wizard: @escaping () -> Wizard,
+        @ViewBuilder sheetContent: @escaping (Item) -> SheetContent
+    ) -> some View {
+        modifier(WizardPresenter(item: item, onDismissed: onDismissed, wizard: wizard, sheetContent: sheetContent))
+    }
+
+    /// Hosts the creation wizard over a screen whose sheets `sheetContent` draws.
     func creationWizardPresenter<Item: WizardPresentable, SheetContent: View>(
         item: Binding<Item?>,
         model: AppCreationWizardModel?,
@@ -35,11 +46,14 @@ extension View {
         onDismissed: @escaping () -> Void,
         @ViewBuilder sheetContent: @escaping (Item) -> SheetContent
     ) -> some View {
-        modifier(CreationWizardPresenter(item: item,
-                                         model: model,
-                                         errorCenter: errorCenter,
-                                         onDismissed: onDismissed,
-                                         sheetContent: sheetContent))
+        wizardPresenter(item: item,
+                        onDismissed: onDismissed,
+                        wizard: {
+                            if let model {
+                                CreationWizardView(model: model, errorCenter: errorCenter)
+                            }
+                        },
+                        sheetContent: sheetContent)
     }
 
     /// The host for a screen with no sheets of its own.
@@ -54,11 +68,11 @@ extension View {
     }
 }
 
-private struct CreationWizardPresenter<Item: WizardPresentable, SheetContent: View>: ViewModifier {
+private struct WizardPresenter<Item: WizardPresentable, Wizard: View, SheetContent: View>: ViewModifier {
     @Binding var item: Item?
-    let model: AppCreationWizardModel?
-    let errorCenter: ErrorCenter
     let onDismissed: () -> Void
+    /// The wizard both presenters host; it mounts its own popup and dismissal rules, so the presenters add sizing only.
+    let wizard: () -> Wizard
     let sheetContent: (Item) -> SheetContent
     @Environment(\.layoutMode) private var layoutMode
 
@@ -67,13 +81,13 @@ private struct CreationWizardPresenter<Item: WizardPresentable, SheetContent: Vi
             .sheet(item: sheetItem, onDismiss: noteRealDismissal) { presented in
                 if presented.isWizard {
                     // The grabber is hidden: the wizard refuses the swipe while the draft is dirty, not a transient lock.
-                    wizard.lilyFormSheet()
+                    wizard().lilyFormSheet()
                         .presentationDragIndicator(.hidden)
                 } else {
                     sheetContent(presented)
                 }
             }
-            .fullScreenCover(item: coverItem, onDismiss: noteRealDismissal) { _ in wizard }
+            .fullScreenCover(item: coverItem, onDismiss: noteRealDismissal) { _ in wizard() }
     }
 
     private var coverClaims: Bool { item?.presentsAsCover(on: layoutMode) ?? false }
@@ -85,13 +99,6 @@ private struct CreationWizardPresenter<Item: WizardPresentable, SheetContent: Vi
 
     private var coverItem: Binding<Item?> {
         Binding(get: { coverClaims ? item : nil }, set: { item = $0 })
-    }
-
-    /// The wizard both presenters host; it mounts its own popup and dismissal rules, so the presenters add sizing only.
-    @ViewBuilder private var wizard: some View {
-        if let model {
-            CreationWizardView(model: model, errorCenter: errorCenter)
-        }
     }
 
     private func noteRealDismissal() {

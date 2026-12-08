@@ -2,14 +2,15 @@ import Foundation
 import Observation
 
 /// The inbox screen: the store's items as rows, Accept / Decline on an invite, the game behind a game reminder, the
-/// tournament behind a match reminder and the group behind an ownership notice. The items live in `InboxStore`, which
-/// the realtime controller and the Chats row share, so the screen never holds a copy.
+/// tournament behind a match reminder, the group behind an ownership notice and the Coaches pane behind a booking
+/// notice. The items live in `InboxStore`, which the realtime controller and the Chats row share, so the screen
+/// never holds a copy.
 @Observable
 final class InboxViewModel {
     let store: InboxStore
     /// Invites with an answer in flight; their buttons disable themselves.
     private(set) var busyItemIDs: Set<String> = []
-    /// The reminder whose game is being fetched.
+    /// The card whose destination is being opened (a reminder's game, a notice's group or pane).
     private(set) var openingItemID: String?
 
     private let repository: any InboxRepository
@@ -19,6 +20,8 @@ final class InboxViewModel {
     private let groupRepository: any GroupRepository
     private let tournamentChanges: ChangeTracker
     private let eventChanges: ChangeTracker
+    /// Where a notice about a booking leads: the Coaching pane or My sessions.
+    private let bookingNotices: any BookingNoticeOpening
     private let navigation: AppNavigation
     private let errorCenter: ErrorCenter
     private let logger: any Logging
@@ -32,6 +35,7 @@ final class InboxViewModel {
          groupRepository: any GroupRepository,
          tournamentChanges: ChangeTracker,
          eventChanges: ChangeTracker,
+         bookingNotices: any BookingNoticeOpening,
          navigation: AppNavigation,
          errorCenter: ErrorCenter,
          logger: any Logging,
@@ -44,6 +48,7 @@ final class InboxViewModel {
         self.groupRepository = groupRepository
         self.tournamentChanges = tournamentChanges
         self.eventChanges = eventChanges
+        self.bookingNotices = bookingNotices
         self.navigation = navigation
         self.errorCenter = errorCenter
         self.logger = logger
@@ -154,6 +159,15 @@ final class InboxViewModel {
         guard let reminder = item.matchReminder else { return }
         logger.info(.inbox, "Reminder \(item.id) opened match \(reminder.matchId) of tournament \(reminder.tournamentId)")
         navigation.openInChat(reminder.destination)
+    }
+
+    /// The pane a booking notice speaks of, on the Coaches tab: Coaching for a coach's notice, My sessions for a
+    /// booker's; nothing is fetched here, the pane reads its list again.
+    func openBooking(for item: InboxItem) async {
+        guard let booking = item.booking, openingItemID == nil else { return }
+        openingItemID = item.id
+        defer { openingItemID = nil }
+        await bookingNotices.open(for: booking.recipientRole, bookingID: booking.bookingId, from: "notice \(item.id)")
     }
 
     /// The group an ownership notice names, on Home: the caller owns it now, so Mine holds it — reloaded once when the

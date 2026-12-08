@@ -4,18 +4,22 @@ Source: `lily/Features/Inbox/Views/`
 
 ## Overview
 
-The inbox as a conversation: `InboxView` is the screen (day chips and system cards anchored at the bottom like a chat,
-"Load earlier" above the oldest item while an earlier page exists, a spinner, an empty or a failed state), `InboxRow`
-is the pinned row on the Chats tab, `InboxItemRow` picks a card per item kind, and `InboxCardParts` plus `InboxItemRow+Tournaments`, `InboxItemRow+Events` (2026-11-15) and
-`InboxItemRow+Notices` hold the shared card pieces, the tournament cards, the event invite card and the
-account-deletion notices. Cards are
+The inbox as a conversation: `InboxView` is the screen (day chips and system cards resting on the list's end like a
+chat, "Load earlier" above the oldest item while an earlier page exists, a spinner, an empty or a failed state), `InboxRow`
+is the pinned row on the Chats tab, `InboxItemRow` picks a card per item kind, and `InboxCardParts` plus `InboxItemRow+Tournaments`, `InboxItemRow+Events` (2026-11-15),
+`InboxItemRow+Notices` and `InboxItemRow+Bookings` (2026-12-07) hold the shared card pieces, the tournament cards,
+the event invite card, the account-deletion notices and the booking notices. Cards are
 plain fills on the surface
 colour, never glass, because the list draws many at once. The model is [ViewModels](../ViewModels/EGM.md).
 
 ## Interface
 
 - `InboxView(viewModel: InboxViewModel)` `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`: `ContentScreen` with a
-  bottom-anchored `ScrollView` and `LazyVStack` in a `readableColumn()`, title `AppBranding.Inbox.title`,
+  `ScrollView` that rests on its end (`restsOnItsEnd(marker:)`, `lily/Core/UI/Layout/RestsOnItsEnd.swift:restsOnItsEnd`,
+  2026-12-07; a bare `defaultScrollAnchor(.bottom)` before). Its content is a `VStack(spacing: 0)` of two: the cards
+  in a plain `VStack` (2026-12-07; a `LazyVStack` before) with the screen margin in a `readableColumn()`, then a
+  zero-height `Color.clear` with the id `inbox-end` (private `InboxView.endID`), the marker the list rests on. Title
+  `AppBranding.Inbox.title`,
   `hidesTabBarOnCompact()`; rows from `viewModel.rows` (`DaySeparator` for `.day`, `InboxItemRow` for `.item`); the
   "Load earlier" button carries no identifier (no test reads it). The list wears `.overlay { placeholder }` and
   then `standsOnTheWindow()` (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.standsOnTheWindow`, 2026-12-05), in
@@ -36,11 +40,23 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `GroupOwnershipCard(item:payload: GroupOwnershipTransferredPayload, viewModel:)` (an `InboxOpenCard` with the owner's
   mark whose tap opens the group) `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:GroupOwnershipCard]`.
+- `BookingNoticeCard(item:booking: BookingNoticePayload, viewModel:)` (2026-12-07; one card for the five booking
+  kinds): an `InboxOpenCard` with the coaches mark (`DesignTokens.Symbols.coaches`, the stopwatch) whose details
+  are the kind's title as a secondary caption (`BookingNoticePayload.title(for:)`), a `BookingNoticeSentence` in
+  the body font, a `Label` of the session's day and hours (`booking.sessionLine(now: viewModel.now())`,
+  `DesignTokens.Symbols.time`) and a `Label` of the place (`booking.locationName`, `DesignTokens.Symbols.location`);
+  `BookingNoticeSentence(kind: InboxItemKind, booking: BookingNoticePayload)`, a view whose `body` is a `Text`: the
+  notice's sentence with the person and the offer in bold
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`,
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeSentence]`.
 - Card parts `[lily/Features/Inbox/Views/InboxCardParts.swift]`: `View.inboxCard()` (padding `lg`, full width, ink
-  text, the surface fill in the bubble radius); `InviteSentence(inviter:target:)` and `NoticeSentence(name:copy:)` over the shared `SentenceEmphasis`;
+  text, the surface fill in the bubble radius); `InviteSentence(inviter:target:)` and `NoticeSentence(name:copy:)` over the shared `SentenceEmphasis`
+  (`enum SentenceEmphasis`, `static replace(_:with:in:)`; internal since 2026-12-07, private to the file before, so
+  `BookingNoticeSentence` in another file shares it);
   `InboxInviteCard<Mark, Details>(item:viewModel:inviter:target:status: String?, mark:details:)`;
   `InboxInviteActions(item:viewModel:)` (Accept prominent, Decline glass, both regular size, identifiers
-  `AccessibilityIdentifiers.inboxAccept(id)` and `inboxDecline(id)`);
+  `AccessibilityIdentifiers.inboxAccept(id)` and `inboxDecline(id)`; side by side or under each other, see
+  Invariants);
   `InboxOpenCard<Details>(item:isBusy:symbol:openLabel:details:action:)` (a tappable card with a chevron whose
   accessibility label names the destination).
 
@@ -48,9 +64,16 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
 
 - Kind to card: `.groupInvite` needs `item.invite`, `.eventReminder` `item.reminder`, `.tournamentInvite`
   `item.tournamentInvite`, `.matchReminder` `item.matchReminder`, `.eventCancelled` `item.eventCancelled`,
-  `.groupOwnershipTransferred` `item.groupOwnershipTransferred`; a known kind with its payload missing and `.unknown`
+  `.groupOwnershipTransferred` `item.groupOwnershipTransferred`, and the five booking kinds (`.bookingRequested`,
+  `.bookingApproved`, `.bookingDeclined`, `.bookingCancelled`, `.bookingReminder`, one `case`, 2026-12-07)
+  `item.booking`, all five drawn by `BookingNoticeCard`; a known kind with its payload missing and `.unknown`
   render nothing (`EmptyView`); the switch is exhaustive, so a new `InboxItemKind` case fails to compile until it has
   a card `[lily/Features/Inbox/Views/InboxItemRow.swift:InboxItemRow]`.
+- A booking notice answers nothing: the card has no Accept or Decline, only the tap. Its accessibility label
+  names the pane it opens by the side the notice was written for: `AppBranding.Coaches.Notice.openCoaching` ("Open
+  Coaching") when `booking.recipientRole == .coach`, else `openSessions` ("Open My sessions"); a role this build
+  does not know reads as My sessions. The card is disabled while `viewModel.isBusy(item)`, like the other open
+  cards `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
 - An invite shows Accept and Decline only while `statusCaption(now:)` is `nil` (open); otherwise the status text
   takes their place `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow.swift:InviteCard]`,
@@ -61,6 +84,11 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`. The open cards are still disabled while
   their `isBusy` (the callers pass `viewModel.isBusy(item)`)
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxOpenCard]`.
+- Accept and Decline stand side by side (an `HStack`, spacing `md`) while both words fit on one line there, else
+  under each other (a leading-aligned `VStack`, spacing `sm`); `ViewThatFits(in: .horizontal)` picks, over the one
+  private `buttons` builder, so the two forms hold the same buttons and identifiers (2026-12-07; before, one row
+  always, and at the largest type sizes each word broke into three lines)
+  `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`.
 - `InboxInviteCard` is `.accessibilityElement(children: .contain)` before `AccessibilityIdentifiers.inboxItem(id)`, so
   the buttons keep their own identifiers; `InboxOpenCard` is one button carrying `inboxItem(id)`
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteCard]`, `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxOpenCard]`.
@@ -68,12 +96,31 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   plus `1` or `2`) and `NoticeSentence` its one-name copy with one, each swapping them for strongly emphasised names
   through `SentenceEmphasis`, so the bold runs land wherever a language puts them
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InviteSentence]`,
-  `[lily/Features/Inbox/Views/InboxCardParts.swift:NoticeSentence]`.
+  `[lily/Features/Inbox/Views/InboxCardParts.swift:NoticeSentence]`. `BookingNoticeSentence` does the same with
+  two markers over `booking.sentence(for:person:offer:)`: the first becomes `booking.personName(for: kind)`, the
+  second `booking.offerName`; a kind that is no booking notice yields an empty `Text`
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeSentence]`,
+  `[lily/Features/Inbox/Views/InboxCardParts.swift:SentenceEmphasis]`.
 - "Load earlier" is a button, not a scroll trigger, shown only while `viewModel.hasOlder` and disabled while
   `isLoadingOlder`; the placeholder draws only when `rows` is empty: a spinner while `isInitialLoad`, the failed state
   while `loadFailed`, else the empty state `[lily/Features/Inbox/Views/InboxView.swift:loadEarlierSlot]`,
   `[lily/Features/Inbox/Views/InboxView.swift:placeholder]`.
-- The list is anchored at its end (`defaultScrollAnchor(.bottom)`), so an inbox shorter than the screen is
+- The list rests on its end (2026-12-07): `restsOnItsEnd(marker: InboxView.endID)` opens it on its newest card
+  and brings it back to the end marker after every change of the content's height, of the room's height or of the
+  bars' insets, for as long as it follows its end; a scroll, the reader's or the system's to the top, that leaves
+  it away from the end stops the following, and one that brings it back (within
+  `DesignTokens.Layout.atBottomThreshold`) resumes it. The pure rule is `ScrollEnd`
+  (`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd`), the modifier `View.restsOnItsEnd(marker:)` beside it. It
+  needs the content to end in a zero-height view with the marker's id, outside any lazy stack: the marker follows
+  the cards in a stack without spacing, so its foot is the content's end. The cards are not lazy: a lazy stack
+  anchored at its end places the viewport by the heights it guesses, and where every card is taller than the
+  screen (the largest type sizes) the guess was an empty stretch; an inbox is a page of cards at a time
+  (`AppConfig.Inbox.pageSize`), each a few lines of text, so every held card is built. Before, the list wore
+  only `defaultScrollAnchor(.bottom)`, which places the end once,
+  against the first layout: the bars' insets arrive after it on a push and left a list taller than the screen
+  short of its end `[lily/Features/Inbox/Views/InboxView.swift:list]`,
+  `[lily/Features/Inbox/Views/InboxView.swift:endID]`.
+- `restsOnItsEnd(marker:)` keeps the default anchor at the bottom, so an inbox shorter than the screen is
   aligned to the list's end and its cards stand on the bottom safe area. The tab bar holds its room in that area
   until its hide lands, a moment into the push, and the cards stood that room higher for the first frames and
   settled down then. With `standsOnTheWindow()` on the list (2026-12-05), on a compact width of the Chats stack
@@ -84,19 +131,22 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`, `[lily/Features/Inbox/Views/InboxView.swift:list]`.
 - Every time caption takes `viewModel.now()`, never the wall clock `[lily/Features/Inbox/Views/InboxItemRow.swift:ReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Tournaments.swift:MatchReminderCard]`,
-  `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`.
+  `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`,
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
 
 ## Side Effects
 
 - `.task { await viewModel.appear() }`, `.refreshable { await viewModel.refresh() }`,
   `.onChange(of: viewModel.newestID) { Task { await viewModel.noteNewItems() } }`, and Load earlier's
   `Task { await viewModel.loadOlder() }` `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`.
-- Button actions spawn `Task { await viewModel.accept(item) }`, `decline(item)`, `openEvent(for: item)` and
-  `openGroup(for: item)`; `viewModel.openTournament(for: item)` runs synchronously
+- Button actions spawn `Task { await viewModel.accept(item) }`, `decline(item)`, `openEvent(for: item)`,
+  `openGroup(for: item)` and, for a booking notice, `openBooking(for: item)` (2026-12-07);
+  `viewModel.openTournament(for: item)` runs synchronously
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`,
   `[lily/Features/Inbox/Views/InboxItemRow.swift:ReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Tournaments.swift:MatchReminderCard]`,
-  `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:GroupOwnershipCard]`.
+  `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:GroupOwnershipCard]`,
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
 - `InboxRow` calls `onOpen` on a tap; the container decides whether that pushes the inbox or selects it in a split
   view's detail `[lily/Features/Inbox/Views/InboxRow.swift:InboxRow]`.
 - No navigation values, error popups, logging or storage of their own; `#Preview` blocks build
@@ -105,6 +155,28 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/InboxItemRowTests.swift`, `DeletionNoticeTests.swift`).
+- The booking notices (2026-12-07). What the card says is the payload's, pinned in
+  `lilyTests/Coaches/BookingNoticeTests.swift` (`BookingNoticeTests.theCardSaysWhoAndWhat`,
+  `theSentenceTakesStandInsForItsBoldRuns`, `theSessionsDayAndHoursFollowTheClock`); the tap in
+  `BookingNoticeTests.aTapOpensThePaneOfTheSideItWasWrittenFor`. The card on screen, run with
+  `./scripts/ci.sh ui` (or `ui-shard 4`): `lilyUITests/LilyCoachReviewTests.swift`,
+  `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest` (as the mock coach, the
+  request's card `inbox-item-01J8MOCKNA0000000000000004` is tapped in the inbox and the Coaches tab shows the
+  Coaching pane with the request). The bold runs of `BookingNoticeSentence` have no test of their own.
+- Where the inbox rests (2026-12-07): `lilyUITests/LilyChatTests+Inbox.swift`,
+  `LilyChatTests.testTheInboxOpensOnItsNewestCard`, run with `./scripts/ci.sh ui` (at the default type size under
+  `-mock-deleted-user`, the mock's longest inbox, and again at `UICTContentSizeCategoryAccessibilityXXXL` on the
+  plain mock inbox, since the relaunch for that leg drops the argument: the newest card's Decline,
+  `inbox-decline-01J8MOCKNB0000000000000007`, is hittable and rests within 100 pt of the screen's foot; at the
+  default size the card before it, "Friday 5-a-side was cancelled", is in view; the longest inbox at the largest
+  size is not walked). The pure
+  rule (the bars settling after a push and cards arriving keep the following, a scroll away ends it and one back
+  resumes it): `lilyTests/UI/ScrollEndTests.swift`, suite `ScrollEndTests`. No test covers "Load earlier" (the
+  mock never has a second page) or a card landing while the inbox is open (the rule alone, in `ScrollEndTests`);
+  Accept and Decline under each other have no test. Captured on the iPhone simulator (iOS 26.5;
+  `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y6/`): the inbox at rest at
+  the default size (`24`, `24b`, `24c`) and at the largest (`20`, `23`, `23f`), the reader's scroll left alone
+  (`20b`, `20c`), the two buttons under each other at the largest size (`23`…`23e`).
 - Where the cards stand during the push (2026-12-05) has no test here: XCUITest reads frames only once the app is
   idle, after the push. The rules under `standsOnTheWindow()` are pinned by `lilyTests/UI/WindowFootTests.swift`.
   Filmed on the iPhone 17 Pro simulator (iOS 26.5;
@@ -120,7 +192,7 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   window's room as a clear bottom inset in place of `safeAreaPadding` (the `lily/Core/UI/Layout` contract); the
   pop and the long-inbox pair remain from the padding form, the same layout at rest. The phone (iOS 27) has not
   been checked.
-- Observed on the two long-inbox sheets and open (the owner's call, not fixed): on the iOS 26.5 simulator an
-  inbox taller than the screen opens at its oldest card, the top, not at its newest, despite
-  `defaultScrollAnchor(.bottom)`. It is the same with and without `standsOnTheWindow()`, so it is older than that
-  change.
+- Observed on the two long-inbox sheets of 2026-12-05: on the iOS 26.5 simulator an inbox taller than the screen
+  opened at its oldest card, the top, not at its newest, despite `defaultScrollAnchor(.bottom)`, the same with and
+  without `standsOnTheWindow()`. Answered 2026-12-07 by `restsOnItsEnd(marker:)` and the test above; the phone
+  (iOS 27) has not been checked.

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One row of the transcript: a day chip, a member's bubble, a system note or one of the caller's unsent messages. A row
+/// One row of the transcript: a day chip, a member's bubble, a system note (a session request as its card) or one
+/// of the caller's unsent messages. A row
 /// that arrived (`arrivedAt`) takes its height from nothing (`RowReveal`), fades in and grows from its sender's corner,
 /// drawn from a clock (`MessageArrivalCurve`) while the arrival lasts, so the unsent bubble turning into the stored
 /// message mid-way cuts nothing short. The timeline and the reveal wrap every row, paused and at full height when
@@ -72,15 +73,31 @@ struct ChatRowView: View, Equatable {
         case .message(let messageRow):
             messageBubble(for: messageRow, retiringTime: retiringTime)
         case .system(let message):
-            SystemMessageRow(message: message, viewModel: viewModel, onTap: pinnedMessageTap(for: message)) {
-                $0.open(through: dependencies.navigation)
-            }
+            systemRow(for: message)
         case .pending(let pending, let isLastInRun):
             PendingMessageBubble(message: pending,
                                  viewModel: viewModel,
                                  isLastInRun: isLastInRun,
                                  retiringTime: retiringTime,
                                  onTapQuote: onTapQuote)
+        }
+    }
+
+    /// A session asked of a coach is a card that opens its Coaches pane; every other note is a centred line.
+    @ViewBuilder private func systemRow(for message: ChatMessage) -> some View {
+        if message.kind == .bookingRequested, let booking = message.booking {
+            let isOwn = message.isSent(by: dependencies.identity.currentUserID)
+            BookingRequestCard(message: message, booking: booking, isOwn: isOwn, now: viewModel.now()) {
+                Task {
+                    await dependencies.bookingNotices.open(for: isOwn ? .booker : .coach,
+                                                           bookingID: booking.bookingId,
+                                                           from: "a conversation")
+                }
+            }
+        } else {
+            SystemMessageRow(message: message, viewModel: viewModel, onTap: pinnedMessageTap(for: message)) {
+                $0.open(through: dependencies.navigation)
+            }
         }
     }
 

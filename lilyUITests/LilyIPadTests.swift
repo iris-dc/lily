@@ -3,12 +3,13 @@ import XCTest
 /// The iPad layouts, run on an iPad simulator by `ci.sh ui-ipad`; the same launch as every other UI test class. On a
 /// phone (the `ui` stage runs every class) the whole class is skipped: it asserts regular-width layouts.
 final class LilyIPadTests: LilyUITestCase {
-    // Mirrors `DesignTokens.Layout.wideMinWidth`/`cardMinWidth`/`cardMaxWidth` and `Spacing.md`, the grid's spacing;
-    // the test target cannot import the app module.
-    private let wideMinWidth: CGFloat = 1000
-    private let cardMinWidth: CGFloat = 340
-    private let cardMaxWidth: CGFloat = 520
-    private let cardSpacing: CGFloat = 12
+    // Mirrors `DesignTokens.Layout.wideMinWidth`/`cardMinWidth`/`cardMaxWidth`/`readableWidth` and `Spacing.md`, the
+    // grid's spacing; the test target cannot import the app module. Internal for the class's other files.
+    let wideMinWidth: CGFloat = 1000
+    let cardMinWidth: CGFloat = 340
+    let cardMaxWidth: CGFloat = 520
+    let cardSpacing: CGFloat = 12
+    let readableWidth: CGFloat = 720
 
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "regular-width layouts need an iPad")

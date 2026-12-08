@@ -15,27 +15,47 @@ struct DetailHeader: View {
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
             AvatarCircle(systemImage: symbolName, size: DesignTokens.Layout.avatarSize, tint: tint)
-            VStack(spacing: DesignTokens.Spacing.xs) {
-                Text(title)
-                    .font(LilyTheme.Fonts.screenTitle)
-                    .tracking(DesignTokens.Typography.titleTracking)
-                    .multilineTextAlignment(.center)
-                if let caption {
-                    Text(caption)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-            }
+            DetailTitle(title: title, caption: caption)
             if let status {
-                Text(status)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lilyChip()
-                    .transition(.opacity)
+                DetailStatusChip(text: status)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The centred title of a detail screen with the caption line under it; a header with a mark of its own (a coach's
+/// initials) draws it too.
+struct DetailTitle: View {
+    let title: String
+    var caption: String?
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.xs) {
+            Text(title)
+                .font(LilyTheme.Fonts.screenTitle)
+                .tracking(DesignTokens.Typography.titleTracking)
+                .multilineTextAlignment(.center)
+            if let caption {
+                Text(caption)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
+/// A detail header's quiet chip: the caller's standing, or why the screen offers nothing to do.
+struct DetailStatusChip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .lilyChip()
+            .transition(.opacity)
     }
 }
 

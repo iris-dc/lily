@@ -45,9 +45,11 @@ page conditional on the opening (`CreationSteps.eventSteps(opening:)`).
   directly under the field (a pick applies the suggestion and clears the rows), the optional detail line
   (`PlaceDetailField`, `create-location-detail`, `OptionalMarker` under the capsule; 2026-11-12), then the shared
   `WizardPlaceMapRow` (`create-pick-on-map`; "Or set the spot on the map" and "Not set" until the place is chosen —
-  human copy, never raw coordinates) pushing `LocationPickerView` as the path element `CreationStep.eventMap` — the
+  human copy, never raw coordinates) pushing `LocationPickerView` as the path element `CreationStep.eventMap`
+  (named in full since 2026-12-07: the row is generic over the value it pushes) — the
   wizard's stack is bound to the typed `[CreationStep]` path, which disables a link carrying any other value, and
-  the shell's `navigationDestination` renders the picker. The round-5 rule is the scaffold caption
+  the shell's `navigationDestination` renders the picker (the shared `WizardMapPage`,
+  [`../EGM.md`](../EGM.md)). The round-5 rule is the scaffold caption
   (`eventPlaceCaption`, aliasing the reworded `whereHint`): a place is a tapped suggestion or a spot set on the map,
   typed text alone counts for nothing; the hint slot carries the step's issues alone
   (`placeMissing`/`placeNotChosen`/`locationNameTooLong`). A map spot goes through `EventDraft.pickSpot` (the

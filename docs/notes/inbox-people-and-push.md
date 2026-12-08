@@ -35,13 +35,13 @@ Everything for push reminders is in place except Apple's side (2026-10-02). Unti
 
 ### Chats and inbox
 
-The Chats tab (debug builds, behind `AppConfig.FeatureFlags.chat`; bar order Home, Explore, Chats, Profile) lists every conversation: the **inbox** pinned first, then the caller's rooms, group rooms and direct conversations together, most recently active first (`SportGroup.mineOrder`, the backend's `MINE_ORDER`: by the last message, a silent room by its creation, ties by name; a room the device adds itself, a joined group or a new conversation, is inserted where a reload would place it), each with an unread dot (a conversation is a person row: the other person's initials in the accent, their name, "Direct message") and a context menu on long press whose one item clears the chat for the caller ("Clear chat" for a group, "Delete chat" for a conversation; see [Groups](groups.md#groups)); a guest sees the sign-in prompt instead, and nothing is requested for them. The tab's badge counts the rooms with unread messages plus one while the inbox holds something unseen (`unreadCenter.count + (inbox.hasUnread ? 1 : 0)`; drawn into the tab's glyph image since 2026-11-12, `TabBadgeRenderer`, because the system `.badge` is immovable on the iOS 26 bar — see `design-and-ui.md`); Home rows carry no dots, because they open the group's detail, not the room.
+The Chats tab (debug builds, behind `AppConfig.FeatureFlags.chat`; bar order Home, Explore, Chats, Profile; since 2026-12-06 Home, Explore, Coaches, Chats, `shell-and-navigation.md`) lists every conversation: the **inbox** pinned first, then the caller's rooms, group rooms and direct conversations together, most recently active first (`SportGroup.mineOrder`, the backend's `MINE_ORDER`: by the last message, a silent room by its creation, ties by name; a room the device adds itself, a joined group or a new conversation, is inserted where a reload would place it), each with an unread dot (a conversation is a person row: the other person's initials in the accent, their name, "Direct message") and a context menu on long press whose one item clears the chat for the caller ("Clear chat" for a group, "Delete chat" for a conversation; see [Groups](groups.md#groups)); a guest sees the sign-in prompt instead, and nothing is requested for them. The tab's badge counts the rooms with unread messages plus one while the inbox holds something unseen (`unreadCenter.count + (inbox.hasUnread ? 1 : 0)`; drawn into the tab's glyph image since 2026-11-12, `TabBadgeRenderer`, because the system `.badge` is immovable on the iOS 26 bar — see `design-and-ui.md`); Home rows carry no dots, because they open the group's detail, not the room.
 
-- **The inbox** is one conversation titled with the app's name ("iskra") whose rows are system cards: an **invite** ("**Noor** invited you to **Climbing Buddies**", the group's visibility, Accept / Decline while it is pending and not expired, afterwards "You joined", "Declined" or "Expired") and an **event reminder** ("Event reminder" since 2026-10-18, before "Game reminder"; the event's title, its place, when it starts as the day, the clock time and the distance ("Today, 6:30 PM · in 58 minutes"), "Hosted in <group>" for a grouped event; the whole card opens the event's detail), and since 2026-10-04 a **tournament invite** and a **match reminder** ("Match reminder"), described in `tournaments.md` (corrected 2026-11-02, deep-review finding L013: four card kinds, `InboxItemKind` plus `unknown`). Accepting is `POST /api/me/inbox/{id}/accept`, which answers the item and the group with the caller's membership; the group goes into Mine at once and its chat opens; a repeat on an accepted invite answers the same shape. Declining is `POST .../decline`. Opening the inbox marks it read (`PUT /api/me/inbox/read` with the newest item's id; the backend keeps the marker monotonic), and so does an item that lands while it is open. Verdicts on an invite (`INVITE_NOT_PENDING`, `INVITE_EXPIRED`) reach the popup and reload the inbox, so the card shows what the backend has.
+- **The inbox** is one conversation titled with the app's name ("iskra") whose rows are system cards: an **invite** ("**Noor** invited you to **Climbing Buddies**", the group's visibility, Accept / Decline while it is pending and not expired, afterwards "You joined", "Declined" or "Expired") and an **event reminder** ("Event reminder" since 2026-10-18, before "Game reminder"; the event's title, its place, when it starts as the day, the clock time and the distance ("Today, 6:30 PM · in 58 minutes"), "Hosted in <group>" for a grouped event; the whole card opens the event's detail), and since 2026-10-04 a **tournament invite** and a **match reminder** ("Match reminder"), described in `tournaments.md` (corrected 2026-11-02, deep-review finding L013: four card kinds, `InboxItemKind` plus `unknown`) (since 2026-12-07 also five **booking notices** of the coaches feature, cards that answer nothing and open a pane of the Coaches tab, hidden in a build without that feature; the dated note of 2026-12-07 below). Accepting is `POST /api/me/inbox/{id}/accept`, which answers the item and the group with the caller's membership; the group goes into Mine at once and its chat opens; a repeat on an accepted invite answers the same shape. Declining is `POST .../decline`. Opening the inbox marks it read (`PUT /api/me/inbox/read` with the newest item's id; the backend keeps the marker monotonic), and so does an item that lands while it is open. Verdicts on an invite (`INVITE_NOT_PENDING`, `INVITE_EXPIRED`) reach the popup and reload the inbox, so the card shows what the backend has.
 - **Where it comes from.** `GET /api/me/inbox?limit=50[&before=<id>]` pages by ULID (ids sort as time, so an ascending page's last item is the newest); `InboxStore` (`Features/Inbox/State`, app-lifetime, a `SessionObserver` cleared on sign-out) is the one source for the Chats row's caption, the badge and the inbox screen, loaded on the shell sync (launch, foreground, sign-in) and on the Chats tab with the one staleness rule of every cached list (`AppConfig.Lists`: fresh for 60 s, no retry for 10 s after a failure; `StoreLoader` runs it, one request at a time per user, dropping an answer for a previous caller), with "Load earlier" fetching the page before the oldest item (a page whose anchor moved meanwhile is dropped and asked again). A live `inbox_item` on `users/<sub>` (the AppSync transport since 2026-11-13, delivering once the backend's realtime stack is deployed) goes through `InboxStore.apply`. A kind this build does not know decodes and stays hidden (no card, no dot, no badge), so a newer backend cannot break the page (holds for `kind` and, since 2026-11-01, for the invite statuses and the tournament invite's format; a new `GroupVisibility` would still fail the page, see below); the reminder captions ("Today, 12:00 · in 1 hour") are judged from the view model's clock, not the wall clock.
 - **Reminders** are written by the backend one hour before a game starts, one per participant (host included), into the inbox, and since 2026-10-02 also **pushed** to the user's registered devices through APNs, so a reminder reaches a phone whose app is closed. A game created less than an hour ahead gets none.
-- **Push notifications** (`Core/Push`). A signed-in user entering the app (launch with a restored session, or a sign-in) is asked for the notification permission once, as the shell appears (`PushCoordinator.offerReminders()` from the root view's sync; the system prompt, no pre-screen), and again after the first successful join or create should that ask not have happened (`PushOptIn.offerReminders()` from `EventDetailViewModel` and `CreateEventViewModel`); the system remembers the answer, so no later call shows anything. Guests are never asked: reminders need an account. While the permission is granted, every shell sync of a signed-in user (launch, foreground, sign-in; `ShellSync`, last in its order) runs `PushCoordinator.sync()` (concurrent syncs join one registration): `registerForRemoteNotifications` through `SystemPushRegistrar` (answered by `LilyAppDelegate` through `PushEventRelay`, with a 10 s timeout), then `PUT /api/me/devices` `{token, platform: "ios", environment: "sandbox" | "production" (by build configuration), appVersion}` when the token or the user changed or the last registration (kept in `UserDefaults`) is a day old. A sign-out awaits a registration still in flight (never cancelling it: a cancelled PUT may have landed) and then sends `DELETE /api/me/devices/{token}` for every token the device may hold (the one known before and the one that registration stored, two when it rotated) **before** the session flips (`SessionObserver.sessionWillEnd()`, awaited by `SessionController.signOut()`), so the Bearer still goes out; the whole waits `AppConfig.Push.unregisterTimeout` (3 s) at most (`Deadline.within`), since the row expires on the backend and another account registering the token takes it away. The backend's payload carries `kind: "event_reminder"` and `eventId`, or `kind: "match_reminder"` with `tournamentId`, `matchId` and `inboxItemId`; a tap (`LilyAppDelegate`, `userNotificationCenter(_:didReceive:)`) becomes a `PushTap` (`.event` or `.match`, ids only) and opens the game through `EventOpener` (the inbox's reminder card uses the same) or the tournament with the match's sheet up through `TournamentOpener`, on the Chats stack, or Home while chat is off; a tap that launches the app waits for the session restore (`PushCoordinator.pendingTap`). A reminder that arrives while the app is open shows as a banner too. Failures (no entitlement on a simulator, no network, a refused registration) are logged under `push`, never shown, and the device token never reaches a log line (the route is logged as `/api/me/devices/<token>`). `lily.entitlements` at the repository root carries `aps-environment` (`CODE_SIGN_ENTITLEMENTS` in both configurations); pushes need an Apple Developer Program team on the target and the APNs key in rose's secret (its README, first-time setup step 10). `-mock-events` swaps in `MockPushRegistrar` (grants without a prompt, a fixed token) and `MockDeviceRepository`, so the UI tests never meet the alert.
-- **Mocks.** `-mock-events` serves four inbox items, oldest first (Noor's invite into her private Padel Open tournament, a reminder for "Sunset 5-a-side" starting an hour after launch, a match reminder for the caller's scheduled table-tennis match against Dev, then Noor's invite into the private Climbing Buddies, which nothing else reaches; see [Tournaments](tournaments.md#tournaments) for the two tournament kinds), remembers the read marker and the answers for the run, and computes invite candidates from the fixture rosters and game hosts: for Sunday Padel Crew they are Aiko, Ayşe, Dev, Jonas, Marta, Noor and Sam (its own members and its banned Priya are out), and inviting one of them marks the row "Invited" for the run.
+- **Push notifications** (`Core/Push`). A signed-in user entering the app (launch with a restored session, or a sign-in) is asked for the notification permission once, as the shell appears (`PushCoordinator.offerReminders()` from the root view's sync; the system prompt, no pre-screen), and again after the first successful join or create should that ask not have happened (`PushOptIn.offerReminders()` from `EventDetailViewModel` and `CreateEventViewModel`); the system remembers the answer, so no later call shows anything. Guests are never asked: reminders need an account. While the permission is granted, every shell sync of a signed-in user (launch, foreground, sign-in; `ShellSync`, last in its order) runs `PushCoordinator.sync()` (concurrent syncs join one registration): `registerForRemoteNotifications` through `SystemPushRegistrar` (answered by `LilyAppDelegate` through `PushEventRelay`, with a 10 s timeout), then `PUT /api/me/devices` `{token, platform: "ios", environment: "sandbox" | "production" (by build configuration), appVersion}` when the token or the user changed or the last registration (kept in `UserDefaults`) is a day old. A sign-out awaits a registration still in flight (never cancelling it: a cancelled PUT may have landed) and then sends `DELETE /api/me/devices/{token}` for every token the device may hold (the one known before and the one that registration stored, two when it rotated) **before** the session flips (`SessionObserver.sessionWillEnd()`, awaited by `SessionController.signOut()`), so the Bearer still goes out; the whole waits `AppConfig.Push.unregisterTimeout` (3 s) at most (`Deadline.within`), since the row expires on the backend and another account registering the token takes it away. The backend's payload carries `kind: "event_reminder"` and `eventId`, or `kind: "match_reminder"` with `tournamentId`, `matchId` and `inboxItemId`; a tap (`LilyAppDelegate`, `userNotificationCenter(_:didReceive:)`) becomes a `PushTap` (`.event` or `.match`, ids only) and opens the game through `EventOpener` (the inbox's reminder card uses the same) or the tournament with the match's sheet up through `TournamentOpener`, on the Chats stack, or Home while chat is off; a tap that launches the app waits for the session restore (`PushCoordinator.pendingTap`) (since 2026-12-07 also `kind: "booking_update"` and `"booking_reminder"` with `bookingId` and `recipientRole`, a `PushTap.booking` that lands on a pane of the Coaches tab and asks for nothing in a build without it; the dated note of 2026-12-07 below). A reminder that arrives while the app is open shows as a banner too. Failures (no entitlement on a simulator, no network, a refused registration) are logged under `push`, never shown, and the device token never reaches a log line (the route is logged as `/api/me/devices/<token>`). `lily.entitlements` at the repository root carries `aps-environment` (`CODE_SIGN_ENTITLEMENTS` in both configurations); pushes need an Apple Developer Program team on the target and the APNs key in rose's secret (its README, first-time setup step 10). `-mock-events` swaps in `MockPushRegistrar` (grants without a prompt, a fixed token) and `MockDeviceRepository`, so the UI tests never meet the alert.
+- **Mocks.** `-mock-events` serves four inbox items (since 2026-12-07 nine: the five fixtures it had by then and, older than all of them, four booking notices, a fifth under `-mock-coach`; the dated note of 2026-12-07 below), oldest first (Noor's invite into her private Padel Open tournament, a reminder for "Sunset 5-a-side" starting an hour after launch, a match reminder for the caller's scheduled table-tennis match against Dev, then Noor's invite into the private Climbing Buddies, which nothing else reaches; see [Tournaments](tournaments.md#tournaments) for the two tournament kinds), remembers the read marker and the answers for the run, and computes invite candidates from the fixture rosters and game hosts: for Sunday Padel Crew they are Aiko, Ayşe, Dev, Jonas, Marta, Noor and Sam (its own members and its banned Priya are out), and inviting one of them marks the row "Invited" for the run.
 
 ### People
 
@@ -188,4 +188,130 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
   **Open, an observation and not a fix:** on the iOS 26.5 simulator an inbox taller than the screen opens at its
   oldest card, the top, not at its newest, despite `defaultScrollAnchor(.bottom)`. It is the same with and
   without this round's change (the two long-inbox sheets above), so it is older than the round. Not fixed here;
-  the owner's call.
+  the owner's call. (Answered 2026-12-07, the last entry of that date below: the default anchor places the end
+  once, against a layout made before the bars' insets arrive, and a lazy stack then places the viewport by
+  heights it guesses; the inbox is a plain stack now and follows its end, `restsOnItsEnd(marker:)`.)
+- 2026-12-07 — **Booking notices: five inbox cards, two pushes, two switches (coaches, slice Y5).** The backend
+  tells both sides of a coach's booking. The app's part, with the contract in the coaches plan's section 2 and
+  Laurel's samples in `/tmp/coaches/contract-samples-laurel.json` (copied into `lilyTests/Support/CoachNoticeSamples.swift`):
+  - **Inbox.** `InboxItemKind` gained `booking_requested` (to the coach), `booking_approved` and `booking_declined`
+    (to the person who booked), `booking_cancelled` (to the other side) and `booking_reminder` (to both, an hour
+    before a confirmed session); the item carries `booking` (`BookingNoticePayload`: both sides' ids and names, the
+    offer's name and length, the start, the place, `recipientRole`, and `cancelledBy` on a cancellation). An item
+    of one of these kinds without its payload is hidden, as every kind without its payload is; a kind this build
+    cannot name stays hidden as before; and in a build without the coaches feature all five are hidden
+    (`InboxItem.isVisible(coaches:)`, which `isVisible` asks with `AppConfig.FeatureFlags.coaches`; slice Y6a), so
+    they are neither drawn, nor captioned on the Chats row, nor counted by the badge: the pane a card leads to is
+    not there. The card (`BookingNoticeCard` over the shared `InboxOpenCard`, the stopwatch
+    of the Coaches tab for its mark) reads: what happened as the caption ("Session request", "Session confirmed",
+    "Request declined", "Session cancelled", "Session reminder"), who and what in one line with the person and the
+    offer in bold ("**Piotr** asks for **Lesson**", "**Running form check** with **Aylin Demir** is confirmed",
+    "**Jonas Weber** can't take **Goalkeeper session**", "**Tomasz Nowak** cancels **Padel lesson**", "**Private
+    lesson** with **Marta Kowalska**"), the session's day and hours as My sessions words them, and the place. The
+    sentences are present tense and name the offer first where a verb would otherwise take the coach's gender
+    ("... is confirmed"); the person a cancellation names is whoever cancelled (`cancelledBy`). Unread is the
+    inbox's read marker, as for every item. The Chats row's caption is the same sentence (`InboxItem+Caption`).
+  - **Where a card leads.** `InboxViewModel.openBooking(for:)` hands the notice's `recipientRole` to
+    `BookingNoticeOpening` (`coaches.md`, "Booking notices"): Coaching for a coach's notice, My sessions for a
+    booker's, the reminder by the same rule. Nothing is fetched for the card; the pane reads its list again.
+    A live item of a booking kind bumps the coaches' change counter (`InboxStore.onLiveItem`, wired in
+    `AppDependencies.wireBookingNotices()`), so a pane already on screen follows.
+  - **Push.** Two payload kinds, `booking_update` (requested, approved, declined, cancelled) and
+    `booking_reminder`, each with `bookingId` and `recipientRole` beside `aps` (`AppConfig.Push.Payload`).
+    `PushPayload` parses them into `PushTap.booking(id:role:)`; a payload missing either value is no tap, and a
+    role this build cannot name lands on My sessions. `PushCoordinator` opens the tap through the same
+    `BookingNoticeOpening`, set after the coordinator is built (`bookingNotices`), behind the session check every
+    tap waits for. In a build without the coaches feature a booking payload is no tap at all
+    (`PushPayload.tap(from:coaches:)`, the flag by default; slice Y6a), and the opener itself opens nothing there
+    and logs one warning, so no way to a notice can select a tab that is not drawn (`shell-and-navigation.md`,
+    same date).
+  - **Settings.** Notifications gained "Coaching updates" ("When a session is requested, confirmed, declined or
+    cancelled") and "Session reminders" ("An hour before a session with a coach or a client"):
+    `NotificationKind.bookingUpdate` and `.bookingReminder`, stored and sent as the existing mutes are (the kind's
+    wire name in `mutedKinds`). The screen lists `NotificationKind.offered` (all five kinds today: the three it
+    had and these two), which leaves the two out of a build without the coaches feature
+    (`NotificationKind.isAboutBookings`).
+  - **Mock.** The mock inbox reads the coaches world (`MockInboxFixtures+Bookings`): a reminder, a decline and a
+    cancellation as snapshots, the approval of the caller's stored session with Aylin, and, only under
+    `-mock-coach`, the notice of Piotr's stored request. They are the oldest five items (ids `01J8MOCKNA...`), so
+    the cards other walks find without scrolling keep their places. The mock does not light the unread dot for
+    them, hide a blocked person's notices, or write a notice when a booking moves in the run.
+  - **Tests.** `BookingNoticeTests` (the five samples decode and encode back, the sentences, who a cancellation
+    names, `BookingNoticeOpenerTests`: the panes, the stale mark, a coach's notice to someone who is none),
+    `BookingPushTests` (the five payloads, a payload missing its ids, the tap opening its pane, the two switches as
+    mutes), `AppDependenciesCoachNoticeTests` (the mock inbox's notices open their panes, a live notice makes the
+    lists stale), `AppDependenciesInboxTests` (nine items in a plain mock run), and for the build without the
+    feature `CoachesFlagTests.theInboxHidesEveryBookingNotice` and `aBookingNotificationAsksForNothing` (slice
+    Y6a; pinned by these alone, since the flag is a compile constant and no such screen was rendered); UI
+    `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest` and the two
+    switches in `LilySettingsTests.testNotificationSwitchesFlipInSettings`.
+  - **Rendered** on the reserved simulator (iPhone 17 Pro class, iOS 26.5): the five cards in English and
+    Russian, at the default and the largest accessibility size, the Coaching pane after the request card's tap,
+    and the five switches; captures in
+    `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y5/`.
+  - **Observed in this slice, and fixed by the next entry:** at the largest accessibility size the inbox opened
+    on an empty stretch, and its cards showed at the first scroll
+    (`built/y5/evidence/inbox-opens-blank-at-the-largest-size.png`). Every card is taller than the screen there,
+    and the list was a lazy stack anchored at its end. A plain stack in its place opened on cards at that size,
+    but at the default size it stopped about 95 pt short of the list's end
+    (`evidence/inbox-as-a-plain-stack-default-size-short-of-its-end.png`), so this slice left the list as it
+    was. At the default size the ten-card inbox of this run (`-mock-coach`) opened at its newest card every
+    time, which the observation of 2026-12-05 above did not see. Whether the mock inbox of before this slice
+    (five cards) opened blank at that size was not checked.
+  - **Open:** at the largest size the cards' text column is narrow, the chevron keeping about a fifth of the
+    card, so words are hyphenated; that is the shared `InboxOpenCard`.
+- 2026-12-07 — **The inbox is a plain stack that rests on its end, and Accept and Decline stack when they do not
+  fit (coaches, slice Y6a, the review's fixes; answers the observation of 2026-12-05 above and the one of the
+  entry before this).** A shared screen, changed for every card kind.
+  - **What it is now.** `InboxView`'s cards stand in a plain `VStack` inside the scroll view, no longer a lazy
+    one, followed by a zero-height view with the id `inbox-end`, outside the cards' stack so the scroll view
+    always knows where it is. The list wears `restsOnItsEnd(marker:)` (`lily/Core/UI/Layout/RestsOnItsEnd.swift`):
+    `defaultScrollAnchor(.bottom)`, a `ScrollPosition` that starts on the bottom edge, and after every change of
+    the content's height, of the visible height or of the bars' insets the list is scrolled back to the marker,
+    as long as it still follows its end. Whether it follows is the pure rule `ScrollEnd` (same file): `isAtEnd`
+    (within `DesignTokens.Layout.atBottomThreshold`, 24 pt, the chat's threshold), `isResized(since:)` and
+    `follows(after:followed:)`: a change of size decides nothing, since it is what the list is brought back
+    after, and a scroll decides by where it leaves the list. So a reader who scrolled up to earlier cards is
+    left there, a scroll back to the end resumes the following, and the system's scroll to the top ends it.
+    `standsOnTheWindow()` and the placeholder overlay are as on 2026-12-05.
+  - **Why, measured on the reserved simulator (iOS 26.5) in four attempts.** (1) An end marker inside the lazy
+    stack, scrolled to when the cards arrive: right with nine and ten cards, at the top with the eleven of
+    `-mock-deleted-user`, which failed the gate's `LilyChatTests.testTheDeletionNoticesShowAsInboxCards`
+    (`evidence/inbox-first-fix-opened-at-the-top-ui-hierarchy.txt`: the scroll bar at 0 %, the last three cards
+    not built); a lazy stack knows the marker only once it has built it. (2) The chat transcript's structure,
+    the marker after the lazy stack: right at the default size, blank again at the largest
+    (`evidence/inbox-second-attempt-lazy-stack-blank-at-the-largest-size.png`); the empty stretch is the lazy
+    stack's, which places the viewport by heights it guesses. (3) A plain stack bound to the marker once: never
+    blank, but 116 pt short of its end at every size
+    (`evidence/inbox-third-attempt-plain-stack-short-of-its-end.png`; the "about 95 pt" of the entry above).
+    From the device's log: the scroll view is laid out first without the bars' insets and anchored at its end
+    correctly (offset 1099.3 for 724 pt); when the insets arrive (116 above, 34 below) the offset becomes 867.3
+    where 983.3 keeps the end, the top inset taken off twice. Neither the default anchor nor a position bound to
+    the marker corrects that. A lazy stack hid it, because its height changes right after and the anchor is
+    applied again. (4) The same, following its end: kept. Found on the way: `onScrollGeometryChange` reports
+    only the first of two changes of one observed value within an update, and the insets come right behind the
+    visible height, so one observer of all the sizes never heard of the insets; the modifier has one observer a
+    size.
+  - **What it costs.** The inbox's cards are no longer lazy: a page is at most 50 cards
+    (`AppConfig.Inbox.pageSize`) of text and glyphs, no images, no work on a card's appearance.
+  - **Accept and Decline.** `InboxInviteActions` draws the two capsules side by side while both words fit on one
+    line there and under each other otherwise (`ViewThatFits(in: .horizontal)`): squeezed into one row at the
+    largest type size each word broke into three lines.
+  - **Tests.** `ScrollEndTests` (`lilyTests/UI`, six): `theBarsSettlingAfterAPushDoNotEndTheFollowing` (the push
+    as measured: the visible height first, the insets behind it, 116 pt short and still to be brought back),
+    `cardsArrivingDoNotEndTheFollowing`, `aScrollAwayFromTheEndEndsTheFollowingAndOneBackToItResumesIt`,
+    `aReaderOfEarlierCardsIsLeftWhereTheyAre`, `withinTheThresholdTheListCountsAsOnItsEnd`,
+    `theGeometryIsReadAgainstTheVisiblePart`. UI: `LilyChatTests.testTheInboxOpensOnItsNewestCard`
+    (`lilyUITests/LilyChatTests+Inbox.swift`): the longest mock inbox (`-mock-deleted-user`) at the default size,
+    then the plain mock inbox at the largest (that leg's relaunch drops the argument); the newest card's Decline rests within 100 pt of the screen's foot and can be hit.
+    The modifier itself has no unit test. The lesson that let the first fix through every earlier capture and
+    inbox walk: a card off screen "exists" all the same, so a test of where a list rests asks for a frame,
+    never for existence.
+  - **Rendered**, in `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y6/`:
+    six captures at rest, none blank and none short of its end (`24`, `24b`, `24c` at the default size, `20`,
+    `23`, `23f` at the largest); the reader's scroll is not undone (`20b`, `20c`, `23b` to `23e`, which also show
+    the stacked Accept and Decline). The three failed attempts are under `evidence/` there.
+  - **Not checked in this slice:** "Load earlier" (the mock never has a second page); a card landing while the
+    inbox is open (pinned by `ScrollEndTests` only); the inbox in the iPad's split view (left to the close-out's
+    iPad pass); a tap on the status bar; the phone (iOS 27), since the order in which the insets arrive was
+    measured on the 26.5 simulator.

@@ -31,7 +31,7 @@ final class InviteLinkRouter: SessionObserver {
     }
 
     /// Keeps the link when `url` is one, and answers whether it was kept; any other URL is ignored, and so is a link
-    /// in a build without group chats. The profile sheet's flag is cleared: the root's sheet takes the place of a
+    /// in a build without group chats. The shell's own sheets go down: the root's sheet takes the place of a
     /// sheet a screen under it has up. The link that is already waiting keeps its presentation: the system may hand
     /// one universal link over both as a URL and as a user activity.
     @discardableResult
@@ -50,7 +50,7 @@ final class InviteLinkRouter: SessionObserver {
         }
         received += 1
         pending = Pending(id: received, link: link)
-        navigation.isProfilePresented = false
+        navigation.lowerShellSheets()
         logger.info(.groups, "Invite link received (\(received) this run)")
         return true
     }

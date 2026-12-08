@@ -7,7 +7,8 @@ import Foundation
 /// means the create landed and nothing is shown, `notFound` means it did not, anyone else's or a failed lookup keeps the
 /// failure. A `*_ID_REUSED` (`.createIdReused`: our earlier create landed with other details and its answer was lost)
 /// sends the draft as an update under the same id, so the one stored item carries every field the PUT carries (a caller
-/// logs what its PUT cannot). Every kept failure goes to `report`; a cancellation (the sheet was dismissed) stays quiet.
+/// logs what its PUT cannot). Every kept failure goes to `report`, logged at warning when `isExpected` names it a
+/// product state the screen shows, else at error; a cancellation (the sheet was dismissed) stays quiet.
 struct CreateFlow<Created: Identifiable> where Created.ID == String {
     /// The thing in log lines, lower-case ("event").
     let noun: String
@@ -16,6 +17,7 @@ struct CreateFlow<Created: Identifiable> where Created.ID == String {
     let tryAgainDelay: Duration
     var sleep: Sleep = systemSleep
     let report: (any Error) -> Void
+    var isExpected: (AppError) -> Bool = { _ in false }
     let leavesOutcomeUnknown: (AppError) -> Bool
     let notFound: AppError
     let lookup: (String) async throws -> Created
@@ -35,7 +37,12 @@ struct CreateFlow<Created: Identifiable> where Created.ID == String {
             return await updated(clientID, update)
         } catch {
             guard !AppError.isCancellation(error) else { return nil }
-            logger.error(category, "Create failed for \(noun) \(clientID): \(error)")
+            let message = "Create failed for \(noun) \(clientID): \(error)"
+            if let refusal = error as? AppError, isExpected(refusal) {
+                logger.warning(category, message)
+            } else {
+                logger.error(category, message)
+            }
             if let landed = await stored(clientID, despite: error) {
                 logger.info(category, "Create landed for \(noun) \(landed.id) despite \(error)")
                 return landed

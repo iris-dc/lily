@@ -11,15 +11,17 @@ and `Sendable`; none performs I/O.
 ## Interface
 
 - `nonisolated enum InteractionKind: String, Codable, Sendable`: `event_viewed`, `filter_applied`,
-  `presentation_changed`, `group_viewed`, `group_search_performed`, `chat_opened`, `tournament_viewed`
+  `presentation_changed`, `group_viewed`, `group_search_performed`, `chat_opened`, `tournament_viewed`,
+  `coach_viewed` (case `coachViewed`, 2026-12-06, slice Y2 of the coaches plan)
   [`lily/Core/Statistics/Models/Interaction.swift:InteractionKind`].
 - `nonisolated struct Interaction: Encodable, Equatable, Sendable`: `kind`, `occurredAt: Date`, and the optionals
   `eventId`, `eventType: EventType?`, `hostUserId`, `filter: FilterSummary?`, `presentation: String?`, `groupId`,
   `groupVisibility: GroupVisibility?`, `hasQuery: Bool?`, `resultCount: Int?`, `tournamentId`,
-  `tournamentFormat: TournamentFormat?`; factories `viewed(_ event: SportEvent, at:)`,
+  `tournamentFormat: TournamentFormat?`, `coachId` (2026-12-06); factories `viewed(_ event: SportEvent, at:)`,
   `filterApplied(_ filter: EventFilter, at:)`, `presentationChanged(_ presentation: EventsPresentation, at:)`,
   `groupViewed(_ group: SportGroup, at:)`, `groupSearchPerformed(hasQuery:resultCount:at:)`,
-  `chatOpened(groupID:at:)`, `tournamentViewed(_ tournament: Tournament, at:)`
+  `chatOpened(groupID:at:)`, `tournamentViewed(_ tournament: Tournament, at:)`, `coachViewed(coachID: String,
+  at:)` (2026-12-06)
   [`lily/Core/Statistics/Models/Interaction.swift:Interaction`].
 - `nonisolated struct FilterSummary: Encodable, Equatable, Sendable`: `types: [String]`, `maxDistanceMeters: Double?`,
   `minAttendees: Int?`, `timesOfDay: [String]` (the cases' order; both 2026-11-26, when `hasMaxPrice` left with the
@@ -38,8 +40,14 @@ and `Sendable`; none performs I/O.
   [`FilterSummary.swift:FilterSummary.init(_:)`].
 - Each factory fills only the fields of its kind: `viewed` sets `eventId`, `eventType`, `hostUserId`; `groupViewed`
   sets `eventType`, `groupId`, `groupVisibility`; `groupSearchPerformed` sets `hasQuery` and `resultCount`, never the
-  query; `tournamentViewed` sets `eventType`, `tournamentId`, `tournamentFormat`
-  [`Interaction.swift:Interaction.viewed(_:at:)`, `Interaction.swift:Interaction.groupSearchPerformed(hasQuery:resultCount:at:)`].
+  query; `tournamentViewed` sets `eventType`, `tournamentId`, `tournamentFormat`; `coachViewed` (2026-12-06) sets
+  `coachId` alone, never the coach's name, place or a price, so it encodes to exactly `kind`, `occurredAt` and
+  `coachId`. Its one caller is `CoachPageViewModel`'s private `recordViewedOnce()`
+  (`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:recordViewedOnce`), run when a load read the coach:
+  once per page instance, and never for a page that turned out gone or for a coach on their own page (2026-12-07;
+  the public `recordViewed()` of the day before is gone)
+  [`Interaction.swift:Interaction.viewed(_:at:)`, `Interaction.swift:Interaction.groupSearchPerformed(hasQuery:resultCount:at:)`,
+  `Interaction.swift:Interaction.coachViewed(coachID:at:)`].
 - Wire names are snake_case to match the backend's `InteractionKind` [`Interaction.swift:InteractionKind`].
 
 ## Side Effects
@@ -48,4 +56,7 @@ and `Sendable`; none performs I/O.
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Statistics`)
+- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Statistics`;
+  `InteractionTests.coachViewedCarriesTheCoachIdOnly` pins the three keys of `coach_viewed`; when it is recorded,
+  `CoachPageViewModelTests.openingThePageIsRecordedOnce` and `aPageThatIsGoneAndTheCallersOwnPageAreNotRecorded`,
+  `lilyTests/Coaches`)

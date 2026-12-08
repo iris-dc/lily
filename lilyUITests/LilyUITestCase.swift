@@ -51,6 +51,12 @@ class LilyUITestCase: XCTestCase {
         openTab(titled: "Explore")
     }
 
+    /// Opens the Coaches tab (Find's search field over the coach cards) and waits for its root.
+    @MainActor
+    func openCoachesTab() {
+        openTab(titled: "Coaches")
+    }
+
     /// Tab titles double as the roots' navigation titles, so one name finds both.
     @MainActor
     private func openTab(titled title: String) {

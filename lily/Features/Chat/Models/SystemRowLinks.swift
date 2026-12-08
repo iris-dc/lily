@@ -8,14 +8,17 @@ struct SystemRowLinks {
     let tournaments: any TournamentRepository
     let eventChanges: ChangeTracker
     let tournamentChanges: ChangeTracker
+    let coachChanges: ChangeTracker
 
-    /// A row announcing a game created elsewhere or a tournament's progress means the segments and lists behind this
-    /// screen must reload; a text message changes nothing.
+    /// A row announcing a game created elsewhere, a tournament's progress or a session asked of a coach means the
+    /// segments and lists behind this screen must reload; a text message changes nothing.
     func recordChange(for kind: MessageKind) {
         if kind == .eventCreated {
             eventChanges.recordChange()
         } else if kind.isTournamentNote {
             tournamentChanges.recordChange()
+        } else if kind == .bookingRequested {
+            coachChanges.recordChange()
         }
     }
 }

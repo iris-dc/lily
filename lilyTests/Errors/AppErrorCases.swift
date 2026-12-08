@@ -29,7 +29,13 @@ enum AppErrorCases {
         .tournamentMembershipLimit, .inviteeAlreadyEntered, .cannotInviteToTournament, .tournamentInviteLimit,
         .tournamentChatUnavailable,
         .inviteeAlreadyJoined, .cannotInviteToEvent, .eventStarted, .eventInviteLimit, .eventChatUnavailable,
-        .feedbackFailed, .unknown,
+        .feedbackFailed,
+        .coachesUnavailable, .coachNotFound, .offerNotFound, .cannotBookSelf, .slotUnavailable, .bookingLimit,
+        .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
+        .bookingStarted, .bookingNotActive, .notYourBooking, .bookingActionFailed, .reviewNotAllowed, .reviewFailed,
+        .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound,
+        .displayNameRequired,
+        .unknown,
     ]
 
     /// Exhaustive on purpose: a new `AppError` case fails to compile here, the reminder to add it to `all` too.
@@ -57,7 +63,13 @@ enum AppErrorCases {
              .matchNotReady, .matchNotFound, .drawNotAllowed, .tournamentLimit, .tournamentMembershipLimit,
              .inviteeAlreadyEntered, .cannotInviteToTournament, .tournamentInviteLimit, .tournamentChatUnavailable,
              .inviteeAlreadyJoined, .cannotInviteToEvent, .eventStarted, .eventInviteLimit, .eventChatUnavailable,
-             .feedbackFailed, .unknown:
+             .feedbackFailed,
+             .coachesUnavailable, .coachNotFound, .offerNotFound, .cannotBookSelf, .slotUnavailable, .bookingLimit,
+             .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
+             .bookingStarted, .bookingNotActive, .notYourBooking, .bookingActionFailed, .reviewNotAllowed, .reviewFailed,
+             .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound,
+             .displayNameRequired,
+             .unknown:
             break
         }
     }

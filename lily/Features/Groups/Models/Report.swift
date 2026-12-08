@@ -14,19 +14,32 @@ nonisolated enum ReportReason: String, CaseIterable, Codable, Sendable {
 }
 
 /// What a report is about. A message's, a group's or a tournament's report carries the room so the backend can check
-/// the reporter may see the target; a tournament's room is the tournament's own id. The target's id doubles as the
-/// report sheet's item identity (`sheet(item:)`).
+/// the reporter may see the target; a tournament's room is the tournament's own id. A review of a coach is named by
+/// the coach and the review together and has no room: anyone who can read the coach may report it. The target's id
+/// doubles as the report sheet's item identity (`sheet(item:)`).
 nonisolated struct ReportTarget: Hashable, Identifiable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case message, group, tournament
+        case message, group, tournament, review
     }
 
     let kind: Kind
     let id: String
     let groupID: String?
 
-    /// Where a report's log lines go: the tournaments' category for a tournament, the groups' for the rest.
-    var logCategory: LogCategory { kind == .tournament ? .tournaments : .groups }
+    /// Where a report's log lines go: the tournaments' category for a tournament, the coaches' for a review, the
+    /// groups' for the rest.
+    var logCategory: LogCategory {
+        switch kind {
+        case .tournament: .tournaments
+        case .review: .coaches
+        case .message, .group: .groups
+        }
+    }
+
+    /// A coach's review, as the backend names it: `<coachId>/<reviewId>`.
+    static func review(_ review: CoachReview) -> ReportTarget {
+        ReportTarget(kind: .review, id: "\(review.coachId)/\(review.id)", groupID: nil)
+    }
 
     static func message(id: String, groupID: String) -> ReportTarget {
         ReportTarget(kind: .message, id: id, groupID: groupID)

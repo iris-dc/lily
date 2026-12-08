@@ -68,18 +68,6 @@ struct InterestsOnboardingScreen: View {
     }
 }
 
-/// A mask that lets a scrolling list fade out at its bottom edge, into the bar pinned under it, instead of being cut
-/// in a line there.
-private struct BottomEdgeFade: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            Rectangle()
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: DesignTokens.Layout.pinnedBarFadeHeight)
-        }
-    }
-}
-
 #Preview {
     let dependencies = AppDependencies.makeMock()
     InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(), prompt: dependencies.interestsPrompt)

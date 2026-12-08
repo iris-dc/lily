@@ -72,7 +72,7 @@ struct TournamentPlacePage<Model: TournamentDraftEditing>: View {
     }
 
     private var mapRow: some View {
-        WizardPlaceMapRow(mapStep: .tournamentMap,
+        WizardPlaceMapRow(mapStep: CreationStep.tournamentMap,
                           identifier: AccessibilityIdentifiers.createPickOnMap,
                           placeChosen: viewModel.draft.placeChosen,
                           hasSpot: viewModel.draft.coordinate != nil)

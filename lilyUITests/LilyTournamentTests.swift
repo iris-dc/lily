@@ -148,7 +148,7 @@ final class LilyTournamentTests: LilyUITestCase {
                       "the card names the organiser: \(organiser.label)")
 
         // The detail hides the tab bar, so Chats is reached by its shortcut; its stack still shows the inbox.
-        selectTabByShortcut(3, until: app.navigationBars["iskra"])
+        selectTabByShortcut(TabShortcut.chats, until: app.navigationBars["iskra"])
         XCTAssertTrue(app.staticTexts["You joined"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["inbox-accept-\(tournamentInviteID)"].exists, "an answered invite offers no Accept")
     }
@@ -190,7 +190,7 @@ final class LilyTournamentTests: LilyUITestCase {
         tapSignInWithApple()
         acceptPadelOpenInvite()
         // The detail hides the tab bar, so Chats is reached by its shortcut.
-        selectTabByShortcut(3, until: app.navigationBars["iskra"])
+        selectTabByShortcut(TabShortcut.chats, until: app.navigationBars["iskra"])
         app.navigationBars.buttons.firstMatch.tap()
         let room = app.buttons[MockIDs.padelOpenRoomRow]
         XCTAssertTrue(room.waitForExistence(timeout: 10), "the accept put the room on Chats")
@@ -204,7 +204,7 @@ final class LilyTournamentTests: LilyUITestCase {
         XCTAssertTrue(app.buttons["tournament-join"].waitForExistence(timeout: 10), "the caller is out")
 
         // The detail hides the tab bar, so Chats is reached by its shortcut; the stack was left at its root above.
-        selectTabByShortcut(3, until: app.navigationBars["Chats"])
+        selectTabByShortcut(TabShortcut.chats, until: app.navigationBars["Chats"])
         XCTAssertTrue(room.waitForNonExistence(timeout: 10), "the room left Chats with the entry")
     }
 

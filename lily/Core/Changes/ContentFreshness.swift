@@ -65,6 +65,13 @@ nonisolated struct ContentFreshness: Equatable, Sendable {
         loadedVersion = version
     }
 
+    /// The content was changed in place to match the one change that moved the counter from `previous` to
+    /// `version`. It is current for it only when it was current before: a change it never loaded is still owed a
+    /// read, which this must not hide.
+    mutating func acknowledge(version: Int, after previous: Int) {
+        if loadedVersion == previous { loadedVersion = version }
+    }
+
     mutating func reset() {
         self = ContentFreshness(staleAfter: staleAfter, retryAfterFailure: retryAfterFailure)
     }

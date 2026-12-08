@@ -1,5 +1,12 @@
 import Foundation
 
+/// Where the lists' filters are kept between launches: Explore's events and Find's coaches. Nothing is stored unless
+/// a launch says so (previews and tests keep none).
+struct FilterStores {
+    var events: any EventFilterStore = NoOpEventFilterStore()
+    var coaches: any CoachFilterStore = NoOpCoachFilterStore()
+}
+
 /// The event screens' and the landing's view models over the shared repositories, changes tracker and the push opt-in.
 extension AppDependencies {
     /// Explore starts from the filter as the user last left it (the defaults, 10 km around the user, on a fresh
@@ -27,6 +34,12 @@ extension AppDependencies {
         let store = UserDefaultsEventFilterStore(defaults: defaults, logger: logger)
         if startsFresh { store.clear() }
         return store
+    }
+
+    /// The two filters a launch restores, built together so the root takes them as one argument.
+    static func makeFilterStores(startsFresh: Bool, defaults: UserDefaults, logger: any Logging) -> FilterStores {
+        FilterStores(events: makeEventFilterStore(startsFresh: startsFresh, defaults: defaults, logger: logger),
+                     coaches: makeCoachFilterStore(startsFresh: startsFresh, defaults: defaults, logger: logger))
     }
 
     /// The landing's intro and its two ways in (enter as a guest, sign in); the intro's sample cards are dated from

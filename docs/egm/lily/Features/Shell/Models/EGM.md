@@ -16,9 +16,12 @@ Files: `lily/Features/Shell/Models/AppTab.swift`, `lily/Features/Shell/Models/Cr
 ## Interface
 
 - `[AppTab.swift:AppTab]`: `nonisolated enum AppTab: Hashable, CaseIterable, Sendable` with cases `home`, `explore`,
-  `chat` in bar order (the profile is no tab since 2026-11-07: the corner button presents it as a sheet,
-  `AppNavigation.isProfilePresented`); `static var shown: [AppTab]` = `allCases.filter { $0 != .chat ||
-  AppConfig.FeatureFlags.chat }`; `var title: String` maps to `AppBranding.homeTitle`, `.exploreTitle`, `.chatsTitle`.
+  `coaches`, `chat` in bar order (`coaches`, between Explore and Chats, since 2026-12-06, slice Y2 of the coaches
+  plan; the profile is no tab since 2026-11-07: the corner button presents it as a sheet,
+  `AppNavigation.isProfilePresented`); `static var shown: [AppTab]` = `shown(coaches:
+  AppConfig.FeatureFlags.coaches, chat: AppConfig.FeatureFlags.chat)`; `static func shown(coaches: Bool, chat:
+  Bool) -> [AppTab]` (2026-12-06), the tabs those two flags offer; `var title: String` maps to
+  `AppBranding.homeTitle`, `.exploreTitle`, `.coachesTitle`, `.chatsTitle`.
 - `[CreateIntent.swift:CreateIntent]`: `nonisolated enum CreateIntent: Hashable, Sendable` with cases `game`, `group`,
   `tournament`; a marker with no members.
 - `[HomeContent.swift:HomeContent]`: `nonisolated enum HomeContent: Equatable, Sendable` with cases `signInPrompt`,
@@ -37,9 +40,16 @@ Files: `lily/Features/Shell/Models/AppTab.swift`, `lily/Features/Shell/Models/Cr
 
 ## Invariants
 
-- `[AppTab.swift:AppTab.shown]`: keeps `allCases` order and drops `.chat` only when `AppConfig.FeatureFlags.chat` is
-  off; the file's comment ties the ⌘1–⌘3 shortcuts to this list so the numbers never skip (`ShellCommands` numbers by
-  `index + 1`, so Release, with chat off, is ⌘1 Home, ⌘2 Explore).
+- `[AppTab.swift:AppTab.shown]`: keeps `allCases` order; `.home` and `.explore` are always in it, `.coaches` only
+  while `AppConfig.FeatureFlags.coaches` is on and `.chat` only while `AppConfig.FeatureFlags.chat` is (both are on
+  in every configuration today, so all four tabs are shown). The file's comment ties the ⌘1 to ⌘4 shortcuts to this
+  list so the numbers never skip (`ShellCommands` numbers by `index + 1`: with every flag on ⌘1 Home, ⌘2 Explore,
+  ⌘3 Coaches, ⌘4 Chats; `shown(coaches: false, chat: true)` is `[.home, .explore, .chat]`, so Chats would be ⌘3).
+  The flags are parameters of `shown(coaches:chat:)` so a test names every combination; the property passes the
+  build's. `AppNavigation` takes the list once, at `init(sleep:tabs:)` (default `AppTab.shown`, 2026-12-07), and
+  answers `shows(_:)` from it, which is how a landing on Coaches, a booking notice and the review prompt learn
+  that a build has no Coaches tab (`lily/Core/Navigation/AppNavigation.swift:shows`); `ShellCommands` reads
+  `shown` and `MainTabView` the two flags themselves.
 - `[HomeContent.swift:HomeContent.init]`: only `SessionState.isSignedIn` yields `.overview`; a guest or a signed-out
   state yields `.signInPrompt`.
 - `[HomeSegment.swift:HomeSegment.offered]`: keeps `allCases` order, drops `.tournaments` and `.groups` only when
@@ -61,4 +71,6 @@ Files: `lily/Features/Shell/Models/AppTab.swift`, `lily/Features/Shell/Models/Cr
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites are `lilyTests/Shell/HomeContentTests.swift`
   and `lilyTests/Shell/HomeSegmentTests.swift`; the pane rule the segments draw is pinned in
-  `lilyTests/Changes/ListStateTests.swift`).
+  `lilyTests/Changes/ListStateTests.swift`; the tab list is pinned by `tabsAreInBarOrder` and
+  `aTabBehindAFlagThatIsOffIsNotShown` in `lilyTests/Navigation/AppNavigationTests.swift`; a navigation model
+  built over `shown(coaches: false, chat: true)` is what `lilyTests/Coaches/CoachesFlagTests.swift` walks).

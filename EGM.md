@@ -10,7 +10,8 @@ app bundle).
 ## System Overview
 
 iskra is a meetup-style iOS app for sport events: find events near you, join one in a tap, run a group with its own
-chat, enter or set up a tournament. iOS 26+, SwiftUI, Liquid Glass, dark only. This repository is the app; business
+chat, enter or set up a tournament and, since 2026-12-06, find a coach and ask for a session, or coach yourself.
+iOS 26+, SwiftUI, Liquid Glass, dark only. This repository is the app; business
 logic and data live in the Spring Boot backend Laurel (`https://api.iskra.red`, repository `iris-dc/laurel`) and the
 AWS resources are defined in the CDK repository rose (`iris-dc/rose`, eu-central-1). Identity stays in Amazon
 Cognito (user pool `lily-users`, client `lily-ios`, email + password through Amplify Swift): the app sends the Cognito
@@ -19,8 +20,10 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
 2026-11-02, deep-review finding L002, `docs/notes/auth-and-backend.md`): `GET /api/events` with `scope=upcoming` and
 `GET /api/events/{id}`, `GET /api/groups`, `/api/groups/{id}`, `/api/groups/{id}/events`,
 `/api/groups/{id}/tournaments`, `GET /api/tournaments` and `/api/tournaments/{id}` (a guest gets the root alone, with
-`entries`, `matches` and `standings` empty), and the legal pages `/terms` and `/privacy`; everything else answers 401
-without a token, and a bad token on a public route is still a 401.
+`entries`, `matches` and `standings` empty), with the coaches feature (2026-12-06; on Laurel's `main` since `161af0f`, 2026-12-08)
+`GET /api/coaches`, `/api/coaches/{id}`, `/api/coaches/{id}/slots` and `/api/coaches/{id}/reviews` (what
+`CoachRepository` reads; the caller's own coach and every booking need a token), and the legal pages `/terms` and
+`/privacy`; everything else answers 401 without a token, and a bad token on a public route is still a 401.
 
 ```
  LilyApp (@main) -> AppDependencies (composition root, lily/App)
@@ -31,7 +34,7 @@ without a token, and a bad token on a public route is still a 401.
    |          ErrorCenter / AppError . ContentFreshness / ChangeTracker / ListSnapshotStore (Caches/)
    |          AppLocale / localized(_:) . AppNavigation . LayoutMode and the shared SwiftUI components
    '- Features: Landing, SignIn, Shell -> Events, Create, Groups, GroupChats, Chat, Inbox, People, Tournaments,
-                Profile, Interests, Feedback   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
+                Coaches, Profile, Interests, Feedback   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
  scripts/ci.sh: lint, build, unit, release-build, ui, ui-ipad, all, build-and-unit, archive-products,
                 restore-products, ui-shard N|ipad, release-archive N   (GitHub Actions: build-and-unit,
                 release-build, archive-products, then restore-products and ui-shard in every shard job)
@@ -41,7 +44,7 @@ without a token, and a bad token on a public route is still a 401.
 
 - lily (the app target): [`./docs/egm/lily/EGM.md`](./docs/egm/lily/EGM.md) - the whole app: `App` (composition
   root, the only place that knows concrete types), `Config` (every constant and string), `Core` (eighteen shared
-  areas) and `Features` (fourteen features split by layer). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
+  areas) and `Features` (fifteen features split by layer). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
   [`Config`](./docs/egm/lily/Config/EGM.md), [`Core`](./docs/egm/lily/Core/EGM.md),
   [`Features`](./docs/egm/lily/Features/EGM.md).
 - scripts: [`./scripts/EGM.md`](./scripts/EGM.md) - `ci.sh` (the local and CI entry point: lint, build-for-testing,
@@ -57,7 +60,8 @@ without a token, and a bad token on a public route is still a 401.
 - **Composition root.** Only `lily/App/AppDependencies` (+ its `+Area` files) names concrete types; every other
   caller depends on a protocol in an `Interfaces/` folder, with implementations in `Implementations/`. The exceptions
   are `PushEventRelay`, the process-wide relay that `LilyAppDelegate`, `SystemPushRegistrar` and `PushCoordinator`
-  share by design, and the push openers (`EventOpener`, `TournamentOpener`) the coordinator owns.
+  share by design, and the push openers (`EventOpener`, `TournamentOpener`) the coordinator owns; its third, where
+  a booking's notice leads, is handed in by the root behind `BookingNoticeOpening` (2026-12-07).
 - **One owner per state.** `SessionController` owns `SessionState` (signedOut, guest, signedIn) and is the one place
   that mutates it; `ErrorCenter` is the one funnel for user-facing errors and `AppError` the one typed failure, mapped
   to copy only in `ErrorMessageMapper`; `MyGroupsStore` is the one source of the caller's groups (conversations,
@@ -66,7 +70,10 @@ without a token, and a bad token on a public route is still a 401.
   inbox, `ProfileStore` of the caller's own profile (the display name, chosen by the user, never derived from the
   email; the bio; the interests), `InterestsPrompt` of whether the interests page is due (once, for an account that
   registers on this device and whose profile has no `interests`, never for one that existed; raised only while the
-  shell is not in use), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write; `AppNavigation` the
+  shell is not in use), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write;
+  `MyBookingsStore` of the caller's bookings as the person who booked, `MyCoachStore` of the caller's own coach,
+  `BookingWriter` the one place a booking is written from and `ReviewPrompt` of the review sheet's one
+  presentation (2026-12-06 and 2026-12-07); `AppNavigation` the
   one navigation state; `AppLocale` the one process-wide locale.
 - **Session first.** The first frame shows the cached session from `SessionStore`; `restore()` verifies it with Cognito
   once per process, and `ShellSync.run` and the tab loads join that check before loading anything for a user.
@@ -77,16 +84,17 @@ without a token, and a bad token on a public route is still a 401.
   `{code, message}` bodies map to `AppError` (`BackendErrorCode` exhaustive), 401 to `.sessionExpired`, 429 to
   `.rateLimited`; every request carries `X-App-Version`; debug builds may send `X-Local-User-Id` to a local Laurel.
   Writes repeat one `TRY_AGAIN` (`LostRace.attemptTwice`, `WriteGate`), a write with an unknown outcome refetches
-  before any popup (`LostAnswer`), creates are idempotent by client id (`CreateFlow`, `clientEventId`, `clientMessageId`).
+  before any popup (`LostAnswer`), creates are idempotent by client id (`CreateFlow`, `clientEventId`,
+  `clientMessageId` and, for a session request, `clientBookingId`).
   Repositories themselves send exactly once; the repeat lives in the callers.
 - **Cache before network.** Lists reload only on `ContentFreshness` rules and `ChangeTracker` bumps, start from the
   last answer on disk (`ListSnapshotStore`, a hint, never the truth) and never poll; the first Explore request waits
   up to `AppConfig.Location.firstFixWait` for the position (`HeadStart`).
 - **Wire tolerance.** Wire types keep the backend's key names, omit optionals, read and write ISO-8601 instants and
-  tolerate new enum values through `WireNamedKind` with `case unknown(String)`: the fourteen conformers are
+  tolerate new enum values through `WireNamedKind` with `case unknown(String)`: the seventeen conformers are
   `EventType`, `SkillLevel`, `MessageKind`, `GroupKind`, `InboxItemKind`, `AttachmentKind`, `TournamentFormat`,
-  `TournamentStatus`, `EntryStatus`, `MatchStatus`, `MatchSlot`, `InviteStatus`, `InviteCandidateSource` and
-  `MembershipChange.Kind`. `GroupVisibility` and `MemberRole` stay strict on purpose: a binary access rule and a
+  `TournamentStatus`, `EntryStatus`, `MatchStatus`, `MatchSlot`, `InviteStatus`, `InviteCandidateSource`,
+  `MembershipChange.Kind` and, since 2026-12-06, `BookingStatus`, `BookingRole` and `ReviewTag`. `GroupVisibility` and `MemberRole` stay strict on purpose: a binary access rule and a
   permission ladder the app also writes, and Laurel refuses an unknown value of either, so neither grows without a
   wire version on both sides (judged 2026-11-02, `docs/notes/groups.md`).
 - **Isolation.** The app target compiles with default `@MainActor` isolation; data types are `nonisolated` and
@@ -95,9 +103,15 @@ without a token, and a bad token on a public route is still a 401.
 - **Copy and constants.** Every string is read through `localized(...)` in `AppBranding` or `ErrorMessageMapper`
   (seven languages: en, ru, es, fr, uk, pl, pt; keys are the English text); numbers live in `AppConfig` and
   `DesignTokens`; identifiers in `AccessibilityIdentifiers`, mirrored by hand in the UI tests.
-- **Feature flags and launch arguments.** Groups, chat and tournaments are plain `true` in every configuration
+- **Feature flags and launch arguments.** Groups, chat, tournaments and coaches (2026-12-06; read by the shell
+  since the Coaches tab of the same day: the tab list, the tab and the caller's coaching loads in `ShellSync`) are
+  plain `true` in every configuration
   (`AppConfig.FeatureFlags`, named switches kept so a feature can be pulled in one line), read by the callers that show or route to them (Shell, Groups, Events, the Landing
-  intro slides, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag, by `TournamentDetailViewModel`; launch arguments
+  intro slides, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag, by `TournamentDetailViewModel`, `CoachPageViewModel` and `CoachingDashboardViewModel`;
+  the coaches flag also by `NotificationKind.offered` (2026-12-07: Settings offers the booking switches only with
+  the feature on) and, as a parameter's default, by `PushPayload.tap(from:coaches:)`, `InboxItem.isVisible` and
+  `ChatTimeline.Input.showsBookings` (2026-12-07: without the feature a booking notification opens nothing, the
+  inbox hides the booking notices and a conversation draws no request card); launch arguments
   (`AppConfig.LaunchArguments`) are read in debug builds only.
 - **Folder hygiene.** `lily/` holds only Swift sources, `Assets.xcassets`, the two string catalogs and
   `PrivacyInfo.xcprivacy` (the privacy manifest, which must ship at the bundle root; `ci.sh lint`'s `check_app_folder`
@@ -116,7 +130,8 @@ without a token, and a bad token on a public route is still a 401.
   (`RemoteInteractionRecorder`, flushed when the scene goes to the background).
 - **Device.** Caches under `Caches/` (`FileListSnapshotStore` list snapshots, `DiskAttachmentCache` within a byte
   limit, both cleared with the session); UserDefaults for the session cache and the Profile choices
-  (`UserDefaultsChoiceStore`), Explore's filter (`UserDefaultsEventFilterStore`) and the last push registration
+  (`UserDefaultsChoiceStore`), Explore's filter (`UserDefaultsEventFilterStore`), the Coaches tab's
+  (`UserDefaultsCoachFilterStore`, 2026-12-06) and the last push registration
   (`PushCoordinator`); the `tmp/AttachmentPreviews` QuickLook copies; CoreLocation one-shot fixes; the
   pasteboard; APNs registration and `UNUserNotificationCenter` permission through `SystemPushRegistrar`, the
   `PushRegistrar` that `PushCoordinator` drives (`MockPushRegistrar` in mock runs); the attachment viewer's share

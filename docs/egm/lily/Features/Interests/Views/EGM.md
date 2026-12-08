@@ -6,7 +6,11 @@ Source: `lily/Features/Interests/Views/`
 
 Five views over `InterestsViewModel` ([ViewModels](../ViewModels/EGM.md)). `InterestsPicker` is the one picker the
 page and the editor share, a honeycomb of `InterestBubble`s (2026-12-02, the owner's choice of four rendered designs)
-with wrapping chips in its place at the accessibility text sizes. `InterestsOnboardingScreen` is the page an account
+with wrapping chips in its place at the accessibility text sizes and, since 2026-12-07, wherever a caller asks for
+them (`prefersChips`). Since the same day the picker has two callers outside this feature, both in Coaches
+([Coaches Views](../../Coaches/Views/EGM.md)): the first step of the become-a-coach flow (`CoachSportsPage`, the
+honeycomb) and the coach's profile editor (`lily/Features/Coaches/Views/CoachingEditorViews.swift`, the chips),
+each over a coach's draft instead of `InterestsViewModel`. `InterestsOnboardingScreen` is the page an account
 that registers on this device sees once (2026-12-02; an account that existed is never shown it): the question, the
 picker, Skip in the bar and Continue pinned under the picker; the app root draws it over the shell while
 `InterestsPrompt.isDue` ([State](../State/EGM.md)) rather than presenting it. `InterestsScreen` is the editor Profile
@@ -17,15 +21,17 @@ the `+Interests` files of `lily/Config`.
 
 ## Interface
 
-- `InterestsPicker(offered: [EventType], isSelected: (EventType) -> Bool, toggle: (EventType) -> Void)`
+- `InterestsPicker(offered: [EventType], isSelected: (EventType) -> Bool, toggle: (EventType) -> Void,
+  prefersChips: Bool = false)` (`prefersChips` since 2026-12-07)
   `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker]`: every `offered` type at once, each a control
   that calls `toggle(type)`, reads `isSelected(type)` for its selected state and carries
   `AccessibilityIdentifiers.interest(type.wireName)` (`interest-<wireName>`). Its callers depend on these three
   inputs and the identifier alone; how a type is drawn is the picker's own: an `InterestBubble` per type in Core's
   `HoneycombLayout` (`targetDiameter` the `@ScaledMetric(relativeTo: .caption2)` of
   `DesignTokens.Layout.interestBubbleDiameter`, `minimumColumns: interestBubbleMinimumColumns`), or, while
-  `dynamicTypeSize.isAccessibilitySize`, Core's `ChoiceChip` at `size: .large` wrapping in a `FlowLayout`
-  (`lily/Core/UI/Components`).
+  `dynamicTypeSize.isAccessibilitySize` or where the caller set `prefersChips`, Core's `ChoiceChip` wrapping in a
+  `FlowLayout` (`lily/Core/UI/Components`), at `size: .large` for the text size's sake and at `size: .regular`
+  where the caller asked for chips.
 - `InterestBubble(type: EventType, isSelected: Bool, action: () -> Void)`
   `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02): one sport as a plain `Button`
   filling the square its layout proposes: the type's `symbolName` glyph (`interestBubbleGlyphSize`, scaled with
@@ -42,7 +48,8 @@ the `+Interests` files of `lily/Config`.
   `viewModel.submit()`; Skip in the bar (`.topBarTrailing`), an `AsyncButton` titled `AppBranding.Interests.skip`
   with `lilyToolbarTextButton()` (identifier `interestsSkip`) running `viewModel.skip()`. The content container
   carries `.accessibilityElement(children: .contain)` then `AccessibilityIdentifiers.interestsPage`. The scrolling
-  list fades out at its bottom edge, into the button under it (the private `BottomEdgeFade` mask, a gradient
+  list fades out at its bottom edge, into the button under it (Core's `BottomEdgeFade` mask,
+  [Effects](../../../Core/UI/Effects/EGM.md), private to this file until 2026-12-07; a gradient
   `DesignTokens.Layout.pinnedBarFadeHeight` tall; the content ends in the same height of padding, so the last row
   scrolls clear of the fade; the mask is given `.ignoresSafeArea(edges: .top)`, so it reaches under the navigation
   bar, where the list scrolls on, and only the bottom edge fades). The column ignores the keyboard's safe area at
@@ -93,13 +100,19 @@ the `+Interests` files of `lily/Config`.
   that sheet's popup. Its lock while the save is out (no back button, no swipe on the sheet around it), its
   `.task { await viewModel.prepare() }` and its pop when `isDone` are `DraftScreen`'s
   `[lily/Features/Interests/Views/InterestsScreen.swift:InterestsScreen]`.
-- The picker is one view with one identifier per type on the page and in the editor alike, so a UI test taps
-  `interest-<wireName>` on either; the bubbles and the chips carry the same identifiers, so the text size changes
+- The picker is one view with one identifier per type on the page and in the editor alike (and, since 2026-12-07,
+  in the two coach screens that draw it), so a UI test taps
+  `interest-<wireName>` on any of them; the bubbles and the chips carry the same identifiers, so the text size and
+  `prefersChips` change
   the drawing only `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
 - The bubbles grow with the text size (the target diameter and the glyph are scaled metrics), and the honeycomb keeps
   at least `interestBubbleMinimumColumns` (3) columns, so the largest plain size draws three wide bubbles on an
   iPhone; from the first accessibility size a name no longer fits a circle and the chips take over
   `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
+- `prefersChips` (2026-12-07) is for a page of fields, where the honeycomb would take the screen: the chips are
+  drawn at every text size, a size smaller than the ones the accessibility sizes get. It defaults to `false`, and
+  neither the page nor the editor of this feature sets it, so both draw as before
+  `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.prefersChips]`.
 - A chosen bubble: Core's `SportFill(shape: .circle)` at full opacity over the glass, the label white
   (`LilyTheme.selectionLabelColor`), and the bubble grown to `interestBubbleSelectedScale` (1.04, inside the gap to
   its neighbours) only while `\.motion` allows movement; the change animates as

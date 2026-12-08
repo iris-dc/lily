@@ -52,8 +52,15 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   (the `grep -E` shown on the console:
   `error:|/lily/.*: warning:|Test Suite .* (passed|failed)|Test Case .* (passed|failed)|Executed|Test case .* (passed|failed)|\*\* .* (SUCCEEDED|FAILED) \*\*`).
 - `UI_SHARDS` (`scripts/ci.sh:UI_SHARDS`), four entries: 1 `LilyChatTests LilyProfileTests LilyDiscoverTests`;
-  2 `LilyTournamentTests LilySignInTests LilyStateTests`; 3 `LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests`;
-  4 `LilySmokeTests LilyGroupsTests LilyPeopleTests LilySettingsTests`.
+  2 `LilyTournamentTests LilySignInTests LilyStateTests`; 3 `LilyEventEditTests LilyRosterTests LilyLanguageTests
+  LilyGroupChatTests`; 4 `LilySmokeTests LilyGroupsTests LilyPeopleTests LilySettingsTests`; and the four classes
+  of the coaches feature, each in exactly one of the four entries (which one is settled by measured runner time
+  and is not named here; the array is the truth, and `check_ui_shards` holds every class to exactly one entry):
+  `LilyCoachesTests` (since 2026-12-06, the Coaches tab's class), `LilyCoachBookingTests` (since 2026-12-07,
+  booking a session and My sessions), `LilyCoachingTests` (since 2026-12-07, the coach's side: becoming a coach,
+  the Coaching pane, the coach's schedule and offers) and `LilyCoachReviewTests` (since 2026-12-07, slice Y5 of
+  the coaches plan: the review prompt and a posted review, "Write a review" and a review's report, and a
+  request's notice opening Coaching and the conversation that shows the request).
 - Functions: `pick_device <family> <preferred>` (last available device matching `preferred`, else the family's last),
   `device_name <udid>`, `destination_udid <destination>`, `show_xcode_version`, `resolve_iphone_destination`
   (prefers `iPhone 17 Pro (`), `resolve_ipad_destination` (prefers `iPad Pro 13-inch`), `warm_up_simulator <udid>`,

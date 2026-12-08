@@ -2,7 +2,7 @@ import Foundation
 
 /// The chrome copy and identifiers of every wizard step, per kind, read by `WizardStepScaffold`: computed switches,
 /// so the per-step mapping stays in one place (and outside the complexity rule, which exempts computed properties).
-nonisolated extension CreationStep {
+nonisolated extension CreationStep: WizardStep {
     private typealias Copy = AppBranding.Create
 
     /// What the flow creates, shown in the bar on every step so the user is never unsure which kind they are in.

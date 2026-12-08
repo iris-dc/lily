@@ -39,6 +39,7 @@ final class GroupHarness {
     let recorder = SpyInteractionRecorder()
     let pasteboard = SpyPasteboard()
     let navigation = AppNavigation()
+    let bookingNotices = SpyBookingNoticeOpener()
     let sink = Recorded<SportGroup>()
     let errorCenter: ErrorCenter
     let store: MyGroupsStore
@@ -79,6 +80,7 @@ final class GroupHarness {
                        groupRepository: repository,
                        tournamentChanges: tournamentChanges,
                        eventChanges: eventChanges,
+                       bookingNotices: bookingNotices,
                        navigation: navigation,
                        errorCenter: errorCenter,
                        logger: logger,

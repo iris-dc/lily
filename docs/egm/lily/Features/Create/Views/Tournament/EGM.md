@@ -34,7 +34,8 @@ field identifier is byte-identical to the edit form's.
   (`tournament-location-name`) with its suggestions card, the optional detail line (`PlaceDetailField`,
   `tournament-location-detail`; 2026-11-12), then the shared `WizardPlaceMapRow`
   (`create-pick-on-map`, the id the tournament form already shared with the event's) pushing the path element
-  `CreationStep.tournamentMap`. Owns the four place issues — `placeNotChosen` among them since round 5
+  `CreationStep.tournamentMap` (named in full since 2026-12-07: the row is generic over the value it pushes; the
+  picker is the shared `WizardMapPage`, [`../EGM.md`](../EGM.md)). Owns the four place issues — `placeNotChosen` among them since round 5
   (2026-11-12): a tournament needs both halves and the typed name really chosen (the caption says so,
   `tournamentPlaceCaption`, 2026-11-11).
 - `TournamentEntriesPage<Model>` (`TournamentEntriesPage.swift:TournamentEntriesPage`): the shared

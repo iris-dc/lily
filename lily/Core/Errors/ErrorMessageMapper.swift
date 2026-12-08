@@ -12,12 +12,12 @@ nonisolated enum ErrorMessageMapper {
         case .authFailed, .providerUnavailable, .invalidCredentials, .emailTaken, .emailNotConfirmed,
              .invalidConfirmationCode, .tooManyAttempts, .sessionExpired:
             authMessage(for: error)
-        case .network, .rateLimited, .requestTooLarge:
+        // `.unknown` rides with the transport cases, whose switch already ends in the generic copy: one arm fewer here.
+        case .network, .rateLimited, .requestTooLarge, .unknown:
             transportMessage(for: error)
-        case .eventsUnavailable, .eventNotFound, .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave,
-             .tryAgain, .participationFailed, .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow,
-             .eventUpdateFailed, .placeNotFound, .eventStarted, .inviteeAlreadyJoined, .cannotInviteToEvent,
-             .eventInviteLimit, .eventChatUnavailable:
+        case .eventsUnavailable, .eventNotFound, .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain,
+             .participationFailed, .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventUpdateFailed,
+             .placeNotFound, .eventStarted, .inviteeAlreadyJoined, .cannotInviteToEvent, .eventInviteLimit, .eventChatUnavailable:
             eventMessage(for: error)
         case .groupsUnavailable, .groupNotFound, .groupFull, .notAMember, .bannedFromGroup, .memberBanned,
              .ownerCannotLeave, .insufficientRole, .membershipLimitReached, .groupCreationFailed, .groupActionFailed,
@@ -35,7 +35,7 @@ nonisolated enum ErrorMessageMapper {
         case .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed, .interestsUpdateFailed, .conversationFailed,
              .conversationLimit, .deletionPlanUnavailable, .accountDeletionFailed, .groupChatCreationFailed,
              .groupChatUpdateFailed, .groupChatPeopleUnavailable, .groupChatLimit, .groupChatFull, .inviteLinkNotFound,
-             .inviteLinkUnavailable:
+             .inviteLinkUnavailable, .displayNameRequired:
             peopleMessage(for: error)
         case .tournamentsUnavailable, .tournamentNotFound, .tournamentCreationFailed, .tournamentUpdateFailed,
              .tournamentActionFailed, .registrationClosed, .tournamentFull, .alreadyEntered, .teamFull, .entryNotFound,
@@ -43,8 +43,11 @@ nonisolated enum ErrorMessageMapper {
              .drawNotAllowed, .tournamentLimit, .tournamentMembershipLimit, .inviteeAlreadyEntered,
              .cannotInviteToTournament, .tournamentInviteLimit, .tournamentChatUnavailable:
             tournamentMessage(for: error)
-        case .unknown:
-            unknownMessage
+        case .coachesUnavailable, .coachNotFound, .offerNotFound, .cannotBookSelf, .slotUnavailable, .bookingLimit,
+             .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
+             .bookingStarted, .bookingNotActive, .notYourBooking, .bookingActionFailed, .reviewNotAllowed, .reviewFailed,
+             .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound:
+            coachMessage(for: error)
         }
     }
 
@@ -54,14 +57,17 @@ nonisolated enum ErrorMessageMapper {
     }
 
     /// Copy for what the transport answered before any route's logic ran: no connection, a throttle, a body the backend
-    /// refused as too large; `message(for:)` routes exactly those cases here.
+    /// refused as too large; `message(for:)` routes exactly those cases here, and `.unknown`, which reads the generic copy.
     private static func transportMessage(for error: AppError) -> ErrorMessage {
         switch error {
         case .network:
             ErrorMessage(title: localized("You're offline"), body: localized("Check your connection and try again."))
-        case .rateLimited:
+        case .rateLimited(let retryAfter):
+            // A wait of hours (a day's cap) is not "a few seconds".
             ErrorMessage(title: localized("Slow down a moment"),
-                         body: localized("Too many requests. Try again in a few seconds."))
+                         body: (retryAfter ?? 0) > AppConfig.API.longRetryAfter
+                             ? localized("Too many requests. Try again later.")
+                             : localized("Too many requests. Try again in a few seconds."))
         case .requestTooLarge:
             ErrorMessage(title: localized("Couldn't send that"), body: localized("It's larger than the server accepts."))
         default:

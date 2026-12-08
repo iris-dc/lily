@@ -9,6 +9,7 @@ nonisolated enum InteractionKind: String, Codable, Sendable {
     case groupSearchPerformed = "group_search_performed"
     case chatOpened = "chat_opened"
     case tournamentViewed = "tournament_viewed"
+    case coachViewed = "coach_viewed"
 }
 
 /// One reported interaction. By construction it carries ids, types and flags only: never a coordinate, an amount, a date
@@ -27,6 +28,7 @@ nonisolated struct Interaction: Encodable, Equatable, Sendable {
     var resultCount: Int?
     var tournamentId: String?
     var tournamentFormat: TournamentFormat?
+    var coachId: String?
 
     static func viewed(_ event: SportEvent, at date: Date) -> Interaction {
         Interaction(kind: .eventViewed,
@@ -69,5 +71,10 @@ nonisolated struct Interaction: Encodable, Equatable, Sendable {
                     eventType: tournament.type,
                     tournamentId: tournament.id,
                     tournamentFormat: tournament.format)
+    }
+
+    /// The coach's id alone; never the name, the place or a price.
+    static func coachViewed(coachID: String, at date: Date) -> Interaction {
+        Interaction(kind: .coachViewed, occurredAt: date, coachId: coachID)
     }
 }

@@ -16,6 +16,7 @@ struct Repositories {
     let feedback: any FeedbackRepository
     let interactions: any InteractionRecorder & SessionObserver
     let groups: GroupRepositories
+    let coaches: CoachRepositories
     let devices: any DeviceRepository
     let pushRegistrar: any PushRegistrar
 
@@ -34,6 +35,7 @@ struct Repositories {
                                             identity: identity,
                                             tokenProvider: tokenProvider,
                                             logger: logger),
+                            coaches: .remote(client: client),
                             devices: RemoteDeviceRepository(client: client),
                             pushRegistrar: SystemPushRegistrar(logger: logger))
     }
@@ -41,7 +43,9 @@ struct Repositories {
     /// `systemPush` keeps the real permission prompt and token (`-system-push`); the registry stays in memory.
     /// `eventsFailFirst` makes the events mock refuse its first list load (`-mock-events-fail`); `deletedUser` makes
     /// the chat, event, tournament and inbox mocks serve the deleted-flagged fixtures (`-mock-deleted-user`);
-    /// `asksInterests` starts a mock profile without an answer about interests (`-mock-interests`).
+    /// `asksInterests` starts a mock profile without an answer about interests (`-mock-interests`); `coaching` says
+    /// whether the mock caller is a coach with requests waiting (`-mock-coach`) and whether the review prompt is
+    /// raised (`-mock-review-prompt`).
     static func mock(identity: any IdentityProvider,
                      logger: any Logging,
                      autoReplies: Bool = false,
@@ -49,16 +53,27 @@ struct Repositories {
                      systemPush: Bool = false,
                      eventsFailFirst: Bool = false,
                      deletedUser: Bool = false,
-                     asksInterests: Bool = false) -> Repositories {
+                     asksInterests: Bool = false,
+                     coaching: MockCoachOptions = MockCoachOptions()) -> Repositories {
         let events = MockEventRepository(identity: identity,
                                          logger: logger,
                                          failsFirstLoad: eventsFailFirst,
                                          deletedHost: deletedUser)
-        let profiles = MockProfileRepository(identity: identity, logger: logger, asksInterests: asksInterests)
+        let profiles = MockProfileRepository(identity: identity,
+                                             logger: logger,
+                                             asksInterests: asksInterests,
+                                             startingName: coaching.callerName)
+        // The coaches world first: the inbox, chat and moderation mocks answer from it. It reads the caller's
+        // name off the profiles, as the backend stores a coach under the account's name.
+        let coachWorld = MockCoachRepository(identity: identity,
+                                             logger: logger,
+                                             profiles: profiles,
+                                             callerIsCoach: coaching.callerIsCoach)
         let groups = GroupRepositories.mock(identity: identity,
                                             logger: logger,
                                             events: events,
                                             profiles: profiles,
+                                            coaching: coachWorld,
                                             autoReplies: autoReplies,
                                             mockPicker: mockPicker,
                                             deletedFixtures: deletedUser)
@@ -67,6 +82,7 @@ struct Repositories {
                             feedback: MockFeedbackRepository(logger: logger),
                             interactions: NoOpInteractionRecorder(),
                             groups: groups,
+                            coaches: .mock(world: coachWorld, raisesReviewPrompt: coaching.raisesReviewPrompt),
                             devices: MockDeviceRepository(identity: identity, logger: logger),
                             pushRegistrar: systemPush ? SystemPushRegistrar(logger: logger) : MockPushRegistrar(logger: logger))
     }
@@ -149,6 +165,7 @@ extension AppDependencies {
                      systemPush: systemPush,
                      eventsFailFirst: eventsFailFirst,
                      deletedUser: deletedUser,
-                     asksInterests: asksInterests)
+                     asksInterests: asksInterests,
+                     coaching: MockCoachOptions(arguments: arguments, logger: logger))
     }
 }

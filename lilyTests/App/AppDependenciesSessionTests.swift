@@ -50,6 +50,7 @@ struct AppDependenciesSessionTests {
                                            interactionRecorder: repositories.interactions,
                                            locationService: MockLocationService(),
                                            groupRepositories: repositories.groups,
+                                           coachRepositories: repositories.coaches,
                                            pushRegistrar: repositories.pushRegistrar,
                                            deviceRepository: repositories.devices,
                                            listSnapshots: InMemoryListSnapshotStore(),

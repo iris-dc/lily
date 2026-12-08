@@ -202,6 +202,55 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case eventChatUnavailable
     /// A message to us (the contact form) failed for a reason without a code of its own; Send stays available.
     case feedbackFailed
+    /// The coaches list, a coach's page, slots or reviews failed to load for a reason without a code of its own.
+    case coachesUnavailable
+    /// The coach is gone, deleted or suspended, or (on a booking request) paused; also `GET /api/me/coach` for someone
+    /// who is no coach, which the repository reads as "no coach" (`COACH_NOT_FOUND`).
+    case coachNotFound
+    /// The offer left the coach's list (`OFFER_NOT_FOUND`).
+    case offerNotFound
+    /// The coach changed the offer's length or price after the caller saw it (`OFFER_CHANGED`); nothing was booked.
+    case offerChanged
+    /// A request for a session with oneself (`CANNOT_BOOK_SELF`).
+    case cannotBookSelf
+    /// The start is not open, is held by another request, is too soon or too far ahead (`SLOT_UNAVAILABLE`).
+    case slotUnavailable
+    /// The caller has `AppConfig.Coaches.maxPendingPerBooker` requests waiting already (`BOOKING_LIMIT`).
+    case bookingLimit
+    /// The booking id was sent again with other details (`BOOKING_ID_REUSED`): the earlier request landed and its
+    /// answer was lost. A booking has no update, so the stored request stands and the caller is told where it is.
+    case bookingAlreadyRequested
+    /// A booking request failed for a reason without a code of its own, including an id another person owns.
+    case bookingRequestFailed
+    /// The caller's bookings, or one of them, failed to load for a reason without a code of its own.
+    case bookingsUnavailable
+    /// The booking is gone, or the caller is neither its coach nor its booker (`BOOKING_NOT_FOUND`).
+    case bookingNotFound
+    /// An approve or a decline of a request that was answered or cancelled already (`BOOKING_NOT_PENDING`).
+    case bookingNotPending
+    /// The session's start has passed: too late to answer or cancel (`BOOKING_STARTED`).
+    case bookingStarted
+    /// A cancel of a booking that was declined or expired (`BOOKING_NOT_ACTIVE`).
+    case bookingNotActive
+    /// The other side's action: only the coach answers a request, only the booker reviews (`FORBIDDEN` on a booking).
+    case notYourBooking
+    /// An approve, a decline or a cancel failed for a reason without a code of its own; repeating is safe.
+    case bookingActionFailed
+    /// The session was not approved, has not ended, or its review window passed (`REVIEW_NOT_ALLOWED`).
+    case reviewNotAllowed
+    /// Posting a review failed for a reason without a code of its own; repeating answers the stored review.
+    case reviewFailed
+    /// The review is gone, deleted by an operator (`REVIEW_NOT_FOUND`): what a report of it is answered.
+    case reviewNotFound
+    /// Saving the caller's coach failed for a reason without a code of its own (a 500, a validation the form missed).
+    case coachUpdateFailed
+    /// The caller's coach was not saved because the account has no display name of its own yet
+    /// (`DISPLAY_NAME_REQUIRED`): a coach is listed under a name, never under the backend's default.
+    case displayNameRequired
+    /// The caller's own schedule failed to load for a reason without a code of its own.
+    case scheduleUnavailable
+    /// Setting or resetting a date's hours failed for a reason without a code of its own; repeating is safe.
+    case availabilityUpdateFailed
     case unknown
 
     /// Normalises any thrown error into an `AppError`. It filters no cancellation itself: the paths into the popup do

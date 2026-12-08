@@ -38,7 +38,7 @@ struct EventDetailView: View {
                     }
                     peopleSection
                     aboutSection
-                    EventLocationMap(event: event)
+                    EventLocationMap(location: event.location, symbolName: event.type.symbolName)
                 }
                 .padding(DesignTokens.Layout.detailMargin)
                 .readableColumn()

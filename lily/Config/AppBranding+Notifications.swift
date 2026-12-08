@@ -23,6 +23,8 @@ nonisolated extension AppBranding {
             case .eventReminder: localized("Event reminders")
             case .matchReminder: localized("Match reminders")
             case .eventCancelled: localized("Cancelled events")
+            case .bookingUpdate: localized("Coaching updates")
+            case .bookingReminder: localized("Session reminders")
             }
         }
 
@@ -31,6 +33,8 @@ nonisolated extension AppBranding {
             case .eventReminder: localized("An hour before an event you joined")
             case .matchReminder: localized("An hour before your tournament match")
             case .eventCancelled: localized("When an event you joined is cancelled")
+            case .bookingUpdate: localized("When a session is requested, confirmed, declined or cancelled")
+            case .bookingReminder: localized("An hour before a session with a coach or a client")
             }
         }
     }

@@ -16,7 +16,7 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   `init(staleAfter: TimeInterval, retryAfterFailure: TimeInterval)`, `static let standard` (from
   `AppConfig.Lists.staleAfter` and `retryAfterFailure`); `loadFailed: Bool`, `hasLoaded: Bool` (the instant itself is private);
   `mutating recordSuccess(at:version:userID:position: Coordinate? = nil)`, `recordFailure(at:version:userID:)`,
-  `acknowledge(version:)`, `reset()`; `isWaitingToRetry(now:version:userID:) -> Bool`,
+  `acknowledge(version:)`, `acknowledge(version:after:)`, `reset()`; `isWaitingToRetry(now:version:userID:) -> Bool`,
   `decision(now:version:userID:position: = nil) -> LoadDecision` (the one `switch` of `StoreLoader` and of the two list view models, which pass the position their request carries), `stalenessReason(now:version:userID:position:) -> String?`,
   `positionReason(for:) -> String?`. Nested `LoadDecision`: `.waitAfterFailure`, `.fresh`, `.stale(reason: String)`.
 - `ChangeTracker` (`lily/Core/Changes/ChangeTracker.swift:ChangeTracker`): `@Observable final class`;
@@ -26,7 +26,7 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
 - `StoreLoader` (`lily/Core/Changes/StoreLoader.swift:StoreLoader`): `@Observable final class`;
   `init(noun: String, category: LogCategory, identity: any IdentityProvider, errorCenter: ErrorCenter, logger: any Logging, now: @escaping () -> Date, version: @escaping () -> Int)`;
   `isLoading`, `loadFailed`, `hasLoaded`; `loadIfStale(fetch:apply:) async`, `reload(fetch:apply:) async`,
-  `acknowledge(version:)`, `reset()`.
+  `acknowledge(version:)`, `acknowledge(version:after:)` (both hand over to `ContentFreshness`), `reset()`.
 - Children: [Interfaces](./Interfaces/EGM.md), [Implementations](./Implementations/EGM.md).
 
 ## Invariants
@@ -40,6 +40,16 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   than `retryAfterFailure` has passed; a change elsewhere or a new caller lifts the cooldown. `recordSuccess` clears the
   failure and stores the version and caller taken before the request, so a change mid-flight makes the answer stale
   (`ContentFreshness.swift:isWaitingToRetry`, `recordSuccess`).
+- `acknowledge(version:)` stamps the content as current for `version` whatever it had loaded before.
+  `acknowledge(version:after:)` is for the one change that moved the counter from `previous` to `version`: it stamps
+  the content only when the loaded version is `previous`, so content that was already behind (a change recorded
+  elsewhere and not read yet, or nothing loaded at all) stays stale and the next `decision` still answers
+  `"changed elsewhere"` or `"never loaded"`. A store that records a change for its own write on the counter it is
+  judged by takes the counter before and after and calls this one (`MyBookingsStore.apply`, its one caller).
+  `MyCoachStore` is judged by a counter of its own (`ownChanges`, since 2026-12-08), on which its save records
+  nothing: it calls the plain form with the version taken before the save was sent, since the answer is the whole
+  coach as the backend held it then (`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save`)
+  (`ContentFreshness.swift:acknowledge(version:after:)`, `StoreLoader.swift:acknowledge(version:after:)`).
 - `ListState`: `.content` whenever not empty; else `.loading` during the initial load; else `.failed` when the load
   failed, else `.empty`. A failed reload keeps what is on screen (`ListState.swift:init(isInitialLoad:isEmpty:loadFailed:)`).
 - `StoreLoader`: a guest (`identity.currentUserID == nil`) is asked nothing. `loadIfStale` switches on
@@ -62,3 +72,9 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Changes`).
+- `acknowledge(version:after:)` is pinned through the one store that calls it:
+  `CoachesFreshStampTests.theBookingsStoreStillReadsAChangeRecordedBeforeItsOwnWrite`; the plain form as the own-coach
+  store's save uses it by `theOwnCoachStoreIsCurrentAfterItsSaveButForAChangeRecordedWhileItWasOut`
+  (`lilyTests/Coaches/CoachesFreshStampTests.swift`). Under `lilyTests/Changes` the plain form has
+  `ContentFreshnessTests.acknowledgingAVersionKeepsTheContentFresh` and
+  `StoreLoaderTests.acknowledgeKeepsTheContentFreshAndResetForgetsIt`; the `after:` form has no case there.

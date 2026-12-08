@@ -22,7 +22,8 @@ nonisolated extension AppConfig {
         /// persisted warning.
         static let redactedToken = "<token>"
 
-        /// Keys of the notification payload, as Laurel's `ReminderPush` and `MatchReminderPush` write them beside `aps`.
+        /// Keys of the notification payload, as Laurel's `ReminderPush`, `MatchReminderPush`, `BookingUpdatePush` and
+        /// `BookingReminderPush` write them beside `aps`. A booking push's `kind` is its mute name.
         enum Payload {
             static let kind = "kind"
             static let eventID = "eventId"
@@ -30,6 +31,10 @@ nonisolated extension AppConfig {
             static let matchReminder = "match_reminder"
             static let tournamentID = "tournamentId"
             static let matchID = "matchId"
+            static let bookingUpdate = "booking_update"
+            static let bookingReminder = "booking_reminder"
+            static let bookingID = "bookingId"
+            static let recipientRole = "recipientRole"
         }
     }
 }

@@ -17,7 +17,8 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 - Children: [Interfaces](./Interfaces/EGM.md) (`APIClient`), [Models](./Models/EGM.md) (`APIRequest`, `APIError`,
   `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`),
   [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
-- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 64 cases whose raw values are Laurel's codes
+- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 79 cases (78 on 2026-12-07, 76 before)
+  whose raw values are Laurel's codes
   (`EVENT_NOT_FOUND`, `EVENT_FULL`, `ALREADY_JOINED`, `NOT_A_PARTICIPANT`, `HOST_CANNOT_LEAVE`, `NOT_HOST`,
   `CAPACITY_TOO_LOW`, `TRY_AGAIN`, `RATE_LIMITED`, `REQUEST_TOO_LARGE`, `CONTENT_REJECTED`, `FORBIDDEN`, `NOT_A_MEMBER`, `BANNED`,
   `ACCOUNT_SUSPENDED`, `TERMS_REQUIRED`, `GROUP_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `USER_NOT_FOUND`, `EVENT_ID_TAKEN`, `EVENT_ID_REUSED`,
@@ -30,10 +31,21 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   `TOURNAMENT_NOT_FOUND`, `TOURNAMENT_ID_TAKEN`, `TOURNAMENT_ID_REUSED`, `TOURNAMENT_LIMIT`, `NOT_ORGANIZER`,
   `TOURNAMENT_LOCKED`, `REGISTRATION_CLOSED`, `TOURNAMENT_FULL`, `ALREADY_ENTERED`, `TEAM_FULL`, `ENTRY_NOT_FOUND`,
   `NOT_ENOUGH_ENTRIES`, `MATCH_NOT_FOUND`, `NOT_IN_MATCH`, `MATCH_NOT_READY`, `DRAW_NOT_ALLOWED`, `EVENT_STARTED`
-  (2026-11-15)); `var appError: AppError`
-  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 71 codes (2026-12-02) are these 64 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case
+  (2026-11-15), and the twelve of the coaches contract (2026-12-06): `COACH_NOT_FOUND`, `OFFER_NOT_FOUND`,
+  `CANNOT_BOOK_SELF`, `SLOT_UNAVAILABLE`, `BOOKING_LIMIT`, `BOOKING_ID_REUSED`, `BOOKING_ID_TAKEN`,
+  `BOOKING_NOT_FOUND`, `BOOKING_NOT_PENDING`, `BOOKING_STARTED`, `BOOKING_NOT_ACTIVE`, `REVIEW_NOT_ALLOWED`, and
+  the two of slice Y5 (2026-12-07): `OFFER_CHANGED` (a booking request whose offer no longer has the length or
+  price the request says the caller saw; nothing was written) and `REVIEW_NOT_FOUND` (a report of a review an
+  operator deleted meanwhile; until then an operator code with no case), and, since 2026-12-08,
+  `DISPLAY_NAME_REQUIRED` (a save of the caller's coach while the account still has no display name of its own:
+  a coach is listed under a name));
+  `var appError: AppError`
+  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 86 codes (71 on 2026-12-02, the
+  fourteen of the coaches plan and `DISPLAY_NAME_REQUIRED`, on Laurel's `main` at `161af0f`, 2026-12-08) are
+  these 79 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case
   on purpose: the framework codes `VALIDATION_FAILED`, `UNAUTHENTICATED`, `INTERNAL_ERROR`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
-  `UNSUPPORTED_MEDIA_TYPE` and the operator codes `REPORT_NOT_FOUND`, `FEEDBACK_NOT_FOUND`, which fall to the route's fallback.
+  `UNSUPPORTED_MEDIA_TYPE` and the operator codes `REPORT_NOT_FOUND` and `FEEDBACK_NOT_FOUND`, which fall to the
+  route's fallback.
 - `extension APIError { func appError(fallback: AppError) -> AppError }` [`lily/Core/Networking/APIFailureMapping.swift:APIError.appError(fallback:)`].
 - `extension APIClient { func send<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws -> Response }`
   [`lily/Core/Networking/APIFailureMapping.swift:APIClient.send(_:failingWith:)`].
@@ -51,7 +63,8 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   [`lily/Core/Networking/LostAnswer.swift:LostAnswer`].
 - `struct CreateFlow<Created: Identifiable> where Created.ID == String` (main-actor): `noun`, `category`, `logger`,
   `tryAgainDelay: Duration`, `var sleep: Sleep = systemSleep`, `report: (any Error) -> Void`,
-  `leavesOutcomeUnknown: (AppError) -> Bool`, `notFound: AppError`, `lookup: (String) async throws -> Created`,
+  `var isExpected: (AppError) -> Bool = { _ in false }` (2026-12-07: the refusals that are a product state the
+  screen shows, as on `WriteGate`), `leavesOutcomeUnknown: (AppError) -> Bool`, `notFound: AppError`, `lookup: (String) async throws -> Created`,
   `isOurs: (Created) -> Bool`;
   `func submit(clientID: String, describing: (Created) -> String, send: () async throws -> Created, update: () async throws -> Created) async -> Created?`
   [`lily/Core/Networking/CreateFlow.swift:CreateFlow`].
@@ -69,7 +82,17 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   `tournamentIdReused` to `.createIdReused`, `membershipLimit` to `.membershipLimitReached`, `inviteNotPending` and
   `inboxItemNotFound` to `.inviteNotPending`, `inviteLimit` to `.tournamentInviteLimit`, `blockLimit` to
   `.blockLimitReached`, `attachmentTooLarge` to `.attachmentTooLarge(caps: .group)`, `tournamentIdTaken` to
-  `.tournamentCreationFailed` [`APIFailureMapping.swift:BackendErrorCode.appError`].
+  `.tournamentCreationFailed`, and of the coaches codes (2026-12-06) `bookingIdTaken` to `.bookingRequestFailed`
+  and `bookingIdReused` to `.bookingAlreadyRequested`, never `.createIdReused`: a booking has no update route, so
+  a reused id is shown, not settled by `CreateFlow`. The two codes of 2026-12-07 map one to one: `offerChanged` to
+  `.offerChanged` and `reviewNotFound` to `.reviewNotFound`. `REVIEW_NOT_FOUND` is answered to a report of a
+  review (`POST` of a report whose target is a review, `docs/egm/lily/Features/Groups/Models/EGM.md`), so with
+  its case the popup says the review is gone, where the route's fallback `.reportFailed` said the report failed.
+  The code of 2026-12-08 maps one to one as well, `displayNameRequired` to `.displayNameRequired`: it is
+  answered to a save of the caller's coach (a 409), so with its case the popup says the name is missing and
+  the coach screens lead back to the name field, where the route's fallback `.coachUpdateFailed` said only that
+  the save failed
+  [`APIFailureMapping.swift:BackendErrorCode.appError`].
 - `APIError.appError(fallback:)`: a non-`.http` error is the fallback; `AppConfig.API.unauthorizedStatus` is
   `.sessionExpired`, `AppConfig.API.rateLimitedStatus` is `.rateLimited(retryAfter:)` and
   `AppConfig.API.contentTooLargeStatus` is `.requestTooLarge`, all three before the body is read (they may come without
@@ -98,7 +121,10 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   `TRY_AGAIN` repeat under the same client id); success is logged at info with `describe(created)`. A cancellation
   answers `nil` and reports nothing. `.createIdReused` runs `update` through the same repeat and answers its result
   (warning "was repeated with other details; updating it", info "updated with the latest details"); an update failure
-  is logged at error and reported, never looked up (a cancellation answers `nil` quietly). Any other failure is logged at error; when
+  is logged at error and reported, never looked up (a cancellation answers `nil` quietly). Any other failure is
+  logged first, at warning when it is an `AppError` that `isExpected` names, else at error (2026-12-07; always at
+  error before, and still for the creates of an event, a group, a tournament and a group chat, which pass no
+  `isExpected`: only `BookingWriter.request` does, with `AppError.isBookingRefusal`); when
   `leavesOutcomeUnknown(appError)`, `lookup(clientID)` runs: an answer that `isOurs` is returned as landed (info), the
   `notFound` error means it did not land (debug), another lookup failure is a warning unless cancelled; a failure that is
   kept goes to `report` and `nil` is answered [`CreateFlow.swift:CreateFlow.submit(clientID:describing:send:update:)`,
@@ -122,8 +148,8 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 - Logging under the caller's `category`: info "<what> lost a race; retrying once" [`LostRace.swift`]; warning or
   error "<what> failed: <error>" [`WriteGate.swift`]; warning "<what> outcome unknown (<error>); reading back", info
   "Reading back after <error> on <what>", warning "Could not read back after <what>: <error>", info "<what> landed
-  despite <error>; nothing to report" [`LostAnswer.swift`]; info "<Noun> created <id> <tail>", error "Create failed for
-  <noun> <clientID>", info "Create landed for <noun> <id> despite <error>", debug "No <noun> of ours under
+  despite <error>; nothing to report" [`LostAnswer.swift`]; info "<Noun> created <id> <tail>", warning (an
+  expected refusal) or error "Create failed for <noun> <clientID>: <error>", info "Create landed for <noun> <id> despite <error>", debug "No <noun> of ours under
   <clientID>", warning "Could not check whether <noun> <clientID> landed", warning "Create of <noun> <clientID> was
   repeated with other details; updating it", info "<Noun> <id> updated with the latest details", error "Update after a
   reused id failed for <noun> <clientID>: <error>" [`CreateFlow.swift`].
@@ -132,4 +158,17 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Networking`:
   `SendFailingWithTests`, `LostRaceTests`, `WriteGateTests`, `LostAnswerTests`, `CreateFlowTests`; `BackendErrorCode`'s
-  64 cases, their mappings and the eight Laurel codes without a case are pinned by `lilyTests/Errors/BackendErrorCodeTests`)
+  79 cases, their mappings and the eight Laurel codes without a case are pinned by
+  `lilyTests/Errors/BackendErrorCodeTests.swift`: `BackendErrorCodeTests.theEnumAndTheCodesWithoutACaseAreLaurelsList`
+  (the count), `everyCodeMapsToItsCase` (the table, `OFFER_CHANGED` and `REVIEW_NOT_FOUND` in it since
+  2026-12-07, `DISPLAY_NAME_REQUIRED` since 2026-12-08), `everyCodeHasItsOwnCopy` and
+  `laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose`; the two codes of 2026-12-07
+  through `APIError.appError(fallback:)`, a 409 and a 404, by
+  `CoachesConfigTests.anOfferThatChangedAndAReviewThatWentHaveTheirOwnCopy` (`lilyTests/Coaches`), and the one
+  of 2026-12-08, the sampled 409 body over the fallback `.coachUpdateFailed`, by
+  `CoachesConfigTests.aSaveRefusedForWantOfANameHasItsOwnCodeAndCopy`)
+- The level of `CreateFlow`'s failure line: `BookingRefusalTests.aRefusalTheScreenExpectsIsLoggedAsAWarning` (one
+  warning "Create failed for booking", no error, for each expected refusal) and
+  `BookingRefusalTests.aFaultIsStillLoggedAsAnError` (`lilyTests/Coaches/BookingRefusalTests.swift`); the same rule
+  on `WriteGate` by `WriteGateTests.anExpectedRefusalIsLoggedAtWarningAndStillReported` and
+  `anUnexpectedRefusalStaysAtErrorWhenAnotherOneIsExpected`.

@@ -216,7 +216,7 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         if trimmedLookingFor.wireLength > limits.lookingForMaxLength { issues.append(.lookingForTooLong) }
         if hasUnreadablePrice {
             issues.append(.priceUnreadable)
-        } else if let price, !Self.isAcceptable(price: price) {
+        } else if let price, !Price.isAcceptable(amount: price) {
             issues.append(.priceOutOfRange)
         }
         return issues
@@ -263,16 +263,6 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
     private static func proposedCapacity(for participantCount: Int) -> Int {
         let limits = AppConfig.Events.Creation.self
         return min(max(limits.defaultCapacity, participantCount), limits.capacityRange.upperBound)
-    }
-
-    /// Below the backend's integer-digit limit and at most two decimals; a minus is unreadable text, refused by
-    /// `Price.parseAmount`.
-    private static func isAcceptable(price: Decimal) -> Bool {
-        guard price < AppConfig.Events.Creation.priceLimitExclusive else { return false }
-        var scaled = price * AppConfig.Events.Creation.priceMinorUnitsPerUnit
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &scaled, 0, .plain)
-        return rounded == scaled
     }
 }
 

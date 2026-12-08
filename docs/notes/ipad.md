@@ -42,3 +42,49 @@
   (`LilyIPadTests`) is run on the final tree before the commit, beside the nine iPhone classes. The modifier and
   why the phone needs it are in `shell-and-navigation.md`, 2026-12-05. A sheet's keyboard over a detail, the
   2026-12-02 observation above, was not among the captures.
+- 2026-12-08 — **Coaches on a regular width** (the close-out of the coaches feature, slice Y6b; the feature's
+  record is `coaches.md`). Every coaches screen was captured on the 13-inch iPad simulator (iPadOS 26.5), in
+  portrait and the main ones in landscape, by a throwaway UI test since deleted
+  (`/tmp/coaches/y6b/LilyCoachPadShotTests.swift`); the captures are under
+  `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/ipad/`, with the three
+  screens that were wrong as first seen in its `evidence/`. **Right as built** (earlier slices had put every page
+  in `readableColumn()` and Find's cards in `AdaptiveCardGrid` without having seen them): Coaches is the third
+  of the top bar's four tabs; Find lays its cards out as Explore's and Home's lists do, two columns in portrait
+  and three in landscape, with the picker, the search field, the empty states and the "Coach on iskra" card in
+  the readable column; a coach's page, the list of all reviews, the schedule page with its week grid and its bar
+  on the black foot, My sessions, the Coaching pane, the coach's schedule with its pinned week, offers and the
+  coach profile all keep the readable column; the become-a-coach flow and the editors it pushes are the form
+  sheet the creation flows are (`wizardPresenter`); the review is a form sheet that rests as tall as its
+  question and grows to the whole form sheet at a star's tap, its Post above the keyboard in both orientations;
+  the inbox's booking cards stand in the Chats split view's detail column, the list resting on its newest card
+  in both orientations. **Three things the regular width broke, fixed on `LayoutMode`**, compact unchanged:
+  (1) Find's filter is a form sheet there, about 580 x 650 pt, shorter than its form, so the pinned "Show N
+  coaches" stood over the weekday chips at rest; on a regular width the submit is now the form's last row, the
+  rule the sheet already had for the accessibility type sizes (`CoachFilterSheet.submitsInForm`). The events
+  filter needs no such rule: its Done is in the bar. (2) The request for a session keeps `.medium` and `.large`
+  on a compact width; half of a form sheet cut the line under the button ("... approves each request before it
+  is booked.") and left the button flush on the sheet's edge, so on a regular width the sheet's one detent is
+  `.large`, the whole form sheet, with room left under the line. (3) A conversation opened from the Coaching
+  pane is pushed on the Coaches stack and is as wide as the window, where the request's card stretched across
+  1,000 pt; `BookingRequestCard` takes `readableColumn()`, a centred 720 pt column there and the transcript's
+  width everywhere else (every compact width, the split view's detail column). `\.layoutMode` reaches a
+  sheet's content: the provider sits on the root and a sheet inherits the presenter's environment, which the
+  two sheets now rely on. **A width change inside the become-a-coach flow** (review finding "coach side 5a"):
+  the presenter re-hosts the flow from the model's path when the window crosses compact (cover to form sheet or
+  back), which made the pushed offer and rule editors again from the draft and lost what was typed on them. The
+  flow's model now keeps it while the editor's entry stands on the path (`CoachWizardModel.typedOffer(on:)`,
+  `typedRule(on:)`, `keep(_:on:)`, forgotten when the entry leaves the path); the pages start from it and report
+  every change. Pinned by `CoachWizardModelTests.whatIsTypedOnAPushedEditorOutlivesItsPageAndGoesWithItsEntry`;
+  **not seen rendered**: a 13-inch iPad is regular in both orientations and XCUITest cannot resize a window, so
+  the re-host itself was never produced on the simulator. Tests: `LilyIPadTests+Coaches.swift`, three walks
+  (`testTheCoachesTabOpensOnAGridAndACoachsPageKeepsAReadableColumn`,
+  `testTheCoachesFilterIsAFormSheetWithItsSubmitUnderTheForm`,
+  `testTheSessionRequestShowsItsApprovalLineOnAFormSheet`); the class's layout constants went internal for the
+  extension file. Seen and left: the request's form sheet is half empty under its line (a sheet as tall as its
+  content would need the measured detent the review sheet has, behind a navigation bar); the filter's submit is
+  below the fold at rest, so the count shows only after a scroll; with `-mock-coach` the caller's own coach is
+  the first card of Find ("You"); the form sheet measured about 580 x 650 pt on this runtime where the 2026-10-07
+  entry measured about 840 x 950 (the creation flows' sheet comes from the same presenter and was not measured
+  again). Not looked
+  at: a compact iPad window (a Split View third), Stage Manager, the 11-inch and the mini, a hardware keyboard,
+  the prompt raised over the split Chats view, a landing while the tabs are a top bar.

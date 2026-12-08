@@ -12,6 +12,11 @@ page's own, or `DraftSheet`'s for its stack; `submit()` on the button). The conf
 (`EventDraftEditing`, `GroupDraftEditing`, `TournamentDraftEditing` refine it in their `Interfaces/` folders); this
 folder holds only the contract.
 
+Since 2026-12-07 (slice Y5 of the coaches plan) the folder holds a second protocol, `PresentationProbing`:
+whether something is presented over the app's root right now (a sheet, a cover, an alert), asked by whoever must
+not present on top of it. Its one conformer in the app is `WindowPresentationProbe` ([Layout](../Layout/EGM.md));
+its one reader is the review prompt (`ReviewPrompt`, `docs/egm/lily/Features/Coaches/State/EGM.md`).
+
 ## Interface
 
 - `protocol DraftSubmitting: AnyObject, Observable` [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting`]:
@@ -31,6 +36,10 @@ folder holds only the contract.
 - `func issue(for candidates: Issue...) -> Issue?` [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting.issue(for:)`]:
   `issues.first(of: candidates)`, the first of the candidates the draft has, for the hint under the section they
   concern (`Collection.first(of:)` is defined in `lily/Core/Validation`).
+- `protocol PresentationProbing` [`lily/Core/UI/Interfaces/PresentationProbing.swift:PresentationProbing`]
+  (2026-12-07): main-actor isolated (the app target's default isolation). One requirement:
+  - `var isPresenting: Bool { get }`: whether anything is presented over the app's root at the moment it is read
+    [`lily/Core/UI/Interfaces/PresentationProbing.swift:PresentationProbing.isPresenting`].
 
 ## Invariants
 
@@ -46,13 +55,26 @@ folder holds only the contract.
   `DraftScreen` calls it itself (2026-12-03) [`lily/Core/UI/Components/DraftSheet.swift:DraftSheet`].
 - The protocol itself fetches nothing and holds no state; what `prepare()` and `submit()` do is the conformer's,
   documented in the feature contracts.
+- `PresentationProbing` (2026-12-07) is a question, not a notification: `isPresenting` is read each time the
+  answer is needed and says nothing about what is presented or when it goes. It exists because the root can
+  present only when nothing below it does: SwiftUI drops a sheet asked for from the shell while a descendant's
+  sheet, cover or alert is up, so the review prompt looks first and waits
+  (`lily/Features/Coaches/State/ReviewPrompt.swift:ReviewPrompt.offerWhenFree`). The seam keeps UIKit out of the
+  feature and lets a test say what is presented (`FakePresentationProbe`,
+  `lilyTests/Support/CoachScreenDoubles.swift`)
+  [`lily/Core/UI/Interfaces/PresentationProbing.swift:PresentationProbing`].
 
 ## Side Effects
 
-- None in this folder: `prepare()` and `submit()` are the conformers' effects.
+- None in this folder: `prepare()` and `submit()` are the conformers' effects, and reading `isPresenting` is the
+  conformer's (the app's reads the windows, [Layout](../Layout/EGM.md)).
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The protocol has no suite of its own; its conformers are
   covered by the feature view-model suites under `lilyTests/Events`, `lilyTests/Groups` and `lilyTests/Tournaments`,
   and the rendered sheet or page is checked by screenshot on a simulator per `AGENTS.md`.
+- `PresentationProbing` (2026-12-07) has no suite of its own either; what its answer decides is pinned through
+  the fake in `lilyTests/Coaches/ReviewPromptTests.swift`: `ReviewPromptTests.itWaitsForAnotherPresentationToGo`,
+  `ReviewPromptTests.itGivesUpAfterAFewLooksAndAsksOnTheNextOccasion` and
+  `ReviewPromptTests.aCancelledWaitRaisesNothing`.

@@ -4,13 +4,16 @@ Source: `lily/Core/UI/Components/`
 
 ## Overview
 
-The reusable SwiftUI pieces every feature screen is built from, 63 files with no subfolders: the screen scaffold and
+The reusable SwiftUI pieces every feature screen is built from, 65 files with no subfolders: the screen scaffold and
 its aurora (`ContentScreen`, `AuroraBackground`, `FilmGrainOverlay`), the glass surface modifiers (`lilyGlass`,
 `glassUnderlay`; 2026-12-04), the button, chip, picker and field modifiers that give
 the app its one look, the cards, titles, rows, avatars, sport marks (`sportFill`)
 and tiles, the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `AvatarStack`, `PeopleSummaryRow`,
-`DetailActionBar`; 2026-11-27, the event/group/tournament detail redesign), the list and empty states, the filter dropdowns, the
+`DetailActionBar`; 2026-11-27, the event/group/tournament detail redesign; `DetailTitle` and `DetailStatusChip`
+extracted from the header 2026-12-06), a rating's stars (`RatingStars`, `RatingLine`, `RatingStarFill`;
+2026-12-06, slice Y2 of the coaches plan), the list and empty states, the filter dropdowns, the
 shared error popup (`errorPopup`), the create-or-edit page and the sheet around it (`DraftScreen`, `DraftSheet`),
+a draft's submit as a toolbar text action (`ToolbarSubmitButton`; 2026-12-07),
 the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
 2026-12-03), the panel a map pulls up for a selected pin and its parts (`PullUpPanel`, `MapPanelHeader`,
 `MapPanelFactRow`, `MapPanelFact`, `MapPanelChip`, `MapPanelPager`, `MapPanelFillRow`, `MapPanelPageLink`,
@@ -44,7 +47,7 @@ use the generated `Color.lily*` asset symbols.
   (the stock `.buttonStyle(.glass)` with `.glassUnderlay(in: .capsule)` behind the capsule the system draws,
   2026-12-04; `.glass(LilyTheme.glass.interactive())`, the black-tinted glass, for the day of 2026-12-03, the
   plain `.glass` before);
-  `lilyIconButton(controlSize: ControlSize = .large)` and `lilyGlassIconButton()` (always `.large`)
+  `lilyIconButton(controlSize: ControlSize = .large)` and `lilyGlassIconButton(controlSize: ControlSize = .large)` (2026-12-07: `.regular` for a circle inside a line of text or a card's row: the arrows beside a week's title on the coaches' grids, `CoachWeekGridView`, and the chat circle on a Coaching pane's booking card, `lily/Features/Coaches/Views/CoachingCards.swift`)
   (glass circles, the second `.buttonStyle(.glass)` with `.glassUnderlay(in: .circle)`);
   `lilyFloatingActionButton()` = `lilyIconButton(controlSize: .extraLarge)` scaled by
   `DesignTokens.Layout.floatingButtonScale` (the drawn circle and its hit area grow together — the owner's fourth
@@ -75,6 +78,11 @@ use the generated `Color.lily*` asset symbols.
   action: () async -> Void)` [`lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`] (the sizing pair
   added 2026-11-10 for the creation wizard's bottom bar; the defaults keep the draft sheets' toolbar look; the
   `isSubmitting` parameter and the spinner it drew in place of the title left 2026-11-29).
+  `ToolbarSubmitButton(title:, isEnabled:, action: () async -> Void)`
+  [`lily/Core/UI/Components/ToolbarSubmitButton.swift:ToolbarSubmitButton`] (2026-12-07): a draft's submit in a
+  navigation bar (Add, Save) as the app's toolbar text action; its callers are the coaches' three editor pages (`CoachingProfileView`, pushed from the Coaching pane, and
+  `CoachRuleEditorPage` and `CoachOfferEditorPage`, pushed from the pane and from the coach flow, in
+  `lily/Features/Coaches/Views`), each in a `.confirmationAction` item with its own identifier.
   `ProviderButton(provider: AuthProvider.Kind, isLoading: = false, isDisabled: = false, action:)` and `ProviderGlyph(provider:)`
   [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`, `ProviderGlyph`] (`AppBranding.signInButtonTitle(for:)`;
   the glyph stays while `isLoading`, which only disables and sets the accessibility value — the spinner that stood in
@@ -108,9 +116,13 @@ use the generated `Color.lily*` asset symbols.
   `EventTypeChips(anyTitle: String? = nil, anyIdentifier: String? = nil, types: [EventType] = EventType.known, isSelected: (EventType?) -> Bool, onSelect: (EventType?) -> Void, identifier: ((EventType) -> String)? = nil, expandTitle: String? = nil, expandIdentifier: String? = nil, onExpand: (() -> Void)? = nil)`
   over `types` in a `FlowLayout`, ended by a trailing expander chip while `expandTitle` is set (2026-11-15)
   [`lily/Core/UI/Components/EventTypeChips.swift:EventTypeChips`];
-  `TypeSearchField(query: Binding<String>, identifier:)` [`lily/Core/UI/Components/TypeSearchField.swift:TypeSearchField`],
-  the type pickers' one search field — the magnifier, `AppBranding.Create.typeSearch`, `lilyField()` glass (2026-11-15,
-  extracted from `WizardTypePicker`); `EventTypeCompactPicker(caption: String, selected: EventType, onSelect:
+  `TypeSearchField(query: Binding<String>, identifier:, prompt: String = AppBranding.Create.typeSearch)`
+  [`lily/Core/UI/Components/TypeSearchField.swift:TypeSearchField`],
+  the small search field that narrows what a screen already holds — the magnifier, the placeholder, `lilyField()`
+  glass (2026-11-15, extracted from `WizardTypePicker` as the type pickers' one search field; since 2026-12-06 the
+  placeholder is the `prompt` parameter, the type pickers' `AppBranding.Create.typeSearch` unless another is
+  given, and Find's coaches pass `AppBranding.Coaches.Find.searchPrompt`, `lily/Features/Coaches/Views`);
+  `EventTypeCompactPicker(caption: String, selected: EventType, onSelect:
   (EventType) -> Void)` (the caption drawn in its first row since 2026-11-26)
   [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeCompactPicker`], the edit form's compact type choice
   (2026-11-15): `TypeSearchField` (`draft-type-search`) over `EventTypeChips` narrowed by the pure
@@ -272,7 +284,12 @@ use the generated `Color.lily*` asset symbols.
   centered in a `.frame(maxWidth: .infinity)`; the optional `status` (2026-12-01) is what the caller is here, or why
   there is nothing to join ("You host this event", "You're in", "Registration closed", "Invite only"), a quiet
   chip under the title and caption (the bar's `notice` until then; with the line in the header the pinned bar
-  holds buttons alone); `DetailSection<Content>(title:, content:)`
+  holds buttons alone); since 2026-12-06 the header's two lower parts are views of their own in the same file,
+  which the header composes unchanged and a header with a mark of its own (a coach's initials, `CoachHero` in
+  `lily/Features/Coaches/Views`) draws too: `DetailTitle(title:, caption: String? = nil)`
+  [`lily/Core/UI/Components/DetailHeader.swift:DetailTitle`], the centred title with the caption line under it,
+  and `DetailStatusChip(text:)` [`lily/Core/UI/Components/DetailHeader.swift:DetailStatusChip`], the quiet chip;
+  `DetailSection<Content>(title:, content:)`
   [`lily/Core/UI/Components/DetailSection.swift:DetailSection`], the quiet caption-font `.secondary` title over the
   card or text it names; `AvatarStack(names: [String], size: CGFloat = Layout.avatarSmall)`
   [`lily/Core/UI/Components/AvatarStack.swift:AvatarStack`], the first few people of a list as overlapping initials
@@ -377,6 +394,22 @@ use the generated `Color.lily*` asset symbols.
   its own `.task { await viewModel.prepare() }`; it keeps the model in `@State` as the page does (one object,
   held twice). The same initializer and behaviour as before 2026-12-03, when it held the toolbar and
   `lilyFormSheet(errorCenter:lockedWhile:)` itself.
+- A rating's stars (2026-12-06, slice Y2 of the coaches plan), one file: `nonisolated enum RatingStarFill:
+  Equatable, Sendable` with cases `full`, `half`, `empty`, `static let scale = 5`, `static func fills(for rating:
+  Double) -> [RatingStarFill]` and `symbolName` [`lily/Core/UI/Components/RatingStars.swift:RatingStarFill`];
+  `RatingStars(rating: Double, font: Font = .caption)` [`lily/Core/UI/Components/RatingStars.swift:RatingStars`],
+  five star glyphs in a row, with `nonisolated static func text(_ rating: Double) -> String`, the rating to one
+  decimal in `AppLocale.locale`; and `RatingLine(average: Double, count: Int)`
+  [`lily/Core/UI/Components/RatingStars.swift:RatingLine`], the stars, the average in `Color.lilyInk` and the
+  count in parentheses in `.secondary`, in the caption font: a `ViewThatFits(in: .horizontal)` with the numbers
+  beside the stars on one line, or under the stars where the line is too narrow for all three (the largest type
+  sizes); the numbers are `fixedSize()`, so they never wrap. Since 2026-12-08 the line is read aloud as one
+  element, labelled by `nonisolated static func spokenText(average: Double, count: Int) -> String`
+  [`lily/Core/UI/Components/RatingStars.swift:RatingLine.spokenText(average:count:)`]. The callers are the
+  coaches screens
+  (`lily/Features/Coaches/Views`: a card's `CoachRatingLine`, the page's stats row, `CoachRatingSummary`,
+  `CoachReviewCard`, the Coaching pane's own rating in `CoachingDashboardView`, and the filter sheet's rating row
+  through `RatingStars.text`).
 
 ## Invariants
 
@@ -430,6 +463,12 @@ use the generated `Color.lily*` asset symbols.
   what else is unavailable meanwhile still dims (a sheet's Cancel, the other sign-in providers) — and is
   `lilyProminentButton(sizing:controlSize:)` with the toolbar defaults `.fitted`/`nil` (the creation wizard's bottom
   bar passes `.flexible`/`.large`, 2026-11-10) [`lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
+  `ToolbarSubmitButton` (2026-12-07) is the same `Button(title)` with `.disabled(!isEnabled)` and no in-flight
+  input, so the same `canSave || isSaving` rule is the caller's, but styled `lilyToolbarTextButton()` instead of
+  prominent: the bar draws the capsule and the label takes the ink. A prominent button in a navigation bar is
+  redrawn by the bar in the accent with a dark label, unlike every other prominent button of the app, which is
+  why these editors' Save and Add are text actions
+  [`lily/Core/UI/Components/ToolbarSubmitButton.swift:ToolbarSubmitButton`];
   `ProviderButton` is `.disabled(isDisabled || isLoading)`, always draws `ProviderGlyph`, carries the title as its
   accessibility label and `AppBranding.signingInStatus` as its accessibility value while `isLoading` (empty
   otherwise), the one thing that says a sign-in is running [`lily/Core/UI/Components/ProviderButton.swift:ProviderButton`].
@@ -591,7 +630,8 @@ use the generated `Color.lily*` asset symbols.
 - Glass (2026-12-04; the black tint of 2026-12-03 is gone): `glassEffect` is written in one place, `lilyGlass`, which
   puts the underlay behind the glass in the same shape, so the material draws exactly as the system's does over a
   darker ground. No component writes `.glassEffect(.regular`: `GlassCard`, `glassTile`, `lilyField`,
-  `lilyMultilineField`, `CodeBoxesField` and `PullUpPanel` write `.lilyGlass(in:)`, `DetailHeader`'s chip and
+  `lilyMultilineField`, `CodeBoxesField` and `PullUpPanel` write `.lilyGlass(in:)`, `DetailHeader`'s chip
+  (`DetailStatusChip` since 2026-12-06) and
   `VisibilityChip` take
   the plain surface as `lilyChip()`'s default, and `lilyGlassButton` / `lilyGlassIconButton` keep the system's
   `.buttonStyle(.glass)` and lay `glassUnderlay(in:)` behind its capsule or circle. Glass that carries a colour is a
@@ -663,7 +703,10 @@ use the generated `Color.lily*` asset symbols.
   draws the caption line only `if let caption` and the status chip only `if let status` (2026-12-01): a `Text` in
   `.secondary` on `lilyChip()` glass (the app's plain glass, the chip's caption font), under the title-and-caption stack in the
   header's `VStack` at `Spacing.md`, arriving and leaving by `.transition(.opacity)`
-  [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`];
+  [`lily/Core/UI/Components/DetailHeader.swift:DetailHeader`]; since 2026-12-06 the title-and-caption stack is
+  `DetailTitle` and the chip `DetailStatusChip`, which carry those modifiers themselves (the caption's `if let`
+  and the chip's `.transition(.opacity)` included), so `DetailHeader` draws what it drew and its callers are
+  unchanged [`lily/Core/UI/Components/DetailHeader.swift:DetailTitle`, `DetailStatusChip`];
   `DetailActionBar` fixes no slot's content — the detail decides what stands in each, and an empty icons builder
   leaves the primary alone; its body is the icons-and-primary `HStack` at `Spacing.md` alone (2026-12-01; the
   notice row of 2026-11-30, a `DetailBarNotice` centred over that `HStack` in a `VStack` at `Spacing.sm`, left
@@ -684,7 +727,23 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`]. `EmptyStateView` shows its
   button only when both `actionTitle` and `action` are set [`lily/Core/UI/Components/EmptyStateView.swift:EmptyStateView`];
   `ListSegment` evaluates `content()` only for `.content` [`lily/Core/UI/Components/ListSegment.swift:ListSegment`].
-- Isolation: `String.initials`, `GrowingTextView.Metrics`, `EventModifiers.init(_:)`, `CodeDigits` and
+- Rating stars (2026-12-06): `RatingStarFill.fills(for:)` clamps the rating into `0...scale`, rounds it to the
+  nearest half and answers five fills, the first star first: a star at or under the rounded rating is `full`, the
+  one less than a whole star above it `half`, the rest `empty` (4.7 is four full and a half, 4.2 four full and an
+  empty one, a rating outside the scale its nearest end). `RatingStars` draws `fill.symbolName`
+  (`DesignTokens.Symbols.star`, `starHalf`, `starEmpty`) with the lit and half-lit stars in `Color.lilyStar`
+  (the `LilyStar` colour asset, an amber kept for rating stars and used for nothing else) and the unlit ones in
+  `.secondary`, `Layout.ratingStarSpacing` apart; the row is one accessibility element that ignores its children
+  and is labelled `AppBranding.Rating.label(_:)` with the number, so VoiceOver reads the rating and not five
+  glyphs [`lily/Core/UI/Components/RatingStars.swift:RatingStarFill.fills(for:)`, `RatingStars`].
+  `RatingLine` (2026-12-08) is one accessibility element that ignores its children, the stars' own label
+  among them, and is labelled `RatingLine.spokenText(average:count:)`, which is
+  `AppBranding.Rating.spoken(RatingStars.text(average), reviews: count)`: the rating once, then how many reviews
+  stand behind it ("Rating 4.9 · 38 reviews"). The stars and the average beside them draw the same number, which
+  was read twice, and the count as a bare number, while the line's three children were read one by one
+  [`lily/Core/UI/Components/RatingStars.swift:RatingLine.body`, `RatingLine.spokenText(average:count:)`].
+- Isolation: `String.initials`, `GrowingTextView.Metrics`, `EventModifiers.init(_:)`, `CodeDigits`,
+  `RatingStarFill`, `RatingStars.text(_:)`, `RatingLine.spokenText(average:count:)` and
   `PasswordFieldIdentifiers` (also `Sendable`) are `nonisolated`; every other
   type is main-actor isolated.
 
@@ -693,10 +752,11 @@ use the generated `Color.lily*` asset symbols.
 - Wall-clock redraw: `AuroraBackground`'s `TimelineView` reads `context.date` each frame
   [`lily/Core/UI/Components/AuroraBackground.swift:AuroraBackground`]; `FilmGrainOverlay` builds its tiles once, on
   first access of `Self.tiles` [`lily/Core/UI/Components/FilmGrainOverlay.swift:FilmGrainOverlay`].
-- Tasks: `AsyncButton` and `DraftSubmitButton` spawn `Task { await action() }` per tap (`AsyncButton`'s `write:` init
+- Tasks: `AsyncButton`, `DraftSubmitButton` and `ToolbarSubmitButton` spawn `Task { await action() }` per tap (`AsyncButton`'s `write:` init
   runs `onSuccess` after a write that answered `true`)
   [`lily/Core/UI/Components/AsyncButton.swift:AsyncButton`,
-  `lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`];
+  `lily/Core/UI/Components/DraftSubmitButton.swift:DraftSubmitButton`,
+  `lily/Core/UI/Components/ToolbarSubmitButton.swift:ToolbarSubmitButton`];
   `GrowingTextView.syncFocus` spawns `Task { @MainActor in view.takeFocus() }`; `ErrorPopupModifier` sleeps in
   `.task(id:)`; `DraftScreen` runs `viewModel.prepare()` in its `.task` when `prepares`, and `DraftSheet` runs it in
   its own `.task` for the page it wraps [`lily/Core/UI/Components/DraftScreen.swift:DraftScreen`,
@@ -741,7 +801,11 @@ use the generated `Color.lily*` asset symbols.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; `lilyTests/UI/GrowingTextViewTests.swift`,
-  `PlaceholderTextViewTests.swift`, `InitialsTests.swift` and, 2026-12-03, `CodeBoxesFieldTests.swift` — the suite
+  `PlaceholderTextViewTests.swift`, `InitialsTests.swift`, since 2026-12-06 `RatingStarFillTests.swift` (the
+  rounding to the nearest half, a rating outside the scale, each fill's glyph and, since 2026-12-08,
+  `aRatingLineIsReadAloudWithItsNumberOnce`: the number stands once in `RatingLine.spokenText`, which begins
+  with the stars' label and ends with the review count, for one review and for several) and, 2026-12-03,
+  `CodeBoxesFieldTests.swift` — the suite
   `CodeDigitsTests` since 2026-12-04: what `CodeDigits.sanitized(_:length:)` keeps of a paste or a digit too
   many, and `digitsOfAnyScriptBecomeAscii` — pin the
   testable logic; the eye and the boxes are walked by `LilySignInTests`:

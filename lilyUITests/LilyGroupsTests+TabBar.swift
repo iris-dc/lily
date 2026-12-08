@@ -17,7 +17,7 @@ extension LilyGroupsTests {
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForNonExistence(timeout: 5),
                       "the chat pushed in place hides the bar")
 
-        selectTabByShortcut(2, until: app.navigationBars["Explore"])
+        selectTabByShortcut(TabShortcut.explore, until: app.navigationBars["Explore"])
         let homeTab = app.tabBars.buttons["Home"]
         XCTAssertTrue(homeTab.waitForExistence(timeout: 5), "Explore shows the bar")
         homeTab.tap()

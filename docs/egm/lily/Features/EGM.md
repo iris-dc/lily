@@ -4,8 +4,14 @@ Source: `lily/Features/`
 
 ## Overview
 
-The fourteen user-facing features of iskra, one folder each, every folder split by layer
-(`Models`, `Interfaces`, `Implementations`, `ViewModels`, `Views`, and where needed `State` and `Services`).
+The fifteen user-facing features of iskra, one folder each, every folder split by layer
+(`Models`, `Interfaces`, `Implementations`, `ViewModels`, `Views`, and where needed `State` and `Services`;
+Coaches, whose data layer came first on 2026-12-06, has had its first screens since slice Y2 of the same day:
+the tab, Find and a coach's page; since slice Y3 of 2026-12-07, booking: the schedule page, the request and
+My sessions; since slice Y4 of the same day, the coach's side: becoming a coach in the creation wizard's
+chrome, the Coaching pane, the coach's schedule, offers and profile; and, since slice Y5 of the same day,
+reviews and notifications: the review sheet and its prompt, a review's report, and a booking's notices in the
+inbox, as a notification and as a card in the conversation; it has had a `Services` folder since).
 This folder holds no source files of its own. Within a feature, data flows Views -> ViewModels -> Interfaces ->
 Implementations -> Laurel, with Models shared by every layer; callers depend on the protocols in `Interfaces`, and
 the concrete `Remote*` and `Mock*` types are wired only in `lily/App/AppDependencies` (contract:
@@ -15,12 +21,22 @@ identifiers in `lily/Config` ([`../Config/EGM.md`](../Config/EGM.md)).
 
 Three features keep named switches in `AppConfig.FeatureFlags` (plain `true` in every configuration since the AppSync
 transport landed): Groups, Chat (with
-conversations and the inbox) and Tournaments. The flags are read by the callers that show or route to a gated
+conversations and the inbox) and Tournaments; a fourth, `coaches` (2026-12-06, `true`), gates the
+Coaches tab and was read inside this folder by Shell alone (`AppTab.shown`, `MainTabView`, `ShellSync`); since
+2026-12-07 `NotificationKind.offered` in `lily/Core/Push` reads it too, so Settings offers the two booking
+switches only with the feature on, and since the review-fix pass of the same day it is the default of a
+parameter in Inbox (`InboxItem.isVisible`: a booking notice is hidden), in Chat (`ChatTimeline.Input.showsBookings`:
+a conversation draws no request card) and in `lily/Core/Push` (`PushPayload.tap(from:coaches:)`: a booking
+notification opens nothing), while the Coaches feature's `BookingNoticeOpener` asks `AppNavigation.shows(.coaches)`
+and opens nothing in a build without the tab. The flags are read by the
+callers that show or route to a gated
 feature (Shell, Events, Create (`CreationWizardPolicy.Flags.current`), the Landing intro slides, `ShellCommands`
 and `AppNavigation` outside this folder); inside the
 gated features themselves they are read by Groups (`GroupDetailSection`, `GroupDetailViewModel`, `GroupDetailView`
 and its `+Content` extension — the pinned bar's create-tournament circle since 2026-11-29, `GroupDetailMenu`
-before — for the chat and tournaments flags) and by `TournamentDetailViewModel` (the chat flag). Every
+before — for the chat and tournaments flags), by `TournamentDetailViewModel` (the chat flag) and, since
+2026-12-06, by `CoachPageViewModel` (the chat flag: without chat a coach's page offers no conversation) and
+(2026-12-07) `CoachingDashboardViewModel.offersChat` (the same flag: no chat circle on a request's card). Every
 feature runs without a backend behind its mocks, and every feature has a unit-test folder of the same name under
 `lilyTests/`; `./scripts/ci.sh unit` runs them all.
 
@@ -31,10 +47,14 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 - SignIn: [`./SignIn/EGM.md`](./SignIn/EGM.md) - the sign-in sheet, its options page (which a guest's profile sheet
   pushes on its own stack instead of presenting the sheet, 2026-12-03) and the email + password form; every credential
   call goes through `SessionController` (`lily/Core/Auth`), validation through `CredentialsValidator`.
-- Shell: [`./Shell/EGM.md`](./Shell/EGM.md) - the `TabView` of Home, Explore and Chats (flag-gated) with the profile
+- Shell: [`./Shell/EGM.md`](./Shell/EGM.md) - the `TabView` of Home, Explore, Coaches (flag-gated, 2026-12-06) and
+  Chats (flag-gated) with the profile
   as a sheet behind the corner control on every tab root (the Profile tab removed 2026-11-07), the Home
   root and overview, and the two app-lifetime services behind them: `ShellLists` (owns the Home and Explore list view
-  models) and `ShellSync` (the ordered per-user sync chain). The screens inside the tabs belong to other features.
+  models and, since 2026-12-06, Find's coaches) and `ShellSync` (the ordered per-user sync chain, which since
+  2026-12-06 also loads the caller's bookings and own coach). Since 2026-12-07 `MainTabView` presents the shell's
+  second sheet, the review of a finished session, bound to `ReviewPrompt.presented`. The screens
+  inside the tabs belong to other features.
 - Events: [`./Events/EGM.md`](./Events/EGM.md) - finding sport events near the user, joining and leaving them, creating
   and editing one's own, over `/api/events`; `EventListViewModel` owns a list and its freshness, `EventDetailViewModel`
   the join and leave rules.
@@ -45,11 +65,17 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   wizard shell model (`CreationWizardModel`, `State/`) and the chrome with the per-kind one-idea glass pages
   (`Views/`, `Views/Event|Group|Tournament/`). Every create entry — Explore's "+", the ⌘ shortcuts, a group
   screen's buttons and Home's per-segment create button (2026-11-14) — walks it; the single-page forms stay for edit.
+  Since 2026-12-07 the chrome is every paged flow's: the seam is
+  `WizardControlling<Step>` over a `WizardStep` (`CreationWizardControlling` names it for the creation flow),
+  and `WizardShell`, `WizardStepScaffold`, `WizardPlaceMapRow`, `WizardMapPage` and `wizardPresenter` are
+  generic over the flow (its step, the value its map row pushes, its draft, its view), with the Coaches
+  feature's become-a-coach flow as the second one in it.
 - Groups: [`./Groups/EGM.md`](./Groups/EGM.md) - communities a user founds, discovers, joins and runs, plus the
   other things the backend keeps as groups of another kind: direct conversations (`direct`), tournament rooms
   (`tournament`), event rooms (`event`) and group chats (`group_chat`, 2026-12-01); `MyGroupsStore` is the one source
   of the caller's groups; every screen reports failures to the shared
-  `ErrorCenter` (the `GroupErrorReporter` seam went with the terms gate, 2026-11-08).
+  `ErrorCenter` (the `GroupErrorReporter` seam went with the terms gate, 2026-11-08). The report flow that lives
+  here also takes a coach's review since 2026-12-07 (`ReportTarget.review`, id `<coachId>/<reviewId>`).
 - GroupChats: [`./GroupChats/EGM.md`](./GroupChats/EGM.md) - group chats (2026-12-01): private, named rooms of 3 to
   50 people started from the Chats tab's compose button, the people added directly from the caller's invite
   candidates; a chat is a group of kind `group_chat`, so this folder holds only what a chat has of its own —
@@ -60,9 +86,13 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 - Chat: [`./Chat/EGM.md`](./Chat/EGM.md) - the Chats tab and one open room: transcript, composer, replies, polls, pins,
   attachments and the full-screen viewer; the room cache (`ChatHistoryCache`) is the truth the realtime controller and
   `ChatViewModel` both write; a chat coming back on screen reads what its info screen did to the room from Mine
-  (`resumeFromMine`, 2026-12-01).
+  (`resumeFromMine`, 2026-12-01). Since 2026-12-07 a session asked of a coach shows in the conversation between
+  the two as a card (a system row of kind `booking_requested` with its `BookingRef`) that opens the Coaches pane
+  of the reader's side.
 - Inbox: [`./Inbox/EGM.md`](./Inbox/EGM.md) - the iskra conversation pinned on the Chats tab with group and tournament
   invites and game and match reminders, from `/api/me/inbox` into `InboxStore`, the one source, cleared on sign-out.
+  Since 2026-12-07 it also holds a booking's notices (requested, approved, declined, cancelled, reminder), cards
+  that answer nothing and open the Coaches pane of the side they were written for.
 - People: [`./People/EGM.md`](./People/EGM.md) - every person named in the app opens a profile with a Message button,
   their bio, and the groups, games and tournaments in common; Message opens a direct conversation, a two-member group of
   kind `direct` derived once per pair.
@@ -72,6 +102,43 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   the view models' `WriteGate` and `CreateFlow`; a detail's first frame comes from the session's in-memory detail
   cache, which a preloader fills ahead for the caller's own open team tournaments (2026-11-29; a hint, the screen
   still loads).
+- Coaches: [`./Coaches/EGM.md`](./Coaches/EGM.md) - coaches, bookings and reviews (2026-12-06). The data layer:
+  three repositories over `/api/coaches`, `/api/me/coach`, `/api/me/bookings` and `/api/bookings`
+  with one mock world behind them, the slot rules and the week grid as pure values, `MyBookingsStore` and
+  `MyCoachStore` as the one source of the caller's bookings and of their own coach, and `BookingWriter`, where
+  every booking write runs its `CreateFlow`, `WriteGate` and `LostAnswer`. The first screens (slice Y2, the same
+  day): the Coaches tab with Find (the backend's ranked list, a search and a filter judged on the device but for
+  the filter's sport, the one criterion the backend applies; the filter kept between launches), a coach's page
+  (prices, place, the newest reviews, the chat and "Book a session" in the pinned bar) and the list of all of a
+  coach's reviews. Booking (slice Y3, 2026-12-07): the
+  schedule page behind "Book a session" (the offer, the week as a grid of the offer's starts in the device's
+  zone, the request sheet) and My sessions, the root's second pane (the caller's bookings as an agenda, with the
+  cancel of a request and of a confirmed session); a request that went through lands on My sessions
+  (`AppNavigation.showCoaches(_:)`). The coach's side (slice Y4, 2026-12-07): becoming a coach, a paged flow
+  in the creation wizard's chrome opened from the card under Find's list (`CoachWizardView` over `WizardShell`,
+  `CoachWizardModel`, one `CoachDraft` behind it in `CoachProfileEditor`; a guest gets the sign-in sheet), which
+  lands the new coach on Coaching, the root's third pane, offered to a coach alone (the requests with Approve
+  and Decline, the confirmed sessions with their cancel, the chat with whoever asked; `CoachingDashboardViewModel`
+  over `CoachingAgenda`), and behind it the coach's schedule (weekly rules, and single dates on a week grid of
+  half hours; `CoachingScheduleViewModel`), offers and profile, each edit saved through `MyCoachStore`. The
+  screens write a booking request, its answers and a cancel, all through `BookingWriter`, and the caller's
+  coach and a date's hours through `MyCoachStore`. Reviews and notifications (slice Y5, 2026-12-07): the review
+  of a finished session is one sheet (`CoachReviewSheet`, `CoachReviewViewModel`, the write through
+  `BookingWriter`), presented once by Shell's `MainTabView` and reached through `ReviewPrompt` from "Rate" in My
+  sessions, from "Write a review" on a coach's page and from the prompt the shell raises by itself (once per
+  session and user on the device, never over another presentation; "never twice in a launch" until the
+  review-fix pass of 2026-12-07, since when the sessions that were waiting beside the one asked about wait for
+  the next launch or sign-in and a session that ends later is asked about in the same launch); a review is
+  reported through Groups' report flow (`ReportTarget.review`); and every notice about a booking (Inbox's
+  cards, a tapped notification in `lily/Core/Push`, Chat's request card) opens through `BookingNoticeOpening`,
+  whose one implementation, `BookingNoticeOpener` in the feature's `Services`, lands a coach's notice on Coaching
+  and a booker's on My sessions. A request now carries the offer's terms as shown and is refused when the coach
+  changed them (`.offerChanged`). The review-fix pass (2026-12-07): the Coaching pane's chat is pushed on the
+  Coaches tab's path (`AppNavigation.pushOnCoaches(_:)`), where a landing finds it; My sessions sets the sessions
+  called off before their time in a section of their own, between the upcoming and the past ones; both week
+  grids draw one mark for the hours their rows skip (`CoachGridGap`), which on the coach's own grid is a button
+  that draws them as rows; the review sheet goes down with the profile sheet for a screen shown under it
+  (`ReviewPrompt.lower()`); and in a build without the tab a notice opens nothing and nothing is raised.
 - Profile: [`./Profile/EGM.md`](./Profile/EGM.md) - the profile sheet (presented from the shell's corner button since
   2026-11-07) and the caller's backend profile: the name other players see (chosen on a card and the page it pushes;
   the backend's "Player" until the user picks one) and the "About you" bio (a card and page of its own) with a link

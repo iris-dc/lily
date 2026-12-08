@@ -48,7 +48,9 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   `intermediate`, `advanced`,
   `unknown(String)`; `known`, `ifKnown`, `displayName`.
 - `Price` (`Price.swift`): `amount: Decimal`, `currencyCode`; `isFree`, `text`, `text(in:)`, `symbol(for:locale:)`,
-  `name(for:locale:)`, `inputFormat`, `inputText(_:locale:)`, `parseAmount(_:locale:) -> Decimal?`.
+  `name(for:locale:)`, `inputFormat`, `inputText(_:locale:)`, `parseAmount(_:locale:) -> Decimal?` and, since
+  2026-12-07, `static isAcceptable(amount: Decimal) -> Bool` (`Price.swift:Price.isAcceptable(amount:)`; a private
+  rule of `EventDraft` before), what the backend accepts for a typed amount.
 - `EventDraft` (`EventDraft.swift`): `let clientId`, `title`, `type` (default `.football`), `startsAt`,
   `endsAt: Date?` (the optional finish, default `nil`; 2026-11-11),
   `locationName`, `locationDetail` (the optional second address line, appended to the stored name on the wire;
@@ -129,7 +131,11 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   name still reads in the field; typed text alone never counts, and editing the name after a pick drops the choice),
   `composedLocationName` (the address, then the detail line after a comma; the detail never stands alone) and
   `locationDetailReserve` (the wire units the detail appends — what a reverse-geocoded address must leave room for);
-  `EventDraft`, `GroupDraft` and `TournamentDraft` conform, so the wizard's place pages, the edit forms and the
+  and, since 2026-12-07, for a conformer that is `Equatable`, `isUserEdit(since pristine: Self) -> Bool`
+  (`PlacePickingDraft.swift:PlacePickingDraft.isUserEdit(since:)`; `CreationWizardModel`'s private rule before):
+  whether the draft differs from `pristine` by the user's doing.
+  `EventDraft`, `GroupDraft` and `TournamentDraft` conform, and since 2026-12-07 a coach's draft too (`CoachDraft`,
+  `lily/Features/Coaches/Models/CoachDraft.swift`), so the wizards' place pages, the edit forms and the
   dirty rule read every kind the same way.
 - `PlaceDraft` (`PlaceDraft.swift`): `name`, `coordinate?`; `Requirement` (`nameAndSpot` for the tournament form,
   `nameOrSpot` for the event form, whose missing half the geocoder fills on submit); `Issue` (`nameMissing`,
@@ -196,7 +202,17 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   `.unlimited`, `.capacityOutOfRange` outside `capacityRange` (2...200), `.capacityBelowParticipants` only for
   `.maximum` below `rules.minimumCapacity` (editing: `max(2, participantCount)`); `.descriptionTooLong` (> 1000),
   `.lookingForTooLong` (> 300); `.priceUnreadable` when the text is non-blank but unparseable, `.priceOutOfRange`
-  unless `0 <= price < priceLimitExclusive` (10,000,000) with at most two decimals.
+  unless `0 <= price < priceLimitExclusive` (10,000,000) with at most two decimals. The range and the decimals are
+  `Price.isAcceptable(amount:)` since 2026-12-07 (below `AppConfig.Events.Creation.priceLimitExclusive`, and the
+  amount times `priceMinorUnitsPerUnit` a whole number), the one rule an event's price and a coach's offer price
+  (`CoachOfferDraft`, [Coaches Models](../../Coaches/Models/EGM.md)) are both judged by; a minus never reaches it,
+  `parseAmount` reads it as no amount.
+- `PlacePickingDraft.isUserEdit(since:)` (2026-12-07): a flow's own prepare only proposes a spot, so a coordinate
+  the user neither picked on the map (`spotPickedOnMap`) nor took from a suggestion (`suggestedName`) is read as
+  the pristine draft's before the two are compared; every other difference is the user's edit. It is how a wizard
+  tells a draft worth asking about from one it may close silently: `CreationWizardModel.noteDraftChanged` asks it
+  of each kind's draft ([Create State](../../Create/State/EGM.md)) and `CoachWizardModel.noteDraftChanged` of the
+  coach's ([Coaches ViewModels](../../Coaches/ViewModels/EGM.md)).
 - `EventDraft.clientId` is fixed for the draft's lifetime (`let`, default `UUID().uuidString.lowercased()`, the
   event's `id` when editing) and becomes the created `SportEvent.id` in `makeEvent`, which also sets
   `participantCount: 1`, `isJoined: true`. `Rules.capacityRange(for:)` clamps the floor to the upper bound so the
@@ -288,13 +304,19 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   `aDetailReachedFromItsChatOffersNoChat` compare with `.none` where they read `showsActionRow`)).
   `Participation.offersAction` is pinned by
   `lilyTests/Events/EventDetailViewModelTests.swift` (`onlyAStateWithAButtonOffersAnAction`).
+- The two rules shared since 2026-12-07 have no suite of their own. `Price.isAcceptable(amount:)` is pinned through
+  its two callers: `EventDraftPriceTests` (`pricesWithinTheLimitsPass`, `pricesBeyondTheLimitsAreRefused`) and
+  `lilyTests/Coaches/CoachOfferDraftTests.swift`. `PlacePickingDraft.isUserEdit(since:)` is pinned through the
+  wizards' dirty rules (`lilyTests/Create/CreationWizardModelTests.swift`, `CreationWizardModelKindsTests.swift`,
+  `lilyTests/Coaches/CoachWizardModelTests.swift`) and directly on a coach's draft by
+  `CoachDraftEditingTests.aProposedSpotAloneIsNoEditOfTheUsers` (`lilyTests/Coaches/CoachDraftEditingTests.swift`).
 - `EventPanelActionTests` (`lilyTests/Events/EventPanelActionTests.swift`, 2026-12-04): `signedIn` (join, leave,
   full and hosting as the detail offers them), `guest` (`signIn` for a game with room, a game without a limit
   included), `drawn` (later that day: `signIn` is drawn as `join`, every other offer as itself),
   `guestOnAFullGame` (`none`), `started` (`none` for a caller who is not the host and for a guest) and
   `throughTheViewModel` (`EventDetailViewModel.panelAction` and `show`, see [ViewModels](../ViewModels/EGM.md)).
   `CreateIntentPolicyTests.anIntentOverAnOpenSheetIsConsumedWithoutPresenting` takes `.inviteToEvent` and
-  `.inviteToTournament` among the open sheets since the same day. (`MapCardListEdgesTests` was deleted
+  `.inviteToTournament` among the open sheets since the same day. (The suite of `MapCardListEdges` was deleted
   2026-12-04 with its type.)
 - The map's taps and pins (2026-12-04): `MapTapTests` (`lilyTests/Events/MapTapTests.swift`): `onAPinOrAroundIt`
   (19 pt past the body is the pin's), `onATitle` (a 15-character title's room is 106 pt wide and 34 tall; past
@@ -302,8 +324,8 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   make a room 76 pt wide), `bareMap` (21 pt past the body, between two pins, and no pins at all are `nil`),
   `crowdedPins` (of two bodies that cover each other's centre the nearest centre wins, in either order) and
   `bodyThenTitleThenMargin` (a pin standing on another's title keeps a tap on its body; a title's end inside a
-  neighbour's margin stays the title's; alone, the margin takes the tap). (`MapSelectionEchoTests` was deleted
-  later on 2026-12-04 with its type.) `EventMapStackTests` (`lilyTests/Events/EventMapStackTests.swift`): beside
+  neighbour's margin stays the title's; alone, the margin takes the tap). (The suite of `MapSelectionEcho` was
+  deleted later on 2026-12-04 with its type.) `EventMapStackTests` (`lilyTests/Events/EventMapStackTests.swift`): beside
   the spot rules of
   2026-11-06, `aTournamentStacksWithAGame` (one pin under the place, two entry ids though the rows share an id)
   and `aTournamentAlone` (its name and the trophy; a game keeps its sport's glyph).

@@ -238,24 +238,35 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (`lily/Features/Events/Views/MapTapGesture.swift:MapTapGesture.Coordinator`): simultaneous recognition, the
   touch filter (the controls and, since round 4 of 2026-12-04, the map's furniture) and, since the same round,
   the rule that MapKit's selecting tap waits for this recognizer to fail.
-- `EventLocationMap(event: SportEvent)` (`lily/Features/Events/Views/EventLocationMap.swift`): the event's spot pinned
-  (`EventMapPin`, selected look) at `AppConfig.Location.pickerRegionMeters` scale, `interactionModes: []`, height
+- `EventLocationMap(location: EventLocation, symbolName: String, identifier: String =
+  AccessibilityIdentifiers.eventDetailMap)` (`lily/Features/Events/Views/EventLocationMap.swift`; it took `event:
+  SportEvent` until 2026-12-06, when slice Y2 of the coaches plan gave it a place and a pin glyph instead of an
+  event so that a coach's page draws the same card: `EventDetailView` passes `location: event.location, symbolName:
+  event.type.symbolName` and keeps the default identifier, `CoachPlaceSection` of `lily/Features/Coaches/Views`
+  passes the coach's place (`Coach.place`), the symbol of the coach's first sport
+  (`DesignTokens.Symbols.pickedLocation` for a coach who lists none) and `coachMap`): the spot pinned
+  (`EventMapPin`, selected look, the annotation titled `location.name`) at `AppConfig.Location.pickerRegionMeters`
+  scale, `interactionModes: []`, height
   `DesignTokens.Layout.detailMapHeight`, clipped to `Radius.md`, identifier
-  `AccessibilityIdentifiers.eventDetailMap`; drawn on the detail after the facts card (2026-11-05, on the user's "I
+  `AccessibilityIdentifiers.eventDetailMap` on an event's detail; drawn on the detail after the facts card
+  (2026-11-05, on the user's "I
   should be able to see the map too when opening an event"). Since 2026-11-06 the whole card is a `Button` handing the
-  spot to Apple Maps (`event.location.openInMaps()`, the `EventLocation.openInMaps()` of
+  spot to Apple Maps (`location.openInMaps()`, the `EventLocation.openInMaps()` of
   [Services](../Services/EGM.md) that the map's panel shares since 2026-12-04; a private copy before), wearing an
   "Open in Maps" chip at its bottom trailing corner, since the map itself does not pan. The `Map` is keyed by
-  `.id(event.location.coordinate)`, because `Map(initialPosition:)` is read once per identity and the detail stays on
+  `.id(location.coordinate)`, because `Map(initialPosition:)` is read once per identity and the detail stays on
   screen through an edit (`EventDetailViewModel.accept`): a saved edit that moves the spot rebuilds the camera on the
   new spot. For VoiceOver the card is one `Button` element (no `.accessibilityElement(children: .contain)`, which made
   it a container), labelled `AppBranding.Events.openInMaps` (a Button, so one element with the button trait), the identifier
-  `eventDetailMap` on that button.
+  (`eventDetailMap` on an event's detail) on that button.
 - `LocationPickerView` (`lily/Features/Events/Views/LocationPickerView.swift`):
   `init(coordinate: Binding<Coordinate?>, drawsBackground: Bool = true)`; a map under a fixed pin.
   `drawsBackground: false` renders the same layout without the picker's own `ContentScreen`, for the creation
-  wizard, whose shell already draws the flow's one aurora (2026-11-11); the edit forms' `PlacePickerRow` keeps the
-  default and today's look.
+  wizard, whose shell already draws the flow's one aurora (2026-11-11; since 2026-12-07 the one caller that passes
+  it is `WizardMapPage` of `lily/Features/Create/Views/CreationWizardView.swift`, the map page of the creation
+  flow and of the become-a-coach flow alike); the edit forms' `PlacePickerRow` keeps the
+  default and today's look, and so does the coach's profile editor
+  (`lily/Features/Coaches/Views/CoachingEditorViews.swift`), which pushes the picker outside a wizard.
 - `PlaceFields<Field: Hashable>` (`lily/Features/Events/Views/PlaceFields.swift`): `init(name:coordinate:
   placeholder: = AppBranding.Events.Create.locationNamePlaceholder, nameIdentifier:pickerIdentifier:
   focus: FocusState<Field?>.Binding, equals:)`, and `where Field == Never` the same without focus; the name row is
@@ -677,8 +688,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the map, the single tap whose delegate is a gesture recognizer, the one-handed zoom's, and every other gesture
   are left alone; `tapsElsewhere`, a single tap on a plain view is nobody to wait for; `furniture`, the middle of
   each subview the map lays over itself that takes no touches is furniture, the map's centre is not, nor is the
-  corner the controls stand in, and `enclosingMap(of:)` finds the map; `MapSelectionEchoTests.swift` was deleted
-  with its type that day) and, for
+  corner the controls stand in, and `enclosingMap(of:)` finds the map; the test file of `MapSelectionEcho` was
+  deleted with its type that day) and, for
   what the panel's main control offers and `show`,
   `EventPanelActionTests.swift`; the panel's drag is `lilyTests/UI/PullUpPanelDragTests.swift`, and how far the
   "+" rises above the panel, and when it moves, `lilyTests/UI/FloatingButtonLiftTests.swift`, 2026-12-05); the

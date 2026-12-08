@@ -12,11 +12,12 @@ extension AppDependencies {
                   blocks: blocks,
                   push: pushCoordinator,
                   lists: lists,
-                  interests: interestsPrompt)
+                  interests: interestsPrompt,
+                  coaching: ShellSync.Coaching(bookings: myBookings, coach: myCoach))
     }
 
-    /// The Home and Explore lists over the app's snapshot store. The carousels' view models keep a failure to the log:
-    /// the events list on Explore reports its own, and a second popup would only repeat it.
+    /// The Home and Explore lists and Find's coaches over the app's snapshot store. The carousels' view models keep a
+    /// failure to the log: the events list on Explore reports its own, and a second popup would only repeat it.
     func makeShellLists() -> ShellLists {
         let discover = makeDiscoverGroupsViewModel(snapshots: listSnapshots)
         discover.reportsSearchFailures = false
@@ -26,7 +27,8 @@ extension AppDependencies {
                           homeTournaments: makeTournamentListViewModel(scope: .mine, snapshots: listSnapshots),
                           exploreEvents: makeEventListViewModel(scope: .upcoming, snapshots: listSnapshots),
                           discover: discover,
-                          exploreTournaments: exploreTournaments)
+                          exploreTournaments: exploreTournaments,
+                          coaches: makeCoachListViewModel(snapshots: listSnapshots))
     }
 
     /// Where the tabs' lists keep their last answer: files under `Caches/` for a run against a backend, cleared on a

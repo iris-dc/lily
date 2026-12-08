@@ -95,9 +95,9 @@ final class CreationWizardModel<EventModel: EventDraftEditing,
     func noteDraftChanged() {
         guard !isDirty else { return }
         isDirty = switch (draft, pristine) {
-        case (.event(let draft), .event(let pristine)): Self.isUserEdit(draft, since: pristine)
-        case (.group(let draft), .group(let pristine)): Self.isUserEdit(draft, since: pristine)
-        case (.tournament(let draft), .tournament(let pristine)): Self.isUserEdit(draft, since: pristine)
+        case (.event(let draft), .event(let pristine)): draft.isUserEdit(since: pristine)
+        case (.group(let draft), .group(let pristine)): draft.isUserEdit(since: pristine)
+        case (.tournament(let draft), .tournament(let pristine)): draft.isUserEdit(since: pristine)
         default: false
         }
     }
@@ -142,15 +142,4 @@ final class CreationWizardModel<EventModel: EventDraftEditing,
     }
 
     private func name(of kind: CreationKind) -> String { String(describing: kind) }
-
-    /// Anything beyond `prepare()`'s own write is the user's edit: prepare only proposes a spot (a coordinate the
-    /// user neither picked on the map nor took from a suggestion), so such a proposal is read as if unchanged —
-    /// every kind's draft carries the same bookkeeping (`PlacePickingDraft`).
-    private static func isUserEdit<Draft: PlacePickingDraft & Equatable>(_ draft: Draft, since pristine: Draft) -> Bool {
-        var judged = draft
-        if !judged.spotPickedOnMap, judged.suggestedName == nil {
-            judged.coordinate = pristine.coordinate
-        }
-        return judged != pristine
-    }
 }

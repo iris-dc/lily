@@ -15,7 +15,9 @@ Sign in and the language, currency and contact rows inline (a guest has no Setti
 backend shows to others and the user writes them here: every profile starts as the backend's default name ("Player",
 `AppConfig.DisplayName.backendDefault`) with no bio and no answer about interests until a write through
 `PUT /api/profile` (the name, the bio or the interests, one field per request); nothing is derived from the email,
-since identity stays with Cognito. The interests are not shown to others: the backend orders the caller's events,
+since identity stays with Cognito. Since 2026-12-08 the name is also written from outside the sheet: the
+become-a-coach flow and the coach profile page list the caller under it and write it through the store's one
+rename, behind `DisplayNaming`. The interests are not shown to others: the backend orders the caller's events,
 groups and tournaments by them. The profile holds them and `ProfileStore` reads and writes them; the page that asks
 an account that registers on this device for them once (2026-12-02; an account that existed says on the card), the
 picker, the editor and the card are the Interests feature's
@@ -26,7 +28,9 @@ level; the six subdirectories below hold them.
 
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `ProfileRepository` with `profile()` (`GET /api/profile`),
   `updateDisplayName(_:)`, `updateBio(_:)` and `updateInterests(_:)` (`PUT /api/profile`, one field each);
-  `ProfileFieldDraft`, what the two text editors' drafts share.
+  `ProfileFieldDraft`, what the two text editors' drafts share; `DisplayNaming` (2026-12-08), the caller's
+  display name as a screen outside Profile needs it (`chosenName`, `loadIfNeeded()`, `rename(to:)`,
+  `noteNameIsUnset()`), for the coach screens.
 - Models: [./Models/EGM.md](./Models/EGM.md) - `Profile` (`userId`, `displayName`, `createdAt`, `bio?`, `interests?`:
   absent until the account answered, empty for the answer none), `ProfileUpdateRequest` (`displayName?`, `bio?` or
   `interests?`, the absent ones left out), `DisplayNameDraft` and `AboutDraft` (the
@@ -34,14 +38,20 @@ level; the six subdirectories below hold them.
   (`SettingsDestination`, `ActivityDestination`, `ProfileEditor`, `SignInDestination`) and `LegalDocument` (terms
   or privacy, mapped back from the sign-up footnote's link tokens; 2026-12-03).
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteProfileRepository` (the four calls)
-  and `MockProfileRepository` (Laurel's rules in memory: the default name on the first read, a rename trimmed and cut, a
+  and `MockProfileRepository` (Laurel's rules in memory: the default name on the first read, or the
+  `startingName` the mock was built with (2026-12-08, for the mock caller who is a coach already), a rename
+  trimmed and cut, a
   bio trimmed and cut and cleared by a blank, interests stored each once in the backend's order; a mock account starts
   with the answer none, or unanswered under `asksInterests`, `-mock-interests`).
 - State: [./State/EGM.md](./State/EGM.md) - `ProfileStore`, the one source of the caller's profile: loaded once per
   signed-in session (when Profile opens, or by the interests prompt for an account that registered on this device:
   after a registration on the landing, or beside the shell's sync under a first-frame interests page),
   replaced by a rename, a bio write or an interests write (one interests write at a time, in the order asked),
-  cleared with the session; `isLoaded` tells the backend's answer from the device's snapshot.
+  cleared with the session; `isLoaded` tells the backend's answer from the device's snapshot. Since 2026-12-08
+  it is the app's `DisplayNaming`: `chosenName` (never the backend's default), `noteNameIsUnset()` (the profile
+  and its snapshot go back to the default name when the backend said the account is still under it, without a
+  read) and `onRenamed`, called after a rename landed while the caller who renamed is still the caller, which
+  the composition root points at the caller's own coach.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `ProfileFieldViewModel<Draft>`, the editors' shared
   `DraftSubmitting` model over the store, as `DisplayNameViewModel` and `AboutViewModel`.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `ProfileView` (the profile's name or the guest prompt, Sign in, a guest's

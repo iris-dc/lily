@@ -184,6 +184,9 @@ final class LilySettingsTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5))
         let toggle = app.switches["notifications-toggle-event_reminder"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "granted, so the switches show")
+        for kind in ["booking_update", "booking_reminder"] {
+            XCTAssertTrue(app.switches["notifications-toggle-\(kind)"].exists, "coaching has its switch: \(kind)")
+        }
         let before = toggle.value as? String ?? "1"
         let flipped = before == "1" ? "0" : "1"
         toggle.tap()

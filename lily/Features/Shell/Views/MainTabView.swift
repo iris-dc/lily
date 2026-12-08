@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The shell's tabs. Copy is read into views as plain strings, so a new language rebuilds the trees of Home, Explore
-/// and Chats (`.id(language)`) while the bar itself only re-renders its titles: a rebuilt bar slid its indicator in from
+/// The shell's tabs. Copy is read into views as plain strings, so a new language rebuilds the trees of Home, Explore,
+/// Coaches and Chats (`.id(language)`) while the bar itself only re-renders its titles: a rebuilt bar slid its indicator in from
 /// the first tab and drew the glyphs at its own heavy weight until the tab was tapped again. The profile is no tab: the
 /// corner button on every tab root presents it as a sheet mounted here, above each tab's `.id(language)` — a language
 /// picked inside it rebuilds the tabs underneath while the sheet, whose content takes the language as an input,
@@ -14,6 +14,7 @@ struct MainTabView: View {
     let dependencies: AppDependencies
     let showsContent: Bool
     @Environment(\.layoutMode) private var layoutMode
+    @Environment(\.scenePhase) private var scenePhase
     /// Kept across body runs, so each count's image is rendered once, never per frame.
     @State private var badgeRenderer = TabBadgeRenderer()
 
@@ -24,8 +25,20 @@ struct MainTabView: View {
         dependencies.unreadCenter.count + (dependencies.inbox.hasUnread ? 1 : 0)
     }
 
+    /// What the review prompt is judged by; a change in any of it is an occasion to look again.
+    private struct ReviewOccasion: Hashable {
+        let isShellUp: Bool
+        let candidateID: String?
+        let isProfileUp: Bool
+        let phase: ScenePhase
+    }
+
+    /// The shell is up while it shows its tabs and is not on its way out under the landing.
+    private var isShellUp: Bool { showsContent && !dependencies.navigation.isLeavingShell }
+
     var body: some View {
         @Bindable var navigation = dependencies.navigation
+        @Bindable var reviewPrompt = dependencies.reviewPrompt
         TabView(selection: $navigation.selectedTab) {
             Tab(value: .home) {
                 content { HomeTab(dependencies: dependencies).id(language) }
@@ -36,6 +49,13 @@ struct MainTabView: View {
                 content { ExploreTab(dependencies: dependencies).id(language) }
             } label: {
                 tabLabel(for: .explore, symbol: DesignTokens.Symbols.explore)
+            }
+            if AppConfig.FeatureFlags.coaches {
+                Tab(value: .coaches) {
+                    content { CoachesTab(dependencies: dependencies).id(language) }
+                } label: {
+                    tabLabel(for: .coaches, symbol: DesignTokens.Symbols.coaches)
+                }
             }
             if AppConfig.FeatureFlags.chat {
                 Tab(value: .chat) {
@@ -51,7 +71,7 @@ struct MainTabView: View {
         // iPadOS draws the tabs as a top bar on its own; the iPhone keeps its floating bar. `.sidebarAdaptable` was tried
         // and dropped: its sidebar only repeated the tabs and iPadOS opened it by itself in landscape,
         // taking 280 pt from the content column.
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabBarMinimizeBehavior(navigation.keepsTabBarWhole ? .never : .onScrollDown)
         // Compact widths only: the iPad's top bar never minimizes and is no `UITabBar`, so it has no circle.
         .background {
             if AppConfig.FeatureFlags.chat && !layoutMode.isRegular {
@@ -70,6 +90,19 @@ struct MainTabView: View {
             ProfileView(dependencies: dependencies, language: language)
                 // The grabber is the hint that a swipe closes it, as on every swipe-closable sheet.
                 .presentationDragIndicator(.visible)
+        }
+        // The review of a finished session, presented once for the whole shell: the prompt raises it here, and
+        // "Rate" and "Write a review" name their session through the same model.
+        .sheet(item: $reviewPrompt.presented) { booking in
+            CoachReviewSheet(viewModel: dependencies.makeCoachReviewViewModel(for: booking),
+                             errorCenter: dependencies.errorCenter)
+        }
+        .task(id: ReviewOccasion(isShellUp: isShellUp,
+                                 candidateID: reviewPrompt.candidateID,
+                                 isProfileUp: navigation.isProfilePresented,
+                                 phase: scenePhase)) {
+            guard scenePhase == .active else { return }
+            await reviewPrompt.offerWhenFree(shellIsUp: isShellUp)
         }
     }
 

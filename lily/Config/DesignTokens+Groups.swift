@@ -59,7 +59,8 @@ nonisolated extension DesignTokens.Layout {
     static let groupCarouselRows = 2
     /// Description lines on a Discover card.
     static let cardDescriptionLines = 2
-    /// Within this many points of the end the chat list counts as scrolled to the bottom and follows new messages.
+    /// Within this many points of the end the chat list counts as scrolled to the bottom and follows new messages;
+    /// the same for a list that rests on its end (`ScrollEnd`).
     static let atBottomThreshold: CGFloat = 24
     /// A fall of the transcript's bottom within this of what the composer said a sent draft gives back is the
     /// composer's, and the room is kept under the arriving row; any other fall is the keyboard's or the window's.

@@ -1,10 +1,10 @@
 import Foundation
 
 /// Profiles from the other mocks' rosters, for previews, UI tests and `-mock-events` runs: a person is whoever any
-/// roster names, their bio a fixture line (the caller's own is the profile mock's), the groups in common the caller's
-/// communities whose roster names them (a conversation with the person is no group in common), the games together the
-/// caller's joined games whose participants name them, and the tournaments together the ones whose room both are in.
-/// Conversations are the group mock's direct groups.
+/// roster or the coaches fixtures name, their bio a fixture line (the caller's own is the profile mock's), the groups
+/// in common the caller's communities whose roster names them (a conversation with the person is no group in
+/// common), the games together the caller's joined games whose participants name them, and the tournaments together
+/// the ones whose room both are in. Conversations are the group mock's direct groups.
 final class MockUserRepository: UserRepository {
     private let groups: MockGroupRepository
     private let events: MockEventRepository
@@ -31,7 +31,7 @@ final class MockUserRepository: UserRepository {
     func profile(userID: String) async throws -> UserProfile {
         guard let caller = identity.currentUserID else { throw AppError.sessionExpired }
         let isSelf = userID == caller
-        guard let name = isSelf ? AppBranding.Groups.Create.mockOwnerName : groups.displayName(ofUser: userID) else {
+        guard let name = isSelf ? AppBranding.Groups.Create.mockOwnerName : displayName(ofUser: userID) else {
             throw AppError.userNotFound
         }
         let mine = try await groups.groups(in: .mine, cursor: nil, near: nil).items.filter(\.isCommunity)
@@ -54,8 +54,14 @@ final class MockUserRepository: UserRepository {
     func startConversation(with userID: String) async throws -> SportGroup {
         guard let caller = identity.currentUserID else { throw AppError.sessionExpired }
         guard userID != caller else { throw AppError.conversationFailed }
-        guard let name = groups.displayName(ofUser: userID) else { throw AppError.userNotFound }
+        guard let name = displayName(ofUser: userID) else { throw AppError.userNotFound }
         return groups.startDirect(with: userID, name: name)
+    }
+
+    /// Whoever a roster names, or the coaches world does (a coach, a client, a reviewer), so a coach's chat circle and
+    /// a booker's name open a person in a mock run too.
+    private func displayName(ofUser userID: String) -> String? {
+        groups.displayName(ofUser: userID) ?? MockCoachFixtures.displayName(ofUser: userID)
     }
 
     private func bio(of userID: String, isSelf: Bool) async throws -> String? {

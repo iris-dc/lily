@@ -21,9 +21,9 @@ UI_BASE_CLASS="LilyUITestCase"
 # and that the workflow's matrix lists every shard.
 UI_SHARDS=(
   "LilyChatTests LilyProfileTests LilyDiscoverTests"
-  "LilyTournamentTests LilySignInTests LilyStateTests"
-  "LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests"
-  "LilySmokeTests LilyGroupsTests LilyPeopleTests LilySettingsTests"
+  "LilyTournamentTests LilySignInTests LilyStateTests LilyCoachingTests"
+  "LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests LilyCoachesTests LilyCoachBookingTests"
+  "LilySmokeTests LilyGroupsTests LilyPeopleTests LilySettingsTests LilyCoachReviewTests"
 )
 RESULTS_DIR="${RESULTS_DIR:-build/results}"
 DERIVED_DATA="${DERIVED_DATA:-build/DerivedData}"

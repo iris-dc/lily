@@ -4,13 +4,15 @@ Source: `lily/Features/Shell/Services/`
 
 ## Overview
 
-Two app-lifetime services and one renderer behind the shell. `ShellLists` owns the Home and Explore list view models so a tab never opens
+Two app-lifetime services and one renderer behind the shell. `ShellLists` owns the Home and Explore list view models
+and, since 2026-12-06 (slice Y2 of the coaches plan), Find's coaches so a tab never opens
 empty (each starts from its disk snapshot) and clears them when the session ends. `ShellSync` runs the per-user work
 once per scene phase and user in a load-bearing order: the session check against the pool, then the interests check
 (2026-12-01: ahead of everything else; the check of a registration on the landing is waited for, so the run knows
 whether the interests page is up before anything loads; 2026-12-02: an account that existed and signs in starts no
 check and costs no request here), the account, the realtime connection, the caller's groups, the inbox, the block
-list, then the push offer and
+list, the caller's bookings and own coach (2026-12-06, while `AppConfig.FeatureFlags.coaches` is on), then the push
+offer and
 registration, with Explore's loads alongside; the two permission alerts (the position Explore's lists ask for, the
 notifications offer) wait for the interests page to close instead of landing on top of it.
 Both classes are main-actor isolated by the app target's default and depend on collaborators injected by
@@ -28,19 +30,25 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   `lily/Core/Auth/Interfaces/SessionObserver.swift` with `sessionDidEnd()` required and `sessionDidRestore()` and
   `sessionDidSignIn(overShell:isNewAccount:)` defaulted). Stored: `let homeEvents: EventListViewModel`, `let homeTournaments: TournamentListViewModel`,
   `let exploreEvents: EventListViewModel`, `let discover: DiscoverGroupsViewModel`,
-  `let exploreTournaments: TournamentListViewModel`.
-- `[ShellLists.swift:ShellLists.init]`: `init(homeEvents:homeTournaments:exploreEvents:discover:exploreTournaments:)`
-  stores the five view models.
+  `let exploreTournaments: TournamentListViewModel`, `let coaches: CoachListViewModel` (2026-12-06; Find's
+  coaches, [Coaches ViewModels](../../Coaches/ViewModels/EGM.md)).
+- `[ShellLists.swift:ShellLists.init]`:
+  `init(homeEvents:homeTournaments:exploreEvents:discover:exploreTournaments:coaches:)` stores the six view models.
 - `[ShellLists.swift:ShellLists.loadExploreIfStale]`: `func loadExploreIfStale() async` runs Explore's three
   position-first loads concurrently.
-- `[ShellLists.swift:ShellLists.sessionDidEnd]`: `func sessionDidEnd()` calls `clear()` on all five view models.
+- `[ShellLists.swift:ShellLists.sessionDidEnd]`: `func sessionDidEnd()` calls `clear()` on all six view models.
 - `[ShellSync.swift:ShellSync]`: `final class ShellSync`; `init(session: SessionController, me: MeStore, realtime:
   RealtimeSessionController, myGroups: MyGroupsStore, inbox: InboxStore, blocks: BlockListStore, push: PushCoordinator,
-  lists: ShellLists, interests: InterestsPrompt)` (the prompt is `lily/Features/Interests/State`, 2026-12-01).
+  lists: ShellLists, interests: InterestsPrompt, coaching: Coaching)` (the prompt is
+  `lily/Features/Interests/State`, 2026-12-01; `coaching` 2026-12-06).
+- `[ShellSync.swift:ShellSync.Coaching]` (2026-12-06): `struct Coaching { let bookings: any BookingsStore; let
+  coach: any CoachProfileStore }`, the caller's side of the coaches feature behind its two store protocols
+  ([Coaches Interfaces](../../Coaches/Interfaces/EGM.md)); the composition root passes `myBookings` and `myCoach`.
 - `[ShellSync.swift:ShellSync.restore]`: `func restore() async` awaits `session.restore()` then `push.openPendingTap()`.
 - `[ShellSync.swift:ShellSync.run]`: `func run(active: Bool, user: AuthUser?) async`, the per-phase sync chain;
   private `enter(active:) async -> Bool` (the session check, then the interests prompt's `refresh()`; false when the
-  run was cancelled meanwhile), `offerAndRegisterPush()` (the permission offer unless the interests page is due, then the
+  run was cancelled meanwhile), `loadBlocksThenCoaching()` (2026-12-06: the block list, then the caller's bookings
+  and own coach), `offerAndRegisterPush()` (the permission offer unless the interests page is due, then the
   registration) and `loadExploreIfStale(active:)`; private `holdsPushOffer`, whether a run reached its push step
   under the interests page and left the offer for the page's closing.
 - `[ShellSync.swift:ShellSync.interestsDidSettle]`: `func interestsDidSettle(active: Bool) async` (2026-12-01),
@@ -63,9 +71,15 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   AppConfig.FeatureFlags.groups`, the tournaments only `if AppConfig.FeatureFlags.tournaments`.
 - `[ShellLists.swift:ShellLists.sessionDidEnd]`: every list is cleared on session end so one account's lists never show
   for the next; the comment notes the snapshot store is registered after this observer and sweeps what clearing wrote.
+- `[ShellLists.swift:ShellLists.coaches]` (2026-12-06): Find's list is owned here like the others, but nothing in
+  this directory loads it: `loadExploreIfStale()` leaves it alone, so a user who never opens the Coaches tab costs
+  no request. The tab's root loads it when it first shows ([Coaches Views](../../Coaches/Views/EGM.md)), and from
+  the second launch on the tab opens on the last answer kept on the device. It is cleared with the session; its
+  filter stays (the view model's rule).
 - `[ShellSync.swift:ShellSync.run]`: order is fixed: `enter(active:)` (`session.restore()`, then, active only,
   `interests.refresh()`), then `async let explore`, `me.loadIfNeeded()` (active only),
-  `realtime.setDesired(active:user:)`, `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `blocks.loadIfNeeded()` (each
+  `realtime.setDesired(active:user:)`, `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `loadBlocksThenCoaching()`
+  (`blocks.loadIfNeeded()`, then the coaching loads; each
   active only), then `offerAndRegisterPush()` (active only: `push.offerReminders()` unless the interests page is due,
   then `push.sync()`), then `await explore`. The file's comment gives the reasons: the interests check ahead of all
   of it (whether the page is up is known before anything loads or asks for a permission, and the rest of the run
@@ -80,6 +94,11 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   guest who registered inside the shell, a restored session, a launch with no page to raise), so the interests cost
   such a run no request `[lily/Features/Interests/State/InterestsPrompt.swift:refresh]`. A run cancelled during the
   session check or the interests check returns false, so it loads nothing.
+- `[ShellSync.swift:ShellSync.loadBlocksThenCoaching]` (2026-12-06): `blocks.loadIfNeeded()` first, then, only
+  while `AppConfig.FeatureFlags.coaches` is on and the run was not cancelled, `coaching.bookings.loadIfStale()` and
+  then `coaching.coach.loadIfStale()`, one after the other with a cancellation check between. Like every load of
+  the chain it runs on an active run alone and after the session check; the two stores answer a guest without a
+  request and clear themselves when the session ends ([Coaches State](../../Coaches/State/EGM.md)).
 - `[ShellSync.swift:ShellSync.offerAndRegisterPush]`: every run that reaches the push step sets `holdsPushOffer` to
   `interests.isDue`; while it is due the run skips `push.offerReminders()`, so a new account's first screen is never
   the permission alert on top of the interests page; `push.sync()` still runs.
@@ -120,7 +139,9 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   read through `ProfileStore` alongside; nothing for an account that is not being asked), `me.loadIfNeeded()`,
   `realtime.setDesired(active:user:)`
   (opens or closes the realtime connection),
-  `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `blocks.loadIfNeeded()`, `push.offerReminders()` (may show the
+  `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `blocks.loadIfNeeded()`, `coaching.bookings.loadIfStale()` and
+  `coaching.coach.loadIfStale()` (2026-12-06; the caller's bookings and own coach, each a request only when stale
+  and signed in), `push.offerReminders()` (may show the
   notification permission prompt; skipped while the interests page is due), `push.sync()` (device registration), and
   `lists.loadExploreIfStale()` (skipped while the interests page is due).
 - `[ShellSync.swift:ShellSync.interestsDidSettle]`, when active: `lists.loadExploreIfStale()` (asks for the position
@@ -130,7 +151,7 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   named.
 - `[ShellLists.swift:ShellLists.loadExploreIfStale]`: `loadIfStaleNearTheUser()` on the three Explore view models (each
   asks for the position and may hit the backend when its content is stale).
-- `[ShellLists.swift:ShellLists.sessionDidEnd]`: mutates the five view models (`clear()`); any snapshot writes are theirs.
+- `[ShellLists.swift:ShellLists.sessionDidEnd]`: mutates the six view models (`clear()`); any snapshot writes are theirs.
 - `[TabBadgeRenderer.swift:TabBadgeRenderer.composite]`:
   UIKit drawing only (`UIGraphicsImageRenderer`, `UIImage(systemName:)`); no network, disk or `UserDefaults` access.
 - No logging is done in these files.
@@ -145,4 +166,7 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   after the push step, a page closed in the background left to the next active run, a sign-in that raises no page
   (a registration inside the shell, an account that existed) running as usual with no profile request —
   `aSignInThatRaisesNoPageRunsAsUsual(isNewAccount:)` —, no alert after a sign-out under the page, nothing asked on
-  a background run) and `lilyTests/Shell/TabBadgeRendererTests.swift`).
+  a background run), `lilyTests/Shell/ShellSyncCoachingTests.swift` (2026-12-06: an active run loads the caller's
+  bookings and own coach once, after the session check; a background run loads neither) and
+  `lilyTests/Shell/TabBadgeRendererTests.swift`). `ShellListsTests` also pins that Find's list is not asked at
+  launch and that the session's end clears it (`theSessionEndingClearsFindsCoaches`).

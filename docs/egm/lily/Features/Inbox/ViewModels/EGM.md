@@ -5,21 +5,23 @@ Source: `lily/Features/Inbox/ViewModels/`
 ## Overview
 
 `InboxViewModel` is the inbox screen's model: the store's items as timeline rows, Accept and Decline on an invite, the
-event behind an event reminder, the tournament behind a match reminder and the group behind an ownership notice. It
+event behind an event reminder, the tournament behind a match reminder, the group behind an ownership notice and,
+since 2026-12-07, the pane of the Coaches tab a booking notice speaks of. It
 holds no copy of the items; they live in
 `InboxStore` ([State](../State/EGM.md)), which the realtime controller and the Chats row share.
 
 ## Interface
 
 - `@Observable final class InboxViewModel` `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel]`;
-  `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })`.
+  `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), bookingNotices: any BookingNoticeOpening (2026-12-07), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })`.
 - State: `store`, `busyItemIDs: Set<String>` (answers in flight), `openingItemID: String?` (the reminder whose game
-  is being fetched), `now`; derived `rows: [InboxTimelineRow]` (`InboxTimeline.rows(store.items)`), `hasOlder`,
+  is being fetched, the ownership notice or the booking notice being opened), `now`; derived `rows: [InboxTimelineRow]` (`InboxTimeline.rows(store.items)`), `hasOlder`,
   `isLoadingOlder`, `loadFailed`, `isInitialLoad` (`!store.hasLoaded && !store.loadFailed`), `newestID`;
   `isBusy(_ item: InboxItem) -> Bool`.
 - Actions: `appear() async`, `refresh() async`, `loadOlder() async` (answers nothing; the store's Bool is dropped),
   `noteNewItems() async`,
-  `accept(_:) async`, `decline(_:) async`, `openEvent(for:) async`, `openTournament(for:)`, `openGroup(for:) async`.
+  `accept(_:) async`, `decline(_:) async`, `openEvent(for:) async`, `openTournament(for:)`, `openGroup(for:) async`,
+  `openBooking(for:) async` (2026-12-07).
 - Private: `answer(_:verb:wanting:_:)`, `noteLanded(_:of:)`, `syncRoom(forEvent:)` (2026-11-15),
   `inviteReadBack: LostAnswer<[InboxItem]>`,
   `restated(_:for:)`, `AppError.isInviteVerdict` (`inviteNotPending` or `inviteExpired`)
@@ -62,6 +64,15 @@ holds no copy of the items; they live in
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openEvent]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openTournament]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openGroup]`.
+- `openBooking(for:)` (2026-12-07) runs only for an item with a `booking` payload and one at a time
+  (`openingItemID`, the same gate as `openEvent` and `openGroup`). It fetches nothing and reports nothing itself:
+  it hands the payload's `recipientRole` and `bookingId` to the injected `BookingNoticeOpening`
+  (`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift`) with the source `"notice <item id>"`, and the
+  opener picks the pane (Coaching for a coach's notice, My sessions for a booker's) and has it read its list again
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`. In a build with
+  `AppConfig.FeatureFlags.coaches` off no row is a booking notice (`rows` goes through `InboxTimeline.rows`, which
+  asks `InboxItem.isVisible`), and the opener itself opens nothing when the Coaches tab is not shown (a warning,
+  `lily/Features/Coaches/Services/BookingNoticeOpener.swift:open`).
 - Main-actor isolated by the target's default.
 
 ## Side Effects
@@ -79,6 +90,9 @@ holds no copy of the items; they live in
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openEvent]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openTournament]`.
+- `bookingNotices.open(for:bookingID:from:)` on a booking notice's tap (2026-12-07): the navigation, the change
+  counter's bump and the log line are the opener's ([Coaches Services](../../Coaches/Services/EGM.md)), none are
+  this model's `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`.
 - `errorCenter.report(failure)` for every failed answer the read-back did not find landed
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:answer]`.
 - Logging under `.inbox`: info on an accept (group, or tournament with its entry), a decline, a reminder opening a
@@ -95,3 +109,9 @@ holds no copy of the items; they live in
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/InboxViewModelTests.swift`, `InboxViewModelTournamentTests.swift`,
   `DeletionNoticeTests.swift`).
+- `openBooking(for:)` (2026-12-07): `lilyTests/Coaches/BookingNoticeTests.swift`,
+  `BookingNoticeTests.aTapOpensThePaneOfTheSideItWasWrittenFor` (a request's notice opens with `.coach`, an
+  approval's with `.booker`, each with the booking's id and the source `notice <id>`; an item without its payload
+  opens nothing; no popup, nothing left busy), over `GroupHarness`'s `SpyBookingNoticeOpener`; through the
+  composition root with the real opener, `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
+  `AppDependenciesCoachNoticeTests.theInboxNoticesOpenTheirPanes`.

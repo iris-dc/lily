@@ -10,6 +10,6 @@ conformer the composition root installs (`Implementations/`). No source files li
 ## Subdirectories & Boundaries
 
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `Logging` (one `log(_:_:_:)` requirement plus `debug`, `info`,
-  `warning`, `error` forwarders), `LogCategory` (fifteen areas, `auth` to `currency`) and `LogLevel`.
+  `warning`, `error` forwarders), `LogCategory` (sixteen areas, `auth` to `coaches`) and `LogLevel`.
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `OSLogLogger`, one `os.Logger` per category
   under `AppConfig.Logging.subsystem`, every message `privacy: .public`.

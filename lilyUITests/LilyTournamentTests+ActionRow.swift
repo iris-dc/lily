@@ -21,7 +21,7 @@ extension LilyTournamentTests {
 
         // The detail hides the tab bar, so Chats is reached by its shortcut; the detail stays up on Home.
         let room = app.buttons[MockIDs.kickersCupRoomRow]
-        selectTabByShortcut(3, until: room)
+        selectTabByShortcut(TabShortcut.chats, until: room)
         XCTAssertTrue(room.label.contains("Tournament"), "the Chats tab lists the room: \(room.label)")
 
         selectTab("Home")

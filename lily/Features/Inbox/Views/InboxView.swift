@@ -7,6 +7,9 @@ import SwiftUI
 struct InboxView: View {
     @State private var viewModel: InboxViewModel
 
+    /// The zero-height view after the cards, which the list rests on (`restsOnItsEnd(marker:)`).
+    private static let endID = "inbox-end"
+
     private typealias Copy = AppBranding.Inbox
 
     init(viewModel: InboxViewModel) {
@@ -29,17 +32,26 @@ struct InboxView: View {
 
     private var list: some View {
         ScrollView {
-            LazyVStack(spacing: DesignTokens.Spacing.md) {
-                loadEarlierSlot
-                ForEach(viewModel.rows) { row in
-                    view(for: row)
+            // No spacing, so the end marker is the content's end.
+            VStack(spacing: 0) {
+                // Not lazy: a lazy stack anchored at its end places the viewport by the heights it guesses, and
+                // where every card is taller than the screen (the largest type sizes) the guess is an empty
+                // stretch. The inbox is a page of cards at a time, each a few lines of text.
+                VStack(spacing: DesignTokens.Spacing.md) {
+                    loadEarlierSlot
+                    ForEach(viewModel.rows) { row in
+                        view(for: row)
+                    }
                 }
+                .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                .padding(.vertical, DesignTokens.Spacing.md)
+                .readableColumn()
+                Color.clear
+                    .frame(height: 0)
+                    .id(Self.endID)
             }
-            .padding(.horizontal, DesignTokens.Layout.screenMargin)
-            .padding(.vertical, DesignTokens.Spacing.md)
-            .readableColumn()
         }
-        .defaultScrollAnchor(.bottom)
+        .restsOnItsEnd(marker: Self.endID)
         .refreshable { await viewModel.refresh() }
     }
 

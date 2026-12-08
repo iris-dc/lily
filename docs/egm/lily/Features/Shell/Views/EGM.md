@@ -4,7 +4,8 @@ Source: `lily/Features/Shell/Views/`
 
 ## Overview
 
-The signed-in and guest shell: a `TabView` of Home, Explore and Chats (flag-gated), kept by the root for the
+The signed-in and guest shell: a `TabView` of Home, Explore, Coaches (flag-gated; 2026-12-06, slice Y2 of the
+coaches plan) and Chats (flag-gated), kept by the root for the
 app's lifetime and empty while the landing covers it; the profile as a sheet, presented once from the shell root over
 the corner control every tab root carries (`ProfileCornerButton`; the Profile tab was removed 2026-11-07, the
 relocation contract); the Home root with its guest prompt or the segmented overview (one of the caller's lists at a time behind the
@@ -12,7 +13,12 @@ Events | Tournaments | Groups picker, each segment with its own create button se
 the Explore tab wrapping the shared `EventListView` with the group and tournament carousels; and the Chats tab choosing
 between a stack and the iPad split view. Lists are read from `dependencies.lists` (`ShellLists`), navigation from
 `dependencies.navigation` (`AppNavigation`), and the screens shown inside (`ProfileView`, `ChatsView`, `ChatsSplitView`,
-`EventListView`, `EventDetailView`, `GroupCarousel`, `TournamentCarousel`) belong to other features.
+`EventListView`, `EventDetailView`, `GroupCarousel`, `TournamentCarousel`) belong to other features, as does the
+whole Coaches tab (`CoachesTab`, [Coaches Views](../../Coaches/Views/EGM.md)), which this folder only mounts.
+Since 2026-12-07 (slice Y5 of the coaches plan) the shell root mounts a second sheet, the review of a finished
+coaching session (`CoachReviewSheet`, also Coaches Views), presented once for the whole shell from
+`dependencies.reviewPrompt` (`ReviewPrompt`, [Coaches State](../../Coaches/State/EGM.md)), runs the task that lets
+that model raise the sheet by itself, and holds the tab bar whole while `AppNavigation.keepsTabBarWhole` says so.
 
 Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views/TabBarBareCircle.swift`, `lily/Features/Shell/Views/ProfileCornerButton.swift`,
 `lily/Features/Shell/Views/HomeTab.swift`,
@@ -22,8 +28,11 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 
 ## Interface
 
-- `[MainTabView.swift:MainTabView]`: `dependencies: AppDependencies`, `showsContent: Bool`; reads `\.layoutMode`.
-  `TabView(selection: $navigation.selectedTab)` of `Tab(value: .home)` (`HomeTab`), `.explore` (`ExploreTab`) and `.chat`
+- `[MainTabView.swift:MainTabView]`: `dependencies: AppDependencies`, `showsContent: Bool`; reads `\.layoutMode`
+  and, since 2026-12-07, `\.scenePhase`.
+  `TabView(selection: $navigation.selectedTab)` of `Tab(value: .home)` (`HomeTab`), `.explore` (`ExploreTab`),
+  `.coaches` (`CoachesTab` of `lily/Features/Coaches/Views`, 2026-12-06, labelled through `tabLabel(for: .coaches,
+  symbol: DesignTokens.Symbols.coaches)`) and `.chat`
   (`ChatTab`, its label `chatTabLabel(count:selected:)`: the unread count drawn into the glyph image by the
   `@State`-held `TabBadgeRenderer`, because the bar ignores `UITabBarAppearance.badgePositionAdjustment` (2026-11-12
   probe) and honours only the label's title and `UIImage`; the composite is `.alwaysOriginal`, so the glyph colour
@@ -45,9 +54,24 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `.id(shellGeneration)`. `unreadChats =
   dependencies.unreadCenter.count + (dependencies.inbox.hasUnread ? 1 : 0)`, exposed as
   `.accessibilityValue(Text(AppBranding.Chats.unreadChats(unreadChats)), isEnabled: unreadChats > 0)`. Labels pair
-  `AppBranding.homeTitle`/`exploreTitle`/`chatsTitle` with `DesignTokens.Symbols.home`/`explore`/
-  `chat` through `tabLabel(for:symbol:)`, which reads the title from `AppTab.title`, a `UIImage.SymbolConfiguration(weight:
-  DesignTokens.TabBar.symbolWeight)`; `.tabBarMinimizeBehavior(.onScrollDown)`.
+  `AppBranding.homeTitle`/`exploreTitle`/`coachesTitle`/`chatsTitle` with `DesignTokens.Symbols.home`/`explore`/
+  `coaches`/`chat` through `tabLabel(for:symbol:)`, which reads the title from `AppTab.title`, a
+  `UIImage.SymbolConfiguration(weight:
+  DesignTokens.TabBar.symbolWeight)`; `.tabBarMinimizeBehavior(navigation.keepsTabBarWhole ? .never :
+  .onScrollDown)` (2026-12-07; a plain `.onScrollDown` until then).
+- `[MainTabView.swift:MainTabView.body]` (2026-12-07, slice Y5 of the coaches plan), the review sheet: `@Bindable
+  var reviewPrompt = dependencies.reviewPrompt`, and on the `TabView`, after the profile sheet, `.sheet(item:
+  $reviewPrompt.presented) { booking in CoachReviewSheet(viewModel: dependencies.makeCoachReviewViewModel(for:
+  booking), errorCenter: dependencies.errorCenter) }`. `ReviewPrompt.presented: Booking?` is the finished session
+  the sheet is up for (`lily/Features/Coaches/State/ReviewPrompt.swift`); the sheet and its view model are the
+  Coaches feature's (`lily/Features/Coaches/Views/CoachReviewSheet.swift`, `AppDependencies.makeCoachReviewViewModel`
+  in `lily/App/AppDependencies+Coaches.swift`).
+- `[MainTabView.swift:ReviewOccasion]` (2026-12-07): `private struct ReviewOccasion: Hashable { isShellUp: Bool;
+  candidateID: String?; isProfileUp: Bool; phase: ScenePhase }`, what the review prompt is judged by, and
+  `[MainTabView.swift:MainTabView.isShellUp]` `= showsContent && !dependencies.navigation.isLeavingShell`. The body
+  ends with `.task(id: ReviewOccasion(isShellUp: isShellUp, candidateID: reviewPrompt.candidateID, isProfileUp:
+  navigation.isProfilePresented, phase: scenePhase)) { guard scenePhase == .active else { return }; await
+  reviewPrompt.offerWhenFree(shellIsUp: isShellUp) }`.
 - `[TabBarBareCircle.swift:TabBarBareCircle]` (2026-11-22, the owner-approved follow-up to the revert):
   `UIViewRepresentable` over `count: Int` (carried only so the representable's value changes with the count —
   SwiftUI skips `updateUIView` on an unchanged value, and the count change is the re-arm's one guaranteed
@@ -81,8 +105,9 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   the signed-in caller's initials from `dependencies.profile.displayName` (the snapshot answers at first frame; the
   button itself triggers no request), the `DesignTokens.Symbols.profile` glyph for a guest or while no name is known —
   the profile header's own fallback. Accessibility label `AppBranding.profileTitle`, identifier
-  `AccessibilityIdentifiers.profileCorner`. Applied at exactly four stack roots, nowhere else: `HomeView`,
-  `EventListView` (Explore's root), `ChatsView` and `ChatsSplitView`'s sidebar column (the relocation contract §3).
+  `AccessibilityIdentifiers.profileCorner`. Applied at exactly five stack roots, nowhere else: `HomeView`,
+  `EventListView` (Explore's root), `ChatsView` and `ChatsSplitView`'s sidebar column (the relocation contract §3;
+  four until 2026-12-06) and, since 2026-12-06, `CoachesView`, the Coaches tab's root (`lily/Features/Coaches/Views`).
   The rendering was settled by the 2026-11-08 design round: the hidden capsule and the 36 pt circle kept as rendered
   (`docs/notes/design-and-ui.md` 2026-11-08; shots under
   `reviews/2026-11-07-profile-lifecycle-brainstorm/slice4-shots/design-round/`). An owner correction the same day
@@ -91,8 +116,9 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   large titles' 16 pt margin on the iPhone, the system capsule's own edge on the iPad (`design-and-ui.md` 2026-11-08,
   owner corrections; shots under `reviews/2026-11-07-profile-lifecycle-brainstorm/corrections1-shots/`).
 - `[HomeTab.swift:HomeTab]`: `NavigationStack(path: $navigation.homePath) { HomeView(dependencies:) }` with
-  `.animatesTabBar(depth: navigation.homePath.count)`. Since 2026-12-04 that modifier, on each of the three tab
-  stacks (Home, Explore, Chats), also fades the system bar by its opacity before a detail hides it and, on a
+  `.animatesTabBar(depth: navigation.homePath.count)`. Since 2026-12-04 that modifier, on each of the tab
+  stacks (Home, Explore, Chats and, since 2026-12-06, Coaches, whose stack is `CoachesTab`'s over
+  `navigation.coachesPath`), also fades the system bar by its opacity before a detail hides it and, on a
   compact width, lays the dark band the bar floats over (`TabBarFade`, `TabBarUnderlay`: the
   `lily/Core/UI/Layout` contract); nothing in this folder draws either.
 - `[HomeView.swift:HomeView]`: `dependencies`; `events = dependencies.lists.homeEvents`, `tournaments =
@@ -146,7 +172,9 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 
 ## Invariants
 
-- `[MainTabView.swift:MainTabView.body]`: the Chats tab exists only `if AppConfig.FeatureFlags.chat`; while
+- `[MainTabView.swift:MainTabView.body]`: the Chats tab exists only `if AppConfig.FeatureFlags.chat` and the
+  Coaches tab, declared between Explore and Chats, only `if AppConfig.FeatureFlags.coaches` (2026-12-06), the
+  same two flags `AppTab.shown` reads, so the bar and the shortcuts agree; while
   `!showsContent` every tab's content is `Color.clear.toolbarVisibility(.hidden, for: .tabBar)`, so no screen loads or
   asks for the position behind the landing or, since 2026-12-01, under the interests page (`AppRootView` passes
   `showsShell && !showsInterests`), and the bar stays built but hidden; `.animation(nil, value: showsContent)`
@@ -158,9 +186,43 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 - `[MainTabView.swift:MainTabView.body]`: `.onChange(of: layoutMode.isRegular, initial: true)` writes
   `dependencies.navigation.usesSplitChats`; the navigation model never reads size classes itself.
 - `[MainTabView.swift:MainTabView.body]`: the terms-over-sheet yield was removed 2026-11-08 with the terms gate
-  (owner decision: the app never prompts to accept terms); the profile sheet is the shell's root-level sheet. A
+  (owner decision: the app never prompts to accept terms); the profile sheet is the shell's root-level sheet,
+  the only one until 2026-12-07 and one of two since (the review sheet below). A
   session end tears it down twice over: `sessionDidEnd()` clears the flag and the `shellGeneration` bump rebuilds the
   view.
+- `[MainTabView.swift:MainTabView.body]` (2026-12-07): the review sheet has one presentation, here, and three ways
+  to it, all through `dependencies.reviewPrompt`: the prompt raises it by itself (`offerWhenFree`), and "Rate" in
+  My sessions and "Write a review" on a coach's page name their session (`ReviewPrompt.open`, called from
+  `lily/Features/Coaches/Views/MySessionsView.swift` and `CoachPageView.swift`); no screen presents a
+  `CoachReviewSheet` of its own. The sheet is up exactly while `ReviewPrompt.presented` is set, takes a view
+  model made for that booking and the shared `ErrorCenter`, and closes by `presented` going `nil`: a dismissal
+  writes it through the binding, and `ReviewPrompt.lower()` clears it when a screen is shown under or beside the
+  shell's sheets. That is `AppNavigation.lowerShellSheets()`, which lowers the profile sheet and calls
+  `lowersReviewSheet` (the composition root wires it to `lower()`), on every route that lowers the profile
+  sheet: a push onto Home or Chats, a room or the inbox selected, a landing on Coaches, an invite link's sheet
+  (`docs/egm/lily/Core/Navigation/EGM.md`). It sits on the `TabView` like the profile sheet, inside the root's
+  `.id(shellGeneration)`, so a session end takes it down twice over as well: `ReviewPrompt.sessionDidEnd()` clears
+  `presented` and the generation bump rebuilds this view. In a build without the Coaches tab the mount and the
+  task stay but the prompt never raises the sheet: the composition root builds it with `raisesPrompt` false
+  unless `navigation.shows(.coaches)` (`lily/App/AppDependencies+Coaches.swift`).
+- `[MainTabView.swift:ReviewOccasion]` (2026-12-07): the prompt's task runs again whenever one of the four values
+  moved — the shell came up or went (`isShellUp`), the session the prompt would ask about changed
+  (`ReviewPrompt.candidateID`: the bookings loaded, a session finished, one was asked about), the profile sheet
+  went up or down, the scene changed phase — and the run before it is cancelled, which `ReviewPrompt` answers by
+  raising nothing. A sheet opened by "Rate" or "Write a review" leaves no candidate behind when it closes (the
+  session counts as asked about, since 2026-12-08), so its dismissal is no occasion. It asks only while the scene
+  is `.active`. `shellIsUp` is false while `!showsContent` (under the
+  landing and under the interests page) and while a sign-out fades the landing in
+  (`AppNavigation.isLeavingShell`), so the prompt never shows there. Whether a session is due, the wait for
+  another presentation to go, once per session, and the sessions that were waiting beside the one asked about
+  held back until the next launch or sign-in (`heldBack`, cleared with the session; the once-per-launch flag
+  went 2026-12-07) are `ReviewPrompt`'s rules
+  ([Coaches State](../../Coaches/State/EGM.md)); this view decides only when to ask.
+- `[MainTabView.swift:MainTabView.body]` (2026-12-07): the bar minimizes on a scroll down except while
+  `navigation.keepsTabBarWhole`, when the behaviour is `.never`. `AppNavigation.showCoaches(_:)` raises the flag (a
+  landing shows a root at rest, and a bar the list before had minimized would stay a circle over it);
+  `AppNavigation.letTabBarMinimize()` (the landed root's next scroll, called by `CoachesView`), a change of
+  `selectedTab` and `sessionDidEnd()` drop it (`docs/egm/lily/Core/Navigation/EGM.md`). This view only reads it.
 - `[MainTabView.swift:MainTabView.chatTabLabel]` (composite-only since the 2026-11-22 revert of the in-bar
   overlay): the unread count is always drawn into the glyph image, on every width; at zero the plain template
   label stands, tinted by the bar. The minimized circle draws bitmaps unscaled and would cut the count
@@ -208,6 +270,14 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `onDismiss` (2026-12-04: it lets go whoever waits in `AppNavigation.closeProfile()`, a sign-out from Settings,
   and changes nothing after any other dismissal), sets `usesSplitChats`; `[ProfileCornerButton.swift:ProfileCornerButton]` sets `isProfilePresented = true`;
   `[HomeTab.swift:HomeTab]` and `[ChatTab.swift:ChatTab]` bind `homePath` and `chatPath`.
+- The review prompt (2026-12-07): `[MainTabView.swift:MainTabView.body]` binds `ReviewPrompt.presented`
+  (presenting `CoachReviewSheet`, which mounts the popup itself through `lilyFormSheet(errorCenter:lockedWhile:)`
+  with the `ErrorCenter` it is given), builds a
+  `CoachReviewViewModel` through `dependencies.makeCoachReviewViewModel(for:)` for the sheet's content, and calls
+  `ReviewPrompt.offerWhenFree(shellIsUp:)` from the task. What that call does is the model's: it may sleep
+  between looks, write the caller's asked-about list through its `ListSnapshotStore` and log under `.coaches`
+  (`lily/Features/Coaches/State/ReviewPrompt.swift`). The view reads `navigation.keepsTabBarWhole` and
+  `navigation.isLeavingShell` and writes neither.
 - `[MainTabView.swift:MainTabView.tabLabel(for:symbol:)]`: builds `UIImage(systemName:withConfiguration:)` glyphs (UIKit); `chatTabLabel(count:selected:)` asks the `@State` `TabBadgeRenderer` for the badged composite, rendered once per count and colour and cached (2026-11-12).
 - `[TabBarBareCircle.swift:TabBarBareCircle.GuardView]`: installs KVO on the bar's and the adopted circle
   pane's layer sublayers and on the circle mirror's `image`, and writes that one image view's `image` (the plain
@@ -231,3 +301,21 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   the circle guard's pane rule in `lilyTests/Shell/TabBarBareCircleTests.swift` and its identity rule in
   `lilyTests/Shell/TabBadgeRendererTests.swift`, the pane rule in `lilyTests/Changes/ListStateTests.swift`; the screens
   themselves are exercised by the UI tests, `./scripts/ci.sh ui` and `./scripts/ci.sh ui-ipad`).
+- The review sheet and the whole bar (2026-12-07). Unit: the model this view binds and asks is pinned in
+  `lilyTests/Coaches/ReviewPromptTests.swift` (`theFirstFinishedSessionIsAskedAboutOnceTheShellIsUp`: nothing with
+  `shellIsUp` false; `itWaitsForAnotherPresentationToGo`, `aCancelledWaitRaisesNothing`,
+  `rateAndWriteAReviewOpenTheSheetForTheirSession`) and `lilyTests/Coaches/ReviewPromptSessionTests.swift` (a
+  second account in the same launch, a session that ended since the prompt, the waiting sessions not asked about
+  in a row, a session opened by hand not asked about again), the sheet going down with the profile sheet in `lilyTests/Navigation/AppNavigationCoachesTests.swift`
+  (`everyRouteThatLowersTheProfileSheetLowersTheReview`, `aReviewThatIsUpGoesDownForAScreenShownUnderIt`), the
+  flag the bar follows in
+  `lilyTests/Navigation/AppNavigationTests.swift` (`aLandingKeepsTheTabBarWholeUntilTheRootIsScrolled`), and the
+  factory the sheet's content calls in `lilyTests/App/AppDependenciesCoachNoticeTests.swift`
+  (`aReviewPostedThroughTheSheetShowsOnTheCoachsPage`). `ReviewOccasion`, the task and the two modifiers have no
+  unit test: they are view code. UI, on the mock world (`./scripts/ci.sh ui`, or the shard `UI_SHARDS` of
+  `scripts/ci.sh` lists the class in):
+  `LilyCoachReviewTests.testThePromptAsksOnceAndAPostedReviewShowsOnTheCoachsPage` (under `-mock-review-prompt` the
+  shell raises the sheet after sign-in, "Not now" closes it, the session is not asked about again and "Rate" opens
+  the same sheet) and `testWriteAReviewOpensTheSheetAndAReviewCanBeReported` ("Write a review" opens it);
+  `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn` asserts that a request sent
+  lands on My sessions "over the whole tab bar" (the Home tab's button hittable).

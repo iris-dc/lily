@@ -9,8 +9,10 @@ import Observation
 /// device (`ListSnapshotStore`, swept with the session) and is the first frame of the next launch, so the header does
 /// not turn from a glyph into the name once per launch; a hint only, the load still runs once.
 @Observable
-final class ProfileStore: SessionObserver {
+final class ProfileStore: SessionObserver, DisplayNaming {
     private(set) var profile: Profile?
+    /// Told once a rename landed: what shows the caller under their name elsewhere (their coach) is stale.
+    @ObservationIgnored var onRenamed: (@MainActor () -> Void)?
     /// The user the profile was loaded for; `nil` while it is the snapshot's.
     private var loadedUserID: String?
     private let load = SingleFlight()
@@ -50,6 +52,8 @@ final class ProfileStore: SessionObserver {
     var isLoaded: Bool { loadedUserID != nil && loadedUserID == identity.currentUserID }
     /// Whether the name is still the one the backend gave the account; the card nudges to pick one while it is.
     var isDefaultName: Bool { profile?.displayName == AppConfig.DisplayName.backendDefault }
+    /// The name the caller chose; `nil` while it is the backend's default, or while the profile is unknown.
+    var chosenName: String? { isDefaultName ? nil : displayName }
     var isLoading: Bool { load.isRunning }
 
     /// Loads for the signed-in user unless already loaded for them; a guest has nothing to load and is cleared.
@@ -88,10 +92,30 @@ final class ProfileStore: SessionObserver {
     }
 
     /// The one write of the name; the backend stores it trimmed, which is how a lost answer is recognised as landed.
+    @discardableResult
     func rename(to name: String) async throws -> Profile {
-        try await write(Write(verb: "Rename", done: "Display name updated"),
-                        landed: { $0.displayName == name.trimmed },
-                        send: { try await repository.updateDisplayName(name) })
+        let userID = identity.currentUserID
+        let renamed = try await write(Write(verb: "Rename", done: "Display name updated"),
+                                      landed: { $0.displayName == name.trimmed },
+                                      send: { try await repository.updateDisplayName(name) })
+        // Nothing of another caller's is stale: an answer for someone who signed out meanwhile tells nobody.
+        if identity.currentUserID == userID { onRenamed?() }
+        return renamed
+    }
+
+    /// The backend answered that the account is still under its default name while this device held another
+    /// (the name was set back elsewhere): the profile and its snapshot follow, so every screen that reads the
+    /// name agrees. Whether the profile counts as loaded is left as it was.
+    func noteNameIsUnset() {
+        guard let userID = identity.currentUserID, let held = profile, !isDefaultName else { return }
+        let unnamed = Profile(userId: held.userId,
+                              displayName: AppConfig.DisplayName.backendDefault,
+                              createdAt: held.createdAt,
+                              bio: held.bio,
+                              interests: held.interests)
+        profile = unnamed
+        snapshots.save(unnamed, for: snapshotKey(for: userID))
+        logger.info(.auth, "Display name found unset for user \(userID); the profile follows")
     }
 
     /// The one write of the bio; a blank clears it, and a cleared bio reads back as none.

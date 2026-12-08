@@ -6,10 +6,16 @@ Source: `lily/Features/People/Implementations/`
 
 The two `UserRepository` types. `RemoteUserRepository` sends one `APIRequest` per method to Laurel through
 `APIClient.send(_:failingWith:)`. `MockUserRepository` serves profiles from the other mocks: a person is whoever any
-roster of the group mock names, their bio a `MockUserFixtures` line (the caller's own is the profile mock's), the groups
+roster of the group mock names or, since 2026-12-06, the coaches fixtures name (a coach, a client, a reviewer:
+`MockCoachFixtures.displayName(ofUser:)`, so a coach's chat circle and a booker's name open a person in a mock
+run), their bio a `MockUserFixtures` line (the caller's own is the profile mock's), the groups
 in common the caller's communities whose roster names them, the games together the caller's joined games (event mock)
 whose participants name them, the tournaments together the tournament mock's rooms both are in; conversations are the
-group mock's direct groups. So previews, UI tests and `-mock-events` runs need no backend.
+group mock's direct groups. So previews, UI tests and `-mock-events` runs need no backend. Since 2026-12-06 (slice
+Y2 of the coaches plan) the directory also holds `ConversationStarter`, the one `ConversationStarting`: it starts
+a direct conversation through a `UserRepository`, with the `WriteGate` and the Mine insert that
+`UserProfileViewModel.message()` held itself until then, so a profile, a coach's page and the Coaching pane share
+them.
 
 ## Interface
 
@@ -20,11 +26,17 @@ group mock's direct groups. So previews, UI tests and `-mock-events` runs need n
   `[lily/Features/People/Implementations/MockUserRepository.swift:MockUserRepository]`:
   `init(groups: MockGroupRepository, events: MockEventRepository, tournaments: MockTournamentRepository,
   profiles: MockProfileRepository, identity: any IdentityProvider, logger: any Logging)`; `profile(userID:)`,
-  `startConversation(with:)`; private `bio(of:isSelf:)`, `summaries(_:)`, `sharedEvents(with:isSelf:)`,
+  `startConversation(with:)`; private `displayName(ofUser:)` (2026-12-06: the group mock's name for the id, else
+  `MockCoachFixtures.displayName(ofUser:)`), `bio(of:isSelf:)`, `summaries(_:)`, `sharedEvents(with:isSelf:)`,
   `sharedTournaments(with:isSelf:)`, `involves(_:_:)`, `latestFirst(_:by:)`.
 - `nonisolated enum MockUserFixtures` `[lily/Features/People/Implementations/MockUserFixtures.swift:MockUserFixtures]`:
   `bio(of userID: String) -> String?`, the fixture bios by name (Marta, Jonas, Dev; Marta's is Laurel's contract
   sample's line), nothing for anyone else.
+- `final class ConversationStarter: ConversationStarting` (2026-12-06)
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter]`: `init(repository: any
+  UserRepository, myGroups: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration =
+  AppConfig.API.tryAgainDelay)`; `start(with userID: String) async -> SportGroup?`; private `gate: WriteGate`.
+  Built per screen by `AppDependencies.makeConversationStarter()` (`lily/App/AppDependencies+People.swift`).
 
 ## Invariants
 
@@ -36,7 +48,7 @@ group mock's direct groups. So previews, UI tests and `-mock-events` runs need n
   `[lily/Features/People/Implementations/MockUserRepository.swift:startConversation]`.
 - Mock profile: the caller's own id answers their own communities, games and tournaments under
   `AppBranding.Groups.Create.mockOwnerName`, with the bio the profile mock holds, as the backend does; an id no roster
-  names throws `AppError.userNotFound`; the shared groups are the caller's `isCommunity` groups (from
+  and no coaches fixture names throws `AppError.userNotFound`; the shared groups are the caller's `isCommunity` groups (from
   `groups.groups(in: .mine, cursor: nil, near: nil)`) whose roster holds the user with a role other than `.banned`, so
   a direct conversation is never a group in common `[lily/Features/People/Implementations/MockUserRepository.swift:profile]`.
 - Mock history: the games together are the caller's `.joined` events whose `participants(eventId:)` name the user (the
@@ -48,10 +60,26 @@ group mock's direct groups. So previews, UI tests and `-mock-events` runs need n
   `[lily/Features/People/Implementations/MockUserRepository.swift:latestFirst]`.
 - Mock summaries are sorted by name, as the backend answers them
   `[lily/Features/People/Implementations/MockUserRepository.swift:summaries]`.
-- Mock conversation: messaging yourself throws `AppError.conversationFailed`; an unknown user throws
-  `AppError.userNotFound`; otherwise `groups.startDirect(with:name:)` answers the direct group
-  `[lily/Features/People/Implementations/MockUserRepository.swift:startConversation]`.
-- Both classes are main-actor isolated by the target's default.
+- Mock conversation: messaging yourself throws `AppError.conversationFailed`; a user no roster and no coaches
+  fixture names throws `AppError.userNotFound`; otherwise `groups.startDirect(with:name:)` answers the direct group
+  under the name found `[lily/Features/People/Implementations/MockUserRepository.swift:startConversation]`.
+- Who the mock knows (2026-12-06): `displayName(ofUser:)` asks the group mock's rosters first and the coaches
+  fixtures second (a coach by its template's id, a client or a reviewer by `MockCoachFixtures.personID`, the id
+  scheme the group mock gives people), so a person both name keeps the roster's name. It reads the fixtures, not
+  the run's coaches world: the people are known whether or not the run has one
+  `[lily/Features/People/Implementations/MockUserRepository.swift:displayName]`,
+  `[lily/Features/Coaches/Implementations/MockCoachFixtures.swift:displayName]`.
+- `ConversationStarter.start(with:)` (2026-12-06): order inside the gate: `repository.startConversation(with:)`,
+  then `myGroups.add(conversation)`, then the log line, then the answer is kept, so the conversation is in Mine
+  (and on the Chats tab) before the caller opens its chat. The answer is the conversation only when the gate's
+  work ran through; a failure or a cancellation answers `nil`. The `WriteGate` is built with category `.groups`,
+  `tryAgainDelay` (400 ms by default) and `report: { errorCenter.report($0) }`, `isExpected` left at its default,
+  so every failed write logs at error; the gate repeats one `TRY_AGAIN` through `LostRace.attemptTwice`, which is
+  safe because the backend keeps one conversation per pair, and is silent on a cancellation. It holds no busy
+  flag: single flight is the caller's
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`,
+  `[lily/Core/Networking/WriteGate.swift:WriteGate.run]`, `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
+- All three classes are main-actor isolated by the target's default.
 
 ## Side Effects
 
@@ -60,16 +88,29 @@ group mock's direct groups. So previews, UI tests and `-mock-events` runs need n
 - `POST /api/conversations` with body `StartConversationPayload { userId }` decoding `SportGroup`
   `[lily/Features/People/Implementations/RemoteUserRepository.swift:startConversation]`,
   `[lily/Config/AppConfig+People.swift:AppConfig.API.Paths.conversations]`.
-- Mock: reads `groups.groups(in:cursor:near:)`, `groups.displayName(ofUser:)`, `groups.roster(of:)`,
+- Mock: reads `groups.groups(in:cursor:near:)`, `groups.displayName(ofUser:)` (and, for an id it does not name,
+  the static `MockCoachFixtures.displayName(ofUser:)`), `groups.roster(of:)`,
   `events.events(in: .joined, near: nil)`, `events.participants(eventId:)`, `tournaments.details`, `isInRoom`,
   `resolved` and `profiles.profile()` (the caller's own, which creates the mock profile if absent), and mutates the
   group mock through `groups.startDirect(with:name:)`; a debug log under `.groups` for every profile served, with the
   three counts
   `[lily/Features/People/Implementations/MockUserRepository.swift:profile]`,
   `[lily/Features/People/Implementations/MockUserRepository.swift:startConversation]`.
+- `ConversationStarter` (2026-12-06): `repository.startConversation(with:)` inside `gate.run("Starting a
+  conversation with <id>")`; `myGroups.add(conversation)` (`MyGroupsStore.add` removes a same-id entry, inserts
+  per `SportGroup.mineOrder` and records a change, `lily/Features/Groups/State/MyGroupsStore.swift:add`);
+  `errorCenter.report` through the gate on a failed write; info "Conversation <id> started with <id>" under
+  `.groups`, ids only
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`.
 - No disk, UserDefaults, timers or spawned tasks.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/People/MockUserRepositoryTests.swift`, `RemoteUserRepositoryTests.swift`; the
-  wiring through `lilyTests/App/AppDependenciesPeopleTests.swift`).
+  wiring through `lilyTests/App/AppDependenciesPeopleTests.swift`; since 2026-12-06
+  `lilyTests/People/ConversationStarterTests.swift`: the conversation is in Mine when it is answered, a lost race
+  is repeated once, a failure reaches the popup and answers nothing, a cancellation is quiet).
+- The coaches world's people (2026-12-06): `lilyTests/App/AppDependenciesCoachTests.swift`,
+  `AppDependenciesCoachTests.theCoachesPeopleHaveProfilesAndConversations` (a coach and a client have a profile
+  under their name, a conversation with a coach is the group mock's direct group for that id, an id nobody names
+  still throws `userNotFound`).

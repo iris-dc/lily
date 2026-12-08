@@ -4,7 +4,7 @@
 
 ## Reference (from the README)
 
-- Tabbed shell with three tabs (Home, Explore, Chats; the profile is not a tab — a corner button on each tab's root presents it as a sheet; Home is the caller's events, tournaments and groups behind a segmented picker — one list at a time, each segment with its own create button (since 2026-11-14) — Explore the public feed with the groups to discover above it, Chats the inbox and the group rooms; the Groups tab went on 2026-09-28 and Chats arrived on 2026-09-29). The tab icons are light outline glyphs (`house`, `binoculars`, `message`), chosen by eye from rendered variants on 2026-09-29 (superseded 2026-12-03: bold outline glyphs, `house`, `magnifyingglass`, `message`; `design-and-ui.md`) and drawn from `UIImage` symbols because the iOS 26 tab bar honours no other weight (see `MainTabView`). Explore switches between a list (with distance from the user) and a map that opens on the user's position at the filter's radius, whatever the criteria match, with one glass pin per matching event; selecting a pin shows a preview card that opens the event detail (superseded 2026-12-04: a selected pin pulls up a panel with the event's facts and Join or Leave, Directions and Invite on it, and a link to the event's page once pulled up; see `events.md`). A filter panel drops down from the Explore toolbar and narrows list and map by event type (multi-select, including "Other"), distance from the user's position (10 km by default), a maximum price you type in, skill level, a date range and open spots; the filter is remembered between launches (everything but the date range, which would go stale; `-reset-session` forgets it), and the backend ranks the feed around the position the app sends. An event may carry optional details: a description, who the host is looking for, a skill level and a per-person price; the detail screen shows whichever are set, and list cards and preview cards show the price of paid games. Home asks a guest to sign in instead of requesting user-scoped lists.
+- Tabbed shell with three tabs (Home, Explore, Chats; since 2026-12-06 four, with Coaches between Explore and Chats behind `AppConfig.FeatureFlags.coaches`, its glyph `stopwatch`: the coaches to find, the caller's sessions and, for a coach, their own side, see `coaches.md` and the dated notes of 2026-12-06 and 2026-12-07 below; the profile is not a tab — a corner button on each tab's root presents it as a sheet; Home is the caller's events, tournaments and groups behind a segmented picker — one list at a time, each segment with its own create button (since 2026-11-14) — Explore the public feed with the groups to discover above it, Chats the inbox and the group rooms; the Groups tab went on 2026-09-28 and Chats arrived on 2026-09-29). The tab icons are light outline glyphs (`house`, `binoculars`, `message`), chosen by eye from rendered variants on 2026-09-29 (superseded 2026-12-03: bold outline glyphs, `house`, `magnifyingglass`, `message`; `design-and-ui.md`) and drawn from `UIImage` symbols because the iOS 26 tab bar honours no other weight (see `MainTabView`). Explore switches between a list (with distance from the user) and a map that opens on the user's position at the filter's radius, whatever the criteria match, with one glass pin per matching event; selecting a pin shows a preview card that opens the event detail (superseded 2026-12-04: a selected pin pulls up a panel with the event's facts and Join or Leave, Directions and Invite on it, and a link to the event's page once pulled up; see `events.md`). A filter panel drops down from the Explore toolbar and narrows list and map by event type (multi-select, including "Other"), distance from the user's position (10 km by default), a maximum price you type in, skill level, a date range and open spots; the filter is remembered between launches (everything but the date range, which would go stale; `-reset-session` forgets it), and the backend ranks the feed around the position the app sends. An event may carry optional details: a description, who the host is looking for, a skill level and a per-person price; the detail screen shows whichever are set, and list cards and preview cards show the price of paid games. Home asks a guest to sign in instead of requesting user-scoped lists.
 
 
 ## Dated notes
@@ -273,3 +273,130 @@
   Open: seen on the simulator only, the phone's iOS 27 is not checked; an inbox taller than the screen opens at
   its oldest card, which is older than this round (`inbox-people-and-push.md`, same date). Resolves the known
   cost of 2026-12-04 above.
+- **A fourth tab, Coaches, between Explore and Chats (2026-12-06, slice Y2 of the coaches plan; the feature's
+  record is `coaches.md`, same date).** `AppTab` gained `coaches` in bar order (Home, Explore, Coaches, Chats) and
+  `AppTab.shown(coaches:chat:)`, the rule `shown` reads the two flags through, so a test pins what a flag takes away
+  (`AppNavigationTests.aTabBehindAFlagThatIsOffIsNotShown`). `MainTabView` draws the tab behind
+  `AppConfig.FeatureFlags.coaches` with the `stopwatch` glyph through the same `tabLabel(for:symbol:)` as Home and
+  Explore (a `UIImage` at `DesignTokens.TabBar.symbolWeight`), rebuilt per language like the others. `ShellCommands`
+  numbers by `AppTab.shown`, so the shortcuts are now ⌘1 Home, ⌘2 Explore, ⌘3 Coaches, ⌘4 Chats; the three
+  tournament walks that pressed ⌘3 for Chats (four presses) and the group tab-switch walk that pressed ⌘2 for
+  Explore name the tab through `TabShortcut` (`LilyUITestCase+Screens.swift`) instead of a digit.
+  The tab's root is `CoachesTab`, one `NavigationStack` bound to the new `AppNavigation.coachesPath` with
+  `animatesTabBar(depth:)`, like the other three, so a coach's page (`hidesTabBarOnCompact()`, a bar through
+  `pinnedBottomBar`) fades the tab bar away and stands on the window from its first frame. The stack registers
+  `coachDestinations(dependencies:)`, `groupDestinations(dependencies:)` and `SportEvent`, since the coach's chat is
+  pushed in place and a chat leads on to profiles, groups and games. `AppNavigation.coachesSegment` holds the root's
+  pane (`CoachesSegment`: Find alone when this slice ended; My sessions since slice Y3 and, for a coach, Coaching
+  since Y4, `CoachesSegment.offered(isCoach:)`): it lives on the navigation model, not in the view, so whatever sends
+  the user to the tab can name the pane (a request made, an inbox card), and `sessionDidEnd()` returns it to Find and
+  empties the path (`AppNavigationTests.signOutResetsTheTabAndTheStacks`). Nothing routed into `coachesPath` from
+  elsewhere when this slice ended; since Y3 a landing empties it (`showCoaches(_:)`) and since Y6a the Coaching
+  pane pushes its chat on it (`pushOnCoaches(_:)`), the entries of 2026-12-07 below.
+  `ShellLists` owns Find's list (`coaches: CoachListViewModel`) and clears it with the session
+  (`ShellListsTests.theSessionEndingClearsFindsCoaches`); unlike Explore's lists it is **not** loaded at launch:
+  `loadExploreIfStale()` leaves it alone (`loadsExploreAndNotHome` pins that no coaches request goes out), the tab's
+  own appearance task loads it, and from the second launch on the tab opens on the last answer kept on the device.
+  The cost judged: a user who never opens the tab costs no request per launch; the price is one spinner, on the first
+  opening of the tab on a device. `ShellSync.run` loads the caller's bookings and own coach after the block list
+  (`ShellSync.Coaching`, `loadBlocksThenCoaching`, behind the flag; `ShellSyncCoachingTests`), which is what lets a
+  coach be offered the Coaching pane (slice Y4) and a booker be asked for a review (the prompt on the shell, slice
+  Y5) without the tab having been opened first; both stores answer a guest without a request and clear themselves at
+  session end. On a regular width the tab is one more button in the iPad's top bar; nothing else of the iPad was
+  changed or checked in this slice (the iPad pass is the close-out's, slice Y6b).
+- **`AppNavigation.showCoaches(_:)`: the way onto the Coaches root with a named pane (2026-12-07, slice Y3 of the
+  coaches plan).** The helper the Y2 entry left for its first caller: it lowers the shell's sheets (the profile
+  sheet; since Y6a the review of a session too, `lowerShellSheets()`), selects the Coaches tab, empties
+  `coachesPath`, sets `coachesSegment` and counts the landing (`coachesLanding`); in a build whose shell draws no
+  Coaches tab it moves nothing (Y6a, the last entry of this date). Its first caller is the schedule page, once a
+  request for a session went through (`AppDependencies.makeCoachScheduleViewModel(for:)` hands it to the view
+  model as `onBooked`), so the caller lands on My sessions with the request under "Waiting for approval". The
+  later slices' callers: the end of the become-a-coach flow (`makeCoachWizardModel()`, `onDone`) and a tap on a
+  requested half hour of the coach's own grid (`makeCoachingScheduleViewModel()`, `onOpenRequest`), both to
+  Coaching, and `BookingNoticeOpener`, where an inbox card, a conversation's request card and a tapped
+  notification about a booking land. The root now has two panes for everyone (Find, My sessions; a coach has
+  Coaching as a third since Y4), so its picker is always drawn. The panes share one scroll view, and the first
+  capture after a request
+  showed My sessions as far down as Find had been left (the coach's card was at the end of the list). Setting a
+  `ScrollPosition` to the top when the pane changed did not help: the root is under the pushed pages when the
+  landing is asked for, and it came back at its old offset. So a landing is a new scroll view: `CoachesView` keys
+  it on `coachesLanding` (`.id`), which only `showCoaches(_:)` moves; a pane picked on the root itself keeps the
+  scroll view, its picker's slide and the cross-fade. `AppNavigationTests.showCoachesLandsOnTheRootWithTheSegment`,
+  `AppDependenciesCoachTests.aRequestFromTheSchedulePageLandsOnMySessions`,
+  `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`.
+- **A landing on the Coaches root shows it at rest (2026-12-07, slice Y5 of the coaches plan).** After a request
+  the root came back under an inline title with the tab bar still minimised to its circle: Find had been scrolled
+  to reach the coach, the new scroll view of the landing (above) was made under the pushed pages, where its top
+  is the small title's inset, and the bar's state is the tab bar controller's, which nothing had told to change.
+  Two parts. A landing that leaves pushed pages behind starts a new stack: `showCoaches(_:)` counts it in
+  `coachesStack` when `coachesPath` was not empty, and `CoachesTab` keys the stack on it, so the root comes up
+  under its large title as on first open. The key sits outside `animatesTabBar(depth:)`: with the fade's state
+  kept across the new stack the bar the old stack's pushed page had hidden never came back (seen on the
+  simulator, `evidence/landing-new-stack-under-a-kept-fade-no-tab-bar.png` in the folder named below: no bar at all), so the fade is made again with the
+  stack. A landing on a root that is already on top (the end of the become-a-coach flow, a notice from another
+  tab) keeps its stack, and with it whatever that root presents; "on top" is judged by the path alone, which is
+  why a pane's own page must stand on it (Y6a, the next entry). And every landing sets `keepsTabBarWhole`,
+  which the shell's `tabBarMinimizeBehavior` follows (`.never` while it is set): no API expands a minimised bar,
+  but a bar that never minimises is whole. The hold is let go by the landed root's next scroll
+  (`CoachesView`, `onScrollPhaseChange` to `letTabBarMinimize()`), by a change of tab and by the session's end,
+  so the first scroll after a landing leaves the bar whole and the second minimises it as ever. A
+  `ScrollPosition` scrolled to the top on the landing was tried once more and left the pane under the bar
+  (`evidence/landing-scroll-position-leaves-the-pane-under-the-bar.png`; before any of it,
+  `evidence/root-after-a-request-small-title-bar-a-circle.png`).
+  `AppNavigationTests.aLandingOverPushedPagesStartsANewStack`,
+  `aLandingKeepsTheTabBarWholeUntilTheRootIsScrolled`;
+  `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn` (the picker stands where it
+  stood when the tab first opened; the bar's other tabs can be tapped). Rendered: `30-after-request.png` (after a
+  request) and `06e-coaching-after-notice.png` (after an inbox card's tap from the Chats tab) in
+  `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y5/`. Not filmed: the swap
+  of the stack under the closing request sheet is a cut, not a pop. (Two other landings were filmed on
+  2026-12-07 by slice Y6a, the next entry.)
+- **What a pane of the Coaches root opens stands on the path, a route to a tab that is not drawn goes nowhere,
+  and the review sheet yields as the profile sheet does (2026-12-07, slice Y6a of the coaches plan: the fixes of
+  the five reviews).** Three changes to `AppNavigation`, each from a review finding.
+  **The lost tab bar.** Reproduced on the tree as it was: Coaches, Coaching, the chat circle on Piotr's request,
+  then the request card in that conversation, and the Coaching root came back with no tab bar at all
+  (`evidence/before-the-fix-no-tab-bar-after-the-chats-card.png` in the folder named below). The pane opened the
+  chat as an item push (the dashboard's own `.chatDestination(item:)`), which `coachesPath` does not see: the
+  landing took the root for the top, kept the stack (the Y5 rule above) and with it the chat's hold on the bar.
+  Now the pane's chat is pushed on the stack's path: `pushOnCoaches(_:)`, which
+  `AppDependencies.makeCoachingDashboardViewModel()` hands to `CoachingDashboardViewModel` as `onConversation`,
+  and the dashboard's item destination is gone. A landing over the chat sees a page, starts a new stack, and the
+  hold goes with the old one. The rule for a later pane: what a pane of the root opens over itself goes on the
+  path, never through an item binding. A coach's page still opens its chat by an item (`CoachPageView`), which
+  is sound, since the page itself stands on the path.
+  `AppNavigationCoachesTests.aPageOpenedByAPaneStandsOnThePathSoALandingStartsANewStack`,
+  `theCoachingPanesChatIsPushedOnThePath`; UI
+  `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest`, which now asserts
+  that the bar is gone over the chat, that the card's tap leaves the chat behind, and that Home's tab is back,
+  can be hit and leads to Home.
+  **A build without the tab.** `AppNavigation` takes the tabs the shell draws (`init(sleep:tabs:)`,
+  `AppTab.shown` by default, so a test hands it a list without Coaches) and answers `shows(_:)`.
+  `showCoaches(_:)` returns before it moves anything when the Coaches tab is not among them: no tab selected,
+  no pane set, no landing counted, the profile sheet left up. `BookingNoticeOpener.open` asks the same first and
+  logs one warning ("Booking … not opened from …: coaches are switched off in this build"), and the review
+  prompt is never raised (`raisesPrompt`, set in `CoachDependencies.init` from `navigation.shows(.coaches)`).
+  What the inbox, a tapped notification and a conversation hide in such a build is in
+  `inbox-people-and-push.md` and `chat.md`, same date. `CoachesFlagTests.aLandingOnATabThatIsNotThereMovesNothing`,
+  `aNoticeOpensNothingAndAsksNothing`. Not rendered: `AppConfig.FeatureFlags.coaches` is a compile constant,
+  `true` in every configuration.
+  **Two sheets, one rule.** The review of a session (`ReviewPrompt.presented`, mounted on `MainTabView` beside
+  the profile sheet) is the shell's second sheet, and nothing lowered it for a screen shown under it.
+  `lowerShellSheets()` clears `isProfilePresented` and calls `lowersReviewSheet`, which the composition root
+  sets to `ReviewPrompt.lower()`. Every route that cleared the profile flag calls it instead: `openInHome`,
+  `openInChat`, `open(chat:)` for a chat already on top, the split view's `select`, `showCoaches` and
+  `InviteLinkRouter.receive`; `openInbox` and `openFromNotification` go through them. A review that goes down
+  this way logs "Review of booking … lowered for a screen shown under it" and its session stays asked about.
+  This widens the rule of 2026-12-01 above (the profile sheet yields to a tab's push) to both sheets.
+  `AppNavigationCoachesTests.everyRouteThatLowersTheProfileSheetLowersTheReview` (six routes and an invite
+  link), `aReviewThatIsUpGoesDownForAScreenShownUnderIt`. Not rendered: no notification tap or link can be
+  produced on a simulator while the sheet is up.
+  Filmed on the reserved simulator (iPhone 17 Pro class, iOS 26.5), contact sheets cut by frame index:
+  `film/landing-from-the-chat-frames.png` (the chat, a cut to the root, the bar missing on the first root frame
+  only and whole from the next recorded frame on) and `film/landing-after-the-flow-frames.png` with `-close.png`
+  (the become-a-coach flow's cover leaves and the bar comes up whole with it; the review's finding of a lone
+  circle there was not reproduced on this tree, Y5's hold having cured it). Stills `09`, `09b`, `12`, `12b`,
+  `12c`. All in `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y6/`.
+  Open: seen on the simulator only; one earlier capture of the root after the flow showed the small inline
+  title over the whole bar where the later capture and the film show the large one, and what differed was not
+  found.

@@ -2,7 +2,7 @@ import Foundation
 
 /// What a chat row is: something a member wrote (words and attachments, or a poll), or a system note the backend posted
 /// (a game created in the group, a message pinned; in a tournament's room its start, a result, a dispute and the
-/// winner). A kind this build does not know keeps its
+/// winner; in a direct conversation a session asked of a coach). A kind this build does not know keeps its
 /// name and counts as a system note that `ChatTimeline` leaves out, so a room from a newer backend still decodes and
 /// shows nothing for it rather than a wrong line.
 nonisolated enum MessageKind: WireNamedKind {
@@ -14,10 +14,13 @@ nonisolated enum MessageKind: WireNamedKind {
     case tournamentCompleted
     case poll
     case messagePinned
+    /// Someone asked the other person of a direct conversation, a coach, for a session; posted as the booker.
+    case bookingRequested
     case unknown(String)
 
     static let known: [MessageKind] = [
         .text, .eventCreated, .tournamentStarted, .matchResult, .matchDisputed, .tournamentCompleted, .poll, .messagePinned,
+        .bookingRequested,
     ]
 
     private static let textName = "text"
@@ -28,6 +31,7 @@ nonisolated enum MessageKind: WireNamedKind {
     private static let tournamentCompletedName = "tournament_completed"
     private static let pollName = "poll"
     private static let messagePinnedName = "message_pinned"
+    private static let bookingRequestedName = "booking_requested"
 
     var wireName: String {
         switch self {
@@ -39,6 +43,7 @@ nonisolated enum MessageKind: WireNamedKind {
         case .tournamentCompleted: Self.tournamentCompletedName
         case .poll: Self.pollName
         case .messagePinned: Self.messagePinnedName
+        case .bookingRequested: Self.bookingRequestedName
         case .unknown(let name): name
         }
     }
@@ -47,7 +52,7 @@ nonisolated enum MessageKind: WireNamedKind {
     var isTournamentNote: Bool {
         switch self {
         case .tournamentStarted, .matchResult, .matchDisputed, .tournamentCompleted: true
-        case .text, .eventCreated, .poll, .messagePinned, .unknown: false
+        case .text, .eventCreated, .poll, .messagePinned, .bookingRequested, .unknown: false
         }
     }
 
@@ -56,7 +61,7 @@ nonisolated enum MessageKind: WireNamedKind {
         switch self {
         case .text, .poll: true
         case .eventCreated, .tournamentStarted, .matchResult, .matchDisputed, .tournamentCompleted, .messagePinned,
-             .unknown: false
+             .bookingRequested, .unknown: false
         }
     }
 }

@@ -11,14 +11,20 @@ ship every other file inside the app bundle, which is why these contracts live
 under `docs/egm/` and not beside the code. Four top-level folders: `App` is the composition root and the only place
 that knows concrete types; `Config` holds every constant, string, token and identifier as `nonisolated` enum
 namespaces; `Core` is the shared machinery (auth, networking, realtime, changes and freshness, localisation, UI
-components); `Features` holds the fourteen user-facing features, each split by layer; the nine that own a data layer
+components); `Features` holds the fifteen user-facing features, each split by layer; the ten that own a data layer
 keep protocols in `Interfaces/` and concrete types in `Implementations/` (Landing, Shell, SignIn and Interests have
 neither; Interests reads and writes through Profile's store).
 
 The target compiles with default `@MainActor` isolation; plain data types are `nonisolated` so they stay `Sendable`,
 and every `extension AppConfig/AppBranding/DesignTokens/AccessibilityIdentifiers/ErrorMessageMapper/String` in its
 own file is a `nonisolated extension`. Groups, chat and tournaments keep named switches in `AppConfig.FeatureFlags`,
-plain `true` in every configuration since the AppSync transport landed. Everything runs without AWS credentials behind the mock set that
+plain `true` in every configuration since the AppSync transport landed; `coaches` joined them 2026-12-06 with the
+feature's data layer and, since the Coaches tab of the same day (slice Y2), is read by the shell, which shows the
+tab and loads the caller's bookings and own coach behind it, and since 2026-12-07 by `NotificationKind.offered`
+(the booking switches in Settings) and, as the default of a parameter, by `PushPayload.tap(from:coaches:)`,
+`InboxItem.isVisible` and `ChatTimeline.Input.showsBookings`, so a build without the feature opens nothing from a
+booking notification, hides the booking notices of the inbox and draws no request card in a conversation.
+Everything runs without AWS credentials behind the mock set that
 `-mock-auth -mock-events` selects. Unit suites: `lilyTests/` (`./scripts/ci.sh unit`); end-to-end: `lilyUITests/`
 (`./scripts/ci.sh ui`, `ui-ipad`).
 
@@ -42,7 +48,14 @@ plain `true` in every configuration since the AppSync transport landed. Everythi
   currency and preference stores, location, logging, statistics, validation, the `Foundation` string helpers, system
   seams, and the shared SwiftUI layer (UI: `ContentScreen`, `LayoutMode`, the aurora).
 - Features: [`./Features/EGM.md`](./Features/EGM.md) - Landing, SignIn, Shell, Events, Create, Groups, GroupChats,
-  Chat, Inbox, People, Tournaments, Profile, Interests, Feedback; data flows Views -> ViewModels -> Interfaces -> Implementations ->
+  Chat, Inbox, People, Tournaments, Coaches (2026-12-06: the data layer, and the tab with Find, a coach's page and
+  the reviews list; 2026-12-07: booking, with the schedule page, the request and My sessions, and the coach's
+  side, with becoming a coach in the creation wizard's chrome, the Coaching pane and the coach's schedule,
+  offers and profile, and reviews and notifications, with the review sheet and its prompt, a review's report and
+  a booking's notices in the inbox, as a notification and as a card in a conversation), Profile, Interests,
+  Feedback; data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
   gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag,
-  by `TournamentDetailViewModel`.
+  by `TournamentDetailViewModel` and, since 2026-12-06, `CoachPageViewModel` and (2026-12-07)
+  `CoachingDashboardViewModel`; the coaches flag also by `NotificationKind.offered` and `PushPayload` in Core
+  and by `InboxItem` (Inbox) and `ChatTimeline` (Chat) (2026-12-07).

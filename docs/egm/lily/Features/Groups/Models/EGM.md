@@ -105,10 +105,13 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `init(hasLoaded:loadFailed:isEmpty:hasMatches:)`) and `[InviteCandidate].matching(_ query: String) ->
   [InviteCandidate]` [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`].
 - Moderation: `ReportReason: String` (`spam`, `harassment`, `inappropriate`, `other`; `displayName`); `ReportTarget
-  { kind: Kind, id, groupID? }` with `Kind` = `message`, `group`, `tournament` (no `user`: the app files no user report;
+  { kind: Kind, id, groupID? }` with `Kind` = `message`, `group`, `tournament` and, since 2026-12-07, `review` (a
+  coach's review; no `user`: the app files no user report;
   Laurel's `USER` stays unused), `logCategory` and the factories `message(id:groupID:)`, `group(id:)`,
-  `tournament(id:)`; `groupID` stays optional for the wire's optional `groupId`; `ReportReceipt { id, createdAt }`;
-  `BlockedUsers { blockedUserIds }` [`lily/Features/Groups/Models/Report.swift`:`ReportTarget`].
+  `tournament(id:)` and `review(_: CoachReview)` (2026-12-07); `groupID` stays optional for the wire's optional
+  `groupId`; `ReportReceipt { id, createdAt }`;
+  `BlockedUsers { blockedUserIds }` [`lily/Features/Groups/Models/Report.swift`:`ReportTarget`]
+  [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.review`].
 - Cross-feature values: `EventGroupRef { id, name, visibility, isDeleted }` with `isLinkable`, `isPrivate`
   [`lily/Features/Groups/Models/EventGroupRef.swift`:`EventGroupRef`]; `Counterpart { userId, displayName }` with
   `profile(context:) -> UserProfileDestination` [`lily/Features/Groups/Models/Counterpart.swift`:`Counterpart`].
@@ -197,10 +200,19 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   "In <viaName>" for `group`, "Played <viaName>" for `event` and the `viaName` alone for an unknown source
   [`lily/Features/Groups/Models/InviteCandidate.swift`:`InviteCandidate.caption`]. `MemberRole` and `GroupVisibility`
   decode strictly: an unknown value fails the payload, by design.
-- `ReportTarget.group`/`.tournament` carry their own id as `groupID`, `.message` carries its room, `.user` none;
-  `logCategory` is `.tournaments` for a tournament and `.groups` otherwise, as is `InviteTarget.logCategory`
+- `ReportTarget.group`/`.tournament` carry their own id as `groupID`, `.message` carries its room, `.review` none
+  (there is no `.user` target);
+  `logCategory` is `.tournaments` for a tournament, since 2026-12-07 `.coaches` for a review, and `.groups` for a
+  message and a group (an exhaustive switch over `Kind`); `InviteTarget.logCategory` follows its own target the
+  same way (`.groups`, `.tournaments`, `.events`)
   [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.logCategory`]
   [`lily/Features/Groups/Models/InviteTarget.swift`:`InviteTarget.logCategory`].
+- `ReportTarget.review(_:)` (2026-12-07) names a coach's review as the backend does: kind `.review`, id
+  `<coachId>/<reviewId>` (the review's `coachId`, a slash, its `id`) and no room (`groupID` `nil`): anyone who can
+  read the coach may report the review. The id doubles as the report sheet's item identity like every target's.
+  Its `ReportPayload` encodes `targetType` `"review"` and that `targetId`, and omits `groupId`
+  [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.review`]
+  [`lily/Features/Groups/Models/Report.swift`:`ReportPayload`].
 - `EventGroupRef.isLinkable` is public and not deleted [`lily/Features/Groups/Models/EventGroupRef.swift`:`EventGroupRef.isLinkable`];
   `GroupConfirmation.id` is the value itself [`lily/Features/Groups/Models/GroupConfirmation.swift`:`GroupConfirmation.id`];
   `InviteCandidate.isInvited` is `private(set)` and only `markingInvited()` sets it
@@ -229,3 +241,9 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `theCaptionNamesTheKindAndTheSizeAndTheMarkIsTheBubbles`, `aChatKeepsTheOwnerAndMemberRungsWithItsOwnPowers`,
   `anOutsiderOfAChatGetsNoneOfIt`); the candidate list's states and search by `InvitePeopleViewModelTests` and
   `lilyTests/GroupChats/PeoplePickerTests`.
+- A review's report target (2026-12-07): `lilyTests/Coaches/CoachesConfigTests.swift`,
+  `CoachesConfigTests.aReviewsReportNamesTheCoachAndTheReview` (the payload's keys are `targetType`, `targetId`,
+  `reason` and `comment`, no `groupId`; `targetType` is `review`, `targetId` `<coachId>/<reviewId>`; `logCategory`
+  is `.coaches` for a review and `.groups` for a group) and `lilyTests/Coaches/CoachPageViewModelTests.swift`,
+  `CoachPageViewModelTests.aReviewIsReportedByAnyoneSignedInButItsAuthor` (the target's value). The other
+  targets' categories stay pinned by `ReportViewModelTests.theLogCategoryFollowsTheTarget`.

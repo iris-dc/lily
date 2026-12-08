@@ -6,7 +6,8 @@ Source: `lily/Core/System/`
 
 Thin wrappers over Foundation and UIKit system services: a seam over the clipboard (`Interfaces/`, `Implementations/`)
 and three `nonisolated` extensions used across features: the next full hour of a calendar, a file removal that treats
-a missing file as nothing to do, and the hour and day a fixture or config date is built from.
+a missing file as nothing to do, and the minute, the hour and the day a fixture, a session's length or a config
+value is built from.
 
 ## Interface
 
@@ -16,7 +17,8 @@ a missing file as nothing to do, and the hour and day a fixture or config date i
   [`lily/Core/System/Calendar+NextFullHour.swift:Calendar.nextFullHour(after:)`].
 - `nonisolated extension FileManager { func removeItemIfPresent(at url: URL) throws }`
   [`lily/Core/System/FileManager+RemoveIfPresent.swift:FileManager.removeItemIfPresent(at:)`].
-- `nonisolated extension TimeInterval { static let hour: TimeInterval = 3600; static let day: TimeInterval = 86_400 }`
+- `nonisolated extension TimeInterval { static let minute: TimeInterval = 60; static let hour: TimeInterval = 3600;
+  static let day: TimeInterval = 86_400 }` (`minute` since 2026-12-06, for a coaching session's length)
   [`lily/Core/System/TimeInterval+Units.swift:TimeInterval.hour`].
 
 ## Invariants
@@ -30,7 +32,7 @@ a missing file as nothing to do, and the hour and day a fixture or config date i
 ## Side Effects
 
 - `removeItemIfPresent` deletes the item at `url` from disk [`FileManager+RemoveIfPresent.swift:FileManager.removeItemIfPresent(at:)`].
-- `nextFullHour` is pure; `hour` and `day` are constants.
+- `nextFullHour` is pure; `minute`, `hour` and `day` are constants.
 
 ## Verification
 

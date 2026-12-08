@@ -6,6 +6,17 @@ nonisolated enum NotificationKind: String, CaseIterable, Sendable {
     case eventReminder = "event_reminder"
     case matchReminder = "match_reminder"
     case eventCancelled = "event_cancelled"
+    /// A session was asked for, confirmed, declined or cancelled.
+    case bookingUpdate = "booking_update"
+    /// An hour before a confirmed session, to the coach and to the person who booked.
+    case bookingReminder = "booking_reminder"
+
+    /// The kinds Settings offers a switch for: the booking ones only while the coaches feature is on.
+    static var offered: [NotificationKind] {
+        allCases.filter { !$0.isAboutBookings || AppConfig.FeatureFlags.coaches }
+    }
+
+    var isAboutBookings: Bool { self == .bookingUpdate || self == .bookingReminder }
 
     /// The `kind` the backend's payload and the device row's mutes carry.
     var wireName: String { rawValue }

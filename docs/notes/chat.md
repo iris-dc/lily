@@ -384,3 +384,42 @@ status code also settles the last transport checkpoint).
   the composer alone too.
   The lesson: a film of the composer alone did not show the rows. The check of a room with the keyboard up is
   the newest row against the composer. Open: the phone (iOS 27) is not checked.
+- 2026-12-07 — **A session request is a card in the conversation (coaches, slice Y5).** When someone asks a coach
+  for a session the backend posts one row of kind `booking_requested` into the direct conversation of the two,
+  sent as the person who asked, with their note as its text and `booking` beside it (`BookingRef {bookingId,
+  offerName, minutes, startsAt}`; Laurel's sample is `ContractSamples.bookingRequestedRow`). `MessageKind` gained
+  the kind and `ChatMessage` the optional `booking`; a build that does not know the kind keeps it as `unknown`
+  and shows nothing, and this one hides a row of the kind that came without its booking or was deleted
+  (`ChatTimeline.isShown`; `markingDeleted()` drops the booking with the text). Since slice Y6a (same date) a
+  build without the coaches feature hides every row of the kind too: `ChatTimeline.Input.showsBookings`
+  (`AppConfig.FeatureFlags.coaches` by default) is part of the timeline's input, and without it a session
+  request is treated as a kind the build does not know, since its card would lead to a tab that is not drawn
+  (`CoachesFlagTests.aConversationShowsNoRequestCard`: the day and the message stay, the card is gone; not
+  rendered, the flag being a compile constant). The row is a system row drawn as
+  a card (`BookingRequestCard`, a plain fill like every row of a transcript, never glass): "Session request",
+  "**Piotr** asks for **Lesson**" for the coach and "You asked for **Private lesson**" for the person who asked,
+  the session's day and hours, and the note in quotation marks. A tap opens Coaching for the coach and My
+  sessions for the person who asked, through `BookingNoticeOpening` (`ChatRowView.systemRow(for:)`; whose row it
+  is decides the side, `isSent(by:)`). The row's one-line text (`SystemRowContent.text(for:)`, read where a
+  system row is quoted or announced) is the coach's sentence. A row arriving live marks the coaches' lists stale
+  (`SystemRowLinks.recordChange(for:)` over `coachChanges`), so the Coaching pane shows the request without a
+  pull. The conversation list has no last-message preview in this app (a direct conversation's row says "Direct
+  message"), so no preview line was added. Mock: `MockChatRepository+Bookings.addRequestRows(to:)` adds one row
+  per booking between the caller and the other person when their conversation is read, after the room's rows
+  and never stamped earlier than the row before it. Tests: `BookingRequestRowTests` (the sample decodes and goes
+  back out as it came, the timeline shows it as a system row and hides its tombstone, the one line, the stale
+  mark), `AppDependenciesCoachNoticeTests.aConversationCarriesTheRequestAndANotificationOpensItsPane`,
+  `SystemRowContentTests`; UI `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest`.
+  Found on the simulator: the first mock stamped each row with its booking's creation time, so rows weeks old
+  followed today's messages and the day changed back and forth; the second "Today" separator had the first
+  one's identity and drew as an empty gap. A real room's rows run forward in time, and the mock's now do
+  (`evidence/conversation-gap-before-the-newest-request.png` against `07-chat-request-coach.png` and
+  `07b-chat-request-booker.png` in
+  `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y5/`). In the mock the
+  cards therefore all fall on the room's last day, with no separator between them. The conversation is also
+  reached from the Coaching pane's chat circle, which since slice Y6a pushes it on the Coaches stack's path
+  (`AppNavigation.pushOnCoaches`), so the card's tap from there lands on a root with its tab bar
+  (`shell-and-navigation.md`, same date; `12-chat-from-coaching.png` and `12b-coaching-after-the-chats-card.png`
+  in `built/y6/`). Left open by that slice's review pass, as reported there and not checked against Laurel
+  here: the person who asked sees their own request light the Chats badge, the backend counting the row as
+  unread for its sender.

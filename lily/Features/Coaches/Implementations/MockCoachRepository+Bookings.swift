@@ -1,0 +1,206 @@
+import Foundation
+
+/// Bookings in the mock, by the backend's rules: a request holds every half hour it covers until it is declined,
+/// cancelled or its start passes; an unanswered request past its start reads expired; a repeat of a write that
+/// landed answers it again; a review moves the coach's rating once per session; a request declined, or withdrawn
+/// before an answer, leaves the lists a week later.
+extension MockCoachRepository: BookingRepository {
+    /// A stored id answers first, as the backend judges a replay before anything else, so a repeat is never refused
+    /// by the cap or by the half hours its own request holds. Then the note, the coach (a paused one is not found),
+    /// the offer, the offer as the caller saw it, oneself, the start, the caller's waiting requests and the
+    /// requests they made within a day.
+    func request(_ request: BookingRequest) async throws -> Booking {
+        try requireCaller()
+        if let existing = storedBookings[request.clientBookingId] { return try replay(of: existing, for: request) }
+        guard !request.isNoteTooLong else { throw AppError.bookingRequestFailed }
+        guard let coach = storedCoaches[key(for: request.coachID)], coach.listed else { throw AppError.coachNotFound }
+        guard let offer = coach.offer(id: request.offerID) else { throw AppError.offerNotFound }
+        guard request.agrees(with: offer) else { throw AppError.offerChanged }
+        guard coach.id != MockCoachFixtures.callerMarker else { throw AppError.cannotBookSelf }
+        let moment = now()
+        let calendar = calendar(of: coach)
+        guard calendar.isStart(request.startsAt, minutes: offer.minutes),
+              calendar.isFree(request.startsAt, minutes: offer.minutes, now: moment) else {
+            throw AppError.slotUnavailable
+        }
+        guard waitingCount(at: moment) < AppConfig.Coaches.maxPendingPerBooker else { throw AppError.bookingLimit }
+        if let wait = waitForTheDaysCap(at: moment) { throw AppError.rateLimited(retryAfter: wait) }
+        let booking = Booking(id: request.clientBookingId,
+                              coach: coach,
+                              bookerId: MockCoachFixtures.callerMarker,
+                              bookerName: AppBranding.Groups.Create.mockOwnerName,
+                              offer: offer,
+                              startsAt: request.startsAt,
+                              note: request.trimmedNote,
+                              createdAt: moment)
+        storedBookings[booking.id] = booking
+        logger.info(.coaches, "Mock booking \(booking.id) requested of coach \(coach.id)")
+        return read(booking, as: .booker)
+    }
+
+    /// By start, from the lookback onwards; the coach's side is for a coach alone.
+    func bookings(as role: BookingRole) async throws -> [Booking] {
+        try requireCaller()
+        let marker = MockCoachFixtures.callerMarker
+        let mine: [Booking]
+        switch role {
+        case .booker:
+            mine = storedBookings.values.filter { $0.bookerId == marker }
+        case .coach:
+            _ = try ownCoach()
+            mine = storedBookings.values.filter { $0.coachId == marker }
+        case .unknown:
+            throw AppError.bookingsUnavailable
+        }
+        let moment = now()
+        let earliest = moment.addingTimeInterval(-AppConfig.Coaches.bookingsLookback)
+        logger.debug(.coaches, "Mock bookings served for the \(role.wireName)")
+        return mine.filter { $0.startsAt >= earliest && !isRetired($0, at: moment) }
+            .sorted { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
+            .map { read($0, as: role) }
+    }
+
+    func booking(id: String) async throws -> Booking {
+        let (booking, role) = try party(to: id)
+        return read(booking, as: role)
+    }
+
+    func approve(id: String) async throws -> Booking {
+        let approved = try answered(id, with: .approved)
+        if storedBookings[id] != approved {
+            storedBookings[id] = approved
+            countSessions(of: approved.coachId, 1)
+            logger.info(.coaches, "Mock booking \(id) approved")
+        }
+        return read(approved, as: .coach)
+    }
+
+    func decline(id: String) async throws -> Booking {
+        let declined = try answered(id, with: .declined)
+        if storedBookings[id] != declined {
+            storedBookings[id] = declined
+            withdrawnAt[id] = now()
+            logger.info(.coaches, "Mock booking \(id) declined")
+        }
+        return read(declined, as: .coach)
+    }
+
+    /// Like the backend: a repeat on a cancelled one answers it again; a declined or expired one is not active; a
+    /// confirmed session that started is too late.
+    func cancel(id: String) async throws -> Booking {
+        let (booking, role) = try party(to: id)
+        let moment = now()
+        if booking.status == .cancelled { return read(booking, as: role) }
+        guard booking.status(now: moment) == .pending || booking.status == .approved else { throw AppError.bookingNotActive }
+        guard !booking.hasStarted(now: moment) else { throw AppError.bookingStarted }
+        let cancelled = booking.cancelling(by: role)
+        storedBookings[id] = cancelled
+        if booking.status == .approved {
+            countSessions(of: booking.coachId, -1)
+        } else {
+            withdrawnAt[id] = moment
+        }
+        logger.info(.coaches, "Mock booking \(id) cancelled by the \(role.wireName)")
+        return read(cancelled, as: role)
+    }
+
+    /// Like the backend: the booker alone; a repeat answers the stored review; a review the validation refuses is
+    /// a bare `400`; then the session must be approved, over, and inside the window.
+    func review(bookingID: String, _ draft: ReviewDraft) async throws -> CoachReview {
+        let (booking, role) = try party(to: bookingID)
+        guard role == .booker else { throw AppError.notYourBooking }
+        let reviewID = "\(bookingID)-review"
+        let caller = identity.currentUserID
+        if let stored = storedReviews[booking.coachId]?.first(where: { $0.id == reviewID }) {
+            return stored.replacingAuthor(MockCoachFixtures.callerMarker, with: caller)
+        }
+        guard draft.isValid else { throw AppError.reviewFailed }
+        let moment = now()
+        guard booking.read(by: .booker, now: moment).canReview else { throw AppError.reviewNotAllowed }
+        let review = CoachReview(id: reviewID,
+                                 coachId: booking.coachId,
+                                 authorId: booking.bookerId,
+                                 authorName: booking.bookerName,
+                                 stars: draft.stars,
+                                 tags: draft.tags,
+                                 text: draft.trimmedText,
+                                 offerName: booking.offer.name,
+                                 createdAt: moment)
+        storedReviews[booking.coachId, default: []].insert(review, at: 0)
+        storedBookings[bookingID] = booking.markingReviewed()
+        storedCoaches[booking.coachId] = storedCoaches[booking.coachId].map { $0.rated($0.rating.adding(stars: draft.stars)) }
+        logger.info(.coaches, "Mock review posted for booking \(bookingID) of coach \(booking.coachId)")
+        return review.replacingAuthor(MockCoachFixtures.callerMarker, with: caller)
+    }
+
+    /// The booking as one side reads it now: expiry and review eligibility judged on the read, the coach's side
+    /// with the earlier sessions together, the marker swapped for the caller.
+    func read(_ booking: Booking, as role: BookingRole) -> Booking {
+        let moment = now()
+        let together = storedBookings.values.filter {
+            $0.coachId == booking.coachId && $0.bookerId == booking.bookerId && $0.status == .approved
+                && $0.hasEnded(now: moment) && $0.startsAt < booking.startsAt
+        }.count
+        return booking.read(by: role, now: moment, sessionsTogether: together)
+            .replacingUser(MockCoachFixtures.callerMarker, with: identity.currentUserID)
+    }
+
+    /// The stored booking and the caller's side of it: a guest is refused first, anyone else is `BOOKING_NOT_FOUND`,
+    /// and so is a request that left the lists.
+    private func party(to id: String) throws -> (Booking, BookingRole) {
+        try requireCaller()
+        guard let booking = storedBookings[id], let role = booking.role(of: MockCoachFixtures.callerMarker),
+              !isRetired(booking, at: now()) else {
+            throw AppError.bookingNotFound
+        }
+        return (booking, role)
+    }
+
+    /// A request declined, or withdrawn before an answer, is kept `AppConfig.Coaches.requestRetention` and no longer.
+    private func isRetired(_ booking: Booking, at moment: Date) -> Bool {
+        withdrawnAt[booking.id].map { moment >= $0.addingTimeInterval(AppConfig.Coaches.requestRetention) } ?? false
+    }
+
+    /// The seconds until the caller may ask again, once they made `AppConfig.Coaches.maxRequestsPerDay` requests
+    /// within a day, whatever became of them: until the oldest of those is a day old. `nil` under the cap.
+    private func waitForTheDaysCap(at moment: Date) -> TimeInterval? {
+        let made = storedBookings.values
+            .filter { $0.bookerId == MockCoachFixtures.callerMarker && $0.createdAt > moment.addingTimeInterval(-.day) }
+            .map(\.createdAt)
+            .sorted(by: >)
+        let cap = AppConfig.Coaches.maxRequestsPerDay
+        guard made.count >= cap else { return nil }
+        return made[cap - 1].addingTimeInterval(.day).timeIntervalSince(moment)
+    }
+
+    /// Another person's id is `BOOKING_ID_TAKEN`, which reads as the request's fallback; the caller's own with the
+    /// same details is the stored booking again, with other details `BOOKING_ID_REUSED`.
+    private func replay(of existing: Booking, for request: BookingRequest) throws -> Booking {
+        guard existing.bookerId == MockCoachFixtures.callerMarker else { throw AppError.bookingRequestFailed }
+        let stored = read(existing, as: .booker)
+        guard request.describes(stored) else { throw AppError.bookingAlreadyRequested }
+        logger.info(.coaches, "Mock booking \(existing.id) request replayed")
+        return stored
+    }
+
+    /// The request as the coach's answer leaves it: the coach alone; a repeat of the same answer is the stored
+    /// booking unchanged; one answered otherwise or cancelled is not pending; one whose start passed is too late.
+    private func answered(_ id: String, with status: BookingStatus) throws -> Booking {
+        let (booking, role) = try party(to: id)
+        guard role == .coach else { throw AppError.notYourBooking }
+        if booking.status == status { return booking }
+        guard booking.status == .pending else { throw AppError.bookingNotPending }
+        let moment = now()
+        guard !booking.hasStarted(now: moment) else { throw AppError.bookingStarted }
+        return status == .approved ? booking.approving(at: moment) : booking.declining(at: moment)
+    }
+
+    /// The caller's requests still waiting for an answer, against `AppConfig.Coaches.maxPendingPerBooker`.
+    private func waitingCount(at moment: Date) -> Int {
+        storedBookings.values.filter { $0.bookerId == MockCoachFixtures.callerMarker && $0.canAnswer(now: moment) }.count
+    }
+
+    private func countSessions(of coachKey: String, _ delta: Int) {
+        storedCoaches[coachKey] = storedCoaches[coachKey]?.countingSessions(delta)
+    }
+}

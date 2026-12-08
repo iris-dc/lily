@@ -1241,3 +1241,66 @@ the map's mechanics, tests and open points in `events.md`, same date; this secti
   the phone check is owed. Open, for the look: the lifted "+" can stand over a pin near the panel's top right
   corner, and the selected pin can still lie under the panel. Supersedes "the "+" fades away while the panel is
   up" of 2026-12-04 and its round-4 form above.
+
+## 2026-12-07: what the coaches feature adds to the shared look: rating stars, a fourth tab, the editors' toolbar submit, the wizard's chrome
+
+The coaches feature (slices Y1 to Y6 of the coaches plan, 2026-12-06 and 2026-12-07) has its own record in
+`coaches.md`: the screens, the decisions and the three rendering rounds of each slice. This section is only what
+it adds to, or leaves as it was in, the look every screen shares. The captures of the built screens are under
+`~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/` (`y2` to `y6`, one folder a
+slice, the iPhone 17 Pro class simulator on iOS 26.5).
+
+- **Rating stars are one component, lit in a colour of their own.** `lily/Core/UI/Components/RatingStars.swift`
+  holds the three pieces: `RatingStarFill`, the pure rule (a rating out of five rounded to the nearest half, each
+  star full, half or empty: `star.fill`, `star.leadinghalf.filled`, `star`; `RatingStarFillTests`); `RatingStars`,
+  five glyphs at a font the caller picks, read aloud as the number ("Rating 4.9") and not as five glyphs; and
+  `RatingLine`, the stars with the average in ink and the count of reviews in `.secondary`, the numbers moving
+  under the stars where one line is too narrow (the largest type sizes). A lit or half-lit star is drawn in
+  `Color.lilyStar`, the new colour set `lily/Assets.xcassets/LilyStar.colorset`, `#F2B33D` in both its
+  appearances; an unlit one is `.secondary`. Nothing else wears that colour: beside the component its only users
+  are the single lit star before the average on a coach's page (`CoachStatsRow`) and the stars one taps in the
+  review sheet (`CoachReviewSheet`), and no text, surface, glass tint or aurora role takes it.
+  How this sits with "amber as a sparing secondary": the rule's amber is `lilySecondary` (`#F2B84B` in the dark
+  appearance), kept since 2026-12-03 to marks (initials and group marks, the nearly-full capacity fill) and out
+  of the aurora. The stars follow the same reading, a colour on a mark and never on words, but they are a second
+  amber beside it, a little deeper, in a colour set of their own, and one more use on the rule's short list. On
+  the coaches screens themselves the stars are the only amber: every avatar there is `AvatarCircle` in its
+  default accent tint, which is also how the feature's visual review read the captures. The two ambers have not
+  been put side by side on one screen, and no record says the owner compared them.
+- **A fourth tab, Coaches, between Explore and Chats.** The bar reads Home, Explore, Coaches, Chats
+  (`AppTab`, the tab behind `AppConfig.FeatureFlags.coaches`). Its glyph is `DesignTokens.Symbols.coaches`,
+  `stopwatch`, drawn by the same `MainTabView.tabLabel(for:symbol:)` as the house and the magnifier: a `UIImage`
+  with a symbol configuration at `DesignTokens.TabBar.symbolWeight` (`.bold`), so it is an outline of the same
+  weight as its neighbours and is never filled by the bar (the rule of 2026-12-03 above). Only the Chats tab
+  still has a label of its own, for the count drawn into its glyph. The same stopwatch is the mark of a booking
+  notice in the inbox and of a session request in a conversation (`AvatarCircle(systemImage:)` on
+  `BookingNoticeCard` and `BookingRequestCard`). On a regular width the tab is one more button in the iPad's top
+  bar. The mechanics of the tab are in `shell-and-navigation.md`, 2026-12-06.
+- **The coach's editors submit from the bar as a toolbar text action.** `ToolbarSubmitButton`
+  (`lily/Core/UI/Components/ToolbarSubmitButton.swift`) is a draft's Add or Save in a navigation bar, worn
+  through `lilyToolbarTextButton()`: the bar draws the capsule and the label takes the ink. A prominent button
+  in that place is redrawn by the bar in the accent with a dark label, unlike every other prominent button of
+  the app, which is what the visual review found on the editors as first built ("red toolbar Add / Save with a
+  black label"; `06`, `06b`, `08b` and `11` in `built/y6/` show them after the change). Its three users are the
+  offer editor and the hours-rule editor
+  (`CoachOfferEditorPage`, `CoachRuleEditorPage`: "Add" for a new one, "Save" for a stored one) and the coach's
+  profile page (`CoachingProfileView`). `DraftScreen`'s own submit, in the draft sheets and the profile's pushed
+  editors, is still `DraftSubmitButton` in the prominent style; this feature neither changed nor re-captured it.
+- **The creation wizard's chrome is every paged flow's, and looks as it did.** The become-a-coach flow (five
+  steps) wears the chrome the event, group and tournament flows wear: what the flow makes as the bar's
+  principal item ("Coach on iskra", as "New group" there), the step's large title over the progress mark, a
+  caption, Cancel, and the one primary button in a transparent bottom bar. For that the chrome became generic
+  over the step (`WizardShell`, `WizardControlling<Step>`,
+  `WizardStep`, `WizardStepScaffold<Step, Content>`, `wizardPresenter`, `WizardMapPage`,
+  `WizardPlaceMapRow<MapStep>`, `PlaceMapRowLabel`, all under `lily/Features/Create`); nothing in how a creation
+  flow is drawn changed. Cancel stands at the leading edge (`WizardCancelItem`,
+  `ToolbarItem(placement: .cancellationAction)`), exactly as on `staging`: from the second step on the bar
+  reads Back, Cancel, then the kind's title, off centre, as the creation flows always did. Slice Y6a had moved
+  Cancel to the trailing edge to centre that title, for every flow; the close-out (Y6b, 2026-12-08) put it back,
+  so the step captures of `built/y6/` (the coach flow's `05` to `05d`, `07`, `07b` and `08`, the event
+  flow's `40` to `40e`) show a Cancel at the trailing edge that the tree no longer has (checked on `05d`). One
+  option is new on the scaffold, `fadesIntoBar`: a page
+  that passes it ends above the bottom bar and fades out into it (`BottomEdgeFade`, moved from the interests
+  page to `lily/Core/UI/Effects`) instead of scrolling on under the transparent capsule. Only the coach flow's
+  five steps pass it, so their "Next" does not float over the fields with the keyboard up; the creation flows
+  keep the default and still do (`40e`), which is as they were before the feature.

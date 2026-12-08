@@ -32,6 +32,8 @@ final class SystemRowContent {
             return AppBranding.Chat.tournamentCompleted(winner: message.text)
         case .messagePinned:
             return pinnedText(for: message)
+        case .bookingRequested:
+            return AppBranding.Coaches.Notice.requested(by: message.senderName, offer: message.booking?.offerName ?? "")
         case .poll:
             return message.poll?.question ?? ""
         case .text, .unknown:

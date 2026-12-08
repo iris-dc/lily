@@ -7,18 +7,20 @@ struct InterestsPicker: View {
     let offered: [EventType]
     let isSelected: (EventType) -> Bool
     let toggle: (EventType) -> Void
+    /// Draws the wrapping chips at every type size: for a page of fields, where the honeycomb would take the screen.
+    var prefersChips = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption2) private var bubbleDiameter = DesignTokens.Layout.interestBubbleDiameter
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
+        if typeSize.isAccessibilitySize || prefersChips {
             FlowLayout(spacing: DesignTokens.Spacing.sm, rowSpacing: DesignTokens.Spacing.sm) {
                 ForEach(offered, id: \.self) { type in
                     ChoiceChip(title: type.displayName,
                                systemImage: type.symbolName,
                                isSelected: isSelected(type),
-                               size: .large) { toggle(type) }
+                               size: prefersChips ? .regular : .large) { toggle(type) }
                         .accessibilityIdentifier(AccessibilityIdentifiers.interest(type.wireName))
                 }
             }
