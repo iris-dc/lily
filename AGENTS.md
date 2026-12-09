@@ -38,13 +38,13 @@ pulled from a build in one line. The Staging configuration (`STAGING`, its schem
 ```sh
 ./scripts/ci.sh lint            # SwiftLint (strict), the l10n check, the UI-shard check, the test-gate self-check
 ./scripts/ci.sh build           # xcodebuild build, the app alone; build-and-unit and all build for testing
-./scripts/ci.sh unit            # lilyTests (Swift Testing; about 2,150 tests in seconds)
+./scripts/ci.sh unit            # lilyTests (Swift Testing; about 3,850 tests in about a minute)
 ./scripts/ci.sh release-build   # the Release configuration for the simulator platform, unsigned (release paths compile)
-./scripts/ci.sh ui              # lilyUITests on an iPhone simulator (about 30 minutes on a Mac)
+./scripts/ci.sh ui              # lilyUITests on an iPhone simulator (about 90 minutes on a Mac)
 ./scripts/ci.sh ui-ipad         # LilyIPadTests on an iPad simulator
 ./scripts/ci.sh all             # what CI runs: lint, build, unit, release-build, ui, ui-ipad
 ./scripts/ci.sh build-and-unit  # CI's first job: lint, build for testing, unit (the workflow then runs release-build and archive-products)
-./scripts/ci.sh ui-shard 2      # one CI UI shard (1..4 or ipad) from archived products, no rebuild
+./scripts/ci.sh ui-shard 2      # one CI UI shard (1..5 or ipad) from archived products, no rebuild
 ./scripts/ci.sh release-archive <n>  # Release archive for a device, build number n (a workflow's run number, or git rev-list --count HEAD)
 ```
 

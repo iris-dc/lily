@@ -1778,7 +1778,7 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `RatingStarFillTests.aRatingLineIsReadAloudWithItsNumberOnce`. The review sheet's top fade is a mask and has
   no unit test.
 - The screens are walked on a simulator by the UI class `lilyUITests/LilyCoachesTests` (`./scripts/ci.sh ui`;
-  shard 3 of `UI_SHARDS` in `scripts/ci.sh`), against the mock world as a guest unless said otherwise:
+  shard 5 of `UI_SHARDS` in `scripts/ci.sh`), against the mock world as a guest unless said otherwise:
   `testTheCoachesTabOpensWithCoachesAndTheWayIntoCoaching` (the nearest coach's card names the coach, the sport,
   the review count and the next free start; since 2026-12-08 (slice Y7) the card's label counts the reviews in
   words ("9 reviews", where it read "(9)") and holds the word "Rating" once; the picker opens on Find and
@@ -1792,7 +1792,7 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `testASignedInCallerReachesTheBookingAndTheCoachsChat` ("Book a session" pushes the schedule page, titled
   "Pick a time"; the chat circle opens the conversation and Back returns to the page).
 - Booking and My sessions (2026-12-07, slice Y3) are walked by the UI class `lilyUITests/LilyCoachBookingTests`
-  (`./scripts/ci.sh ui`; shard 3 of `UI_SHARDS` in `scripts/ci.sh` since slice Y6b, shard 4 before), against the
+  (`./scripts/ci.sh ui`; shard 5 of `UI_SHARDS` in `scripts/ci.sh` since 2026-12-09), against the
   mock world, signed in unless
   said otherwise: `testARequestedSessionWaitsForApprovalAndCanBeWithdrawn` (a coach's one offer named over the
   grid, "Continue" and the arrow back off at first, a free start of the coming week chosen and spelled in the
@@ -1812,7 +1812,7 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `testAGuestIsAskedToSignInOnMySessions` (a guest is offered the pane and asked to sign in there; signed in,
   the sessions load in place).
 - Reviews (2026-12-07, slice Y5) are walked by the UI class `lilyUITests/LilyCoachReviewTests`
-  (`./scripts/ci.sh ui`; shard 4 of `UI_SHARDS` in `scripts/ci.sh` since slice Y6b, shard 1 before), against
+  (`./scripts/ci.sh ui`; shard 5 of `UI_SHARDS` in `scripts/ci.sh` since 2026-12-09), against
   the mock world, signed in:
   `testThePromptAsksOnceAndAPostedReviewShowsOnTheCoachsPage` (launched with `-mock-review-prompt`: the shell
   raises the sheet with the question naming the coach and no "Post review" before a star is
@@ -1831,7 +1831,7 @@ over its own `ReportViewModel`, which the two presenting views only build.
   leads to the same pane and, since slice Y6a, the walk asserts what the landing leaves: the conversation is
   gone and the tab bar is back whole, its Home tab can be hit and leads to Home).
 - The coach's side (2026-12-07, slice Y4) is walked by the UI class `lilyUITests/LilyCoachingTests`
-  (`./scripts/ci.sh ui`; shard 2 of `UI_SHARDS` in `scripts/ci.sh`), against the mock world, signed in:
+  (`./scripts/ci.sh ui`; shard 5 of `UI_SHARDS` in `scripts/ci.sh`), against the mock world, signed in:
   `testBecomingACoachLandsOnCoaching` ("Coach on iskra" opens the flow; Next is off without a sport and without
   an offer; a sport is picked, a headline typed, an offer added on its pushed page and listed, a place typed
   and picked from the suggestions; the last step offers a first rule and its submit closes the flow on the
@@ -1845,9 +1845,10 @@ over its own `ReportViewModel`, which the two presenting views only build.
   keeps it and "Decline" removes it, after which nothing waits), `testAHalfHourIsClosedAndTheDayReset` (the
   Schedule row opens the page with general availability on top; in the coming week a tap closes an open half
   hour, the day's date says "Changed day" and its menu's reset brings the open half hour back), since slice Y6a
-  `testAGapOnTheGridDrawsItsHoursToOpen` (in the coming week the hours between the mock coach's morning and
-  evening are no rows but one mark, `coach-hours-gap-1400`, whose label names them; a tap draws them as rows in
-  the mark's place, and a tap on one of the closed half hours opens it on its date) and
+  `testAGapOnTheGridDrawsItsHoursToOpen` (in the coming week the first hours the grid leaves out are no rows but
+  one mark, found by the prefix `coach-hours-gap-` and its time read from the identifier, since the rows stand
+  in the device's zone; its label begins "Show"; a tap draws the hours as rows in the mark's place, and a tap
+  on the closed half hour at the mark's first time opens it on its date) and
   `testAnOfferIsAdded` (the Offers row lists the coach's offer; one added in the editor returns to the list and
   is listed).
 - The regular width (2026-12-08, slice Y6b) is walked on an iPad simulator by three tests of

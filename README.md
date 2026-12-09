@@ -64,9 +64,9 @@ against the live backend. Live message delivery over AppSync Events is built on 
 backend's publisher, the CDK stack) but the realtime stack is not deployed yet, so until then the app catches up over
 REST when a room opens or comes back to the foreground — and keeps doing so whenever the socket is unavailable. Push
 reminders are built on every side but cannot deliver until the Apple Developer Program account exists (the steps are
-in `docs/notes/inbox-people-and-push.md`). Coaches are built on every side too and have run on fixtures and against a
-backend on a Mac, not the live one: their routes (Laurel) are deployed, their two tables (rose) not yet, and until they
-are the coach screens fail to load (`docs/notes/coaches.md`).
+in `docs/notes/inbox-people-and-push.md`). Coaches are built on every side too, and their routes (Laurel) and their two
+tables (rose) are deployed; the app itself has run them on fixtures and against a backend on a Mac, not yet against the
+live one (`docs/notes/coaches.md`).
 
 ## Run it
 
@@ -101,7 +101,7 @@ mock's). A debug build on the simulator talks to
 
 ```sh
 ./scripts/ci.sh unit      # unit tests, seconds
-./scripts/ci.sh ui        # UI tests on an iPhone simulator, about half an hour
+./scripts/ci.sh ui        # UI tests on an iPhone simulator, about an hour and a half
 ./scripts/ci.sh ui-ipad   # the iPad layout tests
 ./scripts/ci.sh all       # everything CI runs: lint, build, unit, release-build, ui, ui-ipad
 ```

@@ -741,7 +741,7 @@ and `DetailStatusChip` drawn out of it), `Core/UI/Theme/LilyTheme.swift` (`DateS
 storage key), `App/AppDependencies.swift` (`coachFilterStore`; the two filter stores arrive as `FilterStores`),
 `+Events.swift` (`FilterStores`, `makeFilterStores`), `+Coaches.swift` (the three view-model factories and
 `makeCoachFilterStore`), `+People.swift` (`makeConversationStarter`) and `+Shell.swift`, `Localizable.xcstrings` (37
-keys, 936 to 973) and `scripts/ci.sh` (`LilyCoachesTests` in shard 3). Tests: in `lilyTests/Coaches/`
+keys, 936 to 973) and `scripts/ci.sh` (`LilyCoachesTests` in shard 3; shard 5 since 2026-12-09). Tests: in `lilyTests/Coaches/`
 `CoachFilterTests.swift` (with `CoachFilterStoreTests`), `CoachPriceScaleTests.swift` (with `CoachFindStateTests`),
 `CoachFactsTests.swift`, `CoachListViewModelTests.swift`, `CoachListFilterTests.swift`,
 `CoachPageViewModelTests.swift` and `CoachReviewsViewModelTests.swift`; `lilyTests/UI/RatingStarFillTests.swift`,
@@ -767,7 +767,7 @@ the placeholder behind "Rate" until slice Y5); `Core/Navigation/AppNavigation.sw
 `App/AppDependencies+Coaches.swift` (`makeCoachScheduleViewModel(for:)`, `makeMySessionsViewModel()`);
 `Config/AccessibilityIdentifiers+Coaches.swift` and `Config/DesignTokens+Coaches.swift` (the grid's metrics and
 opacities, `chevronBack`); `Localizable.xcstrings` (30 keys, 973 to 1003) and `scripts/ci.sh`
-(`LilyCoachBookingTests` in shard 4; shard 3 since the close-out). Tests: in `lilyTests/Coaches/` `SessionsAgendaTests.swift`,
+(`LilyCoachBookingTests` in shard 4; shard 3 since the close-out, shard 5 since 2026-12-09). Tests: in `lilyTests/Coaches/` `SessionsAgendaTests.swift`,
 `SessionTimeFormatTests.swift`, `CoachScheduleViewModelTests.swift`, `CoachScheduleRequestTests.swift` and
 `MySessionsViewModelTests.swift`, with `lilyTests/Support/CoachScheduleHarness.swift`; additions to
 `WeekGridTests`, `CoachPriceScaleTests` (the segments) and `AppNavigationTests`; the UI class
@@ -798,7 +798,7 @@ out of `EventDraft.swift`) and `EventDraft.swift`; `Features/Interests/Views/Int
 `makeCoachingScheduleViewModel()`); `Config/AppBranding.swift` (the price field's two hints as properties, shared
 with a coach's offer), `AppConfig+Coaches.swift`, `DesignTokens+Coaches.swift` and
 `AccessibilityIdentifiers+Coaches.swift`; `Localizable.xcstrings` (74 keys, 1,003 to 1,077) and `scripts/ci.sh`
-(`LilyCoachingTests` in shard 2). Tests: in `lilyTests/Coaches/` `CoachDraftEditingTests.swift` (with
+(`LilyCoachingTests` in shard 2; shard 5 since 2026-12-09). Tests: in `lilyTests/Coaches/` `CoachDraftEditingTests.swift` (with
 `WeeklyHoursNormalizedTests`), `CoachOfferDraftTests.swift`, `HoursRuleDraftTests.swift`,
 `CoachHoursFormatTests.swift`, `CoachingAgendaTests.swift`, `CoachProfileEditorTests.swift`,
 `CoachWizardModelTests.swift`, `CoachingDashboardViewModelTests.swift`, `CoachingDashboardAnswerTests.swift`,
@@ -834,7 +834,7 @@ cases), `ErrorMessageMapper.swift` and `ErrorMessageMapper+Coaches.swift`; `Core
 `AppBranding+Notifications.swift`, `AppBranding+CoachScreens.swift`, `DesignTokens+Coaches.swift` and
 `AccessibilityIdentifiers+Coaches.swift`; `App/AppDependencies.swift`, `+Coaches`, `+Repositories`, `+GroupMocks`,
 `+Inbox` and `+Chat`; `Localizable.xcstrings` (30 keys, 1,077 to 1,107); `scripts/ci.sh` (`LilyCoachReviewTests` in
-shard 1; shard 4 since the close-out); `AGENTS.md` (`-mock-review-prompt`). Tests: in `lilyTests/Coaches/` `OfferChangedTests.swift`,
+shard 1; shard 4 since the close-out, shard 5 since 2026-12-09); `AGENTS.md` (`-mock-review-prompt`). Tests: in `lilyTests/Coaches/` `OfferChangedTests.swift`,
 `MockRequestCapsTests.swift`, `ReviewPromptTests.swift`, `CoachReviewViewModelTests.swift` and
 `BookingNoticeTests.swift`; `lilyTests/Push/BookingPushTests.swift`, `lilyTests/Chat/BookingRequestRowTests.swift`,
 `lilyTests/App/AppDependenciesCoachNoticeTests.swift` and `lilyTests/Support/CoachNoticeSamples.swift` (Laurel's

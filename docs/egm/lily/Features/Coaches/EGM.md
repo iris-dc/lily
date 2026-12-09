@@ -446,22 +446,22 @@ notes are in `docs/notes/coaches.md`.
   and `BookingNoticeOpenerTests` in
   `lilyTests/Coaches/BookingNoticeTests.swift` (a coach the store holds read only when stale, "no coach" asked
   for again).
-- The screens: the UI class `lilyUITests/LilyCoachesTests` (`./scripts/ci.sh ui`; shard 3 of `UI_SHARDS` in
+- The screens: the UI class `lilyUITests/LilyCoachesTests` (`./scripts/ci.sh ui`; shard 5 of `UI_SHARDS` in
   `scripts/ci.sh`), which walks the tab, the search, the filter, a coach's page and the pinned bar against the
-  mock world, and, since 2026-12-07 (slice Y3), `lilyUITests/LilyCoachBookingTests` (shard 3 too), which walks
+  mock world, and, since 2026-12-07 (slice Y3), `lilyUITests/LilyCoachBookingTests` (shard 5 too), which walks
   the schedule page, a request from the grid to My sessions, a taken start, the offer menu, the sections of
   My sessions with both cancels and "Rate" (since slice Y6a a cancelled session that is still ahead under
   "Called off", not "Past"), and a guest's sign-in prompt; and, since 2026-12-07 (slice Y4),
-  `lilyUITests/LilyCoachingTests` (shard 2), which walks becoming a coach through the paged flow to the
+  `lilyUITests/LilyCoachingTests` (shard 5), which walks becoming a coach through the paged flow to the
   Coaching pane and, as the mock coach (`-mock-coach`), a request approved and another declined, a half hour
   closed and its day reset, since slice Y6a a gap on the grid that draws its hours to open
   (`testAGapOnTheGridDrawsItsHoursToOpen`), and an offer added; and, since 2026-12-07 (slice Y5),
-  `lilyUITests/LilyCoachReviewTests` (shard 4), which walks the prompt under `-mock-review-prompt` ("Not now",
+  `lilyUITests/LilyCoachReviewTests` (shard 5), which walks the prompt under `-mock-review-prompt` ("Not now",
   then "Rate" opening the same sheet, a review posted and shown on the coach's page), "Write a review" and a
   review's report from its menu, and, as the mock coach, a request's inbox card opening the Coaching pane and
   the request's card in the conversation leading there too (since slice Y6a with the tab bar back after the
   landing). `LilyCoachBookingTests` now ends "Rate" on the review sheet. The shard numbers are `UI_SHARDS` as it
-  stands on 2026-12-08; the script is the authority.
+  stands on 2026-12-09 (the four classes share shard 5 with `LilyProfileTests`); the script is the authority.
 - A regular width (2026-12-08, slice Y6b): `./scripts/ci.sh ui-ipad`, the extension of `LilyIPadTests` in
   `lilyUITests/LilyIPadTests+Coaches.swift`: `testTheCoachesTabOpensOnAGridAndACoachsPageKeepsAReadableColumn`,
   `testTheCoachesFilterIsAFormSheetWithItsSubmitUnderTheForm` and

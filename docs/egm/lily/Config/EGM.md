@@ -1111,7 +1111,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   passes each `false` and `true` (all under `lilyTests/Coaches/`). Of the copy and the identifiers:
   `SessionsAgendaTests.aBookingStandsInTheSectionOfItsStatus` pins what the called-off section holds, not its
   title; `lilyUITests/LilyCoachBookingTests` mirrors `sessions-called-off`; `lilyUITests/LilyCoachingTests`
-  mirrors `coach-hours-gap-1400` and reads "14:00" in the mark's label, `Hours.showHours(_:)`
+  mirrors the prefix `coach-hours-gap-` and reads "Show" at the head of the mark's label, `Hours.showHours(_:)`
   (`testAGapOnTheGridDrawsItsHoursToOpen`); `coach-reviews-retry` is mirrored by no test (the rule behind it is
   `CoachPageViewModelTests.reviewsThatFailBesideTheCoachAreReported`). No test reads `Filter.noPrices(in:)`,
   `Schedule.clockSeparator`, the two gap symbols or the gap's layout and opacity tokens, which are checked as

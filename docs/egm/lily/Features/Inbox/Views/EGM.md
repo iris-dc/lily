@@ -159,7 +159,7 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `lilyTests/Coaches/BookingNoticeTests.swift` (`BookingNoticeTests.theCardSaysWhoAndWhat`,
   `theSentenceTakesStandInsForItsBoldRuns`, `theSessionsDayAndHoursFollowTheClock`); the tap in
   `BookingNoticeTests.aTapOpensThePaneOfTheSideItWasWrittenFor`. The card on screen, run with
-  `./scripts/ci.sh ui` (or `ui-shard 4`): `lilyUITests/LilyCoachReviewTests.swift`,
+  `./scripts/ci.sh ui` (or `ui-shard 5`): `lilyUITests/LilyCoachReviewTests.swift`,
   `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest` (as the mock coach, the
   request's card `inbox-item-01J8MOCKNA0000000000000004` is tapped in the inbox and the Coaches tab shows the
   Coaching pane with the request). The bold runs of `BookingNoticeSentence` have no test of their own.

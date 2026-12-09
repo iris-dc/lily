@@ -14,16 +14,18 @@ IPAD_UI_TEST_CLASS="LilyIPadTests"
 IPAD_UI_TESTS="$UI_TARGET/$IPAD_UI_TEST_CLASS"
 # What every UI test class derives from (the base itself derives from XCTestCase); lint lists the classes by it.
 UI_BASE_CLASS="LilyUITestCase"
-# The iPhone UI classes grouped into shards of roughly equal running time on the GitHub runner (about 18 minutes of
-# tests each), so no job nears its timeout as the suite grows; a new class joins the lightest shard. The measured
-# timings and the one-job history are in docs/notes/build-test-and-simulator.md. Lint checks that every test class
-# under lilyUITests/ (whatever its name, see ui_test_classes) is in exactly one shard, that the iPad class is in none,
-# and that the workflow's matrix lists every shard.
+# The iPhone UI classes grouped into shards of roughly equal running time (about 18 minutes of tests each on a Mac;
+# the GitHub runner takes two to three times as long), so no job nears its timeout as the suite grows; a new class
+# joins the lightest shard. The measured timings and the one-job history are in
+# docs/notes/build-test-and-simulator.md. Lint checks that every test class under lilyUITests/ (whatever its name,
+# see ui_test_classes) is in exactly one shard, that the iPad class is in none, and that the workflow's matrix lists
+# every shard.
 UI_SHARDS=(
-  "LilyChatTests LilyProfileTests LilyDiscoverTests"
-  "LilyTournamentTests LilySignInTests LilyStateTests LilyCoachingTests"
-  "LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests LilyCoachesTests LilyCoachBookingTests"
-  "LilySmokeTests LilyGroupsTests LilyPeopleTests LilySettingsTests LilyCoachReviewTests"
+  "LilyChatTests LilyDiscoverTests LilyPeopleTests"
+  "LilyTournamentTests LilySignInTests LilyStateTests"
+  "LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests"
+  "LilySmokeTests LilyGroupsTests LilySettingsTests"
+  "LilyProfileTests LilyCoachingTests LilyCoachesTests LilyCoachBookingTests LilyCoachReviewTests"
 )
 RESULTS_DIR="${RESULTS_DIR:-build/results}"
 DERIVED_DATA="${DERIVED_DATA:-build/DerivedData}"

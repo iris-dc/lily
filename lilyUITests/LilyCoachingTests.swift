@@ -32,8 +32,8 @@ enum CoachingIDs {
     static let closedHoursPrefix = "coach-hours-closed-"
     static let dayPrefix = "coach-day-"
     static let dayReset = "coach-day-reset"
-    /// The mark of the hours the mock coach's grid leaves out between the morning and the evening rows.
-    static let afternoonGap = "coach-hours-gap-1400"
+    /// The mark of the hours the coach's grid leaves out, ending in the first time it skips.
+    static let hoursGapPrefix = "coach-hours-gap-"
     static let weekNext = "coach-week-next"
     /// The mock world's two requests and its confirmed session (`MockCoachFixtures`).
     static let piotrRequest = "b00c1e00-0000-4000-8000-000000000021"
@@ -174,28 +174,36 @@ final class LilyCoachingTests: LilyUITestCase {
                       "reset, the day has its general hours again")
     }
 
-    /// The grid draws the hours that hold something; the hours between are one mark, which draws them as rows
-    /// to open when it is tapped.
+    /// The grid draws the hours that hold something; the hours it leaves out are one mark, which draws them as
+    /// rows to open when it is tapped. The rows stand in the device's zone, so the walk names no time: it takes
+    /// the first mark and reads the time its identifier carries.
     @MainActor
     func testAGapOnTheGridDrawsItsHoursToOpen() {
         openCoaching()
         tapAfterScrolling(app.buttons[CoachingIDs.schedule])
         XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 5), "the row opens the schedule")
         tapAfterScrolling(app.buttons[CoachingIDs.weekNext])
-        let gap = app.buttons[CoachingIDs.afternoonGap]
-        dragUpUntilExists(gap, maxDrags: 8)
-        XCTAssertFalse(app.buttons[CoachingIDs.closedHoursPrefix + "1-1400"].exists, "an hour nobody has is no row")
+        let gaps = NSPredicate(format: "identifier BEGINSWITH %@", CoachingIDs.hoursGapPrefix)
+        let firstGap = app.buttons.matching(gaps).firstMatch
+        dragUpUntilExists(firstGap, maxDrags: 8)
+        // Held by its own identifier from here: once its hours are drawn, the first mark is another one.
+        let gapID = firstGap.identifier
+        let gap = app.buttons[gapID]
+        let time = gapID.replacingOccurrences(of: CoachingIDs.hoursGapPrefix, with: "")
+        XCTAssertFalse(hoursCell(CoachingIDs.closedHoursPrefix, at: time).exists, "an hour nobody has is no row")
         dragToMiddle(gap)
-        XCTAssertTrue(gap.label.contains("14:00"), "the mark names the hours it stands for: \(gap.label)")
+        XCTAssertTrue(gap.label.hasPrefix("Show "), "the mark offers the hours it stands for: \(gap.label)")
         gap.tap()
 
-        let closed = app.buttons[CoachingIDs.closedHoursPrefix + "1-1400"]
-        XCTAssertTrue(closed.waitForExistence(timeout: 5), "the hours are drawn as rows")
+        let drawn = hoursCell(CoachingIDs.closedHoursPrefix, at: time)
+        XCTAssertTrue(drawn.waitForExistence(timeout: 5), "the mark's first hour is drawn as a row")
         XCTAssertTrue(gap.waitForNonExistence(timeout: 5), "in the mark's place")
+        let cell = drawn.identifier.replacingOccurrences(of: CoachingIDs.closedHoursPrefix, with: "")
+        let closed = app.buttons[CoachingIDs.closedHoursPrefix + cell]
         dragToMiddle(closed)
         closed.tap()
-        XCTAssertTrue(app.buttons[CoachingIDs.openHoursPrefix + "1-1400"].waitForExistence(timeout: 10),
-                      "and a tap opens one of them on its date")
+        XCTAssertTrue(app.buttons[CoachingIDs.openHoursPrefix + cell].waitForExistence(timeout: 10),
+                      "and a tap opens it on its date")
     }
 
     /// The Offers page lists the coach's offers; one added there is saved and listed.
@@ -238,6 +246,13 @@ final class LilyCoachingTests: LilyUITestCase {
         enter(price, into: app.textFields[CoachingIDs.offerPrice])
         assertBecomesEnabled(save, "a named offer can be saved")
         save.tap()
+    }
+
+    /// The first cell in one state at a time of day, spelled as identifiers end, whichever day's column it stands in.
+    @MainActor
+    private func hoursCell(_ prefix: String, at time: String) -> XCUIElement {
+        let cells = NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", prefix, "-" + time)
+        return app.buttons.matching(cells).firstMatch
     }
 
     @MainActor
