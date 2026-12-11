@@ -9,7 +9,8 @@ maps each `EventRepository` call to one Laurel request through `APIClient.send(_
 `MockEventRepository` serves `MockEventFixtures` from memory with the backend's refusals and mirrors joins, leaves,
 creates and edits into the group mock's event rooms (2026-11-15), for previews, UI tests and
 `-mock-events` runs without a backend. `UserDefaultsEventFilterStore` keeps Explore's filter across launches as
-`PersistedEventFilter` JSON; `NoOpEventFilterStore` stores nothing for lists whose filter is not worth keeping. The
+`PersistedEventFilter` JSON, every criterion and, since 2026-12-10, the chosen days while their last one has not
+passed; `NoOpEventFilterStore` stores nothing for lists whose filter is not worth keeping. The
 classes carry no `nonisolated` marker and so run on the main actor by the target's default; `MockEventFixtures` is a
 `nonisolated enum`.
 
@@ -21,12 +22,15 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   `static listRequest(for: EventScope, near: Coordinate?) -> APIRequest<[SportEvent]>` and `scopeItems(for:)`.
 - `MockEventRepository` (`lily/Features/Events/Implementations/MockEventRepository.swift`): `final class`,
   `init(now: Date = .now, identity: any IdentityProvider, logger: any Logging, failsFirstLoad: Bool = false,
-  deletedHost: Bool = false)` (the fixture set is always `MockEventFixtures.feed(now:)`, so the repository and the
+  deletedHost: Bool = false, sharedVenue: Bool = false)` (the fixture set is always
+  `MockEventFixtures.feed(now:)`, so the repository and the
   group fixtures' rooms can never disagree on which games exist; `now` stays stored as the divide between upcoming
-  and history, 2026-11-25); the same seven methods over an
+  and history, 2026-11-25; `sharedVenue`, 2026-12-10, appends `MockEventFixtures.sharedVenueEvents(now:)`, the
+  `-mock-shared-venue` fixtures, after the feed and the deleted-host game); the same seven methods over an
   in-memory `[SportEvent]`; `rooms: MockGroupRepository?` (the event rooms the writes mirror into, set by the
   composition root; wiring registers a room for any held event the group fixtures do not ship — the appended
-  deleted-host game) and `stored(_ eventId:) throws -> SportEvent` (the invite mock's read), 2026-11-15.
+  deleted-host game and, since 2026-12-10, the two shared-venue games) and `stored(_ eventId:) throws ->
+  SportEvent` (the invite mock's read), 2026-11-15.
 - `MockEventFixtures` (`lily/Features/Events/Implementations/MockEventFixtures.swift`,
   `MockEventFixtures+Participants.swift`, and `MockEventFixtures+Rooms.swift`, 2026-11-15: `eventIDPrefix` =
   `mock-event-`, `sunsetEventID` = `mock-event-0`, `isInitiallyJoined(index:)` (every fourth), `feed(now:)` (the one
@@ -43,9 +47,14 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   feed, yet resolving by id with rooms registered on wiring, so an Activity row opens the detail, 2026-11-26);
   `static let participantNames` (11 names), `hostJoinLead: TimeInterval` (7 days), `joinSpacing` (1 hour); the
   fixtures start `firstStartHours` (3) plus `hoursBetweenEvents` (7) per index after `now`, in `TimeInterval.hour`;
-  `static func participantNames(for: SportEvent, count: Int) -> [String]`.
+  `static func participantNames(for: SportEvent, count: Int) -> [String]`. And, in
+  `MockEventFixtures+SharedVenue.swift` (2026-12-10), `static func sharedVenueEvents(now: Date) -> [SportEvent]`
+  (`lily/Features/Events/Implementations/MockEventFixtures+SharedVenue.swift:MockEventFixtures.sharedVenueEvents(now:)`):
+  the `-mock-shared-venue` fixtures, two more games on the spot of "Sunrise yoga", so its pin stands for three
+  and the pages of its panel can be walked without a backend.
 - `UserDefaultsEventFilterStore` (`lily/Features/Events/Implementations/UserDefaultsEventFilterStore.swift`):
-  `final class`, `init(defaults: UserDefaults = .standard, logger: any Logging)`; `load() -> EventFilter?`,
+  `final class`, `init(defaults: UserDefaults = .standard, logger: any Logging, now: @escaping () -> Date = {
+  .now })` (`now` since 2026-12-10: what a stored range of days is judged against); `load() -> EventFilter?`,
   `save(_:)`, `clear()`.
 - `NoOpEventFilterStore` (`lily/Features/Events/Implementations/NoOpEventFilterStore.swift`): `final class`;
   `load()` answers `nil`, `save` and `clear` do nothing.
@@ -90,6 +99,18 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   carry `durationHours` (the Hills ride 3 h, Sunrise yoga 1 h), so `endsAt` reaches the mock world in both shapes
   (2026-11-11). In
   `MockEventRepository.init` every fourth fixture starts joined (`joinedStride = 4`).
+- The shared venue (2026-12-10, `MockEventFixtures.sharedVenueEvents(now:)`): two games at
+  `EventLocation(name: "Tempelhofer Feld", coordinate: .aroundMockCenter(lat: -1.0, lon: 0.1))`, the name and
+  the offset of the "Sunrise yoga" template, so `EventMapStack.stacks(of:)` puts the three on one pin:
+  `mock-event-shared-venue-0`, "Airfield intervals" (running, no limit, 4 in, hosted by Aiko, 30 h after `now`,
+  with a description, so its page of the panel has something to pull up), and `mock-event-shared-venue-1`,
+  "Kickabout on the field" (football, 14 places, 9 in, hosted by Marta, 37 h after `now`, no description).
+  Neither is a group's game, and neither is passed through the joined stride. They are served only under
+  `sharedVenue` (`-mock-shared-venue`, read by the composition root with the mock events), so the default mock
+  world has no pin that stands for several things and no other walk meets one; like the deleted-host game they
+  are appended after the feed and get their rooms when `rooms` is wired
+  (`lily/Features/Events/Implementations/MockEventFixtures+SharedVenue.swift:MockEventFixtures.sharedVenueEvents(now:)`,
+  `lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.init`).
 - `MockEventRepository.events(in:near:)` ignores the position: `.upcoming` → `filter(\.isListed)` (a private group's
   game is never on Explore), `.joined` → `filter(\.participates)`, `.past` → the held events plus
   `MockEventFixtures.pastGames(now:)`, filtered to joined games that have started and sorted latest first
@@ -113,7 +134,14 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   `MockGroupFixtures.memberID(for:)`.
 - Filter store (`UserDefaultsEventFilterStore`): key `AppConfig.Storage.Keys.eventFilter` = `lily.events.filter`;
   a stored value that fails to decode reads as `nil` so the defaults apply; an encoding failure leaves the stored
-  value untouched; the criteria themselves are never logged.
+  value untouched; the criteria themselves are never logged. `load()` answers
+  `PersistedEventFilter.filter(now: now())` (2026-12-10): every stored criterion, and the stored days only
+  while their last moment has not passed at the injected `now` (the wall clock by default), read on each load;
+  days that lie behind are left out and the rest of the filter comes back ([Models](../Models/EGM.md)). `save`
+  stores the days with the rest. The key is removed by `clear()`, which nothing but the debug-only
+  `-reset-session` path calls: on a Release or Staging build a saved filter stays until the user changes it
+  (`docs/notes/events.md`, 2026-12-10)
+  (`lily/Features/Events/Implementations/UserDefaultsEventFilterStore.swift:UserDefaultsEventFilterStore.load`).
 
 ## Side Effects
 
@@ -130,8 +158,9 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
 - In-memory state (`MockEventRepository`): `events` is mutated by `join`, `leave`, `update` (`store`) and `create`
   (`append`); `drafts` keeps each client id's draft, so a repeated create with other details is `.createIdReused`;
   `failsNextLoad` flips to `false` after the one failure.
-- Clock: `MockEventRepository.init` defaults `now` to `.now`; `MockEventFixtures.make` derives every start from the
-  `now` it is given.
+- Clock: `MockEventRepository.init` defaults `now` to `.now`; `MockEventFixtures.make` and
+  `sharedVenueEvents(now:)` derive every start from the `now` they are given; `UserDefaultsEventFilterStore`
+  calls its `now` closure once per `load()` (the wall clock unless a test injects another; 2026-12-10).
 
 ## Verification
 
@@ -139,3 +168,19 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   `MockEventRepositoryTests.swift`, `MockEventRepositoryCreateTests.swift`,
   `MockEventRepositoryParticipationTests.swift`, `MockEventRepositoryUpdateTests.swift`,
   `MockEventRepositoryFailureTests.swift`, `EventFilterStoreTests.swift`).
+- The stored days (2026-12-10), `EventFilterStoreTests`, whose store is built with a fixed `now`:
+  `aSavedFilterComesBackWithItsDays` (every criterion and the days, from the same store and from a second one
+  over the same defaults; the save and both loads logged with `active: true` and never with a criterion),
+  `daysThatHavePassedAreNotRestored` (five days on, the window is gone and the rest of the filter is back),
+  `daysComeBackOnTheirLastDay` (at the window's last moment the days come back; a second later they do not)
+  and `thePersistedShapeSortsTypesAndOmitsAbsentCriteria` (a filter with no days stores no key for them). On a
+  simulator `LilySmokeTests.testTheFilterSurvivesARelaunch` (`lilyUITests/LilySmokeTests+Filter.swift`,
+  `./scripts/ci.sh ui`) chooses football, terminates the app, launches it again without `-reset-session` and
+  finds the basketball game still filtered out, the line naming "Football" and the filter button's value
+  "On". The owner's report of a filter reset after reopening the app was not reproduced on the simulator, and
+  the phone has not been checked (`docs/notes/events.md`, 2026-12-10).
+- The shared venue (2026-12-10): `MockEventRepositoryTests.theSharedVenueFixturesStandOnOneSpotWithAnExistingGame`
+  (with `sharedVenue: true` exactly one stack of the upcoming list holds more than one game, it holds three,
+  and "Sunrise yoga" is among them); `LilySmokeTests.testAStackedPinPagesThroughItsEvents`
+  (`lilyUITests/LilySmokeTests+MapPages.swift`) launches with the literal `-mock-shared-venue` and pages through
+  the three by their titles.

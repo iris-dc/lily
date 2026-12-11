@@ -20,6 +20,8 @@ final class FakeCoachRepository: CoachRepository, HoldsRequests {
     /// Thrown by the slots read of an offer, by the offer's id: an offer the coach no longer has.
     var slotsErrors: [String: AppError] = [:]
     let hold = RequestHold()
+    /// Parks the read of one coach while enabled, so a test can act while a page's read is out.
+    let coachHold = RequestHold()
     private(set) var listRequests: [(position: Coordinate?, type: EventType?)] = []
     private(set) var fetchedIDs: [String] = []
     private(set) var slotRequests: [SlotRequest] = []
@@ -42,6 +44,7 @@ final class FakeCoachRepository: CoachRepository, HoldsRequests {
 
     func coach(id: String) async throws -> Coach {
         fetchedIDs.append(id)
+        await coachHold.wait()
         if let failure = coachError ?? error { throw failure }
         guard let coach = coaches[id] else { throw AppError.coachNotFound }
         return coach

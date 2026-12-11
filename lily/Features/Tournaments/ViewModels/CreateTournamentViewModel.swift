@@ -12,7 +12,8 @@ final class CreateTournamentViewModel {
     /// The groups the caller may host a tournament in, read from the store on `prepare()`.
     private(set) var eligibleGroups: [EventGroupRef] = []
     private(set) var belongsToGroups = false
-    /// Whether `prepare()` has read the groups store; the wizard's hosting-group page shows a placeholder until then.
+    /// Whether `prepare()` has read the groups store; the wizard's hosting-group page explains an empty list only
+    /// after that.
     private(set) var hasLoadedGroups = false
     /// Set when the sheet opened from a group's Tournaments segment: the draft is stamped with it, read-only.
     let lockedGroup: EventGroupRef?

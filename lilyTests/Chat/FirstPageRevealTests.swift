@@ -3,7 +3,7 @@ import Testing
 @testable import lily
 
 /// A first page shows once the push has ended and its layout has gone quiet, or at the limit while it keeps changing;
-/// a cached room shows at once, a loaded room with no rows too; one spinner covers the wait.
+/// a cached room shows at once, a loaded room with no rows too; one wait covers the load and the settling.
 @MainActor
 struct FirstPageRevealTests {
     private let sleep = HeldSleep()
@@ -35,11 +35,11 @@ struct FirstPageRevealTests {
         #expect(sleep.requested.isEmpty && settled.value == 0)
     }
 
-    /// A cached room's rows stay shown through the silent catch-up: no spinner while the history refreshes.
-    @Test func aCachedRoomKeepsItsRowsAndShowsNoSpinnerDuringTheCatchUp() {
+    /// A cached room's rows stay shown through the silent catch-up: nothing is waited for while the history refreshes.
+    @Test func aCachedRoomKeepsItsRowsAndWaitsForNothingDuringTheCatchUp() {
         let subject = makeSubject(isShown: true)
 
-        #expect(!subject.showsSpinner(hasRows: true, isAwaitingHistory: true))
+        #expect(!subject.isWaiting(hasRows: true, isAwaitingHistory: true))
         #expect(subject.isShown)
     }
 
@@ -211,15 +211,15 @@ struct FirstPageRevealTests {
         #expect(settled.value == 1)
     }
 
-    @Test func oneSpinnerCoversTheLoadAndTheSettling() {
+    @Test func oneWaitCoversTheLoadAndTheSettling() {
         let subject = makeSubject()
 
-        #expect(subject.showsSpinner(hasRows: false, isAwaitingHistory: true), "the page is on its way")
-        #expect(!subject.showsSpinner(hasRows: false, isAwaitingHistory: false), "the empty state or Try again shows")
-        #expect(subject.showsSpinner(hasRows: true, isAwaitingHistory: false), "the rows settle out of sight")
+        #expect(subject.isWaiting(hasRows: false, isAwaitingHistory: true), "the page is on its way")
+        #expect(!subject.isWaiting(hasRows: false, isAwaitingHistory: false), "the empty state or Try again shows")
+        #expect(subject.isWaiting(hasRows: true, isAwaitingHistory: false), "the rows settle out of sight")
         subject.show()
-        #expect(!subject.showsSpinner(hasRows: true, isAwaitingHistory: false))
-        #expect(subject.showsSpinner(hasRows: false, isAwaitingHistory: true), "Try again's load, rows or not shown")
+        #expect(!subject.isWaiting(hasRows: true, isAwaitingHistory: false))
+        #expect(subject.isWaiting(hasRows: false, isAwaitingHistory: true), "Try again's load, rows or not shown")
     }
 }
 

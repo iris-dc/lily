@@ -8,7 +8,7 @@ import Observation
 @Observable
 final class SessionController {
     private(set) var state: SessionState
-    /// Provider currently mid sign-in, so buttons can show a spinner without a second source of truth.
+    /// Provider currently mid sign-in, so a button can say its sign-in is running without a second source of truth.
     private(set) var authenticatingProvider: AuthProvider.Kind?
     private var isSigningOut = false
     /// Set while the delete-account flow runs (`beginAccountDeletion()`): the deletion job's global sign-out makes

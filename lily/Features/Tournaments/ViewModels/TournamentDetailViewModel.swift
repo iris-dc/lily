@@ -180,7 +180,7 @@ final class TournamentDetailViewModel {
     }
 
     /// The detail the cache holds, so the whole screen draws at once; else the opener's copy when it handed one over,
-    /// else the spinner. A cached detail older than the opener's copy loses to it: the list knows better.
+    /// else the name alone. A cached detail older than the opener's copy loses to it: the list knows better.
     private static func initialState(for destination: TournamentDestination, cached: TournamentDetail?) -> State {
         if let cached, cached.tournament.lastChangedAt >= (destination.preview?.lastChangedAt ?? .distantPast) {
             return .loaded(cached)

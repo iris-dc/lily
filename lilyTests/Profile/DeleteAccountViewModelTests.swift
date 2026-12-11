@@ -101,10 +101,12 @@ struct DeleteAccountViewModelTests {
 
     @Test func confirmLocksPollsUntilLandedAndWaitsForTheAcknowledgment() async {
         let viewModel = makeMockBacked()
+        #expect(viewModel.stage == .summary)
         let flow = Task { await viewModel.confirmDeletion() }
 
         await settle(until: { sleep.held.count == 1 })
         #expect(viewModel.isDeleting && viewModel.isLocked, "the claim is out: the sheet is locked")
+        #expect(viewModel.stage == .deleting, "the page draws the wait")
         #expect(session.events == ["begin"], "nothing ends while the poll runs")
 
         sleep.release()
@@ -115,6 +117,7 @@ struct DeleteAccountViewModelTests {
         await flow.value
 
         #expect(viewModel.isDeleted && !viewModel.isDeleting && viewModel.isLocked)
+        #expect(viewModel.stage == .deleted, "the page draws the acknowledgment")
         #expect(session.events == ["begin"], "only the acknowledge tap may end the session")
         #expect(errorCenter.current == nil)
         #expect(logger.messages(in: .auth).contains { $0.contains("Account deletion landed after 2 polls") })
@@ -140,6 +143,7 @@ struct DeleteAccountViewModelTests {
 
         #expect(session.events == ["begin", "cancel"], "the expired-session end acts again")
         #expect(!viewModel.isDeleting && !viewModel.isDeleted, "the sheet unlocks for a repeat")
+        #expect(viewModel.stage == .summary, "the page draws the summary again")
         #expect(errorCenter.current?.error == .accountDeletionFailed)
         #expect(logger.messages(in: .auth, at: .error).contains { $0.contains("Account deletion request failed") })
     }

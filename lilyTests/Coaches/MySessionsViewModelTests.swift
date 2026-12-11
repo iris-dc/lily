@@ -28,7 +28,7 @@ struct MySessionsViewModelTests {
         return booking
     }
 
-    @Test func theSpinnerShowsUntilTheStoreAnswersAndAnEmptyAnswerIsEmpty() async {
+    @Test func theListIsAwaitedUntilTheStoreAnswersAndAnEmptyAnswerIsEmpty() async {
         let viewModel = makeViewModel()
         #expect(viewModel.state == .loading && viewModel.agenda.isEmpty)
 

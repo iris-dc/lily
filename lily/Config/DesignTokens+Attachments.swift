@@ -74,7 +74,7 @@ nonisolated extension DesignTokens.Layout {
 nonisolated extension DesignTokens.Opacity {
     /// The scrim over the last tile of a gallery that hides more pictures, under the "+N".
     static let galleryOverflowScrim: Double = 0.45
-    /// The glyph on a picture's placeholder while it loads.
+    /// The glyph on a tile whose picture could not be loaded.
     static let attachmentPlaceholderGlyph: Double = 0.35
     /// The dark circle behind the strip's X, so it reads on any picture.
     static let stripBadgeBacking: Double = 0.6

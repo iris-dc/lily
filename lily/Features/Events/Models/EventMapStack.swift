@@ -2,13 +2,19 @@ import Foundation
 
 /// The games and tournaments standing on one spot of the map, drawn as one pin: two at the same venue (often one
 /// typed name geocoded twice) overlapped pixel for pixel, and the one behind could never be selected. Selecting the
-/// stack pulls up the map's panel, one member at a time.
+/// stack pulls up the map's panel, a page to each member.
 nonisolated struct EventMapStack: Identifiable, Equatable, Sendable {
     /// The first spot rounded to `AppConfig.Events.mapStackDecimals`, so the same spot keeps the same identity across
     /// reloads; a second stack whose first spot rounds the same way takes its first entry's id after it.
     let id: String
     let coordinate: Coordinate
     let entries: [MapEntry]
+
+    /// The member the panel shows: the one kept by its id while it stands on the spot, else the first (none
+    /// chosen yet, or the chosen one has left).
+    func index(ofShown id: MapEntry.ID?) -> Int {
+        entries.firstIndex { $0.id == id } ?? 0
+    }
 
     /// What the pin is labelled with: its one member's title, or the shared place once there are several.
     var title: String { entries.count == 1 ? entries[0].title : entries[0].location.name }

@@ -65,6 +65,11 @@ final class InboxViewModel {
     /// on: `appear()` always starts a load, a guest never reaches the screen, and every load ends in a success or a
     /// failure record.
     var isInitialLoad: Bool { !store.hasLoaded && !store.loadFailed }
+    /// What the screen shows: the cards whenever there are some, else the wait for the first page, else why there
+    /// are none. Emptiness is judged on the rows, so items of kinds this build cannot draw count for nothing.
+    var listState: ListState {
+        ListState(isInitialLoad: isInitialLoad, isEmpty: rows.isEmpty, loadFailed: loadFailed)
+    }
     /// The newest item's id; the screen watches it to mark a live arrival read while open.
     var newestID: String? { store.newest?.id }
 

@@ -178,3 +178,29 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   will see" for the name every account starts with, typed. Polish keeps «nazwa» for the display name, as the
   profile does. `scripts/l10n-check.py` passes and the json round trip still reproduces the file byte for byte.
   **Owed.** A native read of the three new keys and the reworded caption in the six languages, with the 219.
+- 2026-12-10 — **Six new keys for the spinner's stand-in and the filter lines (1,113 → 1,119).** Counted over
+  the catalog's JSON against `HEAD`: six keys added, all at the tail, none removed and no earlier key's
+  translations changed; `lily/InfoPlist.xcstrings` is untouched. English is the key itself for all six, and
+  each carries a value in ru, es, fr, uk, pl and pt.
+  "Loading" (`AppBranding.loading`, `Config/AppBranding+Loading.swift`) is what VoiceOver reads where content
+  is still on its way (`LoadingSpace`); nothing on screen says it: ru «Загрузка», es «Cargando», fr
+  «Chargement», uk «Завантаження», pl «Ładowanie», pt «A carregar».
+  Explore's filter line (`AppBranding.Events.Filter`, `Config/AppBranding+FilterLine.swift`): "Anywhere" for no
+  radius at all (ru «Где угодно», es «En cualquier lugar», fr «Partout», uk «Будь-де», pl «Gdziekolwiek», pt
+  «Em qualquer lugar»); "%lld+ going", the attendee floor in words, where the sheet's chip says the number
+  alone (ru «от %lld участников», es «%lld+ apuntados», fr «%lld+ inscrits», uk «від %lld учасників», pl «od
+  %lld osób», pt «%lld+ inscritos»); "Filtered by", read by VoiceOver before the criteria (ru «Фильтр», es
+  «Filtrado por», fr «Filtré par», uk «Фільтр», pl «Filtr», pt «Filtrado por»).
+  Find's filter line (`AppBranding.Coaches.Filter`, `Config/AppBranding+CoachScreens.swift`): "up to %@", a
+  price cap (ru «до %@», es «hasta %@», fr «jusqu’à %@», uk «до %@», pl «do %@», pt «até %@»), and "%@+
+  rating", a rating floor (ru «рейтинг от %@», es «valoración %@+», fr «note %@+», uk «рейтинг від %@», pl
+  «ocena od %@», pt «avaliação %@+»).
+  "%lld+ going" has one form per language and no plural variations: the floors are 2, 5, 10 and 20
+  (`AppConfig.Events.filterAttendeeChoices`), and the Slavic values put the count after «от» / «від» / «od»,
+  where the noun stands in the genitive plural for each of them. A floor of 1, if one is ever offered, needs
+  variations. Where the lines stand is in `events.md`, same date. `scripts/l10n-check.py` passes and the json
+  round trip still reproduces the file byte for byte.
+  **Owed.** A native read of the six keys in the six languages, with the 219 of 2026-12-07 and the three of
+  2026-12-08; all six are machine-written, and the round's captures are in English. For that read: pt «A
+  carregar» is the European form, like «Introduza» of 2026-12-08, while «senha» of 2026-12-03 is the Brazilian
+  word, so the catalog's Portuguese is not yet of one country.

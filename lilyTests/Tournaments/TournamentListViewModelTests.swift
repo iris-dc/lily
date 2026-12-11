@@ -76,7 +76,7 @@ struct TournamentListViewModelTests {
         #expect(harness.repository.requestedScopes == [.upcoming] && mine.tournaments.isEmpty)
     }
 
-    @Test func discoverTournamentsShowsASpinnerUntilTheListAnswered() async {
+    @Test func discoverTournamentsWaitsUntilTheListAnswered() async {
         harness.repository.result = .success([.fixture()])
         let location = FakeLocationService()
         location.holdsRequests = true
@@ -95,7 +95,7 @@ struct TournamentListViewModelTests {
         #expect(!discover.isInitialLoad && discover.tournaments.count == 1)
     }
 
-    /// "See all" opens on what the carousel shows: the list and the position on the first frame, no spinner, and the
+    /// "See all" opens on what the carousel shows: the list and the position on the first frame, no wait, and the
     /// first appearance still loads; a list with nothing to show, or of another scope, gives nothing.
     @Test func aPushedListStartsFromWhatTheCarouselShows() async {
         harness.repository.result = .success([.fixture(id: "shown")])
@@ -122,7 +122,7 @@ struct TournamentListViewModelTests {
         #expect(mine.tournaments.isEmpty, "another scope's list is not this one's content")
     }
 
-    @Test func aFailedFirstLoadEndsTheSpinner() async {
+    @Test func aFailedFirstLoadEndsTheWait() async {
         harness.repository.result = .failure(.network)
         let viewModel = harness.makeListViewModel(scope: .upcoming)
         viewModel.reportsFailures = false

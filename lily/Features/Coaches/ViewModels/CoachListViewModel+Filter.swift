@@ -43,6 +43,11 @@ extension CoachListViewModel {
         updateFilter { $0.clear() }
     }
 
+    /// The criteria in words while the filter narrows anything: what Find says beside the button's count.
+    var filterLine: String? {
+        filter.isActive ? CoachFilterLine(filter).text : nil
+    }
+
     /// The way out when the search and the filter hide every coach: both are lifted.
     func showEverything() {
         query = ""

@@ -18,7 +18,8 @@ carries it there and back (2026-12-05, the "+" on the Explore map);
 the grids (`AdaptiveCardGrid`, `TileGrid`), the readable column and the form-sheet
 sizing shape the regular widths; and the tab bar's hide-and-show across a `NavigationStack` is owned by `TabBarHiding`
 (`animatesTabBar(depth:)`, `hidesTabBarOnCompact()`), which fades the bar by its opacity before the system hides
-it (`TabBarFade`) and lays the dark band it floats over (`TabBarUnderlay`; both 2026-12-04);
+it (`TabBarFade`; 2026-12-04) and lays nothing under it: the bar is the system's own (2026-12-10, when the dark
+band `TabBarUnderlay` was removed);
 `standsOnTheWindow()` lays a screen that hides the tab bar out against the window's own bottom inset from the
 first frame of its push, whatever room the fading tab bar still holds, `pinnedBottomBar(_:)` pins a bar at such a
 screen's foot, and `WindowFoot` holds the two rules under both, where a page stands on the window and what the
@@ -28,7 +29,10 @@ keyboard to be gone), `TabBarFadeAnchor` (the system tab bar's opacity) and, sin
 coaches plan), `WindowPresentationProbe` (whether a window's root presents anything, behind `PresentationProbing`
 of [Interfaces](../Interfaces/EGM.md)). `withoutAnimation(_:)`
 runs a state change with implicit animations disabled (2026-11-26); `segmentFade(on:)` cross-fades the pane under a
-segmented picker when the selection changes (2026-11-30); `restsOnItsEnd(marker:)` opens a scroll view on its
+segmented picker when the selection changes (2026-11-30) and `arrivalFade(on:)` fades what a load brings into the
+space it was awaited in, both over the one modifier `InPlaceFade` (2026-12-10, when the app stopped drawing
+spinners); `DragAxis` with `DragAxisLock` is which way a drag set off, for two gestures that share a surface and
+read one axis each (2026-12-10, the pages of the map's panel); `restsOnItsEnd(marker:)` opens a scroll view on its
 end and keeps it there while the content or the room around it changes size, by the pure rule `ScrollEnd`
 (2026-12-07, for the inbox); `StackPage` builds a stack's page only for an entry its path holds, by the pure
 rule `StackPageRule` (2026-12-08, for the coach destinations). Nothing here looks at the
@@ -139,16 +143,15 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   one `TabBarHiding` for a `NavigationStack`, publishes it and `depth`, and changes the bar with the top screen's
   wish: it fades the bar out by its opacity and then sets `toolbarVisibility(.hidden, for: .tabBar)`, and on the
   way back shows it and fades it in (2026-12-04; one animated `toolbarVisibility` flip before). It mounts
-  `TabBarFade` in the stack's background and, on a compact width, `TabBarUnderlay` over its bottom.
+  `TabBarFade` in the stack's background and draws nothing of its own: nothing is laid under the bar
+  (2026-12-10).
 - `struct TabBarFade: UIViewRepresentable` (`let isFaded: Bool`) and `final class TabBarFadeAnchor: UIView`
   (`func setFaded(_ faded: Bool)`) [`lily/Core/UI/Layout/TabBarFade.swift:TabBarFade`, `TabBarFadeAnchor`]
   (2026-12-04): the opacity of the system's tab bar, the one thing about it SwiftUI does not reach. The anchor
   draws nothing and takes no touch; it finds the `UITabBar` through the nearest view controller's
   `tabBarController` (public API) and sets its `alpha`. Whether the bar is there, and the room it takes, stay the
-  system's (`toolbarVisibility`).
-- `struct TabBarUnderlay: View` [`lily/Core/UI/Layout/TabBarFade.swift:TabBarUnderlay`] (2026-12-04): the dark band
-  the tab bar floats over, black at `DesignTokens.Opacity.glassUnderlay`, the same as under every card
-  (`LilyTheme.glass`, see [Theme](../Theme/EGM.md)), so the bar's glass is as dark as theirs.
+  system's (`toolbarVisibility`). The file holds nothing else: `struct TabBarUnderlay: View`, the dark band the
+  bar floated over from 2026-12-04, was removed 2026-12-10 with `DesignTokens.TabBar.underlayFade`.
 - `func hidesTabBarOnCompact() -> some View` [`lily/Core/UI/Layout/HidesTabBarOnCompact.swift:View.hidesTabBarOnCompact`]:
   a screen registers with the stack's `TabBarHiding` at its `navigationDepth`, under `\.tabBarHideToken` when an
   item push's presenter set one and a per-view `UUID` otherwise; nothing is released on disappear (a tab switch and
@@ -201,12 +204,47 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 - `func withoutAnimation(_ change: () -> Void)` [`lily/Core/UI/Layout/WithoutAnimation.swift:withoutAnimation`]
   (2026-11-26): runs the change in a `Transaction` with `disablesAnimations` set, so everything it moves lands in the
   same frame (Activity's fold, the compact type pickers' expand and collapse).
+- `struct InPlaceFade<Key: Hashable>: ViewModifier` [`lily/Core/UI/Layout/InPlaceFade.swift:InPlaceFade`]
+  (2026-12-10; the private `SegmentFade` modifier of `SegmentFade.swift` until then): `let key: Key`,
+  `let animation: Animation`, the memberwise `init(key:animation:)`. It swaps what a view draws in place whenever
+  `key` changes: the leaving content fades out while the next fades in, whatever the two are built of. Call sites
+  do not apply it themselves; they write `segmentFade(on:)` or `arrivalFade(on:)`, which name the two occasions
+  and their pace.
 - `func segmentFade(on selection: some Hashable) -> some View`
-  [`lily/Core/UI/Layout/SegmentFade.swift:View.segmentFade(on:)`] (2026-11-30), backed by the private `SegmentFade`
-  modifier: on the pane under a segmented picker, the leaving segment's content fades out while the chosen one fades
-  in, both in place, whatever the two are built of. Callers: Home's segment content (`HomeOverview`), a group's
-  segment (`GroupDetailView`), a tournament's segment (`TournamentDetailView`) and Explore's switchable list-or-map
-  content (`EventListView`).
+  [`lily/Core/UI/Layout/SegmentFade.swift:View.segmentFade(on:)`] (2026-11-30): on the pane under a segmented
+  picker, the leaving segment's content fades out while the chosen one fades in, both in place; it is
+  `InPlaceFade(key: selection, animation: .easeInOut(duration: DesignTokens.Duration.fast))`. Callers: Home's
+  segment content (`HomeOverview`), a group's segment (`GroupDetailView`), a tournament's segment
+  (`TournamentDetailView`), Explore's switchable list-or-map content (`EventListView`) and the Coaches tab's
+  segment (`CoachesView`).
+- `func arrivalFade(on phase: some Hashable) -> some View`
+  [`lily/Core/UI/Layout/ArrivalFade.swift:View.arrivalFade(on:)`] (2026-12-10): on what a screen draws for a
+  load, it is `InPlaceFade(key: phase, animation: .arrival)`: when `phase` moves (waiting, arrived, failed,
+  empty), what stood there fades out and what takes its place fades in, both in place. `phase` names the state
+  of the load, never the content: a `LoadPhase` or a `ListState` ([Changes](../../Changes/EGM.md)), a screen's
+  own state enum, or a `Bool` such as "has loaded". It is how awaited content comes on screen now that nothing
+  spins (`LoadingSpace`, [Components](../Components/EGM.md)): Core's `ListSegment` and `LoaderScreen` wear it,
+  and so do the feature screens that await a first answer (Explore's list states, Home's panes, the people lists,
+  the inbox, the Chats list, the coaches' screens, the profile's pages).
+- `static var arrival: Animation` on `Animation`
+  [`lily/Core/UI/Layout/ArrivalFade.swift:Animation.arrival`] (2026-12-10):
+  `.easeInOut(duration: DesignTokens.Duration.arrival)`, the one name for the curve of content fading into the
+  space it was awaited in. `arrivalFade(on:)` in the same file runs on it, and so do the places that fade by
+  hand, among them `LoaderScreen`'s waiting screen ([Components](../Components/EGM.md)), a coach's page bar and
+  a coach's week head (`CoachPageView.actionBar`, `CoachScheduleView.dayHeader`); no call site under `lily/`
+  spells the curve out.
+- `nonisolated enum DragAxis: Equatable, Sendable { case horizontal, vertical }`
+  [`lily/Core/UI/Layout/DragAxis.swift:DragAxis`] (2026-12-10): the way a drag set off;
+  `static func of(_ translation: CGSize) -> DragAxis`
+  [`lily/Core/UI/Layout/DragAxis.swift:DragAxis.of(_:)`]. And `final class DragAxisLock`
+  [`lily/Core/UI/Layout/DragAxis.swift:DragAxisLock`] (2026-12-10), with the plain `init()`: it remembers which
+  way one drag set off, for the gestures that share it. `func axis(of value: DragGesture.Value) -> DragAxis`
+  (the value's `translation`), `func axis(for translation: CGSize) -> DragAxis` and `func forget()`
+  [`lily/Core/UI/Layout/DragAxis.swift:DragAxisLock.axis(of:)`, `DragAxisLock.axis(for:)`,
+  `DragAxisLock.forget`]. One pair of gestures shares a lock: the sideways drag of the map panel's row of pages
+  (`MapPanelPagesRow`, [Events Views](../../../Features/Events/Views/EGM.md)), which owns the lock's life through
+  `EventMapPanel`, and the up-and-down drag of each page's `PullUpPanel` (`PullUpPanel.axisLock`,
+  [Components](../Components/EGM.md)).
 - `nonisolated struct ScrollEnd: Equatable, Sendable` [`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd`]
   (2026-12-07): where a scroll view's content ends against what is visible of it. Stored: `contentHeight`,
   `visibleHeight` (the height the content is seen through, the bars' insets taken off), `insets` (the bars'
@@ -375,13 +413,14 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   whose tab is not on screen has no say until it is. An anchor with no tab bar controller above it does nothing
   [`lily/Core/UI/Layout/TabBarFade.swift:TabBarFadeAnchor.setFaded`, `TabBarFadeAnchor.didMoveToWindow`,
   `TabBarFadeAnchor.apply`, `TabBarFadeAnchor.tabBar`].
-  `TabBarUnderlay` is a band across the bottom safe area, the bar's own room, and not a capsule: the bar is the
-  system's, and its place and its minimised shape are not ours to know. It starts at the safe area's edge and
-  comes in over `DesignTokens.TabBar.underlayFade` (10 pt, or the whole room where that is less) below it, so
-  nothing that stands on that edge (the create button, the map's pull-up panel) is under it; it ignores the keyboard's
-  safe area, takes no touch and is hidden from accessibility. `AnimatesTabBar` mounts it only while
-  `!layoutMode.isRegular` and fades it with the bar (`isFaded`, the same 0.15 s)
-  [`lily/Core/UI/Layout/TabBarFade.swift:TabBarUnderlay.body`]. `HidesTabBarOnCompact` with a
+  Nothing of the app's is laid under the tab bar (2026-12-10; the rule is in `AGENTS.md`): the bar is the
+  system's glass over whatever scrolls under it, and `AnimatesTabBar` adds no overlay, only the
+  `toolbarVisibility`, the `TabBarFade` background and the two environment values. The band it mounted on a
+  compact width from 2026-12-04 (`TabBarUnderlay`, black at `Opacity.glassUnderlay` across the bottom safe area)
+  could not follow the bar's shape, which is the system's, so it stayed a full-width dark strip when the bar
+  minimised to its circle (the owner's report; `docs/notes/design-and-ui.md` and
+  `docs/notes/shell-and-navigation.md`, 2026-12-10)
+  [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`]. `HidesTabBarOnCompact` with a
   `TabBarHiding` present registers (`onAppear { hiding.hide(presenterToken ?? ownToken, at: depth) }`) and never
   releases itself; without one it sets
   `toolbarVisibility(layoutMode.isRegular ? .automatic : .hidden, for: .tabBar)`
@@ -463,14 +502,38 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   counts as presented until UIKit clears it. With no window (a unit-test host without a scene) it is false. It
   does not look below the root's first presentation and names nothing
   [`lily/Core/UI/Layout/WindowPresentationProbe.swift:WindowPresentationProbe.isPresenting`].
-- `SegmentFade` wraps the content in its own `VStack(spacing: 0)`, gives the content `.transition(.opacity)` and
-  `.id(selection)`, and puts `.animation(.easeInOut(duration: DesignTokens.Duration.fast), value: selection)` on
-  that `VStack` (`Duration.fast` since 2026-12-01; `Duration.normal` before): the container that holds a view
+- `InPlaceFade` (2026-12-10; `SegmentFade`'s body until then, unchanged) wraps the content in its own
+  `VStack(spacing: 0)`, gives the content `.transition(.opacity)` and `.id(key)`, and puts
+  `.animation(animation, value: key)` on that `VStack`: the container that holds a view
   carries out its removal and insertion, so the modifier brings its
   own and animates it (an animation on the content alone would leave the swap to the caller's stack, unanimated),
-  and the per-selection identity makes the switch a swap even where both segments draw one view type. It does not
+  and the per-key identity makes the change a swap even where both sides draw one view type. It does not
   read `\.motion`: nothing moves, so the fade runs under either preference
-  [`lily/Core/UI/Layout/SegmentFade.swift:SegmentFade.body`].
+  [`lily/Core/UI/Layout/InPlaceFade.swift:InPlaceFade.body(content:)`]. `segmentFade(on:)` runs it on
+  `.easeInOut(duration: DesignTokens.Duration.fast)` (0.2 s; `Duration.fast` since 2026-12-01, `Duration.normal`
+  before) and `arrivalFade(on:)` on `Animation.arrival`, `.easeInOut(duration: DesignTokens.Duration.arrival)`
+  (0.25 s) [`lily/Core/UI/Layout/SegmentFade.swift:View.segmentFade(on:)`,
+  `lily/Core/UI/Layout/ArrivalFade.swift:View.arrivalFade(on:)`]. Because the key is the subtree's identity,
+  everything under the modifier is rebuilt when the key changes, its `@State` and its `.task` with it. So the
+  key of an arrival is the load's phase and never the content: content that changes after it arrived (rows
+  that reload, a join that lands) keeps its identity and swaps nothing, and what must outlive the swap (the
+  task that loads, a sheet, a `navigationDestination`, a focused field) stands outside the modifier
+  (`docs/notes/design-and-ui.md`, 2026-12-10).
+- `DragAxis.of` (2026-12-10) is `.horizontal` only where `abs(translation.width) > abs(translation.height)`;
+  a tie, and no travel at all, is `.vertical`, the vertical gesture's
+  [`lily/Core/UI/Layout/DragAxis.swift:DragAxis.of(_:)`]. `DragAxisLock` holds one optional axis: the first
+  `axis(for:)` after `init` or `forget()` judges the translation it is given by `DragAxis.of` and keeps the
+  answer; every later call answers the kept axis, whatever translation it is handed, so the gestures that
+  share a lock get one answer for the drag's whole life, however the finger wanders, and the drag's end is
+  judged by it too (the first to ask decides for both: two gestures on one drag may see different translations
+  by the time each asks). `forget()` clears it; calling it is the duty of whoever sees every drag on the
+  surface, when the drag is over, so the next drag is judged anew. A lock nobody clears keeps its first
+  answer for good [`lily/Core/UI/Layout/DragAxis.swift:DragAxisLock.axis(for:)`, `DragAxisLock.forget`].
+  The one who forgets is the row of pages, and it does so twice over (later on 2026-12-10): when it sees a
+  drag end, and at the start of every drag before it asks, since the end of a drag that began and ended
+  within one frame is never seen, and the axis that drag left would have judged the next one
+  [`lily/Features/Events/Views/MapPanelPagesRow.swift:MapPanelPagesRow.pagingDrag`, `MapPanelPagesRow.body`].
+  The lock itself knows nothing of a drag's start or end: both are the caller's.
 - `ScrollEnd` (2026-12-07): `isAtEnd` is `shortfall <= DesignTokens.Layout.atBottomThreshold` (24 pt, the
   threshold the chat's transcript reads too), so content that fits, whose shortfall is negative, stands on its
   end. `isResized(since:)` is true when `contentHeight`, `visibleHeight` or `insets` differs from the previous
@@ -508,10 +571,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   that is gone a moment later. It asks only whether the path holds any page, not which: the answer is for the
   caller's whole path [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `ScrollEnd`, `StackPageRule`,
+  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `ScrollEnd`, `StackPageRule`, `DragAxis`,
   `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
-  `TabBarFadeAnchor`, `KeyboardDismissal` and `WindowPresentationProbe` are main-actor isolated.
+  `TabBarFadeAnchor`, `KeyboardDismissal`, `WindowPresentationProbe` and `DragAxisLock` (a plain class with no
+  annotation, so the target's default) are main-actor isolated.
 
 ## Side Effects
 
@@ -519,8 +583,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `\.windowBottomInset` (2026-12-05)
   [`lily/Core/UI/Layout/LayoutMode.swift:LayoutModeProvider.body`]; `motionProvider()` sets `\.motion`
   [`lily/Core/UI/Layout/MotionPreference.swift:MotionProvider.body`]; `animatesTabBar(depth:)` sets `\.tabBarHiding`,
-  `\.navigationDepth` and `toolbarVisibility(_, for: .tabBar)`, and mounts `TabBarFade` and `TabBarUnderlay`
-  [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`];
+  `\.navigationDepth` and `toolbarVisibility(_, for: .tabBar)`, and mounts `TabBarFade` and nothing else
+  (2026-12-10) [`lily/Core/UI/Layout/TabBarHiding.swift:AnimatesTabBar.body`];
   `hidesTabBarOnCompact()` sets `toolbarVisibility` when no `TabBarHiding` is present
   [`lily/Core/UI/Layout/HidesTabBarOnCompact.swift:HidesTabBarOnCompact.body`].
 - Safe area (2026-12-05): `standsOnTheWindow()` reads `\.tabBarHiding`, `\.layoutMode` and `\.windowBottomInset`
@@ -563,6 +627,12 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 - `StackPage` (2026-12-08) writes its own `@State` `hasStood` from the built page's `onAppear` and reads what
   the caller's `pathHoldsPages` reads; it writes nothing a caller reads and nothing to the environment
   [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
+- `InPlaceFade` (2026-12-10), and so `segmentFade(on:)` and `arrivalFade(on:)`, keeps no state and writes
+  nothing; a change of key discards the state of the views under it, which are built anew
+  [`lily/Core/UI/Layout/InPlaceFade.swift:InPlaceFade.body(content:)`]. `DragAxisLock` (2026-12-10) is the one
+  mutable object here besides `TabBarHiding`: `axis(for:)` (and `axis(of:)` through it) writes its private
+  axis on the first call of a drag and `forget()` clears it; it is not observable, so neither write redraws
+  anything [`lily/Core/UI/Layout/DragAxis.swift:DragAxisLock`].
 - No logging, no I/O, no network, no `DispatchQueue` hops; the suspensions are `KeyboardDismissal`'s wait and the
   one `Task` of `AnimatesTabBar.fadeOutThenHide`, which sleeps `Duration.tabBarFade` before the hide and is
   cancelled by the next change (2026-12-04).
@@ -574,12 +644,29 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `HoneycombArrangementTests.swift`, `PullUpPanelDragTests.swift` (2026-12-04), `FloatingButtonLiftTests.swift`
   (2026-12-05), `WindowFootTests.swift` (2026-12-05), `TabBarHidingTests.swift`,
   `TabBarFadeTests.swift` (2026-12-04), `ScrollEndTests.swift` (2026-12-07), `StackPageRuleTests.swift`
-  (2026-12-08),
+  (2026-12-08), `DragAxisTests.swift` (2026-12-10),
   `BindingIsPresentTests.swift` and `RegularWidthLayoutTests.swift`). Compact, regular and wide rendering is checked by
   screenshot on iPhone and iPad simulators per `AGENTS.md` (evidence in `docs/notes/ipad.md` and
   `docs/notes/shell-and-navigation.md`); Reduce Motion by a simulator recording (`docs/notes/chat.md`, 2026-11-01);
   the segment cross-fade by film (`docs/notes/design-and-ui.md`, 2026-11-30); the tab bar's fade on a push by film
-  (`docs/notes/shell-and-navigation.md`, 2026-12-04; seen on the iOS 26.5 simulator, not on the phone).
+  (`docs/notes/shell-and-navigation.md`, 2026-12-04; seen on the iOS 26.5 simulator, not on the phone); the tab
+  bar with nothing under it, whole and minimised, by screenshot (`shots/10-tabbar-collapsed.png` and
+  `11-tabbar-whole.png` under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/`, as
+  `docs/notes/design-and-ui.md`, 2026-12-10, names them; no test asserts that nothing is drawn under the bar).
+  `DragAxisTests` (2026-12-10, `lilyTests/UI/DragAxisTests.swift`, `@MainActor`) pins the two types in four
+  cases: `sidewaysOnlyWhereTheFingerWentFurtherSideways` (either way sideways is `.horizontal`, up or down
+  `.vertical`, and a tie is the vertical gesture's), `theLockKeepsTheFirstAnswerHoweverTheFingerWanders` (a
+  drag that set off sideways stays sideways through a wander and at its end),
+  `whoeverAsksSecondGetsTheFirstAnswer` (a second translation that would read vertical gets the first's
+  answer) and `aForgottenLockJudgesTheNextDragAnewEvenFromTheSamePoint`. The gestures that share the lock are
+  walked on a simulator by `LilySmokeTests.testAStackedPinPagesThroughItsEvents`
+  (`lilyUITests/LilySmokeTests+MapPages.swift`, `./scripts/ci.sh ui`): sideways drags page the panel and never
+  send it away, and a drag down does, whichever page shows.
+  `InPlaceFade`, `segmentFade(on:)` and `arrivalFade(on:)` have no unit test: they are view code, and no test
+  measures a fade. What is pinned is the key a caller hands them, in the caller's own suite (for a loader,
+  `lilyTests/Events/EventLoaderViewModelTests.swift`: `thePhaseNamesEachState` and
+  `aReloadOfALoadedEventNeverLeavesTheArrivedPhase`, a reload being no new arrival). No film of an arrival
+  fade is recorded in the notes of 2026-12-10, and the phone has not been checked.
   `WindowFootTests` (2026-12-05, `@MainActor`, suite "WindowFoot") pins `WindowFoot` in four cases:
   `appliesOnACompactAnimatedStack` (a page stands on the window only on a compact stack whose root fades the tab
   bar away: not on the profile sheet's stack, not on a regular or a wide width), `noKeyboard` (with no inset at

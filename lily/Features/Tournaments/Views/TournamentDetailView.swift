@@ -37,13 +37,16 @@ struct TournamentDetailView: View {
     var body: some View {
         @Bindable var viewModel = viewModel
         return ContentScreen {
-            // One branch for the previewed and the loaded detail, so the scroll view keeps its identity (and its
-            // offset) when the fetch answers.
-            if let shown = viewModel.shownDetail {
-                content(shown, isPreview: viewModel.isPreviewing)
-            } else {
-                emptyState
+            // One branch, and one phase, for the previewed and the loaded detail, so the scroll view keeps its
+            // identity (and its offset) when the fetch answers; an opener that knew the name alone fades into it.
+            Group {
+                if let shown = viewModel.shownDetail {
+                    content(shown, isPreview: viewModel.isPreviewing)
+                } else {
+                    TournamentEmptyState(phase: viewModel.phase, onRetry: retryLoad)
+                }
             }
+            .arrivalFade(on: viewModel.phase)
         }
         .navigationTitle(viewModel.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -136,25 +139,9 @@ struct TournamentDetailView: View {
         }
     }
 
-    /// The states with nothing to draw yet: the spinner before an id-only open answers, "no longer available" and the
-    /// failed first load with its Try again.
-    @ViewBuilder private var emptyState: some View {
-        switch viewModel.state {
-        case .loading:
-            ProgressView()
-        case .notFound:
-            EmptyStateView(symbolName: DesignTokens.Symbols.tournament,
-                           title: Copy.unavailable,
-                           message: AppBranding.Groups.unavailableMessage)
-        case .failed:
-            EmptyStateView.loadFailed(title: Copy.loadFailedTitle,
-                                      message: AppBranding.Groups.loadFailedMessage,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await viewModel.load() }
-            }
-        case .previewing, .loaded:
-            EmptyView()
-        }
+    /// Try again, from the failed first load and from the room under a preview whose load failed.
+    func retryLoad() {
+        Task { await viewModel.load() }
     }
 
     private func confirmationTitle(for confirmation: TournamentConfirmation) -> String {
@@ -186,6 +173,27 @@ struct TournamentDetailView: View {
                 await viewModel.removePlayer(member, from: entry)
             }
         }
+    }
+}
+
+/// What a tournament's screen says while it has no tournament to draw, for the detail and its entries list alike:
+/// room kept under the title until an id-only open answers, "no longer available", and the failed first load with
+/// its Try again.
+struct TournamentEmptyState: View {
+    let phase: LoadPhase
+    let onRetry: () -> Void
+
+    private typealias Copy = AppBranding.Tournaments
+
+    var body: some View {
+        LoadPhaseRoom(phase: phase,
+                      gone: EmptyStateView(symbolName: DesignTokens.Symbols.tournament,
+                                           title: Copy.unavailable,
+                                           message: AppBranding.Groups.unavailableMessage),
+                      failed: .loadFailed(title: Copy.loadFailedTitle,
+                                          message: AppBranding.Groups.loadFailedMessage,
+                                          actionTitle: AppBranding.Groups.tryAgain,
+                                          action: onRetry))
     }
 }
 

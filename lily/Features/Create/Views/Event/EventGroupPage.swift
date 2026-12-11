@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// The event flow's hosting-group step, one idea: where the event lives. On the walk exactly when the attempt may
-/// choose (the groups flag on, nothing locked by the seed, a group to host in at opening); the eligible-groups read
-/// shows as a disabled placeholder until it lands, and No group keeps the event open. The step owns no issues: an
-/// optional choice has nothing to refuse.
+/// choose (the groups flag on, nothing locked by the seed, a group to host in at opening); No group keeps the
+/// event open. The step owns no issues: an optional choice has nothing to refuse.
 struct EventGroupPage<Model: EventDraftEditing>: View {
     let wizard: any CreationWizardControlling
     @Bindable var viewModel: Model
@@ -15,7 +14,8 @@ struct EventGroupPage<Model: EventDraftEditing>: View {
     var body: some View {
         WizardStepScaffold(wizard: wizard, step: Self.step, onCancel: onCancel) {
             groupCard
-            // Keyed like the row's read-only state, so a groups change since the opening still reads explained.
+            // Keyed like the row's read-only state, so a groups change since the opening still reads explained;
+            // a list not read yet is not an empty one.
             if viewModel.hasLoadedGroups && viewModel.eligibleGroups.isEmpty {
                 Text(Copy.noEligibleGroups)
                     .font(LilyTheme.Fonts.caption)
@@ -24,22 +24,14 @@ struct EventGroupPage<Model: EventDraftEditing>: View {
         }
     }
 
-    /// The shared group row, which draws its own title and opens on a tap anywhere across it (the owner's fourth
-    /// round); until the groups read lands the row is a bare placeholder, so the choice never flickers into place.
+    /// The shared group row, which draws its own title and opens on a tap anywhere across it. It waits for
+    /// nothing: the wizard reads the groups as it opens, without a request, and this step is never its first.
     private var groupCard: some View {
         GlassCard {
-            if viewModel.hasLoadedGroups {
-                HostingGroupRow(lockedGroup: viewModel.lockedGroup,
-                                showsNoEligibleGroups: viewModel.eligibleGroups.isEmpty,
-                                eligibleGroups: viewModel.eligibleGroups,
-                                selection: $viewModel.draft.group)
-            } else {
-                HStack(spacing: DesignTokens.Spacing.md) {
-                    Text(Copy.group)
-                    Spacer()
-                    ProgressView()
-                }
-            }
+            HostingGroupRow(lockedGroup: viewModel.lockedGroup,
+                            showsNoEligibleGroups: viewModel.eligibleGroups.isEmpty,
+                            eligibleGroups: viewModel.eligibleGroups,
+                            selection: $viewModel.draft.group)
         }
     }
 }

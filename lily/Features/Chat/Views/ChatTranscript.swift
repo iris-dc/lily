@@ -11,8 +11,8 @@ import SwiftUI
 /// each frame pinned the rows above move up with it, and nothing slides on its own; a sent message keeps its bubble's
 /// row (`ChatRow.id`) and its height, so the confirmation swaps the bubble in place and moves nothing. Every report while
 /// a row arrives, and in the first moments on screen, is logged at debug, and a line per arrival sums the motion up
-/// (`ArrivalMotion`). A room the cache missed lays its first page out under a spinner and fades it in once the layout
-/// has settled (`FirstPageReveal`).
+/// (`ArrivalMotion`). A room the cache missed lays its first page out hidden and fades it in once the layout has
+/// settled (`FirstPageReveal`).
 struct ChatTranscript: View {
     let viewModel: ChatViewModel
     let dependencies: AppDependencies
@@ -71,7 +71,6 @@ struct ChatTranscript: View {
             // No spacing, so the end marker is the content's end and pins leave the last row where the padding puts it.
             VStack(spacing: 0) {
                 LazyVStack(spacing: DesignTokens.Spacing.xs) {
-                    olderPageSlot
                     ForEach(rows) { row in
                         ChatRowView(row: row,
                                     viewModel: viewModel,
@@ -107,7 +106,7 @@ struct ChatTranscript: View {
         .environment(\.viewerHero, hero)
         .messageLinkOpening(MessageLinkOpener(inviteLinks: dependencies.inviteLinks, logger: dependencies.logger))
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { hero.viewport = $0 })
-        .overlay { spinner }
+        .overlay { firstPageWait }
         .onChange(of: viewModel.isAwaitingHistory) { historyEnded() }
         .onArrival(perform: screenArrived, onDeparture: screenDeparted)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
@@ -209,15 +208,6 @@ struct ChatTranscript: View {
     private func blockButton(for row: MessageRow) -> some View {
         Button(AppBranding.Moderation.block, role: .destructive) {
             Task { await viewModel.block(senderOf: row.message) }
-        }
-    }
-
-    /// A fixed slot above the oldest row while there is a page before, so the spinner never shifts the content.
-    @ViewBuilder private var olderPageSlot: some View {
-        if viewModel.hasOlder {
-            ProgressView()
-                .opacity(viewModel.isLoadingOlder ? 1 : 0)
-                .frame(height: DesignTokens.Layout.olderPageSlotHeight)
         }
     }
 

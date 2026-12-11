@@ -16,6 +16,11 @@ nonisolated struct CoachFilter: Hashable, Sendable {
 
     var isActive: Bool { self != CoachFilter() }
 
+    /// How many criteria are set: what the filter button counts.
+    var activeCount: Int {
+        [sport != nil, maxDistanceMeters != nil, maxPrice != nil, minRating != nil, !days.isEmpty].filter { $0 }.count
+    }
+
     /// `origin` is the reference point for the distance criterion. Without one (location denied or not yet known)
     /// distance cannot be judged, so that criterion is skipped rather than hiding every coach.
     func matches(_ coach: Coach, from origin: Coordinate?) -> Bool {

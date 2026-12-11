@@ -4,8 +4,8 @@ import Foundation
 /// applies. Apart from the loading logic so each file stays readable; every stored property lives in the main type.
 extension EventListViewModel {
     /// Nothing to show yet: no snapshot and no answer, from the first frame through the location wait and the first load,
-    /// so the screen spins rather than saying "nothing yet" before the list was asked. Later loads keep the current
-    /// content (and its refresh spinner) on screen.
+    /// so the screen waits rather than saying "nothing yet" before the list was asked. Later loads keep the current
+    /// content (and the pull-to-refresh mark) on screen.
     var isInitialLoad: Bool { !startedFromSnapshot && !freshness.hasLoaded && !loadFailed }
 
     /// What a segment drawing this list shows now.

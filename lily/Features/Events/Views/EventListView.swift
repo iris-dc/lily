@@ -23,8 +23,9 @@ struct EventListView<Header: View>: View {
     @State var mapPanelReach: CGFloat = 0
     /// The height of the area the "+" floats in.
     @State private var floatingAreaHeight: CGFloat = 0
-    /// The header's measured height: a spinner or empty state is centred in what the screen leaves under it.
-    @State var headerHeight: CGFloat = 0
+    /// How far down the scroll content the list's part starts, under the filter's line and the header: the wait or
+    /// an empty state is centred in what the screen leaves under that.
+    @State var stateTop: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.layoutMode) private var layoutMode
 
@@ -141,7 +142,7 @@ struct EventListView<Header: View>: View {
 
     /// The map beside the content column: always there, nothing floating over it, its panel at its own bottom.
     private var mapPane: some View {
-        EventsMapView(viewModel: viewModel, panelReach: .constant(0), host: mapHost)
+        EventsMapView(viewModel: viewModel, panelReach: .constant(0), host: mapHost, showsFilterLine: false)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.exploreMapPane)
     }

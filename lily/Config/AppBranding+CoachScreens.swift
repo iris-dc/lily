@@ -54,6 +54,9 @@ nonisolated extension AppBranding.Coaches {
             String(format: localized("No coach here lists prices in %@"), currencyCode)
         }
         static var anyRating: String { localized("Any (rating)") }
+        /// The filter's line on Find: a price cap and a rating floor in words.
+        static func upTo(_ price: String) -> String { localized("up to \(price)") }
+        static func ratedFrom(_ rating: String) -> String { localized("\(rating)+ rating") }
         static func show(_ count: Int) -> String { localized("Show \(count) coaches") }
         /// The submit while the answer for a newly chosen sport is still out, so no count can be promised.
         static var showPending: String { localized("Show coaches") }

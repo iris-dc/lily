@@ -104,4 +104,16 @@ struct MockEventRepositoryTests {
         #expect(events.contains { $0.isNearlyFull })
         #expect(events.contains { !$0.isNearlyFull && !$0.isFull && $0.participantCount > 0 })
     }
+
+    /// `-mock-shared-venue`: two more games on the spot of an existing one, so its pin stands for three.
+    @Test func theSharedVenueFixturesStandOnOneSpotWithAnExistingGame() async throws {
+        let repository = MockEventRepository(now: .now, identity: FakeIdentityProvider(), logger: SpyLogger(), sharedVenue: true)
+        let events = try await repository.events(in: .upcoming, near: nil)
+
+        let stacks = EventMapStack.stacks(of: events.map(MapEntry.event))
+        let shared = try #require(stacks.first { $0.entries.count > 1 })
+        #expect(shared.entries.count == 3)
+        #expect(shared.entries.map(\.title).contains("Sunrise yoga"))
+        #expect(stacks.filter { $0.entries.count > 1 }.count == 1, "every other spot keeps one game")
+    }
 }

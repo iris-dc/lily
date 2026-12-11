@@ -25,6 +25,7 @@ struct ConversationList: View {
                     .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 AvatarRowDivider()
                 rooms
+                    .arrivalFade(on: roomsState)
             }
             .padding(.vertical, DesignTokens.Spacing.md)
             .padding(.bottom, DesignTokens.Spacing.xxl)
@@ -38,18 +39,28 @@ struct ConversationList: View {
         }
     }
 
+    /// What stands under the inbox row. Chats draws rooms of every kind, so emptiness is judged on all of Mine; the
+    /// rooms kept from the last run are an answer, shown from the first frame while Mine is asked again, and a
+    /// reload over an empty answer changes nothing on screen.
+    static func roomsState(of myGroups: MyGroupsStore) -> ListState {
+        ListState(isInitialLoad: myGroups.isInitialLoad, isEmpty: myGroups.groups.isEmpty, loadFailed: myGroups.loadFailed)
+    }
+
+    private var roomsState: ListState { Self.roomsState(of: myGroups) }
+
     @ViewBuilder private var rooms: some View {
-        if !myGroups.groups.isEmpty {
+        switch roomsState {
+        case .content:
             GroupRowList(groups: myGroups.groups,
                          unread: dependencies.unreadCenter,
                          selectedID: selectedRoomID,
                          rowMenu: rowMenu,
                          onOpen: onOpenRoom)
-        } else if myGroups.isLoading {
-            ProgressView()
+        case .loading:
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.lg)
-        } else {
+        case .empty, .failed:
             noRooms
         }
     }

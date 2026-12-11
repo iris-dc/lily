@@ -83,8 +83,8 @@ final class TournamentListViewModel {
         snapshots.save(next, for: ListSnapshotKey(list: scope.snapshotList, userID: userID))
     }
 
-    /// True until the first answer, success or failure, so a screen shows its spinner through a location wait and never
-    /// an empty state before the list was asked; a snapshot, empty or not, is an answer the screen can show meanwhile.
+    /// True until the first answer, success or failure, so a screen keeps its room through a location wait and never
+    /// shows an empty state before the list was asked; a snapshot, empty or not, is an answer it can show meanwhile.
     var isInitialLoad: Bool { !startedFromSnapshot && !freshness.hasLoaded && !loadFailed }
     var listState: ListState {
         ListState(isInitialLoad: isInitialLoad, isEmpty: visibleTournaments.isEmpty, loadFailed: loadFailed)

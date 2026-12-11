@@ -38,7 +38,7 @@ struct DiscoverTournamentsView: View {
 
     @ViewBuilder private var content: some View {
         if viewModel.isInitialLoad {
-            ProgressView()
+            LoadingSpace()
         } else if viewModel.visibleTournaments.isEmpty {
             refreshableScroll {
                 emptyState.readableColumn().containerRelativeFrame(.vertical)

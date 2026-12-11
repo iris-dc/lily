@@ -3,8 +3,9 @@ import SwiftUI
 /// My sessions: the caller's bookings as an agenda in four sections. What waits for the coach comes first, each
 /// request with its way to withdraw it; then the confirmed sessions, whose cancel asks first; then what was called
 /// off before its time came; then everything that is over, each with how it stands, and "Rate" on a finished
-/// session not reviewed yet, which raises the review sheet. A card opens its coach's page. A guest is asked to
-/// sign in instead. Scrolling and pull-to-refresh are the root's.
+/// session not reviewed yet, which raises the review sheet. A card opens its coach's page, whose coach is fetched
+/// ahead once the cards are known. A guest is asked to sign in instead. The first answer fades in where it was
+/// awaited. Scrolling and pull-to-refresh are the root's.
 struct MySessionsView: View {
     @State private var viewModel: MySessionsViewModel
     private let dependencies: AppDependencies
@@ -25,13 +26,14 @@ struct MySessionsView: View {
                 .padding(.top, DesignTokens.Spacing.xl)
         case .overview:
             content
+                .arrivalFade(on: viewModel.state)
         }
     }
 
     @ViewBuilder private var content: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.xxl)
         case .failed:
@@ -60,6 +62,8 @@ struct MySessionsView: View {
             section(Copy.calledOff, agenda.calledOff, identifier: AccessibilityIdentifiers.sessionsCalledOff)
             section(Copy.past, agenda.past, identifier: AccessibilityIdentifiers.sessionsPast)
         }
+        // Offered again whenever the cards change; only a coach the session does not hold is asked for.
+        .onChange(of: agenda, initial: true) { viewModel.preloadCoaches() }
         .alert(item: $viewModel.confirmation,
                title: { _ in Copy.cancelTitle },
                actions: { booking in

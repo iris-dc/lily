@@ -26,6 +26,28 @@ extension EventListViewModel {
         updateFilter { $0.clear() }
     }
 
+    /// Back to the defaults from the line on the screen rather than the panel, so it reports itself.
+    func resetFilter() {
+        clearFilter()
+        recordFilterApplied()
+    }
+
+    /// The criteria in words while the filter narrows anything: what the screen says beside the button's count.
+    var filterLine: String? {
+        filter.isActive ? EventFilterLine(filter).text : nil
+    }
+
+    /// The tournaments Explore shows beside the games, on the screen and on the map: the filter's sports and
+    /// radius narrow them too.
+    func narrowed(_ tournaments: [Tournament]) -> [Tournament] {
+        tournaments.filter { filter.matches($0, from: userLocation) }
+    }
+
+    /// The groups in Explore's carousel, narrowed like the tournaments.
+    func narrowed(_ groups: [SportGroup]) -> [SportGroup] {
+        groups.filter { filter.matches($0, from: userLocation) }
+    }
+
     /// Lifts every criterion, the default radius included: the way out when the defaults alone hide every event.
     /// Reached from the empty state rather than the panel, so it reports itself.
     func showEverything() {

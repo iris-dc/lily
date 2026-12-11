@@ -246,20 +246,8 @@ extension LilySmokeTests {
         XCTAssertTrue(app.navigationBars["Kickers Cup"].waitForExistence(timeout: 5), "a team is entered on the page")
     }
 
-    /// A pin by its title. The panel's heading carries the same words as text, so the pin is asked for by its kind.
-    @MainActor
-    private func mapPin(_ title: String) -> XCUIElement {
-        app.otherElements[title].firstMatch
-    }
-
-    /// Brings the map close enough for the fixtures' pins to stand apart.
-    @MainActor
-    private func zoomMapIn() {
-        app.maps.firstMatch.pinch(withScale: 3, velocity: 3)
-    }
-
-    /// Leaves the games of one type on the map, through the filter sheet; the tournaments' pins stay. The less
-    /// common types are folded behind the sheet's "See all".
+    /// Leaves the games and tournaments of one type on the map, through the filter sheet. The less common types
+    /// are folded behind the sheet's "See all".
     @MainActor
     private func keepOnMap(type: String) {
         app.buttons["events-filter"].tap()
@@ -270,14 +258,6 @@ extension LilySmokeTests {
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()
         app.buttons["Done"].tap()
-    }
-
-    @MainActor
-    private func selectOnMap(_ pin: XCUIElement, showing panel: XCUIElement) {
-        XCTAssertTrue(pin.waitForExistence(timeout: 10))
-        waitUntilHittableAndStill(pin)
-        pin.tap()
-        XCTAssertTrue(panel.waitForExistence(timeout: 5))
     }
 
     /// A point of the map well clear of the pin and of the title under it.

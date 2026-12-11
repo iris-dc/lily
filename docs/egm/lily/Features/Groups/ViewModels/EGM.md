@@ -51,8 +51,13 @@ them are in [Views](../Views/EGM.md).
   and a private `AppError` extension (`isGroupConflict`, `leavesOutcomeUnknown`, `needsGroupRefresh`)
   [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift`:`GroupDetailViewModel`].
 - `GroupLoaderViewModel`: `enum State: Equatable { loading, loaded(SportGroup), notFound, failed }`; `let ref:
-  EventGroupRef`, `private(set) state`; `loadIfNeeded()`, `load()`; `init(ref:, repository:, errorCenter:, logger:)`
-  [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.State`].
+  EventGroupRef`, `private(set) state`; `loadIfNeeded()`, `load()`; `init(ref:, repository:, errorCenter:, logger:)`;
+  and since 2026-12-10 `group: SportGroup?` (the payload of `.loaded`; the private `hasLoadedGroup` it replaced is
+  gone) with `phase: LoadPhase` ([Changes](../../../Core/Changes/EGM.md)), the state without the group it carries
+  (`.loading` is `.waiting`, `.loaded` `.arrived`, `.notFound` `.gone`, `.failed` `.failed`), which the screen's
+  fades are keyed by
+  [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.State`,
+  `GroupLoaderViewModel.group`, `GroupLoaderViewModel.phase`].
 - `InvitePeopleViewModel`: `typealias Content = CandidateListContent` (`loading`, `failed`, `nobody`, `noMatches`,
   `people`; the enum moved to [Models](../Models/EGM.md) 2026-12-01, shared with a group chat's picker); `let target: InviteTarget`,
   `private(set)` `candidates`, `isLoading`, `loadFailed`, `sendingUserIDs: Set<String>`, settable `query`; computed
@@ -160,8 +165,12 @@ them are in [Views](../Views/EGM.md).
   the store holds the id; `recordViewed()` records once per instance
   [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift`:`GroupDetailViewModel.showsOpenChat`].
 - Loader: `loadIfNeeded()` fetches only while `.loading`; `load()` keeps a loaded group on screen through a reload or
-  a non-`groupNotFound` failure; `.groupNotFound` always gives `.notFound`
-  [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.load`].
+  a non-`groupNotFound` failure; `.groupNotFound` always gives `.notFound`; `phase` moves only when the case of
+  `state` does, so a group reloaded in place is no new phase
+  (`GroupLoaderViewModelTests.thePhaseAndTheGroupFollowTheState`; the reload is read while its request is held
+  in `aReloadKeepsThePhaseAndTheGroupWhileItsRequestIsOut`)
+  [`lily/Features/Groups/ViewModels/GroupLoaderViewModel.swift`:`GroupLoaderViewModel.load`,
+  `GroupLoaderViewModel.phase`].
 - Invite: `load()` is dropped while loading; `invite` is dropped for an unknown, already invited or in-flight
   candidate; `visible` is `candidates.matching(query)` (`localizedStandardContains`, no debounce) and `content` is
   `CandidateListContent(hasLoaded:loadFailed:isEmpty:hasMatches:)`, both shared with `PeoplePicker` since 2026-12-01:

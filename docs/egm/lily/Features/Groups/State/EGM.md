@@ -49,7 +49,7 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
 - `listState` folds the snapshot seed into the shared rule exactly as the two list view models do (`isInitialLoad =
   !startedFromSnapshot && !hasLoaded && !loadFailed`), with emptiness judged on `communities` because that is what
   Home's Groups pane draws: an empty stored snapshot is the empty hint from the first frame and a failed first load
-  answers `.failed`, never a spinner that cannot end; `clear()` resets the flag with the loader
+  answers `.failed`, never a wait that cannot end; `clear()` resets the flag with the loader
   [`lily/Features/Groups/State/MyGroupsStore.swift`:`MyGroupsStore.listState`].
 - Snapshots are keyed per caller: `ListSnapshotKey(list: AppConfig.Lists.mineGroupsSnapshot, userID:)` with
   `mineGroupsSnapshot = "groups-mine"`; `saveSnapshot` is skipped when there is no current user, so a signed-out clear

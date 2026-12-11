@@ -95,17 +95,16 @@ struct EntryRow: View {
     }
 }
 
-/// One vertical footprint for whatever stands in the segment's slot: the preview's spinner and the empty entries line
-/// share it, so the participation control below keeps its place when the fetch answers with nobody in.
+/// One vertical footprint for whatever stands in the segment's slot: the room a preview keeps and the empty entries
+/// line share it, so the participation control below keeps its place when the fetch answers with nobody in.
 struct TournamentSegmentSlot<Content: View>: View {
     var alignment: Alignment = .center
     @ViewBuilder let content: Content
 
     var body: some View {
         ZStack(alignment: alignment) {
-            // Hidden copies of the slot's occupants fix one floor; the failed preview's Try again measures tallest.
-            ProgressView()
-                .hidden()
+            // Hidden copies of the slot's taller occupants fix one floor; the failed preview's Try again measures
+            // tallest, and the room a preview keeps is smaller than either.
             Text(AppBranding.Tournaments.noEntries)
                 .font(.subheadline)
                 .hidden()
@@ -116,5 +115,24 @@ struct TournamentSegmentSlot<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: alignment)
         .padding(.vertical, DesignTokens.Spacing.xl)
+    }
+}
+
+/// What stands under the opener's copy where the fetch will bring the rest: the room kept for it, or Try again
+/// fading into it once the fetch failed.
+struct TournamentPreviewRoom: View {
+    let loadFailed: Bool
+    let onRetry: () -> Void
+
+    var body: some View {
+        Group {
+            if loadFailed {
+                Button(AppBranding.Groups.tryAgain, action: onRetry)
+                    .lilyGlassButton(sizing: .fitted)
+            } else {
+                LoadingSpace()
+            }
+        }
+        .arrivalFade(on: loadFailed)
     }
 }

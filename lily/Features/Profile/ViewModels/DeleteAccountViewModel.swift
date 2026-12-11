@@ -20,6 +20,11 @@ nonisolated struct DeletionConsequence: Equatable, Identifiable {
 /// the confirm, a 401 (`.sessionExpired`) or `USER_NOT_FOUND` is the deletion landing (`DeletionSettle`), never a failure.
 @Observable
 final class DeleteAccountViewModel {
+    /// Where the flow stands, in the order it runs.
+    nonisolated enum Stage: Hashable, Sendable {
+        case summary, deleting, deleted
+    }
+
     /// The advisory preview; `nil` while it loads or when it failed, which blocks nothing — the backend re-derives
     /// everything on execute, so a failed preview must never stand between the caller and erasure.
     private(set) var plan: DeletionPlan?
@@ -49,6 +54,12 @@ final class DeleteAccountViewModel {
 
     /// Locked while the deletion runs and on the acknowledgment: past the confirm, the acknowledge tap is the only way out.
     var isLocked: Bool { isDeleting || isDeleted }
+
+    /// What the page draws: the summary until the confirm, the locked wait, then the acknowledgment.
+    var stage: Stage {
+        if isDeleted { return .deleted }
+        return isDeleting ? .deleting : .summary
+    }
 
     /// One consequence row per non-zero count, the zero-count rows dropped (the relocation contract's rendering
     /// rule); the always-true messages sentence is the view's and renders whatever this answers.

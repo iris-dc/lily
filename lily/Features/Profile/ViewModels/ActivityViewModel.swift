@@ -3,7 +3,7 @@ import Observation
 
 /// The caller's own history on Profile: the games they joined that have started (`EventScope.past`) and the finished
 /// tournaments among their rooms (`.mine` keeps them; a cancelled one is no history, as on a profile's shared lists).
-/// Both lists land in one state, so the screen shows one spinner and one retry for all of it.
+/// Both lists land in one state, so the screen has one wait and one retry for all of it.
 @Observable
 final class ActivityViewModel {
     enum State: Equatable {
@@ -43,6 +43,16 @@ final class ActivityViewModel {
     var activity: Activity? {
         if case .loaded(let activity) = state { return activity }
         return nil
+    }
+
+    /// The state without its lists: what the screen's fade runs on, so a history reloaded in place, or folded and
+    /// unfolded, is no new phase.
+    var phase: LoadPhase {
+        switch state {
+        case .loading: .waiting
+        case .loaded: .arrived
+        case .failed: .failed
+        }
     }
 
     /// The latest rows up to the visible count: long lists open folded so a year of games is not one endless wall.

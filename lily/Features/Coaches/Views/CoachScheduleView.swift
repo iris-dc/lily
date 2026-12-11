@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The schedule page behind "Book a session": the offer on top, then the week of the device's calendar as a grid of
 /// the offer's starts, free ones to choose from and taken ones dim, with the ways to the weeks around it. The pinned
-/// bar spells the chosen start and leads on to the request, the page's one sheet. The view model decides what is on
-/// screen; this draws it and keeps it loaded.
+/// bar spells the chosen start and leads on to the request, the page's one sheet. The offer, the week's header and
+/// its days stand from the first frame; the starts fade in under them when they answer. The view model decides
+/// what is on screen; this draws it and keeps it loaded.
 struct CoachScheduleView: View {
     @State private var viewModel: CoachScheduleViewModel
     private let errorCenter: ErrorCenter
@@ -60,9 +61,7 @@ struct CoachScheduleView: View {
             VStack(spacing: DesignTokens.Spacing.md) {
                 VStack(spacing: DesignTokens.Spacing.lg) {
                     head
-                    if case .grid(let grid) = viewModel.state {
-                        CoachWeekDayHeader(grid: grid, format: format)
-                    }
+                    dayHeader
                 }
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 .padding(.top, DesignTokens.Spacing.sm)
@@ -91,6 +90,18 @@ struct CoachScheduleView: View {
         }
     }
 
+    /// The day columns' head. The week's days are known before its starts are, so it stands through every state
+    /// and nothing under it moves; a day turns on when the answer holds a start on it.
+    private var dayHeader: some View {
+        CoachWeekDayHeader(grid: headGrid, format: format)
+            .animation(.arrival, value: viewModel.state.phase)
+    }
+
+    private var headGrid: WeekGrid {
+        if case .grid(let grid) = viewModel.state { return grid }
+        return WeekGrid(span: viewModel.week)
+    }
+
     /// `nil` where there is no such week to show, which turns the arrow off.
     private var previousWeek: (() -> Void)? {
         guard viewModel.canShowPreviousWeek else { return nil }
@@ -102,10 +113,16 @@ struct CoachScheduleView: View {
         return { viewModel.showNextWeek() }
     }
 
-    @ViewBuilder private var week: some View {
+    /// What the week holds, one state fading into the next where it stands.
+    private var week: some View {
+        weekContent
+            .arrivalFade(on: viewModel.state.phase)
+    }
+
+    @ViewBuilder private var weekContent: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.xxl)
         case .grid(let grid):

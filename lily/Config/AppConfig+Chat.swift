@@ -19,8 +19,8 @@ nonisolated extension AppConfig {
         static let maxCatchUpPages = 3
         static let maxConcurrentCatchUps = 3
         /// How many rooms the Chats list warms with their first page when it appears — the first of Mine's order
-        /// that hold no cached history — so a room opens on its rows instead of a spinner; a warmed or opened room
-        /// costs nothing on later appearances. Kept at the resume budget's scale above.
+        /// that hold no cached history — so a room opens on its rows instead of waiting for them; a warmed or opened
+        /// room costs nothing on later appearances. Kept at the resume budget's scale above.
         static let preloadedRoomCount = 5
         /// A room whose warm-up failed is not asked again before this has passed: one request per room per interval
         /// against a dead backend, not one per tab visit.

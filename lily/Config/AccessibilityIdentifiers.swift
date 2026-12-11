@@ -19,7 +19,13 @@ nonisolated enum AccessibilityIdentifiers {
     static let filterAttendeesAny = "filter-attendees-any"
     /// The time-of-day chips in the filter sheet: "Any", then one per part of the day.
     static let filterTimeAny = "filter-time-any"
+    /// The line that says the filter is on, above Explore's list and over its map: its words and its Reset.
+    static let filterLine = "filter-line"
+    static let filterLineText = "filter-line-text"
+    static let filterLineReset = "filter-line-reset"
     static let eventsMap = "events-map"
+    /// The invisible stand-in where content is still on its way (`LoadingSpace`).
+    static let loadingSpace = "loading-space"
     /// The panel the map pulls up for the selected pin, its grabber and close button, the link to the event's page
     /// and its actions.
     static let mapSelectedCard = "map-selected-card"

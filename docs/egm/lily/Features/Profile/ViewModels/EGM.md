@@ -30,8 +30,13 @@ the device.
 - `@Observable final class DeleteAccountViewModel`
   `[lily/Features/Profile/ViewModels/DeleteAccountViewModel.swift:DeleteAccountViewModel]` (2026-11-07, the deletion
   contract): `init(repository: any MeRepository, session: any AccountDeletionSession, errorCenter: ErrorCenter,
-  logger: any Logging, sleep: Sleep = systemSleep)`; state `plan: DeletionPlan?`, `isLoadingPlan`, `isDeleting`,
-  `isDeleted`, derived `isLocked` (`isDeleting || isDeleted`) and `summaryRows` (`nonisolated static
+  logger: any Logging, sleep: Sleep = systemSleep)`; state `plan: DeletionPlan?`, `isLoadingPlan` (no view reads
+  it since 2026-12-10, when the summary's spinner left; `prepare()` still guards its one load on it), `isDeleting`,
+  `isDeleted`, derived `isLocked` (`isDeleting || isDeleted`), `stage: Stage` (2026-12-10: `nonisolated enum Stage:
+  Hashable, Sendable { summary, deleting, deleted }`, what the page draws and fades between — `deleted` once
+  `isDeleted`, else `deleting` while `isDeleting`, else `summary`, so a refusal before the claim returns it to
+  `summary`; `DeleteAccountViewModelTests.confirmLocksPollsUntilLandedAndWaitsForTheAcknowledgment` and
+  `aRefusalBeforeTheClaimBacksTheFlowOut` pin it) and `summaryRows` (`nonisolated static
   rows(for: DeletionPlan?) -> [DeletionConsequence]`, one `AppBranding.DeleteAccount` plural row per non-zero count in
   the plan's field order, zero-count rows dropped — the relocation contract's pinned rendering rule; the always-true
   messages sentence is the view's); `prepare() async`, `confirmDeletion() async`, `acknowledge() async`.
@@ -50,6 +55,10 @@ the device.
   `init(events: any EventRepository, tournaments: any TournamentRepository, errorCenter: ErrorCenter,
   logger: any Logging)`; `enum State { loading, loaded(Activity), failed }`, `nonisolated struct Activity
   { events: [EventSummary], tournaments: [TournamentSummary] }`, `private(set) var state`, `var activity: Activity?`;
+  `phase: LoadPhase` ([Changes](../../../Core/Changes/EGM.md); `.waiting`, `.arrived` or `.failed`, never
+  `.gone`; 2026-12-10: the state without the lists it carries, what the screen's `arrivalFade(on:)` is keyed by,
+  so a reload or a fold is no new phase; `ActivityViewModelTests.thePhaseFollowsTheStateWithoutTheLists` reads
+  it while the reload's request is held, and `aReloadKeepsTheHistory` the history the same way);
   `load() async`; `visibleGames` / `visibleTournaments`, `hasMoreGames` / `hasMoreTournaments`,
   `canShowLessGames` / `canShowLessTournaments`, `showMoreGames()` / `showMoreTournaments()`,
   `showLessGames()` / `showLessTournaments()` and the counts behind them (2026-11-25, the fold; the way back

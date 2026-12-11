@@ -1,17 +1,21 @@
 import SwiftUI
 
 /// The public groups above the Explore list: a "Groups" heading with "See all" and two rows of tiles, through
-/// `TileCarousel`, shown once Discover has answered with at least one group.
+/// `TileCarousel`, shown while there is at least one group to show: what Discover answered, as the screen's filter
+/// leaves it.
 struct GroupCarousel: View {
+    /// Tells each tile its distance.
     let viewModel: DiscoverGroupsViewModel
+    let groups: [SportGroup]
 
     var body: some View {
-        TileCarousel(items: viewModel.groups,
+        TileCarousel(items: groups,
                      title: AppBranding.Groups.title,
                      seeAll: DiscoverGroupsDestination(),
                      seeAllIdentifier: AccessibilityIdentifiers.groupsSeeAll,
                      identifier: AccessibilityIdentifiers.groupCarousel,
-                     rows: DesignTokens.Layout.groupCarouselRows,
+                     // A single group, as a filter may leave, takes one row and no empty second one.
+                     rows: min(DesignTokens.Layout.groupCarouselRows, max(groups.count, 1)),
                      tileHeight: DesignTokens.Layout.groupTileHeight) { group, fillsWidth in
             GroupTileGrid.tile(for: group, distance: viewModel.distanceText(for: group), fillsWidth: fillsWidth)
         }
@@ -42,7 +46,7 @@ struct GroupTileGrid: View {
     let discover = dependencies.makeDiscoverGroupsViewModel()
     NavigationStack {
         ContentScreen {
-            GroupCarousel(viewModel: discover)
+            GroupCarousel(viewModel: discover, groups: discover.groups)
         }
     }
     .task {

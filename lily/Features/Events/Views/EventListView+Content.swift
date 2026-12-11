@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// Names the scroll content's own space, in which the list's part is placed.
+nonisolated private enum ExploreColumn: Hashable {
+    case space
+}
+
 /// The sign-in sheet, the create intents and the content states of the list, apart from the screen's composition in
 /// `EventListView.swift`, so the type body stays under SwiftLint's 200-line limit (the two together are over it).
 extension EventListView {
@@ -106,11 +111,16 @@ extension EventListView {
         }
     }
 
-    /// Each state in a `refreshableScroll` of its own, so a state change starts the scroll afresh.
-    @ViewBuilder
+    /// Each state in a `refreshableScroll` of its own, so a state change starts the scroll afresh; one state fades
+    /// into the next.
     var listContent: some View {
+        listStates.arrivalFade(on: viewModel.screenState)
+    }
+
+    @ViewBuilder
+    private var listStates: some View {
         switch viewModel.screenState {
-        case .loading: refreshableScroll { stateSlot { ProgressView() } }
+        case .loading: refreshableScroll { stateSlot { LoadingSpace() } }
         case .failed: refreshableScroll { stateSlot { loadFailedState } }
         case .empty: refreshableScroll { stateSlot { emptyState } }
         case .filteredOut: refreshableScroll { stateSlot { filteredOutState } }
@@ -149,30 +159,33 @@ extension EventListView {
                        message: AppBranding.exploreEmptyMessage)
     }
 
-    /// A spinner or an empty state centred in what the screen leaves under the header, so it reads as the screen's
-    /// state with the header in view and clear of the tab bar at rest (a fixed share of the screen runs under the bar
-    /// once the header is tall). The clear colour is the floor: a state taller than the room left (a tall header on a
-    /// short phone) keeps its own height and scrolls into view.
+    /// The wait or an empty state centred in what the screen leaves under the filter's line and the header, so it
+    /// reads as the screen's state with them in view and clear of the tab bar at rest (a fixed share of the screen
+    /// runs under the bar once the header is tall). The clear colour is the floor: a state taller than the room left
+    /// (a tall header on a short phone) keeps its own height and scrolls into view.
     func stateSlot(@ViewBuilder _ state: () -> some View) -> some View {
         ZStack {
-            Color.clear.containerRelativeFrame(.vertical) { length, _ in max(0, length - headerFootprint) }
+            Color.clear.containerRelativeFrame(.vertical) { length, _ in max(0, length - stateTop) }
             state().readableColumn()
         }
     }
 
-    /// The header's height plus the stack's spacing under it; nothing while the header shows nothing.
-    private var headerFootprint: CGFloat {
-        headerHeight > 0 ? headerHeight + DesignTokens.Spacing.xl : 0
-    }
-
-    /// The header above whatever the list shows; pull-to-refresh reloads both.
+    /// The filter's line while it narrows anything, then the header, then whatever the list shows, each a child of
+    /// the one stack, so what draws nothing leaves no gap; pull-to-refresh reloads the header and the list. Where
+    /// the list's part starts is measured in the stack's own space, which scrolling does not move.
     func refreshableScroll(@ViewBuilder _ content: @escaping () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                if let line = viewModel.filterLine {
+                    FilterLineBar(text: line, onReset: viewModel.resetFilter)
+                }
                 header()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                 content()
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(ExploreColumn.space)).minY } action: {
+                        stateTop = $0
+                    }
             }
+            .coordinateSpace(.named(ExploreColumn.space))
         }
         .refreshable {
             await refreshHeader()

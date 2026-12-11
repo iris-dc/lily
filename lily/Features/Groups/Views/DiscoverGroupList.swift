@@ -13,7 +13,7 @@ struct DiscoverGroupList: View {
 
     @ViewBuilder private var states: some View {
         if viewModel.isInitialLoad {
-            ProgressView()
+            LoadingSpace()
         } else if viewModel.nothingMatched {
             refreshableScroll { nothingFoundState.readableColumn().containerRelativeFrame(.vertical) }
         } else {
@@ -21,25 +21,20 @@ struct DiscoverGroupList: View {
         }
     }
 
-    /// The next page is asked for when the last card shows; `canLoadMore` keeps one request in flight at a time. One
-    /// column on a compact width, as many as fit on a regular one.
+    /// The next page is asked for when the last card shows and lands under it with no mark in between; `canLoadMore`
+    /// keeps one request in flight at a time. One column on a compact width, as many as fit on a regular one.
     private var cards: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            AdaptiveCardGrid(data: viewModel.groups) { group in
-                NavigationLink(value: group) {
-                    GroupCard(group: group, distance: viewModel.distanceText(for: group))
-                }
-                .buttonStyle(.plain)
-                .lilyHoverable()
-                .accessibilityIdentifier(AccessibilityIdentifiers.groupRow(group.id))
-                .onAppear {
-                    if group.id == viewModel.groups.last?.id, viewModel.canLoadMore {
-                        Task { await viewModel.loadMore() }
-                    }
-                }
+        AdaptiveCardGrid(data: viewModel.groups) { group in
+            NavigationLink(value: group) {
+                GroupCard(group: group, distance: viewModel.distanceText(for: group))
             }
-            if viewModel.isLoadingMore {
-                ProgressView().padding(DesignTokens.Spacing.lg)
+            .buttonStyle(.plain)
+            .lilyHoverable()
+            .accessibilityIdentifier(AccessibilityIdentifiers.groupRow(group.id))
+            .onAppear {
+                if group.id == viewModel.groups.last?.id, viewModel.canLoadMore {
+                    Task { await viewModel.loadMore() }
+                }
             }
         }
         .padding(.horizontal, DesignTokens.Layout.screenMargin)

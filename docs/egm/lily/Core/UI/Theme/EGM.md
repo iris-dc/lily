@@ -99,8 +99,10 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   the first language, the `var` re-reads `AppLocale.locale` on every access
   [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.DateStyles.dateTime`].
 - Glass is dark by what is under it, never by a tint (2026-12-04; the rule is in `AGENTS.md`): the plain glass is the
-  system's `.regular`, untouched, over a black underlay of `Opacity.glassUnderlay`, the same value the tab bar floats
-  over (`TabBarUnderlay`, see [Layout](../Layout/EGM.md)), which keeps the cards and the bar the same darkness. A tint
+  system's `.regular`, untouched, over a black underlay of `Opacity.glassUnderlay`. The underlay is the app's own
+  surfaces' alone: the tab bar is the system's, with nothing laid under it (2026-12-10; from 2026-12-04 until
+  then a band of the same black, `TabBarUnderlay`, lay under the bar to keep it as dark as the cards, see
+  [Layout](../Layout/EGM.md)). A tint
   is the material's own and is drawn when the system draws the material, so a black tint (the smoked glass of
   2026-12-03) could show untinted for a moment as the app came back to the front; that flash was not reproduced on the
   iOS 26.5 simulator and is unverified on the phone. A call site never writes `.glassEffect(.regular, in:)`: it writes

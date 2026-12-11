@@ -1,7 +1,7 @@
 import Foundation
 
-/// What Find shows under its search field: the cards whenever any coach passes the search and the filter, the
-/// spinner before the first answer (and while the answer for a newly chosen sport is out with nothing to show
+/// What Find shows under its search field: the cards whenever any coach passes the search and the filter,
+/// nothing before the first answer (and while the answer for a newly chosen sport is out with nothing to show
 /// meanwhile), else why there is none.
 nonisolated enum CoachFindState: Equatable, Sendable {
     case loading

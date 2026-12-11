@@ -30,7 +30,7 @@ struct TournamentMapPanelPage: View {
     private var organiser: String { Tombstone.displayName(shown.organizerName, deleted: shown.deleted) }
 
     var body: some View {
-        PullUpPanel(isExpanded: $isExpanded, hasDetails: hasDetails, onDismiss: chrome.onDismiss) {
+        PullUpPanel(isExpanded: $isExpanded, hasDetails: hasDetails, onDismiss: chrome.onDismiss, axisLock: chrome.axisLock) {
             summary
         } details: {
             details

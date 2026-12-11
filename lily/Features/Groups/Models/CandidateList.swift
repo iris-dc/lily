@@ -4,7 +4,7 @@ import Foundation
 nonisolated enum CandidateListContent: Equatable, Sendable {
     case loading, failed, nobody, noMatches, people
 
-    /// Until the candidates answered the sheet spins, or offers a retry after a failure; then nobody at all, nobody
+    /// Until the candidates answered the sheet waits, or offers a retry after a failure; then nobody at all, nobody
     /// under the typed name, or the rows.
     init(hasLoaded: Bool, loadFailed: Bool, isEmpty: Bool, hasMatches: Bool) {
         if !hasLoaded {
@@ -13,6 +13,16 @@ nonisolated enum CandidateListContent: Equatable, Sendable {
             self = .nobody
         } else {
             self = hasMatches ? .people : .noMatches
+        }
+    }
+
+    /// What the sheet fades on: the answer arriving, never a typed name turning the rows into "no matches" and
+    /// back, which would take the search field's focus with it.
+    var phase: LoadPhase {
+        switch self {
+        case .loading: .waiting
+        case .failed: .failed
+        case .nobody, .noMatches, .people: .arrived
         }
     }
 }

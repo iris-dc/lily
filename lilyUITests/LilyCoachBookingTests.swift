@@ -136,6 +136,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
         scrollUntilHittable(cancelled, maxSwipes: 6)
         cancelled.tap()
         XCTAssertTrue(app.navigationBars["Aylin Demir"].waitForExistence(timeout: 5), "a card opens its coach's page")
+        XCTAssertTrue(app.descendants(matching: .any)[CoachIDs.stats].waitForExistence(timeout: 5), "with the coach on it")
     }
 
     /// A guest is offered My sessions and asked to sign in there; signed in, their sessions show.

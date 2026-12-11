@@ -55,14 +55,20 @@ struct ActivityViewModelTests {
         #expect(logger.messages(in: .events, at: .warning).count == 1)
     }
 
-    /// A reload over a loaded history keeps it on screen while the popup reports the failure.
-    @Test func aFailedReloadKeepsTheHistory() async {
+    /// The view's task restarts on the way back from a pushed game: the history on screen stays while the reload
+    /// runs and when it fails, and the popup says why.
+    @Test func aReloadKeepsTheHistory() async {
         events.result = .success([.fixture(id: "g-1")])
         let viewModel = makeViewModel()
         await viewModel.load()
+        events.holdsRequests = true
+        let reload = Task { await viewModel.load() }
+        await settle(until: { events.requestedScopes.count == 2 })
+        #expect(viewModel.activity?.events.map(\.id) == ["g-1"], "no wait over a history already on screen")
 
         events.result = .failure(.network)
-        await viewModel.load()
+        events.releaseRequests()
+        await reload.value
 
         #expect(viewModel.activity?.events.map(\.id) == ["g-1"])
         #expect(errorCenter.current?.error == .network)
@@ -76,6 +82,33 @@ struct ActivityViewModelTests {
 
         #expect(viewModel.state == .loading)
         #expect(errorCenter.current == nil)
+    }
+
+    /// The screen fades on the phase, never on the lists: the first answer and a failure are new phases; a history
+    /// reloaded with other rows is not, neither while its request is out nor once it answered, and neither is one
+    /// unfolded, so the rows on screen keep their place.
+    @Test func thePhaseFollowsTheStateWithoutTheLists() async {
+        events.result = .success([.fixture(id: "g-1")])
+        let viewModel = makeViewModel()
+        #expect(viewModel.phase == .waiting)
+
+        await viewModel.load()
+        #expect(viewModel.phase == .arrived)
+
+        events.result = .success([.fixture(id: "g-1"), .fixture(id: "g-2")])
+        events.holdsRequests = true
+        let reload = Task { await viewModel.load() }
+        await settle(until: { events.requestedScopes.count == 2 })
+        #expect(viewModel.phase == .arrived, "a reload is no new phase while its request is out")
+        events.releaseRequests()
+        await reload.value
+        viewModel.showMoreGames()
+        #expect(viewModel.activity?.events.count == 2 && viewModel.phase == .arrived, "nor once it answered or unfolded")
+
+        events.result = .failure(.eventsUnavailable)
+        let failing = makeViewModel()
+        await failing.load()
+        #expect(failing.phase == .failed)
     }
 
     @Test func theOpenIsLoggedOncePerScreen() async {

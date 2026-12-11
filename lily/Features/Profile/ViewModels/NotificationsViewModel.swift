@@ -6,7 +6,7 @@ import Observation
 /// through `PushSyncing`; the permission itself is the system's, re-read whenever the app returns active.
 @Observable
 final class NotificationsViewModel {
-    /// `nil` until the first read answers; the screen shows a spinner that long.
+    /// `nil` until the first read answers; the screen keeps its room that long.
     private(set) var authorization: PushAuthorization?
     /// The re-registration a flip started; the screen never waits on it, tests do.
     private(set) var syncTask: Task<Void, Never>?

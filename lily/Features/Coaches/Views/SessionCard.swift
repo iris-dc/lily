@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One booking in My sessions: the coach's initials beside their name, what was booked, when and where
-/// (`SessionFacts`), and under them whatever the section offers. The lines open the coach's page; a coach whose
-/// account is gone has none.
+/// (`SessionFacts`), and under them whatever the section offers. The lines open the coach's page, handing over
+/// what the booking knows of the coach for its header; a coach whose account is gone has none.
 struct SessionCard<Actions: View>: View {
     let booking: Booking
     /// The moment the day is worded against ("Tomorrow").
@@ -13,7 +13,7 @@ struct SessionCard<Actions: View>: View {
     var body: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                NavigationLink(value: CoachDestination(id: booking.coachId)) {
+                NavigationLink(value: CoachDestination(booking: booking)) {
                     header
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)

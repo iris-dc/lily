@@ -58,7 +58,7 @@ struct FileAttachmentCard: View {
 struct FileCard<Trailing: View>: View {
     let info: FileCardInfo
     let own: Bool
-    /// The preparer is still at work: a spinner stands where the size will be.
+    /// The preparer is still at work: the name stands alone, and the size fades in on its line once it is known.
     var isPreparing = false
     @ViewBuilder let trailing: () -> Trailing
 
@@ -75,15 +75,15 @@ struct FileCard<Trailing: View>: View {
                     .font(.subheadline.weight(.medium))
                     .lineLimit(Layout.fileNameLines)
                     .multilineTextAlignment(.leading)
-                if isPreparing {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .tint(tint)
-                } else {
-                    Text(info.sizeText())
-                        .font(.caption)
-                        .opacity(DesignTokens.Opacity.fileCaption)
-                }
+                // Drawn unseen while the preparer works, so the line keeps its room and the name never moves.
+                Text(info.sizeText())
+                    .font(.caption)
+                    .opacity(isPreparing ? 0 : DesignTokens.Opacity.fileCaption)
+                    .animation(.arrival, value: isPreparing)
+                    .accessibilityHidden(isPreparing)
+                    .overlay(alignment: .leading) {
+                        if isPreparing { LoadingSpace() }
+                    }
             }
             Spacer(minLength: 0)
             trailing()

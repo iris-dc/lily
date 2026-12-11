@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// The inbox conversation: day chips and system cards anchored to the bottom like a chat, "Load earlier" above the
-/// oldest item while a page before exists, and the empty state for a quiet inbox. Opening it marks everything read,
-/// and so does an item that lands while it is open. On a compact width the tab bar hides while it is open, as in a
-/// room; on a regular width it sits in the Chats split view's detail under the tabs' top bar.
+/// oldest item while a page before exists, and the empty state for a quiet inbox. The cards the store holds are
+/// drawn at once; a first page still on its way leaves the screen bare, and what it brings (the cards, the empty or
+/// the failed state) fades in. Opening it marks everything read, and so does an item that lands while it is open.
+/// On a compact width the tab bar hides while it is open, as in a room; on a regular width it sits in the Chats
+/// split view's detail under the tabs' top bar.
 struct InboxView: View {
     @State private var viewModel: InboxViewModel
 
@@ -17,9 +19,11 @@ struct InboxView: View {
     }
 
     var body: some View {
+        // Read once: every read builds the timeline again.
+        let state = viewModel.listState
         ContentScreen {
-            list
-                .overlay { placeholder }
+            list(in: state)
+                .overlay { placeholder(for: state).arrivalFade(on: state) }
                 // The newest cards stand at the list's end, on the bottom safe area.
                 .standsOnTheWindow()
         }
@@ -30,7 +34,7 @@ struct InboxView: View {
         .onChange(of: viewModel.newestID) { Task { await viewModel.noteNewItems() } }
     }
 
-    private var list: some View {
+    private func list(in state: ListState) -> some View {
         ScrollView {
             // No spacing, so the end marker is the content's end.
             VStack(spacing: 0) {
@@ -43,6 +47,8 @@ struct InboxView: View {
                         view(for: row)
                     }
                 }
+                // Inside the scroll view, which keeps its place on the end: only the cards come and go.
+                .arrivalFade(on: state)
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 .padding(.vertical, DesignTokens.Spacing.md)
                 .readableColumn()
@@ -73,17 +79,18 @@ struct InboxView: View {
         }
     }
 
-    /// A spinner while the first page loads; the empty or failed state for an inbox with nothing to show.
-    @ViewBuilder private var placeholder: some View {
-        if viewModel.rows.isEmpty {
-            if viewModel.isInitialLoad {
-                ProgressView()
-            } else if viewModel.loadFailed {
-                EmptyStateView.loadFailed(title: Copy.loadFailedTitle,
-                                          message: AppBranding.Events.loadFailedMessage)
-            } else {
-                EmptyStateView(symbolName: DesignTokens.Symbols.inbox, title: Copy.emptyTitle, message: Copy.emptyMessage)
-            }
+    /// Nothing to see while the first page loads; the empty or failed state for an inbox with nothing to show.
+    @ViewBuilder private func placeholder(for state: ListState) -> some View {
+        switch state {
+        case .content:
+            EmptyView()
+        case .loading:
+            LoadingSpace()
+        case .failed:
+            EmptyStateView.loadFailed(title: Copy.loadFailedTitle,
+                                      message: AppBranding.Events.loadFailedMessage)
+        case .empty:
+            EmptyStateView(symbolName: DesignTokens.Symbols.inbox, title: Copy.emptyTitle, message: Copy.emptyMessage)
         }
     }
 }

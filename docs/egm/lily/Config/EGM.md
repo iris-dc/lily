@@ -5,7 +5,7 @@ Source: `lily/Config/`
 ## Overview
 
 Four `nonisolated enum` namespaces, each a root file plus `+Area.swift` files that are `nonisolated extension`s of the
-root or of one of its nested enums (96 files, about 5,600 lines). `AppConfig` is the non-visual configuration: API
+root or of one of its nested enums (99 files, about 5,700 lines). `AppConfig` is the non-visual configuration: API
 paths and base URLs, limits mirrored from the Laurel backend, launch-argument literals, feature flags, Cognito ids.
 `AppBranding` holds every user-facing string as a computed `static var` or `static func` whose body is
 `localized("English text")`, so the English text is the catalog key. `DesignTokens` holds the visual constants and
@@ -30,7 +30,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `placeSuggestionCount` 3, `placeSuggestionDebounce` 300 ms, `placeSuggestionMinimumQuery` 2,
   `placeSearchRegionMeters` 100,000 (the side of the region the geocoder and the suggestions favour around the draft's
   spot or the user; a hint only, so a city name still lands on the city); 2026-11-06;
-  `placeSuggestionTimeout` 8 s (how long a type-ahead ask may wait for MapKit's completer, 2026-11-12); plus `Creation.proposedDuration` = `.hour`, the finish time proposed when the host adds one, 2026-11-11), `Build`, `FeatureFlags`, `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22 for the circle guard),
+  `placeSuggestionTimeout` 8 s (how long a type-ahead ask may wait for MapKit's completer, 2026-11-12); plus `Creation.proposedDuration` = `.hour`, the finish time proposed when the host adds one, 2026-11-11; and, 2026-12-10, `filterLineSportsNamed` 2 (how many of the chosen sports the filter's line on the screen names before it counts the rest, `EventFilterLine`) and `mapPanelPagesDrawnAround` 2 (how many pages the map's panel draws on each side of the shown one, `MapPanelPaging.window(around:count:)`) (`lily/Config/AppConfig+Events.swift:AppConfig.Events.filterLineSportsNamed`, `AppConfig.Events.mapPanelPagesDrawnAround`)), `Build`, `FeatureFlags`, `Shell` (`lily/Config/AppConfig+Shell.swift`, returned 2026-11-22 for the circle guard),
   `Feedback`, `GroupChats` (2026-12-01), `Groups`, `Inbox`, `Interests` (`lily/Config/AppConfig+Interests.swift`,
   2026-12-01), `Moderation`, `People`, `Push` (+ `Payload`), `Realtime`, `Tournaments`, `Coaches`
   (`lily/Config/AppConfig+Coaches.swift`, 2026-12-06).
@@ -90,6 +90,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   "coach-reviews-asked"`, the name of the snapshot `ReviewPrompt` keeps per user in the `ListSnapshotStore`: the
   finished sessions the review prompt already asked this caller about on this device
   (`lily/Config/AppConfig+Coaches.swift:AppConfig.Lists.askedReviewsSnapshot`).
+  And two values of 2026-12-10, for the first frame of a coach's page: `pageCacheLimit = 120` (how
+  many coaches the session keeps for a page's first frame, room for two list answers and the coaches of the
+  caller's bookings; `InMemoryCoachCache`'s default bound) and `pagePreloadLimit = 6` (how many coaches one
+  list of bookings may fetch ahead, `CoachPreloader`; since the second review of that day the bound is on the
+  fetch-ahead's reads that are out together, whichever lists started them)
+  (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches.pageCacheLimit`,
+  `AppConfig.Coaches.pagePreloadLimit`; both readers are in `lily/Features/Coaches/Implementations`).
 - `API` (`lily/Config/AppConfig.swift:AppConfig.API`): `localBaseURL = http://localhost:8080`,
   `productionBaseURL = https://api.iskra.red`; `baseURL` is `localBaseURL` under `#if DEBUG && targetEnvironment(simulator)`,
   else `productionBaseURL`; `sendsLocalUserHeader` is `true` under `#if DEBUG`; `requestTimeout = 15`,
@@ -136,7 +143,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   waiting, and the second raises the review prompt over the shell for the mock caller's finished session, as a
   real launch raises it; without the second a mock run never raises the prompt, so no other walk meets a sheet
   (`lily/Config/AppConfig+Coaches.swift:AppConfig.LaunchArguments.mockReviewPrompt`; read by
-  `MockCoachOptions.init(arguments:logger:)`, `lily/App/AppDependencies+Coaches.swift`). Value-taking: `-api-base-url`,
+  `MockCoachOptions.init(arguments:logger:)`, `lily/App/AppDependencies+Coaches.swift`), and
+  `-mock-shared-venue` (`mockSharedVenue`, 2026-12-10, declared in `lily/Config/AppConfig+Events.swift`: with
+  the mock events it serves two more games on the spot of an existing one, so a pin that stands for several
+  things, and the pages of its panel, are walkable without a backend; without it the mock world has no such
+  pin; `lily/Config/AppConfig+Events.swift:AppConfig.LaunchArguments.mockSharedVenue`, read by the composition
+  root's mock wiring, `lily/App/AppDependencies+Repositories.swift`). Value-taking: `-api-base-url`,
   `-mock-user-id`,
   `-app-language`, `-realtime-endpoint`, `-open-url` (2026-12-02, `lily/Config/AppConfig+GroupChats.swift`: a link
   the app is opened with, as a universal link would be, since a UI test cannot tap one). `static func value(following: String, in: [String]) -> String?`;
@@ -253,7 +265,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `signInButtonTitle(for:)`, `passwordHint(minimumLength:)`, `confirmEmailSubtitle(email:)` (`hostedByTitle(for:)`
   left 2026-11-27 with the detail redesign, as did `Groups.ownedBy(name:)` and `Tournaments.organizedBy(name:)` —
   the detail screens' People card names the host and the organiser);
-  `chatsTitle` lives in `AppBranding+Inbox.swift`.
+  `chatsTitle` lives in `AppBranding+Inbox.swift`; `loading` "Loading" (2026-12-10,
+  `lily/Config/AppBranding+Loading.swift:AppBranding.loading`) is what VoiceOver reads where content is still
+  on its way (`LoadingSpace`, `lily/Core/UI/Components`); nothing on screen says it.
 - Nested namespaces: `Home` (the root file keeps `noGames`, `guestMessage`, `groupsLoadFailed` and
   `gamesLoadFailed`; the segmented Home's copy — `segmentPicker`, `eventsSegment`/`tournamentsSegment`/`groupsSegment`,
   `createEvent`/`createTournament`/`createGroup`, `noEventsTitle`/`noTournamentsTitle`/`noGroupsTitle`,
@@ -388,7 +402,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (time)" and "To (time)", a time of day where the filter's "From" and "Until" speak of dates, `delete`, `none`,
   `limit`, `message(for: HoursRuleDraft.Issue)`, and the two constants `rangeSeparator`, a dash between
   non-breaking spaces between the two ends of a run of days or of hours, and `listSeparator` ", " between the
-  runs of days a rule names; neither is localized, the ends being the system's wording; and, since the
+  runs of days a rule names (since 2026-12-10 an alias of the shared `Events.listSeparator`, so the app has
+  the one); neither is localized, the ends being the system's wording; and, since the
   review-fix pass of 2026-12-07, `showHours(_:)` "Show %@", what a gap's mark on the coach's own grid does, read
   aloud with the hours it stands for, "Show 06:00 – 16:00",
   `lily/Config/AppBranding+Coaching.swift:AppBranding.Coaches.Hours.showHours(_:)`); `Coaches.Dashboard`
@@ -464,6 +479,36 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   languages; ru, es, fr, uk, pl and pt owe a native read. (From 2026-11-06 until the map's card list was deleted
   2026-12-04 the file held that list's `eventsHere(_:)`, "%lld events here", and `moreBelow(_:)`, "+%lld more";
   both keys left the catalog.)
+- The line that says a filter is on (2026-12-10). `lily/Config/AppBranding+FilterLine.swift`, an extension of
+  `AppBranding.Events.Filter`: `anywhere` ("Anywhere", no radius at all, where the default has one),
+  `atLeastGoing(_:)` ("%lld+ going", an attendee floor in words; the sheet's chip says the number alone) and
+  `lineLabel` ("Filtered by", what VoiceOver reads before the criteria), the words `EventFilterLine` and
+  `FilterLineBar` add to the filter sheet's own
+  (`lily/Config/AppBranding+FilterLine.swift:AppBranding.Events.Filter.anywhere`,
+  `AppBranding.Events.Filter.atLeastGoing(_:)`, `AppBranding.Events.Filter.lineLabel`). Two pieces of the
+  line that are no words, and so no catalog keys: `andMore(_:_:)` in the same file, the first few names of a
+  list and how many more it holds ("Football, Tennis +2": the names, a space, "+" and the count), and in the
+  root file `Events.listSeparator`, the `static let` ", " between the names of a short list inside one caption
+  part ("Football, Tennis"), which `EventFilterLine` puts between its sports and its times of day,
+  `CoachFilterLine` between its days, and `Coaches.Hours.listSeparator` aliases
+  (`lily/Config/AppBranding+FilterLine.swift:AppBranding.Events.Filter.andMore(_:_:)`,
+  `lily/Config/AppBranding.swift:AppBranding.Events.listSeparator`). And in
+  `Coaches.Filter` (`lily/Config/AppBranding+CoachScreens.swift`), for Find's line (`CoachFilterLine`):
+  `upTo(_:)` ("up to %@", a price cap) and `ratedFrom(_:)` ("%@+ rating", a rating floor)
+  (`lily/Config/AppBranding+CoachScreens.swift:AppBranding.Coaches.Filter.upTo(_:)`,
+  `AppBranding.Coaches.Filter.ratedFrom(_:)`). With `loading`, six new catalog keys ("Loading", "Anywhere",
+  "%lld+ going", "Filtered by", "up to %@", "%@+ rating"), each in the catalog in all seven languages, the
+  catalog standing at 1,119 keys; ru, es, fr, uk, pl and pt owe a native read (`docs/notes/events.md`,
+  2026-12-10).
+- The line-holder (2026-12-10). `lily/Config/AppBranding+LineHolder.swift`, an extension of `AppBranding`:
+  `static let lineHolder = " "`, one space: text nobody reads, which keeps one line's height where the words
+  are not known yet, so they land in room that was held for them. It is no copy: it goes through no
+  `localized(...)`, has no catalog key and is the same in every language, hence a `let`. Two readers, each of
+  which declared a constant of its own until then: the hidden caption that keeps the headline's line in the
+  header of a coach's page (`lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero.title`) and the
+  name on a poll voter's row that is not known yet
+  (`lily/Features/Chat/Views/PollVotersSheet.swift:PollVotersSheet.row`)
+  (`lily/Config/AppBranding+LineHolder.swift:AppBranding.lineHolder`).
 - The Settings screen (2026-11-07, `lily/Config/AppBranding+Settings.swift`): `Settings.title` ("Settings", the
   screen's title and its link row on the profile root), `Settings.rowSubtitle` ("Language, currency and your account"),
   `Settings.privacySubtitle` ("How your data is handled") and `Settings.termsSubtitle` ("What you agree to"); the legal
@@ -536,8 +581,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `mapPanelLeave 0.1`, 2026-12-04: the fade of the map's panel as it leaves, shorter than the rise of the one
   taking its place; named `mapCardLeave` for the hours that day the panel was cards; since 2026-12-05 also how
   long the floating "+" waits before it comes down, or fades back, after a panel that has gone,
-  `RidesAbovePanel`),
+  `RidesAbovePanel`; `arrival 0.25`, 2026-12-10: the fade of content into the space it was awaited in,
+  `arrivalFade(on:)` and `Animation.arrival` of `lily/Core/UI/Layout`,
+  `lily/Config/DesignTokens.swift:DesignTokens.Duration.arrival`),
   `Layout` (`screenMargin = Spacing.lg`, `detailMargin = Spacing.xl`, `fieldHeight 50`, `controlHeight 44`, `popupMaxWidth 520`;
+  `loadingSpaceSize 20`, 2026-12-10: the room `LoadingSpace` keeps where content is awaited
+  (`lily/Config/DesignTokens.swift:DesignTokens.Layout.loadingSpaceSize`);
   the one-time code's boxes, 2026-12-03 (`CodeBoxesField`): `codeBoxHeight 56`, each box at least this tall,
   `codeBoxCursorWidth 1.5`, the accent rim of the box the next digit lands in, `codeDigitMinimumScale 0.6`, how far
   a digit shrinks at the largest type sizes;
@@ -554,7 +603,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `DesignTokens.Layout.sheetTopFadeHeight`);
   iPad `wideMinWidth 1000`, `readableWidth 720`, `cardMinWidth 340`, `cardMaxWidth 520`, `chatsSidebarIdealWidth 360`),
   `Opacity` (`glassTint 0.22`, `glassUnderlay 0.35` (2026-12-04: the black laid under every plain glass surface,
-  `LilyTheme.glass`, and under the tab bar, one value so the cards and the bar are the same darkness; it replaced
+  `LilyTheme.glass`; since 2026-12-10 under those alone, the band of the same black that lay under the tab bar
+  from 2026-12-04, `TabBarUnderlay`, being removed; it replaced
   `darkGlassTint 0.45`, the black tint of 2026-12-03, removed because a tint is the material's own),
   `secondaryOnAccent 0.82` in `+Polls.swift`, white at which reads 4.66:1 on the accent,
   `pressedTextButton 0.6` in `+Layout.swift`, ...), `Aurora` (`landingIntensity 0.85`, `contentIntensity 0.55`, `frameInterval 1/30`,
@@ -577,10 +627,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `minimizedCircleClearance` tokens were reverted 2026-11-19, the owner's call — and the in-bar overlay itself
   was reverted 2026-11-22, the composite the one badge on every width (the Shell Views contract) —,
   `badgeGlyphPointSize` 23, `badgeHeight` 20, `badgeFontSize` 13, `badgeHorizontalPadding` 5, `badgeCountCap` 99,
-  `badgeTextColor` white, `unselectedGlyphColor` white, `underlayFade 10` (2026-12-04: how far into the bar's room
-  its dark underlay comes in, `TabBarUnderlay`) (2026-11-19: the fade knobs and `paneVisibleAlpha` were
+  `badgeTextColor` white, `unselectedGlyphColor` white (2026-11-19: the fade knobs and `paneVisibleAlpha` were
   deleted with the hand-run fade; 2026-11-20: `badgeZPosition` with the platter-sibling mount; 2026-11-22: the
-  overlay machinery deleted with the revert),
+  overlay machinery deleted with the revert; 2026-12-10: `underlayFade 10`, how far into the bar's room its
+  dark underlay came in since 2026-12-04, removed with `TabBarUnderlay`: the bar is the system's own, with
+  nothing laid under it),
   and `Layout.profileCornerSize` 36 (the corner profile button's circle, 2026-11-07) with
   `Layout.profileCornerCapsuleInset` 10 (the hidden capsule's content inset the circle backs out of, owner
   correction 2026-11-08), all in `lily/Config/DesignTokens+Shell.swift`.
@@ -603,7 +654,19 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `floatingButtonPanelGap 12` (from the panel's top edge to the button's layout box; the drawn circle overhangs
   its box by about 3 pt, so about 9 pt of air shows) and
   `floatingButtonTopClearance 64` (the room kept free under the top of the map for its location button, which
-  the "+" must not ride into: where the lifted button would reach into it, the button fades away instead);
+  the "+" must not ride into: where the lifted button would reach into it, the button fades away instead), and
+  since 2026-12-10, for a spot that holds several things and for the filter's line over the map:
+  `mapPanelColumnWidth` (= `mapPanelMaxWidth + 2 * mapPanelMargin`, 436: the panel's column on a wide map, its
+  greatest width and its margins, which `EventsMapView` frames the panel's room by now that the panel keeps
+  its own side margins), `mapPanelPageSpacing 8` (between two pages of a spot that holds several),
+  `mapPanelPagePeek 24` (how much of the neighbour's edge shows beside the page), `mapPanelOverdraw 4_000` (how
+  far past its own bounds the row of pages may draw where nothing cuts it, further than any screen reaches;
+  the row's clip shape, `ColumnSides`) and `mapControlsReserve` (= `floatingButtonTopClearance`, 64: the same
+  room beside the map's trailing edge, which the filter's line keeps clear of the location button)
+  (`lily/Config/DesignTokens+MapPanel.swift:DesignTokens.Layout.mapPanelColumnWidth`,
+  `DesignTokens.Layout.mapPanelPageSpacing`, `DesignTokens.Layout.mapPanelPagePeek`,
+  `DesignTokens.Layout.mapPanelOverdraw`, `DesignTokens.Layout.mapControlsReserve`; the spacing and the peek
+  are read, with `mapPanelMargin`, through `MapPanelPaging`, `lily/Features/Events/Models`);
   `Opacity.mapPanelGrabber 0.3`,
   `mapPanelWash 0.1` (the ink wash under the panel's chips, its close button and, since round 4 of that day, the
   capsule that links to the page: plain fills, since glass on the panel's glass reads muddy), `mapPanelRule 0.12`
@@ -682,7 +745,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Layout.composerGiveBackTolerance` 1, beside `atBottomThreshold` 24 — a fall of the transcript's bottom within
   this many points of what the composer said a sent draft gives back is the composer's
   (`lily/Features/Chat/State/ComposerGiveBack.swift:ComposerGiveBack.claims`), and the room is kept under the
-  arriving row; any other fall is the keyboard's or the window's. Since 2026-12-07 `atBottomThreshold` has a
+  arriving row; any other fall is the keyboard's or the window's. (`Layout.olderPageSlotHeight` 28, the fixed
+  slot above the oldest loaded message that the older-page spinner showed in, stood in the same file until
+  2026-12-10 and was removed with every spinner; `olderPageTriggerDistance` 200 stays.) Since 2026-12-07
+  `atBottomThreshold` has a
   second reader beside the chat: a list that rests on its end counts as standing on it within the same 24 points
   (`lily/Core/UI/Layout/RestsOnItsEnd.swift:ScrollEnd.isAtEnd`, which the inbox follows its newest card by).
 - The coaches screens (2026-12-06, slice Y2, `lily/Config/DesignTokens+Coaches.swift`): `Symbols.coaches =
@@ -769,10 +835,21 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   for the selected pin, which a UI test finds among `otherElements`; the selected card's links, buttons, before)
   with the panel's `map-panel-grabber` (only on a panel with details to pull up), `map-panel-close`,
   `map-panel-page` (the link to the event's or the tournament's page, on the panel at rest too since round 4 of
-  that day), `map-panel-primary` (the main control), `map-panel-directions` and `map-panel-invite` (2026-12-04), ...),
+  that day), `map-panel-primary` (the main control), `map-panel-directions` and `map-panel-invite` (2026-12-04);
+  and, 2026-12-10, `filter-line` (`filterLine`: the line that says the filter is on, above Explore's list and
+  over its map, and above Find's list; a container element) with its words `filter-line-text` (`filterLineText`)
+  and its Reset `filter-line-reset` (`filterLineReset`), and `loading-space` (`loadingSpace`: the invisible
+  stand-in where content is still on its way, `LoadingSpace`)
+  (`lily/Config/AccessibilityIdentifiers.swift:AccessibilityIdentifiers.filterLine`,
+  `AccessibilityIdentifiers.filterLineText`, `AccessibilityIdentifiers.filterLineReset`,
+  `AccessibilityIdentifiers.loadingSpace`), ...),
   +Groups (`chat-list`, `chat-composer`, `create-group`, `group-create-tournament`, the group detail's pinned-bar
-  create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (48
-  literals and 8 builders, e.g. `match-score-a`; `tournament-action-chat` and
+  create-tournament circle beside `group-invite` and `group-create-event` (2026-11-29), ...), +Tournaments (49
+  literals and 8 builders, 48 literals until 2026-12-10, when `tournament-detail-map` joined
+  (`tournamentDetailMap`: the map of the place on the tournament's page, under its facts, whose tap hands the
+  spot to Apple Maps;
+  `lily/Config/AccessibilityIdentifiers+Tournaments.swift:AccessibilityIdentifiers.tournamentDetailMap`;
+  the event's page keeps `event-detail-map`), e.g. `match-score-a`; `tournament-action-chat` and
   `tournament-action-invite`, the detail's pinned-bar shortcuts since 2026-11-27 (the in-body row of 2026-11-15);
   the Your team card's `tournament-team-card`, `tournament-add-player`, `tournament-player-name`,
   `tournament-player-submit` and `tournament-remove-player` (2026-11-29;
@@ -911,7 +988,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 
 ## Invariants
 
-- Every top-level declaration in all 96 files is `nonisolated`: the four root enums and every `extension`
+- Every top-level declaration in all 99 files is `nonisolated`: the four root enums and every `extension`
   (`grep -c nonisolated` is 50 across the 18 `DesignTokens*` files and 1 in each `AccessibilityIdentifiers*` file;
   `grep "^extension\|^enum\|^struct" lily/Config/AppBranding*.swift` returns nothing). No `Sendable`, `@MainActor` or
   other isolation annotation appears in the directory.
@@ -959,12 +1036,13 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Notifications.title(for:)` and `caption(for:)` switch over `NotificationKind` without a `default`, so a kind
   added there does not compile until it has its copy. `AccessibilityIdentifiers.coachReviewTag(_:)` is built
   from the tag's `wireName`, so the identifier of a tag is the backend's name for it.
-- `AppBranding`: every localized member is a computed `static var` or a `static func`, never `static let`; the twelve
+- `AppBranding`: every localized member is a computed `static var` or a `static func`, never `static let`; the fourteen
   `static let`s are non-localized constants (`name`, `Events.separatorGlyph = "·"`, `Events.captionSeparator`,
   `Events.Create.coordinateFormat = "%.4f, %.4f"`, `Inbox.title`, `Tournaments.Match.scoreSeparator = "–"`,
   `Tournaments.Standings.rank = "#"`, `Standings.difference = "+/-"`, eight until 2026-12-07, and the coaches'
   four separators since: `Coaches.Schedule.dayTimeSeparator` and `clockSeparator`, `Coaches.Hours.rangeSeparator`
-  and `listSeparator`, what stands between two parts that are the system's wording)
+  and `listSeparator`, what stands between two parts that are the system's wording; and, 2026-12-10,
+  `Events.listSeparator` and `lineHolder`)
   (`lily/Config/AppBranding.swift:AppBranding`).
   `coordinateText(_:)` uses `String(format:)` and is never localized, since a localized decimal comma would collide
   with the separator.
@@ -975,7 +1053,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   2026-12-04). Shared one-word actions (`done`, `remove`)
   are declared once at the root and aliased by the feature namespaces, so each is one catalog key. Caption parts are
   joined with `Events.captionSeparator` through `Groups.caption(_:)` (`lily/Config/AppBranding+Groups.swift`), the
-  token's only `joined(separator:)` consumer (`PollBubble`, `FeedbackEnvironment` and `EventPreviewCard` call the
+  token's `joined(separator:)` consumer beside the two filter lines, which join their parts with it themselves
+  since 2026-12-10 (`EventFilterLine.text`, `CoachFilterLine.text`) (`PollBubble`, `FeedbackEnvironment` and `EventPreviewCard` call the
   joiner since 2026-11-02; `EventPreviewCard` no longer since 2026-11-06,
   its facts are separate views, and it was deleted 2026-12-04, when the map panel's subtitle in
   `EventMapPanelPage` began joining the group and the host through it; `PlaceLine` draws the bare
@@ -1033,6 +1112,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   is the `-mock-interests` argument (2026-12-01; `interests-page` is mirrored by no test); the sign-in form's
   `auth-password-reveal` and `auth-password-shown` are mirrored by `LilySignInTests+Fields`, which finds
   `auth-password` as a secure text field throughout and the shown password as a static text (2026-12-03);
+  the filter line's `filter-line-text` and `filter-line-reset` are mirrored by `LilySmokeTests+Filter`, and the
+  first also by `LilyCoachesTests`; `filter-line` itself and `loading-space` are mirrored by no test;
+  `tournament-detail-map` and `event-detail-map` are mirrored by `LilySmokeTests+MapPages`, which also launches
+  with the literal `-mock-shared-venue`, as `LilyIPadTests+Map` does (2026-12-10);
   `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
 
@@ -1129,6 +1212,26 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`testBecomingACoachLandsOnCoaching`, `./scripts/ci.sh ui`). No test reads `aboutCaption`, or
   `Layout.sheetGrabberRoom` and `sheetTopFadeHeight`, which are checked as rendered; `./scripts/ci.sh lint`
   checks the four new strings against the catalog.
+  The values of 2026-12-10 (the filter's line, the pages of the map's panel, no spinners, the tab bar with
+  nothing under it) have no config suite either. `lilyTests/Events/MapPanelPagingTests.swift` reads
+  `Layout.mapPanelPageSpacing`, `mapPanelPagePeek`, `mapPanelMargin`, `mapPanelDragThreshold` and
+  `mapPanelDragResistance` and `Events.mapPanelPagesDrawnAround` by name, so the rule follows the tokens;
+  `EventFilterLineTests.sportsAreNamedInTheSheetsOrderAndCountedPastTheFirstFew` pins
+  `Events.filterLineSportsNamed` by its effect ("Football, Tennis +2" for four sports), and with it
+  `Filter.andMore(_:_:)` and `Events.listSeparator`, and
+  `theRadiusIsSaidOnlyAwayFromTheDefault` and `everyCriterionIsOnePartInTheSheetsOrder` the words `anywhere`
+  and `atLeastGoing(_:)` in English ("Anywhere", "10+ going"); `lilyTests/Coaches/CoachFilterLineTests.swift`
+  (`everyCriterionIsOnePartInTheSheetsOrder`) pins `Coaches.Filter.upTo(_:)` (a part that begins "up to " and
+  holds the amount) and `ratedFrom(_:)` ("4.5+ rating") in its line;
+  `lilyTests/Coaches/CoachPreloaderTests.swift` reads `Coaches.pagePreloadLimit`;
+  `MockEventRepositoryTests.theSharedVenueFixturesStandOnOneSpotWithAnExistingGame` runs what
+  `-mock-shared-venue` switches on, the argument itself being read by the composition root and passed as a
+  literal by `lilyUITests/LilySmokeTests+MapPages.swift` and `LilyIPadTests+Map.swift`. No test reads
+  `Filter.lineLabel`, `AppBranding.loading`, `Duration.arrival`, `Layout.loadingSpaceSize`,
+  `mapPanelColumnWidth`, `mapPanelOverdraw`, `mapControlsReserve` or `Coaches.pageCacheLimit` by name; the
+  layout ones are checked as rendered. `./scripts/ci.sh lint` checks the six new strings against the catalog,
+  and its SwiftLint run carries the rule `no_spinner` of `.swiftlint.yml` (2026-12-10), which fails on a
+  `ProgressView` anywhere in `lily/App`, `lily/Config`, `lily/Core` or `lily/Features`.
 - Run: `./scripts/ci.sh lint` (`scripts/l10n-check.py` checks every `localized("...")` literal against
   `lily/Localizable.xcstrings`: one key per literal, every key used, every language present).
 - Invite links (2026-12-02): `lilyTests/GroupChats/GroupChatInviteLinkTests.theHostIsTheProductionAPIs` pins
@@ -1140,3 +1243,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - The give-back tolerance (2026-12-02): `lilyTests/Chat/ComposerGiveBackTests`
   (`theFallThatMatchesTheSentDraftIsClaimedOnce` claims a fall 0.3 pt off the 40 pt announced;
   `anotherFallOrALateOneIsNotTheComposers` refuses one of another size).
+- The line-holder (2026-12-10): no test reads `AppBranding.lineHolder`; what it holds open is checked as
+  rendered (the header of a coach's page opened from My sessions, the rows of a poll's voters before they
+  load). `lilyTests/Coaches/CoachPreloaderInFlightTests.swift` reads `Coaches.pagePreloadLimit` too, as the
+  bound on the reads that are out together.

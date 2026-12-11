@@ -22,6 +22,9 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   `ConversationStarter`).
 - `enum State: Equatable { case loading; case loaded(UserProfile); case failed }`
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel.State]`.
+- `phase: LoadPhase` ([Changes](../../../Core/Changes/EGM.md); `.waiting`, `.arrived` or `.failed`, never
+  `.gone`), the state without the profile it carries (2026-12-10): what the screen's `arrivalFade(on:)` is keyed
+  by `[lily/Features/People/ViewModels/UserProfileViewModel.swift:phase]`.
 - `destination: UserProfileDestination`; read-only `state` (starts `.loading`) and `isStartingConversation`;
   `var openedConversation: SportGroup?` (set by a successful `message()`, cleared by SwiftUI when the reader pops the
   chat; the view binds it to a `navigationDestination(item:)`); `userID`
@@ -50,6 +53,10 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   profile is held, and on a failure keeps a loaded profile on screen (`.failed` only when `profile == nil`); a
   cancellation is silent `[lily/Features/People/ViewModels/UserProfileViewModel.swift:load]`,
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:logOpenOnce]`.
+- `phase` moves only when the case of `state` does: a profile reloaded with other values stays `.arrived`,
+  while its request is out and once it answered, so the screen swaps nothing under the reader
+  (`UserProfileViewModelTests.thePhaseFollowsTheStateWithoutTheProfile`, read while the reload is held)
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:phase]`.
 - This class holds no `WriteGate` since 2026-12-06: the gate, its `.groups` category, the one `TRY_AGAIN` repeat
   and the report to the popup are `ConversationStarter`'s ([Implementations](../Implementations/EGM.md))
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:init]`.

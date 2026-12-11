@@ -54,7 +54,8 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
   profile sheet (`ProfileView`) the safe area is left as it is; the `lily/Core/UI/Layout` contract; filmed,
   `docs/notes/shell-and-navigation.md`, 2026-12-05) and mounted only while `canMessage`, its icons slot empty,
   the modifier applied either way; in the content column until 2026-11-28),
-  `content` (the state switch), `loaded(_:)` (the bio `Text`, identifier
+  `content` (the state switch, in a `VStack` of its own under the header that wears
+  `.arrivalFade(on: viewModel.phase)`, 2026-12-10), `loaded(_:)` (the bio `Text`, identifier
   `AccessibilityIdentifiers.profileBio`, then the three sections), the three sections drawn with the shared `RowsSection`
   (`lily/Core/UI/Components/RowsSection.swift`, extracted 2026-11-25 for Profile's Activity screen: a `SectionTitle`
   over a `LazyVStack` of rows each followed by `AvatarRowDivider()`, or over the empty `SectionNote`; no container
@@ -77,11 +78,18 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
   `viewModel.isStartingConversation` the button keeps its look — no spinner (2026-11-28) and no disable; the view
   no longer reads the flag (2026-11-29), `UserProfileViewModel.message()` ignoring a second tap by it
   `[lily/Features/People/Views/UserProfileView.swift:body]`, `[lily/Features/People/Views/UserProfileView.swift:messageButton]`.
-- State to content: `.loading` one spinner under the header (no section titles yet); `.failed` the failed state with
+- State to content: `.loading` an invisible `LoadingSpace` under the header (no section titles yet; a
+  `ProgressView` until 2026-12-10, when the app stopped spinning); `.failed` the failed state with
   Try again; `.loaded` the bio when there is one, then the three sections in the order groups, games, tournaments, each
   with its rows in the order received (no filtering or sorting), each row followed by `AvatarRowDivider()`, or the
   section's "none yet" note `[lily/Features/People/Views/UserProfileView.swift:content]`,
   `[lily/Features/People/Views/UserProfileView.swift:loaded]`, `[lily/Core/UI/Components/RowsSection.swift:RowsSection]`.
+- What the opener knew draws on the first frame and stays out of the fade: the header (the mark and the name from
+  `viewModel.displayName`, the destination's until the profile answers), the title and the Message bar. What the
+  profile brings fades in under the header through `arrivalFade(on: viewModel.phase)`, keyed by the phase and
+  never by the profile, so a reload over a loaded profile swaps nothing and the scroll view, which is outside
+  the fade, keeps its offset (2026-12-10) `[lily/Features/People/Views/UserProfileView.swift:body]`,
+  `[lily/Core/UI/Layout/ArrivalFade.swift:View.arrivalFade]`.
 - The rows container carries no accessibility element or identifier of its own, so each row keeps
   its `group-row-<id>`, `shared-event-row-<id>` or `tournament-row-<id>` `[lily/Core/UI/Components/RowsSection.swift:RowsSection]`.
 - No `LayoutMode` references in the four files.

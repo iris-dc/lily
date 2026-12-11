@@ -6,11 +6,14 @@ import Foundation
 final class UserDefaultsEventFilterStore: EventFilterStore {
     private let defaults: UserDefaults
     private let logger: any Logging
+    /// What a stored range of days is judged against: one that has passed is not restored.
+    private let now: () -> Date
     private let key = AppConfig.Storage.Keys.eventFilter
 
-    init(defaults: UserDefaults = .standard, logger: any Logging) {
+    init(defaults: UserDefaults = .standard, logger: any Logging, now: @escaping () -> Date = { .now }) {
         self.defaults = defaults
         self.logger = logger
+        self.now = now
     }
 
     func load() -> EventFilter? {
@@ -19,7 +22,7 @@ final class UserDefaultsEventFilterStore: EventFilterStore {
             return nil
         }
         do {
-            let filter = try JSONDecoder().decode(PersistedEventFilter.self, from: data).filter
+            let filter = try JSONDecoder().decode(PersistedEventFilter.self, from: data).filter(now: now())
             logger.info(.cache, "Event filter restored; active: \(filter.isActive)")
             return filter
         } catch {

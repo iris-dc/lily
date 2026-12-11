@@ -78,8 +78,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   space under the rows and above the end marker.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript]` `geometryChanged(to:laidOutRows:)`, `scrollPhaseChanged(from:to:)`,
   `apply(_: TranscriptScrollPolicy.Action)`, `historyEnded()`, `isRowArriving: Bool`, `closeSlack() async`,
-  `screenArrived()`, `screenDeparted()` (2026-12-05), `showFirstPage()`, `spinner` (a `ProgressView` in a
-  `FadingPresence`),
+  `screenArrived()`, `screenDeparted()` (2026-12-05), `showFirstPage()`, `firstPageWait` (a `LoadingSpace`
+  while `FirstPageReveal.isWaiting`; `spinner`, a `ProgressView` in a `FadingPresence`, until 2026-12-10),
   `summarizeArrival(of:)`, `log(_:)`; private `keepRoomGivenBack(from:to:)`;
   `TranscriptScrollPolicy.Phase.init(_: ScrollPhase)`.
   `[ChatTranscript+Pins.swift:ChatTranscript.pinnedBar]` the `PinnedBar` in the top safe-area bar.
@@ -160,10 +160,11 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   -> Void`, `onOpenFile`; `DraftGallery(drafts:alignment:)`; `AttachmentColumn<Item: GalleryItem, Tile, Card>`;
   `DraftMediaTile`; `GalleryGrid<Tile>(layout: GalleryLayout, ...)`; `EnvironmentValues.galleryCornerRadius`;
   `View.galleryWidth(alignment:)`.
-- `[AttachmentImageLoad.swift:AttachmentImageLoad]` `@Observable @MainActor`; `image`, `failed`, `isLoading`;
-  `load(_:variant:in:through:available:) async -> UIImage?`. `[AttachmentTile.swift:AttachmentTile]` `image`,
-  `isLoading`, `placeholderSymbol`; `LocalImage(url:isPreparing:)` (decoding through `ImageFile.load(_:maxDimension:)`,
-  `../Services/EGM.md`, at the thumbnail's bound).
+- `[AttachmentImageLoad.swift:AttachmentImageLoad]` `@Observable @MainActor`; `image`, `failed`, `isLoading`,
+  `wasFetched` (2026-12-10); `load(_:variant:in:through:available:) async -> UIImage?`.
+  `[AttachmentTile.swift:AttachmentTile]` `image`, `isLoading`, `fades` (2026-12-10: required, the caller says
+  whether what the tile waits for arrives or was on the device), `placeholderSymbol`; `LocalImage(url:isPreparing:)`
+  (decoding through `ImageFile.load(_:maxDimension:)`, `../Services/EGM.md`, at the thumbnail's bound).
 - `[AttachmentViewerSheet.swift:AttachmentViewerSheet]` `init(selection: AttachmentSelection, loader:, hero:
   ViewerHero)`; a `TabView` pager of `ImageViewerPage` and `VideoPlayerPage`, Close, position and share controls, a
   `ViewerDismissPan`; `@State` `ViewerMotion`, `ViewerMoveDriver`, `zoomedIDs`, `ViewerPageLayout` (`frames`, `previews`;
@@ -191,6 +192,14 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `navigation.selectedConversation`; each room's `ChatView` is `.id(id)`, so `appear()` and `cancel()` run per room.
 - `[ConversationList.swift:ConversationList]` Clear/Delete only from a Chats row's context menu, only when
   `GroupAccess(group:userID:).canChat`, and only after the alert's destructive button; the room has no menu.
+  What stands under the inbox row follows `[ConversationList.swift:ConversationList.roomsState(of:)]`
+  (2026-12-10; a static, so the rule is tested without the view), a
+  `ListState` of `myGroups.isInitialLoad`, `myGroups.groups.isEmpty` and `myGroups.loadFailed`: the rows whenever
+  Mine holds a room (the snapshot of the last run included, from the first frame); a `LoadingSpace` only before
+  the first answer with no snapshot; else the "no rooms" lines, which say the load failed when it did. A reload
+  over an empty or failed answer changes nothing on screen (until 2026-12-10 the place followed
+  `myGroups.isLoading` and drew a `ProgressView` through every load over an empty list). The three cross with
+  `arrivalFade(on: roomsState)` (`lily/Core/UI/Layout/ArrivalFade.swift`), keyed by the state, never the rooms.
 - `[ChatView.swift:ChatView]` The placeholder shows only when `rows.isEmpty && !isAwaitingHistory`, Try again only
   when `historyLoadFailed`; `isGone` calls `dismiss()`; the info link is the counterpart's profile, else the
   tournament, else the event (`EventDestination`, for a room of kind `event`; 2026-11-15), else the group, one
@@ -246,6 +255,13 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[ComposerSlackSpace.swift:ComposerSlackSpace]` Always in the content, at no height while `slack` is `nil` (its
   `TimelineView` paused), so its coming and going changes no structure; it draws nothing (`Color.clear`) and takes
   `slack.height(at:)` of the timeline's date, frame by frame on the arriving row's clock.
+- `[ChatTranscript.swift:ChatTranscript.body]` The lazy stack holds the rows alone (2026-12-10): the 28 pt slot
+  that stood above the oldest row while `hasOlder`, for the older page's spinner, is gone with the spinner, so a
+  room with a page before is that slot and one row gap shorter, and its body no longer reads `hasOlder` or
+  `isLoadingOlder`. An older page lands above the reader as before (`../Models/EGM.md`, the pending restore).
+  `[ChatTranscript+Scrolling.swift:ChatTranscript.firstPageWait]`, the scroll view's overlay, is a `LoadingSpace`
+  while `firstPageReveal.isWaiting(hasRows:isAwaitingHistory:)` and nothing else: no spinner is drawn for a
+  first page, the rows fade in on `Animation.firstPageFade` and `ChatView`'s empty or failed state on the same.
 - `[ChatTranscript.swift:TranscriptScrollPolicy.Snapshot.init]` `isAtBottom` is always false from raw geometry
   (`geometryChanged` overwrites it with `endIsOnComposer`); `isNearTop` is `offset + top inset <=
   DesignTokens.Layout.olderPageTriggerDistance`.
@@ -379,17 +395,48 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `ticked` and sends from Vote (disabled while empty), so `onVote` never gets `[]`; View votes only when `hasVoted &&
   !isAnonymous`. `[PollComposerSheet.swift:PollComposerSheet]` two options to start, anonymous on; remove only above
   `AppConfig.Chat.Polls.minOptions`; Add only while `draft.canAddOption`; Send gated and re-checked on
-  `draft.isValid`. `[PollVotersSheet.swift:PollVotersSheet]` dismisses when `voters(of:)` answers `nil`.
+  `draft.isValid`. `[PollVotersSheet.swift:PollVotersSheet]` dismisses when `voters(of:)` answers `nil`. It is one
+  `List` from the first frame (2026-12-10; a `ProgressView` lay over the list until then): each option's section
+  draws `option.voterSlots(in: voters)` (`../Models/EGM.md`), so before the answer it holds the header with the
+  message's count and one blank row per counted vote ("Nobody yet" for none), drawn unseen and hidden from
+  accessibility (its name is `AppBranding.lineHolder`, `lily/Config/AppBranding+LineHolder.swift`, the one
+  constant for text that only holds a line's height; a private constant of the sheet until the second review
+  of 2026-12-10), and the answer puts each voter on the row at their position, fading in over `Animation.arrival`
+  (`lily/Core/UI/Layout/ArrivalFade.swift`). Rows are identified by position, so nothing is removed or inserted
+  unless the answer counts differently from the message, and the list keeps its scroll offset and VoiceOver's
+  focus; the header's count is the slots' count, so it never disagrees with the rows. A `LoadingSpace` lies over
+  the list while `voters == nil`, so VoiceOver hears the wait.
 - `[AttachmentMenuButton.swift:AttachmentMenuButton]` Media items only when `offersAttachments`, disabled when
   `isFull`; Camera only when `CameraPicker.isAvailable || picksWithoutPicker`; `maxSelectionCount =
   max(remainingSlots, 1)`. `[AttachmentStrip.swift:AttachmentDraftTile]` preview by `draft.kind`, overlay by
   `draft.state`. `[QuickLookPreview.swift:QuickLookPreview]` removes the preview file only on a non-nil to nil change.
+- No spinner stands for an attachment in flight (2026-12-10). `[AttachmentTile.swift:AttachmentTile]` draws the
+  bare `Color.lilySurface` tile while `isLoading`, with a `LoadingSpace` on it for VoiceOver (a strip tile's is
+  reachable; a stored tile's button keeps its own label), and brings the picture, or the faint glyph of one that
+  failed, in by its `fades` input, a fact the caller knows before the wait ends, never a guess from how long the
+  wait took: at once when `false` (`.animation(nil, value: phase)`, which also strips an animation the update came
+  with), over `Animation.arrival` when `true`. `[ImageAttachmentView.swift:ImageAttachmentView]` and
+  `[VideoAttachmentView.swift:VideoAttachmentView]` pass `picture.wasFetched`: a thumbnail the cache held is
+  drawn at once (a room of pictures seen before, the stored bubble taking the unsent one's place, since
+  `confirmPending` seeds the cache first), one that had to be fetched fades in, and so does the glyph of a fetch
+  that failed, while a video without a thumbnail shows its stand-in at once. `[AttachmentTile.swift:LocalImage]`
+  passes its private `awaitedPreparer`, set by its task while `isPreparing`: a file that was there when the tile
+  first stood is drawn at once (the unsent bubble), one the tile waited on the preparer for fades in (a
+  just-picked item in the strip). The fade is keyed by the tile's phase (waiting, picture, unavailable), so one
+  picture replacing another fades nothing.
+  `[FileAttachmentCard.swift:FileCard]` always draws the size line: unseen and hidden from accessibility while
+  `isPreparing` (the line keeps its room, the name never moves; a `LoadingSpace` over it tells VoiceOver), fading
+  to `DesignTokens.Opacity.fileCaption` over `Animation.arrival` when the preparer answers. Neither dims: the unsent bubble draws as the
+  stored one. An upload and a file's or clip's download keep their `ProgressRing`, which shows a share, not a wait.
 - `[AttachmentGallery.swift:AttachmentGallery]` Only `.image` and `.video` become tiles, files become cards, split by
   `GalleryLayout.partition`; the overflow tile stands for every hidden picture. `[AttachmentGallery.swift:GalleryGrid]`
   a single tile fits its aspect capped at `DesignTokens.Layout.galleryMaxHeight`; the "+N" scrim only where
   `layout.showsOverflow(at:)`.
-- `[AttachmentImageLoad.swift:AttachmentImageLoad]` `available == false` fails without a download; a cancellation
-  leaves `image` and `failed` untouched; undecodable bytes count as failed, as does a picture whose header declares
+- `[AttachmentImageLoad.swift:AttachmentImageLoad]` `available == false` fails without a download; `wasFetched`
+  is set at the start of each `load`, before its first suspension: `loader.cachedFile(for:variant:) == nil`, so
+  `false` for what the cache held (the full object standing in for a missing thumbnail included) and for
+  `available == false`, `true` for a download whatever it ends in; a cancellation leaves `image` and `failed`
+  untouched; undecodable bytes count as failed, as does a picture whose header declares
   more pixels than the cap, which alone logs one `.chat` warning naming the id and the declared size; the picture is
   decoded at `variant.maxDecodedDimension` (512 for a tile, even when the loader hands over the full object, 2048 for
   the viewer). `[VideoAttachmentView.swift:VideoAttachmentView]` passes
@@ -404,7 +451,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   next turn; `close()` drives it to 1 (and `drag` to 0 after a drag); `followTileThenLeave` re-targets `landing`
   only for a tile that moved more than 1 pt; `leave()` dismisses with `disablesAnimations`.
 - `[ImageViewerPage.swift:ImageViewerPage]` Zoom settles within `1...DesignTokens.Layout.viewerMaxZoom`; `preloaded`
-  skips the load; the stand-in is fetched only without a thumbnail or preload.
+  skips the load; the stand-in is fetched only without a thumbnail or preload. The page's content follows a
+  private phase (2026-12-10): `picture` once a full picture or a stand-in is on hand (the full one still
+  sharpens over the stand-in inside that phase, over `viewerSharpen`), `failed` the glyph, `waiting` a
+  `LoadingSpace` on the black page; the three cross under `arrivalFade(on: phase)`, so a page that had nothing
+  fades its first picture in. Nothing is drawn over a stand-in while the full picture loads (a `ProgressView`
+  was until then). A page opened from a tile starts in `picture`, so the viewer's open and close are untouched.
   `[VideoPlayerPage.swift:VideoPlayerPage]` plays only while `isCurrent`; a cancelled load creates no player.
   `[ViewerDismissPan.swift:ViewerDismissPan]` single touch, begins only on `ViewerDismissal.beginsDismissal`, the
   pager's scroll view waits for it to fail.
@@ -472,8 +524,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[FileAttachmentCard.swift:FileAttachmentCard]` `loader.cachedFile(for:)`, `loader.previewFile(for:in:)` with
   progress. `[ImageAttachmentView.swift:ImageAttachmentView]`, `[VideoAttachmentView.swift:VideoAttachmentView]` load
   the `.thumbnail` through `AttachmentLoader` and write `hero?.noteThumbnail(_:for:)`.
-  `[AttachmentImageLoad.swift:AttachmentImageLoad.load]` `loader.file(for:variant:in:)` then
-  `ImageFile.load(_:maxDimension:)` (`lily/Features/Chat/Services/ImageFile.swift`, a detached ImageIO decode) and
+  `[AttachmentImageLoad.swift:AttachmentImageLoad.load]` `loader.cachedFile(for:variant:)` (one more cache
+  lookup, which counts as a use), `loader.file(for:variant:in:)`, then `ImageFile.load(_:maxDimension:)` (`lily/Features/Chat/Services/ImageFile.swift`, a detached ImageIO decode) and
   `loader.logger.warning` for a header over the cap; `[AttachmentTile.swift:LocalImage]` the same decode for a draft's
   file.
 - `[AttachmentViewerSheet.swift:AttachmentViewerSheet]` Writes `hero.shownID`, `hero.moving`, `forgetPreloaded()`,
@@ -500,8 +552,16 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   (`unsentMessagesFormARunOfTheirOwn`: the `isLastInRun` an unsent bubble is handed), `MessageArrivalCurveTests`,
   `MessageArrivalTests` (the removal's scale and the spring under Reduce Motion),
   `ReturnKeyPolicyTests`, `PinnedBarPositionTests`, `ChatClearPromptTests`, `ConversationSelectionTests`,
-  `BubbleFillTests`, `GalleryLayoutTests`, `AttachmentImageLoadTests`, `AttachmentVariantTests`, `ImageFileTests`,
-  `FileAttachmentCardTests`,
+  `BubbleFillTests`, `GalleryLayoutTests`, `AttachmentImageLoadTests` (2026-12-10: also which picture is drawn at
+  once and which fades in, pinned where the fact is recorded: `wasFetched` is `false` in
+  `aCachedPictureIsDecodedAndHandedBack`, `aTileWithoutAThumbnailDecodesTheFullObjectAtTheThumbnailsSide` and
+  `aMissingObjectFailsWithoutARequest`, `true` in `aRefusedDownloadFailsWithoutAPicture` and
+  `bytesThatAreNoPictureFail`, stands while the link's refresh is held in `aFetchIsKnownBeforeItLands`, and is each
+  load's own in `aLoadTheCacheServesAfterAFetchIsDrawnAtOnce`; `LocalImage`'s `awaitedPreparer` and both fades are
+  seen on a simulator only), `AttachmentVariantTests`, `ImageFileTests`, `FileAttachmentCardTests`, `PollTests`
+  (2026-12-10: the voters sheet's rows, `../Models/EGM.md`), `ConversationListStateTests` (2026-12-10: `ConversationList.roomsState(of:)`, a conversation alone is content
+  where Home's `listState` is empty, the kept rooms from the first frame, a reload over an empty answer keeps the
+  empty state), `FirstPageRevealTests.oneWaitCoversTheLoadAndTheSettling` (in `../State/EGM.md`'s suite),
   `ViewerMotionTests`, `ViewerDismissalTests`, `ViewerGeometryTests`, and, 2026-12-03, `MessageLinksTests` (which
   addresses link) and `MessageLinkOpenerTests` (where a tap leads: the browser branch with its one log line, the
   invite link kept, the invite link in a build without group chats). Rendering: `./scripts/ci.sh ui`

@@ -30,7 +30,8 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   `@ObservationIgnored private(set) var isSettled` and `@ObservationIgnored private(set) var isArriving = true`
   (readable since 2026-12-05, private until then: the transcript hands it to the scroll policy with each geometry
   report). `noteLayout(hasRows:onSettled:)`, `arrived()`, `departed()`,
-  `historyEnded(hasRows:loaded:onSettled:)`, `showsSpinner(hasRows:isAwaitingHistory:) -> Bool`, `show()`.
+  `historyEnded(hasRows:loaded:onSettled:)`, `isWaiting(hasRows:isAwaitingHistory:) -> Bool` (`showsSpinner`
+  until 2026-12-10, when the spinner it showed left the app), `show()`.
 - `[lily/Features/Chat/State/ViewerHero.swift:ViewerHero]` `@Observable @MainActor final class ViewerHero`,
   `init(logger: (any Logging)? = nil)`. Observed: `shownID: String?`, `progress: CGFloat` (0 fitted to the screen,
   1 on its tile), `drag: CGFloat`, `landing: CGRect?`, `moving: MovingPicture?`. `@ObservationIgnored`:
@@ -80,8 +81,10 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   `TranscriptScrollPolicy.isScreenArriving` before every report, so an offset that falls while the screen
   arrives is not read as a scroll up (`../Models/EGM.md`, `../Views/EGM.md`).
 - `[FirstPageReveal.swift:FirstPageReveal.historyEnded]` Rows wait for a quiet layout; no rows and `loaded` shows at
-  once; no rows and not loaded (a failed page) stays hidden. `showsSpinner` is `!isShown` with rows, else
-  `isAwaitingHistory`. `[FirstPageReveal.swift:FirstPageReveal.show]` cancels both timers and drops `onSettled`.
+  once; no rows and not loaded (a failed page) stays hidden. `[FirstPageReveal.swift:FirstPageReveal.isWaiting]`
+  is `!isShown` with rows, else `isAwaitingHistory`: the one wait from the first frame until the rows show, for
+  which the transcript draws nothing and tells VoiceOver "Loading" (`../Views/EGM.md`).
+  `[FirstPageReveal.swift:FirstPageReveal.show]` cancels both timers and drops `onSettled`.
 - `[ViewerHero.swift:ViewerHero]` Only `shownID`, `progress`, `drag`, `landing` and `moving` are observed; tile
   places, the viewport, thumbnails and preloaded pictures are `@ObservationIgnored` because tiles write them on
   every layout pass and scroll. Thumbnails are held in an `NSMapTable.strongToWeakObjects()` table, so a tile that

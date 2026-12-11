@@ -120,7 +120,7 @@ nonisolated extension AppBranding.Coaches {
         /// system's wording. The spaces do not break, so a range never ends a line on its dash.
         static let rangeSeparator = "\u{00A0}–\u{00A0}"
         /// Between the runs of days a rule names ("Mon – Wed, Sat").
-        static let listSeparator = ", "
+        static let listSeparator = AppBranding.Events.listSeparator
 
         static func message(for issue: HoursRuleDraft.Issue) -> String {
             switch issue {

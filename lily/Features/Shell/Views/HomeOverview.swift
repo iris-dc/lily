@@ -96,31 +96,34 @@ struct HomeOverview: View {
         group.distance(from: events.userLocation)?.roadText()
     }
 
-    /// One segment's pane under the create button: the list with its count line, or the segment's own state.
-    @ViewBuilder
+    /// One segment's pane under the create button: the list with its count line, or the segment's own state. What
+    /// a load brings fades into the pane, as does the hint once the last row left.
     private func slot(state: ListState, count: Int, @ViewBuilder content: () -> some View) -> some View {
-        switch state {
-        case .content:
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Text(segment.countLine(count))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            switch state {
+            case .content:
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    Text(segment.countLine(count))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .readableColumn()
+                    content()
+                }
+            case .loading:
+                LoadingSpace()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, DesignTokens.Spacing.xxl)
+            case .failed:
+                note(segment.failedMessage)
+            case .empty:
+                EmptyStateView(symbolName: segment.symbolName, title: segment.emptyTitle, message: segment.emptyMessage)
                     .readableColumn()
-                content()
+                    .padding(.top, DesignTokens.Spacing.xl)
             }
-        case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DesignTokens.Spacing.xxl)
-        case .failed:
-            note(segment.failedMessage)
-        case .empty:
-            EmptyStateView(symbolName: segment.symbolName, title: segment.emptyTitle, message: segment.emptyMessage)
-                .readableColumn()
-                .padding(.top, DesignTokens.Spacing.xl)
         }
+        .arrivalFade(on: state)
     }
 
     private func note(_ text: String) -> some View {

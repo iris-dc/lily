@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Toolbar button that drops a panel of criteria down from itself as a popover (kept a popover on iPhone too, so it
-/// reads as a dropdown rather than a sheet). The glyph fills while `isActive`; the panel closes itself through the
-/// `dismiss` it is handed.
+/// reads as a dropdown rather than a sheet). The glyph fills in the accent while `isActive`; the panel closes itself
+/// through the `dismiss` it is handed.
 struct FilterDropdownButton<Panel: View>: View {
     let title: String
     let isActive: Bool
@@ -17,10 +17,10 @@ struct FilterDropdownButton<Panel: View>: View {
         Button {
             isPresented = true
         } label: {
-            Label(title, systemImage: isActive ? DesignTokens.Symbols.filterActive : DesignTokens.Symbols.filter)
+            FilterButtonLabel(title: title, activeCount: isActive ? 1 : 0, showsCount: false)
         }
         .accessibilityIdentifier(identifier)
-        // The filled glyph is the only visual cue that the list is narrowed; VoiceOver needs it as a value.
+        // The accent is for the eye; VoiceOver needs the state as a value.
         .accessibilityValue(isActive ? Copy.activeValue : Copy.inactiveValue)
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             panel { isPresented = false }

@@ -70,6 +70,27 @@ struct CoachPageViewModelTests {
         #expect(viewModel.coach == fresh && !viewModel.loadFailed)
     }
 
+    /// "Try again" shows as the wait it is, not as the failure it follows, and a second tap while its read is out
+    /// starts no other read.
+    @Test func aRetryWaitsAgainAndASecondTapStartsNoOtherRead() async {
+        repository.coachError = .network
+        let viewModel = makeViewModel(CoachDestination(id: "coach-1"))
+        await viewModel.load()
+        #expect(viewModel.state == .failed)
+
+        repository.coachHold.isEnabled = true
+        let retry = Task { await viewModel.retry() }
+        await settle(until: { repository.coachHold.isHolding })
+        #expect(viewModel.state == .loading && !viewModel.loadFailed)
+        await viewModel.retry()
+        #expect(repository.fetchedIDs == ["coach-1", "coach-1"], "the page's read and one retry")
+
+        repository.coachError = nil
+        repository.coachHold.release()
+        await retry.value
+        #expect(viewModel.coach == fresh && viewModel.state == .content)
+    }
+
     @Test func aFailedReloadKeepsThePageOnScreen() async {
         repository.error = .network
         let viewModel = makeViewModel()
@@ -123,7 +144,7 @@ struct CoachPageViewModelTests {
 
         #expect(viewModel.coach == fresh && !viewModel.hasLoadedReviews && presentedError == .coachesUnavailable)
         #expect(logger.hasLine(in: .coaches, at: .error, mentioning: "reviews", "coach-1"))
-        #expect(viewModel.reviewsFailed, "the section offers a retry instead of spinning for a request that is not out")
+        #expect(viewModel.reviewsFailed, "the section offers a retry instead of waiting for a request that is not out")
 
         repository.reviewsError = nil
         repository.reviewPages = [Page(items: Self.reviews(2), nextCursor: nil)]

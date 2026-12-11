@@ -2,7 +2,8 @@ import SwiftUI
 
 /// What an invite link opens, over whatever is on screen: the chat's mark, name and size, and Join chat, since a link
 /// alone joins nothing. Someone already in the chat is offered Open chat; a chat with no room says so and keeps the
-/// button off; a link that no longer works says that and closes.
+/// button off; a link that no longer works says that and closes. The link names nothing of the chat, so the sheet is
+/// bare while it is read, and what the read brings fades in.
 struct JoinGroupChatSheet: View {
     @State private var viewModel: JoinGroupChatViewModel
     private let errorCenter: ErrorCenter
@@ -20,6 +21,7 @@ struct JoinGroupChatSheet: View {
         NavigationStack {
             ContentScreen {
                 content
+                    .arrivalFade(on: viewModel.state.phase)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -38,7 +40,7 @@ struct JoinGroupChatSheet: View {
     @ViewBuilder private var content: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready(let preview):
             invitation(to: preview)

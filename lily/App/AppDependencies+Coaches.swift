@@ -66,6 +66,10 @@ struct CoachDependencies {
     let reviewPrompt: ReviewPrompt
     /// Where a notice about a booking leads.
     let bookingNotices: BookingNoticeOpener
+    /// The coaches read this session, which a coach's page starts from, and what fills it ahead of a tap on a
+    /// booking's card.
+    let cache: InMemoryCoachCache
+    let preloader: CoachPreloader
 
     /// `snapshots` is where the caller's coach keeps its last answer for the first frame of the next launch, and
     /// the review prompt what it asked about; the identity must already answer for the cached session, since the
@@ -101,12 +105,20 @@ struct CoachDependencies {
                                     raisesPrompt: repositories.raisesReviewPrompt && navigation.shows(.coaches),
                                     logger: logger)
         bookingNotices = BookingNoticeOpener(coach: myCoach, changes: changes, navigation: navigation, logger: logger)
+        let cache = InMemoryCoachCache(logger: logger)
+        self.cache = cache
+        preloader = CoachPreloader(repository: repositories.coaches,
+                                   cache: cache,
+                                   identity: identity,
+                                   changes: changes,
+                                   logger: logger)
         // The review is the shell's second sheet: a route that lowers the profile sheet lowers it too.
         navigation.lowersReviewSheet = { [reviewPrompt] in reviewPrompt.lower() }
     }
 
-    /// Everything here that holds state for the signed-in user; `SessionController` tells them when the session ends.
-    var sessionObservers: [any SessionObserver] { [myBookings, myCoach, reviewPrompt] }
+    /// Everything here that holds state for the signed-in user; `SessionController` tells them when the session
+    /// ends. The fetch-ahead and the cache it fills are told in one turn, so their order decides nothing.
+    var sessionObservers: [any SessionObserver] { [myBookings, myCoach, reviewPrompt, preloader, cache] }
 }
 
 /// What a coaching screen takes from the composition root: the three boundaries for its own reads, the two stores
@@ -121,6 +133,8 @@ extension AppDependencies {
     var bookingWriter: any BookingWriting { coaches.bookingWriter }
     var reviewPrompt: ReviewPrompt { coaches.reviewPrompt }
     var bookingNotices: any BookingNoticeOpening { coaches.bookingNotices }
+    var coachCache: any CoachCache { coaches.cache }
+    var coachPreloader: any CoachPreloading { coaches.preloader }
 
     /// What a notice about a booking reaches, wired once the coaches collaborators exist: a tapped notification
     /// opens its pane, and a notice that arrives live in the inbox makes everything of coaches stale, so My sessions
@@ -145,7 +159,8 @@ extension AppDependencies {
     }
 
     /// Find's list, which `ShellLists` keeps for the app's lifetime: it starts from the filter as the user last left
-    /// it and from the last answer kept on the device, and judges a price cap in the user's currency.
+    /// it and from the last answer kept on the device, judges a price cap in the user's currency, and puts every
+    /// coach it holds into the session's cache.
     func makeCoachListViewModel(snapshots: any ListSnapshotStore = NoOpListSnapshotStore()) -> CoachListViewModel {
         let currency = currency
         return CoachListViewModel(repository: coachRepository,
@@ -156,10 +171,12 @@ extension AppDependencies {
                                   logger: logger,
                                   currencyCode: { currency.currencyCode },
                                   filterStore: coachFilterStore,
-                                  snapshots: snapshots)
+                                  snapshots: snapshots,
+                                  cache: coachCache)
     }
 
-    /// A coach's page; the coach as just read goes back to Find's list, so the card behind the page is right.
+    /// A coach's page, which starts from the opener's copy of the coach or else the session's cache; the coach as
+    /// just read goes back to Find's list, so the card behind the page is right.
     func makeCoachPageViewModel(for destination: CoachDestination) -> CoachPageViewModel {
         CoachPageViewModel(destination: destination,
                            repository: coachRepository,
@@ -170,6 +187,7 @@ extension AppDependencies {
                            errorCenter: errorCenter,
                            recorder: interactionRecorder,
                            logger: logger,
+                           cache: coachCache,
                            onChange: lists.coaches.replace)
     }
 
@@ -200,9 +218,10 @@ extension AppDependencies {
                                onBooked: { [navigation] _ in navigation.showCoaches(.mySessions) })
     }
 
-    /// My sessions: the bookings store as an agenda, and the cancel of a booking.
+    /// My sessions: the bookings store as an agenda, the cancel of a booking, and the fetch-ahead of the cards'
+    /// coaches.
     func makeMySessionsViewModel() -> MySessionsViewModel {
-        MySessionsViewModel(store: myBookings, writer: bookingWriter, logger: logger)
+        MySessionsViewModel(store: myBookings, writer: bookingWriter, logger: logger, preloader: coachPreloader)
     }
 
     /// The caller's coach profile as a draft: a new one for the wizard, the stored one for the editors behind the

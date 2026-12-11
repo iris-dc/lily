@@ -5,7 +5,8 @@ import SwiftUI
 /// device's calendar as a grid of half hours, open ones glass and closed ones empty, a tap opening or closing
 /// that half hour on its date; a confirmed session is filled with the client's initials over its length, a
 /// request waiting is outlined and leads to the Coaching pane. A date with hours of its own carries a dot, and its
-/// date opens the way back to the general hours. The week's header stays in place while the rows scroll.
+/// date opens the way back to the general hours. The week's header stays in place while the rows scroll; it
+/// names the week's days from the first frame, and the hours fade in under it when the week answers.
 struct CoachingScheduleView: View {
     @State private var viewModel: CoachingScheduleViewModel
     private let store: any CoachProfileStore
@@ -31,6 +32,7 @@ struct CoachingScheduleView: View {
                     singleDays
                     Section {
                         week
+                            .arrivalFade(on: viewModel.state.phase)
                     } header: {
                         weekHead
                     }
@@ -85,12 +87,13 @@ struct CoachingScheduleView: View {
     private var weekHead: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
             CoachWeekHeader(title: format.week(viewModel.week), onPrevious: previousWeek, onNext: nextWeek)
-            if let grid = viewModel.grid {
-                CoachWeekDayHeader(grid: grid,
-                                   format: format,
-                                   isMarked: { viewModel.isChanged(day: $0) },
-                                   onReset: { day in Task { await viewModel.resetDay(day) } })
-            }
+            // The week's days are known before its hours are; the marks of changed days come with the answer, on
+            // the clock the hours under them fade in on.
+            CoachWeekDayHeader(grid: viewModel.grid ?? WeekGrid(span: viewModel.week),
+                               format: format,
+                               isMarked: { viewModel.isChanged(day: $0) },
+                               onReset: { day in Task { await viewModel.resetDay(day) } })
+                .animation(.arrival, value: viewModel.state.phase)
             if viewModel.hitStretchLimit {
                 ValidationHint(Copy.tooManyStretches)
                     .font(LilyTheme.Fonts.caption)
@@ -120,7 +123,7 @@ struct CoachingScheduleView: View {
     @ViewBuilder private var week: some View {
         switch viewModel.state {
         case .loading, .empty:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.xxl)
         case .grid(let grid):

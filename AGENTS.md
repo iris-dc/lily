@@ -197,6 +197,7 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
 - **Launch arguments** (`AppConfig.LaunchArguments`, debug builds only): `-reset-session`, `-start-as-guest`,
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
   `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-mock-coach`, `-mock-review-prompt`,
+  `-mock-shared-venue`,
   `-hold-popups`, `-freeze-aurora`, `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`,
   `-mock-user-id <sub>`, `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal
   link would be: a group chat invite link, `https://api.iskra.red/join#<token>`). UI tests launch with `-reset-session
@@ -215,18 +216,23 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   `AuroraReveal`); phases are reduced modulo their period in `Double` before becoming `Float`.
 - Design language: SF Pro only with tight tracking, accent `#B72734` (`LilyAccent`) over maroon `#5E0C26`, the aurora
   core frozen at `#B31B3F`, amber as a sparing secondary (never in the aurora), Liquid Glass surfaces dark by what
-  is under them, never by a tint (`lilyGlass(in:)` and `LilyTheme.glass` put the system's glass over a dark underlay,
-  the tab bar floats over the same; no `.glassEffect(.regular` at a call site), dark
+  is under them, never by a tint (`lilyGlass(in:)` and `LilyTheme.glass` put the system's glass over a dark underlay;
+  the tab bar is the system's own, with nothing laid under it; no `.glassEffect(.regular` at a call site), dark
   only, native iOS 26 buttons with medium-weight labels, bold outline tab glyphs. Chat bubbles are plain fills, never glass. The decisions the user made by eye are in `docs/notes/design-and-ui.md`; do not
   revisit them without new evidence. Motion that is not the user's own drag reads `\.motion` (`MotionPreference`, set
   once by the root's `motionProvider()`), never `accessibilityReduceMotion` directly.
+- Nothing spins: no `ProgressView` anywhere (`ci.sh lint` refuses one). A screen draws at once what it already
+  knows (the opener's copy, a snapshot, a cache); where content is still awaited stands `LoadingSpace` (nothing to
+  see, read by VoiceOver), and what arrives fades in (`arrivalFade(on:)`, keyed by the load's phase, never the content).
 - Buttons go through `lilyProminentButton(sizing:)` / `lilyGlassButton(sizing:labelColor:)`, text-only buttons through
   `lilyTextButton(font:color:minHeight:)` (ink, the 44 pt hit area built in), toolbar text actions through
   `lilyToolbarTextButton()`, chips through `lilyChip(_:)`; nothing puts a `frame` on a capsule label. The accent never
   colours text below the headline size (it reads at about 3:1 over the aurora): it goes on a mark (glyph, stripe,
   chevron, fill) beside ink or `.secondary` text (`ValidationHint`, `ChevronLink`). Explore's events filter is a
   full-screen form sheet like the create forms; Discover's type filters stay dropdown panels; filter criteria are never
-  a chip row on a screen.
+  a chip row on a screen. A filter that narrows says so: its button turns accent and counts the criteria
+  (`FilterButtonLabel`), and the screen names them on one line with Reset (`FilterLineBar`). Explore's filter is the
+  screen's: its sports and radius narrow the groups and tournaments too, in the carousels and on the map.
 - iOS 26 layering: a toolbar item draws its own glass capsule, so a segmented `Picker` in one needs
   `.sharedBackgroundVisibility(.hidden)`; the tab bar floats, so only a full-bleed `Map` ignores the bottom safe
   area, with overlays as siblings in a `ZStack`.

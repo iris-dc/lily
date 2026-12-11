@@ -135,7 +135,7 @@ extension TournamentDetailViewModel {
         guard entered else { return false }
         onEntered()
         await myGroups.reload()
-        // Outside the gate, so Join is not left spinning behind the system prompt through the token wait and the device POST.
+        // Outside the gate, so Join is not left busy behind the system prompt through the token wait and the device POST.
         await pushOptIn.offerReminders()
         return true
     }

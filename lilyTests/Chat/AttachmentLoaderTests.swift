@@ -156,6 +156,7 @@ struct AttachmentLoaderTests {
 
         #expect(reported.last == 1 && reported.allSatisfy { (0...1).contains($0) })
         #expect(loader.cachedFile(for: attachment) == cache.fileURL(for: "a1", variant: .full))
+        #expect(loader.cachedFile(for: attachment, variant: .thumbnail) == nil, "the thumbnail is still to fetch")
         reported = []
         _ = try await loader.file(for: attachment, variant: .full, in: message) { reported.append($0) }
         #expect(reported.isEmpty && backend.requests.count == 1)

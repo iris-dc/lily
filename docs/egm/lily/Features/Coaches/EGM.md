@@ -65,6 +65,16 @@ row, the request sheet rests on the whole form sheet, and the request's card in 
 readable column ([`../Chat/Views/EGM.md`](../Chat/Views/EGM.md)). A half-typed offer or rule of the
 become-a-coach flow survives a width change (`CoachWizardModel` keeps what is typed while the editor's entry
 stands on the path).
+No screen of the feature spins (2026-12-10): what a screen already knows draws at once and what it waits for
+fades in where it is awaited (`LoadingSpace` and `arrivalFade(on:)`, [Components](../../Core/UI/Components/EGM.md)
+and [Layout](../../Core/UI/Layout/EGM.md)). A coach's page never opens on an empty screen: it starts from the
+opener's copy of the coach, else from the session's cache of the coaches the app read (`CoachCache`, filled by
+Find's answers and every page read, cleared with the session), which My sessions fills ahead for the coaches
+of its cards (`CoachPreloading`), else its header is drawn from what the opener knew (`CoachDestination.intro`,
+a booking's name and sports of the coach) with the rest fading in under it. The cache is observable, so a page
+that is already open on its header draws the coach the moment the fetch-ahead stores them, before its own read
+lands. The two schedule pages name the week's days before the week answers, and the Coaching pane states no
+count of the week's sessions before its first answer.
 The root has the three segments `find`, `mySessions` and `coaching`, the first
 two offered to everyone and the third to a coach; and the screens write a booking request, its answers and a
 cancel, the caller's coach, a date's hours and, since slice Y5, a review. Its seven subdirectories follow
@@ -108,7 +118,9 @@ notes are in `docs/notes/coaches.md`.
   a create, the become-a-coach flow's write, which sends nothing unless the backend answered that the caller
   has no coach (`create(_:after:)` since slice Y7, 2026-12-08: it runs what the caller hands it between that
   answer and the save), and carries the directory's one rule in an extension,
-  `offersBecomingCoach(signedIn:)`; `BookingsStore` has no `firstToReview` any more.
+  `offersBecomingCoach(signedIn:)`; `BookingsStore` has no `firstToReview` any more. Since 2026-12-10
+  `CoachCache`, the coaches the app read this session by id for a page's first frame (observable), and
+  `CoachPreloading`, the fetch-ahead of the coaches a list of bookings opens, a file each.
 - Models: [`./Models/EGM.md`](./Models/EGM.md) - the `nonisolated`, `Sendable` value types: the wire records
   (`Coach`, `CoachOffer`, `CoachRating`, `WeeklyHours`, `CoachSlot`, `CoachSlots`, `ScheduleDay`, `CoachSchedule`,
   `Booking`, `CoachReview`), the tolerant kinds (`BookingStatus`, `BookingRole`, `ReviewTag`), the `Encodable`
@@ -153,7 +165,11 @@ notes are in `docs/notes/coaches.md`.
   Since slice Y6a (2026-12-07) `BookingWriter` logs a refused request at warning and a fault at error, logs a
   posted review without its stars, marks everything of coaches stale after a request refused because the offer
   or the coach is gone, and reads the booking back after a review refused because the coach is gone; the mock's
-  cancel stamps no `answeredAt` and its `canReview` follows `coachDeleted`.
+  cancel stamps no `answeredAt` and its `canReview` follows `coachDeleted`. Since 2026-12-10
+  `InMemoryCoachCache` (bounded, observable, cleared with the session) and `CoachPreloader` (only a coach the
+  cache lacks, never one whose read is out or failed this session, no more than
+  `AppConfig.Coaches.pagePreloadLimit` out at a time, nothing for a guest; an answer a change to coaches
+  overtook is dropped and asked for once more), with their no-op twins in their own files.
 - State: [`./State/EGM.md`](./State/EGM.md) - `MyBookingsStore` (the one source of the caller's bookings as the
   person who booked) and `MyCoachStore` (the one source of the caller's own coach, with its writes), both loading
   through `StoreLoader` and cleared when the session ends, the bookings judged against the coach-changes counter
@@ -369,6 +385,31 @@ notes are in `docs/notes/coaches.md`.
   first shows, and it is cleared when the session ends. A coach's page hands the coach it just read back to it
   (`[lily/App/AppDependencies+Coaches.swift:AppDependencies.makeCoachPageViewModel]` passes
   `lists.coaches.replace`), so the card behind the page is right without a request.
+- A coach's page has a first frame whenever anything is known of the coach (2026-12-10). One `InMemoryCoachCache`
+  lives for the app's lifetime (`[lily/App/AppDependencies+Coaches.swift:CoachDependencies.cache]`), holds the
+  coaches the app read this session by id and is cleared when the session ends; Find's list stores every answer
+  it keeps and the snapshot it starts from, a page stores what it read and removes a coach found gone. A page
+  draws its own read, else the opener's copy, else the cache's coach, and reads the coach either way: the cache
+  is a hint. The cache is `@Observable` and the page reads it whenever it draws without a copy of its own, so
+  a coach stored while the page is open shows at once. My
+  sessions offers its cards' coaches to one `CoachPreloader`
+  (`[lily/App/AppDependencies+Coaches.swift:CoachDependencies.preloader]`), which reads the ones the cache
+  lacks, none whose read is out or failed this session, and nothing for a guest. `AppConfig.Coaches.pagePreloadLimit`
+  (6) bounds what is in flight, however often the list is offered: a coach who finds no room waits for the
+  next offer. An answer older than a change to coaches is dropped, so a coach a page has just found gone is
+  not put back, and that coach is asked for once more, since the list may not be offered again; an answer a
+  second change overtook as well waits for the next offer. A read that failed is not tried again this
+  session and is logged, a fault at error and a coach who is gone at warning (the refusal an old booking's
+  card expects)
+  (`[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.preload(coachesOf:)]`,
+  `[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.fetch(_:for:at:)]`,
+  `[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.ask(for:by:at:)]`;
+  [`./Implementations/EGM.md`](./Implementations/EGM.md)).
+  The bookings store, which
+  also loads at launch, never does, so a caller who does not open My sessions costs no coach read. A page
+  opened with nothing cached draws its header from `CoachDestination.intro`. The session's end is told to the
+  preloader and the cache in one turn, in no order that matters
+  (`[lily/App/AppDependencies+Coaches.swift:CoachDependencies.sessionObservers]`).
 - Of Find's filter the sport alone reaches the backend (`type`); the distance, the price cap, the rating floor,
   the weekdays and the search are judged on the device over the loaded list
   (`[lily/Features/Coaches/Models/CoachFilter.swift:CoachFilter.matches(_:from:)]`). The filter is the device's:
@@ -466,3 +507,13 @@ notes are in `docs/notes/coaches.md`.
   `lilyUITests/LilyIPadTests+Coaches.swift`: `testTheCoachesTabOpensOnAGridAndACoachsPageKeepsAReadableColumn`,
   `testTheCoachesFilterIsAFormSheetWithItsSubmitUnderTheForm` and
   `testTheSessionRequestShowsItsApprovalLineOnAFormSheet`. `LilyIPadTests` is in no shard.
+- The first frame of a coach's page and the fades (2026-12-10): under `./scripts/ci.sh unit`, `CoachCacheTests`,
+  `CoachPreloaderTests` and `CoachPreloaderInFlightTests` (`lilyTests/Coaches`; the last holds the reads out:
+  the bound on what is in flight, and an overtaken answer asked for once more), and the production wiring of the cache and the fetch-ahead in
+  `AppDependenciesCoachTests.theCoachCacheIsFilledByFindAndTheFetchAheadAndEmptiedWithTheSession`
+  (`lilyTests/App/AppDependenciesCoachTests.swift`); under `./scripts/ci.sh ui`,
+  `LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling`, which ends
+  on a coach's page opened from a card of My sessions with its numbers drawn. The mock answers at once, so no
+  UI test sees a fade or a page opened ahead of its coach: the fades, the header drawn from a booking and the
+  week heads that stand before their week answers are checked as rendered, against a backend slow enough to
+  see them.

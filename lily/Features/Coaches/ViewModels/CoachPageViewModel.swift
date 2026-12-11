@@ -1,22 +1,29 @@
 import Foundation
 import Observation
 
-/// A coach's page: the coach as the list that opened it holds them, then as the backend answers, with the newest
-/// reviews beside. Decides what the pinned bar offers (the chat, the booking) and opens the direct conversation,
-/// whose chat the view pushes on the page's own stack. Every appearance reads both again, so the page is right on
-/// the way back from a booking or a review; what it already shows stays while the request runs and when it fails.
+/// A coach's page: the coach as the list that opened it holds them, else as the session's cache does, then as the
+/// backend answers, with the newest reviews beside. An opener that holds no copy hands over what it knows of the
+/// coach, which the header draws until a coach is held; the cache is read whenever the coach is, so one fetched
+/// ahead while the page is open shows at once. Decides what the pinned bar offers (the chat, the booking) and
+/// opens the direct conversation, whose chat the view pushes on the page's own stack. Every appearance reads both
+/// again, so the page is right on the way back from a booking or a review; what it already shows stays while the
+/// request runs and when it fails.
 @Observable
 final class CoachPageViewModel {
     let destination: CoachDestination
-    private(set) var coach: Coach?
-    /// Nothing to show and the read failed: the screen offers a retry.
-    private(set) var loadFailed = false
+    /// The page's own copy of the coach: what its read answered, or what the page was drawing when its read
+    /// failed or found the coach gone; `nil` until then.
+    private var own: Coach?
+    /// The page's own read failed and none has been sent since.
+    private var readFailed = false
+    /// How many of the page's reads are out: a retry starts none beside one.
+    private var readsOut = 0
     /// The coach is gone (deleted, suspended): the page closes.
     private(set) var isGone = false
     /// The first page of reviews, newest first; the page draws `shownReviews` of them.
     private(set) var reviews: [CoachReview] = []
     private(set) var hasLoadedReviews = false
-    /// The reviews were asked for and never answered: the section offers a retry where the spinner stood.
+    /// The reviews were asked for and never answered: the section offers a retry where the cards were awaited.
     private(set) var reviewsFailed = false
     private(set) var isStartingConversation = false
     /// The conversation whose chat the view pushes; SwiftUI clears it when the reader comes back.
@@ -34,6 +41,9 @@ final class CoachPageViewModel {
     private let recorder: any InteractionRecorder
     private let logger: any Logging
     private let now: () -> Date
+    /// The coaches read this session, or fetched ahead: what the page draws until its own read answers, kept
+    /// current here.
+    private let cache: any CoachCache
     /// The coach as just read, for the list behind the page.
     private let onChange: @MainActor (Coach) -> Void
 
@@ -47,6 +57,7 @@ final class CoachPageViewModel {
          recorder: any InteractionRecorder,
          logger: any Logging,
          now: @escaping () -> Date = { .now },
+         cache: any CoachCache = NoOpCoachCache(),
          onChange: @escaping @MainActor (Coach) -> Void = { _ in }) {
         self.destination = destination
         self.repository = repository
@@ -58,14 +69,29 @@ final class CoachPageViewModel {
         self.recorder = recorder
         self.logger = logger
         self.now = now
+        self.cache = cache
         self.onChange = onChange
-        coach = destination.preview
     }
 
     var coachID: String { destination.id }
 
-    /// The name the bar is titled with; nothing until a coach opened by id alone has answered.
-    var title: String { coach?.shownName ?? "" }
+    /// The coach on screen: as this page read them, else the opener's copy, else the session's cache's, which the
+    /// fetch-ahead may fill while the page is open.
+    var coach: Coach? { own ?? destination.preview ?? cache.coach(id: coachID) }
+
+    /// Nothing to show and the read failed: the screen offers a retry.
+    var loadFailed: Bool { readFailed && coach == nil }
+
+    /// The name the bar is titled with: the coach's, else the one the opener knew; nothing until a coach opened
+    /// by id alone has answered.
+    var title: String { coach?.shownName ?? destination.intro?.shownName ?? "" }
+
+    /// What the opener knew of the coach, for the header while no coach is held.
+    var intro: CoachIntro? { coach == nil ? destination.intro : nil }
+
+    /// How far the page has come, as its fades are keyed: waiting with no coach to draw, the coach on screen, or
+    /// the retry of a read that failed with none.
+    var state: ListState { ListState(isInitialLoad: !loadFailed, isEmpty: coach == nil, loadFailed: loadFailed) }
 
     var isOwnPage: Bool { identity.currentUserID == coachID }
 
@@ -102,16 +128,26 @@ final class CoachPageViewModel {
     }
 
     /// Reads the coach and the first page of reviews side by side. One popup at most: the coach's failure speaks
-    /// for both. A coach who is gone is not asked for again: the page is closing, and the change it recorded
-    /// starts the view's task once more.
+    /// for both. What failed last time is awaited again while the reads are out, so a retry shows as a wait. A
+    /// coach who is gone is not asked for again: the page is closing, and the change it recorded starts the
+    /// view's task once more.
     func load() async {
         guard !isGone else { return }
         logOpenOnce()
+        readsOut += 1
+        defer { readsOut -= 1 }
+        (readFailed, reviewsFailed) = (false, false)
         async let coachRead = attempt { try await self.repository.coach(id: self.coachID) }
         async let reviewsRead = attempt { try await self.repository.reviews(coachID: self.coachID, cursor: nil) }
         let (coachResult, reviewsResult) = await (coachRead, reviewsRead)
         let coachAnswered = apply(coachResult)
         apply(reviewsResult, reporting: coachAnswered)
+    }
+
+    /// "Try again", of the page or of its reviews: nothing while a read is out, whose answer is the one awaited.
+    func retry() async {
+        guard readsOut == 0 else { return }
+        await load()
     }
 
     /// One `coach_viewed` per screen instance, once the coach answered: a page that is gone was not viewed, and a
@@ -147,10 +183,11 @@ final class CoachPageViewModel {
     /// failure keeps what is on screen.
     private func apply(_ result: Result<Coach, any Error>) -> Bool {
         switch result {
-        case .success(let loaded):
-            coach = loaded
-            loadFailed = false
-            onChange(loaded)
+        case .success(let answer):
+            own = answer
+            readFailed = false
+            cache.store(answer)
+            onChange(answer)
             recordViewedOnce()
             logger.info(.coaches, "Loaded coach \(coachID)")
             return true
@@ -159,10 +196,16 @@ final class CoachPageViewModel {
             if error as? AppError == .coachNotFound {
                 logger.warning(.coaches, "Coach \(coachID) is gone; the page closes")
                 isGone = true
+                // The page closes on what it draws; only the cache lets the coach go.
+                own = coach
+                cache.remove(id: coachID)
                 changes.recordChange()
             } else {
                 logger.error(.coaches, "Loading coach \(coachID) failed: \(error)")
-                if coach == nil { loadFailed = true }
+                readFailed = true
+                // What the page draws from the cache is its own from here on: the cache letting the coach go, or
+                // the session's sweep, takes nothing off the screen.
+                own = coach
             }
             errorCenter.report(error)
             return false
@@ -184,10 +227,17 @@ final class CoachPageViewModel {
         }
     }
 
-    /// One line per screen instance, however often the view's task restarts.
+    /// One line per screen instance, however often the view's task restarts, and what an opener without a copy
+    /// found in the cache.
     private func logOpenOnce() {
         guard !hasLoggedOpen else { return }
         hasLoggedOpen = true
         logger.info(.coaches, "Coach \(coachID) opened")
+        guard destination.preview == nil else { return }
+        if coach != nil {
+            logger.debug(.cache, "Coach \(coachID) opens on the cached coach")
+        } else {
+            logger.debug(.cache, "Coach \(coachID) opens with no cached coach; header known: \(destination.intro != nil)")
+        }
     }
 }

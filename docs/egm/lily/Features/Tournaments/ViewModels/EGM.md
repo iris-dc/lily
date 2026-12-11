@@ -9,7 +9,7 @@ main-actor isolated under the app target's default. `TournamentListViewModel` dr
 Explore carousel and Discover, `.mine` for Home, `.group(id)` for a group's segment) with snapshot seeding,
 `ContentFreshness` rules, `ChangeTracker` bumps and a head start for the position; every answer it keeps is offered
 to the detail preloader (2026-11-29). `TournamentDetailViewModel` (with
-its `+Actions`, `+Entries`, `+Matches` and `+Standing` files) owns the detail screen: it fetches by `destination.id`,
+its `+Actions`, `+Entries`, `+Matches`, `+Standing` and `+Phase` files) owns the detail screen: it fetches by `destination.id`,
 starts from the detail the session's `TournamentDetailCache` holds (2026-11-29) or else draws the
 opener's preview until the fetch answers, derives permissions, and reads the detail back through `LostAnswer` after an
 entry or match write whose outcome is unknown (entries also after the refusals a stale detail earns). `CreateTournamentViewModel` and `EditTournamentViewModel` are the `TournamentDraftEditing`
@@ -18,7 +18,7 @@ conformers ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) behind the draft she
 `GroupRepository`, `InteractionRecorder`, `TournamentDetailCache`, `TournamentDetailPreloading`) or a shared store
 (`ChangeTracker`, `ErrorCenter`,
 `MyGroupsStore`); the models they manipulate are in [`../Models/EGM.md`](../Models/EGM.md). None
-of the eight files sends invites; the invite sheet is the shared one built by `AppDependencies`, and
+of the nine files sends invites; the invite sheet is the shared one built by `AppDependencies`, and
 `mayInvitePlayers(to:)` (2026-11-29) only gates the Your team card's invite button.
 
 ## Interface
@@ -54,6 +54,13 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   `openedRoom: SportGroup?` (plain `var`: the room whose chat the view pushes in place; SwiftUI clears it on Back,
   2026-11-15);
   computed `detail`, `preview`, `tournament`, `shownDetail`, `isPreviewing`, `name`.
+- `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Phase.swift:TournamentDetailViewModel.phase]`
+  (2026-12-10, a file of its own so the main file stays under the length limit): `phase: LoadPhase`
+  ([Changes](../../../Core/Changes/EGM.md)), what the detail and its entries list stand on without the
+  tournament the state carries — `.loading` is `.waiting`, `.previewing` and `.loaded` are both `.arrived`,
+  `.notFound` is `.gone` and `.failed` is `.failed`. Both screens' `arrivalFade(on:)` is keyed by it, so the
+  fetch answering under the opener's copy is no new phase and the scroll view keeps its identity and its offset
+  (`TournamentDetailPreviewTests.thePhaseMovesOnlyWhenTheScreenDrawsSomethingElse`).
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Standing.swift:TournamentDetailViewModel.permissions]`
   (2026-11-29, moved out of the main file unchanged so it keeps the loading alone): who the caller is to the
   tournament on screen (loaded, else the opener's copy) — `role: TournamentRole` (`.guest` while none is known),
@@ -112,7 +119,7 @@ of the eight files sends invites; the invite sheet is the shared one built by `A
   { .now }, pushOptIn:, lockedGroup: EventGroupRef? = nil, tryAgainDelay: Duration =
   AppConfig.API.tryAgainDelay, onCreated: @MainActor (TournamentDetail) -> Void)`; builds a `CreateFlow<TournamentDetail>` keyed on the draft's client id. State `draft`, `isSubmitting`,
   `created`, `eligibleGroups`, `belongsToGroups`, `hasLoadedGroups` (set by `prepare()`; the wizard's group page
-  shows a placeholder until then) and `lockedGroup`, with `placeSuggestions(for:)` (the geocoder's places biased to
+  explains an empty list only after that) and `lockedGroup`, with `placeSuggestions(for:)` (the geocoder's places biased to
   the draft's spot, else the position `prepare()` read; slice 3, 2026-11-11); the `TournamentDraftEditing` members
   (`issues`, `canSubmit`, `isDone`, `earliestStart`, `proposedDeadline()`, `entriesRange`, `isLocked = false`,
   `allowsStructureChanges = true`, `showsGroupRow`, `explainsNoEligibleGroups`); `prepare() async`, `submit() async`.

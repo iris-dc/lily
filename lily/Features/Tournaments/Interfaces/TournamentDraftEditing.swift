@@ -19,8 +19,8 @@ protocol TournamentDraftEditing: DraftSubmitting where Issue == TournamentDraft.
     var showsGroupRow: Bool { get }
     var eligibleGroups: [EventGroupRef] { get }
     var explainsNoEligibleGroups: Bool { get }
-    /// Whether the eligible-groups read has landed; the wizard's hosting-group page shows a disabled placeholder
-    /// until it has.
+    /// Whether the eligible-groups read has landed; the wizard's hosting-group page explains an empty list only
+    /// once it has.
     var hasLoadedGroups: Bool { get }
     /// Places answering to what is typed into the name field; picking one fills the name and the spot at once.
     func placeSuggestions(for query: String) async -> [PlaceSuggestion]

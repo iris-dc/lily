@@ -68,30 +68,3 @@ final class TabBarFadeAnchor: UIView {
             .tabBar
     }
 }
-
-/// The dark band the tab bar floats over on a compact width: the same black as under every card
-/// (`LilyTheme.glass`), so the bar's glass is as dark as theirs. A band across the bar's own room, the bottom safe
-/// area, not a capsule: the bar is the system's, and its place and its minimised shape are not ours to know. It
-/// starts at the safe area's edge and comes in over a few points below it, so nothing that stands on that edge (the
-/// create button, the map's panel) is under it.
-struct TabBarUnderlay: View {
-    var body: some View {
-        GeometryReader { proxy in
-            let room = proxy.safeAreaInsets.bottom
-            let fade = min(DesignTokens.TabBar.underlayFade, room)
-            LinearGradient(stops: [.init(color: .clear, location: 0),
-                                   .init(color: shade, location: room > 0 ? fade / room : 1),
-                                   .init(color: shade, location: 1)],
-                           startPoint: .top,
-                           endPoint: .bottom)
-                .frame(height: room)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .offset(y: room)
-        }
-        .ignoresSafeArea(.keyboard)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private var shade: Color { .black.opacity(DesignTokens.Opacity.glassUnderlay) }
-}

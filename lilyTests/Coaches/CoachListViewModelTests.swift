@@ -192,7 +192,7 @@ struct CoachListViewModelTests {
         #expect(next.coaches == [jonas] && requests.count == 2)
     }
 
-    /// An empty answer kept from the last launch is content: "No coaches yet" from the first frame, never a spinner.
+    /// An empty answer kept from the last launch is content: "No coaches yet" from the first frame, never a wait.
     @Test func anEmptySnapshotIsTheEmptyStateFromTheFirstFrame() async {
         await harness.makeViewModel().load()
 
@@ -201,7 +201,7 @@ struct CoachListViewModelTests {
         #expect(!next.isInitialLoad && next.state == .empty)
     }
 
-    /// A list kept for one sport is not the list for another: the next launch spins rather than showing it.
+    /// A list kept for one sport is not the list for another: the next launch waits rather than showing it.
     @Test func aSnapshotKeptForAnotherSportIsNotUsed() async {
         harness.filterStore.stored = CoachFilter(sport: .tennis)
         harness.repository.listed = [marta]

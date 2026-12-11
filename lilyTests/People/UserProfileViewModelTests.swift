@@ -55,9 +55,34 @@ struct UserProfileViewModelTests {
         #expect(harness.logs(.error).count == 1)
     }
 
-    /// Unlike a reload over a loaded profile, a retry from the failed state has nothing to keep on screen, so the spinner
-    /// shows until the profile answers.
-    @Test func aRetryAfterAFailedProfileLoadShowsTheSpinnerThenTheProfile() async {
+    /// The screen fades on the phase, never on the profile: the first answer and a failure are new phases, a profile
+    /// reloaded with other values is not, neither while its request is out nor once it answered, so the rows on
+    /// screen keep their place.
+    @Test func thePhaseFollowsTheStateWithoutTheProfile() async {
+        let viewModel = makeViewModel()
+        #expect(viewModel.phase == .waiting)
+
+        await viewModel.load()
+        #expect(viewModel.phase == .arrived)
+
+        users.profileResult = .success(.fixture(displayName: "Marta K."))
+        users.holdsRequests = true
+        let reload = Task { await viewModel.load() }
+        await settle(until: { users.requestedProfileIDs.count == 2 })
+        #expect(viewModel.phase == .arrived, "a reload is no new phase while its request is out")
+        users.releaseRequests()
+        await reload.value
+        #expect(viewModel.displayName == "Marta K." && viewModel.phase == .arrived, "nor once it answered")
+
+        users.profileResult = .failure(.profileUnavailable)
+        let failing = makeViewModel()
+        await failing.load()
+        #expect(failing.phase == .failed)
+    }
+
+    /// Unlike a reload over a loaded profile, a retry from the failed state has nothing to keep on screen, so the
+    /// screen waits again until the profile answers.
+    @Test func aRetryAfterAFailedProfileLoadWaitsThenShowsTheProfile() async {
         users.profileResult = .failure(.profileUnavailable)
         let viewModel = makeViewModel()
         await viewModel.load()
@@ -67,7 +92,7 @@ struct UserProfileViewModelTests {
         users.holdsRequests = true
         let retry = Task { await viewModel.load() }
         await settle(until: { users.requestedProfileIDs.count == 2 })
-        #expect(viewModel.state == .loading, "a retry shows the spinner, not the stale failure")
+        #expect(viewModel.state == .loading, "a retry waits afresh, not on the stale failure")
 
         users.releaseRequests()
         await retry.value
@@ -118,7 +143,7 @@ struct UserProfileViewModelTests {
         users.holdsRequests = true
         let reload = Task { await viewModel.load() }
         await settle(until: { users.requestedProfileIDs.count == 2 })
-        #expect(viewModel.state == .loaded(.fixture()), "no spinner over a profile already on screen")
+        #expect(viewModel.state == .loaded(.fixture()), "no wait over a profile already on screen")
 
         users.profileResult = .failure(.profileUnavailable)
         users.releaseRequests()

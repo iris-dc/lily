@@ -28,8 +28,11 @@ field identifier is byte-identical to the edit form's.
   caption explains the deadline; owns `startsAtTooSoon`/`registrationClosesAfterStart`.
 - `TournamentGroupPage<Model>` (`TournamentGroupPage.swift:TournamentGroupPage`): on the walk exactly when the
   opening offers the choice (`CreationSteps.offersGroupChoice`); the shared `HostingGroupRow` behind an outer label
-  (`create-group`, `labelsHidden()`), a `ProgressView` placeholder until `viewModel.hasLoadedGroups`, and the
-  no-eligible-groups explanation under the card; the caption says what hosting in a group means. No issues.
+  (`create-group`, `labelsHidden()`), drawn at once (the wizard's `.task` reads the groups as it opens and this
+  step is never the walk's first, so the placeholder shown until `viewModel.hasLoadedGroups` could not be drawn
+  and left on 2026-12-10 with its fade; `TournamentGroupPage.swift:TournamentGroupPage.groupCard`), and the
+  no-eligible-groups explanation under the card once the read landed; the caption says what hosting in a group
+  means. No issues.
 - `TournamentPlacePage<Model>` (`TournamentPlacePage.swift:TournamentPlacePage`): the shared `PlaceNameField`
   (`tournament-location-name`) with its suggestions card, the optional detail line (`PlaceDetailField`,
   `tournament-location-detail`; 2026-11-12), then the shared `WizardPlaceMapRow`

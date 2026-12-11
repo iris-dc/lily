@@ -57,8 +57,8 @@ final class FirstPageReveal {
         }
     }
 
-    /// One spinner until the rows show: while the history is awaited with no rows, then while the rows settle hidden.
-    func showsSpinner(hasRows: Bool, isAwaitingHistory: Bool) -> Bool {
+    /// One wait until the rows show: while the history is awaited with no rows, then while the rows settle hidden.
+    func isWaiting(hasRows: Bool, isAwaitingHistory: Bool) -> Bool {
         hasRows ? !isShown : isAwaitingHistory
     }
 

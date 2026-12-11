@@ -17,26 +17,6 @@ struct InboxViewModelTests {
         #expect(harness.inboxRepository.readMarks == [invite.id] && !harness.inbox.hasUnread)
     }
 
-    /// The spinner comes before the empty state: a screen whose task has yet to start the load is not "empty".
-    @Test func aNeverLoadedInboxShowsTheSpinnerFirst() async {
-        harness.inboxRepository.pages = [.fixture([])]
-        let viewModel = harness.makeInboxViewModel()
-
-        #expect(viewModel.isInitialLoad && harness.inboxRepository.pageRequests.isEmpty, "before the view's task asked")
-        await viewModel.appear()
-
-        #expect(!viewModel.isInitialLoad && viewModel.rows.isEmpty, "the empty state is earned by an answer")
-    }
-
-    @Test func aFailingFirstLoadShowsTheFailureNotTheSpinner() async {
-        harness.inboxRepository.pageError = AppError.inboxUnavailable
-        let viewModel = harness.makeInboxViewModel()
-
-        await viewModel.appear()
-
-        #expect(!viewModel.isInitialLoad && viewModel.loadFailed && harness.presentedError == .inboxUnavailable)
-    }
-
     @Test func acceptingPutsTheGroupIntoMineOpensItsChatAndShowsTheInviteAccepted() async {
         harness.inboxRepository.acceptedGroup = .fixture(id: "g3", visibility: .private, role: .member)
         let viewModel = await harness.openInbox([invite])

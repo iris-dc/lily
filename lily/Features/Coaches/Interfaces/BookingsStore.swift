@@ -7,7 +7,7 @@ import Observation
 protocol BookingsStore: AnyObject, Observable {
     /// By start, earliest first, as the backend answers them.
     var bookings: [Booking] { get }
-    /// What My sessions shows: the spinner before the first answer, the content, or why there is none.
+    /// What My sessions shows: nothing before the first answer, the content, or why there is none.
     var listState: ListState { get }
     var isLoading: Bool { get }
     /// True from a failed load until the next successful one.

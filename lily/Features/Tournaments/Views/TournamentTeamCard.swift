@@ -7,7 +7,7 @@ struct TournamentTeamPlaceholder: View {
     var body: some View {
         DetailSection(title: AppBranding.Tournaments.yourTeam) {
             GlassCard {
-                ProgressView()
+                LoadingSpace()
                     .frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)
             }
         }

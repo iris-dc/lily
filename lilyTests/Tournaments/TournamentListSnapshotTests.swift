@@ -38,7 +38,7 @@ struct TournamentListSnapshotTests {
     }
 
     /// An empty answer kept from the last launch is content: the empty state from the first frame and through the reload,
-    /// never the spinner (`EventListSnapshotTests` has the events side); `clear` leaves the next caller spinning.
+    /// never the wait (`EventListSnapshotTests` has the events side); `clear` leaves the next caller waiting.
     @Test func anEmptySnapshotIsTheEmptyStateFromTheFirstFrame() async {
         snapshots.seed([Tournament](), for: key)
         harness.repository.result = .success([])

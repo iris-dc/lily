@@ -4,7 +4,7 @@ import Foundation
 /// (`APIJSONCoding`), so a wire type comes back as it arrived. Reads and writes are synchronous on purpose: a list is
 /// a few kilobytes, read once when its list is built and written once per answer, which no hop off the main actor
 /// would pay for (the attachment cache's detached writes are for megabytes). The system may purge `Caches/`, which is
-/// fine: a miss means the spinner, as before there were snapshots.
+/// fine: a miss means the empty wait, as before there were snapshots.
 final class FileListSnapshotStore: ListSnapshotStore {
     private let directory: URL
     private let logger: any Logging

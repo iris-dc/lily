@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a list screen shows: the content whenever there is some (the last answer kept on the device included, while
-/// the first load is still out), else the spinner before the first answer, else why there is none. The first-load rule
+/// the first load is still out), else the empty wait before the first answer, else why there is none. The first-load rule
 /// is each list's own `isInitialLoad`, so it comes in as an input.
 nonisolated enum ListState: Equatable, Sendable {
     case loading

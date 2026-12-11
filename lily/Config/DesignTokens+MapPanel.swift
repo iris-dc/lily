@@ -7,6 +7,13 @@ nonisolated extension DesignTokens.Layout {
     /// The panel's distance from the screen's sides, and its greatest width on a wide map.
     static let mapPanelMargin: CGFloat = 8
     static let mapPanelMaxWidth: CGFloat = 420
+    /// The panel's column on a wide map: its greatest width and its margins.
+    static let mapPanelColumnWidth: CGFloat = mapPanelMaxWidth + 2 * mapPanelMargin
+    /// Between two pages of a spot that holds several, and how much of the neighbour's edge shows beside the page.
+    static let mapPanelPageSpacing: CGFloat = 8
+    static let mapPanelPagePeek: CGFloat = 24
+    /// How far past its own bounds the row of pages may draw where nothing cuts it: further than any screen reaches.
+    static let mapPanelOverdraw: CGFloat = 4_000
     /// The grabber on the panel's top edge.
     static let mapPanelGrabberWidth: CGFloat = 36
     static let mapPanelGrabberHeight: CGFloat = 5
@@ -25,8 +32,10 @@ nonisolated extension DesignTokens.Layout {
     /// From the panel's top edge to the layout box of the floating "+" riding above it (`FloatingButtonLift`); the
     /// drawn circle overhangs its box by about 3 pt, so about 9 pt of air shows.
     static let floatingButtonPanelGap: CGFloat = 12
-    /// The room kept free under the top of the map, for the location button the "+" must not ride into.
+    /// The room kept free under the top of the map, for the location button the "+" must not ride into, and the
+    /// same room beside the map's trailing edge, which the filter's line keeps clear of it.
     static let floatingButtonTopClearance: CGFloat = 64
+    static let mapControlsReserve: CGFloat = floatingButtonTopClearance
     /// A panel title wraps to this many lines before it is cut; so do the description and the host's wish once the
     /// panel is pulled up.
     static let mapPanelTitleLines = 2

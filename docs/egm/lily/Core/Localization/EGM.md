@@ -18,6 +18,11 @@ the one function every string goes through. The language and preference types ar
   extension String`; a blank or empty query matches everything, else case- and diacritic-insensitive containment
   folded by `AppLocale.locale`, not the system's — the type pickers' one match rule (extracted from
   `WizardTypePicker`, 2026-11-15; pinned by `lilyTests/Events/EventTypeChipSubsetTests.swift`).
+- `RatingNumber.text(_ rating: Double, locale: Locale) -> String` (`lily/Core/Localization/RatingNumber.swift:RatingNumber`,
+  2026-12-10): `nonisolated enum`; a rating as its number to one decimal in the locale the caller names ("4.9", or
+  "4,9" where the language writes it so). It stands here and not with the stars so that a model can say a rating
+  without reaching into a view: `CoachFilterLine` (`lily/Features/Coaches/Models`) calls it, and the stars'
+  `RatingStars.text(_:locale:)` (`lily/Core/UI/Components`) hands it the number.
 - `AppLocale` (`lily/Core/Localization/AppLocale.swift:AppLocale`): `nonisolated enum`; `static var current: Context`,
   `static var locale: Locale`, `static func set(_ context: Context)` (the bundle is read through `current.bundle`). Nested
   `Context: Sendable`: `init(language: AppLanguage?, mainBundle: Bundle = .main, current: @escaping @Sendable () -> Locale = { .autoupdatingCurrent })`;
@@ -57,3 +62,6 @@ the one function every string goes through. The language and preference types ar
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Localization`).
+- `RatingNumber` has no suite of its own: `lilyTests/Coaches/CoachFilterLineTests.swift`
+  (`everyCriterionIsOnePartInTheSheetsOrder`: "4.5+ rating" in `en_IE`) reads it through the filter's line, and
+  `lilyTests/UI/RatingStarFillTests.swift` (`aRatingLineIsReadAloudWithItsNumberOnce`) through `RatingStars.text(_:)`.

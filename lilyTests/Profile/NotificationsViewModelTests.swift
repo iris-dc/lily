@@ -21,7 +21,7 @@ struct NotificationsViewModelTests {
     @Test func refreshReadsTheSystemsAnswer() async {
         registrar.status = .denied
         let viewModel = makeViewModel()
-        #expect(viewModel.authorization == nil, "a spinner until the first read answers")
+        #expect(viewModel.authorization == nil, "nothing to draw until the first read answers")
 
         await viewModel.refresh()
 

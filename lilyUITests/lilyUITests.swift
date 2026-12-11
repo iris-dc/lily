@@ -179,7 +179,8 @@ final class LilySmokeTests: LilyUITestCase {
         XCTAssertFalse(app.descendants(matching: .any)["Pickup at the Cage"].firstMatch.exists)
 
         app.buttons["events-filter"].tap()
-        let reset = app.buttons["Reset"]
+        // The line over the map has a Reset of its own; this is the sheet's.
+        let reset = app.navigationBars["Filters"].buttons["Reset"]
         XCTAssertTrue(reset.waitForExistence(timeout: 5))
         reset.tap()
         app.buttons["Done"].tap()

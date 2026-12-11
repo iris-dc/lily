@@ -55,7 +55,7 @@ struct MyGroupsStoreListStateTests {
         #expect(store.listState == .empty)
     }
 
-    /// An empty stored snapshot is an answer the screen can show: the hint from the first frame, never a spinner.
+    /// An empty stored snapshot is an answer the screen can show: the hint from the first frame, never a wait.
     @Test func anEmptySnapshotIsTheEmptyStateFromTheFirstFrame() {
         snapshots.seed([SportGroup](), for: key)
         let store = makeStore()

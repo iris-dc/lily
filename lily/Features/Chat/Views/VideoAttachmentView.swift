@@ -16,6 +16,7 @@ struct VideoAttachmentView: View {
         Button(action: onTap) {
             AttachmentTile(image: picture.image,
                            isLoading: picture.isLoading,
+                           fades: picture.wasFetched,
                            placeholderSymbol: DesignTokens.Symbols.videoPlaceholder)
                 .overlay { PlayBadge(size: DesignTokens.Layout.playBadgeSize) }
                 .overlay(alignment: .bottomTrailing) {

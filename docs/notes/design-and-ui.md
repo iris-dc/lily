@@ -228,7 +228,8 @@ the asset catalog.
   `chosen` check marks the current choice — accent on the mark, never the words) and picking auto-advances with the
   stack's own push; re-entering shows the choice and the same card advances again. The hosting-group page exists
   exactly when the groups flag is on and the seed locked nothing (`CreationSteps.eventSteps(opening:)`,
-  deterministic per attempt; the page shows a placeholder until the groups read lands, `hasLoadedGroups`)
+  deterministic per attempt; the page shows a placeholder until the groups read lands, `hasLoadedGroups`; the
+  placeholder was removed 2026-12-10, the flag now gates the "no eligible groups" footnote alone)
   (superseded in part the same day: the skip-on-none bullet below). Motion,
   all through `\.motion`: the "Step n of m" counter became an animated progress mark (`WizardProgressBar`, a 4 pt
   capsule track whose accent fill grows from the previous step's share on entry — the `IntroPageIndicator` pattern;
@@ -989,7 +990,7 @@ fields in `auth-and-backend.md`, the profile's pushed pages in `profile-and-feed
   `AvatarCircle`'s accent and amber, `EventTypeChip`'s maroon), the prominent accent capsule, and the system's own
   bars. The rule is in `AGENTS.md`: no `.glassEffect(.regular` and no `.buttonStyle(.glass)` at a call site
   (superseded 2026-12-04: dark by what is under the glass, never by a tint; no `.glassEffect(.regular` at a call site;
-  and the tab bar is no longer left as it is, it floats over the same underlay).
+  and the tab bar is no longer left as it is, it floats over the same underlay (until 2026-12-10)).
 - **The aurora: red alone, and seen to move** (the owner: "white spot in the bottom-left corner, colours move
   faster"). The amber `.ember` role is gone from `AuroraRole` and `AuroraPalette.roles`: the bottom-left cell is
   `.surface` like the top-right one, so the red is the only light on the screen (the faint amber over near-black
@@ -1070,7 +1071,7 @@ simulator by screenshot, kept under `~/.claude/projects/-Users-makshr-lily/revie
   on the phone:** the reopen flash could not be reproduced on the iOS 26.5 simulator (a frame-by-frame brightness
   series of a card across a background and foreground showed no bright frame), so whether it is gone on iOS 27 is the
   owner's to see. Supersedes "One plain glass, smoked dark" of 2026-12-03 above.
-- **The tab bar floats over the same black.** `TabBarUnderlay` (`Core/UI/Layout/TabBarFade.swift`) is a band across
+- **The tab bar floats over the same black.** (Removed 2026-12-10, see the entry of that date.) `TabBarUnderlay` (`Core/UI/Layout/TabBarFade.swift`) is a band across
   the bottom safe area, the bar's own room, of black at `Opacity.glassUnderlay`. It starts at the safe area's edge and
   comes in over `DesignTokens.TabBar.underlayFade` (10 pt) below it, so nothing that stands on that edge (the create
   button, the map's card, a pull-up panel since later the same day) is under it; it takes no touch and is hidden
@@ -1304,3 +1305,35 @@ slice, the iPhone 17 Pro class simulator on iOS 26.5).
   page to `lily/Core/UI/Effects`) instead of scrolling on under the transparent capsule. Only the coach flow's
   five steps pass it, so their "Next" does not float over the fields with the keyboard up; the creation flows
   keep the default and still do (`40e`), which is as they were before the feature.
+- **Nothing spins (2026-12-10, the owner: "I want to get rid of the loading icon entirely in my app, it
+  shouldn't be used anywhere"; asked what should stand in its place, the owner chose "nothing, content fades
+  in" over skeleton shapes).** Every `ProgressView` is gone (43 places), and a SwiftLint custom rule,
+  `no_spinner` in `.swiftlint.yml`, refuses a new one in the app's sources. The rule for a screen: draw at once
+  what is already known (the opener's copy, a snapshot, a cache, a name carried in the destination); where
+  content is still awaited stands `LoadingSpace` (`Core/UI/Components`: nothing to see, a spinner's footprint so
+  the caller's frame and padding lay out as before, "Loading" to VoiceOver, identifier `loading-space`); what
+  arrives fades in through `arrivalFade(on:)` (`Core/UI/Layout`, `Duration.arrival` 0.25 s, the curve named
+  once as `Animation.arrival`). The fade is `InPlaceFade`, the modifier `segmentFade(on:)` always was: it wraps
+  the subtree in a stack and gives it an identity per key, so the key is the load's phase and never the content
+  (`LoadPhase` in `Core/Changes` for a thing read once: waiting, arrived, gone, failed; `ListState` for a list),
+  and nothing that must outlive the swap (a loading task, a sheet, a destination, a focused field) sits inside
+  it. A screen reached by a reference alone is `LoaderScreen`: the name on the bar at once, the detail mounted
+  whole under a waiting screen that fades away, because two opaque `ContentScreen`s fading across each other
+  dim the aurora they share. "Loading more" rows under a list are gone outright. What still moves while
+  something is awaited, left for the owner to judge: the system's pull-to-refresh mark, which shows only under
+  the finger's own pull, and the three progress rings on attachments (an upload on a strip tile, a file's and a
+  video's download), which draw a share, not a spin. Area notes of the same date: `events.md`, `chat.md`,
+  `inbox-people-and-push.md`, `groups.md`, `tournaments.md`, `coaches.md`, `profile-and-feedback.md`.
+- **The tab bar floats over nothing of ours (2026-12-10, the owner: "a strange dark line at the bottom beyond the
+  bottom menu, particularly visible when the bottom menu is collapsed").** The line was `TabBarUnderlay`, the
+  black band laid across the bar's room on 2026-12-04 so the bar's glass read as dark as the cards': a band
+  because the bar's shape is the system's, which is exactly why it stayed full-width when the bar minimised to
+  its circle. The band, its mount in `AnimatesTabBar` and `DesignTokens.TabBar.underlayFade` are removed; the
+  bar is the system's glass over whatever scrolls under it (`shots/10-tabbar-collapsed.png`,
+  `11-tabbar-whole.png` under `reviews/2026-12-10-corrections/`). This supersedes "The tab bar floats over the
+  same black" above; the cards keep their underlay.
+- **A filter that narrows says so (2026-12-10).** `FilterButtonLabel` (the toolbar glyph filled in the accent
+  with the count of criteria in ink beside it; Discover's one-criterion dropdowns take the accent alone) and
+  `FilterLineBar` (the glyph, the criteria in words on one line, Reset; plain at a page's margin, on a glass
+  capsule over a map). The owner chose "badge + summary line" over either alone. The line is words, not chips:
+  "filter criteria are never a chip row on a screen" stands. Details in `events.md`, same date.

@@ -6,7 +6,8 @@ Source: `lily/Core/Changes/`
 
 The rules every cached backend answer follows: when content can be reused and when it must be fetched again
 (`ContentFreshness`), the app-wide change counters a list compares itself against (`ChangeTracker`), what a list screen
-shows for a given state (`ListState`), and the load bookkeeping the app-lifetime stores share (`StoreLoader`: freshness,
+shows for a given state (`ListState`), where something read once stands without what it carries (`LoadPhase`), and
+the load bookkeeping the app-lifetime stores share (`StoreLoader`: freshness,
 one request at a time through `SingleFlight`, answers for a departed caller dropped, failures reported). The snapshot
 layer that keeps a list's last answer on the device is in `Interfaces/` and `Implementations/`.
 
@@ -23,6 +24,13 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   `private(set) var version = 0`; `recordChange()` increments it. One instance per kind of data, shared through `AppDependencies`.
 - `ListState` (`lily/Core/Changes/ListState.swift:ListState`): `nonisolated enum` `.loading`, `.empty`, `.failed`,
   `.content`; `init(isInitialLoad: Bool, isEmpty: Bool, loadFailed: Bool)`.
+- `LoadPhase` (`lily/Core/Changes/LoadPhase.swift:LoadPhase`, 2026-12-10): `nonisolated enum: Hashable, Sendable`
+  `.waiting` (nothing to draw yet), `.arrived` (it is drawn), `.gone` (no longer there to be had), `.failed` (the
+  read failed with nothing to draw in its place). The one name for the state of something read once, without
+  what it carries; it replaced the load-phase enum each feature declared (2026-12-10). Each owner maps its own
+  state to it in a computed `phase`: `GroupLoaderViewModel`, `EventLoaderViewModel`, `UserProfileViewModel`,
+  `ActivityViewModel`, `TournamentDetailViewModel`, `GroupChatInviteLinkViewModel`,
+  `JoinGroupChatViewModel.State` and `CandidateListContent`.
 - `StoreLoader` (`lily/Core/Changes/StoreLoader.swift:StoreLoader`): `@Observable final class`;
   `init(noun: String, category: LogCategory, identity: any IdentityProvider, errorCenter: ErrorCenter, logger: any Logging, now: @escaping () -> Date, version: @escaping () -> Int)`;
   `isLoading`, `loadFailed`, `hasLoaded`; `loadIfStale(fetch:apply:) async`, `reload(fetch:apply:) async`,
@@ -52,6 +60,9 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   (`ContentFreshness.swift:acknowledge(version:after:)`, `StoreLoader.swift:acknowledge(version:after:)`).
 - `ListState`: `.content` whenever not empty; else `.loading` during the initial load; else `.failed` when the load
   failed, else `.empty`. A failed reload keeps what is on screen (`ListState.swift:init(isInitialLoad:isEmpty:loadFailed:)`).
+- `LoadPhase` carries no rule: the mapping from a state is its owner's, and an owner that can never be gone never
+  answers `.gone`. What a screen's fades are keyed by (`arrivalFade(on:)`, `LoaderScreen`), so it names the state
+  and never the content: something read again in place keeps its phase (`LoadPhase.swift:LoadPhase`).
 - `StoreLoader`: a guest (`identity.currentUserID == nil`) is asked nothing. `loadIfStale` switches on
   `freshness.decision`; `reload` always runs, keyed by user id in `SingleFlight` (the same user joins the flight, another
   user waits it out). An answer whose caller is no longer current is dropped (`IdentityProvider.isStillCaller`). If
@@ -78,3 +89,7 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   (`lilyTests/Coaches/CoachesFreshStampTests.swift`). Under `lilyTests/Changes` the plain form has
   `ContentFreshnessTests.acknowledgingAVersionKeepsTheContentFresh` and
   `StoreLoaderTests.acknowledgeKeepsTheContentFreshAndResetForgetsIt`; the `after:` form has no case there.
+- `LoadPhase` has no suite of its own; each mapping is pinned in its owner's suite
+  (`GroupLoaderViewModelTests`, `EventLoaderViewModelTests`, `UserProfileViewModelTests`, `ActivityViewModelTests`,
+  `TournamentDetailPreviewTests`, `GroupChatInviteLinkViewModelTests`, `JoinGroupChatViewModelTests`,
+  `CandidateListContentTests`).

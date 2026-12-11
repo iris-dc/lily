@@ -30,8 +30,8 @@ target's default `@MainActor` isolation.
   `protocol EventDraftEditing: DraftSubmitting where Issue == EventDraft.Issue`. Requirements:
   `draft: EventDraft { get set }`, `earliestStart: Date`, `capacityRange: ClosedRange<Int>`,
   `lockedGroup: EventGroupRef?`, `showsGroupRow: Bool`, `eligibleGroups: [EventGroupRef]`,
-  `explainsNoEligibleGroups: Bool`, `hasLoadedGroups: Bool` (whether the eligible-groups read has landed; the
-  creation wizard's hosting-group page shows a disabled placeholder until it has, 2026-11-10),
+  `explainsNoEligibleGroups: Bool`, `hasLoadedGroups: Bool` (whether the eligible-groups read has landed; it
+  gates the "no eligible groups" footnote alone since 2026-12-10, the hosting-group page's placeholder is gone),
   `func placeSuggestions(for query: String) async -> [PlaceSuggestion]`. The
   extension in the same file defaults `eligibleGroups` to `[]`, `explainsNoEligibleGroups` to `false` and
   `hasLoadedGroups` to `true`, so an edit

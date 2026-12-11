@@ -137,7 +137,10 @@ over its own `ReportViewModel`, which the two presenting views only build.
   slice Y6a; it was `isCoach`). A `TypeSearchField(query: $viewModel.query,
   identifier: coachesSearch, prompt:
   AppBranding.Coaches.Find.searchPrompt)` ([Components](../../../Core/UI/Components/EGM.md)) over `content`, which
-  switches on `viewModel.state`. The cards are an `AdaptiveCardGrid` of `viewModel.visibleCoaches`, each a
+  switches on `viewModel.state` and, since 2026-12-10, wears `.arrivalFade(on: viewModel.state)`
+  ([Layout](../../../Core/UI/Layout/EGM.md)), so one state fades into the next under the field, which keeps its
+  focus; a state that also draws the way into coaching stacks the two itself (`withBecomeCoach(_:)`, at the
+  screen's own spacing) [`lily/Features/Coaches/Views/CoachFindView.swift:CoachFindView.withBecomeCoach`]. The cards are an `AdaptiveCardGrid` of `viewModel.visibleCoaches`, each a
   `NavigationLink(value: CoachDestination(coach: coach))` around `CoachCard(coach:distance:
   viewModel.distanceText(for: coach))`, `.buttonStyle(.plain)`, `.lilyHoverable()`, stamped `coachRow(id)`. The way
   into coaching is a `GlassNavigationRow(title: Copy.becomeTitle, subtitle: Copy.becomeSubtitle, systemImage:
@@ -162,7 +165,16 @@ over its own `ReportViewModel`, which the two presenting views only build.
   and the average's.
 - `[lily/Features/Coaches/Views/CoachFilterButton.swift:CoachFilterButton]`: `(viewModel: CoachListViewModel,
   errorCenter: ErrorCenter)` with `@State isPresented`; a `Button` labelled `AppBranding.Events.Filter.title` under `coachesFilter`, whose
-  `.sheet(isPresented:)` holds `CoachFilterSheet(viewModel:) { isPresented = false }.lilyFormSheet()`.
+  `.sheet(isPresented:)` holds `CoachFilterSheet(viewModel:) { isPresented = false }.lilyFormSheet()`. Since
+  2026-12-10 its label is `FilterButtonLabel(title:activeCount: viewModel.filter.activeCount)`
+  ([Components](../../../Core/UI/Components/EGM.md)): the glyph turns accent and the criteria are counted beside
+  it while the filter narrows the list.
+- The filter's line (2026-12-10): while `viewModel.filterLine` is not `nil`, `CoachFindView` draws
+  `FilterLineBar(text:onReset: viewModel.clearFilter)` between the search field and the content, naming the
+  criteria on one line with Reset
+  (`lily/Features/Coaches/Views/CoachFindView.swift:CoachFindView.body`; UI
+  `LilyCoachesTests.testTheFilterNarrowsTheListAndResetLiftsIt`, whose own Reset is asked of the sheet's bar,
+  the line having one too).
 - `[lily/Features/Coaches/Views/CoachFilterSheet.swift:CoachFilterSheet]`: `(viewModel: CoachListViewModel,
   onDone: () -> Void)`, since 2026-12-07 (slice Y5) reading `\.dynamicTypeSize` and, since slice Y6b,
   `\.layoutMode`, in its own `NavigationStack`,
@@ -181,7 +193,7 @@ over its own `ReportViewModel`, which the two presenting views only build.
   form, by the private `submitsInForm` (Invariants).
 - `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView]`: `init(viewModel: CoachPageViewModel,
   dependencies: AppDependencies)`; `@State viewModel`, `@State isSigningIn`, since 2026-12-07 (slice Y5) `@State
-  reporting: ReportTarget?`, `@Environment(\.dismiss)`. A
+  reporting: ReportTarget?`, `@Environment(\.dismiss)` and, since 2026-12-10, `@Environment(\.motion)`. A
   `ContentScreen` titled `viewModel.title` inline, wearing `.hidesTabBarOnCompact()` and `.pinnedBottomBar {
   actionBar }` (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`), the shared
   `chatDestination(item: $viewModel.openedConversation, dependencies:)`
@@ -189,18 +201,28 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `SignInSheet(session:errorCenter:language:)` and, since slice Y5, a `.sheet(item: $reporting)` holding
   `ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: AppBranding.Coaches.Review.report),
   errorCenter: dependencies.errorCenter)` (`lily/Features/Groups/Views/ReportSheet.swift:ReportSheet`). `content`
-  draws, for `viewModel.coach`, a `ScrollView` of
-  `CoachHero`, `CoachStatsRow`, the About card (a `DetailSection` titled `AppBranding.People.aboutSection` around a
+  draws a `ScrollView` of the `hero` over `sections` (since 2026-12-10; one stack of all of them before), padded by
+  `DesignTokens.Layout.detailMargin` in a `readableColumn()`; `sections` is, for `viewModel.coach`,
+  `CoachStatsRow`, the About card (a `DetailSection` titled `AppBranding.People.aboutSection` around a
   `GlassCard`), `CoachPricesSection`, `CoachPlaceSection` and `CoachReviewsSection(rating:reviews:hasLoaded:
   onRetry: retryReviews, seeAll:onWrite: writeReview, reportAction: reportAction(for:))` (`onRetry` since
-  2026-12-07, slice Y6a), padded by
-  `DesignTokens.Layout.detailMargin` in a `readableColumn()`.
-- `[lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero]`: `(coach: Coach)`, the centred top of the
-  page: an `AvatarCircle` of the initials (`DesignTokens.Layout.coachHeroAvatar`, 96), `DetailTitle(title:
-  coach.shownName, caption: coach.headline)` (the name a deleted coach's page shows is the tombstone's, as in the
-  page's title), the sports as `EventTypeChip`s in a `FlowLayout(centersRows:
+  2026-12-07, slice Y6a)
+  [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.hero`,
+  `lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.sections`].
+- `[lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero]`: `init(coach: Coach)` and, since 2026-12-10,
+  `init(intro: CoachIntro)` ([`../Models/EGM.md`](../Models/EGM.md)); the centred top of the
+  page: an `AvatarCircle` of the name's initials (`DesignTokens.Layout.coachHeroAvatar`, 96), `DetailTitle(title:
+  caption:)` of the shown name over the headline (the name a deleted coach's page shows is the tombstone's, as in
+  the page's title), the sports as `EventTypeChip`s in a `FlowLayout(centersRows:
   true)` and, for a coach who is not `listed`, `DetailStatusChip(text: AppBranding.Coaches.Page.paused)`
-  (`DetailTitle` and `DetailStatusChip` are [Components](../../../Core/UI/Components/EGM.md)').
+  (`DetailTitle` and `DetailStatusChip` are [Components](../../../Core/UI/Components/EGM.md)'). Made from an
+  intro it draws the name and the sports alone: no headline and no paused chip, which only the coach's own
+  record says. The headline's line is kept free under the name meanwhile: while there is no headline the
+  title stands in a `ZStack(alignment: .top)` over a hidden `DetailTitle` with a one-line caption, which
+  fixes the height and is neither drawn nor read aloud; the caption is `AppBranding.lineHolder`, the one
+  constant for text that only holds a line's height ([Config](../../../Config/EGM.md); a private constant of
+  the view until the second review of 2026-12-10)
+  [`lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero.title`].
   `[lily/Features/Coaches/Views/CoachPageSections.swift:CoachStatsRow]`: `(coach: Coach)`, a `GlassCard` of three
   numbers with their captions (`Page.ratingStat`, `reviewsStat`, `sessionsStat`): the rating (one
   `DesignTokens.Symbols.star` in `Color.lilyStar` before `RatingStars.text(average)`, or `Find.new`),
@@ -238,8 +260,9 @@ over its own `ReportViewModel`, which the two presenting views only build.
   viewModel` and, since slice Y5, `@State reporting: ReportTarget?`; a `ContentScreen { ScrollView { LazyVStack }
   }` of
   `CoachRatingSummary(rating: viewModel.coach.rating)`, one `CoachReviewCard(review:onReport:)` per
-  `viewModel.reviews` and a
-  `ProgressView` while `isLoadingMore`, in a `readableColumn()`; titled `Page.reviews` inline, wearing
+  `viewModel.reviews`, in a `readableColumn()` (until 2026-12-10 a spinner row stood under the cards while
+  `isLoadingMore`; the next page now joins the list with nothing standing in for it); titled `Page.reviews`
+  inline, wearing
   `.hidesTabBarOnCompact()`, `.refreshable` and, since slice Y5, `.task(id: dependencies.coachChanges.version)`
   and a `.sheet(item: $reporting)` holding the same `ReportSheet` as the coach's page.
 - `[lily/Features/Coaches/Views/CoachReviewSheet.swift:CoachReviewSheet]` (2026-12-07, slice Y5): `init(viewModel:
@@ -362,7 +385,8 @@ over its own `ReportViewModel`, which the two presenting views only build.
   has no scroll view of its own: scrolling and pull to refresh are the root's.
 - `[lily/Features/Coaches/Views/SessionCard.swift:SessionCard]` (2026-12-07): generic over `Actions: View`,
   `(booking: Booking, moment: Date, actions: () -> Actions)`, reading `\.dynamicTypeSize`; a `GlassCard` under
-  `sessionRow(id)`: a `NavigationLink(value: CoachDestination(id: booking.coachId))` under `sessionOpen(id)`
+  `sessionRow(id)`: a `NavigationLink(value: CoachDestination(booking: booking))` (since 2026-12-10; the id alone
+  before) under `sessionOpen(id)`
   around the `header` (an `AvatarCircle` of the initials of `booking.shownCoachName`,
   `DesignTokens.Layout.avatarMedium`, with that name in `LilyTheme.Fonts.itemTitle` over, since 2026-12-08
   (slice Y7), `SessionFacts(booking:moment:format: SessionTimeFormat(), showsPlace: true)`; until then the card
@@ -477,7 +501,8 @@ over its own `ReportViewModel`, which the two presenting views only build.
   Bool, typed: HoursRuleDraft? = nil, onTyped: ((HoursRuleDraft) -> Void)? = nil)`, which makes the arguments
   above from the editor and sets `onTyped`.
 - `[lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView]` (2026-12-07, slice Y4):
-  `(viewModel: CoachingDashboardViewModel, dependencies: AppDependencies)` with `@Bindable viewModel`. A `VStack`
+  `(viewModel: CoachingDashboardViewModel, dependencies: AppDependencies)` with `@Bindable viewModel`; it reads
+  `\.motion` (2026-12-10). A `VStack`
   over `viewModel.agenda` (`CoachingAgenda`): the requests (a `SectionTitle` over the pane's state or one
   `CoachingRequestCard` per request, one container under `coachingRequests`), the confirmed sessions of this
   week (`AppBranding.Coaches.Dashboard.thisWeek`, `coachingThisWeek`) and of the weeks after (`Dashboard.later`,
@@ -520,7 +545,7 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `CoachRuleRoute(index:)`), `singleDays` (the heading `ScheduleEditor.weekTitle` and `weekCaption` over a
   `CoachGridLegend` of three items) and a `Section` whose header is `weekHead` (`CoachWeekHeader` over
   `CoachWeekDayHeader(grid:format:isMarked:onReset:)`) and whose content is `week`, which switches on
-  `viewModel.state`; the grid is a `CoachWeekGridView(grid:format:editorRange:onExpand:cell:)` under
+  `viewModel.state` and wears `.arrivalFade(on: viewModel.state.phase)` (2026-12-10); the grid is a `CoachWeekGridView(grid:format:editorRange:onExpand:cell:)` under
   `coachHoursGrid`, given `editorRange: AppConfig.Coaches.scheduleEditorRows` and `onExpand: {
   viewModel.expand($0) }` (both since 2026-12-07, slice Y6a), its cells the private `cell(_:day:row:)`. `format`
   is `SessionTimeFormat(calendar: viewModel.calendar)`.
@@ -655,7 +680,9 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `lily/Features/Coaches/Views/CoachesView.swift:CoachesView.listKey`].
 - `[lily/Features/Coaches/Views/CoachFindView.swift:CoachFindView.content]`: the search field stays put through
   every state; what stands under it follows `viewModel.state` ([`../Models/EGM.md`](../Models/EGM.md)): `.list`
-  the cards, then the way into coaching; `.loading` a `ProgressView`; `.failed` `EmptyStateView.loadFailed` with
+  the cards, then the way into coaching; `.loading` a `LoadingSpace` ([Components](../../../Core/UI/Components/EGM.md):
+  nothing to see, the footprint a spinner had, "Loading" for VoiceOver; a `ProgressView` until 2026-12-10);
+  `.failed` `EmptyStateView.loadFailed` with
   the title and body of `ErrorMessageMapper.message(for: .coachesUnavailable)`, the list route's fallback copy
   whatever error the popup named, and no button (the retry is the root's pull to refresh); `.empty` the plain
   empty state (`Find.emptyTitle`, `Find.emptyMessage`), then the way into coaching; `.nothingMatches` an empty
@@ -735,18 +762,51 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `CoachFilter.toggle(day:)`; "Any day" is selected while `filter.days` is empty and a tap on it empties the
   selection. The chips stand in the calendar's order (`CoachWeekdays.ordered()`), each identified by its ISO
   number.
-- `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.content]`: the page once there is a coach to
-  draw (the opener's copy first, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)); without one, the retry after a
-  failed read (`viewModel.loadFailed`: `EmptyStateView.loadFailed` with the title of `.coachesUnavailable`, the
-  line `AppBranding.Groups.loadFailedMessage` and the button `AppBranding.Groups.tryAgain`; the route's own body
-  names a pull to refresh the page does not have), else a `ProgressView`. The About card draws only when `coach.about` is not
+- `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.content]`: since 2026-12-10 the page opens on
+  whatever is known of the coach. `hero` is `CoachHero(coach:)` for `viewModel.coach` (the page's own read,
+  else the opener's copy, else the session's cached coach, which the view observes through the view model, so
+  a coach the fetch-ahead stores while the page is open draws at once,
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), else `CoachHero(intro:)` for
+  `viewModel.intro` (what a booking's card knew: the name and the sports), else `nil`. With a hero the page is
+  the scroll view of the hero over `sections`: the coach's sections, or while there is no coach a `LoadingSpace`
+  (full width, `Spacing.xxl` above and below), or after a failed read the retry (`viewModel.loadFailed`:
+  `EmptyStateView.loadFailed` with the title of `.coachesUnavailable`, the line
+  `AppBranding.Groups.loadFailedMessage` and the button `AppBranding.Groups.tryAgain`; the route's own body
+  names a pull to refresh the page does not have). The button runs `viewModel.retry()` in a `Task`
+  (2026-12-10; `load()` before): the state goes back to `.loading`, so the retry gives way to the
+  `LoadingSpace` while its read is out and comes back if it fails again, and a tap while a read is out sends
+  nothing ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.retry`]. `sections` wears
+  `.arrivalFade(on: viewModel.state)`
+  ([Layout](../../../Core/UI/Layout/EGM.md)), so the sections fade in where they were awaited, and the hero
+  wears `.animation(motion.allowsMovement ? .arrival : nil, value: viewModel.state)`
+  (`lily/Core/UI/Layout/ArrivalFade.swift:Animation.arrival`, `\.motion` of
+  `lily/Core/UI/Layout/MotionPreference.swift`, as the Coaching pane's slide reads it;
+  a `detailMorph` until the header kept the headline's line): the headline fades into the line the header
+  kept for it, on the sections' clock, so nothing under a header with a one-line headline moves when the coach
+  arrives; a headline of two lines and a paused chip, which only the coach's record says, make their room on
+  the same clock. Under Reduce Motion the header takes the coach's lines at once, grown where it grows, and
+  the sections still fade in under it. The header is joined, not swapped. Without a hero
+  (a page opened on an id alone with nothing cached) the screen is the retry in a `readableColumn()` or a
+  `LoadingSpace` as before, and the whole of `content` wears `.arrivalFade(on: screenPhase)`: `viewModel.state`
+  while there is no hero, `.content` from the moment there is one, so a page that opened on its header never
+  cross-fades with itself and one that waited whole arrives whole
+  [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.screenPhase`]. Until 2026-12-10 the page drew
+  nothing but a `ProgressView` until `viewModel.coach` was set, which a page opened from My sessions (the id
+  alone) showed as a dark screen first. The About card draws only when `coach.about` is not
   empty. The distance on the place card is `dependencies.lists.coaches.distanceText(for:)`, the position Find's
   list holds: the page asks for none of its own.
 - `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.actionBar]`: the bar's slots follow
   `DetailBarPrimary(offersAction: viewModel.booking != .none, canOpenChat: viewModel.chat != .none, canInvite:
   false)` ([Components](../../../Core/UI/Components/EGM.md)) and the bar mounts only when that is not `.none`, so
   nothing mounts on the caller's own page, for a deleted coach or before there is a coach
-  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). With a booking on offer the primary is `bookButton` and the
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Since 2026-12-10 the buttons are `barButtons` and
+  `actionBar` is those under `.animation(.arrival, value: [viewModel.chat, viewModel.booking])`
+  (`lily/Core/UI/Layout/ArrivalFade.swift:Animation.arrival`), keyed on what the bar draws: the bar of a coach the
+  page had to wait for fades in as the sections do, a bar whose offers change when the coach as read differs
+  from the copy the page opened on (a coach who paused since) fades from one to the other, and nothing
+  stands in for it meanwhile, so the caller's own page gets no empty bar
+  [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.barButtons`]. With a booking on offer the primary is `bookButton` and the
   chat, when offered, is a `lilyGlassIconButton()` circle beside it; where no booking is offered (a coach who
   paused) the chat takes the primary slot as a prominent button labelled `DetailBarPrimaryLabel(title:
   AppBranding.People.message, systemImage: DesignTokens.Symbols.chat)` and no circle is drawn. Both forms of the
@@ -800,12 +860,18 @@ over its own `ReportViewModel`, which the two presenting views only build.
   (`rating.hasReviews`) gets `CoachRatingSummary` and the cards; one without gets a single card reading
   `Find.noReviews`. The cards draw once `hasLoaded`: the reviews handed in, then, only when `seeAll` is set, a
   `ChevronLink(value: seeAll)` reading `Page.seeAllReviews(rating.count)` under `coachReviewsSeeAll`; until then
-  a `ProgressView` stands where the cards will. Since 2026-12-07 (slice Y6a) the place has a third, failed state:
-  while not `hasLoaded` and the caller handed an `onRetry`, "Try again" (`coachReviewsRetry`) stands there instead
-  of the spinner and runs it, so a first page that failed does not spin for ever; the summary above it is the
-  coach's own and stays. The coach's page hands `retryReviews`, which is `nil` unless `viewModel.reviewsFailed`
-  (the first page failed and none was ever read) and otherwise reads the whole page again
-  (`viewModel.load()` in a `Task`), after which the cards or the retry stand as the answer says
+  a `LoadingSpace` stands where the cards will (a `ProgressView` until 2026-12-10). Since 2026-12-07 (slice Y6a)
+  the place has a third, failed state: while not `hasLoaded` and the caller handed an `onRetry`, "Try again"
+  (`coachReviewsRetry`) stands there instead and runs it, so a first page that failed does not wait for ever;
+  the summary above it is the coach's own and stays. Since 2026-12-10 the three stand in one place that wears
+  `.arrivalFade(on: arrival)`, a `ListState` of `.loading` (awaited), `.content` (`hasLoaded`) or `.failed` (the
+  retry is out), so the cards fade in under the summary; the cards and the link are their own `VStack` at the
+  section's spacing [`lily/Features/Coaches/Views/CoachReviewViews.swift:CoachReviewsSection.arrival`,
+  `lily/Features/Coaches/Views/CoachReviewViews.swift:CoachReviewsSection.cards`]. The coach's page hands `retryReviews`, which is `nil` unless `viewModel.reviewsFailed`
+  (the first page failed and no read has been sent since) and otherwise reads the whole page again
+  (`viewModel.retry()` in a `Task` since 2026-12-10, `load()` before: the flag clears as the read goes out, so
+  the retry gives way to the `LoadingSpace` meanwhile, and a second tap sends nothing), after which the cards
+  or the retry stand as the answer says
   [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.retryReviews`]. Since 2026-12-07 (slice Y5)
   "Write a review" stands first in
   the section, over the summary or over the "no reviews" card alike, and only while the caller handed an
@@ -838,9 +904,15 @@ over its own `ReportViewModel`, which the two presenting views only build.
   since the list was last read ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)), so a review posted meanwhile
   shows and a plain return to the page asks nothing. The report is the page's one sheet.
 - `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.layout]` (2026-12-07, slice Y3): below
-  the accessibility type sizes the offer, the week's header and, while the state is `.grid`, the day columns'
+  the accessibility type sizes the offer, the week's header and the day columns'
   head (`CoachWeekDayHeader`) stay in place and only the rows scroll, so a start far down the day still stands
-  under its date. At the accessibility type sizes the head alone would fill the screen: there the offer, the
+  under its date. Since 2026-12-10 the head stands through every state (while the state was `.grid` alone
+  before, which moved everything under it as an answer landed): it is drawn from the state's grid, else from
+  `WeekGrid(span: viewModel.week)`, the week's days without a cell ([`../Models/EGM.md`](../Models/EGM.md)),
+  so the days read as off until an answer holds a start on one, and it wears `.animation(.arrival, value:
+  viewModel.state.phase)`
+  [`lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.dayHeader`,
+  `lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.headGrid`]. At the accessibility type sizes the head alone would fill the screen: there the offer, the
   week's header and the week scroll together and no column head is drawn, since each day carries its own date
   (`CoachWeekDaysView`). Either scroll view is `.refreshable`, and its content ends below its last line by the
   usual room and the height of the fade the bar's foot begins with (`DesignTokens.Layout.slotBarFade`), so the
@@ -849,8 +921,11 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `nextWeek` are `nil` where
   `viewModel.canShowPreviousWeek` or `canShowNextWeek` is false, which turns that arrow off.
 - `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.week]` (2026-12-07): what stands
-  under the head follows `viewModel.state` ([`../Models/EGM.md`](../Models/EGM.md)). `.loading` is a
-  `ProgressView`. `.grid` is the starts (`CoachWeekGridView`, or `CoachWeekDaysView` at the accessibility type
+  under the head follows `viewModel.state` ([`../Models/EGM.md`](../Models/EGM.md)); since 2026-12-10 `week`
+  is `weekContent` wearing `.arrivalFade(on: viewModel.state.phase)`, so one state fades into the next where it
+  stands while a grid that changes in place (a start chosen) stays the view it was
+  [`lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.weekContent`]. `.loading` is a
+  `LoadingSpace` (a `ProgressView` until 2026-12-10). `.grid` is the starts (`CoachWeekGridView`, or `CoachWeekDaysView` at the accessibility type
   sizes) as one container under `coachWeekGrid` (`.accessibilityElement(children: .contain)` first), then a
   `CoachGridLegend` of three items (`Schedule.free`, `Schedule.taken` and `Schedule.yourPick` in the looks
   `free`, `taken` and `chosen`) and, only while `viewModel.showsOwnZone`, the footnote
@@ -1018,7 +1093,9 @@ over its own `ReportViewModel`, which the two presenting views only build.
   [`lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.body`].
 - `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.body]` (2026-12-07): a guest, and anyone
   not signed in, gets the sign-in prompt in the agenda's place. A signed-in caller gets what
-  `viewModel.state` says: `.loading` a `ProgressView`; `.failed` `EmptyStateView.loadFailed` with the title and
+  `viewModel.state` says, one state fading into the next (`.arrivalFade(on: viewModel.state)`, 2026-12-10):
+  `.loading` a `LoadingSpace` (a `ProgressView` until 2026-12-10); `.failed` `EmptyStateView.loadFailed` with
+  the title and
   body of `ErrorMessageMapper.message(for: .bookingsUnavailable)`, the bookings route's fallback copy whatever
   error the popup named, and no button (the retry is the root's pull to refresh); `.empty` an empty state
   (`Sessions.emptyTitle`, `Sessions.emptyMessage`) whose action (`Sessions.findCoach`) shows Find by setting
@@ -1055,12 +1132,17 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `viewModel.confirmation`: titled `Sessions.cancelTitle` with the message `Sessions.cancelMessage`, the
   destructive `Sessions.cancelSession`, which runs `viewModel.cancel(booking)`, and `Sessions.keepSession` in the
   cancel role, which sends nothing. The alert is attached to the agenda, so it exists only while there is
-  content [`lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.agenda`].
+  content [`lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.agenda`]. Since 2026-12-10 the
+  agenda also runs `viewModel.preloadCoaches()` when it appears and whenever the agenda changes
+  (`.onChange(of: agenda, initial: true)`), which offers the cards' coaches to the fetch-ahead
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
 - `[lily/Features/Coaches/Views/SessionCard.swift:SessionCard.body]` (2026-12-07): the link is the header
   alone, plain-styled, its whole rectangle the hit area, and the actions are its siblings under it, so a tap on
-  an action never opens the coach. The link pushes `CoachDestination(id: booking.coachId)` without a preview
-  (the page opens by id) and is disabled for a booking whose coach's account is gone
-  (`booking.isCoachDeleted`). Since 2026-12-08 (slice Y7) the lines under the coach's name are the shared
+  an action never opens the coach. The link pushes `CoachDestination(booking: booking)` (2026-12-10; `CoachDestination(id:
+  booking.coachId)` before): no preview, since a booking holds no coach, but the booking's name and sports of
+  the coach as the destination's `intro` ([`../Models/EGM.md`](../Models/EGM.md)), which the page draws its
+  header from when the session's cache holds no copy either. It is disabled for a booking whose coach's account
+  is gone (`booking.isCoachDeleted`). Since 2026-12-08 (slice Y7) the lines under the coach's name are the shared
   `SessionFacts` with the place (`showsPlace: true`), so the card says what was booked before when and where:
   the offer with its length and price (`booking.offerLine`, [`../Models/EGM.md`](../Models/EGM.md)), which
   tells two sessions with one coach on one day apart; until then the card drew the time and the place alone.
@@ -1232,14 +1314,26 @@ over its own `ReportViewModel`, which the two presenting views only build.
   [`lily/Features/Coaches/Views/CoachHoursViews.swift:CoachRuleEditorPage.timesCard`].
 - `[lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.requests]` (2026-12-07, slice
   Y4): the requests section always draws. Its title is `Dashboard.requests` without a request and
-  `Dashboard.requests(_:)` with the count otherwise. Under it stands what `viewModel.state` says: `.loading` a
-  `ProgressView`; `.failed` `EmptyStateView.loadFailed` with the title of `ErrorMessageMapper.message(for:
+  `Dashboard.requests(_:)` with the count otherwise. Under it stands what `viewModel.state` says
+  [`lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.requestCards`], one phase
+  fading into the next (`.arrivalFade(on: phase)`, 2026-12-10; `phase` is `viewModel.state` with `.empty`
+  read as `.content`, the two drawing the same views here, so the first booking ever and the last one going
+  swap nothing [`lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.phase`]): `.loading` a
+  `LoadingSpace` (a `ProgressView` until 2026-12-10); `.failed` `EmptyStateView.loadFailed` with the title of
+  `ErrorMessageMapper.message(for:
   .bookingsUnavailable)`, the line `AppBranding.Groups.loadFailedMessage` and the button
   `AppBranding.Groups.tryAgain`, which runs `viewModel.reload()`; `.empty` and `.content` the cards of
   `agenda.requests`, or, when there is none, the quiet card `Dashboard.noRequestsTitle` over
   `Dashboard.noRequestsMessage` (one combined element under `coachingNoRequests`). So a coach with confirmed
   sessions and no request reads "no requests" over the sessions.
-  `.accessibilityElement(children: .contain)` precedes `coachingRequests`.
+  `.accessibilityElement(children: .contain)` precedes `coachingRequests`. Since 2026-12-10 the pane's stack
+  wears `.animation(motion.allowsMovement ? .arrival : nil, value: phase)` (`\.motion`,
+  [Layout](../../../Core/UI/Layout/EGM.md); a `detailMorph` on `viewModel.state` at first, a spring beside the
+  requests' fade): the sessions that arrive with the first answer fade in between the requests and the
+  numbers on the requests' clock, and the numbers slide down with the links on it instead of jumping. Where
+  movement is off nothing is animated there: the sessions stand at once and what is under them stands lower
+  at once, while the requests still fade
+  [`lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.body`].
 - `[lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.sessions]` (2026-12-07, slice
   Y4): a section of confirmed sessions draws only while it holds a booking; `.accessibilityElement(children:
   .contain)` precedes its identifier. Declining and cancelling ask first, each in the app's centred alert, not
@@ -1257,7 +1351,13 @@ over its own `ReportViewModel`, which the two presenting views only build.
   `RatingLine(average:count:)` of `viewModel.rating`, or `AppBranding.Coaches.Find.noReviews` while there is no
   average; since 2026-12-08 (slice Y7) that line is read aloud once, as the rating and then the number of
   reviews (`lily/Core/UI/Components/RatingStars.swift:RatingLine.spokenText`), where the stars and the average
-  beside them each said the number. `ValidationHint(Dashboard.paused)` stands under them only while
+  beside them each said the number. Since 2026-12-10 the count and the glyph beside it are drawn only once
+  `viewModel.hasLoaded`: before the first answer (and after a first read that failed) a hidden copy keeps
+  their room, neither drawn nor read aloud, so the pane never states "0 sessions this week" of bookings nobody
+  read, and the rating, which is the own coach's and known, stands where it will; the count fades in under
+  `.animation(.arrival, value: viewModel.hasLoaded)`, under either motion preference
+  [`lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.awaited`].
+  `ValidationHint(Dashboard.paused)` stands under them only while
   `viewModel.isPaused`. The three link
   rows share the `.iconColumn` label style, so their titles start on one line whatever the glyph's width
   [`lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardView.links`].
@@ -1304,9 +1404,12 @@ over its own `ReportViewModel`, which the two presenting views only build.
 - `[lily/Features/Coaches/Views/CoachingScheduleView.swift:CoachingScheduleView.weekHead]` (2026-12-07, slice
   Y4): the week between its two arrows over the day columns' head, on one plate of the app's glass
   (`lilyGlass(in:)`). `previousWeek` and `nextWeek` are `nil` where `viewModel.canShowPreviousWeek` or
-  `canShowNextWeek` is false, which turns that arrow off. The columns' head draws only once the week has a grid
-  (`viewModel.grid`), with `isMarked` answering `viewModel.isChanged(day:)` and `onReset` running
-  `viewModel.resetDay(_:)` in a `Task`. A reset is seen at once (2026-12-07, slice Y6a): the view model shows
+  `canShowNextWeek` is false, which turns that arrow off. The columns' head draws from the first frame (2026-12-10; only once the week had a grid before, so the plate
+  grew and shrank with every week shown): from `viewModel.grid`, else from `WeekGrid(span: viewModel.week)`,
+  the week's days without a cell, with `isMarked` answering `viewModel.isChanged(day:)` (false before the
+  week answered) and `onReset` running `viewModel.resetDay(_:)` in a `Task`; it wears `.animation(.arrival,
+  value: viewModel.state.phase)`, as the booking page's head does, so the marks of changed days come with the
+  answer on the clock the hours under them fade in on. A reset is seen at once (2026-12-07, slice Y6a): the view model shows
   the general hours the store knows on the column's changed dates before anything is answered, so the day's
   mark and its menu go with the tap, and the week is read again behind it
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `ValidationHint(ScheduleEditor.tooManyStretches)` stands
@@ -1316,7 +1419,9 @@ over its own `ReportViewModel`, which the two presenting views only build.
   a chart, and past that size a column no longer holds a weekday or a time; everything around them follows the
   user's size.
 - `[lily/Features/Coaches/Views/CoachingScheduleView.swift:CoachingScheduleView.week]` (2026-12-07, slice Y4):
-  `.loading` (and `.empty`, which this page's view model never answers) is a `ProgressView`; `.grid` is the
+  `.loading` (and `.empty`, which this page's view model never answers) is a `LoadingSpace` (a `ProgressView`
+  until 2026-12-10); the three stand in one place that wears `.arrivalFade(on: viewModel.state.phase)`, so a
+  week's hours fade in under the head while a grid edited in place stays the view it was; `.grid` is the
   grid as one container under `coachHoursGrid` (`.accessibilityElement(children: .contain)` first) over the
   footnote `ScheduleEditor.bookingsFootnote`; `.failed` is `EmptyStateView.loadFailed` with the title of
   `ErrorMessageMapper.message(for: .scheduleUnavailable)`, the line `AppBranding.Groups.loadFailedMessage` and
@@ -1536,8 +1641,9 @@ over its own `ReportViewModel`, which the two presenting views only build.
   dependencies.coachChanges.version) { await viewModel.load() }`, so every appearance
   and every change to anything of coaches reads the page again (until 2026-12-07, slice Y6a, the task also
   called `viewModel.recordViewed()`; the view model now records the view itself, once per screen, when the
-  coach answered, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)); Try again calls `viewModel.load()` in a
-  `Task`, and so does the reviews section's "Try again" (slice Y6a);
+  coach answered, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)); Try again calls `viewModel.retry()` in a
+  `Task`, and so does the reviews section's "Try again" (slice Y6a; both called `load()` until 2026-12-10, a
+  read per tap);
   the chat buttons call `viewModel.message()`, whose `openedConversation` the view pushes; "Book a session"
   pushes `CoachScheduleDestination` by value; `dismiss()` when `isGone`. A guest's tap on either action presents
   `SignInSheet` and logs `.auth` info "Guest asked to book a session on a coach's page; showing sign-in" or
@@ -1575,8 +1681,12 @@ over its own `ReportViewModel`, which the two presenting views only build.
   a coach" writes `AppNavigation.coachesSegment`; navigation by value: a card pushes `CoachDestination`; since
   2026-12-07 (slice Y5) "Rate" pushes nothing and calls `dependencies.reviewPrompt.open(_:)`, which sets
   `ReviewPrompt.presented`, logs there and, since 2026-12-08, writes the session into the caller's asked list; a guest's "Sign in" presents `SignInSheet` from `GuestSignInPrompt`. The
-  view loads nothing itself: the bookings are loaded by the root's task (the caller's, since 2026-12-08, slice
-  Y7, which runs whichever pane shows) and reloaded by its pull to refresh.
+  view loads no booking itself: the bookings are loaded by the root's task (the caller's, since 2026-12-08, slice
+  Y7, which runs whichever pane shows) and reloaded by its pull to refresh. Since 2026-12-10 the agenda calls
+  `viewModel.preloadCoaches()` when it appears and whenever it changes, which may start a read of a coach per
+  card the session holds no coach for ([`../Implementations/EGM.md`](../Implementations/EGM.md)): the one
+  request this view causes, not repeated for a coach while the cache holds them, while their read is out or
+  after it failed in this session.
 - `[lily/Features/Coaches/Views/CoachReviewSheet.swift:CoachReviewSheet.body]` (2026-12-07, slice Y5): a star
   calls `viewModel.rate(_:)`, a chip `viewModel.toggle(_:)`, the field writes `viewModel.text`; "Post review"
   calls `viewModel.post()`, the one review sent from this directory, through the view model and
@@ -1934,3 +2044,23 @@ over its own `ReportViewModel`, which the two presenting views only build.
   What the slice found, the logs that showed the read a landing cost and the captures are recorded in
   `docs/notes/coaches.md` ("After the first end-to-end run", 2026-12-08, slice Y7), the captures kept under
   `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-design-2026-12-06/built/y7/` and `built/final/`.
+- The fades and the first frames (2026-12-10) have no unit test in this directory: what they are keyed on is
+  pinned where it is decided (`CoachCacheTests` for the page's `state`, `intro` and `title`,
+  `MySessionsViewModelTests` and `CoachingDashboardViewModelTests` for the two panes' `ListState`,
+  `CoachListViewModelTests` for Find's state). On screen (`./scripts/ci.sh ui`) the walks pass through every
+  faded place and none sees a fade, the mock answering at once:
+  `LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` ends on a
+  coach's page opened from a card with its numbers drawn (`coach-stats`). Check as rendered, against a backend
+  slow enough to see them: Find, My sessions, the Coaching pane's requests, the page's review cards and both
+  week grids fading in where they were awaited, with nothing drawn meanwhile; the Coaching pane's numbers and
+  links sliding down for the sessions on the requests' clock (jumping under Reduce Motion), and its week count
+  absent, its room kept, until the first answer; a coach's page opened from a card of My
+  sessions whole on its first frame, and, opened before the fetch-ahead answered, on its header (the initials,
+  the name, the sports, the bar's title) with the headline fading into the line kept for it, nothing under the
+  header moving, and the sections and the bar fading in, as soon as the fetch-ahead or the page's own read
+  answers, whichever is first; the same opening under Reduce Motion, where a paused chip or a two-line
+  headline must stand at once instead of growing; the page's "Try again" giving way to the wait while its
+  read is out (the failed states are not rendered: the mock cannot produce them);
+  the booking page's day head standing greyed through loading, an empty week and a failed read, its days
+  turning on with the starts; the coach's own week head keeping its size from week to week, its marks fading
+  in with the hours.

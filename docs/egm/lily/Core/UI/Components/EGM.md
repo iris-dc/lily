@@ -4,14 +4,17 @@ Source: `lily/Core/UI/Components/`
 
 ## Overview
 
-The reusable SwiftUI pieces every feature screen is built from, 65 files with no subfolders: the screen scaffold and
+The reusable SwiftUI pieces every feature screen is built from, 70 files with no subfolders: the screen scaffold and
 its aurora (`ContentScreen`, `AuroraBackground`, `FilmGrainOverlay`), the glass surface modifiers (`lilyGlass`,
 `glassUnderlay`; 2026-12-04), the button, chip, picker and field modifiers that give
 the app its one look, the cards, titles, rows, avatars, sport marks (`sportFill`)
 and tiles, the detail screens' shared pieces (`DetailHeader`, `DetailSection`, `AvatarStack`, `PeopleSummaryRow`,
 `DetailActionBar`; 2026-11-27, the event/group/tournament detail redesign; `DetailTitle` and `DetailStatusChip`
 extracted from the header 2026-12-06), a rating's stars (`RatingStars`, `RatingLine`, `RatingStarFill`;
-2026-12-06, slice Y2 of the coaches plan), the list and empty states, the filter dropdowns, the
+2026-12-06, slice Y2 of the coaches plan), the list and empty states, what stands where content is still
+awaited now that nothing spins (`LoadingSpace`, `LoadPhaseRoom`, and `LoaderScreen` for a screen reached by a
+reference alone;
+2026-12-10), the filter dropdowns, what says a filter is on (`FilterButtonLabel`, `FilterLineBar`; 2026-12-10), the
 shared error popup (`errorPopup`), the create-or-edit page and the sheet around it (`DraftScreen`, `DraftSheet`),
 a draft's submit as a toolbar text action (`ToolbarSubmitButton`; 2026-12-07),
 the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
@@ -230,12 +233,14 @@ use the generated `Color.lily*` asset symbols.
   `motion.allowsMovement`; at least the capsule's round end once anyone is in), the `CapacityMeter` colours by
   `isFull`/`isNearlyFull`; callers gate on `playerLimit.hasCapacity` — a game without a limit shows a plain caption.
 - The map's panel (2026-12-04): `PullUpPanel<Summary: View, Details: View, Actions: View>(isExpanded:
-  Binding<Bool>, hasDetails: Bool, onDismiss: () -> Void, summary:, details:, actions:)`, the last three
-  `@ViewBuilder` closures
+  Binding<Bool>, hasDetails: Bool, onDismiss: () -> Void, axisLock: DragAxisLock? = nil, summary:, details:,
+  actions:)`, the last three `@ViewBuilder` closures
   [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel`]: a glass panel standing on a map's bottom edge with two
   heights, the grabber, the summary and the actions at rest and the details between them once pulled up;
   `hasDetails` (added later on 2026-12-04) says whether `details` draws anything, and a panel without any has the
-  one height; with it
+  one height; `axisLock` (2026-12-10, [Layout](../Layout/EGM.md)'s `DragAxisLock`) is set where panels stand side
+  by side and a sideways drag pages them, and the panel then reads only a drag that set off up or down; without
+  one every drag is the panel's; with it
   `func pullUpPanelTap(isExpanded: Binding<Bool>, isEnabled: Bool = true) -> some View`
   [`lily/Core/UI/Components/PullUpPanel.swift:View.pullUpPanelTap(isExpanded:isEnabled:)`], which makes a tap on
   that part of the panel's words pull the panel up or fold it, while `isEnabled`. Its parts
@@ -338,7 +343,19 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/EmptyStateView.swift:EmptyStateView`]; `ListSegment<Content>(state: ListState, empty: EmptyStateView, failed: EmptyStateView, content:)`
   [`lily/Core/UI/Components/ListSegment.swift:ListSegment`]; `FadingPresence<Content>(isShown: Bool, animation: Animation, content:)`,
   `content` while `isShown`, fading in and out on the caller's `animation` inside a `ZStack` that keeps its place (the
-  chat's first-page spinner and empty state pass `.firstPageFade`) [`lily/Core/UI/Components/FadingPresence.swift:FadingPresence`].
+  chat's empty state passes `.firstPageFade`, `LoaderScreen`'s waiting screen `.arrival` and the Explore map's
+  filter line `.easeInOut(duration: DesignTokens.Duration.fast)`; the chat's first-page spinner, its other caller
+  until 2026-12-10, is gone) [`lily/Core/UI/Components/FadingPresence.swift:FadingPresence`];
+  `LoadingSpace()` [`lily/Core/UI/Components/LoadingSpace.swift:LoadingSpace`] (2026-12-10), what stands where
+  content has not arrived yet: nothing to see, a small footprint of its own, "Loading" to VoiceOver;
+  `LoadPhaseRoom(phase: LoadPhase, gone: EmptyStateView, failed: EmptyStateView)`
+  [`lily/Core/UI/Components/LoadPhaseRoom.swift:LoadPhaseRoom`] (2026-12-10), what stands where a thing reached
+  by a reference is not drawn, the one switch from a `LoadPhase` ([Changes](../../Changes/EGM.md)) to that
+  room: callers are `LoaderScreen` here and the tournament screens' `TournamentEmptyState`
+  ([Tournaments Views](../../../Features/Tournaments/Views/EGM.md));
+  `LoaderScreen<Detail>(title: String, phase: LoadPhase, gone: EmptyStateView, failed: EmptyStateView, detail:)`
+  (2026-12-10), the screen reached by a reference alone, an id and a name, which `GroupLoaderView` and
+  `EventLoaderView` both were [`lily/Core/UI/Components/LoaderScreen.swift:LoaderScreen`].
 - Fields: `lilyField()` (capsule glass) and `lilyMultilineField()` (rounded rect), both `lilyGlass(in:)` and `frame(minHeight: DesignTokens.Layout.fieldHeight)`
   [`lily/Core/UI/Components/FieldModifiers.swift:View.lilyField`, `View.lilyMultilineField`].
   `PasswordField<Focus: Hashable>(placeholder:, text: Binding<String>, isRevealed: Binding<Bool>, contentType:
@@ -379,6 +396,18 @@ use the generated `Color.lily*` asset symbols.
   with an accessory-less `init` [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`];
   `TypeFilterButton(typeFilter: Binding<EventType?>, identifier:)` and `TypeFilterPanel(typeFilter:, onDone:)`
   [`lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterButton`, `TypeFilterPanel`].
+- A filter that narrows says so (2026-12-10, the owner's "show it somehow that the filter is on"; the rule is
+  in `AGENTS.md`): `FilterButtonLabel(title: String, activeCount: Int, showsCount: Bool = true)`
+  [`lily/Core/UI/Components/FilterButtonLabel.swift:FilterButtonLabel`], what a filter's toolbar button shows:
+  the outline glyph while nothing is narrowed, the filled glyph in the accent with the number of criteria that
+  are on beside it while something is. Callers: `EventFilterButton` (Explore) and `CoachFilterButton` (Find)
+  with their filter's `activeCount`, and `FilterDropdownButton` here with `showsCount: false`. And
+  `FilterLineBar(text: String, onReset: () -> Void, floats: Bool = false)`
+  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar`], the line that says a filter is on: the
+  filter's glyph in the accent, the criteria in words on one line, and Reset, the way back to the defaults.
+  Plain at a page's margin (Explore's list, above its header; Find's list); with `floats` it stands on a glass
+  capsule and takes only the width its words need, over a map (`EventsMapView`). The words are the caller's:
+  `EventFilterLine` ([Events Models](../../../Features/Events/Models/EGM.md)) and the coaches' `CoachFilterLine`.
 - Errors and sheets: `ErrorPopupView(presented: PresentedError, onDismiss:)` and `func errorPopup(_ errorCenter: ErrorCenter) -> some View`
   [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView`, `View.errorPopup`];
   `DraftScreen<Model: DraftSubmitting, Form>(viewModel:, title:, submitTitle:, cancelIdentifier: String? = nil, submitIdentifier:, prepares: Bool = true, form: (Model) -> Form)`
@@ -399,7 +428,11 @@ use the generated `Color.lily*` asset symbols.
   Double) -> [RatingStarFill]` and `symbolName` [`lily/Core/UI/Components/RatingStars.swift:RatingStarFill`];
   `RatingStars(rating: Double, font: Font = .caption)` [`lily/Core/UI/Components/RatingStars.swift:RatingStars`],
   five star glyphs in a row, with `nonisolated static func text(_ rating: Double) -> String`, the rating to one
-  decimal in `AppLocale.locale`; and `RatingLine(average: Double, count: Int)`
+  decimal in `AppLocale.locale`, and since 2026-12-10 `nonisolated static func text(_ rating: Double, locale:
+  Locale) -> String`, the same in a locale the caller names (the first calls it with `AppLocale.locale`; it
+  hands the number to `RatingNumber.text(_:locale:)` in [Localization](../../Localization/EGM.md), which is
+  what a model asks: the coaches' filter line, `CoachFilterLine`, calls `RatingNumber` itself and no view)
+  [`lily/Core/UI/Components/RatingStars.swift:RatingStars.text(_:locale:)`]; and `RatingLine(average: Double, count: Int)`
   [`lily/Core/UI/Components/RatingStars.swift:RatingLine`], the stars, the average in `Color.lilyInk` and the
   count in parentheses in `.secondary`, in the caption font: a `ViewThatFits(in: .horizontal)` with the numbers
   beside the stars on one line, or under the stars where the line is too narrow for all three (the largest type
@@ -523,8 +556,15 @@ use the generated `Color.lily*` asset symbols.
   that is disabled never passes its tap on to the panel. One `DragGesture(minimumDistance:
   Layout.mapPanelDragSlop, coordinateSpace: .global)` (measured on the screen: the panel moves with the finger, so
   in its own space a finger that carries it has not travelled, and a drag down from rest never reached the
-  threshold; `LilySmokeTests.testTheMapPanelFollowsADrag`): on the whole column while the panel fits (`.gesture(drag, isEnabled: !scrolls)`), and
-  on the grabber alone, as a simultaneous gesture, while its words scroll, so a drag over them is the scrolling's.
+  threshold; `LilySmokeTests.testTheMapPanelFollowsADrag`): on the whole column while the panel fits, as its
+  high-priority gesture (`.highPriorityGesture(drag, isEnabled: !scrolls)`, 2026-12-10: the drag comes before
+  the panel's own controls, so one that sets off on a button moves the panel, or pages it, and presses nothing;
+  a tap never travels `mapPanelDragSlop` and is the control's as before;
+  `LilySmokeTests.testAStackedPinPagesThroughItsEvents`), and while its words scroll on the grabber and on the
+  actions row, each as its high-priority gesture too (`.highPriorityGesture(drag, isEnabled: scrolls)` on
+  both, later on 2026-12-10), so a drag that sets off on the grabber or on an action moves the panel and
+  presses nothing, and a drag over the words is the scrolling's: a control inside the scrolled words (the
+  close button, the heading's steps) is under no drag of the panel's.
   While it runs the panel is offset by `PullUpPanelDrag.offset(travel:isExpanded: isUp)`; its end is judged by
   `PullUpPanelDrag.outcome(travel:isExpanded: isUp)` over `PullUpPanelDrag.settledTravel(travel:predicted:)`, the
   drag's translation or, for a flick, its predicted end ([Layout](../Layout/EGM.md)): `.expand` sets
@@ -536,6 +576,13 @@ use the generated `Color.lily*` asset symbols.
   travel == 0`), `nil` unless `motion.allowsMovement`
   [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel.body`, `PullUpPanel.column(scrolls:_:)`,
   `PullUpPanel.drag`, `PullUpPanel.grabber`, `PullUpPanel.isUp`, `View.pullUpPanelTap(isExpanded:isEnabled:)`].
+  With an `axisLock` (2026-12-10) the drag is the panel's only while `axisLock.axis(of: value) == .vertical`
+  (`reads(_:)`): a drag that set off sideways moves the panel by nothing (`travel` stays 0 while it runs) and
+  its end is dropped before any outcome is judged, so it neither pulls the panel up, folds it nor sends it
+  away; that drag is the paging row's, which asks the same lock. The panel asks the lock and never clears it
+  (`forget()` is the row's, which sees every drag on the surface). With `axisLock == nil`, the default and the
+  case of a spot with one thing on it, `reads` is always true and the panel is as before
+  [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel.reads(_:)`, `PullUpPanel.drag`].
 - The map panel's parts (2026-12-04): at an accessibility type size (`dynamicTypeSize.isAccessibilitySize`)
   `MapPanelFact` puts the detail under the words and lets the words wrap, so neither is cut; otherwise the words
   keep one line and the detail is `fixedSize()` at the trailing edge. `MapPanelHeader`'s title is
@@ -722,11 +769,67 @@ use the generated `Color.lily*` asset symbols.
   (2026-11-29) [`lily/Core/UI/Components/DetailActionBar.swift:DetailMorph`].
 - `FilterDropdownButton` stays a popover on compact widths (`presentationCompactAdaptation(.popover)`); since
   2026-11-05 only the Discover type filters use it (Explore's events filter is a form sheet, `EventFilterSheet`);
+  its label is `FilterButtonLabel(title:, activeCount: isActive ? 1 : 0, showsCount: false)` since 2026-12-10 (a
+  `Label` with the filled or the outline glyph before), so an active one-criterion filter takes the accent and
+  no count, and its state reaches VoiceOver as the button's accessibility value
+  (`AppBranding.Events.Filter.activeValue` / `inactiveValue`), the accent being for the eye alone;
   `DropdownPanel`
   is fixed at `DesignTokens.Layout.filterPanelWidth` and scrolls only `if scrolls`
   [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`]. `EmptyStateView` shows its
   button only when both `actionTitle` and `action` are set [`lily/Core/UI/Components/EmptyStateView.swift:EmptyStateView`];
-  `ListSegment` evaluates `content()` only for `.content` [`lily/Core/UI/Components/ListSegment.swift:ListSegment`].
+  `ListSegment` evaluates `content()` only for `.content`, keeps a full-width `LoadingSpace` for `.loading` (a
+  `ProgressView` until 2026-12-10) and wears `arrivalFade(on: state)`, so the cards, the empty state or the failed
+  state fade into the room the first load was awaited in, and a list that empties fades to its hint
+  [`lily/Core/UI/Components/ListSegment.swift:ListSegment`, `ListSegment.states`].
+- `LoaderScreen` (2026-12-10) is a `ZStack` of the detail and, over it, the waiting screen, wearing the inline
+  title mode and `.hidesTabBarOnCompact()`. `detail()` is evaluated only while `phase == .arrived` and mounts whole
+  and unanimated; the caller builds it inside its own `if let`, and keeps its own `.task`. The waiting screen is
+  one `ContentScreen` titled `title` (the name is on the bar from the first frame) inside `FadingPresence(isShown:
+  phase != .arrived, animation: .arrival)`: it leaves by fading out over the detail, so the detail's cards and
+  bar fade in while the aurora both screens draw on the wall clock never dims between two half-transparent
+  copies, and it is one `.compositingGroup()`, so the fade dims it as a whole and not its aurora and grain each
+  by itself. Inside it the room is `LoadPhaseRoom(phase:gone:failed:)`: a `LoadingSpace` for `.waiting` (and for
+  `.arrived`, while the screen fades away), `gone` for `.gone` and `failed` for `.failed`, one fading into the
+  next through the `arrivalFade(on: phase)` the screen puts on it. `LoadPhaseRoom` is that switch and nothing
+  else: it takes the phase as a value, so the state a fade is taking away stays what it was, holds no state and
+  fades nothing itself (the fade is the caller's, `LoaderScreen.waiting` here and `TournamentDetailView.body`
+  around `TournamentEmptyState`)
+  [`lily/Core/UI/Components/LoaderScreen.swift:LoaderScreen.body`, `LoaderScreen.waiting`,
+  `lily/Core/UI/Components/LoadPhaseRoom.swift:LoadPhaseRoom.body`].
+- Nothing spins (2026-12-10, the owner's "I want to get rid of the loading icon entirely"; the rule is in
+  `AGENTS.md`): no file under `lily/` names `ProgressView`, and `.swiftlint.yml`'s custom rule `no_spinner`
+  (an error on `ProgressView` as an identifier in `lily/App`, `Config`, `Core` and `Features`, so
+  `./scripts/ci.sh lint` fails on one) keeps it so. A screen draws at once what it already knows; where content
+  is still awaited stands `LoadingSpace`: a `Color.clear` of `DesignTokens.Layout.loadingSpaceSize` (20 pt) on
+  each side, a small footprint of its own, so the frame and the padding a caller puts on it give it room; one
+  accessibility element labelled `AppBranding.loading` ("Loading")
+  under the identifier `AccessibilityIdentifiers.loadingSpace` ("loading-space"), so VoiceOver still hears that
+  something is on its way though nothing is drawn. It holds no state and animates nothing; what arrives in its
+  place fades in through the caller's `arrivalFade(on:)` ([Layout](../Layout/EGM.md))
+  [`lily/Core/UI/Components/LoadingSpace.swift:LoadingSpace.body`]. What still moves while something is
+  awaited is not a `ProgressView`: the system's pull-to-refresh mark under the finger's own pull, and the
+  progress rings on attachments, which draw a share ([Chat Views](../../../Features/Chat/Views/EGM.md)).
+- The filter's label and line (2026-12-10). `FilterButtonLabel` is active while `activeCount > 0`: then the
+  glyph is `DesignTokens.Symbols.filterActive` in `Color.lilyAccent`, with the count beside it only while
+  `showsCount` (`Text(activeCount, format: .number)`, `LilyTheme.Fonts.caption` at `.bold`, monospaced digits,
+  in `Color.lilyInk`: the accent goes on the glyph, never on the number); otherwise the glyph is
+  `Symbols.filter` in ink and no count is drawn. The label is one accessibility element that ignores its
+  children and is labelled `title`, so the count is not read; whether the filter is on is the button's
+  accessibility value, which each caller sets
+  [`lily/Core/UI/Components/FilterButtonLabel.swift:FilterButtonLabel.body`]. `FilterLineBar` draws one row in
+  `LilyTheme.Fonts.caption`: the `Symbols.filterActive` glyph in the accent, hidden from accessibility; `text`
+  in ink on one line, truncated where it does not fit, labelled for VoiceOver
+  `AppBranding.Groups.caption([AppBranding.Events.Filter.lineLabel, text])` ("Filtered by", then the criteria)
+  under `AccessibilityIdentifiers.filterLineText`; and a `Button(AppBranding.Events.Filter.reset)` calling
+  `onReset`, a `lilyTextButton` in the caption font at `.semibold` under `filterLineReset`. Plain, the text
+  fills the row (`frame(maxWidth: .infinity, alignment: .leading)`) and the row is padded by
+  `Layout.screenMargin` at the sides; with `floats` the text takes its own width and the row stands on
+  `lilyGlass(in: .capsule)`, padded `Spacing.md` leading and `Spacing.sm` trailing. Either form is a container
+  (`accessibilityElement(children: .contain)`) under `AccessibilityIdentifiers.filterLine`, so the text and
+  Reset keep their own identifiers. The bar decides nothing: whether it shows, and what Reset does, are the
+  caller's. The criteria are words on one line, never chips: "filter criteria are never a chip row on a
+  screen" stands (`docs/notes/design-and-ui.md`, 2026-12-10)
+  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar.body`, `FilterLineBar.line`].
 - Rating stars (2026-12-06): `RatingStarFill.fills(for:)` clamps the rating into `0...scale`, rounds it to the
   nearest half and answers five fills, the first star first: a star at or under the rounded rating is `full`, the
   one less than a whole star above it `half`, the rest `empty` (4.7 is four full and a half, 4.2 four full and an
@@ -743,7 +846,7 @@ use the generated `Color.lily*` asset symbols.
   was read twice, and the count as a bare number, while the line's three children were read one by one
   [`lily/Core/UI/Components/RatingStars.swift:RatingLine.body`, `RatingLine.spokenText(average:count:)`].
 - Isolation: `String.initials`, `GrowingTextView.Metrics`, `EventModifiers.init(_:)`, `CodeDigits`,
-  `RatingStarFill`, `RatingStars.text(_:)`, `RatingLine.spokenText(average:count:)` and
+  `RatingStarFill`, `RatingStars.text(_:)` and `text(_:locale:)`, `RatingLine.spokenText(average:count:)` and
   `PasswordFieldIdentifiers` (also `Sendable`) are `nonisolated`; every other
   type is main-actor isolated.
 
@@ -784,6 +887,12 @@ use the generated `Color.lily*` asset symbols.
   its sheet sessions itself); `TypeFilterPanel` writes the
   `EventType?` binding [`lily/Core/UI/Components/TileCarousel.swift:TileLink`,
   `lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterPanel`];
+  `FilterLineBar`'s Reset calls the caller's `onReset` and nothing else (2026-12-10); `FilterButtonLabel` and
+  `LoadingSpace` call nothing and write nothing; `LoaderScreen` wears `hidesTabBarOnCompact()`, so it registers
+  its hide with the stack's `TabBarHiding` as a detail does ([Layout](../Layout/EGM.md)), and starts no task
+  of its own: the load is the caller's
+  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar.line`,
+  `lily/Core/UI/Components/LoaderScreen.swift:LoaderScreen.body`];
   `PullUpPanel` writes its `isExpanded` binding, as `pullUpPanelTap` does the one it is given while enabled, and
   calls `onDismiss`, `MapPanelHeader` calls `onClose` and
   `MapPanelPager` `onStep` (2026-12-04) [`lily/Core/UI/Components/PullUpPanel.swift:PullUpPanel`,
@@ -833,3 +942,27 @@ use the generated `Color.lily*` asset symbols.
   round 4); no test pins either. Every
   component is checked as
   rendered, by screenshot on a simulator per `AGENTS.md`; `lilyUITests` drive them through `AccessibilityIdentifiers`.
+- The components of 2026-12-10 have no unit suite of their own: they are views. Run `./scripts/ci.sh lint`
+  for the spinner rule (`no_spinner`; probed once on a scratch file, where it fired on `ProgressView()` and not
+  on the word in a comment: `docs/notes/build-test-and-simulator.md`, 2026-12-10). `LoadingSpace` is read by no
+  test, and its identifier `loading-space` is mirrored by none. `LoaderScreen` is drawn from a `LoadPhase` that
+  each caller's suite pins (`lilyTests/Events/EventLoaderViewModelTests.swift`: `thePhaseNamesEachState`,
+  `aReloadOfALoadedEventNeverLeavesTheArrivedPhase`; `lilyTests/Groups/GroupLoaderViewModelTests.swift`:
+  `thePhaseAndTheGroupFollowTheState`, `aReloadKeepsThePhaseAndTheGroupWhileItsRequestIsOut`). The filter's
+  label and line are walked on a simulator by `lilyUITests/LilySmokeTests+Filter.swift` (`./scripts/ci.sh ui`):
+  `testTheFilterLineSaysWhatIsOnAndResets` (no `filter-line-text` at the defaults and the button's value "Off";
+  with football chosen the line is there above the list and over the map, naming "Football", the value "On";
+  `filter-line-reset` lifts the filter and takes the line away) and `testTheFilterSurvivesARelaunch` (the line
+  and the value "On" after a relaunch that keeps the stores); the count beside the glyph is asserted by no
+  test (the label is one element named by its title). The words the line shows are pinned where they are made
+  (`lilyTests/Events/EventFilterLineTests.swift`, `lilyTests/Coaches/CoachFilterLineTests.swift`); the second
+  of them reads `RatingNumber.text(_:locale:)`, which `RatingStars.text(_:locale:)` hands its number to, and no
+  test calls the stars' own with a locale it names. `LoadPhaseRoom` is read by no test: the phase it switches on
+  is pinned where it is made (the loaders' suites above, and for the tournament screens
+  `lilyTests/Tournaments/TournamentDetailPreviewTests.swift`). `PullUpPanel`'s reading of a shared `DragAxisLock`
+  has no unit test: the lock's rule is `lilyTests/UI/DragAxisTests.swift` ([Layout](../Layout/EGM.md)), and
+  `LilySmokeTests.testAStackedPinPagesThroughItsEvents` (`lilyUITests/LilySmokeTests+MapPages.swift`) drags a
+  panel of three pages sideways, which pages it and leaves it up, and then down, which sends it away. Rendering
+  was looked at by screenshot on the simulator (`01-explore-default.png`, `02-explore-filtered.png`,
+  `03-map-filtered.png`, `05-map-pages-first.png` to `07-map-pages-last.png` under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/`); not on the phone.

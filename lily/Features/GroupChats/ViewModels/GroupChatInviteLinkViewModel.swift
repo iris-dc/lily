@@ -17,6 +17,13 @@ final class GroupChatInviteLinkViewModel {
     /// Only the owner ends the link.
     let canReset: Bool
 
+    /// What the sheet shows, without the link itself, so a reset swaps the link in place: the link once one is
+    /// held, the retry after a read that failed, else the wait for the read.
+    var phase: LoadPhase {
+        if link != nil { return .arrived }
+        return loadFailed ? .failed : .waiting
+    }
+
     private let chatID: String
     private let repository: any GroupChatRepository
     private let pasteboard: any Pasteboard

@@ -81,7 +81,7 @@
   nearest view controller's `tabBarController` (public API all the way), whose `alpha` it animates over the same
   duration. The app has one bar and each tab's stack its own wish, so the anchor applies only while it is in a window
   and re-applies, unanimated, in `didMoveToWindow`: a tab coming on screen puts the bar where its own stack has it,
-  and a stack whose tab is not on screen has no say until it is. The dark band the bar floats over (`TabBarUnderlay`;
+  and a stack whose tab is not on screen has no say until it is. The dark band the bar floats over (`TabBarUnderlay` (removed 2026-12-10: the band stayed as a dark strip when the bar minimised; the bar now floats over nothing of ours);
   `design-and-ui.md`, same date) fades with it. Which screens hide the bar, and at what depth, is unchanged
   (`TabBarHiding`, `hidesTabBarOnCompact()`, the 2026-10-26 rule), as is a regular width, where the bar never hides.
   Unit tests: `TabBarFadeTests` (`lilyTests/UI`; a tab bar controller on screen with an anchor in each of two tabs):
@@ -400,3 +400,7 @@
   Open: seen on the simulator only; one earlier capture of the root after the flow showed the small inline
   title over the whole bar where the later capture and the film show the large one, and what differed was not
   found.
+- **The dark band under the tab bar is removed (2026-12-10, the owner's report of a dark line under the collapsed
+  bar).** `AnimatesTabBar` no longer mounts `TabBarUnderlay` (deleted from `Core/UI/Layout/TabBarFade.swift`
+  with `DesignTokens.TabBar.underlayFade`); the bar's fade and hide are as they were (`TabBarFade`,
+  `toolbarVisibility`). See `design-and-ui.md`, same date.

@@ -82,4 +82,40 @@ struct EventLoaderViewModelTests {
         await viewModel.load()
         #expect(viewModel.state == .loaded(event))
     }
+
+    /// The screen's fades run on the phase, which names each state without what it carries.
+    @Test func thePhaseNamesEachState() async {
+        let viewModel = makeViewModel()
+        #expect(viewModel.phase == .waiting && viewModel.event == nil)
+
+        repository.thrownError = AppError.eventNotFound
+        await viewModel.load()
+        #expect(viewModel.phase == .gone)
+
+        repository.thrownError = AppError.network
+        await viewModel.load()
+        #expect(viewModel.phase == .failed)
+
+        let event = SportEvent.fixture(id: "e")
+        repository.thrownError = nil
+        repository.result = .success([event])
+        await viewModel.load()
+        #expect(viewModel.phase == .arrived && viewModel.event == event)
+    }
+
+    /// A loaded event read again stays arrived while the request is out: the detail on screen is not rebuilt.
+    @Test func aReloadOfALoadedEventNeverLeavesTheArrivedPhase() async {
+        repository.result = .success([SportEvent.fixture(id: "e")])
+        let viewModel = makeViewModel()
+        await viewModel.load()
+
+        repository.holdsRequests = true
+        let reload = Task { await viewModel.load() }
+        await settle(until: { repository.fetchedEventIDs.count == 2 })
+        #expect(viewModel.phase == .arrived, "the event stays on screen while the reload is out")
+
+        repository.releaseRequests()
+        await reload.value
+        #expect(viewModel.phase == .arrived)
+    }
 }

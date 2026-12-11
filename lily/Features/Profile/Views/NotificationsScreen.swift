@@ -21,6 +21,8 @@ struct NotificationsScreen: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     content
                 }
+                // The permission's answer fades in, and so does what a grant or a refusal puts in its place.
+                .arrivalFade(on: viewModel.authorization)
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 .padding(.vertical, DesignTokens.Spacing.xl)
                 .readableColumn()
@@ -39,7 +41,7 @@ struct NotificationsScreen: View {
     @ViewBuilder private var content: some View {
         switch viewModel.authorization {
         case nil:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.lg)
         case .notDetermined:

@@ -27,8 +27,6 @@ nonisolated extension DesignTokens {
         /// The composite draws as `.alwaysOriginal` (a template would tint the badge with the glyph), so the glyph's
         /// colour is drawn in: this unselected, matching the bar's own template tint, the accent while selected.
         static let unselectedGlyphColor: UIColor = .white
-        /// How far into the bar's room its dark underlay comes in (`TabBarUnderlay`).
-        static let underlayFade: CGFloat = 10
     }
 }
 

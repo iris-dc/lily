@@ -162,6 +162,11 @@ nonisolated struct WeekGrid: Hashable, Sendable {
         self.init(span: span, entries: entries, editor: editor, step: step)
     }
 
+    /// A week nothing is known of yet: its seven days and no cell, for the head a page draws before the answer.
+    init(span: WeekSpan) {
+        self.init(span: span, entries: [:], editor: nil)
+    }
+
     /// Places every instant of the week on its day and time of day in the span's zone. Two instants that show the
     /// same time on one day (the hour a clock change repeats) share a cell, which keeps the earlier one.
     private init(span: WeekSpan, entries: [Date: Cell], editor: EditorRows?, step: Int = AppConfig.Coaches.slotStepMinutes) {

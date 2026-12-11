@@ -52,6 +52,10 @@ nonisolated extension AppConfig {
         static let weekdays = 1...7
         /// The newest reviews a coach's page shows before "See all reviews".
         static let pageReviewCount = 4
+        /// How many coaches the session keeps for a page's first frame, room for two list answers and the coaches
+        /// of the caller's bookings, and how many coaches the lists of bookings may be fetching ahead at a time.
+        static let pageCacheLimit = 120
+        static let pagePreloadLimit = 6
         /// The review prompt waits for whatever is presented over the shell to go: how often it looks again, and
         /// how long between two looks.
         static let reviewPromptLooks = 5

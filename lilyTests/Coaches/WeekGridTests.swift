@@ -166,4 +166,21 @@ struct WeekGridTests {
         #expect(change.hours == [HoursInterval("00:00", "01:00"), HoursInterval("01:30", "02:00")])
         #expect(schedule.toggling(CoachTime.instant("2026-12-20", "10:00")) == nil, "a date the schedule does not hold")
     }
+
+    /// A week nothing is known of yet names its seven days and holds no cell: the head a page draws before the
+    /// answer.
+    @Test func aWeekNotAnsweredYetNamesItsDaysAndHoldsNoCell() {
+        let grid = WeekGrid(span: span())
+        #expect(grid.span == span() && grid.days.map(\.date) == span().days)
+        #expect(grid.isEmpty && grid.rows.isEmpty && grid.days.indices.allSatisfy { !grid.hasCells(onDay: $0) })
+    }
+
+    /// A fade is keyed on the state without the grid it carries: two grids are one phase, every other state its own.
+    @Test func aStatesPhaseLeavesItsGridOut() {
+        let answered = CoachScheduleState.grid(WeekGrid(slots: [slot("2026-12-08", "16:00")], span: span()))
+        let changed = CoachScheduleState.grid(WeekGrid(span: span()))
+        #expect(answered != changed && answered.phase == changed.phase && answered.phase == .grid)
+        let others: [CoachScheduleState] = [.loading, .empty, .failed]
+        #expect(others.map(\.phase) == [.loading, .empty, .failed])
+    }
 }

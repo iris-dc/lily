@@ -17,6 +17,16 @@ final class EventLoaderViewModel {
     let destination: EventDestination
     private(set) var state: State = .loading
 
+    /// The state without its event: what the screen's fades run on, so a reloaded event is no new arrival.
+    var phase: LoadPhase {
+        switch state {
+        case .loading: .waiting
+        case .loaded: .arrived
+        case .notFound: .gone
+        case .failed: .failed
+        }
+    }
+
     private let repository: any EventRepository
     private let errorCenter: ErrorCenter
     private let logger: any Logging
@@ -50,8 +60,11 @@ final class EventLoaderViewModel {
         }
     }
 
-    private var hasLoadedEvent: Bool {
-        if case .loaded = state { return true }
-        return false
+    /// The event once the fetch answered with it.
+    var event: SportEvent? {
+        if case .loaded(let event) = state { return event }
+        return nil
     }
+
+    private var hasLoadedEvent: Bool { event != nil }
 }

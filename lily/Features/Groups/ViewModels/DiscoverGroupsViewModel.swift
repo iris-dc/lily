@@ -19,7 +19,7 @@ final class DiscoverGroupsViewModel {
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
     private(set) var hasSearched = false
-    /// True from a failed search until the next answer, so the screen stops spinning for one that will not come.
+    /// True from a failed search until the next answer, so the screen stops waiting for one that will not come.
     private(set) var searchFailed = false
     /// Cursor of the next page; `nil` once the last page arrived.
     @ObservationIgnored private(set) var nextCursor: String?
@@ -101,7 +101,7 @@ final class DiscoverGroupsViewModel {
     private static func isPlainBrowse(_ scope: GroupScope) -> Bool { scope == .discover(query: nil, type: nil) }
 
     /// Nothing to show yet: no page and no answer, success or failure, from the first frame through the location wait
-    /// and the first search, so the screen spins rather than drawing an empty grid before the list was asked.
+    /// and the first search, so the screen waits rather than drawing an empty grid before the list was asked.
     var isInitialLoad: Bool { !hasSearched && groups.isEmpty && !searchFailed }
 
     /// The search has answered and nothing matched.

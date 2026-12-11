@@ -617,7 +617,8 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   The moves are `.snappy(Duration.normal)`, cuts under Reduce Motion (`\.motion`). `ViewThatFits(in: .vertical)`
   falls back to a variant whose words (the summary and the details) scroll above the actions when the map is too
   short for the panel, which the largest type sizes need; a panel that fits takes the drag anywhere on it, one
-  whose words scroll leaves the drag over them to the scrolling and takes it on the grabber alone. The tokens
+  whose words scroll leaves the drag over them to the scrolling and takes it on the grabber alone (on the
+  grabber and the actions row since 2026-12-10). The tokens
   are in `DesignTokens+MapPanel.swift`, the parts in `MapPanelParts.swift`: `MapPanelHeader` (the sport mark, the
   title over one line on who is behind it, the close button), `MapPanelFactRow` and `MapPanelFact` (an accent
   glyph, the fact in ink and a quieter detail trailing; at accessibility sizes the detail goes under the words and
@@ -1115,3 +1116,103 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   in the accessibility tree, since a `Menu` cannot be hidden from it), so that round's open point about
   VoiceOver and Voice Control survives for that case alone. Supersedes, in the entry above: the "+" fading in
   place, its likely cause, and the two UI-test helpers.
+- **The filter is Explore's, and the screen says when it is on (2026-12-10, the owner's reports 1, 4 and 5: "the
+  filter should be saved … show it somehow that the filter is on", "I filtered by football but still see the Ping
+  pong tournament on the map", "there is no way to filter by groups").**
+  *Saved.* The filter was already kept in `UserDefaults` (`UserDefaultsEventFilterStore`,
+  `PersistedEventFilter`), every criterion but the days. The owner's reset ("back to defaults after reopening")
+  was not reproduced: `LilySmokeTests.testTheFilterSurvivesARelaunch` sets football, terminates, launches without
+  `-reset-session` and finds football still on; the review traced every writer of `filter` (`init`,
+  `updateFilter`) and every remover of the key (`-reset-session`, Debug only) and found no path on a Release or
+  Staging build. What could read as a reset: the tournaments and groups ignoring the filter, the one-glyph cue,
+  and the days, which were never stored. The days are stored now (`datesStart`, `datesEnd`, both optional so an
+  older stored filter still reads) and come back while their last day has not passed
+  (`PersistedEventFilter.filter(now:)`; `EventFilterStoreTests`). If the phone still resets, the `.cache` lines
+  "Event filter restored / No stored event filter / could not be read" say which.
+  *Shown.* The toolbar button turns accent and counts the criteria away from the default
+  (`FilterButtonLabel`, `EventFilter.activeCount`; Discover's dropdown buttons take the accent without a count),
+  and one line names them with Reset: above the list's header (`FilterLineBar` in `refreshableScroll`) and
+  floating over the map's top leading corner, clear of the location button (`EventsMapView.filterLine`, under the
+  panel; not on the wide layout's map pane, where the list beside says it). The words are `EventFilterLine`: one
+  part per criterion in the sheet's order, the first two sports by name and the rest as "+N", "Anywhere" for no
+  radius, "10+ going", the parts of the day, the level, the days as an interval, "Open spots only". Reset from
+  the line reports itself (`resetFilter`), being no panel session. Coaches' Find got the same button and line
+  (`CoachFilter.activeCount`, `CoachFilterLine`: "Tennis · 20 km · up to €80 · 4.5+ rating · Mon, Wed").
+  The list's part is now placed by where it starts in the scroll content (`stateTop`, measured in the stack's own
+  space), not by a measured header height: the line and the header are plain children of the one stack, so what
+  draws nothing leaves no gap, and the old measure, which took each carousel's height separately, is gone.
+  *Explore's, not the games' alone.* The sports and the radius narrow the tournaments (the carousel and the map's
+  pins) and the Groups carousel too (`EventFilter+Explore.swift`: `matches(_: Tournament, from:)`,
+  `matches(_: SportGroup, from:)`; `EventListViewModel.narrowed`; `ExploreTab.shownGroups`,
+  `shownTournaments`; `EventsMapView.stacks`). A group of any sport matches every choice and one without a place
+  is never out of reach; the rest of the criteria are a game's own and hide neither. This supersedes "the events
+  filter does not narrow tournament pins" (2026-12-04). The default 10 km therefore applies to the carousels as
+  well: a carousel the filter empties goes, with its "See all" (the owner's call, open). A single group left by a
+  filter takes one carousel row, not two.
+  Tests: `EventFilterExploreTests`, `EventFilterLineTests`, `EventListNarrowingTests`, `CoachFilterLineTests`;
+  UI `LilySmokeTests+Filter.swift` (`testTheFilterSurvivesARelaunch`, `testTheFilterLineSaysWhatIsOnAndResets`,
+  `testTheFilterNarrowsGroupsAndTournamentsToo`). New keys, owing a native read: "Anywhere", "%lld+ going",
+  "Filtered by", "up to %@", "%@+ rating". After the second review (later the same day): the separators and
+  the "+N" suffix come from `AppBranding` (`Events.listSeparator`, `Events.Filter.andMore`), and each criterion
+  alone is tested as counted once and named once
+  (`EventFilterLineTests.eachCriterionAloneIsCountedOnceAndNamedOnce`,
+  `CoachFilterLineTests.eachCriterionAloneIsCountedOnceAndNamedOnce`). Left open: the line cuts rather than
+  fades when Reset removes it from the list (it fades on the map).
+- **A pin that stands for several things opens pages side by side (2026-12-10, the owner's report 2: "it's not
+  intuitive at all that several events were selected; maybe make them scrollable horizontally").** The panel's
+  pages stand in one row (`MapPanelPagesRow` over `MapPanelPagesLayout`), each a little narrower than the room
+  (`mapPanelPagePeek` 24, `mapPanelPageSpacing` 8) so the next one's edge shows: the first rests at the leading
+  margin, the last at the trailing one, any other in the middle (`MapPanelPaging`). A sideways drag pages by one
+  (`target`: the finger or its flick past `mapPanelDragThreshold`; it leans where there is no neighbour), the
+  heading's steps stay ("1 of 3"), and a tap on the neighbour's edge steps to it (strips of the row itself,
+  `edgeWidth`). Only the shown page takes touches and speaks to VoiceOver; the pages around it are drawn two deep
+  (`mapPanelPagesDrawnAround`) so one that comes or goes does so out of sight, and the row is as tall as the
+  tallest page in sight. One drag is read by one gesture: the row's sideways drag and each page's own
+  up-and-down drag (`PullUpPanel`) ask one `DragAxisLock` which way the drag set off, the first to ask deciding
+  for both, and the row, which sees every drag on it, forgets the answer when the drag is over. A panel with one
+  page gets no lock and reads every drag, as before. The pages come to the row built, so a drag re-runs the row
+  alone. On a wide map the row is cut at the column's sides (`ColumnSides`), never at its top or bottom.
+  `-mock-shared-venue` puts two more games on "Sunrise yoga"'s spot (`MockEventFixtures+SharedVenue.swift`).
+  Tests: `MapPanelPagingTests`, `DragAxisTests`, `EventMapStackTests.theShownMemberIsKeptByItsIdAndFallsBackToTheFirst`,
+  UI `LilySmokeTests.testAStackedPinPagesThroughItsEvents`. Lesson: XCUITest on the 26.5 simulator lists SwiftUI
+  elements under `accessibilityHidden(true)` (the pager's hidden glyph is in the dump too), so a UI test cannot
+  assert "hidden from VoiceOver" by existence; the test tells the shown page by where its words stand.
+- **A drag that sets off on a button moves the panel and presses nothing (2026-12-10, found by the pages' own
+  test).** A sideways swipe that started and ended on the wide "Event page" capsule paged and then opened the
+  event: the row's drag is simultaneous, so nothing took the touch from the button. `PullUpPanel` now attaches
+  its own drag as the high-priority gesture of its column (`highPriorityGesture(drag, isEnabled: !scrolls)`, and
+  of the actions row alone where the words scroll (superseded 2026-12-10, later the same day)): the drag is recognised before the panel's controls whichever
+  way it goes, which cancels the press, and the lock still decides whether the panel moves or the row pages. A
+  tap is unchanged (the drag needs `mapPanelDragSlop` of travel). It holds for a panel with one page too: a drag
+  down that starts on Join now carries the panel instead of being swallowed by the button. Tried first and
+  dropped: the sideways drag as a UIKit pan (`UIGestureRecognizerRepresentable`, beginning only sideways, as
+  the viewer's `ViewerDismissPan` begins only up or down). A probe on the recogniser's delegate showed SwiftUI's
+  gestures are one `UIKitResponderGestureRecognizer` on the hosting view and that the pan began but its action
+  never arrived: under SwiftUI's arbitration a representable attached with `.gesture` yields to a child's
+  SwiftUI gesture (the panel's drag), and there is no high-priority form of it. Tests:
+  `LilySmokeTests.testAStackedPinPagesThroughItsEvents` (a 90 pt swipe on the capsule pages and pushes nothing; a
+  drag down from the capsule sends the panel away), `LilyIPadTests.testAStackedPinsPanelLeavesTheMapBesideItsColumnAlone`
+  (landscape: a tap on the map where the cut neighbour would lie lets the selection go). Not checked on a
+  phone; the scrolling variant (the largest type sizes) is covered by reading only. After the second review
+  (later the same day): where the words scroll, the grabber's drag is the high-priority one as well
+  (`highPriorityGesture(drag, isEnabled: scrolls)` on the grabber, where it was simultaneous, and on the
+  actions row), so there too a drag that sets off on the grabber or on an action moves the panel and presses
+  nothing. The row forgets the shared `DragAxisLock` at the start of every drag as well as at its end
+  (`if !drag.isLive { axisLock.forget() }` in `updating`): a drag that began and ended within one frame is
+  never seen to end by `onChange(of: drag.isLive)`, so the axis it left would have judged the next drag. The
+  tap strips now run from the row's side to the shown page, the neighbour's showing edge plus the gap before
+  it (`MapPanelPaging.edgeWidth`: `margin + peek + spacing` at a side, `margin + (peek + spacing) / 2` in the
+  middle; `MapPanelPagingTests.theEdgeStripsReachFromTheRowsSideToTheShownPage`, renamed with the rule): a
+  near miss between two pages reached the map and cleared the selection. Left open: where the words scroll
+  (the largest type sizes), a sideways swipe that sets off on a small button inside the scrolled words (the
+  close button, the heading's steps) can still press it.
+- **The map of the place stands under the facts (2026-12-10, the owner's report 6).** The event's page had its
+  map last, under People and About; the tournament's page had none. Both now draw `EventLocationMap` inside the
+  Details section, right under the facts card (`EventDetailView`, `TournamentDetailView.detailsSection`,
+  identifier `tournament-detail-map`); UI `LilySmokeTests.testTheMapStandsUnderTheFactsOnADetailPage`.
+- **No spinner on the event screens (2026-12-10, the owner's report 7; the rule is in `design-and-ui.md`).**
+  Explore's list fades from one state to the next (`arrivalFade(on: screenState)`), the first load over nothing
+  being an invisible `LoadingSpace`. `EventLoaderView` is `LoaderScreen` (the name on the bar at once, the detail
+  fading in under a waiting screen that fades away); `EventPeopleView` draws the host from the event on the first
+  frame and fades the Going section in.
+

@@ -375,3 +375,47 @@ no simulator was available on this Mac that day. The UI target type-checks with 
 (`swiftc -typecheck` over `lilyUITests/*.swift` against the simulator SDK, which needs no runtime; a planted
 misspelling fails it), and the walk's first run is the gate's. The rule: a UI test names no time of day, weekday
 or date that it did not read from the screen.
+
+## 2026-12-10: a lint rule against spinners, a mock world with a shared venue, and what XCUITest sees
+
+- **`no_spinner`.** `.swiftlint.yml` has its first custom rule: `ProgressView` as an identifier in the app's
+  sources (`lily/App|Config|Core|Features`) is an error, so `ci.sh lint` keeps the owner's "no loading icon
+  anywhere" (probed on a scratch file: it fires on `ProgressView()` and not on the word in a comment).
+- **`-mock-shared-venue`** (`AppConfig.LaunchArguments.mockSharedVenue`, with `-mock-events`): two more games on
+  the spot of "Sunrise yoga", so one pin stands for three and the pages of its panel can be walked
+  (`MockEventFixtures+SharedVenue.swift`; `LilySmokeTests.testAStackedPinPagesThroughItsEvents`). The default mock
+  world still has no stacked pin, so no other test moved.
+- **XCUITest lists what VoiceOver does not hear.** On the 26.5 simulator `app.debugDescription`, `exists` and
+  the queries all return SwiftUI elements under `accessibilityHidden(true)`: three probes (the modifier on a
+  page, `accessibilityElement(children: .ignore)` with it, the modifier inside the panel under its glass) left
+  every element of the hidden pages in the tree, and so is the pager's hidden pin glyph. A UI test therefore
+  cannot assert "hidden from VoiceOver" by existence; the pages test tells the shown page by where its words
+  stand (`isOnScreen`: the element's middle inside the app's frame), never by `isHittable` of something that may
+  be off the screen.
+- **Two Reset buttons.** With the filter's line on the screen under the filter sheet, `app.buttons["Reset"]`
+  matches the line's and the sheet's; the tests ask the sheet's bar (`app.navigationBars["Filters"].buttons["Reset"]`).
+- `TournamentDetailPreviewTests.anIdAloneStartsWithTheSpinner` is `anIdAloneStartsWithTheNameAlone` since this
+  date (the 2026-11-02 entry names the old one).
+- **A stale runner again, this time without a deleted test.** After a rebuild, `test-without-building` on a
+  simulator that had run the previous bundle ran the OLD test code: the failures carried the old lines' messages
+  ("Failed to determine hittability" from an assertion the source no longer had) while the bundle in
+  `Build/Products` held the new strings (`strings ... | grep`). `simctl uninstall <udid> iris.lilyUITests.xctrunner`
+  (and `iris.lily`), then shutdown and boot, fixed it. Tell-tale: a failure whose message does not match the
+  line it names.
+- **Two `xcodebuild test-without-building` runs started in the same second must not share a log file**: both
+  truncate and write it, and the greps read garbage. A local wrapper names its log by time and device.
+- **The iPad's stacked-pin case runs in landscape** (`LilyIPadTests+Map.swift`): in portrait on the 13-inch the
+  map pane (45 % of 1032 pt) is barely wider than the panel's column (436 pt), so there is no map beside it to tap.
+- **Films are judged by numbers first.** `simctl io recordVideo` stores a frame only when the screen changed, so
+  frames are not evenly spaced; `ffmpeg -vf signalstats,metadata=print:key=lavfi.signalstats.YAVG` gives the
+  brightness per stored frame with its time, which finds a transition (and would show a black frame) without
+  reading an image. Contact sheets for a judging agent: `scale=150:-1,tile=6x3` with `-fps_mode passthrough`
+  (900 x 978, under the 1000 px hook).
+- **The round's gate (staging rules: lint, build, unit, the UI tests of what changed).** `ci.sh lint` OK, no
+  `/lily/` warning in the build, 3,939 unit tests. UI on two iPhone simulators and one iPad at once: sixteen
+  classes (143 tests) before the second review's small fixes, 142 passed; after them `LilySmokeTests`,
+  `LilyPeopleTests`, the four coach classes, `LilyTournamentTests`, the poll, link and hosted-in tests and
+  `LilyIPadTests` again, all passed but one. The one, both times: `LilyChatTests.testAWebAddressInAMessageIsALink`
+  with a doubled first keystroke ("PPitch map ...") that `enterMessage`'s two retypes did not cure; alone on the
+  same simulator it passes, and no composer code changed in the round. Three `xcodebuild test` sessions at once
+  is where the keyboard starts to stutter; two had not shown it.

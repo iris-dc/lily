@@ -35,8 +35,12 @@ page conditional on the opening (`CreationSteps.eventSteps(opening:)`).
   `GlassCard`; owns `startsAtTooSoon` and `endsBeforeStart` (2026-11-11).
 - `EventGroupPage<Model>` (`EventGroupPage.swift:EventGroupPage`): on the walk exactly when the opening offers the
   choice (groups flag on, no locked seed, a group to host in at opening — `Opening.hasEligibleGroups`); the shared
-  `HostingGroupRow` behind an outer label (`create-group`, `labelsHidden()`), a `ProgressView` placeholder in the
-  card until `viewModel.hasLoadedGroups`, and — should the groups change between the opening and the prepare read —
+  `HostingGroupRow` behind an outer label (`create-group`, `labelsHidden()`) in the card, drawn at once: the
+  wizard's `.task` reads the groups as it opens (`prepare()` sets `hasLoadedGroups` before its first suspension,
+  no request) and this step is never the walk's first, so the placeholder the card showed until
+  `viewModel.hasLoadedGroups` could not be drawn and left on 2026-12-10 with its fade
+  (`EventGroupPage.swift:EventGroupPage.groupCard`), and — should the groups change between the opening and the
+  prepare read —
   the read-only "No group" row with the no-eligible-groups explanation under the card, both keyed on the same
   loaded-and-empty read; the scaffold's caption says what hosting in a group means and that No group keeps the
   event open. No issues: an optional choice has nothing to refuse.

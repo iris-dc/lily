@@ -3,10 +3,13 @@ import SwiftUI
 /// The Coaching pane, a coach's own side of the tab: the requests to answer first, each on a card that says who
 /// asks, for what, when and where; then the confirmed sessions of this week and of the weeks after, each with its
 /// cancel; a quiet line of numbers; and the ways to the schedule, the offers and the coach profile. Declining and
-/// cancelling ask first. Scrolling and pull-to-refresh are the root's, which also owns the view model.
+/// cancelling ask first. The headings, the rating and the ways on stand from the first frame; the bookings and
+/// the week's count fade in when they answer, and what stands under the bookings makes room. Scrolling and
+/// pull-to-refresh are the root's, which also owns the view model.
 struct CoachingDashboardView: View {
     @Bindable var viewModel: CoachingDashboardViewModel
     let dependencies: AppDependencies
+    @Environment(\.motion) private var motion
 
     private typealias Copy = AppBranding.Coaches.Dashboard
 
@@ -19,6 +22,9 @@ struct CoachingDashboardView: View {
             stats(agenda)
             links
         }
+        // The sessions arrive between the requests and the numbers on the requests' clock, and the numbers
+        // slide down for them; where nothing may move they stand lower at once.
+        .animation(motion.allowsMovement ? .arrival : nil, value: phase)
         // Every appearance and every change to anything of coaches reads the list again.
         .task(id: dependencies.coachChanges.version) { await viewModel.loadIfStale() }
         .alert(item: $viewModel.cancelling,
@@ -35,30 +41,16 @@ struct CoachingDashboardView: View {
     /// The bookings route's fallback copy, whatever cause the popup named: it says how to try again here.
     private static var failure: ErrorMessage { ErrorMessageMapper.message(for: .bookingsUnavailable) }
 
+    /// What the pane's fade and its slide are keyed on. A list with no booking and one with some draw the same
+    /// views here, so they are one phase: the first booking ever, or the last one going, swaps nothing.
+    private var phase: ListState { viewModel.state == .empty ? .content : viewModel.state }
+
     @ViewBuilder
     private func requests(_ requests: [Booking]) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             SectionTitle(text: requests.isEmpty ? Copy.requests : Copy.requests(requests.count))
-            switch viewModel.state {
-            case .loading:
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, DesignTokens.Spacing.xl)
-            case .failed:
-                EmptyStateView.loadFailed(title: Self.failure.title,
-                                          message: AppBranding.Groups.loadFailedMessage,
-                                          actionTitle: AppBranding.Groups.tryAgain) {
-                    Task { await viewModel.reload() }
-                }
-            case .empty, .content:
-                if requests.isEmpty {
-                    noRequests
-                }
-                ForEach(requests) { booking in
-                    CoachingRequestCard(booking: booking, moment: viewModel.moment, viewModel: viewModel)
-                        .padding(.horizontal, DesignTokens.Layout.screenMargin)
-                }
-            }
+            requestCards(requests)
+                .arrivalFade(on: phase)
         }
         .readableColumn()
         .accessibilityElement(children: .contain)
@@ -72,6 +64,34 @@ struct CoachingDashboardView: View {
                    Button(Copy.keepRequest, role: .cancel) {}
                },
                message: { _ in Text(Copy.answerMessage) })
+    }
+
+    /// What stands under the heading: the space the first answer is awaited in, the retry after a failed read,
+    /// else the requests, or that there are none.
+    @ViewBuilder
+    private func requestCards(_ requests: [Booking]) -> some View {
+        switch viewModel.state {
+        case .loading:
+            LoadingSpace()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DesignTokens.Spacing.xl)
+        case .failed:
+            EmptyStateView.loadFailed(title: Self.failure.title,
+                                      message: AppBranding.Groups.loadFailedMessage,
+                                      actionTitle: AppBranding.Groups.tryAgain) {
+                Task { await viewModel.reload() }
+            }
+        case .empty, .content:
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                if requests.isEmpty {
+                    noRequests
+                }
+                ForEach(requests) { booking in
+                    CoachingRequestCard(booking: booking, moment: viewModel.moment, viewModel: viewModel)
+                        .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                }
+            }
+        }
     }
 
     private var noRequests: some View {
@@ -107,21 +127,23 @@ struct CoachingDashboardView: View {
     }
 
     /// How many sessions the week holds and the coach's rating, side by side while they fit; a coach who paused
-    /// is told so under them.
+    /// is told so under them. The rating is the coach's own and known at once; the count is the first answer's.
     private func stats(_ agenda: CoachingAgenda) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+        let count = Copy.sessionsThisWeek(agenda.sessionsThisWeek)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: DesignTokens.Spacing.sm) {
-                    sessionCount(agenda)
-                    Text(AppBranding.Events.separatorGlyph)
-                        .foregroundStyle(.secondary)
+                    awaited(count)
+                    awaited(AppBranding.Events.separatorGlyph)
                     rating
                 }
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    sessionCount(agenda)
+                    awaited(count)
                     rating
                 }
             }
+            // Nothing moves for the count, so it fades in under either motion preference.
+            .animation(.arrival, value: viewModel.hasLoaded)
             if viewModel.isPaused {
                 ValidationHint(Copy.paused)
             }
@@ -144,9 +166,17 @@ struct CoachingDashboardView: View {
         }
     }
 
-    private func sessionCount(_ agenda: CoachingAgenda) -> some View {
-        Text(Copy.sessionsThisWeek(agenda.sessionsThisWeek))
-            .foregroundStyle(.secondary)
+    /// A quiet line the first answer decides. Until then a hidden copy keeps its room, so the rating beside it
+    /// stands where it will: a count drawn from no bookings would read as a fact.
+    @ViewBuilder
+    private func awaited(_ text: String) -> some View {
+        if viewModel.hasLoaded {
+            Text(text)
+                .foregroundStyle(.secondary)
+        } else {
+            Text(text)
+                .hidden()
+        }
     }
 
     private var links: some View {

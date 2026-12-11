@@ -36,7 +36,7 @@ final class GroupLoaderViewModel {
     }
 
     func load() async {
-        if !hasLoadedGroup { state = .loading }
+        if group == nil { state = .loading }
         do {
             state = .loaded(try await repository.group(id: ref.id))
         } catch AppError.groupNotFound {
@@ -45,13 +45,24 @@ final class GroupLoaderViewModel {
         } catch {
             guard !AppError.isCancellation(error) else { return }
             logger.error(.groups, "Loading group \(ref.id) failed: \(error)")
-            if !hasLoadedGroup { state = .failed }
+            if group == nil { state = .failed }
             errorCenter.report(error)
         }
     }
 
-    private var hasLoadedGroup: Bool {
-        if case .loaded = state { return true }
-        return false
+    /// The group once the fetch answered with it.
+    var group: SportGroup? {
+        if case .loaded(let group) = state { return group }
+        return nil
+    }
+
+    /// The state without its group: what the screen's fades run on, so a group reloaded in place is no new phase.
+    var phase: LoadPhase {
+        switch state {
+        case .loading: .waiting
+        case .loaded: .arrived
+        case .notFound: .gone
+        case .failed: .failed
+        }
     }
 }

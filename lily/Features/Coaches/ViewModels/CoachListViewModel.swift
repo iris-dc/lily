@@ -5,6 +5,7 @@ import Observation
 /// field and the filter. Owned by `ShellLists` for the app's lifetime, so the tab keeps its content; it starts from
 /// the last answer kept on the device and reloads on the lists' rules (`ContentFreshness`), when anything about
 /// coaches changed (`coachChanges`), and when the filter names another sport, the one criterion the backend applies.
+/// Every coach it holds also goes into the session's cache, which a coach's page opened elsewhere starts from.
 /// The filter, the search and what the screen shows live in `CoachListViewModel+Filter.swift`.
 @Observable
 final class CoachListViewModel {
@@ -47,6 +48,7 @@ final class CoachListViewModel {
     let currencyCode: () -> String
     private let filterStore: any CoachFilterStore
     private let snapshots: any ListSnapshotStore
+    private let cache: any CoachCache
 
     init(repository: any CoachRepository,
          identity: any IdentityProvider,
@@ -58,7 +60,8 @@ final class CoachListViewModel {
          now: @escaping () -> Date = { .now },
          sleep: @escaping Sleep = systemSleep,
          filterStore: any CoachFilterStore = NoOpCoachFilterStore(),
-         snapshots: any ListSnapshotStore = NoOpListSnapshotStore()) {
+         snapshots: any ListSnapshotStore = NoOpListSnapshotStore(),
+         cache: any CoachCache = NoOpCoachCache()) {
         self.repository = repository
         self.identity = identity
         self.locationService = locationService
@@ -70,6 +73,7 @@ final class CoachListViewModel {
         self.sleep = sleep
         self.filterStore = filterStore
         self.snapshots = snapshots
+        self.cache = cache
         filter = (filterStore.load() ?? CoachFilter()).judged(in: currencyCode())
         // The snapshot is a hint for the first frame, not an answer: `freshness` still says "never loaded". One kept
         // for another sport than the filter names is not this list.
@@ -78,6 +82,7 @@ final class CoachListViewModel {
             coaches = snapshot.coaches
             contentSport = snapshot.sport
             startedFromSnapshot = true
+            cache.store(snapshot.coaches)
         }
     }
 
@@ -228,6 +233,7 @@ final class CoachListViewModel {
             }
             contentSport = sport
             keep(loaded, for: userID)
+            cache.store(loaded)
             freshness.recordSuccess(at: now(), version: version, userID: userID, position: position)
             logger.info(.coaches, "Loaded \(loaded.count) coaches; with position: \(position != nil), sport: \(sport != nil)")
             return true

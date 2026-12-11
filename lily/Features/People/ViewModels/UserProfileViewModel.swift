@@ -49,6 +49,16 @@ final class UserProfileViewModel {
         return nil
     }
 
+    /// The state without its profile: what the screen's fade runs on, so a profile reloaded in place is no new
+    /// phase and its rows stay as they are.
+    var phase: LoadPhase {
+        switch state {
+        case .loading: .waiting
+        case .loaded: .arrived
+        case .failed: .failed
+        }
+    }
+
     var isSelf: Bool { identity.currentUserID == userID }
 
     /// Anyone signed in may write to anyone but themselves, except from the conversation with them: that chat is one

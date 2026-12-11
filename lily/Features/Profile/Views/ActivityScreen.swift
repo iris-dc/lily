@@ -19,6 +19,7 @@ struct ActivityScreen: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     content
                 }
+                .arrivalFade(on: viewModel.phase)
                 .padding(.vertical, DesignTokens.Spacing.xl)
                 .readableColumn()
             }
@@ -28,11 +29,11 @@ struct ActivityScreen: View {
         .task { await viewModel.load() }
     }
 
-    /// One spinner, or one retry, for both lists.
+    /// One wait, or one retry, for both lists; they fade in together.
     @ViewBuilder private var content: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.lg)
         case .failed:

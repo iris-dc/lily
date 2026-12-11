@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Every review of a coach, pushed from the page's "See all reviews": the rating's summary, then the reviews,
-/// newest first, the next page asked for as the last card shows. Pull-to-refresh starts over, and so does a review
-/// posted meanwhile. A long press on a card offers Report.
+/// newest first, the next page asked for as the last card shows and joining the list when it answers.
+/// Pull-to-refresh starts over, and so does a review posted meanwhile. A long press on a card offers Report.
 struct CoachReviewsView: View {
     @State private var viewModel: CoachReviewsViewModel
     /// The review the report sheet is up for.
@@ -26,9 +26,6 @@ struct CoachReviewsView: View {
                                     Task { await viewModel.loadMore() }
                                 }
                             }
-                    }
-                    if viewModel.isLoadingMore {
-                        ProgressView().padding(DesignTokens.Spacing.lg)
                     }
                 }
                 .padding(DesignTokens.Layout.detailMargin)

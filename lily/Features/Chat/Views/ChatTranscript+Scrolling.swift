@@ -99,13 +99,11 @@ extension ChatTranscript {
         firstPageReveal.show()
     }
 
-    /// One view from the first frame until the rows show, so it never restarts or blinks between the load and the
-    /// settling; it fades out on the rows' curve as they fade in, so no frame between them is blank.
-    var spinner: some View {
-        FadingPresence(isShown: firstPageReveal.showsSpinner(hasRows: !viewModel.rows.isEmpty,
-                                                             isAwaitingHistory: viewModel.isAwaitingHistory),
-                       animation: .firstPageFade) {
-            ProgressView()
+    /// What VoiceOver hears from the first frame until the rows show, through the load and the settling; nothing is
+    /// drawn for it, and the rows fade in on their own curve.
+    @ViewBuilder var firstPageWait: some View {
+        if firstPageReveal.isWaiting(hasRows: !viewModel.rows.isEmpty, isAwaitingHistory: viewModel.isAwaitingHistory) {
+            LoadingSpace()
         }
     }
 

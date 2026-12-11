@@ -11,6 +11,8 @@ struct EventsMapView: View {
     /// something where it stands.
     @Binding var panelReach: CGFloat
     let host: EventsMapHost
+    /// Off where the list stands beside the map and already says it.
+    let showsFilterLine: Bool
     @State private var position: MapCameraPosition
     /// Set once the camera has been put on the user, at init or when the position arrived, so later drift never moves it.
     @State private var hasCenteredOnUser: Bool
@@ -22,18 +24,19 @@ struct EventsMapView: View {
     @Environment(\.motion) private var motion
     @Environment(\.layoutMode) private var layoutMode
 
-    init(viewModel: EventListViewModel, panelReach: Binding<CGFloat>, host: EventsMapHost) {
+    init(viewModel: EventListViewModel, panelReach: Binding<CGFloat>, host: EventsMapHost, showsFilterLine: Bool = true) {
         self.viewModel = viewModel
         _panelReach = panelReach
         self.host = host
+        self.showsFilterLine = showsFilterLine
         let userRegion = Self.userRegion(for: viewModel)
         _position = State(initialValue: userRegion.map { .region($0) } ?? .userLocation(fallback: .automatic))
         _hasCenteredOnUser = State(initialValue: userRegion != nil)
     }
 
-    /// The games the filter leaves, then the tournaments: the filter is the games' own.
+    /// The games the filter leaves, then the tournaments its sports and radius leave.
     private var stacks: [EventMapStack] {
-        let tournaments = host.tournaments?.visibleTournaments ?? []
+        let tournaments = viewModel.narrowed(host.tournaments?.visibleTournaments ?? [])
         return EventMapStack.stacks(of: viewModel.visibleEvents.map(MapEntry.event) + tournaments.map(MapEntry.tournament))
     }
 
@@ -50,7 +53,9 @@ struct EventsMapView: View {
     var body: some View {
         // The map bleeds under the floating tab bar; the panel stays inside the safe area.
         ZStack(alignment: .bottomLeading) {
+            // The line is the map's, so a panel that reaches the top stands over it.
             map
+                .overlay(alignment: .topLeading) { filterLine }
             // Above the map for its whole life: a leaving view in a ZStack can drop behind its sibling, so the
             // panel slid out hidden under the opaque map and read as a cut.
             selectedStackPanel
@@ -109,6 +114,18 @@ struct EventsMapView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.eventsMap)
     }
 
+    /// What the filter leaves out is not on the map, so the map says the filter is on: the line floats in the top
+    /// corner, clear of the map's own location button in the other.
+    private var filterLine: some View {
+        FadingPresence(isShown: showsFilterLine && viewModel.filterLine != nil,
+                       animation: .easeInOut(duration: DesignTokens.Duration.fast)) {
+            FilterLineBar(text: viewModel.filterLine ?? "", onReset: viewModel.resetFilter, floats: true)
+                .padding(.leading, DesignTokens.Layout.mapPanelMargin)
+                .padding(.top, DesignTokens.Spacing.sm)
+                .padding(.trailing, DesignTokens.Layout.mapControlsReserve)
+        }
+    }
+
     /// Selects the pin the tap is for, or clears the selection on bare map (`MapTap`). A map that cannot yet say
     /// where its pins stand answers nothing.
     private func answerTap(at location: CGPoint, in proxy: MapProxy) {
@@ -130,14 +147,14 @@ struct EventsMapView: View {
                            removal: .opacity.animation(.easeOut(duration: DesignTokens.Duration.mapPanelLeave)))
     }
 
-    /// Full width on a phone, a column on a wide map. Each spot's panel is a view of its own: another pin's takes
-    /// its place as a whole, starting at rest on its first entry.
+    /// Full width on a phone, a column on a wide map; the panel keeps its own side margins, so the pages of a
+    /// spot that holds several run to the screen's edge. Each spot's panel is a view of its own: another pin's
+    /// takes its place as a whole, starting at rest on its first entry.
     @ViewBuilder
     private var selectedStackPanel: some View {
         if let selectedStack {
             EventMapPanel(stack: selectedStack, events: viewModel, host: host) { selectedStackID = nil }
-                .frame(maxWidth: layoutMode.isRegular ? DesignTokens.Layout.mapPanelMaxWidth : .infinity)
-                .padding(.horizontal, DesignTokens.Layout.mapPanelMargin)
+                .frame(maxWidth: layoutMode.isRegular ? DesignTokens.Layout.mapPanelColumnWidth : .infinity)
                 .padding(.bottom, DesignTokens.Spacing.sm)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
                 .id(selectedStack.id)

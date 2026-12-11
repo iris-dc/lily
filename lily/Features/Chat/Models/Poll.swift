@@ -8,6 +8,14 @@ nonisolated struct Poll: Hashable, Codable, Sendable {
         let id: String
         let text: String
         let votes: Int
+
+        /// The rows under the option in the voters sheet: its voters once the answer is in (none for an option the
+        /// answer left out), and until then a blank for each vote the message counts, so the section stands at its
+        /// size from the first frame and the names land on rows already there.
+        func voterSlots(in voters: PollVoters?) -> [PollVoters.Voter?] {
+            guard let voters else { return Array(repeating: nil, count: max(0, votes)) }
+            return (voters.voters(for: self) ?? []).map(Optional.some)
+        }
     }
 
     let question: String

@@ -206,4 +206,30 @@ struct AppDependenciesCoachTests {
         await dependencies.myCoach.loadIfStale()
         #expect(dependencies.myBookings.bookings.isEmpty && !dependencies.myCoach.isCoach)
     }
+
+    /// The session's coach cache as the composition root wires it: Find fills it, a page opened by id alone draws
+    /// from it, My sessions' fetch-ahead reads what it lacks, and the session's end empties it.
+    @Test func theCoachCacheIsFilledByFindAndTheFetchAheadAndEmptiedWithTheSession() async {
+        let dependencies = await makeSignedInMockDependencies()
+        let cache = dependencies.coachCache
+        let find = dependencies.lists.coaches
+        await find.loadIfStale()
+        #expect(!find.coaches.isEmpty && find.coaches.allSatisfy { cache.coach(id: $0.id) != nil }, "Find's answer is kept")
+        let page = dependencies.makeCoachPageViewModel(for: CoachDestination(id: MockCoachFixtures.martaID))
+        #expect(page.coach?.id == MockCoachFixtures.martaID && page.state == .content, "a page starts from the cache")
+
+        await dependencies.myBookings.loadIfStale()
+        let booked = Set(dependencies.myBookings.bookings.map(\.coachId))
+        #expect(booked == [MockCoachFixtures.martaID, MockCoachFixtures.aylinID])
+        booked.forEach { cache.remove(id: $0) }
+        #expect(page.coach == nil)
+        dependencies.makeMySessionsViewModel().preloadCoaches()
+        await settle(until: { booked.allSatisfy { cache.coach(id: $0) != nil } })
+        #expect(page.coach?.id == MockCoachFixtures.martaID, "a page already open draws the coach fetched ahead")
+
+        let preloader = dependencies.coaches.preloader
+        #expect(dependencies.coaches.sessionObservers.contains { $0 === preloader }, "the fetch-ahead ends with the session")
+        await dependencies.sessionController.signOut()
+        #expect(MockCoachFixtures.coachIDs.allSatisfy { cache.coach(id: $0) == nil }, "the next caller reads for themselves")
+    }
 }

@@ -11,19 +11,25 @@ struct MembersList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            if viewModel.isLoading && viewModel.members.isEmpty {
-                ProgressView().frame(maxWidth: .infinity)
+            if awaitsRoster {
+                LoadingSpace().frame(maxWidth: .infinity)
             }
             ForEach(viewModel.members) { row(for: $0) }
             if viewModel.showsBans, !viewModel.bans.isEmpty {
                 banned
             }
         }
+        // The first rows fade into the room kept for them; the load's task stays outside the swap, which would
+        // otherwise restart it.
+        .arrivalFade(on: awaitsRoster)
         // A container's identifier would otherwise stamp every row; the rows keep theirs (`member-row-<userId>`).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.membersList)
         .task(id: ObjectIdentifier(viewModel)) { await viewModel.load() }
     }
+
+    /// The first load is out and there is no row to show meanwhile.
+    private var awaitsRoster: Bool { viewModel.isLoading && viewModel.members.isEmpty }
 
     private var banned: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {

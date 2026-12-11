@@ -65,7 +65,7 @@ extension View {
             guard !Task.isCancelled, HomeContent(for: dependencies.sessionController.state) == .overview else { return }
             await dependencies.myGroups.loadIfStale()
             await dependencies.inbox.loadIfStale()
-            // So a room opens on its rows instead of a spinner; a warmed or opened room costs nothing here again.
+            // So a room opens on its rows instead of waiting for them; a warmed or opened room costs nothing here again.
             await dependencies.preloadTopRooms()
         }
     }

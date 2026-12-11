@@ -5,7 +5,8 @@ Source: `lily/Features/Inbox/Views/`
 ## Overview
 
 The inbox as a conversation: `InboxView` is the screen (day chips and system cards resting on the list's end like a
-chat, "Load earlier" above the oldest item while an earlier page exists, a spinner, an empty or a failed state), `InboxRow`
+chat, "Load earlier" above the oldest item while an earlier page exists, an empty or a failed state, and nothing drawn
+while the first page is awaited), `InboxRow`
 is the pinned row on the Chats tab, `InboxItemRow` picks a card per item kind, and `InboxCardParts` plus `InboxItemRow+Tournaments`, `InboxItemRow+Events` (2026-11-15),
 `InboxItemRow+Notices` and `InboxItemRow+Bookings` (2026-12-07) hold the shared card pieces, the tournament cards,
 the event invite card, the account-deletion notices and the booking notices. Cards are
@@ -102,9 +103,18 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeSentence]`,
   `[lily/Features/Inbox/Views/InboxCardParts.swift:SentenceEmphasis]`.
 - "Load earlier" is a button, not a scroll trigger, shown only while `viewModel.hasOlder` and disabled while
-  `isLoadingOlder`; the placeholder draws only when `rows` is empty: a spinner while `isInitialLoad`, the failed state
-  while `loadFailed`, else the empty state `[lily/Features/Inbox/Views/InboxView.swift:loadEarlierSlot]`,
-  `[lily/Features/Inbox/Views/InboxView.swift:placeholder]`.
+  `isLoadingOlder`; the placeholder follows `viewModel.listState` (2026-12-10): nothing over the cards
+  (`.content`), a `LoadingSpace` while the first page is awaited (`.loading`: invisible, "Loading" to VoiceOver; a
+  `ProgressView` until then), the failed state (`.failed`), else the empty state
+  `[lily/Features/Inbox/Views/InboxView.swift:loadEarlierSlot]`,
+  `[lily/Features/Inbox/Views/InboxView.swift:placeholder(for:)]`.
+- What a load brings fades in (2026-12-10): the placeholder, over the list, and the cards' stack, inside the scroll
+  view, each cross under `arrivalFade(on:)` (`lily/Core/UI/Layout/ArrivalFade.swift`), keyed by
+  the state and never by the cards, so a card that lands or changes keeps the stack's identity. The scroll view is
+  outside both, so `restsOnItsEnd(marker:)` keeps its position. An inbox the store already holds starts in
+  `.content` and fades nothing. `body` reads `viewModel.listState` once and hands it to `list(in:)` and
+  `placeholder(for:)`, since each read builds the timeline `[lily/Features/Inbox/Views/InboxView.swift:InboxView.body]`,
+  `[lily/Features/Inbox/Views/InboxView.swift:list(in:)]`.
 - The list rests on its end (2026-12-07): `restsOnItsEnd(marker: InboxView.endID)` opens it on its newest card
   and brings it back to the end marker after every change of the content's height, of the room's height or of the
   bars' insets, for as long as it follows its end; a scroll, the reader's or the system's to the top, that leaves
@@ -118,7 +128,7 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   (`AppConfig.Inbox.pageSize`), each a few lines of text, so every held card is built. Before, the list wore
   only `defaultScrollAnchor(.bottom)`, which places the end once,
   against the first layout: the bars' insets arrive after it on a push and left a list taller than the screen
-  short of its end `[lily/Features/Inbox/Views/InboxView.swift:list]`,
+  short of its end `[lily/Features/Inbox/Views/InboxView.swift:list(in:)]`,
   `[lily/Features/Inbox/Views/InboxView.swift:endID]`.
 - `restsOnItsEnd(marker:)` keeps the default anchor at the bottom, so an inbox shorter than the screen is
   aligned to the list's end and its cards stand on the bottom safe area. The tab bar holds its room in that area
@@ -128,7 +138,7 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   split view's detail) the safe area is left as it is. `.overlay { placeholder }` goes before the modifier, so
   the placeholder stands with the list; an overlay added after it would be laid out on the container's safe area
   and move when the tab bar gives up its room. The rule is the `lily/Core/UI/Layout` contract's
-  `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`, `[lily/Features/Inbox/Views/InboxView.swift:list]`.
+  `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`, `[lily/Features/Inbox/Views/InboxView.swift:list(in:)]`.
 - Every time caption takes `viewModel.now()`, never the wall clock `[lily/Features/Inbox/Views/InboxItemRow.swift:ReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Tournaments.swift:MatchReminderCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`,

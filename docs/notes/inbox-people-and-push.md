@@ -67,14 +67,14 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
 - **Invite statuses are tolerant, visibility stays strict (2026-11-01, deep-review finding L458).** `InviteStatus` conforms to `WireNamedKind` (`pending`, `accepted`, `declined`, `unknown(String)`); an invite whose status this build does not know decodes with the rest of the page and shows its card with neither buttons (`isOpen` false) nor caption (`statusCaption` nil) (2026-11-02: the card itself decides by `statusCaption == nil`, so an invite with an unknown status still shows Accept and Decline; the view does not read `isOpen`. Owner's call whether the card should.); the tournament invite's format is tolerant through `TournamentFormat` (see tournaments.md) and its details line shows the raw name ("Football · swiss · Teams of 5"). `GroupVisibility` stays a strict two-value enum on purpose: it is a binary access rule (`isPublic`, `isListed`, `isLinkable`, the two pickers) and an unknown value would have to be guessed as one side; Laurel's PUBLIC/PRIVATE has no planned growth, so a new visibility would still fail the page, and that is the strict wire enum AGENTS.md names (`MemberRole`, `InviteCandidateSource` and `MembershipChange.Kind` are strict too, outside this finding). `MockInboxRepository` refuses an answer to an unknown status with `inviteNotPending`, as Laurel refuses a non-pending invite. Tests `InboxItemCodingTests.anInviteWithAnUnseenStatusDecodesWithoutButtonsAndKeepsThePage` and `TournamentInboxContractTests.anInviteOfAnUnseenFormatDecodesAndNamesTheFormatAsItCame`.
 - **The inbox reference names the four cards (2026-11-02, deep-review finding L013).** The Reference bullet quoted the reminder card as "Game reminder" and named two card kinds; the copy has been "Event reminder" since the 2026-10-18 rename (`AppBranding.Inbox.reminderTitle`) and the tournament invite and match reminder cards (`AppBranding.Inbox.matchReminderTitle`, `InboxItemKind.tournamentInvite`, `.matchReminder`) have existed since 2026-10-04. Corrected in place with a dated marker; `tournaments.md` keeps their description.
 - **2026-11-02 (wave 4 of the 2026-10-31 review).** `PushCoordinator` no longer stores the relay or an `unregisterTimeout` (it reads `AppConfig.Push.unregisterTimeout` at the deadline); `PushEventRelay.isWaiting` and `MockDeviceRepository`'s `now` seam are gone (tests settle on the held sleep). The identifiers `feedback-kind`, `inbox-load-earlier`, `profile-shared-groups`, `event-host` and `tournament-organizer` had no UI-test reader and are gone (`OwnerTitleBlock` takes no identifier; the profile's shared-group rows lost the `.accessibilityElement(children: .contain)` that existed for the identifier); `AccessibilityIdentifiers` headers now say a UI test that reads one mirrors the literal.
-- **Simplify pass (2026-11-02, wave 4 of the 2026-10-31 review: L229, L230, L231, L232).** `InviteAnswer.isOpen(now:)` is now the one home of "pending and before its deadline": `statusCaption(now:)` answers `nil` through it and `MockInboxRepository.accept` refuses an expired invite through it (before, both re-spelled `expiresAt > now`; the 2026-09-29 sentence "offers Accept / Decline while `isOpen(now:)`" was true only in substance, the card reads `statusCaption == nil`). `InboxStore.isLoading` (test-only since the 2026-10-14 `StoreLoader` refactor) and the Bool `InboxViewModel.loadOlder` answered (never read; the store's stays, asserted by `InboxStoreTests`) are gone; `InboxViewModelTests.aNeverLoadedInboxShowsTheSpinnerFirst` pins the first frame through the fake's empty `pageRequests`. The day chip's row id is `ChatDayLabel.rowID(for:)`, shared with the chat (`InboxItemCodingTests.theTimelineHidesUnknownKindsAndChipsEachDay`, `ChatTimelineTests.rowIdsAreStable`). Correctness follow-up recorded above at the 2026-11-01 entry: an invite with an unknown status shows Accept and Decline because the card decides by `statusCaption == nil`.
+- **Simplify pass (2026-11-02, wave 4 of the 2026-10-31 review: L229, L230, L231, L232).** `InviteAnswer.isOpen(now:)` is now the one home of "pending and before its deadline": `statusCaption(now:)` answers `nil` through it and `MockInboxRepository.accept` refuses an expired invite through it (before, both re-spelled `expiresAt > now`; the 2026-09-29 sentence "offers Accept / Decline while `isOpen(now:)`" was true only in substance, the card reads `statusCaption == nil`). `InboxStore.isLoading` (test-only since the 2026-10-14 `StoreLoader` refactor) and the Bool `InboxViewModel.loadOlder` answered (never read; the store's stays, asserted by `InboxStoreTests`) are gone; `InboxViewModelTests.aNeverLoadedInboxShowsTheSpinnerFirst` (since 2026-12-10 `InboxListStateTests.aNeverLoadedInboxWaitsFirst`) pins the first frame through the fake's empty `pageRequests`. The day chip's row id is `ChatDayLabel.rowID(for:)`, shared with the chat (`InboxItemCodingTests.theTimelineHidesUnknownKindsAndChipsEachDay`, `ChatTimelineTests.rowIdsAreStable`). Correctness follow-up recorded above at the 2026-11-01 entry: an invite with an unknown status shows Accept and Decline because the card decides by `statusCaption == nil`.
 - **Bio and shared history on a profile (2026-11-04, on the user's "add history of common events/tournaments when
   opening another user's profile from the chat window or from the group/tournament; add the user's description there
   too").** `UserProfile` gains `bio?`, `sharedEvents: [EventSummary]` and `sharedTournaments: [TournamentSummary]`
   (`Features/People/Models`; the summaries caption through `AppBranding.Groups.caption` with the day in the new
   `LilyTheme.DateStyles.date`, "Football · 2 Oct 2026 · Tempelhofer Feld" and "Football · Completed · 4 Oct 2026";
   `TournamentSummary.destination` is `TournamentDestination(id:name:)` without a preview, so the detail fetches it).
-  `UserProfileView` shows one spinner under the header until the profile answers, then the bio (`profile-bio`) and the
+  `UserProfileView` shows one spinner (removed 2026-12-10, see below: nothing is drawn there and the rest fades in) under the header until the profile answers, then the bio (`profile-bio`) and the
   three sections through one generic `section(_:orElse:_:row:)`; `SharedEventRow` (one combined accessibility element,
   `shared-event-row-<id>`) and `SharedTournamentRow` (`tournament-row-<id>`, a `NavigationLink`) live in
   `SharedHistoryRows.swift` and draw `GroupRowContent` with the sport or the trophy in the mark. The mock
@@ -315,3 +315,42 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
     inbox is open (pinned by `ScrollEndTests` only); the inbox in the iPad's split view (left to the close-out's
     iPad pass); a tap on the status bar; the phone (iOS 27), since the order in which the insets arrive was
     measured on the 26.5 simulator.
+- 2026-12-10 — **No spinner on Chats, in the inbox or on a person's page** (the owner's report 7: "when I open a
+  user's page I see a loading icon first", and no loading icon anywhere; the rule, `LoadingSpace`,
+  `arrivalFade(on:)` and `LoadPhase` are in `design-and-ui.md`, same date).
+  - **A person's page.** `UserProfileView` draws the mark, the name, the navigation title and the Message bar
+    from what the opener knew, on the first frame, and they stay outside the fade: the bar hangs on
+    `pinnedBottomBar` and `canMessage` reads nothing of the load. Under the header stands a `LoadingSpace`
+    where the spinner was; the bio and the three shared sections, or the note with Try again, fade in there on
+    `UserProfileViewModel.phase` (`LoadPhase`: the state without its profile). A reload on the way back from a
+    pushed group is no new phase, so nothing fades and the rows keep their identity; a retry from the failed
+    state waits afresh. Tests: `UserProfileViewModelTests.thePhaseFollowsTheStateWithoutTheProfile` (the phase
+    read while the reload's request is held), `aReloadKeepsTheLoadedProfile`,
+    `aRetryAfterAFailedProfileLoadWaitsThenShowsTheProfile` (renamed from `…ShowsTheSpinnerThenTheProfile`).
+  - **The Chats list.** What stands under the inbox row follows `ConversationList.roomsState(of:)`, a
+    `ListState` over Mine (`isInitialLoad`, emptiness judged on rooms of every kind, `loadFailed`), and fades
+    from one state to the next. Before, the list asked `isLoading`, so a spinner also stood over an empty
+    answer on every reload and over a failed first load on its retry; now only the first load with nothing
+    kept is a wait, and the empty lines or the failed line stay through a reload. One state shows an empty
+    state where it used to wait, known and left: someone whose last run kept an empty answer and who was
+    added to a chat since reads "No chats yet" for the length of Mine's load, then the rooms fade in (Home's
+    rule, `MyGroupsStore.isInitialLoad`; `ShellSync` asks Mine right after launch). Tests:
+    `ConversationListStateTests` (six: the first load awaited, a conversation alone is content, a failed
+    first load, a reload over an empty answer, the rooms and the empty answer kept from the last run).
+  - **The inbox.** `InboxViewModel.listState` is the same `ListState` (`isInitialLoad`, emptiness judged on
+    the rows, so items of kinds this build cannot draw count for nothing, `loadFailed`). `InboxView` reads it
+    once a body, since every read builds the timeline again. The cards the store holds are drawn at once; a
+    first page still out leaves the screen bare, and what it brings fades in: the cards inside the scroll
+    view, which with its end marker stays outside the fade and so keeps resting on its end (2026-12-07), the
+    empty or the failed state in the overlay on the same key. Tests: `InboxListStateTests`
+    (`aNeverLoadedInboxWaitsFirst` and `aFailingFirstLoadShowsTheFailureNotTheWait`, moved from
+    `InboxViewModelTests` under their "Spinner" names, `theListStateFollowsTheCardsOnScreen`,
+    `anInboxOfNothingThisBuildCanDrawIsEmpty`).
+  - **What stays:** the system's pull-to-refresh mark on both lists; "Load earlier" and a card's Open are
+    disabled while their request is out, nothing moving.
+  - **Not seen:** none of the three is among the round's captures
+    (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/`); the review read the code
+    (`review/r3-chat.md` and `r5-groups.md` there). `LilyChatTests.testTheInboxOpensOnItsNewestCard` opens on
+    cards the Chats tab already loaded, so the inbox's first page arriving while it is open, resting on its
+    end as it fades in, is pinned by no test. How glass rows look under an opacity transition (the profile's
+    sections) is for a film.

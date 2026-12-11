@@ -23,13 +23,14 @@ struct EventPeopleView: View {
         ContentScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-                    if viewModel.isLoading, viewModel.participants.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity)
-                    } else {
-                        // The event's tombstone flag marks the host's row: no link, the placeholder name.
+                    // The host is known from the event, so their row stands from the first frame; the event's
+                    // tombstone flag marks it: no link, the placeholder name. An event that names no host shows
+                    // the section once the list did.
+                    if !viewModel.hosting.isEmpty {
                         section(title: Copy.hostingRow, of: viewModel.hosting, deleted: viewModel.event.deleted)
-                        goingSection
                     }
+                    goingSection
+                        .arrivalFade(on: viewModel.hasLoaded)
                 }
                 .padding(DesignTokens.Layout.detailMargin)
                 .readableColumn()

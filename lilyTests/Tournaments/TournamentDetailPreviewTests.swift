@@ -38,7 +38,7 @@ struct TournamentDetailPreviewTests {
     }
 
     /// A load that fails while the opener's copy is on screen keeps it, flags the failure for the slot's Try again, and
-    /// the retry starts from the copy again, never from the bare spinner; a 404 shows "no longer available" without
+    /// the retry starts from the copy again, never from the bare name; a 404 shows "no longer available" without
     /// dismissing, since nothing was loaded.
     @Test func aFailedLoadKeepsThePreviewAndTryAgainStartsFromIt() async {
         harness.repository.thrownError = AppError.network
@@ -95,12 +95,36 @@ struct TournamentDetailPreviewTests {
         #expect(viewModel.detail == joined, "the first fetch's late answer never overwrites the join")
     }
 
-    /// An opener with the id alone starts loading, as before.
-    @Test func anIdAloneStartsWithTheSpinner() {
+    /// An opener with the id alone starts loading, with the name to show and nothing under it.
+    @Test func anIdAloneStartsWithTheNameAlone() {
         let viewModel = harness.makeDetailViewModel(for: TournamentDestination(id: "t", name: "Tuesday Table Tennis"))
 
         #expect(viewModel.state == .loading && viewModel.tournament == nil)
+        #expect(viewModel.phase == .waiting && viewModel.shownDetail == nil)
         #expect(viewModel.name == "Tuesday Table Tennis")
         #expect(viewModel.permissions == .none)
+    }
+
+    /// The screen's fade runs on the phase. The opener's copy and the loaded detail are one phase, so the answer
+    /// swaps nothing under the reader; an id alone waits, and a failed or a gone first load is a phase of its own.
+    @Test func thePhaseMovesOnlyWhenTheScreenDrawsSomethingElse() async {
+        harness.repository.details[tournament.id] = .fixture(tournament: tournament)
+        let previewed = harness.makeDetailViewModel(for: destination)
+        #expect(previewed.phase == .arrived)
+        await previewed.load()
+        #expect(previewed.detail != nil && previewed.phase == .arrived, "the answer under the copy is no new phase")
+
+        let named = harness.makeDetailViewModel(for: TournamentDestination(id: tournament.id, name: tournament.name))
+        #expect(named.phase == .waiting)
+        await named.load()
+        #expect(named.phase == .arrived)
+
+        harness.repository.thrownError = AppError.network
+        let failing = harness.makeDetailViewModel(for: TournamentDestination(id: "t", name: "Tuesday Table Tennis"))
+        await failing.load()
+        #expect(failing.phase == .failed)
+        harness.repository.thrownError = AppError.tournamentNotFound
+        await failing.load()
+        #expect(failing.phase == .gone)
     }
 }

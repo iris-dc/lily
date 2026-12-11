@@ -13,7 +13,7 @@ final class InvitePeopleViewModel {
     private(set) var candidates: [InviteCandidate] = []
     private(set) var isLoading = false
     private(set) var loadFailed = false
-    /// Rows whose invite is on its way; their button shows a spinner and a second tap is dropped.
+    /// Rows whose invite is on its way; their button keeps its look and a second tap is dropped.
     private(set) var sendingUserIDs: Set<String> = []
     var query = ""
     private var hasLoaded = false

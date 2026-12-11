@@ -105,4 +105,15 @@ struct EventMapStackTests {
     private func stacked(_ events: [SportEvent]) -> [EventMapStack] {
         EventMapStack.stacks(of: events.map(MapEntry.event))
     }
+
+    /// The panel shows the entry kept by its id while it stands on the spot, and falls back to the first.
+    @Test func theShownMemberIsKeptByItsIdAndFallsBackToTheFirst() {
+        let events = (0..<3).map { SportEvent.fixture(id: "e\($0)") }
+        let stack = EventMapStack(id: "spot", coordinate: events[0].location.coordinate, entries: events.map(MapEntry.event))
+
+        #expect(stack.index(ofShown: nil) == 0, "nothing chosen yet")
+        #expect(stack.index(ofShown: "event:e2") == 2)
+        #expect(stack.index(ofShown: "event:gone") == 0, "the chosen one has left the spot")
+        #expect(stack.index(ofShown: "tournament:e2") == 0, "a tournament's id is not a game's")
+    }
 }

@@ -25,8 +25,10 @@ guest's sign-in were sheets before).
   the root content carries `.accessibilityElement(children: .contain)` then
   `AccessibilityIdentifiers.profileSheet`, and the stack mounts `.errorPopup(dependencies.errorCenter)` itself (the
   topmost mount draws; the app root's popup sits below the sheet) (2026-11-07); signed in: an `AvatarCircle` of the
-  profile name's initials (a glyph while the name is unknown), the name from `dependencies.profile` (a small spinner
-  while the first load runs) and the email, then `DisplayNameRow(store:action:)`, `AboutRow(store:action:)`,
+  profile name's initials (a glyph while the name is unknown), the name from `dependencies.profile` (an invisible
+  `LoadingSpace` on its line while the first load runs, a small spinner until 2026-12-10; the name fades in under
+  the header's own `.animation(value: profile.displayName)`) and the email, then `DisplayNameRow(store:action:)`,
+  `AboutRow(store:action:)`,
   `InterestsRow(store:action:)` (2026-12-01, the Interests feature's card), the
   history link row (2026-11-25: a `SettingsLinkRow` titled `AppBranding.Activity.title` with `Activity.rowSubtitle`,
   `DesignTokens.Symbols.activity` and identifier `AccessibilityIdentifiers.profileActivity`) appending
@@ -52,7 +54,9 @@ guest's sign-in were sheets before).
   `InterestsSheet`, each handed the `errorCenter`.
 - `ActivityScreen(viewModel: ActivityViewModel)` `[lily/Features/Profile/Views/ActivityScreen.swift:ActivityScreen]`
   (2026-11-25): the caller's own history pushed from the profile root — inline title `AppBranding.Activity.title`, a
-  `ContentScreen` `ScrollView` whose content follows the view model's state (one spinner; one retry with
+  `ContentScreen` `ScrollView` whose content follows the view model's state under
+  `arrivalFade(on: viewModel.phase)` (2026-12-10: both lists fade in together, and a reload or a fold swaps
+  nothing) (one invisible `LoadingSpace`, a spinner until 2026-12-10; one retry with
   `SectionNote(text: History.loadFailedTitle)` and `AppBranding.Groups.tryAgain`; loaded: two `RowsSection`s,
   `Activity.pastGamesTitle` over `SharedEventRow`s, each in a `NavigationLink` to `EventDestination(id:name:)` with
   the "Ended" caption marker (`marksEnded`, 2026-11-26), and
@@ -64,7 +68,9 @@ guest's sign-in were sheets before).
   2026-11-26); `.task { await viewModel.load() }`.
 - `NotificationsScreen(viewModel: NotificationsViewModel)`
   `[lily/Features/Profile/Views/NotificationsScreen.swift:NotificationsScreen]` (2026-11-26): which notifications
-  reach this device, pushed from Settings — one spinner until the permission's state answers; not-determined shows
+  reach this device, pushed from Settings — one invisible `LoadingSpace` until the permission's state answers (a
+  spinner until 2026-12-10), the column wearing `arrivalFade(on: viewModel.authorization)` so the answer, and what
+  a grant or a refusal puts in its place, fades in; not-determined shows
   `Notifications.notDeterminedMessage` and a prominent `enableAction` button (`notifications-enable`) running the
   opt-in; denied shows `deniedMessage` and a glass `openSettingsAction` button (`notifications-open-settings`) opening
   `UIApplication.openSettingsURLString`; authorized shows one `GlassCard` `Toggle` per `NotificationKind` (accent
@@ -132,7 +138,9 @@ guest's sign-in were sheets before).
   Settings (the `TermsSheet` path went with the terms gate, 2026-11-08), with
   `.navigationBarBackButtonHidden(viewModel.isLocked)` and `.interactiveDismissDisabled(viewModel.isLocked)`: the
   bar's back button leaves only before the confirm; past it the flow owns the page and the profile sheet around
-  it. Its errors draw in the profile sheet's popup. Three states: `summary` (the view model's `summaryRows` — zero counts dropped —
+  it. Its errors draw in the profile sheet's popup. Three states, drawn by the view model's `stage` and fading
+  one into the next through `arrivalFade(on: viewModel.stage)` (2026-12-10; an unanimated `if` chain on
+  `isDeleted` and `isDeleting` before): `summary` (the view model's `summaryRows` — zero counts dropped —
   styled as marked rows, 2026-11-08 owner correction: each `DeletionConsequence` a `Label` in `IconColumnLabelStyle`,
   the mark `DesignTokens.Symbols.deletion…` in `Color.lilyAccent` and `accessibilityHidden` beside ink text; the view
   appends the always-true `DeleteAccount.messagesSentence` as the same list's last row (`consequences`); then
@@ -141,8 +149,13 @@ guest's sign-in were sheets before).
   (`dialogTitle` / destructive `confirmAction` / an explicit Cancel / `irreversible` as the message; 2026-11-29, a
   `confirmationDialog` before) whose destructive action runs
   `viewModel.confirmDeletion()`, the page wearing `.tint(Color.lilyInk)` after it so Cancel stays visibly the plain
-  way out (the page's own content is tinted accent before the alert is attached)); `deleting` (a spinner with
-  `DeleteAccount.deleting`); `acknowledgment` (an
+  way out (the page's own content is tinted accent before the alert is attached); since 2026-12-10 nothing
+  stands in for the counts while the preview loads — the spinner above the list left — so the messages sentence,
+  the `irreversible` note and the button draw on the first frame; the list and its footnotes wear
+  `arrivalFade(on: viewModel.summaryRows.isEmpty)`, so a preview that lands with counts fades the whole list
+  across (the list without counts out where it stood, the list with them in, the two sentences now below the
+  counts; nothing slides), and an empty or a failed preview never moves it); `deleting`
+  (`DeleteAccount.deleting` alone, in words, since 2026-12-10; a spinner over it before); `acknowledgment` (an
   `EmptyStateView` with `Tombstone.symbol`, `deletedTitle`, `deletedMessage` and the prominent `acknowledgeAction`
   button `deleteAccountAcknowledge` running `viewModel.acknowledge()`). There is no toolbar Cancel since 2026-12-03
   (`deleteAccountCancel` was removed with it; it existed only while `!viewModel.isLocked`, as the back button does
@@ -256,7 +269,8 @@ guest's sign-in were sheets before).
   not being asked, costs no request there, whatever the device holds about its interests: its profile is read when
   the sheet opens, by this task `[lily/Features/Interests/State/InterestsPrompt.swift:refresh]`;
   the header shows the backend's name,
-  a spinner only while the first load runs and nothing when it failed (the cards below still write)
+  an empty line (`LoadingSpace`, a spinner until 2026-12-10) only while the first load runs and nothing when it
+  failed (the cards below still write)
   `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`, `[lily/Features/Profile/Views/ProfileView.swift:signedIn]`.
 - A pick applies at once through the store's `select(_:)`, with no animation
   `[lily/Features/Profile/Views/LanguageRow.swift:selection]`, `[lily/Features/Profile/Views/CurrencyRow.swift:selection]`,

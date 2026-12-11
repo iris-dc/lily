@@ -8,7 +8,6 @@ import Observation
 final class EventPeopleViewModel {
     let event: SportEvent
     private(set) var participants: [EventParticipant] = []
-    private(set) var isLoading = false
     /// At least one fetch answered: the empty Going line is then a fact, never a failure's silence.
     private(set) var hasLoaded = false
 
@@ -49,8 +48,6 @@ final class EventPeopleViewModel {
 
     /// On appear; a failure reaches the popup and keeps the last list.
     func load() async {
-        isLoading = true
-        defer { isLoading = false }
         do {
             participants = try await repository.participants(eventId: event.id)
             hasLoaded = true

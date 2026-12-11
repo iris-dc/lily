@@ -142,7 +142,11 @@ arrives and the sign-in and join sheets the waiting link asks for).
   `viewModel.accept` alone `[lily/Features/GroupChats/Views/GroupChatInfoView.swift:accept]`.
 - No file branches on `LayoutMode`.
 - `GroupChatInviteLinkSheet` is a `lilyFormSheet(errorCenter:lockedWhile:)` (popup mounted, swipe locked while a
-  reset runs) that loads the link in `.task`. Three states: a spinner until the link or a failure; after a failed
+  reset runs) that loads the link in `.task`. Three states, crossing under `arrivalFade(on: viewModel.phase)`
+  (2026-12-10; `lily/Core/UI/Layout/ArrivalFade.swift`), so a reset swaps the link in place: a `LoadingSpace`
+  filling the sheet until the link or a failure (invisible, "Loading" to VoiceOver; a `ProgressView` until then;
+  the title and Done are all the sheet knows before the read, since the note and the actions stand under a card
+  whose height is the link's); after a failed
   read `EmptyStateView.loadFailed` with the `.inviteLinkUnavailable` copy and Try again; else the link in full,
   drawn through `String.breakingAnywhere` with no line limit (it wraps wherever the line ends and is never
   truncated or hyphenated inside its token), not selectable (Copy and Share carry the link itself) and with the
@@ -161,7 +165,9 @@ arrives and the sign-in and join sheets the waiting link asks for).
   while `preview.isClosedToCaller`) over the pinned prominent button: `InviteLink.join`, or `InviteLink.open` for a
   member; while the chat is closed to the caller the button has no action (off) under the `.tooManyPeople` hint. A
   join that is out leaves the button as it is. `.dead` is an `EmptyStateView` with `deadTitle`, `deadMessage` and
-  Close; `.failed` the load-failed state with Try again
+  Close; `.failed` the load-failed state with Try again; `.loading` a `LoadingSpace` filling the sheet (2026-12-10;
+  a `ProgressView` until then: the link names nothing of the chat, so nothing is drawn before the read). The
+  four cross under `arrivalFade(on: viewModel.state.phase)`, keyed by the case and never by the preview
   `[lily/Features/GroupChats/Views/JoinGroupChatSheet.swift:content]`,
   `[lily/Features/GroupChats/Views/JoinGroupChatSheet.swift:joinBar]`.
 - `InviteLinkPresenter` hands every URL of `.onOpenURL` and every `webpageURL` of

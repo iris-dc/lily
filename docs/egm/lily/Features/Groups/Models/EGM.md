@@ -102,8 +102,10 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `id`, `logName`, `logCategory`) [`lily/Features/Groups/Models/InviteTarget.swift`:`InviteTarget`].
 - People sheets (2026-12-01, extracted from `InvitePeopleViewModel` so the invite sheet and a group chat's picker
   share them): `CandidateListContent: Equatable, Sendable` (`loading`, `failed`, `nobody`, `noMatches`, `people`;
-  `init(hasLoaded:loadFailed:isEmpty:hasMatches:)`) and `[InviteCandidate].matching(_ query: String) ->
-  [InviteCandidate]` [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`].
+  `init(hasLoaded:loadFailed:isEmpty:hasMatches:)`; since 2026-12-10 `phase: LoadPhase`,
+  [Changes](../../../Core/Changes/EGM.md)) and `[InviteCandidate].matching(_ query: String) ->
+  [InviteCandidate]` [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent`,
+  `CandidateListContent.phase`].
 - Moderation: `ReportReason: String` (`spam`, `harassment`, `inappropriate`, `other`; `displayName`); `ReportTarget
   { kind: Kind, id, groupID? }` with `Kind` = `message`, `group`, `tournament` and, since 2026-12-07, `review` (a
   coach's review; no `user`: the app files no user report;
@@ -187,6 +189,10 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `.noMatches`. `matching(_:)` trims the query's whitespace, answers every candidate for a blank one and otherwise
   those whose `displayName` `localizedStandardContains` it (case and diacritics aside)
   [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.init`].
+- `CandidateListContent.phase` is the load without what it answered: `.loading` is `.waiting`, `.failed` is
+  `.failed`, and `.nobody`, `.noMatches` and `.people` are all `.arrived` (it is never `.gone`), so the sheet's
+  fade never runs on a typed name (`CandidateListContentTests`)
+  [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.phase`].
 - `GroupDetailSection.available`: `events` always, `tournaments` while `tournamentsEnabled` (default
   `AppConfig.FeatureFlags.tournaments`) and the group is public or the caller is in it; who may see the roster stays
   `access.canSeeMembers(in:)`, read by the detail's `showsRoster` rather than by a segment (2026-11-27)

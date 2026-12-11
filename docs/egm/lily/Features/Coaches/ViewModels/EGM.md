@@ -25,7 +25,9 @@ as a `WeekGrid`, kept per offer and week while the screen lives, the start the c
 it, which it sends; since slice Y5 it reads the coach again when anything of coaches changed, and lets the choice
 and the request go when the chosen offer's length or price is no longer what the screen showed.
 `MySessionsViewModel` (2026-12-07) lays the caller's bookings out as an agenda over the
-bookings store and cancels one. `CoachReviewViewModel` (2026-12-07, slice Y5) is the review of one finished
+bookings store and cancels one; since 2026-12-10 it also offers the cards' coaches to the fetch-ahead
+(`CoachPreloading`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md)), and Find's list and a coach's page fill the
+session's `CoachCache`, which a page whose opener holds no copy of the coach starts from. `CoachReviewViewModel` (2026-12-07, slice Y5) is the review of one finished
 session behind the review sheet: the stars, up to four tags, an optional text and the one post; the sheet
 starts as the question and the first star makes it the form. `CoachProfileEditor` (2026-12-07, slice Y4) holds
 the caller's coach profile as
@@ -96,7 +98,8 @@ Cancel.
   `init(repository: any CoachRepository, identity: any IdentityProvider, locationService: any LocationService,
   changes: ChangeTracker, errorCenter: ErrorCenter, logger: any Logging, currencyCode: @escaping () -> String, now:
   @escaping () -> Date = { .now }, sleep: @escaping Sleep = systemSleep, filterStore: any CoachFilterStore =
-  NoOpCoachFilterStore(), snapshots: any ListSnapshotStore = NoOpListSnapshotStore())`; reads the stored filter and
+  NoOpCoachFilterStore(), snapshots: any ListSnapshotStore = NoOpListSnapshotStore(), cache: any CoachCache =
+  NoOpCoachCache())` (`cache` since 2026-12-10); reads the stored filter and
   the snapshot under `ListSnapshotKey(list: AppConfig.Lists.coachesSnapshot, userID: identity.currentUserID)`.
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.coaches]`: state `private(set)
   coaches: [Coach]`, `private(set) filter: CoachFilter`, `var query = ""` (what is typed in the search field,
@@ -118,22 +121,31 @@ Cancel.
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.init]`: `init(destination:
   CoachDestination, repository: any CoachRepository, bookings: any BookingsStore, identity: any IdentityProvider,
   conversations: any ConversationStarting, changes: ChangeTracker, errorCenter: ErrorCenter, recorder: any
-  InteractionRecorder, logger: any Logging, now: @escaping () -> Date = { .now }, onChange: @escaping @MainActor
-  (Coach) -> Void = { _ in })`; `coach` starts as `destination.preview`. `bookings` (2026-12-07, slice Y5) is the
+  InteractionRecorder, logger: any Logging, now: @escaping () -> Date = { .now }, cache: any CoachCache = NoOpCoachCache(), onChange:
+  @escaping @MainActor (Coach) -> Void = { _ in })` (`cache` since 2026-12-10); the initializer reads nothing:
+  `coach` is computed. `bookings` (2026-12-07, slice Y5) is the
   caller's bookings store, private like every other collaborator.
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.coach]`: state `destination`,
-  `private(set) coach: Coach?`, `private(set) loadFailed`, `private(set) isGone`, `private(set) reviews:
+  `private(set) isGone`, `private(set) reviews:
   [CoachReview]`, `private(set) hasLoadedReviews`, `private(set) reviewsFailed` (2026-12-07, slice Y6a),
   `private(set) isStartingConversation`, `var openedConversation: SportGroup?` (a plain `var`: the conversation
-  whose chat the view pushes; SwiftUI clears it on Back); computed `coachID`, `title`, `isOwnPage`, `chat:
-  CoachPageOffer`, `booking: CoachPageOffer`, `shownReviews`, `reviewsDestination: CoachReviewsDestination?`;
-  `load() async`, `message() async`. Since 2026-12-07 (slice Y5): computed `sessionToReview: Booking?` and
+  whose chat the view pushes; SwiftUI clears it on Back); computed `coach: Coach?` and `loadFailed: Bool`
+  (both stored until 2026-12-10; the page's own copy and whether its read failed are private), `coachID`,
+  `title`, `isOwnPage`, `chat:
+  CoachPageOffer`, `booking: CoachPageOffer`, `shownReviews`, `reviewsDestination: CoachReviewsDestination?` and,
+  since 2026-12-10, `intro: CoachIntro?` and `state: ListState`
+  [`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.intro`,
+  `lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.state`];
+  `load() async`, `message() async` and, since 2026-12-10, `retry() async`
+  [`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.retry`]. Since 2026-12-07
+  (slice Y5): computed `sessionToReview: Booking?` and
   `canReport(_ review: CoachReview) -> Bool`
   [`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.sessionToReview`,
   `lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.canReport`]. The public
   `recordViewed()` was removed 2026-12-07 (slice Y6a): the view records nothing, `load()` does (see
-  `recordViewedOnce` under Invariants). The reviews section's "Try again" has no method of its own here: the view
-  calls `load()` again while `reviewsFailed` ([`../Views/EGM.md`](../Views/EGM.md)).
+  `recordViewedOnce` under Invariants). Both of the page's "Try again" buttons, the screen's and the reviews
+  section's, call `retry()` (until 2026-12-10 the view called `load()` for both)
+  ([`../Views/EGM.md`](../Views/EGM.md)).
 - `[lily/Features/Coaches/ViewModels/CoachReviewsViewModel.swift:CoachReviewsViewModel.init]`: `init(destination:
   CoachReviewsDestination, repository: any CoachRepository, identity: any IdentityProvider, changes:
   ChangeTracker, errorCenter: ErrorCenter, logger: any Logging)` (`identity` and `changes` since 2026-12-07, slice
@@ -171,12 +183,13 @@ Cancel.
   set: `var isRequesting`, `var lastRequest: BookingRequest?`, `var hasBooked` (slice Y5: the request went through
   and the caller is being led on) and the `let`s `writer`, `bookings` and `onBooked`.
 - `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.init]` (2026-12-07, slice Y3):
-  `init(store: any BookingsStore, writer: any BookingWriting, logger: any Logging, now: @escaping () -> Date = {
-  .now })`; state `var confirmation: Booking?` (a plain `var`: the confirmed session whose cancel waits for the
+  `init(store: any BookingsStore, writer: any BookingWriting, logger: any Logging, preloader: any CoachPreloading
+  = NoOpCoachPreloader(), now: @escaping () -> Date = { .now })` (`preloader` since 2026-12-10); state `var confirmation: Booking?` (a plain `var`: the confirmed session whose cancel waits for the
   caller's word, the alert's item), `private(set) cancelling: Set<String>` (the ids of the bookings a cancel is out
   for; their buttons stay as they are and a second tap is dropped); computed `state: ListState`, `agenda:
   SessionsAgenda`, `moment: Date`; `canCancel(_ booking: Booking) -> Bool`, `askToCancel(_ booking: Booking)
-  async`, `cancel(_ booking: Booking) async`, `reload() async`.
+  async`, `cancel(_ booking: Booking) async`, `reload() async` and, since 2026-12-10, `preloadCoaches()`
+  [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.preloadCoaches`].
 - `[lily/Features/Coaches/ViewModels/CoachReviewViewModel.swift:CoachReviewViewModel.init]` (2026-12-07, slice
   Y5): `init(booking: Booking, writer: any BookingWriting, bookings: any BookingsStore, format: SessionTimeFormat
   = SessionTimeFormat(), logger: any Logging, now: @escaping () -> Date = { .now })`; state `let booking:
@@ -274,7 +287,9 @@ Cancel.
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.init]`: the filter is the stored
   one, else the default, passed through `CoachFilter.judged(in: currencyCode())`. A snapshot is a hint for the
   first frame, never an answer: `freshness` stays `ContentFreshness.standard` after seeding, so the first
-  `loadIfStale` still requests. A snapshot kept for another sport than the filter names is not used.
+  `loadIfStale` still requests. A snapshot kept for another sport than the filter names is not used. Since 2026-12-10 the coaches of a
+  snapshot that is used go into `cache` (`cache.store(snapshot.coaches)`): what Find shows on its first frame
+  is what a page opened elsewhere may start from.
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.updateFilter]`: the one way the
   filter changes. The change is applied to a copy, judged in the user's currency again (a price cap set in another
   currency goes), stored through `filterStore.save` and logged; nothing is requested here. A new sport reaches the
@@ -304,7 +319,8 @@ Cancel.
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.performLoad]`: the version, the
   caller and the sport are taken before the request. A signed-in caller's answer is dropped when
   `identity.currentUserID` changed in flight; a guest's is kept. A kept answer sets `contentSport`, goes through
-  `keep` and records a success; a cancellation is swallowed; any other failure records a failure, is logged at
+  `keep`, goes into `cache` (2026-12-10: `cache.store(loaded)`, after the caller's check, so an answer for a
+  caller who signed out is not kept for the next) and records a success; a cancellation is swallowed; any other failure records a failure, is logged at
   error and reported, and the coaches on screen stay.
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.keep]`: every list write goes
   through `keep(_:for:)`, which sets `coaches` and saves the snapshot (the sport with the coaches) in one step: a
@@ -333,6 +349,9 @@ Cancel.
   non-empty. `isInitialLoad` is `!startedFromSnapshot && !freshness.hasLoaded && !loadFailed`, false when any
   snapshot (even an empty one) was found. `awaitsAnswerForSport` is true while the held coaches were asked for
   another sport than the filter names and no load failed.
+- `[lily/Features/Coaches/ViewModels/CoachListViewModel+Filter.swift:CoachListViewModel.filterLine]` (2026-12-10):
+  `CoachFilterLine(filter).text` while `filter.isActive`, else `nil`: the criteria in words, what Find says
+  beside the button's count ([Models](../Models/EGM.md); `CoachFilterLineTests`).
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel+Filter.swift:CoachListViewModel.filterPanelOpened]`: drops
   a price cap kept from before the user changed their currency, through `updateFilter`, and does nothing
   otherwise. `showEverything()` empties the query and clears the filter; `priceScale` is cut to `coaches` (not the
@@ -347,11 +366,26 @@ Cancel.
   coach, for one who is not `listed`, for a deleted one and on the caller's own page; otherwise the same two. A
   paused coach therefore offers the chat alone.
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.load]`: reads the coach and the
-  first page of reviews side by side (`async let`). A read coach replaces `coach`, clears `loadFailed` and is
-  handed to `onChange`. `.coachNotFound` sets `isGone` and records a change on the tracker; any other failure sets
-  `loadFailed` only when there is no coach to show, so a failed reload keeps the page. One popup at most: the
+  first page of reviews side by side (`async let`). A read coach becomes the page's own copy, which `coach`
+  answers first, clears the failure, goes
+  into `cache` (2026-12-10) and is handed to `onChange`. `.coachNotFound` sets `isGone`, keeps the coach the
+  page was drawing as its own copy (it closes on what it shows), removes the coach from
+  `cache` (2026-12-10) and records a change on the tracker; any other failure is noted, and `loadFailed` is
+  that note while there is no coach to show, so a failed reload keeps the page. Such a failure also makes the
+  coach the page was drawing its own copy (2026-12-10): a page that drew the cache's coach keeps them when the
+  cache lets them go (pushed out by newer ones, swept with the session), so what is on screen never gives way
+  to the retry; with nothing drawn there is nothing to keep, and a coach stored later is still read from the
+  cache. One popup at most: the
   coach's failure is reported, the reviews' failure only when the coach was read. A cancellation is silent in
   both. A reviews answer replaces `reviews` and the cursor and sets `hasLoadedReviews`.
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.retry]` (2026-12-10): every
+  `load()` that sends its reads first clears both failure notes (the coach's and `reviewsFailed`), so what
+  failed last time is awaited again while the reads are out: `state` goes from `.failed` back to `.loading`
+  and the reviews section from its retry to its wait, and a read that fails again brings the retry back. A
+  cancelled read leaves the notes cleared; the view's task reads again. `load()` counts the reads that are out
+  (`readsOut`), and `retry()` is `load()` unless one is: a second tap, or a tap beside the view's own reload,
+  sends nothing and reports nothing, since the answer on its way is the one awaited. `load()` itself is not
+  held back by the count: the view's task restarts it on every change to coaches, and that read must go out.
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.load]` (2026-12-07, slice Y6a):
   a coach who is gone is not asked for again. `load()` returns at once while `isGone`, before the "opened" line
   and before either request: the change the gone coach recorded restarts the view's task, which is keyed on the
@@ -360,8 +394,30 @@ Cancel.
   the page expects.
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.reviewsFailed]` (2026-12-07,
   slice Y6a): true when the reviews were asked for and never answered: a failed reviews read sets it to
-  `!hasLoadedReviews`, so reviews already on the page keep it false, and an answer clears it. A cancellation
-  leaves it alone. The section offers "Try again" where its spinner stood, which reads the page again.
+  `!hasLoadedReviews`, so reviews already on the page keep it false, and an answer clears it. Since 2026-12-10
+  the start of every read clears it too (`retry`, below), so a cancellation leaves it false. The section
+  offers "Try again" where the cards were awaited, which reads the page again (`retry()`).
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.coach]` (2026-12-10): a coach's
+  page never opens on nothing when anything is known of the coach. `coach` is computed on every read: what the
+  page read itself, else the opener's copy (`destination.preview`), else the coach the session's cache holds
+  for the id; the opener's copy wins over the cache, since the list that handed it over is kept current by
+  `onChange`. The cache is observable ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) and is read only while
+  the page has neither of the other two, so a coach the fetch-ahead stores while the page is open, its own
+  read still out or failed, shows at once with the bar, and a view that drew the page without a coach is told.
+  The cache is a hint: `load()` reads the coach on every call whatever the page draws, and stores what
+  it read. `loadFailed` is true while the page's last read failed, none has been sent since, and there is no
+  coach to show, so a coach stored after a failed read takes the retry's place. `intro` is `destination.intro` while there is no coach and `nil` once there is one: what a booking's
+  card knew of the coach (the name and the sports, [`../Models/EGM.md`](../Models/EGM.md)), which the header
+  draws meanwhile. `title` is the coach's shown name, else the intro's, else empty (a page opened on an id
+  alone), so the bar is titled from the first frame whenever a name is known. `chat` and `booking` stay
+  `.none` while only the intro is known: nothing can be offered of a coach who was not read
+  [`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.title`,
+  `lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.intro`].
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.state]` (2026-12-10): how far
+  the page has come, as a `ListState` its view's fades are keyed on: `.content` with a coach, whatever a later
+  read does; without one `.loading` until a read failed and `.failed` from then (`loadFailed`), `.loading`
+  again while the next read is out, and `.content` when one answers or the cache gains the coach. Never
+  `.empty`.
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.reviewsDestination]`: `nil` until
   the reviews loaded and while `coach.rating.count` is not greater than `shownReviews.count`; otherwise the coach,
   every loaded review and the next cursor. `shownReviews` is the first `AppConfig.Coaches.pageReviewCount` (4).
@@ -478,7 +534,7 @@ Cancel.
   and the new terms. A page that showed no offer adopts the coach and its first offer and drops nothing.
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.reload]` (2026-12-07):
   pull to refresh and Try again. Every kept answer is marked stale (a version no counter holds), the failure of
-  the pair on screen is cleared, so the page shows the spinner or its old grid, and `load()` runs.
+  the pair on screen is cleared, so the page shows the awaited week's empty place or its old grid, and `load()` runs.
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.canShowPreviousWeek]`
   (2026-12-07): false on the week that holds `now()`, so the page never shows a week before this one.
   `canShowNextWeek` is false when the next week begins later than `AppConfig.Coaches.bookingHorizon` from
@@ -532,6 +588,13 @@ Cancel.
   type holds no booking. `state` is `store.listState`; `agenda` is `SessionsAgenda(bookings: store.bookings, now:
   now())`, built on every read, so a row moves to the past ones by the clock alone; `moment` is `now()`, the
   moment the rows are worded against. `reload()` is `store.reload()`.
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.preloadCoaches]` (2026-12-10):
+  hands the agenda's bookings to the preloader in the order their cards stand (waiting, upcoming, called off,
+  past), so the coaches of the first cards are asked for first. It decides nothing else: which coaches are
+  missing, what is out or failed already, the bound on what is out and the guest are the preloader's
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)). The view calls it when the agenda appears and
+  whenever it changes ([`../Views/EGM.md`](../Views/EGM.md)); the bookings store, which also loads at launch
+  for the review prompt, never does, so a caller who does not open My sessions costs no coach read.
 - `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.askToCancel]` (2026-12-07): does
   nothing unless `canCancel(_:)` (so neither the alert nor a cancel is raised for a booking that started, is over
   or has a cancel out). A
@@ -898,7 +961,8 @@ Cancel.
 
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.performLoad]`:
   `repository.coaches(near:type:)`; `filterStore.load()` and `snapshots.load` in `init`, `filterStore.save` on
-  every `updateFilter`, `snapshots.save` on every kept answer and every `replace`;
+  every `updateFilter`, `snapshots.save` on every kept answer and every `replace`; `cache.store` of the snapshot's coaches in
+  `init` and of every kept answer (2026-12-10);
   `locationService.currentLocation()` per `loadUserLocation`; a `HeadStart` sleeping at most
   `AppConfig.Location.firstFixWait` on the injected `sleep`; `errorCenter.report` on a failed load. Logs:
   `.coaches` info "Loaded N coaches; with position: ..., sport: ..." (flags, never the sport or the position),
@@ -911,12 +975,18 @@ Cancel.
   [`lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.load`].
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.load]`: `repository.coach(id:)`
   and `repository.reviews(coachID:cursor: nil)` on every call until the coach is gone; `onChange(coach)` after a
-  read (the composition root passes Find's `replace`); `changes.recordChange()` when the coach is gone, once per
+  read (the composition root passes Find's `replace`); since 2026-12-10 `cache.coach(id:)` on every read of
+  `coach` while the page has no copy of its own and the opener gave none (`load()` itself no longer asks the
+  cache), `cache.store` after a read and `cache.remove(id:)` when the coach
+  is gone; `changes.recordChange()` when the coach is gone, once per
   instance; `errorCenter.report` as above; `recorder.record(.coachViewed(coachID:at:))` once, after the first read
   that answered a coach who is not the caller; `conversations.start(with: coachID)` from `message()`. No request at
   all once the coach is gone. Logs under `.coaches`: info "Coach <id> opened" once and "Loaded coach <id>", warning
   (2026-12-07, slice Y6a) "Coach <id> is gone; the page closes", error "Loading coach <id> failed: <error>" (any
-  other failure) and "Loading reviews of coach <id> failed: <error>". Since 2026-12-07 (slice Y5) `sessionToReview`
+  other failure) and "Loading reviews of coach <id> failed: <error>". Since 2026-12-10, for a page opened
+  without the opener's copy, one line under `.cache` at debug beside "opened": "Coach <id> opens on the cached
+  coach", or "Coach <id> opens with no cached coach; header known: <true|false>"
+  [`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.logOpenOnce`]. Since 2026-12-07 (slice Y5) `sessionToReview`
   reads the bookings store (`bookings.bookingToReview(coachID:)`) and `canReport(_:)` the identity, each on every
   access; neither asks the backend, writes or logs.
 - `[lily/Features/Coaches/ViewModels/CoachReviewsViewModel.swift:CoachReviewsViewModel.loadMore]`:
@@ -953,7 +1023,8 @@ Cancel.
   [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.readStarts`].
 - `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.cancel]` (2026-12-07):
   `writer.cancel(_:)`, which reports a failure and keeps the store right either way; `store.reload()` from
-  `reload()`; reads of `store.bookings` and `store.listState`. One log line, under `.coaches` at debug: "Booking
+  `reload()`; reads of `store.bookings` and `store.listState`; since 2026-12-10
+  `preloader.preload(coachesOf:)` from `preloadCoaches()`, which returns at once and logs nothing here. One log line, under `.coaches` at debug: "Booking
   <id> was not cancelled; the row stays as the store has it". It reports no error itself.
 - `[lily/Features/Coaches/ViewModels/CoachReviewViewModel.swift:CoachReviewViewModel.post]` (2026-12-07, slice
   Y5): `writer.review(_:_:)`, which posts the review, reads the booking back after a lost answer and after a
@@ -1086,7 +1157,7 @@ Cancel.
   opening the request, a request that lands, a start taken meanwhile closing the sheet once the grid says so, a
   re-read that still offers the start, another refusal keeping the sheet and the same request, a request started
   again for the same session keeping its id, an earlier request that stands, a lost answer, a note over the
-  limit, no caller) and `MySessionsViewModelTests` (the spinner, the empty and the failed state, the agenda
+  limit, no caller) and `MySessionsViewModelTests` (the awaited list, the empty and the failed state, the agenda
   judged by the clock, a request withdrawn at once, a confirmed session asking first, a failed cancel, a cancel
   refused by a stale row, only what is still ahead being cancelled), over
   `lilyTests/Support/CoachScheduleHarness.swift` (`CoachScheduleHarness`: the slots boundary scripted, the
@@ -1209,3 +1280,35 @@ Cancel.
   `testWriteAReviewOpensTheSheetAndAReviewCanBeReported` and, since slice Y6a,
   `testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest`, the pane's chat on the path)
   (`./scripts/ci.sh ui`).
+- The first frame of a coach's page (2026-12-10), under `./scripts/ci.sh unit`: `CoachCacheTests`
+  (`lilyTests/Coaches/CoachCacheTests.swift`): `aCachedCoachIsTheFirstFrameAndTheReadStillRuns` (a page opened
+  from a booking starts on the cached coach with its bar, reads once and stores the answer, one `.cache` debug
+  line mentioning `opens on the cached coach`), `theOpenersCopyWinsOverTheCache`,
+  `aPageWithNothingCachedDrawsWhatItsOpenerKnew` (`.loading`, the title and the intro from the booking, both
+  offers `.none`, then `.content` and no intro; one line mentioning `no cached coach` and `header known: true`),
+  `aFailedReadKeepsTheOpenersHeader` (`.failed` with the intro kept, `.content` after the retry),
+  `aCoachCachedAfterThePageWasMadeIsShownWhenItLoads`,
+  `aCachedCoachOnScreenAfterAFailedReadOutlivesTheCache` (a cached coach, a read that fails, then the cache
+  swept with the session: the page still draws the coach, `.content`, no retry),
+  `aCoachStoredWhileThePageReadsShowsBeforeItsOwnAnswer` (the page's read parked on
+  `FakeCoachRepository.coachHold`: a store tells whoever observed `coach`, the cached coach and the bar show,
+  and the read, released, still decides; one read in all),
+  `aCoachStoredAfterAFailedReadTakesTheRetrysPlace`, `aCoachWhoIsGoneLeavesTheCache` (the closing page keeps
+  the coach it drew; a page made after it finds none),
+  `findsListFillsTheCacheFromItsAnswersAndItsSnapshot` (one list request, the second cache filled by the
+  snapshot alone) and `aListAnswerForACallerWhoLeftIsNotCached`; `CoachPreloaderTests`
+  (`lilyTests/Coaches/CoachPreloaderTests.swift`): `mySessionsOffersItsCoachesInTheCardsOrder` and
+  `mySessionsFetchesEachCoachOfItsCardsOnce` (two coaches over three bookings, offered twice: two reads). On
+  screen: `LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` now
+  ends on the coach's page with its numbers drawn. Through the composition root:
+  `AppDependenciesCoachTests.theCoachCacheIsFilledByFindAndTheFetchAheadAndEmptiedWithTheSession`
+  (`lilyTests/App/AppDependenciesCoachTests.swift`): a page made by id draws from the cache Find filled, loses
+  the coach with the cache's entry and draws them again once My sessions' fetch-ahead stored them. The retry:
+  `CoachPageViewModelTests.aRetryWaitsAgainAndASecondTapStartsNoOtherRead`
+  (`lilyTests/Coaches/CoachPageViewModelTests.swift`): after a failed read of a page opened by id, `retry()`
+  with the coach's read parked on `FakeCoachRepository.coachHold` shows `.loading` and no `loadFailed`, a
+  second `retry()` meanwhile leaves the reads at two (the page's and the one retry), and the released read
+  ends on `.content`. No test taps the reviews section's retry twice, or a retry beside the view's own
+  reload. No test
+  walks the two reads of one coach racing (the fetch-ahead and the page's own, both out);
+  `CoachPreloaderTests.anAnswerThatAPageReadOvertookIsDropped` pins that the page's answer is the one kept.

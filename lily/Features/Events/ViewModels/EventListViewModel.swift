@@ -15,8 +15,8 @@ final class EventListViewModel {
     /// The filter as it was when the panel opened, `nil` while it is closed. Written by the filter extension.
     @ObservationIgnored var filterWhenPanelOpened: EventFilter?
     /// The list began as the last launch's answer, an empty one included: content, so the first frame says "nothing yet"
-    /// rather than spinning, and the reload behind it changes nothing on screen until it answers differently (a spinner
-    /// giving way to the same words read as a glitch on the phone).
+    /// rather than waiting on an empty screen, and the reload behind it changes nothing on screen until it answers
+    /// differently (a wait giving way to the same words read as a glitch on the phone).
     @ObservationIgnored var startedFromSnapshot = false
     /// Bumped by `clear()`: a load still out when the session ended must not end the next caller's load or reload.
     @ObservationIgnored private var loadGeneration = 0

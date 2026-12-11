@@ -51,7 +51,7 @@ final class AttachmentLoader {
             logger.debug(.chat, "Attachment \(attachment.id) not fetched: the session is ending")
             throw CancellationError()
         }
-        let variant: AttachmentVariant = attachment.thumbnailUrl == nil ? .full : variant
+        let variant = keptVariant(variant, of: attachment)
         if let cached = cache.fileURL(for: attachment.id, variant: variant) { return cached }
         let key = attachment.id + variant.fileSuffix
         if let running = inFlight[key] {
@@ -65,9 +65,15 @@ final class AttachmentLoader {
         return try await task.value
     }
 
-    /// The full object's file when the device has it already, so a card can say whether a tap costs a download.
-    func cachedFile(for attachment: Attachment) -> URL? {
-        cache.fileURL(for: attachment.id, variant: .full)
+    /// The file of `variant` (the full object unless one is named) when the device has it already, so a card can say
+    /// whether a tap costs a download and a tile whether its picture had to be fetched.
+    func cachedFile(for attachment: Attachment, variant: AttachmentVariant = .full) -> URL? {
+        cache.fileURL(for: attachment.id, variant: keptVariant(variant, of: attachment))
+    }
+
+    /// The variant the cache keeps `variant` under: the full object for an attachment stored without a thumbnail.
+    private func keptVariant(_ variant: AttachmentVariant, of attachment: Attachment) -> AttachmentVariant {
+        attachment.thumbnailUrl == nil ? .full : variant
     }
 
     private func download(_ attachment: Attachment,

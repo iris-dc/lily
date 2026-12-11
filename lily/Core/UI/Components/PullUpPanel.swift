@@ -5,14 +5,17 @@ import SwiftUI
 /// away. What a tap on the words does is the content's to say (`pullUpPanelTap(isExpanded:isEnabled:)`), so a
 /// control that is disabled never passes its tap on to the panel. A panel with no details has the one height: its
 /// grabber is only a mark, and a drag down sends it away. Where the map is too short for it (the largest type
-/// sizes), everything above the actions scrolls instead of running off the screen, and only the grabber takes the
-/// drag.
+/// sizes), everything above the actions scrolls instead of running off the screen, and only the grabber and the
+/// actions take the drag.
 struct PullUpPanel<Summary: View, Details: View, Actions: View>: View {
     @Binding var isExpanded: Bool
     /// Whether `details` draws anything. The binding may stay set over a panel that has none (a neighbour on the
     /// same spot was pulled up), so the panel judges by both.
     let hasDetails: Bool
     let onDismiss: () -> Void
+    /// Set where panels stand side by side and a sideways drag pages them: the panel then reads only a drag that
+    /// set off up or down. Without one every drag is the panel's.
+    var axisLock: DragAxisLock?
     @ViewBuilder let summary: () -> Summary
     @ViewBuilder let details: () -> Details
     @ViewBuilder let actions: () -> Actions
@@ -42,19 +45,22 @@ struct PullUpPanel<Summary: View, Details: View, Actions: View>: View {
     }
 
     /// The grabber on top, the actions at the foot, and between them what the panel says. A drag anywhere moves a
-    /// panel that fits; one whose words scroll leaves the drag over them to the scrolling.
+    /// panel that fits; one whose words scroll leaves the drag over them to the scrolling. Where the drag is the
+    /// panel's it comes before the panel's own controls: one that sets off on a button moves the panel, or pages
+    /// it, and presses nothing.
     private func column(scrolls: Bool, @ViewBuilder _ middle: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             grabber
-                .simultaneousGesture(drag, isEnabled: scrolls)
+                .highPriorityGesture(drag, isEnabled: scrolls)
             middle()
             actions()
+                .highPriorityGesture(drag, isEnabled: scrolls)
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.top, DesignTokens.Spacing.sm)
         .padding(.bottom, DesignTokens.Spacing.lg)
         .contentShape(.rect(cornerRadius: DesignTokens.Layout.mapPanelRadius))
-        .gesture(drag, isEnabled: !scrolls)
+        .highPriorityGesture(drag, isEnabled: !scrolls)
     }
 
     private var words: some View {
@@ -98,8 +104,11 @@ struct PullUpPanel<Summary: View, Details: View, Actions: View>: View {
     /// that carries it has not travelled.
     private var drag: some Gesture {
         DragGesture(minimumDistance: DesignTokens.Layout.mapPanelDragSlop, coordinateSpace: .global)
-            .updating($travel) { value, travel, _ in travel = value.translation.height }
+            .updating($travel) { value, travel, _ in
+                travel = reads(value) ? value.translation.height : 0
+            }
             .onEnded { value in
+                guard reads(value) else { return }
                 let travel = PullUpPanelDrag.settledTravel(travel: value.translation.height,
                                                            predicted: value.predictedEndTranslation.height)
                 switch PullUpPanelDrag.outcome(travel: travel, isExpanded: isUp) {
@@ -111,6 +120,13 @@ struct PullUpPanel<Summary: View, Details: View, Actions: View>: View {
                 case .stay: break
                 }
             }
+    }
+}
+
+extension PullUpPanel {
+    /// Whether the drag is the panel's to read.
+    private func reads(_ value: DragGesture.Value) -> Bool {
+        axisLock.map { $0.axis(of: value) == .vertical } ?? true
     }
 }
 

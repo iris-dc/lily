@@ -26,6 +26,8 @@ nonisolated enum DesignTokens {
         static let tabBarFade: TimeInterval = 0.15
         /// The fade of the map's panel as it leaves: shorter than the rise of the one taking its place.
         static let mapPanelLeave: TimeInterval = 0.1
+        /// The fade of content into the space it was awaited in (`arrivalFade(on:)`).
+        static let arrival: TimeInterval = 0.25
     }
 
     enum Layout {
@@ -39,6 +41,8 @@ nonisolated enum DesignTokens {
         /// button under it read as one set. Buttons themselves take their size from `controlSize`, not from here.
         static let fieldHeight: CGFloat = 50
         static let controlHeight: CGFloat = 44
+        /// The room `LoadingSpace` keeps where content is awaited.
+        static let loadingSpaceSize: CGFloat = 20
         /// How far a finger may travel and still be tapping, for the recognizers that judge it themselves
         /// (`MapTapRecognizer`, `TouchDownRecognizer`).
         static let tapSlop: CGFloat = 10
@@ -115,9 +119,9 @@ nonisolated enum DesignTokens {
 
     enum Opacity {
         static let glassTint: Double = 0.22
-        /// The black laid under every plain glass surface (`LilyTheme.glass`) and under the tab bar, so the glass
-        /// has a darker ground to float over and reads as dark glass rather than as grey frost. One value for all
-        /// of them, which is what keeps the cards and the bar the same darkness.
+        /// The black laid under every plain glass surface (`LilyTheme.glass`), so the glass has a darker ground to
+        /// float over and reads as dark glass rather than as grey frost. One value for all of them, which is what
+        /// keeps the cards the same darkness.
         static let glassUnderlay: Double = 0.35
         /// Track behind the capacity bar's fill. Faint on purpose: `.quaternary` read as a full grey bar, so an empty event
         /// looked full and a full event's muted fill looked empty.

@@ -8,7 +8,11 @@ struct EventFilterStoreTests {
     private let defaults = makeTestDefaults()
     private let logger = SpyLogger()
 
-    private var store: UserDefaultsEventFilterStore { UserDefaultsEventFilterStore(defaults: defaults, logger: logger) }
+    private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private var store: UserDefaultsEventFilterStore {
+        UserDefaultsEventFilterStore(defaults: defaults, logger: logger, now: { Self.now })
+    }
 
     private static func makeFilter() -> EventFilter {
         var filter = EventFilter()
@@ -47,22 +51,52 @@ struct EventFilterStoreTests {
         #expect(loaded.timesOfDay.isEmpty)
     }
 
-    /// Every criterion but the date window comes back; the window would be stale within days. The save and the hit
-    /// are logged with whether the filter narrows anything, never with its criteria.
-    @Test func aSavedFilterComesBackWithoutItsDateWindow() throws {
+    /// Every criterion comes back, the days included while their last one has not passed. The save and the hit are
+    /// logged with whether the filter narrows anything, never with its criteria.
+    @Test func aSavedFilterComesBackWithItsDays() throws {
         var filter = Self.makeFilter()
-        filter.dateWindow = DateWindow(start: .now, end: .now.addingTimeInterval(86_400))
+        filter.dateWindow = .days(from: Self.now, to: Self.now.addingTimeInterval(3 * 86_400))
 
         store.save(filter)
 
-        var expected = filter
-        expected.dateWindow = nil
-        #expect(store.load() == expected)
-        #expect(UserDefaultsEventFilterStore(defaults: defaults, logger: logger).load() == expected, "it is in the defaults")
+        #expect(store.load() == filter)
+        #expect(UserDefaultsEventFilterStore(defaults: defaults, logger: logger, now: { Self.now }).load() == filter,
+                "it is in the defaults")
         #expect(logger.hasLine(in: .cache, at: .debug, mentioning: "stored", "active: true"))
         #expect(logger.count(in: .cache, at: .info) == 2, "both loads are logged")
         #expect(logger.count(in: .cache, at: .info, mentioning: "restored", "active: true") == 2)
         #expect(!logger.messages(in: .cache).contains { $0.contains("tennis") || $0.contains("25") })
+    }
+
+    /// Days that have all passed would hide every game, so they are left behind; the rest of the filter comes back.
+    @Test func daysThatHavePassedAreNotRestored() {
+        var filter = Self.makeFilter()
+        filter.dateWindow = .days(from: Self.now, to: Self.now.addingTimeInterval(86_400))
+        store.save(filter)
+
+        let afterwards = UserDefaultsEventFilterStore(defaults: defaults,
+                                                      logger: logger,
+                                                      now: { Self.now.addingTimeInterval(5 * 86_400) })
+
+        var expected = filter
+        expected.dateWindow = nil
+        #expect(afterwards.load() == expected)
+    }
+
+    /// The last of the chosen days still counts on that day itself.
+    @Test func daysComeBackOnTheirLastDay() throws {
+        var filter = EventFilter()
+        let window = DateWindow.days(from: Self.now, to: Self.now.addingTimeInterval(86_400))
+        filter.dateWindow = window
+        store.save(filter)
+
+        let onTheLastDay = UserDefaultsEventFilterStore(defaults: defaults, logger: logger, now: { window.end })
+        let dayAfter = UserDefaultsEventFilterStore(defaults: defaults,
+                                                    logger: logger,
+                                                    now: { window.end.addingTimeInterval(1) })
+
+        #expect(onTheLastDay.load()?.dateWindow == window)
+        #expect(try #require(dayAfter.load()).dateWindow == nil)
     }
 
     /// "Anywhere" is a choice away from the default radius and must survive as one: `nil` stored is `nil` back.
@@ -108,10 +142,10 @@ struct EventFilterStoreTests {
     @Test func thePersistedShapeSortsTypesAndOmitsAbsentCriteria() throws {
         let persisted = PersistedEventFilter(Self.makeFilter())
         #expect(persisted.types == [.football, .tennis])
-        #expect(persisted.filter == Self.makeFilter())
+        #expect(persisted.filter(now: Self.now) == Self.makeFilter())
 
         let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedEventFilter(.everything)))
                                 as? [String: Any])
-        #expect(Set(json.keys) == ["types", "timesOfDay", "openSpotsOnly"])
+        #expect(Set(json.keys) == ["types", "timesOfDay", "openSpotsOnly"], "no days chosen, no keys for them")
     }
 }

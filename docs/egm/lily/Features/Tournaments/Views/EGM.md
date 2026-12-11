@@ -46,7 +46,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   AppDependencies)`, owns a `@State` `TournamentListViewModel` for `scope: .upcoming`, started in `init` from what
   Explore's carousel shows (`viewModel.start(from: dependencies.lists.exploreTournaments)`, 2026-11-30), so the push
   lands on content; `ContentScreen` with a
-  `TypeFilterButton` (`tournamentsTypeFilter`) in the toolbar, a `ProgressView` while `isInitialLoad`, else a
+  `TypeFilterButton` (`tournamentsTypeFilter`) in the toolbar, an invisible `LoadingSpace` while `isInitialLoad`
+  (a `ProgressView` until 2026-12-10), else a
   refreshable `TournamentCardList` (the cards nearest first around a position, like the backend's ranked answer, and
   by start without one) or an `EmptyStateView` (`EmptyStateView.loadFailed` after a failed load, as in
   `GroupTournamentsSegment` and `TournamentDetailView`).
@@ -70,7 +71,16 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   the last 2026-11-29), `confirmation:
   TournamentConfirmation?`, `contentWidth`; renders `content(shown, isPreview:)` (`+Content.swift`, 2026-11-27) for
   `viewModel.shownDetail` or
-  `emptyState` by `viewModel.state`; mounts the pinned bar with `pinnedBottomBar { actionBar }`
+  `TournamentEmptyState(phase: viewModel.phase, onRetry: retryLoad)` (same file, shared with
+  `TournamentPeopleView`, 2026-12-10; the view's private `emptyState` by `viewModel.state` before: an invisible
+  `LoadingSpace` while `.waiting`, a `ProgressView` until 2026-12-10, the "no longer available" `EmptyStateView`
+  for `.gone` and the failed state with Try again for `.failed`; it takes the phase as a value, so the state a
+  fade is taking away stays what it was; the switch itself is Core's `LoadPhaseRoom(phase:gone:failed:)`,
+  [Components](../../../Core/UI/Components/EGM.md), which `LoaderScreen` uses too: `TournamentEmptyState` hands
+  it the phase and the tournament's two `EmptyStateView`s and decides nothing else
+  [`lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentEmptyState.body`]), the two under one `arrivalFade(on: viewModel.phase)` inside the
+  `ContentScreen` (2026-12-10); `retryLoad()` runs `viewModel.load()` for the empty state and the preview's room;
+  mounts the pinned bar with `pinnedBottomBar { actionBar }`
   (`lily/Core/UI/Layout/PinnedBottomBar.swift:View.pinnedBottomBar`, 2026-12-05; `safeAreaInset(edge: .bottom)`
   before) and registers
   `navigationDestination(for: TournamentPeopleDestination.self)`; toolbar `TournamentMenu` only while
@@ -101,7 +111,11 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   of a team tournament the caller entered is still loading, `TournamentTeamPlaceholder` there, `aboutSection` (the
   description card, only when one exists), `sectionPicker` (`tournamentSection`), `segment`, `loadingSlot`
   (`tournamentLoading` on an `.accessibilityElement(children: .contain)` container, so Try again keeps its own
-  element; in the shared `TournamentSegmentSlot`), `bracketInset` and `actionBar`; the scroll content wears
+  element; in the shared `TournamentSegmentSlot`, holding `TournamentPreviewRoom(loadFailed:
+  viewModel.previewLoadFailed, onRetry: retryLoad)`: an invisible `LoadingSpace` while the fetch is out, a
+  `ProgressView` until 2026-12-10, and Try again fading into its room through
+  `arrivalFade(on: loadFailed)` once the fetch failed), `bracketInset` and `actionBar`; the
+  scroll content wears
   `.detailMorph(on: detail)`, so a landed write slides the cards' reshuffle instead of snapping it (2026-11-29),
   and the loaded `segment` wears `.segmentFade(on: section)`, so the picker's panes cross-fade in place
   (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`).
@@ -134,8 +148,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `onConfirm(.makeCaptain(...))` — in a private `roster`, a `ViewThatFits(in: .horizontal)` over two forms of the
   rows); all of these are gone. The card is an
   `.accessibilityElement(children: .contain)` container under `tournamentTeamCard`. Same file (2026-11-29):
-  `TournamentTeamPlaceholder()`, no parameters — the same "Your team" `DetailSection` over a `GlassCard` holding a
-  `ProgressView` in a `.frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)` (112,
+  `TournamentTeamPlaceholder()`, no parameters — the same "Your team" `DetailSection` over a `GlassCard` holding an
+  invisible `LoadingSpace` (a `ProgressView` until 2026-12-10) in a
+  `.frame(maxWidth: .infinity, minHeight: DesignTokens.Layout.teamCardPlaceholderHeight)` (112,
   a short roster's height), standing where the card will draw so the page below starts close to where it will stand
   [`lily/Features/Tournaments/Views/TournamentTeamCard.swift:TournamentTeamPlaceholder`].
 - `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]` (2026-11-29): `(viewModel, entry,
@@ -159,9 +174,14 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   identifiers `entryRow(id)`,
   `participantRow(userId)`.
   `TournamentSegmentSlot(alignment:content:)` (same file) fixes one vertical footprint — hidden copies of the
-  spinner, the empty entries line and the failed preview's Try again button (the tallest) under the content,
+  empty entries line and the failed preview's Try again button (the tallest) under the content (a hidden copy of
+  the preview's `LoadingSpace` too until 2026-12-10: at 20 pt it never set the floor),
   `Spacing.xl` vertical padding — shared by the empty entries line and the detail's `loadingSlot`, so the content
   around it keeps its place when the fetch answers or the preview's load fails (2026-11-15).
+  `TournamentPreviewRoom(loadFailed: Bool, onRetry: () -> Void)` (same file, 2026-12-10) is what stands under the
+  opener's copy where the fetch will bring the rest, for the detail's slot and the entries list alike: a
+  `LoadingSpace`, or a fitted glass Try again fading into its room under its own `arrivalFade(on: loadFailed)`
+  [`lily/Features/Tournaments/Views/TournamentEntriesSegment.swift:TournamentPreviewRoom`].
 - `[lily/Features/Tournaments/Views/TournamentPeopleView.swift:TournamentPeopleView]` (2026-11-27): `(viewModel:
   TournamentDetailViewModel)` (its one-day `dependencies`, `isInviting` and invite sheet left later on 2026-11-29
   with the entries list's own-team button — inviting lives on the detail's team card)
@@ -169,9 +189,20 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   entries list the People card's row pushes: an "Organised by" `DetailSection` (`AppBranding.People.organisedByRow`)
   of the organiser's `PersonRow` — identifier `participantRow(organizerUserId)`, `isSelf` by `viewModel.isSelf`,
   the tournament's `deleted` flag, so it opens the organiser's profile and never the caller's own row (2026-11-28,
-  where the card's separate organiser link went) — over `TournamentEntriesSegment`, both reading
-  `viewModel.shownDetail` in a
-  `ContentScreen { ScrollView }` under the detail's margins, titled teams or players by `isTeam`, wearing
+  where the card's separate organiser link went) — over `TournamentEntriesSegment`, in a
+  `ContentScreen { ScrollView }` under the detail's margins. Since 2026-12-10 the two arrive apart: the organiser's
+  section draws from `viewModel.tournament` (the opener's copy names the organiser, so a previewed list shows it
+  at once), and the entries draw from `viewModel.detail` under their own
+  `arrivalFade(on: viewModel.detail != nil)`, `TournamentPreviewRoom` keeping their room until then, so they
+  land under an organiser's row that does not move, and a load that failed over the opener's copy
+  (`previewLoadFailed`) offers Try again in that room (both read `viewModel.shownDetail` behind one
+  `ProgressView` before). The screen stands on `viewModel.phase` as the detail does: the list while there is a
+  tournament to draw, else `TournamentEmptyState` ("no longer available" for a tournament that is gone), the two
+  under `arrivalFade(on: viewModel.phase)`. No opener starts it with nothing to draw: the detail's row pushes it
+  only once the detail is loaded, and a view model built from the pushed value starts from the copy the value
+  carries (`Tournament.destination`) or the cache, so `.waiting` and `.failed` are the type's cases, not a path
+  from the screen. Titled teams or players by
+  `isTeam`, wearing
   `.hidesTabBarOnCompact()`; it owns the organiser's remove-entry confirmation — a centered `.alert(item:)` with an
   explicit Cancel since 2026-11-29 (a `.confirmationDialog(item:)` before; its `run` handles
   `.removeEntry` alone — cancel, leave and start stay with the detail) and reads the detail's own view model, so an
@@ -245,7 +276,13 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
 
 - `[lily/Features/Tournaments/Views/TournamentDetailView.swift:TournamentDetailView.body]`: the preview and the
   loaded detail share one `content` branch keyed on `shownDetail`, so the scroll view keeps its offset when the fetch
-  answers; the menu mounts only when `permissions.showsMenu`; the section picker and segment render only when
+  answers; the branch and `TournamentEmptyState` sit under `arrivalFade(on: viewModel.phase)` (2026-12-10), whose
+  phase is `.arrived` for the opener's copy and the loaded detail alike, so that answer swaps nothing, while an
+  opener that
+  knew the id and the name alone (`.waiting`: the title on the bar over a `LoadingSpace`) has the detail fade in,
+  as do "no longer available" and the failed first load; the preview's own arrival (the segment in the slot's
+  place, the team card in the placeholder's) stays `detailMorph(on: detail)`'s, which already animates it;
+  the menu mounts only when `permissions.showsMenu`; the section picker and segment render only when
   `permissions.showsEntries`, and the preview shows `loadingSlot` in the segment's place. A view model that started
   from the session's detail cache is `.loaded` from its first frame (2026-11-29,
   [`../ViewModels/EGM.md`](../ViewModels/EGM.md)): `isPreview` is false, so the team card, the entries count and
@@ -256,7 +293,7 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   tournament.isTeam && tournament.hasEntered && !viewModel.previewLoadFailed` (the cold open: the tap beat the
   preload, the opener's copy holds no entries, the load is out) — else nothing: an individual tournament, a team
   tournament the caller is not in, a loaded detail and a preview whose load failed never draw the placeholder (the
-  segment slot below offers Try again then, never an endless spinner).
+  segment slot below offers Try again then, never a card left empty).
 - `[lily/Features/Tournaments/Views/TournamentDetailView+Content.swift:TournamentDetailView.actionBar]`
   (2026-11-27): the bar mounts only when `barPrimary != .none` — an enter/leave control, the chat or the invite is
   offered (2026-12-01; `permissions.showsActionRow || participation != .hidden` before, which also mounted a bar
@@ -305,11 +342,12 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `.teamName` sheet with `viewModel.tournament?.hasEntered == true` presents `.invite` from the detail's
   `.onChange(of: presentedSheet)` — naming a team enters the caller alone, so adding players follows; a cancelled
   sheet (nothing entered) opens nothing (2026-11-29; the UI tests' createTeam walk dismisses the auto-opened sheet).
-- `[lily/Features/Tournaments/Views/DiscoverTournamentsView.swift:DiscoverTournamentsView.content]`: spinner while
+- `[lily/Features/Tournaments/Views/DiscoverTournamentsView.swift:DiscoverTournamentsView.content]`: a
+  `LoadingSpace` while
   `isInitialLoad`; empty-state precedence is load failure, then an active `typeFilter`, then the plain empty copy.
   Since 2026-11-30 the screen's view model starts from `dependencies.lists.exploreTournaments` (the carousel's
   list and position, a first-frame hint — the rule is `TournamentListViewModel.start(from:)`'s,
-  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), so the spinner remains only for a screen opened with nothing to
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), so the wait remains only for a screen opened with nothing to
   start from, the `.task` still loads, and the states cross-fade under
   `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: viewModel.listState)` on `content`.
 - `[lily/Features/Tournaments/Views/TournamentMapPanelPage.swift:TournamentMapPanelPage]` (2026-12-04): the
@@ -499,7 +537,9 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   Sevens (`testChangeCaptainHandsTheTeamOver` of 2026-11-30, `testMakeCaptainHandsTheTeamOver` earlier on
   2026-12-01) was removed 2026-12-01 with the hand-over. The placeholder, the menu's order, the
   spinner-free buttons, the centred action rows and the cross-fades have no test of their own: check them as
-  rendered.
+  rendered. The entries list's "no longer available" state and the Try again in its entries' room (2026-12-10)
+  have no test and were not seen rendered: both need two tournament details on one stack and a cache miss, or a
+  cached first frame of a tournament deleted since.
 - The map panel's page (2026-12-04): what its main control offers, and how its view model takes the list's copy,
   are pinned by `lilyTests/Tournaments/TournamentPanelActionTests.swift`; the page is walked by
   `LilySmokeTests.testTheMapPanelEntersATournament` (`lilyUITests/LilySmokeTests+Map.swift`): the mock's Moabit

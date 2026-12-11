@@ -45,7 +45,7 @@ extension Animation {
         return .spring(duration: DesignTokens.MessageArrival.duration, bounce: DesignTokens.MessageArrival.bounce)
     }
 
-    /// The spinner, the rows and the empty state of a room's first page cross on this one curve.
+    /// The rows and the empty state of a room's first page come in on this one curve.
     nonisolated static var firstPageFade: Animation { .easeOut(duration: DesignTokens.Duration.fast) }
 
     /// The spring UIKit drives the keyboard with, for the transcript's ride to the bottom when the inset moves, so

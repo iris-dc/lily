@@ -99,6 +99,12 @@ account's name ([`../Implementations/EGM.md`](../Implementations/EGM.md)). The n
 `AppBranding.Coaches.Become.message(for:)` (`lily/Config/AppBranding+Coaching.swift`), which words the three
 cases as the profile's own editor does.
 
+The corrections of 2026-12-10 (a filter that narrows says so) gave Find's filter a count and its words, neither
+of which travels: `CoachFilter.activeCount`, what the filter button counts, and `CoachFilterLine`, the filter
+in words for the line on the screen. The line words through `AppBranding.Coaches.Filter`, the shared
+`AppBranding.Events.listSeparator` and `captionSeparator`, and Core's `RatingNumber`
+([`../../../Core/Localization/EGM.md`](../../../Core/Localization/EGM.md)).
+
 ## Interface
 
 - `[lily/Features/Coaches/Models/ClockTime.swift:ClockTime]`: `Hashable, Comparable, Codable, Sendable`. `minutes`
@@ -217,7 +223,8 @@ cases as the profile's own editor does.
   `stepMinutes: Int`, `rows: [ClockTime]`; `init(slots: [CoachSlot], span: WeekSpan, horizon: Date =
   .distantFuture)`, `init(schedule: CoachSchedule, span: WeekSpan, now: Date, editor: EditorRows? = nil)` (both
   since 2026-12-07, slice Y6a: they were `init(slots:span:)` and `init(schedule:span:now:covering:)`, and
-  `covering:` is gone); `lines(within range: ClosedRange<ClockTime>? = nil) -> [Line]` (slice Y6a), `cell(day:row:)
+  `covering:` is gone) and, since 2026-12-10, `init(span: WeekSpan)`
+  [`lily/Features/Coaches/Models/WeekGrid.swift:WeekGrid.init(span:)`]; `lines(within range: ClosedRange<ClockTime>? = nil) -> [Line]` (slice Y6a), `cell(day:row:)
   -> Cell`, `hasCells(onDay:)`, `isEmpty`, `isFree(_ start: Date) -> Bool` (2026-12-07, slice Y3),
   `instant(day:row:) -> Date?`. `Cell` is `closed | free | taken | open | requested(Booking) | booked(Booking)`,
   each but `closed` with its `startsAt`; `Cell.booking` is the booking of a `requested` or `booked` cell. `Day` is
@@ -235,7 +242,12 @@ cases as the profile's own editor does.
 - `[lily/Features/Coaches/Models/CoachFilter.swift:CoachFilter]` (2026-12-06): `Hashable, Sendable`. `sport:
   EventType?`, `maxDistanceMeters: Double?`, `maxPrice: Price?`, `minRating: Double?`, `days: Set<Int>` (ISO
   weekdays, Monday 1), every one a `var`; `isActive`, `matches(_:from:)`, `toggle(day:)`, `clear()`,
-  `judged(in:) -> CoachFilter`.
+  `judged(in:) -> CoachFilter` and, since 2026-12-10, `activeCount: Int`.
+- `[lily/Features/Coaches/Models/CoachFilterLine.swift:CoachFilterLine]` (2026-12-10): `Equatable, Sendable`.
+  `init(_ filter: CoachFilter, locale: Locale = AppLocale.locale)`, `let parts: [String]`, `text: String`.
+  Find's filter in words, for the line that says it is on (`FilterLineBar`,
+  [`../../../Core/UI/Components/EGM.md`](../../../Core/UI/Components/EGM.md)); read through
+  `CoachListViewModel.filterLine` (`lily/Features/Coaches/ViewModels/CoachListViewModel+Filter.swift`).
 - `[lily/Features/Coaches/Models/PersistedCoachFilter.swift:PersistedCoachFilter]` (2026-12-06): `Codable,
   Equatable, Sendable`. `sport`, `maxDistanceMeters`, `maxPrice`, `minRating`, `days: [Int]`; `init(_ filter:
   CoachFilter)`, a hand-written `init(from:)`, `filter: CoachFilter`.
@@ -247,7 +259,12 @@ cases as the profile's own editor does.
   `loading | failed | empty | nothingMatches | list`; `static
   resolve(isWaiting:loadFailed:hasCoaches:hasVisibleCoaches:isNarrowed:)`.
 - `[lily/Features/Coaches/Models/CoachDestinations.swift:CoachDestination]` (2026-12-06): `Hashable, Sendable`.
-  `id`, `preview: Coach?`; `init(id:preview:)` (`preview` defaults to `nil`), `init(coach:)`. Same file:
+  `id`, `preview: Coach?` and, since 2026-12-10, `intro: CoachIntro?`; `init(id:preview:intro:)` (both default
+  to `nil`; `init(id:preview:)` before), `init(coach:)` and, since 2026-12-10, `init(booking:)`. Same file,
+  since 2026-12-10: `CoachIntro { displayName: String, deleted: Bool?, types: [EventType] }`, `Hashable,
+  Sendable`, with the computed `shownName`
+  [`lily/Features/Coaches/Models/CoachDestinations.swift:CoachIntro`,
+  `lily/Features/Coaches/Models/CoachDestinations.swift:CoachDestination.init(booking:)`]. Same file:
   `CoachReviewsDestination { coach: Coach, loaded: [CoachReview], nextCursor: String? }` and
   `CoachScheduleDestination { coach: Coach }` (`SessionReviewDestination { booking: Booking }`, added 2026-12-07
   with slice Y3, was removed the same day with slice Y5); since
@@ -278,7 +295,9 @@ cases as the profile's own editor does.
   `lily/Features/Coaches/Models/SessionsAgenda.swift:SessionsAgenda.calledOff`,
   `lily/Features/Coaches/Models/SessionsAgenda.swift:Booking.isCalledOffAhead(now:)`].
 - `[lily/Features/Coaches/Models/CoachScheduleState.swift:CoachScheduleState]` (2026-12-07): `Equatable,
-  Sendable`, `loading | grid(WeekGrid) | empty | failed`.
+  Sendable`, `loading | grid(WeekGrid) | empty | failed`. Since 2026-12-10 the nested `Phase` (`Hashable,
+  Sendable`, `loading | grid | empty | failed`) and the computed `phase: Phase`
+  [`lily/Features/Coaches/Models/CoachScheduleState.swift:CoachScheduleState.phase`].
 - `[lily/Features/Coaches/Models/SessionTimeFormat.swift:SessionTimeFormat]` (2026-12-07): a `Sendable` struct.
   `locale: Locale`, `calendar: Calendar` (it carries the zone the times are shown in); `init(locale: Locale =
   AppLocale.locale, calendar: Calendar = .current)`; `day(_ date: Date) -> String`, `day(_:relativeTo:) ->
@@ -544,6 +563,10 @@ cases as the profile's own editor does.
   as taken it made the coach look booked out. The default, `.distantFuture`, draws every start; the schedule page
   passes `now` plus `AppConfig.Coaches.bookingHorizon` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Two
   slots at one instant keep the first.
+- `[lily/Features/Coaches/Models/WeekGrid.swift:WeekGrid.init(span:)]` (2026-12-10): a week nothing is known of
+  yet: the span's seven days, no cell and so no row (`isEmpty`, `hasCells(onDay:)` false for every day). It is
+  what the two schedule pages hand `CoachWeekDayHeader` before the week answered, so the head names the days
+  from the first frame ([`../Views/EGM.md`](../Views/EGM.md)).
 - `[lily/Features/Coaches/Models/WeekGrid.swift:WeekGrid.EditorRows]` (2026-12-07, slice Y6a): the rows the
   coach's own grid draws beside the ones that hold something, so a closed half hour can be opened by a tap.
   `rows(around:step:)` answers, for a week that holds nothing, every step of `whole` (both ends included), so
@@ -597,6 +620,20 @@ cases as the profile's own editor does.
   `availableDays` hold one of them. The default filter hides nobody, and `isActive` is "differs from the default".
 - `[lily/Features/Coaches/Models/CoachFilter.swift:CoachFilter.judged(in:)]` (2026-12-06): the filter without its
   price cap when the cap is in another currency than the one given; otherwise the filter itself.
+- `[lily/Features/Coaches/Models/CoachFilter.swift:CoachFilter.activeCount]` (2026-12-10): how many of the five
+  criteria are set, what the filter button counts: a sport, a radius, a price cap, a rating floor, and the
+  days as one however many are chosen. It is 0 at the default alone, so `isActive` is `activeCount > 0`.
+- `[lily/Features/Coaches/Models/CoachFilterLine.swift:CoachFilterLine.init]` (2026-12-10): one part per
+  criterion that is set, in the filter sheet's order, and none at the defaults: the sport's `displayName`; the
+  radius as `Measurement.roadText(locale:)`; the price cap as `AppBranding.Coaches.Filter.upTo(_:)` over
+  `Price.text(in:)`; the rating floor as `Filter.ratedFrom(_:)` over `RatingNumber.text(_:locale:)`
+  ([`../../../Core/Localization/EGM.md`](../../../Core/Localization/EGM.md): the model asks Core for the
+  number and reaches into no view); and the chosen days as one part, in the week's order
+  (`CoachWeekdays.ordered()`), each by `CoachWeekdays.shortName(_:locale:)`, joined by the shared
+  `AppBranding.Events.listSeparator` (", "). `text` joins the parts with `AppBranding.Events.captionSeparator`
+  and is one line: the screen truncates what does not fit. The parts are the five criteria `activeCount`
+  counts, so the line names as many as the button's count says
+  [`lily/Features/Coaches/Models/CoachFilterLine.swift:CoachFilterLine.text`].
 - `[lily/Features/Coaches/Models/PersistedCoachFilter.swift:PersistedCoachFilter.filter]` (2026-12-06): every key
   is read with `decodeIfPresent` (missing `days` as none), so `{}` reads as the default filter. On the way back in
   a sport this build does not know (`isUnknown`), a rating that is not one of
@@ -622,8 +659,14 @@ cases as the profile's own editor does.
   when it is not. Coaches the filter hides are content, so a failed reload over them reads `.nothingMatches`, not
   `.failed`.
 - `[lily/Features/Coaches/Models/CoachDestinations.swift:CoachDestination]` (2026-12-06): `preview` is the
-  opener's copy of the coach for the first frame, `nil` when only the id is known; it takes part in equality and
-  hashing. `CoachReviewsDestination.nextCursor` is `nil` when `loaded` is everything.
+  opener's copy of the coach for the first frame, `nil` when the opener holds none; it takes part in equality and
+  hashing. Since 2026-12-10 an opener without a copy hands over what it does know as `intro`, which takes part
+  in both too: `init(booking:)` names the booking's coach (`booking.coachId`) with no preview and a
+  `CoachIntro` of the booking's `coachName`, `coachDeleted` and `types`, the coach's as they were at the
+  request. `CoachIntro.shownName` is `Tombstone.displayName(displayName, deleted:)`, read when drawn, so it
+  follows the app's language. The intro carries what a page's header draws and no more: a booking's place is
+  left out, since the page draws the place under sections a booking does not know. `init(id:)` alone (a link
+  that knows nothing else) leaves both `nil`. `CoachReviewsDestination.nextCursor` is `nil` when `loaded` is everything.
   `CoachScheduleDestination` names the schedule page, where a session is picked and asked for (built
   2026-12-07, slice Y3). There is no `SessionReviewDestination` any more (removed 2026-12-07, slice Y5): "Rate"
   on a finished session, "Write a review" on a coach's page and the review prompt all open the one review
@@ -694,7 +737,9 @@ cases as the profile's own editor does.
 - `[lily/Features/Coaches/Models/CoachScheduleState.swift:CoachScheduleState]` (2026-12-07): `loading` until the
   starts answer, `grid` with the week to draw, `empty` when the coach has no hours for the offer in the week,
   `failed` when there is nothing to show and the read failed. Which one holds is `CoachScheduleViewModel.state`'s
-  rule ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  rule ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `phase` (2026-12-10) is the case without the grid it
+  carries: two grids are one phase, so a screen that keys a fade on it keeps a grid that changes in place (a
+  start chosen, a half hour opened) the view it was.
 - `[lily/Features/Coaches/Models/SessionTimeFormat.swift:SessionTimeFormat]` (2026-12-07): every method of this
   file words in `locale` and in the zone of `calendar` (`calendar.timeZone`), through `Date.FormatStyle` and
   `Date.IntervalFormatStyle` built with both, so a session reads the same on the grid, in the request and in My
@@ -802,7 +847,10 @@ cases as the profile's own editor does.
   `CoachHoursFormat.swift` reads the value's own locale and calendar and two separator constants, no catalog
   key. None of the draft's edits (`CoachDraft+Editing.swift`) reads anything but the draft and
   `AppConfig.Coaches`. Since 2026-12-08 (slice Y7) `CoachDraft.nameIssues` reads `AppConfig.DisplayName` and
-  the profile's `DisplayNameDraft`, both pure; `CoachSaveOutcome` holds a value and does nothing.
+  the profile's `DisplayNameDraft`, both pure; `CoachSaveOutcome` holds a value and does nothing. Since
+  2026-12-10 `CoachFilterLine`'s default `locale` is the app's (`AppLocale.locale`), its words read the app's
+  language through `localized`, and the order of its days is the device calendar's
+  (`CoachWeekdays.ordered()`); `CoachFilter.activeCount` reads the filter alone.
 
 ## Verification
 
@@ -838,6 +886,14 @@ cases as the profile's own editor does.
   beside priced ones, an offer's price and length, the next free start, the weekdays' order and names, a deleted
   coach's name). The destinations and `CoachPageOffer` have no
   suite of their own: `CoachPageViewModelTests` and `CoachReviewsViewModelTests` exercise them.
+- Find's filter in words and as a count (2026-12-10), under the same command: `CoachFilterLineTests`
+  (`lilyTests/Coaches/CoachFilterLineTests.swift`), in a fixed locale (`en_IE`):
+  `theDefaultsSayNothingAndCountNothing`, `everyCriterionIsOnePartInTheSheetsOrder` (five parts and a count of
+  five: "Tennis", "20 km", a part that begins "up to " and holds the amount, "4.5+ rating", which is
+  `RatingNumber`'s text, and "Mon, Wed"), `activeMeansAtLeastOneCounted` (`isActive == (activeCount > 0)` over
+  three filters) and `eachCriterionAloneIsCountedOnceAndNamedOnce` (each of the five criteria set alone on
+  the defaults: `activeCount` is 1 and the line has one part, so the button's count and the line never part
+  over one criterion).
 - The booking screens' values (2026-12-07, slice Y3), under the same command: `SessionsAgendaTests` (a booking
   in the section of its status, the called-off ones among them, a request whose start passed and a confirmed
   session until it ends, how what is over stands, a status this build cannot name, a deleted coach's name), `SessionTimeFormatTests` (a session as
@@ -848,7 +904,12 @@ cases as the profile's own editor does.
   York and Kathmandu: free, taken, no start at all, another week) and
   `CoachFindStateTests.findAndMySessionsAreOfferedToEveryone` in `lilyTests/Coaches/CoachPriceScaleTests.swift`
   (both segments for a coach and for anyone else, and their titles). `CoachScheduleState` has no suite of its
-  own: `CoachScheduleViewModelTests` exercises every case. No unit test reads `CoachOffer.termsText` or
+  own: `CoachScheduleViewModelTests` exercises every case; its `phase` and `WeekGrid.init(span:)` (2026-12-10),
+  which views alone read, are pinned in `WeekGridTests`: `aStatesPhaseLeavesItsGridOut` (two different grids
+  are one phase, every other state its own) and `aWeekNotAnsweredYetNamesItsDaysAndHoldsNoCell` (the span,
+  its seven days, no row and no cell on any day). `CoachDestination.init(booking:)` and `CoachIntro.shownName`
+  (2026-12-10) are pinned by `CoachCacheTests.aPageWithNothingCachedDrawsWhatItsOpenerKnew` and
+  `CoachCacheTests.aBookingOfADeletedCoachIntroducesTheTombstone` (`lilyTests/Coaches/CoachCacheTests.swift`). No unit test reads `CoachOffer.termsText` or
   `BookingRequest.id`: the schedule's offer control and the request sheet
   are walked by `lilyUITests/LilyCoachBookingTests` (`./scripts/ci.sh ui`).
 - A request's terms (2026-12-07, slice Y5), under the same command:

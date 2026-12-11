@@ -84,8 +84,8 @@ final class ChatCatchUp: SessionObserver {
     }
 
     /// Warms the first `limit` of the rooms the Chats list shows (most recently active first, as Mine orders them)
-    /// that hold no history yet, `maxConcurrent` at a time, so a room opens on its rows instead of a spinner. A room
-    /// already cached costs nothing, one being warmed is not asked twice, and one whose warm-up failed waits out
+    /// that hold no history yet, `maxConcurrent` at a time, so a room opens on its rows instead of waiting for them. A
+    /// room already cached costs nothing, one being warmed is not asked twice, and one whose warm-up failed waits out
     /// `preloadRetryInterval`; at most `limit` requests per call, and never a poll.
     func preloadRooms(_ groups: [SportGroup], limit: Int, maxConcurrent: Int) async {
         let due = groups.filter { isDueForPreload($0.id) }.prefix(limit).map { (id: $0.id, epoch: $0.channelEpoch) }

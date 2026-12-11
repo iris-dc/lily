@@ -4,12 +4,16 @@ Source: `lily/Features/Events/ViewModels/`
 
 ## Overview
 
-Four `@Observable` main-actor classes own the Events screens' state. `EventListViewModel` drives every list and map
+Six `@Observable` main-actor classes own the Events screens' state. `EventListViewModel` drives every list and map
 of events for one `EventScope` (`upcoming`, `joined`, `group`): it starts from the snapshot the list left on disk,
 loads through `EventRepository` under `ContentFreshness` and `ChangeTracker` rules, gives the position a head start
-before Explore's first load and applies the on-device `EventFilter`; its filter and freshness logic sit in the
+before Explore's first load and applies the on-device `EventFilter`, which since 2026-12-10 it also says in words
+(`filterLine`) and applies to the tournaments and groups Explore shows beside the games (`narrowed`); its filter
+and freshness logic sit in the
 `+Filter` and `+Freshness` extension files. `EventDetailViewModel` owns the event on screen, its `Participation`,
-the join/leave write and the roster. `CreateEventViewModel` and `EditEventViewModel` own a draft each and conform
+the join/leave write and the roster. `EventLoaderViewModel` fetches the event behind an id-and-name push and
+`EventPeopleViewModel` the pushed "Who's in" list. `CreateEventViewModel` and `EditEventViewModel` own a draft
+each and conform
 to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form. Models are described in
 [Models](../Models/EGM.md).
 
@@ -25,7 +29,13 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `loadUserLocation()`, `refreshUserLocation()`, `replace(_:)`, `add(_:)`, `clear()`.
 - `EventListViewModel+Filter.swift`: `isEverythingFilteredOut`, `awaitsAnswerForPosition`,
   `toggleType(_:)`, `toggleTime(_:)` (2026-11-26), `clearFilter()`, `showEverything()`, `distanceText(for:) -> String?`, `filterPanelOpened()`,
-  `filterPanelClosed()`, `presentationChanged(to:)`.
+  `filterPanelClosed()`, `presentationChanged(to:)`; and since 2026-12-10 `resetFilter()` (back to the defaults
+  from the line on the screen), `filterLine: String?` (the criteria in words while the filter narrows
+  anything), `narrowed(_ tournaments: [Tournament]) -> [Tournament]` and `narrowed(_ groups: [SportGroup]) ->
+  [SportGroup]` (what the filter's sports and radius leave of the tournaments and the groups Explore shows
+  beside the games)
+  (`lily/Features/Events/ViewModels/EventListViewModel+Filter.swift:EventListViewModel.resetFilter`,
+  `EventListViewModel.filterLine`, `EventListViewModel.narrowed(_:)`).
 - `EventListViewModel+Freshness.swift`: `isInitialLoad`, `listState: ListState`, `screenState: EventListScreenState`
   (`EventListScreenState.resolve` over `isInitialLoad`, `loadFailed`, `events`, `isEverythingFilteredOut` and
   `awaitsAnswerForPosition`: what Explore's screen shows, read by `EventListView+Content`), `loadFailed`, `hasLoaded`,
@@ -46,14 +56,25 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   loader's ladder for an event pushed by id (`EventDestination`, an event room's info button):
   `init(destination:repository:errorCenter:logger:)`; `state` (`loading`, `loaded(SportEvent)`, `notFound`,
   `failed`), `destination`; `loadIfNeeded()`, `load()`. `.eventNotFound` is the gone state; a failed reload keeps a
-  loaded event on screen and reports through the popup.
+  loaded event on screen and reports through the popup. Since 2026-12-10 two derived members for
+  `LoaderScreen` ([Components](../../../Core/UI/Components/EGM.md)): `event: SportEvent?`, the event once the
+  fetch answered with it, and `phase: LoadPhase`, the state without its event, which the screen's fades run on
+  (`lily/Features/Events/ViewModels/EventLoaderViewModel.swift:EventLoaderViewModel.event`,
+  `EventLoaderViewModel.phase`).
+- `EventPeopleViewModel` (`lily/Features/Events/ViewModels/EventPeopleViewModel.swift:EventPeopleViewModel`,
+  2026-11-27): owns the pushed "Who's in" list, the participants of one event, fetched on appear; its own view
+  model, not the detail's, so the screen is pushed by value from any stack and shows the list of the event that
+  was tapped. `init(event:repository:identity:errorCenter:logger:)`; `let event: SportEvent`; `private(set)`
+  `participants: [EventParticipant]` and `hasLoaded: Bool` (at least one fetch answered). Derived: `hosting:
+  [EventParticipant]`, `going: [EventParticipant]`, `isSelf(_:) -> Bool`. Method: `load()`. (`isLoading`, set
+  while a fetch was out, was removed 2026-12-10 with the spinner it drew: the view reads `hasLoaded`.)
 - `CreateEventViewModel` (`lily/Features/Events/ViewModels/CreateEventViewModel.swift`):
   `init(repository:identity:locationService:groups: MyGroupsStore, errorCenter:logger:now:
   currencyCode:pushOptIn:lockedGroup: EventGroupRef? = nil, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
   onCreated: @MainActor (SportEvent) -> Void)`. State:
   `draft`, `isSubmitting`, `createdEvent`, `eligibleGroups`, `belongsToGroups`, `hasLoadedGroups` (set once
-  `prepare()` has read the groups store; the wizard's hosting-group page shows a placeholder until then,
-  2026-11-10), `let lockedGroup`. Derived:
+  `prepare()` has read the groups store; it gates the "no eligible groups" footnote alone since 2026-12-10, the
+  hosting-group page's placeholder is gone), `let lockedGroup`. Derived:
   `issues`, `canSubmit`, `isDone`, `earliestStart`, `capacityRange`, `showsGroupRow`, `explainsNoEligibleGroups`.
   Methods: `prepare()`, `submit()`. `extension CreateEventViewModel: EventDraftEditing {}`. Takes a
   `geocoder: any GeocodingService = MockGeocodingService()` behind a `PlaceResolver`: `submit()` first fills whichever
@@ -82,7 +103,8 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `snapshots.load([SportEvent].self, for: ListSnapshotKey(list: scope.snapshotList, userID:))`;
   `startedFromSnapshot = snapshot != nil`; `freshness` still reads "never loaded".
 - `isInitialLoad = !startedFromSnapshot && !freshness.hasLoaded && !loadFailed` (`+Freshness`): a list that began
-  from a snapshot, even an empty one, never shows the initial spinner.
+  from a snapshot, even an empty one, never shows the first load's empty wait (`ListState.loading`,
+  `EventListScreenState.loading`: an invisible `LoadingSpace` since 2026-12-10, a spinner before).
 - `keep(_:for:)` is the only writer of `events` that also saves its snapshot (`init` seeds `events` from the
   snapshot and `clear()` empties it without writing one): an answer is kept under the caller it was
   requested for, a local change (`replace`, `add`) under `identity.currentUserID`. In `performLoad` a signed-in
@@ -107,6 +129,37 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `freshness.reset()`; no snapshot is written.
 - `updateFilter` is the one way views change `filter`, saving through `filterStore` every time;
   `filterPanelClosed()` records `.filterApplied` only when the filter differs from when the panel opened.
+- The filter on the screen (2026-12-10). `filterLine` is `EventFilterLine(filter).text` while `filter.isActive`
+  and `nil` otherwise, so the line speaks exactly while the button counts something
+  ([Models](../Models/EGM.md)). `resetFilter()` is `clearFilter()` (the defaults, which still limit distance,
+  saved through `filterStore` like every change) followed by one `.filterApplied` record: it is reached from
+  the line on the screen and not from the panel, so, like `showEverything()`, it reports itself, where a change
+  made in the panel is reported when the panel closes. `narrowed(_:)` filters the list it is handed by
+  `filter.matches(_:from: userLocation)` for a tournament or a group: the sports and the radius alone, judged
+  from the same `userLocation` the games' distance is, so nothing is hidden by distance before the position is
+  known. It holds nothing and loads nothing; the lists are their owners' (`ExploreTab` hands it Discover's
+  groups and Explore's tournaments, `EventsMapView` the tournaments on the map)
+  (`lily/Features/Events/ViewModels/EventListViewModel+Filter.swift:EventListViewModel.filterLine`,
+  `EventListViewModel.resetFilter`, `EventListViewModel.narrowed(_:)`).
+- Loader (`EventLoaderViewModel`): `phase` maps `state` case for case, `loading` to `.waiting`, `loaded` to
+  `.arrived`, `notFound` to `.gone`, `failed` to `.failed`; `event` is the loaded event and `nil` in every other
+  state. `load()` goes back to `.loading` only while no event is loaded, and a failed reload leaves a loaded
+  event in place, so a reload of a loaded event stays `.arrived` while its request is out, when it answers and
+  when it fails; only a reload that finds the event gone (`AppError.eventNotFound`) leaves it, for `.gone`. The
+  screen's fade is keyed by the phase, so a detail on screen is not rebuilt by a read made again in place
+  (2026-12-10)
+  (`lily/Features/Events/ViewModels/EventLoaderViewModel.swift:EventLoaderViewModel.phase`,
+  `EventLoaderViewModel.load`).
+- People (`EventPeopleViewModel`): `hosting` is the listed participants with `isHost`; while there are none
+  (before the list answers, or after a failed fetch) the event's own host stands in, one row built from
+  `event.hostUserId` and `Tombstone.displayName(event.hostName, deleted: event.deleted)`, so the screen never
+  hides who hosts; an event without a host id waits for the list. `going` is the listed participants who do
+  not host. `load()` replaces `participants` and sets `hasLoaded` on an answer; a failure keeps the last list,
+  leaves `hasLoaded` as it was, logs at warning and reaches the popup, and a cancellation is silent. `hasLoaded`
+  never goes back to `false`, so the view's empty Going line is a fact, never a failure's silence, and the
+  fade keyed by it runs once
+  (`lily/Features/Events/ViewModels/EventPeopleViewModel.swift:EventPeopleViewModel.hosting`,
+  `EventPeopleViewModel.load`).
 - Detail write (`EventDetailViewModel.update`, `@discardableResult ... -> Bool`): one change at a time (`isBusy`,
   held exactly while the write settles); the write runs through
   `WriteGate.run(_:settling:_:)` with `what` = "<action> for event <id>" (one `TRY_AGAIN` repeated after
@@ -173,7 +226,8 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - Location: `locationService.currentLocation()` (list and create), `forgetMissingFix()` on foregrounding.
 - `ErrorCenter.report` on a failed load, a failed roster load, a participation failure not shown to have landed, and
   through `CreateFlow` and `WriteGate`.
-- `InteractionRecorder.record`: `.filterApplied`, `.presentationChanged`, `.viewed`.
+- `InteractionRecorder.record`: `.filterApplied` (a panel session that changed the filter, `showEverything()`
+  and, since 2026-12-10, `resetFilter()`), `.presentationChanged`, `.viewed`.
 - Logging: `.events` (loads, join and leave outcomes, "Capacity reached", create, update, "stays in group" after a
   reused id), `.cache` (fresh, stale,
   retry and dropped-answer decisions, sibling invalidation), `.location` (fix available, changed, none; the place resolver's outcomes).
@@ -194,3 +248,17 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `panelAction` and `show` are pinned by `lilyTests/Events/EventPanelActionTests.swift` (`throughTheViewModel`,
   2026-12-04: the offer follows the event held, `show` hands nothing to `onChange`, and another event's copy is
   refused).
+- The filter on the screen (2026-12-10): `lilyTests/Events/EventListNarrowingTests.swift`:
+  `theChosenSportNarrowsTournamentsAndGroups`, `theRadiusNarrowsThemOnceThePositionIsKnown`,
+  `theLineSpeaksOnlyWhileTheFilterNarrows` (`nil` at the defaults, "Football" with the sport chosen, `nil`
+  again after `clearFilter()`) and `resetFromTheLineStoresTheDefaultsAndReportsItself` (a change in the panel
+  records nothing until the panel closes; `resetFilter()` leaves the defaults in the view model and in the
+  store and records one `.filterApplied`). On a simulator `lilyUITests/LilySmokeTests+Filter.swift`
+  (`./scripts/ci.sh ui`) walks them: `testTheFilterLineSaysWhatIsOnAndResets`,
+  `testTheFilterNarrowsGroupsAndTournamentsToo` and `testTheFilterSurvivesARelaunch`.
+- The loader's phase (2026-12-10): `EventLoaderViewModelTests.thePhaseNamesEachState` (waiting with no event,
+  gone, failed, arrived with the event) and `aReloadOfALoadedEventNeverLeavesTheArrivedPhase` (arrived while
+  the reload's request is held, and after it).
+- `EventPeopleViewModel`: `lilyTests/Events/EventPeopleViewModelTests.swift`
+  (`aLoadSplitsHostingFromGoingAndMarksTheCallersRow`, `theEventsOwnHostStandsInUntilAFetchAnswers`,
+  `aDeletedHostsFallbackRowWearsThePlaceholder`, `anEventWithoutAHostIdWaitsForTheList`).

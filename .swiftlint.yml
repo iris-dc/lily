@@ -72,3 +72,12 @@ identifier_name:
 nesting:
   type_level: 2
 
+
+custom_rules:
+  no_spinner:
+    name: "No spinner"
+    regex: '\bProgressView\b'
+    match_kinds: [identifier, typeidentifier]
+    included: '(^|/)lily/(App|Config|Core|Features)/.*\.swift'
+    message: "The app never spins: draw what is known at once, stand LoadingSpace where content is awaited and let it fade in (arrivalFade)."
+    severity: error

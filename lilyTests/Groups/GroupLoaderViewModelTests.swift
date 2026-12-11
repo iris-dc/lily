@@ -118,4 +118,44 @@ struct GroupLoaderViewModelTests {
 
         #expect(viewModel.state == .loaded(group))
     }
+
+    /// The screen draws the detail from `group` and fades on `phase`: nothing but the reference's name while the
+    /// fetch is out, the group once it answered, and a phase each for gone and failed.
+    @Test func thePhaseAndTheGroupFollowTheState() async {
+        let group = SportGroup.fixture(id: "g")
+        harness.repository.result = .success([group])
+        let viewModel = makeViewModel()
+        #expect(viewModel.phase == .waiting && viewModel.group == nil)
+
+        await viewModel.load()
+        #expect(viewModel.phase == .arrived && viewModel.group == group)
+
+        harness.repository.result = .success([])
+        let gone = makeViewModel()
+        await gone.load()
+        #expect(gone.phase == .gone && gone.group == nil)
+
+        harness.repository.thrownError = AppError.groupsUnavailable
+        let failing = makeViewModel()
+        await failing.load()
+        #expect(failing.phase == .failed && failing.group == nil)
+    }
+
+    /// A reload is no new phase: the group stays on screen, and the detail mounted, while the request is out and
+    /// once it answered.
+    @Test func aReloadKeepsThePhaseAndTheGroupWhileItsRequestIsOut() async {
+        let group = SportGroup.fixture(id: "g")
+        harness.repository.result = .success([group])
+        let viewModel = makeViewModel()
+        await viewModel.load()
+
+        harness.repository.holdsFetches = true
+        let reload = Task { await viewModel.load() }
+        await settle(until: { harness.repository.fetchedGroupIDs.count == 2 })
+        #expect(viewModel.phase == .arrived && viewModel.group == group, "no wait over a group already on screen")
+
+        harness.repository.releaseFetches()
+        await reload.value
+        #expect(viewModel.phase == .arrived && viewModel.group == group)
+    }
 }

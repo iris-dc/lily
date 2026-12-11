@@ -38,7 +38,7 @@ extension ChatViewModel {
     /// Whether the room's history is still to come, so an empty transcript means nothing yet: a load runs, none has
     /// brought it in (the first frame comes before `appear()`; a load cancelled by leaving runs again on the way back),
     /// and the last did not fail. A room the cache holds has its history, whatever it holds: a catch-up only adds to
-    /// it, so a chat made a moment ago opens on its empty state, not on a spinner.
+    /// it, so a chat made a moment ago opens on its empty state, not on a wait.
     var isAwaitingHistory: Bool {
         guard !room.hasHistory else { return false }
         return isLoadingHistory || (!hasLoadedHistory && !historyLoadFailed)

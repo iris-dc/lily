@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The body of a people sheet under its bar: the name search once there is someone to search among, then what the
-/// list has to show: a spinner, a retry, nobody at all, nobody under the typed name, or one row per person. The
-/// invite sheet and a group chat's picker draw their own rows in it.
+/// list has to show: room kept while the people load, a retry, nobody at all, nobody under the typed name, or one
+/// row per person. The answer fades in whole, the search field with its rows. The invite sheet and a group chat's
+/// picker draw their own rows in it.
 struct CandidateListView<Row: View>: View {
     let content: CandidateListContent
     /// The people under the typed name.
@@ -23,6 +24,8 @@ struct CandidateListView<Row: View>: View {
             }
             list
         }
+        // Keyed by the load alone, so the field keeps its focus while a typed name narrows the rows.
+        .arrivalFade(on: content.phase)
     }
 
     private var searchField: some View {
@@ -44,7 +47,7 @@ struct CandidateListView<Row: View>: View {
     @ViewBuilder private var list: some View {
         switch content {
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed:
             EmptyStateView.loadFailed(title: Copy.loadFailedTitle,

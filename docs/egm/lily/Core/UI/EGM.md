@@ -48,7 +48,12 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `EntriesBar` over `CapacityMeter`, `PullUpPanel` with the `MapPanel…` parts (the glass panel a map pulls up for
   a selected pin, at two heights, or at one when it has no details; its foot, `MapPanelFoot`, holds the way to
   the page over the main control, which is replaced as a whole when what it draws changes; 2026-12-04),
-  `EmptyStateView`, `ListSegment`, `FilterDropdownButton`, `ErrorPopupView` and `errorPopup(_:)`
+  `EmptyStateView`, `ListSegment`, `LoadingSpace`, `LoadPhaseRoom` and `LoaderScreen` (2026-12-10: nothing spins, no
+  `ProgressView` anywhere and a SwiftLint rule against one; where content is awaited stands an invisible space
+  VoiceOver reads as "Loading", and a screen reached by an id and a name shows the name at once and fades its
+  detail in; `LoadPhaseRoom` is the one switch from a `LoadPhase` to what stands in its room, the loader's and
+  the tournament screens'), `FilterDropdownButton`, `FilterButtonLabel` and `FilterLineBar` (2026-12-10: a filter that
+  narrows turns its button accent with a count and is named on one line with Reset), `ErrorPopupView` and `errorPopup(_:)`
   (the topmost mount draws, auto- and swipe-dismiss), `DraftScreen` (the draft page, locked while its write is
   out) and `DraftSheet` around it, `PasswordField` (one secure field and an eye that draws what was typed over
   its dots) and `CodeBoxesField` (2026-12-03; both bind the caller's focus on their own field since 2026-12-04),
@@ -65,11 +70,16 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   carried up to stand above a panel that came up under it, down beside a panel that folds and after one that
   has gone, faded away only where there is no room above the panel and taking no touch while unseen
   (2026-12-05, the "+" on the Explore map);
-  `segmentFade(on:)` for the pane under a segmented picker; `AdaptiveCardGrid`,
+  `segmentFade(on:)` for the pane under a segmented picker and, since 2026-12-10, `arrivalFade(on:)` for what
+  a load brings into the space it was awaited in, keyed by the load's phase and run on `Animation.arrival`,
+  both over the one modifier `InPlaceFade`; `DragAxis` with `DragAxisLock` (2026-12-10), which way a drag set
+  off, one answer for the gestures that share a surface (the sideways paging of the map panel's pages and each
+  page's own up-and-down drag), unit-tested; `AdaptiveCardGrid`,
   `TileGrid`, `readableColumn`, `lilyFormSheet`; `TabBarHiding` with
   `animatesTabBar(depth:)` and `hidesTabBarOnCompact()` (the bar never hides on a regular layout; since
-  2026-12-04 it fades out by its opacity before the system hides it, `TabBarFade`, and floats over the dark
-  band `TabBarUnderlay`); `standsOnTheWindow()`, for a screen that hides the tab bar and has something standing
+  2026-12-04 it fades out by its opacity before the system hides it, `TabBarFade`; the bar is the system's own
+  with nothing laid under it, the dark band `TabBarUnderlay` of 2026-12-04 removed 2026-12-10);
+  `standsOnTheWindow()`, for a screen that hides the tab bar and has something standing
   on the bottom safe area: on a compact width of a stack that animates the tab bar the page stands on the
   window's own bottom inset, or on the keyboard under one, from the first frame of its push, so nothing drops
   when the fading tab bar gives up its room (`WindowFoot` holds the two rules, where a page stands on the window

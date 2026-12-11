@@ -43,6 +43,7 @@ struct Repositories {
     /// `systemPush` keeps the real permission prompt and token (`-system-push`); the registry stays in memory.
     /// `eventsFailFirst` makes the events mock refuse its first list load (`-mock-events-fail`); `deletedUser` makes
     /// the chat, event, tournament and inbox mocks serve the deleted-flagged fixtures (`-mock-deleted-user`);
+    /// `sharedVenue` adds two games on the spot of an existing one (`-mock-shared-venue`);
     /// `asksInterests` starts a mock profile without an answer about interests (`-mock-interests`); `coaching` says
     /// whether the mock caller is a coach with requests waiting (`-mock-coach`) and whether the review prompt is
     /// raised (`-mock-review-prompt`).
@@ -53,12 +54,14 @@ struct Repositories {
                      systemPush: Bool = false,
                      eventsFailFirst: Bool = false,
                      deletedUser: Bool = false,
+                     sharedVenue: Bool = false,
                      asksInterests: Bool = false,
                      coaching: MockCoachOptions = MockCoachOptions()) -> Repositories {
         let events = MockEventRepository(identity: identity,
                                          logger: logger,
                                          failsFirstLoad: eventsFailFirst,
-                                         deletedHost: deletedUser)
+                                         deletedHost: deletedUser,
+                                         sharedVenue: sharedVenue)
         let profiles = MockProfileRepository(identity: identity,
                                              logger: logger,
                                              asksInterests: asksInterests,
@@ -156,6 +159,8 @@ extension AppDependencies {
         if eventsFailFirst { logger.info(.events, "Launch argument made the first mock events load fail") }
         let deletedUser = arguments.contains(AppConfig.LaunchArguments.mockDeletedUser)
         if deletedUser { logger.info(.groups, "Launch argument requested the deleted-user fixtures") }
+        let sharedVenue = arguments.contains(AppConfig.LaunchArguments.mockSharedVenue)
+        if sharedVenue { logger.info(.events, "Launch argument requested the shared-venue fixtures") }
         let asksInterests = arguments.contains(AppConfig.LaunchArguments.mockInterests)
         if asksInterests { logger.info(.auth, "Launch argument left the mock profile's interests unanswered") }
         return .mock(identity: identity,
@@ -165,6 +170,7 @@ extension AppDependencies {
                      systemPush: systemPush,
                      eventsFailFirst: eventsFailFirst,
                      deletedUser: deletedUser,
+                     sharedVenue: sharedVenue,
                      asksInterests: asksInterests,
                      coaching: MockCoachOptions(arguments: arguments, logger: logger))
     }

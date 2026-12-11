@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Event detail, meetup-like: the sport, the title and the date centered on top, then the facts, the People card
-/// (who hosts and who is going, each row opening the full list), what the host wrote, and the map. The join/leave
-/// control sits in the pinned bottom bar with the chat and invite shortcuts, so the one thing to do is always in
-/// reach; the toolbar's menu manages the event (the host's Edit). The view model decides what the control is, whose
-/// names show and whether the caller may edit; this only draws it and hosts the sheets. The chat is pushed on this
-/// stack, so Back returns here.
+/// Event detail, meetup-like: the sport, the title and the date centered on top, then the facts with the map of the
+/// place under them, the People card (who hosts and who is going, each row opening the full list) and what the host
+/// wrote. The join/leave control sits in the pinned bottom bar with the chat and invite shortcuts, so the one thing
+/// to do is always in reach; the toolbar's menu manages the event (the host's Edit). The view model decides what the
+/// control is, whose names show and whether the caller may edit; this only draws it and hosts the sheets. The chat
+/// is pushed on this stack, so Back returns here.
 struct EventDetailView: View {
     @State private var viewModel: EventDetailViewModel
     @State private var isEditing = false
@@ -32,13 +32,13 @@ struct EventDetailView: View {
                                  status: viewModel.participation == .hosting ? AppBranding.hostingNotice : nil)
                     DetailSection(title: Copy.detailsSection) {
                         EventFactsCard(event: event)
+                        EventLocationMap(location: event.location, symbolName: event.type.symbolName)
                     }
                     if let group = event.group {
                         HostedInCard(group: group)
                     }
                     peopleSection
                     aboutSection
-                    EventLocationMap(location: event.location, symbolName: event.type.symbolName)
                 }
                 .padding(DesignTokens.Layout.detailMargin)
                 .readableColumn()

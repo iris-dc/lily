@@ -10,7 +10,8 @@ app's lifetime and empty while the landing covers it; the profile as a sheet, pr
 the corner control every tab root carries (`ProfileCornerButton`; the Profile tab was removed 2026-11-07, the
 relocation contract); the Home root with its guest prompt or the segmented overview (one of the caller's lists at a time behind the
 Events | Tournaments | Groups picker, each segment with its own create button seeding the creation wizard; 2026-11-14);
-the Explore tab wrapping the shared `EventListView` with the group and tournament carousels; and the Chats tab choosing
+the Explore tab wrapping the shared `EventListView` with the group and tournament carousels, which the sports and
+the radius of the screen's filter narrow like the games (2026-12-10); and the Chats tab choosing
 between a stack and the iPad split view. Lists are read from `dependencies.lists` (`ShellLists`), navigation from
 `dependencies.navigation` (`AppNavigation`), and the screens shown inside (`ProfileView`, `ChatsView`, `ChatsSplitView`,
 `EventListView`, `EventDetailView`, `GroupCarousel`, `TournamentCarousel`) belong to other features, as does the
@@ -118,9 +119,11 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 - `[HomeTab.swift:HomeTab]`: `NavigationStack(path: $navigation.homePath) { HomeView(dependencies:) }` with
   `.animatesTabBar(depth: navigation.homePath.count)`. Since 2026-12-04 that modifier, on each of the tab
   stacks (Home, Explore, Chats and, since 2026-12-06, Coaches, whose stack is `CoachesTab`'s over
-  `navigation.coachesPath`), also fades the system bar by its opacity before a detail hides it and, on a
-  compact width, lays the dark band the bar floats over (`TabBarFade`, `TabBarUnderlay`: the
-  `lily/Core/UI/Layout` contract); nothing in this folder draws either.
+  `navigation.coachesPath`), also fades the system bar by its opacity before a detail hides it (`TabBarFade`:
+  the `lily/Core/UI/Layout` contract). The bar is the system's own and floats over nothing of the app's
+  (2026-12-10: the dark band the modifier laid under it on a compact width since 2026-12-04, `TabBarUnderlay`,
+  is removed; it stayed a full-width dark strip under a bar minimised to its circle); nothing in this folder
+  draws under the bar either.
 - `[HomeView.swift:HomeView]`: `dependencies`; `events = dependencies.lists.homeEvents`, `tournaments =
   dependencies.lists.homeTournaments`; `content = HomeContent(for: dependencies.sessionController.state)`; a private
   `LoadKey: Hashable { userID: String?; eventsVersion: Int; tournamentsVersion: Int }`; `@State wizardModel:
@@ -151,18 +154,27 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   one `slot(state:count:content:)` per segment over `events.listState` / `events.visibleEvents`,
   `tournaments.listState` / `tournaments.visibleTournaments` or `groups.listState` / `groups.communities`,
   drawing `EventCardList(events:distance:)`, `TournamentCardList(tournaments:distance:)` or `groupsList`. A
-  `.content` slot puts the `.footnote` `.secondary` count line (`segment.countLine(_:)`) over the list; `.loading` a
-  `ProgressView`; `.failed` the quiet `segment.failedMessage` note; `.empty` an `EmptyStateView(symbolName:
+  `.content` slot puts the `.footnote` `.secondary` count line (`segment.countLine(_:)`) over the list; `.loading`
+  an invisible `LoadingSpace` holding the pane's room (a `ProgressView` until 2026-12-10); `.failed` the quiet
+  `segment.failedMessage` note; `.empty` an `EmptyStateView(symbolName:
   segment.symbolName, title: segment.emptyTitle, message: segment.emptyMessage)` — the copy all carried by
   `HomeSegment` ([`../Models/EGM.md`](../Models/EGM.md)). The segment switch animates
   `.snappy(DesignTokens.Duration.fast)` only while `motion.allowsMovement`, and `segmentContent` wears
   `.segmentFade(on: segment)` (2026-11-30; `lily/Core/UI/Layout/SegmentFade.swift`): the leaving pane fades out as
-  the chosen one fades in, in place, under either motion preference.
-- `[ExploreTab.swift:ExploreTab]`: `dependencies`; `discover = dependencies.lists.discover`, `tournaments =
-  dependencies.lists.exploreTournaments`; body is `EventListView(listTitle:, viewModel: dependencies.lists.exploreEvents,
-  dependencies:, refreshHeader: refreshCarousels, header: carousels)` with `listTitle = AppBranding.Events.eventsSection`
-  when a carousel shows, else `nil`; `carousels()` is `GroupCarousel(viewModel: discover)` and
-  `TournamentCarousel(viewModel: tournaments)` behind their flags.
+  the chosen one fades in, in place, under either motion preference. Inside a pane each slot wears
+  `.arrivalFade(on: state)` (2026-12-10; `lily/Core/UI/Layout/ArrivalFade.swift`), keyed by the `ListState` alone:
+  a first answer fades into the room kept for it and a list that empties fades to its hint, while rows that
+  change under `.content` swap nothing `[HomeOverview.swift:HomeOverview.slot]`.
+- `[ExploreTab.swift:ExploreTab]`: `dependencies`; `events = dependencies.lists.exploreEvents`, `discover =
+  dependencies.lists.discover`, `tournaments = dependencies.lists.exploreTournaments`; body is
+  `EventListView(listTitle:, viewModel: events, dependencies:, refreshHeader: refreshCarousels, header:
+  carousels)` with `listTitle = AppBranding.Events.eventsSection` when a carousel shows, else `nil`. Since
+  2026-12-10 the carousels draw what the screen's filter leaves: `shownGroups =
+  events.narrowed(discover.groups)` and `shownTournaments = events.narrowed(tournaments.visibleTournaments)`
+  (`EventListViewModel.narrowed`, [Events ViewModels](../../Events/ViewModels/EGM.md)), and `carousels()` is
+  `GroupCarousel(viewModel: discover, groups: shownGroups)` (the view model still tells each tile its
+  distance) and `TournamentCarousel(tournaments: shownTournaments)` behind their flags (`GroupCarousel(viewModel:
+  discover)` and `TournamentCarousel(viewModel: tournaments)`, each drawing its whole list, until then).
 - `[ChatTab.swift:ChatTab]`: `dependencies`; reads `\.layoutMode`; `ChatsSplitView(dependencies:)` when
   `showsSplitView`, else `NavigationStack(path: $navigation.chatPath) { ChatsView(dependencies:) }` with
   `.animatesTabBar(depth: navigation.chatPath.count)`.
@@ -247,8 +259,22 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   [`../../Groups/State/EGM.md`](../../Groups/State/EGM.md)); nothing here re-implements or re-derives the rule.
 - `[HomeOverview.swift:HomeOverview.groupsList]`: `sizeClass == .regular` draws the tile grid, any other width the
   row list.
-- `[ExploreTab.swift:ExploreTab.showsGroups]`: `AppConfig.FeatureFlags.groups && !discover.groups.isEmpty`;
-  `showsTournaments` likewise with `tournaments.visibleTournaments`.
+- `[ExploreTab.swift:ExploreTab.showsGroups]`: `AppConfig.FeatureFlags.groups && !shownGroups.isEmpty`;
+  `showsTournaments` likewise with `shownTournaments` (2026-12-10; `discover.groups` and
+  `tournaments.visibleTournaments` unnarrowed before), so the "Events" heading over the list stands only while
+  a carousel is drawn.
+- `[ExploreTab.swift:ExploreTab.shownGroups]`, `[ExploreTab.swift:ExploreTab.shownTournaments]` (2026-12-10):
+  the filter is the screen's, not the games' alone. The sports and the radius of Explore's filter narrow the
+  two carousels as they narrow the games, and nothing else of the filter does (how many are in, the time of
+  day, the level, the days and open spots are a game's own): the rule is `EventFilter.matches(_:from:)` for a
+  tournament and for a group ([Events Models](../../Events/Models/EGM.md)), judged from the events list's
+  `userLocation`, and this view only hands the narrowed lists on. A group of any sport stays under every
+  choice and one that named no place is never out of reach. The default radius therefore applies to the
+  carousels too, and a carousel the filter empties is not drawn, its "See all" with it (`TileCarousel` renders
+  nothing for no items; the owner's call, open: `docs/notes/events.md`, 2026-12-10). The narrowing is on the
+  device: the two lists are loaded and refreshed as before, and their own screens behind "See all" are not
+  narrowed by it. The same narrowed tournaments stand on Explore's map (`EventsMapView.stacks`,
+  [Events Views](../../Events/Views/EGM.md)).
 - `[ChatTab.swift:ChatTab.showsSplitView]`: `layoutMode.isRegular && HomeContent(for:
   dependencies.sessionController.state) == .overview`; a guest gets the full-width stack on every width.
 - `[HomeView.swift:HomeView.body]`: the one `SportEvent` navigation destination on the Home stack is declared here.
@@ -301,6 +327,19 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   the circle guard's pane rule in `lilyTests/Shell/TabBarBareCircleTests.swift` and its identity rule in
   `lilyTests/Shell/TabBadgeRendererTests.swift`, the pane rule in `lilyTests/Changes/ListStateTests.swift`; the screens
   themselves are exercised by the UI tests, `./scripts/ci.sh ui` and `./scripts/ci.sh ui-ipad`).
+- The narrowed carousels and the panes' arrival (2026-12-10). Unit: the rule the Explore tab hands its lists
+  through is pinned in `lilyTests/Events/EventFilterExploreTests.swift` (a chosen sport hides tournaments and
+  groups of another and keeps a group of any sport; the radius hides what lies beyond it once the position is
+  known; a group that named no place is never out of reach; a game's own criteria hide nothing beside the
+  games) and, through the view model, `lilyTests/Events/EventListNarrowingTests.swift`
+  (`theChosenSportNarrowsTournamentsAndGroups`, `theRadiusNarrowsThemOnceThePositionIsKnown`). `ExploreTab`
+  itself has no unit test. UI, on the mock world (`./scripts/ci.sh ui`):
+  `LilySmokeTests.testTheFilterNarrowsGroupsAndTournamentsToo` (`lilyUITests/LilySmokeTests+Filter.swift`): at
+  the defaults a running group stands in the carousel; with football chosen the football group and the
+  football tournament stay in the carousels, the running group is gone, and on the map the badminton
+  tournament's pin leaves while the football cup's stays. That a carousel the filter empties is not drawn,
+  that a single group left takes one carousel row, and Home's `arrivalFade(on:)` are asserted by no test; the
+  pane state the fade is keyed by is `lilyTests/Changes/ListStateTests.swift`'s.
 - The review sheet and the whole bar (2026-12-07). Unit: the model this view binds and asks is pinned in
   `lilyTests/Coaches/ReviewPromptTests.swift` (`theFirstFinishedSessionIsAskedAboutOnceTheShellIsUp`: nothing with
   `shellIsUp` false; `itWaitsForAnotherPresentationToGo`, `aCancelledWaitRaisesNothing`,

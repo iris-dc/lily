@@ -58,8 +58,10 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   2026-11-29 with their items: inviting and creating are the pinned bar's)
   (identifiers `groupLeave`, `groupReport`, `groupMore`) [`lily/Features/Groups/Views/GroupDetailMenu.swift`:`GroupDetailMenu`];
   `GroupEventsSegment(viewModel: EventListViewModel)` [`lily/Features/Groups/Views/GroupEventsSegment.swift`:`GroupEventsSegment`].
-- `GroupLoaderView(viewModel: GroupLoaderViewModel, dependencies:)` switching on `GroupLoaderViewModel.State`,
-  wearing `.hidesTabBarOnCompact()` like the detail (2026-11-24)
+- `GroupLoaderView(viewModel: GroupLoaderViewModel, dependencies:)` drawing the detail from
+  `GroupLoaderViewModel.group` under a waiting screen keyed by `GroupLoaderViewModel.phase` (2026-12-10; a switch
+  on the `State` before), through the shared `LoaderScreen` ([Components](../../../Core/UI/Components/EGM.md)),
+  which wears `.hidesTabBarOnCompact()` like the detail (2026-11-24; on this view itself until 2026-12-10)
   [`lily/Features/Groups/Views/GroupLoaderView.swift`:`GroupLoaderView`].
 - `DiscoverGroupsView(dependencies:)` owning a `DiscoverGroupsViewModel` from `makeDiscoverGroupsViewModel()`,
   started in `init` from what Explore's carousel shows (`viewModel.start(from: dependencies.lists.discover)`,
@@ -220,31 +222,51 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   four location issues under "where", `placeNotChosen` among them since round 5, 2026-11-12; the where section
   hands `draft.placeChosen` and the detail binding to `PlaceFields`); the form uses
   `readableColumn()` [`lily/Features/Groups/Views/GroupDraftForm.swift`:`GroupDraftForm`].
-- `DiscoverGroupList` shows a `ProgressView` while `isInitialLoad`, an `EmptyStateView` in a refreshable scroll when
+- `DiscoverGroupList` shows an invisible `LoadingSpace` while `isInitialLoad` (a `ProgressView` until 2026-12-10),
+  an `EmptyStateView` in a refreshable scroll when
   `nothingMatched`, else an `AdaptiveCardGrid`; one state cross-fades into the next under
   `.animation(.easeInOut(duration: DesignTokens.Duration.normal), value: [isInitialLoad, nothingMatched])`
   (2026-11-30); `loadMore` fires only when the appearing card is the last and
-  `canLoadMore`; `DiscoverGroupsView` roots in `ContentScreen` with an always-shown navigation-drawer search
+  `canLoadMore`, and the next page lands under the last card with no mark in between (the "loading more" row and
+  the `VStack` that held it left 2026-12-10; `isLoadingMore` now only keeps one page request in flight);
+  `DiscoverGroupsView` roots in `ContentScreen` with an always-shown navigation-drawer search
   [`lily/Features/Groups/Views/DiscoverGroupList.swift`:`DiscoverGroupList`]. Since 2026-11-30 the screen's view
   model starts from `dependencies.lists.discover` (the carousel's groups and position, a first-frame hint — the
-  rule is `DiscoverGroupsViewModel.start(from:)`'s, [ViewModels](../ViewModels/EGM.md)), so the spinner remains
+  rule is `DiscoverGroupsViewModel.start(from:)`'s, [ViewModels](../ViewModels/EGM.md)), so the wait remains
   only for a screen opened with nothing to start from, and the `.task` still searches
   [`lily/Features/Groups/Views/DiscoverGroupsView.swift`:`DiscoverGroupsView.init`].
-- `GroupLoaderView` maps `.loading` to a `ContentScreen { ProgressView }`, `.loaded` to `GroupDetailView(context:
-  .standalone)`, `.notFound` and `.failed` to `EmptyStateView`s (the latter with a retry)
-  [`lily/Features/Groups/Views/GroupLoaderView.swift`:`GroupLoaderView`].
+- `GroupLoaderView` (2026-12-10) is `LoaderScreen(title: viewModel.ref.name, phase: viewModel.phase, gone:,
+  failed:)` over its detail, the screen it shares with `EventLoaderView`
+  ([Components](../../../Core/UI/Components/EGM.md), where the `ZStack`, the `FadingPresence` over `.arrival` and
+  the reason for them live). The detail, `GroupDetailView(context: .standalone)`, is built inside the view's own
+  `if let group = viewModel.group` and mounts whole and unanimated as soon as the group is there; the reference's
+  name is on the bar from the first frame; `gone` is the "no longer available" `EmptyStateView` and `failed` the
+  failed state whose retry runs `viewModel.load()`. The view keeps the `.task` that runs `loadIfNeeded()`. Before
+  2026-12-10 each state was its own `ContentScreen` under a `Group`, `.loading` a `ProgressView` with no title,
+  and the detail popped in [`lily/Features/Groups/Views/GroupLoaderView.swift`:`GroupLoaderView`, `gone`,
+  `failed`], [`lily/Core/UI/Components/LoaderScreen.swift:LoaderScreen`].
 - Identified containers set `.accessibilityElement(children: .contain)` before their identifier (`InviteCandidateRow`,
   `MembersList`); the Invite button is disabled only when `isInvited`, reads "sent" once invited and keeps its look
   while the invite is on its way — no spinner and no in-flight disable since 2026-11-29 (`isInvited || isSending`
   with a `BusyLabel` spinner before); `InvitePeopleViewModel.invite` ignores the second tap
   [`lily/Features/Groups/Views/InviteCandidateRow.swift`:`InviteCandidateRow`].
-- `CandidateListView` switches on `CandidateListContent`: `.loading` a `ProgressView`, `.failed` the failed state
+- `CandidateListView` switches on `CandidateListContent`: `.loading` an invisible `LoadingSpace` filling the sheet
+  (a `ProgressView` until 2026-12-10), `.failed` the failed state
   with Try again running `onRetry`, `.nobody` an `EmptyStateView` under the caller's `emptyTitle` (the invite
   sheet's "Nobody to invite yet", the picker's "Nobody to add yet") over the shared
   `AppBranding.Groups.Invite.emptyMessage`, `.noMatches` the nobody-found state, `.people` a `ScrollView` of rows
   each followed by `AvatarRowDivider()`, with `scrollDismissesKeyboard(.interactively)`; the search field shows only
-  while `showsSearch`; it wears no `readableColumn()` of its own, the hosting sheet does
-  [`lily/Features/Groups/Views/CandidateListView.swift`:`CandidateListView`].
+  while `showsSearch`; it wears no `readableColumn()` of its own, the hosting sheet does. The whole body, search
+  field and list, wears `arrivalFade(on: content.phase)` (2026-12-10): the answer fades in as one, and because
+  the phase is the load's (`.waiting`, `.failed`, `.arrived`) and not the content's, a typed name that turns the
+  rows into "no matches" and back swaps nothing and the field keeps its focus
+  [`lily/Features/Groups/Views/CandidateListView.swift`:`CandidateListView`],
+  [`lily/Features/Groups/Models/CandidateList.swift`:`CandidateListContent.phase`].
+- `MembersList` keeps a full-width `LoadingSpace` while `awaitsRoster` (`isLoading` with no member to show; a
+  `ProgressView` until 2026-12-10) and wears `arrivalFade(on: awaitsRoster)` on its rows' stack, so the first
+  rows fade into that room; the fade sits inside the identified container and inside
+  `.task(id: ObjectIdentifier(viewModel))`, whose load a swap of identity would otherwise restart
+  [`lily/Features/Groups/Views/MembersList.swift`:`MembersList`, `awaitsRoster`].
 - Sheets are forms: `InvitePeopleSheet` and `ReportSheet` root in `NavigationStack { ContentScreen }` and mount their
   own popup; `InvitePeopleSheet` through `.lilyFormSheet()` and `.errorPopup(errorCenter)`, `ReportSheet` through
   `.lilyFormSheet(errorCenter:lockedWhile: viewModel.isSubmitting)` after detents `.medium`/`.large` (the grabber, the
@@ -309,6 +331,7 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
 - Run: `./scripts/ci.sh unit` (from the repository root; the view models these screens drive are covered under
   `lilyTests/Groups`; Discover's start from the carousel in
   `DiscoverGroupsSnapshotTests.aPushedScreenStartsFromWhatTheCarouselShows`). The rendered screens are exercised by
-  `./scripts/ci.sh ui` (`lilyUITests/LilyGroupsTests`; a group chat's row on Chats and its info screen by
-  `LilyGroupChatTests`) and checked by screenshot on a simulator per `AGENTS.md`; the
-  cross-fades have no test of their own.
+  `./scripts/ci.sh ui` (`lilyUITests/LilyGroupsTests`; the loader behind a game's "Hosted in" card by
+  `LilyGroupsTests.testTheHostedInCardOpensTheGroupsDetail`, 2026-12-10; a group chat's row on Chats and its info
+  screen by `LilyGroupChatTests`) and checked by screenshot on a simulator per `AGENTS.md`; the
+  cross-fades and the arrival fades have no test of their own.

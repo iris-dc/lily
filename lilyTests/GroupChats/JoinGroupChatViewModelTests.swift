@@ -171,6 +171,16 @@ struct JoinGroupChatViewModelTests {
         #expect(harness.store.groups.isEmpty && chats.previewedTokens.count == 2)
     }
 
+    /// What the sheet's fade is keyed by: the state's case alone, so a chat read again swaps nothing on screen.
+    @Test func thePhaseNamesTheStateWithoutTheChatItCarries() {
+        typealias State = JoinGroupChatViewModel.State
+        let roomy = State.ready(.fixture())
+        let full = State.ready(.fixture(memberCount: 50))
+
+        #expect(State.loading.phase == .waiting && State.dead.phase == .gone && State.failed.phase == .failed)
+        #expect(roomy.phase == .arrived && roomy != full && roomy.phase == full.phase)
+    }
+
     /// The owner reset the link between the preview and the tap: the sheet turns to its dead state, without a popup.
     @Test func aLinkResetBeforeTheTapTurnsTheSheetDead() async {
         let viewModel = await ready()

@@ -172,7 +172,7 @@
   (`GET /api/events?scope=past`, Laurel's complement of `joined` over the same participant rows, latest first,
   reaching back the rows' year-long TTL) — and "Past tournaments" — `.mine` filtered to `.completed` on device
   (finished rooms stay in Mine forever; a cancelled one is no history, as on a profile's shared lists). Both lists
-  load together in `ActivityViewModel` (one spinner, one retry; a loaded history stays on screen through a failed
+  load together in `ActivityViewModel` (one spinner (removed 2026-12-10: one wait that draws nothing, the lists fade in), one retry; a loaded history stays on screen through a failed
   reload) and are reduced to the shared `EventSummary`/`TournamentSummary` rows: game rows are rows alone (a past
   game has no detail to open), tournament rows push `TournamentDestination`, so `ProfileView`'s stack now registers
   `.groupDestinations`. The profile's section rendering moved into the shared `RowsSection`/`SectionNote`
@@ -400,3 +400,35 @@
   `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-03-corrections/shots2/` (`profile`, `page-name`, `page-interests`, `page-delete`, `guest-signin-pushed`).
   Supersedes the "opens a sheet" of the reference above and the `…Sheet` names in the entries of 2026-10-08,
   2026-10-31, 2026-11-04, 2026-11-07, 2026-11-08 and 2026-12-01.
+- **No spinner on the profile's pages (2026-12-10, the owner's report 7: no loading icon anywhere; the rule,
+  `LoadingSpace`, `arrivalFade(on:)` and `LoadPhase` are in `design-and-ui.md` the same day).** Five places held
+  one.
+  Activity: the two lists still land in one state, and that state's phase (`ActivityViewModel.phase`: waiting,
+  arrived, failed, without the lists) is what `ActivityScreen` fades on. The screen is bare under its title
+  until the answer, then both lists, or the note with Try again, fade in together. The screen's task runs
+  again on every way back from a pushed game, so a reload must be no new phase: the history stays while the
+  request is out and when it fails, and unfolding a section moves nothing either. Tests:
+  `ActivityViewModelTests.aReloadKeepsTheHistory` (was `aFailedReloadKeepsTheHistory`; the history is now read
+  while the reload's request is held, which is where a `load()` that went back to `.loading` would show) and
+  `thePhaseFollowsTheStateWithoutTheLists`.
+  Notifications: `NotificationsScreen` fades on the permission itself (`viewModel.authorization`, `nil` until
+  the first read), so the first answer fades in and so does what a grant or a refusal puts in its place; the
+  switches exist only under a grant, and a re-read that answers the same keeps them as they are.
+  Delete account: the page no longer waits for the advisory preview to draw. The messages sentence, the "cannot
+  be undone" footnote and the button are there from the first frame, where a spinner stood above them while
+  `isLoadingPlan`. A preview that lands with counts fades the list across (`arrivalFade` on
+  `summaryRows.isEmpty`): the list without counts fades out where it stood while the one with them fades in,
+  the sentences now under the count rows, so nothing slides; a preview with no counts changes nothing. The
+  page's three stages are `DeleteAccountViewModel.stage` (summary, deleting, deleted) and fade into each
+  other's place; the locked wait is "Deleting your account…" in words alone. `stage` is asserted at each value
+  in `DeleteAccountViewModelTests` (`confirmLocksPollsUntilLandedAndWaitsForTheAcknowledgment`,
+  `aRefusalBeforeTheClaimBacksTheFlowOut`); the walk is
+  `LilySettingsTests.testDeletingTheAccountWalksToTheSignedOutLanding`.
+  The profile's own header: while the first load of the name is out, its line is a `LoadingSpace` beside the
+  person glyph, and the name fades in as the glyph crossfades into the initials (that animation is older).
+  A person's page, which the owner's report named, is in `inbox-people-and-push.md`, same date.
+  **Not seen:** none of these is among the round's captures
+  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/`); the review read the code
+  (`review/r5-groups.md` there) and left one thing for a film: for the quarter second of the delete page's
+  cross the first count row is drawn over the leaving messages sentence. If that reads as ghosting, the two
+  sentences go outside the fade and only the count rows and the "approximate" line fade.

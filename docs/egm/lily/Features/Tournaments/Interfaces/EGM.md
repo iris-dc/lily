@@ -60,7 +60,7 @@ var lockedGroup: EventGroupRef? { get }       // the group shown read-only when 
 var showsGroupRow: Bool { get }
 var eligibleGroups: [EventGroupRef] { get }
 var explainsNoEligibleGroups: Bool { get }
-var hasLoadedGroups: Bool { get }             // the wizard's group page shows a placeholder until the read lands
+var hasLoadedGroups: Bool { get }             // the wizard's group page explains an empty list only once the read landed
 func placeSuggestions(for query: String) async -> [PlaceSuggestion]
 ```
 

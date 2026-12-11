@@ -49,7 +49,11 @@ struct RatingStars: View {
 
     /// "4.9", or "4,9" where the language writes it so.
     nonisolated static func text(_ rating: Double) -> String {
-        rating.formatted(.number.precision(.fractionLength(1)).locale(AppLocale.locale))
+        text(rating, locale: AppLocale.locale)
+    }
+
+    nonisolated static func text(_ rating: Double, locale: Locale) -> String {
+        RatingNumber.text(rating, locale: locale)
     }
 }
 

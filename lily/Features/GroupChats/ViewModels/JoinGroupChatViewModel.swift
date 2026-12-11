@@ -15,6 +15,17 @@ final class JoinGroupChatViewModel {
         case dead
         /// The link could not be read; the sheet offers another try.
         case failed
+
+        /// The state without the chat it carries, for what must change with the state alone: a preview read again
+        /// (a chat that filled up) leaves the sheet's content where it is.
+        var phase: LoadPhase {
+            switch self {
+            case .loading: .waiting
+            case .ready: .arrived
+            case .dead: .gone
+            case .failed: .failed
+            }
+        }
     }
 
     private(set) var state = State.loading

@@ -20,12 +20,13 @@ struct TournamentTile: View {
 }
 
 /// The public tournaments on Explore, under the groups carousel: a "Tournaments" heading with "See all" and one row of
-/// tiles, through `TileCarousel`, shown once the list has answered with at least one tournament.
+/// tiles, through `TileCarousel`, shown while there is at least one tournament to show: what the list answered, as
+/// the screen's filter leaves it.
 struct TournamentCarousel: View {
-    let viewModel: TournamentListViewModel
+    let tournaments: [Tournament]
 
     var body: some View {
-        TileCarousel(items: viewModel.visibleTournaments,
+        TileCarousel(items: tournaments,
                      title: AppBranding.Tournaments.title,
                      seeAll: DiscoverTournamentsDestination(),
                      seeAllIdentifier: AccessibilityIdentifiers.tournamentsSeeAll,
@@ -43,7 +44,7 @@ struct TournamentCarousel: View {
     let viewModel = dependencies.makeTournamentListViewModel(scope: .upcoming)
     NavigationStack {
         ContentScreen {
-            TournamentCarousel(viewModel: viewModel)
+            TournamentCarousel(tournaments: viewModel.visibleTournaments)
         }
     }
     .task { await viewModel.loadIfStale() }

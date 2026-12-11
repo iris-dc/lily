@@ -2,6 +2,8 @@ import Foundation
 
 /// Identifiers of the tournament screens; a UI test that reads one mirrors the literal by hand.
 nonisolated extension AccessibilityIdentifiers {
+    /// The map of the place on the tournament's page; a tap hands the spot to Apple Maps.
+    static let tournamentDetailMap = "tournament-detail-map"
     /// The Explore carousel and its "See all".
     static let tournamentCarousel = "tournament-carousel"
     static let tournamentsSeeAll = "tournaments-see-all"

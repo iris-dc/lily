@@ -146,7 +146,7 @@ struct ChatViewModelLifecycleTests {
     }
 
     /// A room the cache holds is never awaited, even one that holds nothing (a chat made a moment ago, a cleared
-    /// one): it opens on its empty state from the first frame and through its catch-up, not on a spinner.
+    /// one): it opens on its empty state from the first frame and through its catch-up, not on a wait.
     @Test func aCachedRoomThatHoldsNothingIsNotAwaited() async {
         let (harness, viewModel) = await makeHarness(cached: [])
         #expect(viewModel.room.hasHistory && viewModel.rows.isEmpty)

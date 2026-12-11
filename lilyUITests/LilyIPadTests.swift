@@ -59,7 +59,7 @@ final class LilyIPadTests: LilyUITestCase {
 
     /// Polls the window until it is wider than tall (or the reverse), for up to five seconds.
     @MainActor
-    private func waitForOrientation(landscape: Bool) {
+    func waitForOrientation(landscape: Bool) {
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
             let frame = app.windows.firstMatch.frame

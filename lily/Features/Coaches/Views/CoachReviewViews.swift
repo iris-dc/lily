@@ -2,11 +2,12 @@ import SwiftUI
 
 /// The reviews on a coach's page: "Write a review" while the caller has a session with the coach to review, the
 /// average with its distribution, the newest reviews, and the way to all of them. A coach nobody reviewed gets one
-/// quiet line instead.
+/// quiet line instead. The average is the coach's and draws at once; the reviews fade in under it when their
+/// page answers.
 struct CoachReviewsSection: View {
     let rating: CoachRating
     let reviews: [CoachReview]
-    /// The first page answered; until then a spinner stands where the cards will.
+    /// The first page answered; until then the cards' place stands empty.
     let hasLoaded: Bool
     /// Asks for the reviews again; set once the first page failed, when no request is out to wait for.
     var onRetry: (() -> Void)?
@@ -32,6 +33,7 @@ struct CoachReviewsSection: View {
                 if rating.hasReviews {
                     CoachRatingSummary(rating: rating)
                     cards
+                        .arrivalFade(on: arrival)
                 } else {
                     GlassCard {
                         Text(AppBranding.Coaches.Find.noReviews)
@@ -44,25 +46,32 @@ struct CoachReviewsSection: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.coachReviews)
     }
 
+    /// Where the first page stands, as the cards' fade is keyed: awaited, answered, or failed with the retry out.
+    private var arrival: ListState {
+        ListState(isInitialLoad: onRetry == nil, isEmpty: !hasLoaded, loadFailed: onRetry != nil)
+    }
+
     @ViewBuilder private var cards: some View {
         if hasLoaded {
-            ForEach(reviews) { review in
-                CoachReviewCard(review: review, onReport: reportAction(review))
-            }
-            if let seeAll {
-                ChevronLink(value: seeAll) {
-                    Text(Copy.seeAllReviews(rating.count))
-                        .font(LilyTheme.Fonts.caption)
-                        .tappableLabel()
+            VStack(spacing: DesignTokens.Spacing.md) {
+                ForEach(reviews) { review in
+                    CoachReviewCard(review: review, onReport: reportAction(review))
                 }
-                .accessibilityIdentifier(AccessibilityIdentifiers.coachReviewsSeeAll)
+                if let seeAll {
+                    ChevronLink(value: seeAll) {
+                        Text(Copy.seeAllReviews(rating.count))
+                            .font(LilyTheme.Fonts.caption)
+                            .tappableLabel()
+                    }
+                    .accessibilityIdentifier(AccessibilityIdentifiers.coachReviewsSeeAll)
+                }
             }
         } else if let onRetry {
             Button(AppBranding.Groups.tryAgain, action: onRetry)
                 .lilyTextButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.coachReviewsRetry)
         } else {
-            ProgressView()
+            LoadingSpace()
                 .padding(.vertical, DesignTokens.Spacing.lg)
         }
     }

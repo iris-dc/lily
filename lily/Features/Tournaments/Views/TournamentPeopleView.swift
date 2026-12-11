@@ -8,7 +8,9 @@ nonisolated struct TournamentPeopleDestination: Hashable {
 
 /// Everyone in a tournament: the entries in seed order (`TournamentEntriesSegment`), each person opening their
 /// profile, "Join team" on a team with room, and the organiser's removals asked about here. Reads the detail's own
-/// view model, so an entry made there is already in the list.
+/// view model, so an entry made there is already in the list. Every opener hands over a tournament to draw (the
+/// loaded detail, or the copy the pushed value carries), so the list never waits whole; a tournament that is gone
+/// says so in the list's place.
 struct TournamentPeopleView: View {
     /// `@State`, not a `let`: the registering stack's re-render re-runs the destination closure with a fresh model,
     /// which would replace the loaded entries; the first one survives.
@@ -23,22 +25,16 @@ struct TournamentPeopleView: View {
 
     var body: some View {
         ContentScreen {
-            ScrollView {
-                if let detail = viewModel.shownDetail, !viewModel.isPreviewing {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-                        organiserSection(detail.tournament)
-                        TournamentEntriesSegment(viewModel: viewModel,
-                                                 detail: detail,
-                                                 onRemove: { confirmation = .removeEntry($0) })
-                    }
-                    .padding(DesignTokens.Layout.detailMargin)
-                    .readableColumn()
+            // The opener's copy and the loaded detail are one phase, so the list keeps its place as the entries
+            // land; what has no tournament to draw (it is gone) takes the list's place.
+            Group {
+                if let tournament = viewModel.tournament {
+                    list(tournament)
                 } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .padding(DesignTokens.Layout.detailMargin)
+                    TournamentEmptyState(phase: viewModel.phase, onRetry: retryLoad)
                 }
             }
+            .arrivalFade(on: viewModel.phase)
         }
         .navigationTitle(viewModel.tournament?.isTeam == true ? Copy.teamsSection : Copy.playersSection)
         .navigationBarTitleDisplayMode(.inline)
@@ -51,6 +47,36 @@ struct TournamentPeopleView: View {
                    Button(AppBranding.Forms.cancel, role: .cancel) {}
                },
                message: { _ in })
+    }
+
+    private func list(_ tournament: Tournament) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                organiserSection(tournament)
+                // The opener's copy names the organiser, so their row stands while the entries land under it.
+                entries
+                    .arrivalFade(on: viewModel.detail != nil)
+            }
+            .padding(DesignTokens.Layout.detailMargin)
+            .readableColumn()
+        }
+    }
+
+    /// The entries once the detail answered; until then the room kept for them, where a load that failed over the
+    /// opener's copy offers its Try again.
+    @ViewBuilder private var entries: some View {
+        if let detail = viewModel.detail {
+            TournamentEntriesSegment(viewModel: viewModel,
+                                     detail: detail,
+                                     onRemove: { confirmation = .removeEntry($0) })
+        } else {
+            TournamentPreviewRoom(loadFailed: viewModel.previewLoadFailed, onRetry: retryLoad)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func retryLoad() {
+        Task { await viewModel.load() }
     }
 
     /// The organiser leads the list, like an event's host: their row opens their profile (never the caller's own).

@@ -24,11 +24,13 @@ struct AttachmentImageLoadTests {
                          previewDirectory: previewDirectory) { [clock] in clock.now }
     }
 
-    private func attachment(on backend: StubBackend, thumbnail: Bool = true) -> lily.Attachment {
+    private func attachment(on backend: StubBackend,
+                            thumbnail: Bool = true,
+                            expiresIn seconds: TimeInterval = 3600) -> lily.Attachment {
         .fixture(id: "a1",
                  url: backend.baseURL.appending(path: "/chat/g1/a1"),
                  thumbnailUrl: thumbnail ? backend.baseURL.appending(path: "/chat/g1/a1/thumb") : nil,
-                 expiresAt: clock.now.addingTimeInterval(3600))
+                 expiresAt: clock.now.addingTimeInterval(seconds))
     }
 
     private func pixels(of image: UIImage?) throws -> (width: Int, height: Int) {
@@ -55,6 +57,7 @@ struct AttachmentImageLoadTests {
         #expect(handed != nil && box.image === handed)
         #expect(!box.failed && !box.isLoading)
         #expect(backend.requests.isEmpty, "a cache hit downloads nothing")
+        #expect(!box.wasFetched, "what the device held is drawn at once")
     }
 
     @Test func aRefusedDownloadFailsWithoutAPicture() async {
@@ -64,6 +67,7 @@ struct AttachmentImageLoadTests {
 
         #expect(handed == nil && box.image == nil)
         #expect(box.failed && !box.isLoading)
+        #expect(box.wasFetched, "the failed glyph of a fetch fades in")
     }
 
     @Test func bytesThatAreNoPictureFail() async {
@@ -74,6 +78,38 @@ struct AttachmentImageLoadTests {
         #expect(handed == nil && box.image == nil && box.failed)
         #expect(backend.requests.count == 1, "the bytes were fetched once and refused by the decoder")
         #expect(logger.messages(in: .chat, at: .warning).isEmpty, "only a picture over the pixel cap warns")
+        #expect(box.wasFetched, "bytes the cache did not hold were fetched, whatever they turn out to be")
+    }
+
+    /// The tile reads the answer in the frame the wait ends in, so it stands while the fetch is still out: here the
+    /// link's refresh, held before any byte is asked for.
+    @Test func aFetchIsKnownBeforeItLands() async {
+        let backend = StubBackend(json: "never asked")
+        let loader = makeLoader(backend)
+        chat.holdsRequests = true
+
+        let task = Task {
+            await box.load(attachment(on: backend, expiresIn: 30), variant: .thumbnail, in: message, through: loader)
+        }
+        await settle(until: { chat.refreshRequests.count == 1 })
+
+        #expect(box.wasFetched && box.isLoading, "known while nothing has landed")
+        chat.releaseRequests()
+        _ = await task.value
+        #expect(box.wasFetched && box.failed, "a link the backend no longer refreshes fails, and its glyph fades in")
+    }
+
+    /// The answer is each load's own: a box whose fetch failed draws at once what the cache holds by the next load.
+    @Test func aLoadTheCacheServesAfterAFetchIsDrawnAtOnce() async throws {
+        let backend = StubBackend(status: 404)
+        let loader = makeLoader(backend)
+        await box.load(attachment(on: backend), variant: .thumbnail, in: message, through: loader)
+        #expect(box.wasFetched && box.failed)
+
+        try await cache.store(png(), for: "a1", variant: .thumbnail)
+        await box.load(attachment(on: backend), variant: .thumbnail, in: message, through: loader)
+
+        #expect(!box.wasFetched && box.image != nil && !box.failed)
     }
 
     /// The bound follows the variant asked for through the loader's substitution of the full object.
@@ -88,6 +124,7 @@ struct AttachmentImageLoadTests {
 
         #expect(try pixels(of: handed) == (512, 384))
         #expect(backend.requests.isEmpty, "the cached full object serves the tile")
+        #expect(!box.wasFetched, "and counts as held, though no thumbnail is")
     }
 
     @Test func theViewerDecodesAtThePicturesSide() async throws {
@@ -123,6 +160,7 @@ struct AttachmentImageLoadTests {
 
         #expect(handed == nil && box.failed && !box.isLoading)
         #expect(backend.requests.isEmpty, "never the whole clip for a frame")
+        #expect(!box.wasFetched, "nothing was fetched, so the stand-in is drawn at once")
     }
 
     /// A cancelled caller's refusal leaves the box as it was, never failed. Deterministic: the task inherits the main actor

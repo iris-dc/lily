@@ -1,7 +1,7 @@
 import Foundation
 
 /// The fourth fixture: Ines's "Moabit Badminton Open", a public singles knockout just announced with nobody entered
-/// yet, so the detail's empty entries state (and the segment slot it shares with the loading spinner) is reachable on
+/// yet, so the detail's empty entries state (and the segment slot it shares with a loading preview) is reachable on
 /// a mock run. The caller is not in it; it lists on Explore after the Kickers Cup (it starts later and sits a touch
 /// further from the demo centre). A file of its own, like the Padel Open, so the fixture enum stays under the limits.
 nonisolated extension MockTournamentFixtures {

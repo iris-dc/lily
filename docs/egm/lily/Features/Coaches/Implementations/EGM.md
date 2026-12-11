@@ -42,6 +42,14 @@ coach under the profile's name. The composition root starts that mock account un
 `lily/App/AppDependencies+Repositories.swift`). No remote type changed: the backend's `DISPLAY_NAME_REQUIRED`
 on `PUT /api/me/coach` arrives as `.displayNameRequired` through the shared mapping.
 
+The first frame of a coach's page (2026-12-10) added two types and their no-op twins, as the tournaments'
+detail has them ([Tournaments Implementations](../../Tournaments/Implementations/EGM.md)):
+`InMemoryCoachCache`, the coaches the app read this session by id, and `CoachPreloader`, which fetches ahead
+the coaches the cards of My sessions open. Both are built once by the composition root and told when the
+session ends (`lily/App/AppDependencies+Coaches.swift:CoachDependencies.sessionObservers`). The cache is
+`@Observable`, so a page that is already open draws a coach the moment one is stored; each no-op twin has its
+own file, as `NoOpCoachFilterStore` has.
+
 ## Interface
 
 - `[lily/Features/Coaches/Implementations/RemoteCoachRepository.swift:RemoteCoachRepository]`,
@@ -77,6 +85,18 @@ on `PUT /api/me/coach` arrives as `.displayNameRequired` through the shared mapp
 - `[lily/Features/Coaches/Implementations/NoOpCoachFilterStore.swift:NoOpCoachFilterStore]` (2026-12-06): `final
   class NoOpCoachFilterStore: CoachFilterStore` with no stored state; the default `filterStore` of
   `CoachListViewModel.init` and of `FilterStores` (`lily/App/AppDependencies+Events.swift`).
+- `[lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache]` (2026-12-10): `@Observable
+  final class InMemoryCoachCache: CoachCache, SessionObserver`. `init(logger: any Logging, limit: Int =
+  AppConfig.Coaches.pageCacheLimit)`; `coach(id:)`, `store(_:)`, `remove(id:)`, `sessionDidEnd()`.
+- `[lily/Features/Coaches/Implementations/NoOpCoachCache.swift:NoOpCoachCache]` (2026-12-10): `final class
+  NoOpCoachCache: CoachCache` with no stored state, the default `cache` of `CoachPageViewModel.init` and
+  `CoachListViewModel.init`.
+- `[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader]` (2026-12-10): `final class
+  CoachPreloader: CoachPreloading, SessionObserver`. `init(repository: any CoachRepository, cache: any CoachCache,
+  identity: any IdentityProvider, changes: ChangeTracker, logger: any Logging)`; `preload(coachesOf:)`,
+  `sessionDidEnd()`.
+- `[lily/Features/Coaches/Implementations/NoOpCoachPreloader.swift:NoOpCoachPreloader]` (2026-12-10): `final class
+  NoOpCoachPreloader: CoachPreloading`, the default `preloader` of `MySessionsViewModel.init`.
 
 ## Invariants
 
@@ -248,6 +268,41 @@ on `PUT /api/me/coach` arrives as `.displayNameRequired` through the shared mapp
   session.
 - `[lily/Features/Coaches/Implementations/NoOpCoachFilterStore.swift:NoOpCoachFilterStore.load]` (2026-12-06):
   always `nil`; `save` and `clear` do nothing.
+- `[lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache.store]` (2026-12-10): in
+  memory only, one coach per id, the last stored. Bounded by `limit` (`AppConfig.Coaches.pageCacheLimit`, 120:
+  room for two of Find's answers and the coaches of the caller's bookings): a store over the limit evicts the
+  least recently stored id; a read does not refresh an id's place. `remove(id:)` forgets one coach (a page
+  found them gone). `sessionDidEnd()` empties it, so the next caller's pages start from their own reads. A
+  guest's reads are kept too: a coach is anyone's to read. The coaches it holds are its one observed property
+  (the order of the ids is not observed): whoever read `coach(id:)` inside an observation is told of every
+  store, removal and sweep, whichever id it was for. `NoOpCoachCache` answers `nil`, keeps nothing and so has
+  nothing to observe [`lily/Features/Coaches/Implementations/NoOpCoachCache.swift:NoOpCoachCache`].
+- `[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.preload(coachesOf:)]` (2026-12-10):
+  returns at once. A guest asks for nothing. Of the bookings, in the order given, it takes the coaches that
+  need a read (`needsCoach(of:)`: the coach's account is not gone, no read of the id is out, none failed this
+  session and the cache holds no coach for it) and starts one read each while fewer than
+  `AppConfig.Coaches.pagePreloadLimit` (6) coaches are out (`hasRoom`): the bound is on what is out together,
+  whichever calls started it, not on one call. Only what is out (`tasks`) and what failed (`failed`) is
+  remembered: the cache remembers a success, so a coach it let go since (pushed out by newer ones, removed) is
+  fetched ahead again, and a failure is never retried in its session; a coach that found no room is taken by a
+  later call. An answer is stored only when the task was not cancelled, the caller is still the one who asked,
+  the count of changes to coaches (`changes.version`) is the one the read was sent at (for a coach's first
+  read, the one the list was offered at), and the cache still holds no coach for the id. A change recorded
+  meanwhile may be newer than the answer: a page that has just found the coach gone removes them from the
+  cache and records one, and the late answer must not put them back. Such an answer is dropped and the coach
+  is asked for once more, in the same task (the id stays out and keeps its place under the bound), at the
+  count of changes read then: a list offered while the first read was out started nothing for the id, and may
+  not be offered again. One more read for each task, never a loop: an answer a second change overtook as well
+  is dropped, and the id, neither out nor failed, is left to a later call. Nothing is asked again for a caller
+  who left or after the session's end, since only an answer that is still the asker's counts as overtaken. A
+  page that read the coach meanwhile asked later, and its copy stays. A failure is noted only for the caller
+  who asked, while their session lasts. `sessionDidEnd()` cancels the reads still out and forgets the
+  failures; a read the session's end cancelled leaves the task table alone, since the next session may be
+  asking for the same id
+  [`lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.fetch`,
+  `lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.ask`,
+  `lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.hasRoom`,
+  `lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.sessionDidEnd`].
 
 ## Side Effects
 
@@ -311,6 +366,16 @@ on `PUT /api/me/coach` arrives as `.displayNameRequired` through the shared mapp
   "Coach filter restored; active: <flag>" and "Stored coach filter cleared", warning "Stored coach filter could
   not be read; using the defaults: <error>" and "Coach filter could not be stored: <error>". The criteria
   themselves are never logged. `NoOpCoachFilterStore` has no side effect.
+- `InMemoryCoachCache` (2026-12-10) holds memory alone and logs under `.cache` at debug: "Coach <id> left the
+  coach cache (over <limit> kept)" and "Coach cache cleared with the session (<n> coaches)". `CoachPreloader`
+  (2026-12-10) calls `repository.coach(id:)`, one unstructured `Task` per coach held in its table and holding
+  it weakly (one read, or two when a change to coaches overtook the first answer), and reports nothing to the
+  popup. Logs: `.cache` debug "Coach <id> fetched ahead for their page", "Coach <id> fetched ahead before a
+  change to coaches; dropped and asked for again", "Coach <id> fetched ahead before a change to coaches again;
+  left to the next list" and "Coach <id> fetched ahead was read by a page meanwhile; dropped"; `.coaches`
+  "Coach <id> could not be fetched ahead: <error>", at warning for a coach who is gone (`.coachNotFound`, a
+  refusal an old booking's card expects) and at error for any other failure; a cancellation, and a failure for
+  a caller who left, are silent. The no-op twins have no side effect.
 
 ## Verification
 
@@ -363,3 +428,31 @@ on `PUT /api/me/coach` arrives as `.displayNameRequired` through the shared mapp
   a rename to pin that the second save moves the stored name. As rendered, against the mock world
   (`./scripts/ci.sh ui`): `LilyCoachingTests.testBecomingACoachLandsOnCoaching` ends on Find listing the new
   coach under the name typed in the flow.
+- The cache and the fetch-ahead (2026-12-10), under `./scripts/ci.sh unit`:
+  `CoachCacheTests.theCacheKeepsTheNewestWithinItsLimitAndSweepsWithTheSession`
+  (`lilyTests/Coaches/CoachCacheTests.swift`: the eviction with its one debug line, `remove`, the sweep with
+  its line) and `CoachPreloaderTests` (`lilyTests/Coaches/CoachPreloaderTests.swift`, over
+  `FakeCoachRepository.fetchedIDs`): `eachCoachTheCacheLacksIsFetchedOnce` (three bookings of two coaches, one
+  cached, offered three times: one read and one "fetched ahead" line),
+  `aCoachWhoCouldNotBeFetchedIsLoggedAndNotAskedForAgain` (a `.network` failure: one line at error and none
+  at warning, no second read in the session, a second one after `sessionDidEnd()`),
+  `aCoachWhoIsGoneIsLoggedAsARefusal` (`.coachNotFound`: one line at warning and none at error, no second
+  read), `aCoachTheCacheLetGoIsFetchedAheadAgain` (removed from the cache, offered again: a second read),
+  `aGuestAndADeletedCoachAskForNothing`, `oneListAsksForABoundedFew` (six of eight with the first call, the
+  rest with a call made once those answered, none twice), `anAnswerThatAPageReadOvertookIsDropped`,
+  `theSessionsEndDropsWhatIsOutAndTheNextCallerAsksAnew` and `anAnswerForAnotherCallerIsDropped`. What is
+  out together, and the answer a change overtook, with every read parked on
+  `FakeCoachRepository.coachHold` until the test lets it answer: `CoachPreloaderInFlightTests`
+  (`lilyTests/Coaches/CoachPreloaderInFlightTests.swift`): `noMoreThanABoundedFewAreOutAtATime` (eight
+  coaches offered twice while six reads are held: six reads; the other two after the release),
+  `anAnswerAChangeToCoachesOvertookIsDroppedAndAskedForAgain` (a change recorded and the list offered again
+  while the read is held: the first answer is not in the cache while the second read is held, one debug line
+  mentioning `before a change` and `asked for again`, the second answer is the one stored, two reads in
+  all), `aSecondChangeLeavesTheCoachToTheNextList` (a change during each read: two reads and no third, nothing
+  stored, one line mentioning `left to the next list`, and the next call reads again) and
+  `anAnswerDroppedForACallerWhoLeftIsNotAskedForAgain` (a change, then the caller a guest: one read; a change,
+  then `sessionDidEnd()` with the read still held: no read after it and nothing stored). That the
+  cache tells an observer of a store: `CoachCacheTests.aCoachStoredWhileThePageReadsShowsBeforeItsOwnAnswer`
+  (through a page's `coach`, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). No test drives the page's
+  "gone" and a late fetch-ahead together; the drop is pinned by the recorded change alone, and that the
+  second read of a coach who is gone ends in the warning is not walked.

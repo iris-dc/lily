@@ -161,24 +161,32 @@ preview root `makeMock` and one
   repositories.raisesReviewPrompt && navigation.shows(.coaches)` (the second term since the review-fix pass of
   2026-12-07: no prompt in a build whose shell draws no Coaches tab), `logger`, the default sleep) and
   `bookingNotices: BookingNoticeOpener` (where
-  a notice about a booking leads: `coach: myCoach`, `changes`, `navigation`, `logger`); its last statement
+  a notice about a booking leads: `coach: myCoach`, `changes`, `navigation`, `logger`) and, since 2026-12-10,
+  `cache: InMemoryCoachCache` (the coaches read this session by id, which a coach's page draws from: `logger`
+  and the default limit) and `preloader: CoachPreloader` (what fills that cache ahead of a tap on a booking's
+  card: `repository: repositories.coaches`, the same `cache`, `identity`, `changes`, `logger`); its last statement
   (2026-12-07) sets `navigation.lowersReviewSheet = { [reviewPrompt] in reviewPrompt.lower() }`, since the review
   is the shell's second sheet and a route that lowers the profile sheet lowers it too; `sessionObservers` is
-  `[myBookings, myCoach, reviewPrompt]` (`[myBookings, myCoach]` until 2026-12-07). What a screen takes, on
+  `[myBookings, myCoach, reviewPrompt, preloader, cache]` (`[myBookings, myCoach, reviewPrompt]` until
+  2026-12-10, `[myBookings, myCoach]` until 2026-12-07); the fetch-ahead and the cache it fills are told of
+  the session's end in one turn, so the order of those two decides nothing. What a screen takes, on
   `AppDependencies` (`lily/App/AppDependencies+Coaches.swift`):
   `coachRepository`, `myCoachRepository`, `bookingRepository` (the three boundaries), `coachChanges:
   ChangeTracker`, `myBookings: any BookingsStore`, `myCoach: any CoachProfileStore`, `bookingWriter: any
   BookingWriting` and, since 2026-12-07, `reviewPrompt: ReviewPrompt` (concrete: the shell binds its `presented`)
-  and `bookingNotices: any BookingNoticeOpening`; `makeCoachDependencies()` passes `navigation` and
+  and `bookingNotices: any BookingNoticeOpening`, and, since 2026-12-10, `coachCache: any CoachCache` and
+  `coachPreloader: any CoachPreloading`; `makeCoachDependencies()` passes `navigation` and
   `listSnapshots`. Since slice Y2 (2026-12-06) the same file
   holds the coaches screens' factories: `makeCoachListViewModel(snapshots: any ListSnapshotStore =
   NoOpListSnapshotStore()) -> CoachListViewModel` (Find's list: `coachRepository`, `identity`, `locationService`,
   `coachChanges`, `errorCenter`, `logger`, a `currencyCode` closure over `currency`, `filterStore:
-  coachFilterStore` and the snapshots; called once, by `makeShellLists()`), `makeCoachPageViewModel(for:
+  coachFilterStore` and the snapshots; since 2026-12-10 also `cache: coachCache`, so every coach the list
+  holds goes into the session's cache; called once, by `makeShellLists()`), `makeCoachPageViewModel(for:
   CoachDestination) -> CoachPageViewModel` (a coach's page: `conversations: makeConversationStarter()`,
   `recorder: interactionRecorder`, and `onChange: lists.coaches.replace`, so the coach the page just read goes
   back to Find's list; since slice Y5 of 2026-12-07 also `bookings: myBookings`, the caller's bookings behind
-  `any BookingsStore`, where the page finds the session "Write a review" is for),
+  `any BookingsStore`, where the page finds the session "Write a review" is for; since 2026-12-10 also `cache:
+  coachCache`, which the page draws from while it has no copy of the coach of its own),
   `makeCoachReviewsViewModel(for: CoachReviewsDestination) -> CoachReviewsViewModel` (since slice Y5 it is also
   handed `identity`, by which the list tells the caller's own review from one they may report, and `changes:
   coachChanges`, the counter the list reads again on), and
@@ -192,7 +200,8 @@ preview root `makeMock` and one
   `changes: coachChanges`, `errorCenter`, `logger`, the view model's default calendar and clock, and `onBooked:
   { [navigation] _ in navigation.showCoaches(.mySessions) }`, so a request that went through lands the caller on
   the Coaches tab's root with My sessions showing; one per call, built by the destination's closure) and
-  `makeMySessionsViewModel() -> MySessionsViewModel` (`store: myBookings`, `writer: bookingWriter`, `logger`;
+  `makeMySessionsViewModel() -> MySessionsViewModel` (`store: myBookings`, `writer: bookingWriter`, `logger`
+  and, since 2026-12-10, `preloader: coachPreloader`, the fetch-ahead of the cards' coaches;
   one per call, and `MySessionsView` keeps the one it built). Both hand the view model the bookings store and
   the writer behind their protocols (`any BookingsStore`, `any BookingWriting`), never the concrete types
   (`lily/App/AppDependencies+Coaches.swift:AppDependencies.makeCoachScheduleViewModel`,
@@ -346,7 +355,8 @@ preview root `makeMock` and one
 - `finishWiring` sets `navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)` from the cached
   state, then registers observers in the order `groups.sessionObservers`, `coaches.sessionObservers` (2026-12-06:
   the caller's bookings and their own coach; since 2026-12-07, slice Y5, the review prompt after them, whose
-  `sessionDidEnd()` takes the review sheet down), `navigation`, `inviteLinks`
+  `sessionDidEnd()` takes the review sheet down; since 2026-12-10 the coaches' fetch-ahead and cache, which
+  drop what is out and what is held), `navigation`, `inviteLinks`
   (2026-12-02), `push.coordinator`, the
   recorder, `profile`, `interestsPrompt` (2026-12-01), `lists`, `listSnapshots`: the loader drains its downloads before the cache sweeps, the
   recorder flushes before the session ends, the snapshots clear last (the interests prompt's pending flag goes with
@@ -571,7 +581,15 @@ preview root `makeMock` and one
   `makeCoachingDashboardViewModel()` lists the mock world's two requests and its agreed session, and an approval
   moves a request among the agreed ones). `makeCoachingScheduleViewModel()` and a stored coach's
   `makeCoachProfileEditor()` have no test under `lilyTests/App`: their view models are pinned under
-  `lilyTests/Coaches` over `lilyTests/Support/CoachingHarness.swift`.
+  `lilyTests/Coaches` over `lilyTests/Support/CoachingHarness.swift`. With the first frame of a coach's page
+  (2026-12-10), in the same suite: `theCoachCacheIsFilledByFindAndTheFetchAheadAndEmptiedWithTheSession`, the
+  cache and the fetch-ahead as wired. After Find's load `coachCache` holds every listed coach (`cache:` of
+  `makeCoachListViewModel`); a page of `makeCoachPageViewModel(for:)` made by id alone draws one of them
+  (`cache:` there); with the booked coaches removed from the cache the page has none, and
+  `makeMySessionsViewModel().preloadCoaches()` brings both back (`preloader:` there), the open page drawing
+  its coach again; `coaches.sessionObservers` holds the preloader by identity; and a sign-out leaves the cache
+  without any of the mock coaches. The preloader's own end of session is pinned in
+  `lilyTests/Coaches/CoachPreloaderTests.swift`, not through the root.
 - Reviews and booking notices (2026-12-07, slice Y5): `lilyTests/App/AppDependenciesCoachNoticeTests.swift`, on
   the mock world through the root. `theMockRaisesThePromptOnlyWhenAskedTo`: a plain mock run has a session to
   review and no prompt candidate, one launched with `-mock-review-prompt` has it, and `makeDefault(arguments: [])`

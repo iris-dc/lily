@@ -118,8 +118,9 @@ struct ProfileView: View {
                         identifier: AccessibilityIdentifiers.profileActivity) { path.append(ActivityDestination()) }
     }
 
-    /// The name is the backend's, or the last one shown while the load runs: a glyph and a spinner stand in only for a
-    /// first load, nothing when it failed (the cards below still write); the glyph crossfades into the initials.
+    /// The name is the backend's, or the last one shown while the load runs: a glyph and an empty line stand in only
+    /// for a first load, nothing when it failed (the cards below still write); the name fades into its line as the
+    /// glyph crossfades into the initials.
     private func signedIn(_ user: AuthUser) -> some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             AvatarCircle(initials: profile.displayName?.initials ?? "",
@@ -128,7 +129,7 @@ struct ProfileView: View {
                 if let name = profile.displayName {
                     Text(name).font(LilyTheme.Fonts.cardTitle)
                 } else if profile.isLoading {
-                    ProgressView().controlSize(.small)
+                    LoadingSpace()
                 }
                 if let email = user.email {
                     Text(email).font(.subheadline).foregroundStyle(.secondary)

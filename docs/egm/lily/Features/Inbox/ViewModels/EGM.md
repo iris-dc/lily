@@ -16,7 +16,8 @@ holds no copy of the items; they live in
   `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), bookingNotices: any BookingNoticeOpening (2026-12-07), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })`.
 - State: `store`, `busyItemIDs: Set<String>` (answers in flight), `openingItemID: String?` (the reminder whose game
   is being fetched, the ownership notice or the booking notice being opened), `now`; derived `rows: [InboxTimelineRow]` (`InboxTimeline.rows(store.items)`), `hasOlder`,
-  `isLoadingOlder`, `loadFailed`, `isInitialLoad` (`!store.hasLoaded && !store.loadFailed`), `newestID`;
+  `isLoadingOlder`, `loadFailed`, `isInitialLoad` (`!store.hasLoaded && !store.loadFailed`), `listState: ListState`
+  (2026-12-10; `lily/Core/Changes/ListState.swift`), `newestID`;
   `isBusy(_ item: InboxItem) -> Bool`.
 - Actions: `appear() async`, `refresh() async`, `loadOlder() async` (answers nothing; the store's Bool is dropped),
   `noteNewItems() async`,
@@ -34,7 +35,12 @@ holds no copy of the items; they live in
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:refresh]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:noteNewItems]`.
 - `isInitialLoad` waits on the store's first answer or failure, not on `isLoading`, so the empty state never shows for
-  one commit before the spinner `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:isInitialLoad]`.
+  one commit before the wait `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:isInitialLoad]`.
+- `listState` (2026-12-10) is `ListState(isInitialLoad:isEmpty:loadFailed:)` over `isInitialLoad`, `rows.isEmpty`
+  and `loadFailed`: `.content` whenever a card is drawn, whatever a later load did; else `.loading` before the
+  first answer; else `.failed` or `.empty`. Emptiness is judged on the rows, so items of kinds this build cannot
+  draw are no content. The screen's fades are keyed by it
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:listState]`.
 - One answer per invite at a time: `answer` returns at once while the item is in `busyItemIDs`; a `TRY_AGAIN` is
   repeated once through `LostRace.attemptTwice` after `tryAgainDelay` (400 ms by default)
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:answer]`, `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
@@ -108,7 +114,12 @@ holds no copy of the items; they live in
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Inbox/InboxViewModelTests.swift`, `InboxViewModelTournamentTests.swift`,
-  `DeletionNoticeTests.swift`).
+  `DeletionNoticeTests.swift`). `listState` (2026-12-10) has a suite of its own,
+  `lilyTests/Inbox/InboxListStateTests.swift`: `aNeverLoadedInboxWaitsFirst`
+  (`.loading` before the view's task asked, `.empty` once an empty page answered),
+  `aFailingFirstLoadShowsTheFailureNotTheWait` (`.failed`), `theListStateFollowsTheCardsOnScreen` (`.content`,
+  kept through a reload that fails) and `anInboxOfNothingThisBuildCanDrawIsEmpty` (the store holds an item of an
+  unknown kind, no row is drawn, `.empty`).
 - `openBooking(for:)` (2026-12-07): `lilyTests/Coaches/BookingNoticeTests.swift`,
   `BookingNoticeTests.aTapOpensThePaneOfTheSideItWasWrittenFor` (a request's notice opens with `.coach`, an
   approval's with `.booker`, each with the booking's id and the source `notice <id>`; an item without its payload

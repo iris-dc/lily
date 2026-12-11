@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// Another person: their mark and name, "Message" for anyone but the caller, what they wrote about themselves, and what
-/// the two share: groups, games and tournaments. The view model decides what the caller may do; this draws it.
+/// the two share: groups, games and tournaments. The mark, the name and the button draw from what the opener knew;
+/// the rest fades in under them when the profile answers. The view model decides what the caller may do; this
+/// draws it.
 struct UserProfileView: View {
     @State private var viewModel: UserProfileViewModel
     let dependencies: AppDependencies
@@ -19,7 +21,11 @@ struct UserProfileView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     header
-                    content
+                    // The header stays out of the fade, so the answer changes nothing above what it brings.
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                        content
+                    }
+                    .arrivalFade(on: viewModel.phase)
                 }
                 .padding(.vertical, DesignTokens.Spacing.xl)
                 .readableColumn()
@@ -49,8 +55,8 @@ struct UserProfileView: View {
         .padding(.horizontal, DesignTokens.Layout.screenMargin)
     }
 
-    /// Opens (or reopens) the direct conversation from the pinned bar, like a detail's primary action; no spinner,
-    /// only the second tap is guarded.
+    /// Opens (or reopens) the direct conversation from the pinned bar, like a detail's primary action; it keeps its
+    /// look in flight, only the second tap is guarded.
     private var messageButton: some View {
         AsyncButton(action: { await viewModel.message() },
                     label: { Label(Copy.message, systemImage: DesignTokens.Symbols.chat) })
@@ -58,11 +64,11 @@ struct UserProfileView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.profileMessage)
     }
 
-    /// The bio and what the two share, once the profile answered: one spinner, or one retry, for all of it.
+    /// The bio and what the two share, once the profile answered: one wait, or one retry, for all of it.
     @ViewBuilder private var content: some View {
         switch viewModel.state {
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.lg)
         case .failed:

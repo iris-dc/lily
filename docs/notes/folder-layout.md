@@ -50,7 +50,10 @@ lily/
                  +CoachScreens (the tab's title, the rating label, Find, the filter, a coach's page), +CoachBooking
                  (the schedule page, the request sheet, My sessions), +Coaching (the become-a-coach flow, the
                  dashboard, the coach's hours and editors) and +CoachReviews (the review sheet and the booking
-                 notices); DesignTokens+Coaches; AccessibilityIdentifiers+Coaches; 2026-12-06 and 2026-12-07) and one `+Area` file per feature beyond these
+                 notices); DesignTokens+Coaches; AccessibilityIdentifiers+Coaches; 2026-12-06 and 2026-12-07) /
+                 AppBranding+Loading (what VoiceOver reads where content is still awaited), AppBranding+FilterLine
+                 (the words of the line that says Explore's filter is on) and AppBranding+LineHolder (the space that
+                 keeps one line's height where the words are not known yet; all three 2026-12-10) and one `+Area` file per feature beyond these
                  (`ls lily/Config` is the list; 2026-11-02) extension files so SwiftLint's type_body_length never trips on the four main types
   Core/
     Auth/        Models (AuthUser, AuthSession + StoredSession (guest, signed in, or signing out: a sign-out the pool has not confirmed yet),
@@ -63,7 +66,9 @@ lily/
                  ContentFreshness (the shared staleness rules: TTL, change version, caller, coarse position, retry cooldown; .standard
                  over AppConfig.Lists), StoreLoader (the app-lifetime stores' load skeleton: SingleFlight keyed by user +
                  ContentFreshness, a version that moved mid-request loaded once more), ListState (loading / empty / failed / content,
-                 what a list segment draws; held content wins over the first load's spinner); Interfaces (ListSnapshotStore +
+                 what a list segment draws; held content wins over the first load's spinner (a wait that draws nothing
+                 since 2026-12-10)), LoadPhase (waiting / arrived / gone / failed: the state of something read once,
+                 without what it carries, which a screen's arrivalFade runs on; 2026-12-10); Interfaces (ListSnapshotStore +
                  ListSnapshotKey: a list's last answer kept per caller for the first frame of the next launch), Implementations
                  (FileListSnapshotStore under Caches/ListSnapshots in the backend's JSON coding, NoOpListSnapshotStore for mock runs
                  and the lists that are no tab's)
@@ -107,7 +112,8 @@ lily/
                  +Profile / +GroupChats (2026-12-01) / +Coaches (2026-12-06)), ErrorCenter (drives the popup)
     Localization/ AppLanguage (the seven languages, the system's pick), LanguagePreference (system or fixed, a StoredChoice), AppLocale
                  (the process-wide language for lookups and formats; the region read per call), localized(_:) (the one lookup every
-                 line of copy goes through), LanguageStore (the user's choice, persisted and published)
+                 line of copy goes through), LanguageStore (the user's choice, persisted and published), RatingNumber (a
+                 rating as its number to one decimal in a locale, where a model and the stars both ask; 2026-12-10)
     Currency/    CurrencyPreference (system or a fixed ISO code, a StoredChoice; an unoffered stored code reads as system), CurrencyStore
                  (the currency prices are typed in and the price cap is judged in: the Profile choice, else the region's, else EUR)
     Preferences/ Interfaces (StoredChoice: a Profile choice kept in UserDefaults as one string, "system" or its code; ChoiceStore),
@@ -171,13 +177,20 @@ lily/
                  a colour of their own; RatingLine, the stars with the average and the count; 2026-12-06),
                  ToolbarSubmitButton (a draft's Add or Save in a navigation bar as a toolbar text action, for the
                  coach's editors; 2026-12-07), DetailHeader (with DetailTitle and DetailStatusChip drawn out of it,
-                 so a coach's page wears them too; 2026-12-06), ...), Interfaces
+                 so a coach's page wears them too; 2026-12-06), LoadingSpace (what stands where content is
+                 awaited: nothing to see, a small footprint of its own, "Loading" to VoiceOver), LoadPhaseRoom (the
+                 one switch from a LoadPhase to what stands in its room: that space, "gone" or "failed"; the
+                 loader's and the tournament screens'), LoaderScreen (a screen
+                 reached by a reference alone: the name on the bar at once, the detail fading in under a waiting
+                 screen that fades away; the group's and the event's loaders), FilterButtonLabel (a filter's toolbar
+                 glyph, filled in the accent beside the count of criteria while it narrows) and FilterLineBar (the
+                 line that names the criteria, with Reset; all five 2026-12-10), ...), Interfaces
                  (DraftSubmitting: what DraftSheet (through DraftScreen since 2026-12-03) reads from a form's view model;
                  PresentationProbing: whether anything is presented over the app's root, for whoever must not present
                  on top of it; 2026-12-07), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
                  TileGrid, FormSheet, UsableWidth, FlowArrangement (the pure wrapping arithmetic behind FlowLayout), HoneycombArrangement (the pure circle packing behind HoneycombLayout; 2026-12-02), PullUpPanelDrag (how PullUpPanel reads a drag: what a finished one asks for, where a flick was headed and how far the panel follows the finger; 2026-12-04), FloatingButtonLift (how far a floating button rises to stand above a panel that came up under it and how it gets there, and ridesAbovePanel, which rests the button over its container's bottom edge and carries it up and back down; the "+" on the Explore map; 2026-12-05), Binding+IsPresent
                  (confirmationDialog(item:)), HidesTabBarOnCompact + TabBarHiding (the stack root's animated tab-bar
-                 visibility, by the hiding screen's depth), TabBarFade (the bar's opacity, set through UIKit, and TabBarUnderlay, the dark band the bar floats over; 2026-12-04),
+                 visibility, by the hiding screen's depth), TabBarFade (the bar's opacity, set through UIKit, and TabBarUnderlay, the dark band the bar floats over; 2026-12-04; removed 2026-12-10),
                  PinnedBottomBar (standsOnTheWindow: a screen that hides the tab bar laid out against the
                  window's own bottom inset from the first frame of its push instead of the room the fading tab
                  bar still holds; pinnedBottomBar: a bar pinned at such a screen's foot; WindowFoot: the two
@@ -186,7 +199,12 @@ lily/
                  provider; 2026-12-05), RestsOnItsEnd (restsOnItsEnd(marker:): a scroll view that opens on its end
                  and is brought back to it after every change of size until a scroll takes it away, and ScrollEnd,
                  the pure rule of when it follows; the inbox; 2026-12-07), WindowPresentationProbe
-                 (PresentationProbing read off the windows' presented view controllers; 2026-12-07))
+                 (PresentationProbing read off the windows' presented view controllers; 2026-12-07),
+                 InPlaceFade (what a view draws, swapped in place by a fade whenever its key changes; out of
+                 SegmentFade, whose segmentFade(on:) goes through it), ArrivalFade (arrivalFade(on:), the same
+                 swap on a load's phase, and Animation.arrival, its curve) and DragAxis (DragAxis and DragAxisLock:
+                 which way a drag set off, one answer for the gestures that share it; the map panel's pages and
+                 its pull; all three 2026-12-10))
   Features/
     Landing/     First screen: the intro pager (IntroPager, IntroSlideView, IntroPageIndicator, IntroScreenFrame, IntroScreens),
                  the slides and their content (Models/IntroSlide, IntroContent, IntroFixtures, TapPulseCurve), LandingViewModel and the two
@@ -213,7 +231,9 @@ lily/
                  first shows (since 2026-12-08 while Find is the pane on screen)); the Coaches tab's own views are in
                  Features/Coaches
     Events/      Models (SportEvent with optional Price and SkillLevel, EventType and SkillLevel (both keeping a wire value this build does
-                 not know as unknown), EventFilter + PersistedEventFilter, DateWindow, Participation, MapFraming + PickerSettlePolicy (the
+                 not know as unknown), EventFilter (+ Explore: what its sports and radius leave of the tournaments and
+                 groups beside the games; 2026-12-10) + PersistedEventFilter, EventFilterLine (the filter in words, for
+                 the line that says it is on; 2026-12-10), DateWindow, Participation, MapFraming + PickerSettlePolicy (the
                  map's opening region; when a settle is the user's choice), EventMapStack (the events on one map spot,
                  one pin; 2026-11-06; games and tournaments alike since 2026-12-04) over MapEntry (what a pin stands for,
                  a game or a tournament, with the pin's glyph; 2026-12-04), MapTap (which pin a tap on the map is for:
@@ -224,6 +244,8 @@ lily/
                  MapCardListEdges (whether the map's card list runs past either edge and how
                  many cards wait below; 2026-11-06; removed 2026-12-04 with the card list), EventPanelAction (what the map
                  panel's main control offers: the detail's Participation, plus sign-in for a guest; 2026-12-04),
+                 MapPanelPaging (how the map's panel stands the things of one spot side by side as pages, and where a
+                 sideways drag lands; 2026-12-10),
                  EventsPresentation, EventDraft (with its editing init and Rules; the price field's text lives on it) and the
                  Create/UpdateEventPayloads, EventScope with its group case (and the scopes' wire names), EventParticipant, EventLocation
                  (the one distance rule of events, groups and tournaments), PlaceDraft (the shared place validation of the event and
@@ -232,7 +254,7 @@ lily/
                  create-form cases left with slice 3, 2026-11-11; the invite sheet the map's panel asks for, 2026-12-04, for an
                  event or a tournament); SportEvent and
                  EventDraft carry an optional EventGroupRef), Interfaces (EventRepository, EventFilterStore, EventDraftEditing),
-                 Implementations (remote and mock repositories, MockEventFixtures with the mock's participant names in MockEventFixtures+Participants and the per-event rooms and rosters in +Rooms, RemoteEventInviteRepository + MockEventInviteRepository (the InviteRepository seam over the event routes; 2026-11-15)),
+                 Implementations (remote and mock repositories, MockEventFixtures with the mock's participant names in MockEventFixtures+Participants, the per-event rooms and rosters in +Rooms and the two more games `-mock-shared-venue` puts on one spot in +SharedVenue (2026-12-10), RemoteEventInviteRepository + MockEventInviteRepository (the InviteRepository seam over the event routes; 2026-11-15)),
                  ViewModels (list with its filter and freshness extensions, detail with who is in, create, edit, EventLoaderViewModel (an event by id, 2026-11-15)), Views (cards, EventCardList (the
                  bare card list), list screen, map, detail with the host's Edit button, EventActionRow + EventLoaderView (the in-body chat and invite row, and the loader behind a pushed EventDestination; 2026-11-15), ParticipantRow, preview card (removed 2026-12-04), MapTapGesture (the map's own tap, heard as the finger lifts; 2026-12-04; over MapTapRecognizer in the same file since later that day: one finger that travels no further than the tap's slop), EventMapCardList (the
                  selected map stack's scrolling cards, in one glass panel with its header for several, and the "+N more" pill;
@@ -241,7 +263,9 @@ lily/
                  facts, the details, and the join, directions and invite) +
                  EventsMapHost (what the map needs from the screen it stands on: the makers, Explore's tournaments and the one
                  sheet slot; all three 2026-12-04) + MapPanelChrome (what a page takes from the panel: the host, the dismissal
-                 and the pager; 2026-12-04, out of EventMapPanelPage), filter button and sheet (EventFilterSheet, the full-screen form, 2026-11-05; over SkillLevelPicker, the one level picker), CreateButton (the floating "+": a menu of the kinds CreationWizardPolicy offers, each opening the wizard seeded — back with the third design round 2026-11-11 — or a plain one-tap event button when only events are flagged on), the Edit sheet (a thin wrapper over
+                 and the pager; 2026-12-04, out of EventMapPanelPage) + MapPanelPagesRow over MapPanelPagesLayout (the
+                 panel's pages in one row, the next one's edge showing, with the sideways drag and the tap on that
+                 edge that move between them; 2026-12-10), filter button and sheet (EventFilterSheet, the full-screen form, 2026-11-05; over SkillLevelPicker, the one level picker), CreateButton (the floating "+": a menu of the kinds CreationWizardPolicy offers, each opening the wizard seeded — back with the third design round 2026-11-11 — or a plain one-tap event button when only events are flagged on), the Edit sheet (a thin wrapper over
                  EventDraftSheet, itself a thin wrapper over the shared DraftSheet around the generic EventDraftForm, whose +Place file holds the Where
                  section and whose section contents are standalone views it recomposes: HostingGroupRow (the one group row of the
                  event and tournament forms), EventPlayersFields and EventDetailsFields (2026-11-10), EventFinishTimeControl (the optional finish-time control the wizard's When page shares, 2026-11-11)), PlaceNameField (the place name
@@ -427,13 +451,14 @@ lily/
                  behind a tapped match reminder), ViewModels
                  (TournamentList, TournamentDetail (+ Actions, + Entries, + Matches, + Standing: who the caller is to the
                  tournament and what that allows; since 2026-12-04 also the map panel's offer and show(_:), the list's
-                 newer copy taken quietly), CreateTournament,
+                 newer copy taken quietly; + Phase: the LoadPhase the detail and its entries list fade on,
+                 2026-12-10), CreateTournament,
                  EditTournament), Views (TournamentCard +
                  TournamentStatusChip + TournamentCardList, TournamentTile + TournamentCarousel, DiscoverTournamentsView,
                  TournamentMapPanelPage (one tournament in the Explore map's panel: the facts, the details, and the join,
                  directions and invite; 2026-12-04),
                  GroupTournamentsSegment, TournamentDetailView with TournamentHeader + TournamentFacts, TournamentActionRow (2026-11-15),
-                 TournamentEntriesSegment + EntryRow + TournamentSegmentSlot, TournamentResultsSegment over BracketView, StandingsTable and MatchList (all drawing MatchCell), MatchSheet
+                 TournamentEntriesSegment + EntryRow + TournamentSegmentSlot + TournamentPreviewRoom (the room kept under an opener's copy, or Try again; 2026-12-10; TournamentEmptyState, what a screen with no tournament to draw says, is in TournamentDetailView's file), TournamentResultsSegment over BracketView, StandingsTable and MatchList (all drawing MatchCell), MatchSheet
                  + MatchScheduleView (the organiser's time and place), TournamentParticipationControl + TournamentMenu, TeamNameSheet,
                  the Edit sheet over TournamentDraftSheet and TournamentDraftForm (+ Schedule; creating walks the wizard since
                  slice 3, 2026-11-11), whose sections recompose
@@ -452,7 +477,8 @@ lily/
                  as a value; WeekGrid with WeekSpan, the week a grid draws in the device's zone, its Line (a row of
                  cells, or the mark of the hours two rows skip) and EditorRows (the rows the coach's own grid draws
                  around what is open); CoachesSegment (the root's panes: Find, My sessions and, for a coach,
-                 Coaching); CoachFilter with PersistedCoachFilter (Find's filter and what is kept of it),
+                 Coaching); CoachFilter with PersistedCoachFilter (Find's filter and what is kept of it) and
+                 CoachFilterLine (the filter in words, for the line that says it is on; 2026-12-10),
                  CoachPriceScale (what the price slider spans), CoachFindState (what Find shows), CoachFacts (the
                  price line, the length, the next free start, CoachWeekdays) and CoachPageOffer (what the page's bar
                  offers); CoachDestinations (CoachDestination, CoachReviewsDestination, CoachScheduleDestination,
@@ -464,11 +490,14 @@ lily/
                  shownBookerName); CoachWizardStep (the become-a-coach flow's path entries, the step that owns an
                  issue, its chrome copy)), Interfaces (CoachRepository, MyCoachRepository, BookingRepository;
                  BookingsStore and CoachProfileStore, what a screen reads of the two stores; BookingWriting;
-                 CoachFilterStore; BookingNoticeOpening), Implementations (RemoteCoachRepository,
+                 CoachFilterStore; BookingNoticeOpening; since 2026-12-10 CoachCache, the coaches read this
+                 session kept for a page's first frame, and CoachPreloading, their fetch-ahead), Implementations (RemoteCoachRepository,
                  RemoteMyCoachRepository, RemoteBookingRepository; MockCoachRepository + MyCoach + Bookings, one world
                  behind the three boundaries; MockCoachFixtures + Bookings + Reviews, the plan's six coaches and the
                  caller's bookings relative to now; BookingWriter, the booking writes over CreateFlow, WriteGate and
-                 LostAnswer; UserDefaultsCoachFilterStore and NoOpCoachFilterStore), Services (BookingNoticeOpener,
+                 LostAnswer; UserDefaultsCoachFilterStore and NoOpCoachFilterStore; since 2026-12-10
+                 InMemoryCoachCache (bounded, cleared with the session) and NoOpCoachCache, CoachPreloader (the
+                 coaches My sessions' cards open, fetched ahead) and NoOpCoachPreloader), Services (BookingNoticeOpener,
                  where an inbox card, a tapped notification and a conversation's card about a booking land), State
                  (MyBookingsStore, the one source of the caller's bookings as the person who booked; MyCoachStore,
                  the one source of the caller's own coach, with its snapshot and its writes; ReviewPrompt, the one
@@ -542,7 +571,12 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  AppDependenciesCoachTests and AppDependenciesCoachNoticeTests, Navigation/ AppNavigationCoachesTests (what a
                  pane opens stands on the path; both shell sheets lowered), Shell/ ShellSyncCoachingTests, People/
                  ConversationStarterTests, Chat/ BookingRequestRowTests, Push/ BookingPushTests, UI/ RatingStarFillTests and
-                 UI/ ScrollEndTests (when a list that rests on its end follows it)); Support/ holds fakes
+                 UI/ ScrollEndTests (when a list that rests on its end follows it)); since 2026-12-10 Chat/
+                 ConversationListStateTests (what the Chats list shows under its inbox row), Inbox/ InboxListStateTests,
+                 Groups/ CandidateListContentTests (what a people sheet fades on), Events/ EventFilterExploreTests,
+                 EventFilterLineTests, EventListNarrowingTests and MapPanelPagingTests, Coaches/ CoachCacheTests,
+                 CoachPreloaderTests, CoachPreloaderInFlightTests (the fetch-ahead while its reads are out) and
+                 CoachFilterLineTests, UI/ DragAxisTests; Support/ holds fakes
                  (TestDoubles, AuthDoubles, FakeEventRepository, NetworkingDoubles, ChatDoubles, ChatFixtures, RealtimeHarness, RealtimeSocketDoubles (FakeEventsSocket + the transport harness), ShellDoubles,
                  StatisticsDoubles, GroupDoubles (with FakeInviteRepository), GroupViewModelDoubles with the shared GroupHarness and the
                  TermsCountingReporter every harness uses, InboxDoubles, PeopleDoubles, GroupChatDoubles (FakeGroupChatRepository, SpyRoomEnding, the
@@ -571,8 +605,9 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
                  + LilyUITestCase+Wizard (the creation wizard's walk: step waits, Next, submit, discard; 2026-11-10)
-                 + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests (+ Map: what a touch on the map does to the selected pin's panel, and the panel's own walks: pulled up, a guest's join leading to sign-in, a drag up, down and away, a join, a leave and an invite; 2026-12-04), LilySignInTests (+ Interests, the interests walks; 2026-12-02; + Fields, the password's eye, a change of step hiding a shown password and the half sheet that scrolls; 2026-12-03; since 2026-12-05, in place of the last, the sheet resting where the whole sign-up form shows),
-                 LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19), LilyChatTests (+ Attachments, + Composer, + Links (a web address as a link, the invite link opening its join sheet; 2026-12-03), + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
+                 + LilyUITestCase+Map (the map's pins and the panel a selected one pulls up: mapPin, zoomMapIn, selectOnMap; 2026-12-10)
+                 + MockIDs (the fixture row ids, 2026-11-02), LilySmokeTests (+ Map: what a touch on the map does to the selected pin's panel, and the panel's own walks: pulled up, a guest's join leading to sign-in, a drag up, down and away, a join, a leave and an invite; 2026-12-04; + Filter: the filter kept across a relaunch, the line that says it is on, the groups and tournaments it narrows; + MapPages: a stacked pin's pages, and the map under the facts of a detail page; both 2026-12-10), LilySignInTests (+ Interests, the interests walks; 2026-12-02; + Fields, the password's eye, a change of step hiding a shown password and the half sheet that scrolls; 2026-12-03; since 2026-12-05, in place of the last, the sheet resting where the whole sign-up form shows),
+                 LilyGroupsTests (+ Helpers, + TabBar: the tab-switch walk over an in-place chat; 2026-11-19; + HostedIn: the group reached from a game's "Hosted in" card; 2026-12-10), LilyChatTests (+ Attachments, + Composer, + Links (a web address as a link, the invite link opening its join sheet; 2026-12-03), + Polls, + Rows, + TabBar (the cover walk; 2026-11-19), + Viewer), LilyPeopleTests, LilyEventEditTests (+ Rooms, the event rooms and invites; 2026-11-15), LilyLanguageTests,
                  LilyTournamentTests (+ Helpers, + ActionRow), LilyDiscoverTests, LilyProfileTests, LilySettingsTests, LilyRosterTests, LilyStateTests,
                  LilyGroupChatTests (creating a group chat, the owner's and a member's walks; 2026-12-01; + Invites, the
                  link sheet and the join a link opens through `-open-url`; 2026-12-02), the coaches feature's four
@@ -585,7 +620,8 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  LilyChatTests + Inbox (where the inbox rests when it opens; 2026-12-07), TabShortcut (the tabs' ⌘
                  numbers by name) in LilyUITestCase+Screens and openCoachesTab() in LilyUITestCase; LilyIPadTests
                  (+ Coaches, the tab, the filter and the session request on a regular width; the close-out's iPad
-                 pass of the coaches feature): end-to-end walks against the real app in a simulator
+                 pass of the coaches feature; + Map, a stacked pin's panel as a column on a wide map, 2026-12-10):
+                 end-to-end walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer
 .github/         GitHub Actions workflow and the Dependabot config
@@ -627,7 +663,7 @@ Deleted: `Features/Profile/Views/LegalSheet.swift`. `ProfileDestinations.swift` 
 The owner's second round, 2026-12-04 (the why in `design-and-ui.md`, `shell-and-navigation.md` and
 `auth-and-backend.md`, same date), each added to its line above. New: `Core/UI/Components/GlassModifiers.swift`
 (`lilyGlass(_:in:)`, `glassUnderlay(_:in:)`), `Core/UI/Layout/TabBarFade.swift` (`TabBarFade`, `TabBarFadeAnchor`,
-`TabBarUnderlay`) and the tests `lilyTests/UI/TabBarFadeTests.swift`. No file was renamed or deleted: `CodeDigits`
+`TabBarUnderlay`) (`TabBarUnderlay` removed 2026-12-10) and the tests `lilyTests/UI/TabBarFadeTests.swift`. No file was renamed or deleted: `CodeDigits`
 sits in `CodeBoxesField.swift`, `PasswordFieldIdentifiers` in `PasswordField.swift`, and
 `lilyTests/UI/CodeBoxesFieldTests.swift` keeps its name around the renamed suite `CodeDigitsTests`.
 
@@ -914,3 +950,35 @@ create and a save answer), `lilyTests/Profile/ProfileNameTests.swift` (`DisplayN
 `Features/Coaches/State/ReviewPrompt.swift` (`show`, which `open` and the prompt's `raise` share: a sheet opened by
 hand is the asking too), with two cases in `lilyTests/Coaches/ReviewPromptSessionTests.swift`; the doc comments of
 `Features/Create/Views/CreationWizardView.swift` and `WizardPlaceMapRow.swift` lost their dated asides.
+
+**The owner's corrections of 2026-12-10 (the why in `design-and-ui.md`, `events.md`, `shell-and-navigation.md`,
+`chat.md`, `inbox-people-and-push.md`, `groups.md`, `tournaments.md`, `coaches.md`, `profile-and-feedback.md`,
+`localization.md` and `build-test-and-simulator.md`, same date), each added to its line above.** New, for the rule against
+spinners: `Core/UI/Components/LoadingSpace.swift` and `LoaderScreen.swift`, `Core/UI/Layout/InPlaceFade.swift`
+(the modifier that was private to `SegmentFade.swift`) and `ArrivalFade.swift`, `Core/Changes/LoadPhase.swift`,
+`Config/AppBranding+Loading.swift`, `Features/Tournaments/ViewModels/TournamentDetailViewModel+Phase.swift`. For
+the filter that says it is on and narrows all of Explore: `Core/UI/Components/FilterButtonLabel.swift` and
+`FilterLineBar.swift`, `Config/AppBranding+FilterLine.swift`, `Features/Events/Models/EventFilterLine.swift` and
+`EventFilter+Explore.swift`, `Features/Coaches/Models/CoachFilterLine.swift`. For the map panel's pages:
+`Features/Events/Models/MapPanelPaging.swift`, `Features/Events/Views/MapPanelPagesRow.swift` and
+`MapPanelPagesLayout.swift`, `Core/UI/Layout/DragAxis.swift`,
+`Features/Events/Implementations/MockEventFixtures+SharedVenue.swift`. For a coach's page that never opens
+empty: `Features/Coaches/Interfaces/CoachCache.swift` and `CoachPreloading.swift`,
+`Features/Coaches/Implementations/InMemoryCoachCache.swift`, `NoOpCoachCache.swift`, `CoachPreloader.swift` and
+`NoOpCoachPreloader.swift`. Tests: `lilyTests/Chat/ConversationListStateTests.swift`,
+`lilyTests/Inbox/InboxListStateTests.swift` (two of its cases moved from `InboxViewModelTests.swift`),
+`lilyTests/Groups/CandidateListContentTests.swift`, `lilyTests/Events/EventFilterExploreTests.swift`,
+`EventFilterLineTests.swift`, `EventListNarrowingTests.swift` and `MapPanelPagingTests.swift`,
+`lilyTests/Coaches/CoachCacheTests.swift`, `CoachPreloaderTests.swift` and `CoachFilterLineTests.swift`,
+`lilyTests/UI/DragAxisTests.swift`; the UI files `lilyUITests/LilySmokeTests+Filter.swift`,
+`LilySmokeTests+MapPages.swift`, `LilyGroupsTests+HostedIn.swift`, `LilyIPadTests+Map.swift` and
+`LilyUITestCase+Map.swift` (`mapPin`, `zoomMapIn` and `selectOnMap`, out of `LilySmokeTests+Map.swift`, where
+they were private). Types that joined existing files: `TournamentEmptyState` (`TournamentDetailView.swift`),
+`TournamentPreviewRoom` (`TournamentEntriesSegment.swift`), `DeleteAccountViewModel.Stage`. Gone without a
+file: `TabBarUnderlay` (`TabBarFade.swift`), the transcript's `olderPageSlot` and `spinner` with
+`DesignTokens.Layout.olderPageSlotHeight`, and every `ProgressView`; `FirstPageReveal.showsSpinner` is
+`isWaiting`. No file was renamed or deleted. After the second review, later the same day, four more new files:
+`Core/UI/Components/LoadPhaseRoom.swift` (the one `LoadPhase`-to-room switch, which `LoaderScreen` and
+`TournamentEmptyState` both use),
+`Core/Localization/RatingNumber.swift` (so `CoachFilterLine`, a model, no longer asks `RatingStars`, a view),
+`Config/AppBranding+LineHolder.swift` and `lilyTests/Coaches/CoachPreloaderInFlightTests.swift`.

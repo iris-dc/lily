@@ -35,6 +35,28 @@ struct PollTests {
         #expect(voters.voters(for: poll.options[1]) == nil, "an option the answer left out")
     }
 
+    /// The voters sheet stands at its size before the answer: a blank row per vote the message counts.
+    @Test func anOptionHoldsARowPerCountedVoteUntilItsVotersAreKnown() {
+        let poll = Poll.fixture(votes: [3, 0])
+        let blanks: [PollVoters.Voter?] = [nil, nil, nil]
+
+        #expect(poll.options[0].voterSlots(in: nil) == blanks)
+        #expect(poll.options[1].voterSlots(in: nil).isEmpty, "no vote counted: the sheet says so at once")
+        #expect(Poll.Option(id: "9", text: "Drifted", votes: -1).voterSlots(in: nil).isEmpty, "never a negative count")
+    }
+
+    /// Once the answer is in, the rows are its voters in its order, whatever the message counted.
+    @Test func anOptionsRowsAreItsVotersOnceTheyAreKnown() {
+        let poll = Poll.fixture(votes: [3, 0])
+        let jonas = PollVoters.Voter(userId: "u-3", name: "Jonas")
+        let marta = PollVoters.Voter(userId: "u-2", name: "Marta")
+        let voters = PollVoters(options: [.init(id: poll.options[0].id, voters: [jonas, marta])])
+        let listed: [PollVoters.Voter?] = [jonas, marta]
+
+        #expect(poll.options[0].voterSlots(in: voters) == listed, "two listed where the message counted three")
+        #expect(poll.options[1].voterSlots(in: voters).isEmpty, "an option the answer left out has no voters")
+    }
+
     @Test func aDraftNeedsAQuestionAndTwoDistinctOptions() {
         var draft = PollDraft()
         draft.question = "  Which court?  "

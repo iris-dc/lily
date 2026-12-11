@@ -115,7 +115,7 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   watermark, else the newest page is loaded; `historyLoadFailed` is set only when the error is not a cancellation
   and does not end room access. `isAwaitingHistory` is false for a room the cache holds (`room.hasHistory`),
   whatever it holds and while its catch-up runs too, since a catch-up only adds to it: a chat made a moment ago
-  opens on its empty state, not on a spinner; for any other room it is `isLoadingHistory || (!hasLoadedHistory &&
+  opens on its empty state, not on a wait; for any other room it is `isLoadingHistory || (!hasLoadedHistory &&
   !historyLoadFailed)`. `[ChatViewModel+History.swift:ChatViewModel.holdsHistory]` is `room.hasHistory ||
   hasLoadedHistory`: the cache held the history or a load brought it.
 - `[ChatViewModel+History.swift:ChatViewModel.loadOlder]` One older page in flight at a time: answers `false` while

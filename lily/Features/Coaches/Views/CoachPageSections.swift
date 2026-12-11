@@ -1,24 +1,56 @@
 import SwiftUI
 
 /// The centred top of a coach's page: the initials in a large circle, the name with the headline under it, the
-/// sports as chips, and for a coach who paused the reason the page offers no booking.
+/// sports as chips, and for a coach who paused the reason the page offers no booking. Drawn from the coach, or
+/// before the coach is read from what the opener knew of them: the name and the sports, with the headline's line
+/// kept free under the name.
 struct CoachHero: View {
-    let coach: Coach
+    private let name: String
+    /// The coach's own line under the name; `nil` until the coach is read.
+    private let headline: String?
+    private let types: [EventType]
+    private let isPaused: Bool
+
+    init(coach: Coach) {
+        name = coach.shownName
+        headline = coach.headline
+        types = coach.types
+        isPaused = !coach.listed
+    }
+
+    init(intro: CoachIntro) {
+        name = intro.shownName
+        headline = nil
+        types = intro.types
+        isPaused = false
+    }
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
-            AvatarCircle(initials: coach.shownName.initials, size: DesignTokens.Layout.coachHeroAvatar)
-            DetailTitle(title: coach.shownName, caption: coach.headline)
+            AvatarCircle(initials: name.initials, size: DesignTokens.Layout.coachHeroAvatar)
+            title
             FlowLayout(centersRows: true) {
-                ForEach(coach.types, id: \.self) { type in
+                ForEach(types, id: \.self) { type in
                     EventTypeChip(type: type).fixedSize()
                 }
             }
-            if !coach.listed {
+            if isPaused {
                 DetailStatusChip(text: AppBranding.Coaches.Page.paused)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The name over the headline. Until the coach is read a hidden copy with a one-line caption fixes the
+    /// height, so the headline lands in room that was kept for it and nothing under the header moves.
+    private var title: some View {
+        ZStack(alignment: .top) {
+            if headline == nil {
+                DetailTitle(title: name, caption: AppBranding.lineHolder)
+                    .hidden()
+            }
+            DetailTitle(title: name, caption: headline)
+        }
     }
 }
 

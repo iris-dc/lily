@@ -24,7 +24,7 @@ struct EventMapPanelPage: View {
     private var shown: SportEvent { viewModel.event }
 
     var body: some View {
-        PullUpPanel(isExpanded: $isExpanded, hasDetails: hasDetails, onDismiss: chrome.onDismiss) {
+        PullUpPanel(isExpanded: $isExpanded, hasDetails: hasDetails, onDismiss: chrome.onDismiss, axisLock: chrome.axisLock) {
             summary
         } details: {
             details

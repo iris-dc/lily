@@ -3,9 +3,10 @@ import SwiftUI
 /// One page of `AttachmentViewerSheet`: the full picture, decoded before the viewer opened or through the
 /// `AttachmentLoader` here, over the thumbnail until it lands, when it fades in (the tile's thumbnail, or one loaded
 /// here for a picture behind "+N" and handed up through `onPreview`), fitted to the whole screen; pinch to zoom up to
-/// `viewerMaxZoom`, double-tap to reset. `onLoaded` hands the full picture up so the pager can offer it to
-/// Share, and `onZoomed` tells it whether the picture is zoomed in or being pinched, when a drag does not close the
-/// viewer. No identifier of its own: the pager is the container the UI tests find.
+/// `viewerMaxZoom`, double-tap to reset. A page with neither yet is black, and its first picture fades in. `onLoaded`
+/// hands the full picture up so the pager can offer it to Share, and `onZoomed` tells it whether the picture is zoomed
+/// in or being pinched, when a drag does not close the viewer. No identifier of its own: the pager is the container
+/// the UI tests find.
 struct ImageViewerPage: View {
     let attachment: Attachment
     let message: ChatMessage
@@ -26,8 +27,14 @@ struct ImageViewerPage: View {
 
     private typealias Copy = AppBranding.Chat.Attachments
 
+    /// What the page holds, never the picture itself: the full picture sharpening over its stand-in is one phase.
+    private enum Phase: Hashable {
+        case waiting, picture, failed
+    }
+
     var body: some View {
         content
+            .arrivalFade(on: phase)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task {
                 if let preloaded {
@@ -55,8 +62,14 @@ struct ImageViewerPage: View {
     /// What stands in for it until then.
     private var standIn: UIImage? { thumbnail ?? preview.image }
 
+    private var phase: Phase {
+        if full != nil || standIn != nil { return .picture }
+        return picture.failed ? .failed : .waiting
+    }
+
     @ViewBuilder private var content: some View {
-        if full != nil || standIn != nil {
+        switch phase {
+        case .picture:
             ZStack {
                 if let standIn, full == nil {
                     // Leaves only once the full picture has faded in over it.
@@ -72,22 +85,15 @@ struct ImageViewerPage: View {
             .scaleEffect(zoom)
             .gesture(magnify)
             .onTapGesture(count: 2) { settle(to: 1) }
-            .overlay {
-                if full == nil, picture.isLoading {
-                    ProgressView()
-                        .tint(.white)
-                }
-            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Copy.photo)
             .accessibilityAddTraits(.isImage)
-        } else if picture.failed {
+        case .failed:
             Image(systemName: DesignTokens.Symbols.photoLibrary)
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-        } else {
-            ProgressView()
-                .tint(.white)
+        case .waiting:
+            LoadingSpace()
         }
     }
 

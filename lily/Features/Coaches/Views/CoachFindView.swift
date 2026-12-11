@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Find: the search field over the coach cards, each opening its coach's page, and last the quiet way into coaching
-/// oneself, which a coach no longer needs. The list's states stand under the field, which stays put through all of
-/// them. Scrolling and pull-to-refresh are the root's.
+/// Find: the search field, the filter's line while it narrows the list, the coach cards, each opening its coach's
+/// page, and last the quiet way into coaching oneself, which a coach no longer needs. The list's states stand
+/// under the field, which stays put through all of them, and one fades into the next. Scrolling and
+/// pull-to-refresh are the root's.
 struct CoachFindView: View {
     @Bindable var viewModel: CoachListViewModel
     /// Whether the way into coaching is offered: not to a coach, and not before the backend said the caller is none.
@@ -19,26 +20,31 @@ struct CoachFindView: View {
                             prompt: Copy.searchPrompt)
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 .readableColumn()
+            if let line = viewModel.filterLine {
+                FilterLineBar(text: line, onReset: viewModel.clearFilter)
+                    .readableColumn()
+            }
             content
+                .arrivalFade(on: viewModel.state)
         }
     }
 
     @ViewBuilder private var content: some View {
         switch viewModel.state {
         case .list:
-            cards
-            becomeCoach
+            withBecomeCoach { cards }
         case .loading:
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.xxl)
         case .failed:
             state(.loadFailed(title: Self.failure.title, message: Self.failure.body))
         case .empty:
-            state(EmptyStateView(symbolName: DesignTokens.Symbols.coaches,
-                                 title: Copy.emptyTitle,
-                                 message: Copy.emptyMessage))
-            becomeCoach
+            withBecomeCoach {
+                state(EmptyStateView(symbolName: DesignTokens.Symbols.coaches,
+                                     title: Copy.emptyTitle,
+                                     message: Copy.emptyMessage))
+            }
         case .nothingMatches:
             state(EmptyStateView(symbolName: DesignTokens.Symbols.filter,
                                  title: Copy.nothingMatchesTitle,
@@ -62,6 +68,14 @@ struct CoachFindView: View {
             .accessibilityIdentifier(AccessibilityIdentifiers.coachRow(coach.id))
         }
         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+    }
+
+    /// What a state shows with the way into coaching under it, at the spacing the screen's own stack keeps.
+    private func withBecomeCoach(@ViewBuilder _ shown: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+            shown()
+            becomeCoach
+        }
     }
 
     @ViewBuilder private var becomeCoach: some View {

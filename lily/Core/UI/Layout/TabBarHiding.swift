@@ -54,9 +54,9 @@ extension EnvironmentValues {
 /// Goes on a `NavigationStack` bound to a path: owns the tab bar's visibility for the whole stack and changes it
 /// whenever the top screen's wish (`hidesTabBarOnCompact()`) or the width changes. The system's own hide is a cut,
 /// so the bar goes by its opacity first (`TabBarFade`) and is hidden once it no longer shows; on the way back it is
-/// shown transparent and fades in. The dark band the bar floats over (`TabBarUnderlay`) goes and comes with it. The
-/// bar never hides on a regular width, where the screen sits under the tabs' top bar. The path is only ever appended
-/// to or shrunk, never replaced at the same count, which is what lets a registration stand for the screen at its depth.
+/// shown transparent and fades in. The bar never hides on a regular width, where the screen sits under the tabs' top
+/// bar. The path is only ever appended to or shrunk, never replaced at the same count, which is what lets a
+/// registration stand for the screen at its depth.
 private struct AnimatesTabBar: ViewModifier {
     let depth: Int
     @Environment(\.layoutMode) private var layoutMode
@@ -68,18 +68,9 @@ private struct AnimatesTabBar: ViewModifier {
     /// The hide that waits for the fade; a pop in that time calls it off.
     @State private var pendingHide: Task<Void, Never>?
 
-    private var fade: Animation { .easeInOut(duration: DesignTokens.Duration.tabBarFade) }
-
     func body(content: Content) -> some View {
         content
             .toolbarVisibility(isHidden ? .hidden : .automatic, for: .tabBar)
-            .overlay(alignment: .bottom) {
-                if !layoutMode.isRegular {
-                    TabBarUnderlay()
-                        .opacity(isFaded ? 0 : 1)
-                        .animation(fade, value: isFaded)
-                }
-            }
             .background { TabBarFade(isFaded: isFaded) }
             .environment(\.tabBarHiding, hiding)
             .environment(\.navigationDepth, depth)

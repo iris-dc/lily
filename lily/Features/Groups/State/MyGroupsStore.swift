@@ -71,7 +71,7 @@ final class MyGroupsStore: SessionObserver, RoomActivityRecorder {
     var hasLoaded: Bool { loader.hasLoaded }
     var isLoading: Bool { loader.isLoading }
 
-    /// Nothing to show yet: no snapshot and no answer, success or failure, so the screen spins rather than saying
+    /// Nothing to show yet: no snapshot and no answer, success or failure, so the screen waits rather than saying
     /// "nothing yet" before Mine was asked; a snapshot, empty or not, is an answer the screen can show meanwhile
     /// (the two list view models' rule).
     var isInitialLoad: Bool { !startedFromSnapshot && !hasLoaded && !loadFailed }

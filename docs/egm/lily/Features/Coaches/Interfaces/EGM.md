@@ -12,10 +12,14 @@ protocols, `BookingsStore` and `CoachProfileStore`, are what a screen reads of t
 `CoachFilterStore` (2026-12-06, slice Y2) is where Find's filter outlives the process; `CoachListViewModel` reads
 and writes it ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `BookingNoticeOpening` (2026-12-07, slice Y5) is
 where a notice about a booking leads, whichever way it arrived: an inbox card, a tapped notification or the request
-card in a conversation ([`../Services/EGM.md`](../Services/EGM.md)). No concrete
-types, state or I/O live here. All eight are plain declarations under the app target's default `@MainActor`
-isolation; the one piece of logic is a rule every conformer shares, `CoachProfileStore.offersBecomingCoach(signedIn:)`
-(2026-12-07, slice Y6a), written once in an extension.
+card in a conversation ([`../Services/EGM.md`](../Services/EGM.md)). `CoachCache` and `CoachPreloading`
+(2026-12-10, a file each) are the first frame of a coach's page: the coaches the app read this session by id,
+observable so a page that is already open draws one stored later, and
+the fetch-ahead of the coaches a list of bookings opens. No concrete
+types, state or I/O live here. All ten are plain declarations under the app target's default `@MainActor`
+isolation; the logic here is what every conformer shares, written once in an extension:
+`CoachProfileStore.offersBecomingCoach(signedIn:)` (2026-12-07, slice Y6a) and `CoachCache.store(_:)` for a
+list of coaches (2026-12-10).
 
 ## Interface
 
@@ -119,10 +123,31 @@ func clear()
 func open(for role: BookingRole, bookingID: String, from source: String) async
 ```
 
+- `[lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache]` (2026-12-10): `protocol CoachCache: AnyObject,
+  Observable` (as `BookingsStore` is; observation rides the conforming `@Observable` class),
+  and an extension that stores a list
+  [`lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.store(_:)`].
+
+```swift
+func coach(id: String) -> Coach?
+func store(_ coach: Coach)
+func remove(id: String)
+func store(_ coaches: [Coach])   // extension: each coach in turn
+```
+
+- `[lily/Features/Coaches/Interfaces/CoachPreloading.swift:CoachPreloading]` (2026-12-10): `protocol CoachPreloading:
+  AnyObject`.
+
+```swift
+func preload(coachesOf bookings: [Booking])
+```
+
 - Conformers: `RemoteCoachRepository`, `RemoteMyCoachRepository`, `RemoteBookingRepository`, `MockCoachRepository`
   (all three repository protocols) and `BookingWriter` ([`../Implementations/EGM.md`](../Implementations/EGM.md));
   `MyBookingsStore` and `MyCoachStore` ([`../State/EGM.md`](../State/EGM.md)); `UserDefaultsCoachFilterStore` and
-  `NoOpCoachFilterStore` for `CoachFilterStore` ([`../Implementations/EGM.md`](../Implementations/EGM.md)). The
+  `NoOpCoachFilterStore` for `CoachFilterStore`, `InMemoryCoachCache` and `NoOpCoachCache` for `CoachCache`,
+  `CoachPreloader` and `NoOpCoachPreloader` for `CoachPreloading`
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)). The
   test doubles are in `lilyTests/Support/CoachDoubles.swift` (`FakeCoachRepository`, `FakeMyCoachRepository`,
   `FakeBookingRepository`) and, for the filter store (`SpyCoachFilterStore`) and the two store protocols
   (`SpyBookingsStore`, `SpyCoachProfileStore`),
@@ -222,6 +247,18 @@ func open(for role: BookingRole, bookingID: String, from source: String) async
 - `[lily/Features/Coaches/Interfaces/CoachFilterStore.swift:CoachFilterStore.load]` (2026-12-06): `nil` when no
   filter was saved, and when the stored one no longer reads; never a failure. `save` keeps the last criteria the
   user set so they come back on the next launch; `clear` forgets them.
+- `[lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache]` (2026-12-10): a hint for a page's first
+  frame, never the truth: whoever starts from it still reads the coach. `coach(id:)` is `nil` for a coach
+  nobody read this session; `store` replaces what is held for the coach's id; `remove(id:)` is for a coach
+  found gone. A conformer that keeps coaches is `@Observable` through them: a reader that was answered `nil`
+  inside an observation is told when a coach is stored. Held by `CoachListViewModel` (every answer it keeps,
+  and the snapshot it starts from) and `CoachPageViewModel` (reads it whenever its `coach` is read and it has
+  neither its own read nor the opener's copy, stores what it read)
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)), and by `CoachPreloader`.
+- `[lily/Features/Coaches/Interfaces/CoachPreloading.swift:CoachPreloading]` (2026-12-10): `preload(coachesOf:)`
+  returns at once and never throws or reports: the reads run on their own and a failure is nobody's popup,
+  since nothing was asked for. `bookings` come in the order their cards stand, and the first ones' coaches are
+  asked for first. Held by `MySessionsViewModel`.
 
 ## Side Effects
 
@@ -259,3 +296,11 @@ func open(for role: BookingRole, bookingID: String, from source: String) async
   `MockCoachNameTests.theMockRefusesACoachForAnAccountUnderTheDefaultName` in
   `lilyTests/Coaches/CoachNameTests.swift`. The store's double, `SpyCoachProfileStore`, counts `reload()` and
   `markStale()` and can answer a coach only once asked again (`reloaded`).
+- `CoachCache` and `CoachPreloading` (2026-12-10), under the same command: `CoachCacheTests`
+  (`lilyTests/Coaches/CoachCacheTests.swift`) and `CoachPreloaderTests`
+  (`lilyTests/Coaches/CoachPreloaderTests.swift`), over `InMemoryCoachCache` and `CoachPreloader`; the latter's
+  private `SpyPreloader` records what My sessions offers. `CoachPreloaderInFlightTests`
+  (`lilyTests/Coaches/CoachPreloaderInFlightTests.swift`) holds the preloader's reads out until the test lets
+  them answer: `noMoreThanABoundedFewAreOutAtATime`,
+  `anAnswerAChangeToCoachesOvertookIsDroppedAndAskedForAgain`, `aSecondChangeLeavesTheCoachToTheNextList` and
+  `anAnswerDroppedForACallerWhoLeftIsNotAskedForAgain`.

@@ -1,19 +1,40 @@
 import Foundation
 
-/// A coach's page, pushed by value: the id, and the opener's copy of the coach for the first frame.
+/// A coach's page, pushed by value: the id, and what the opener knows of the coach for the first frame.
 nonisolated struct CoachDestination: Hashable, Sendable {
     let id: String
-    /// The coach as the list that opened the page holds it; `nil` when only the id is known.
+    /// The coach as the list that opened the page holds it; `nil` when the opener holds no copy.
     let preview: Coach?
+    /// What an opener without a copy knows of the coach; `nil` when it knows the id alone.
+    let intro: CoachIntro?
 
-    init(id: String, preview: Coach? = nil) {
+    init(id: String, preview: Coach? = nil, intro: CoachIntro? = nil) {
         self.id = id
         self.preview = preview
+        self.intro = intro
     }
 
     init(coach: Coach) {
         self.init(id: coach.id, preview: coach)
     }
+
+    /// The coach of a booking, which names them and their sports as they were at the request.
+    init(booking: Booking) {
+        self.init(id: booking.coachId,
+                  intro: CoachIntro(displayName: booking.coachName, deleted: booking.coachDeleted, types: booking.types))
+    }
+}
+
+/// What an opener that holds no copy of a coach knows of them: the lines of the page's header, drawn until the
+/// coach is read.
+nonisolated struct CoachIntro: Hashable, Sendable {
+    /// A snapshot of the coach's display name; the placeholder when `deleted`.
+    let displayName: String
+    let deleted: Bool?
+    let types: [EventType]
+
+    /// The name every surface shows: the localized "Deleted user" once the account behind the coach is gone.
+    var shownName: String { Tombstone.displayName(displayName, deleted: deleted) }
 }
 
 /// Every review of a coach, pushed from the page's "See all reviews": the page hands over the reviews it already

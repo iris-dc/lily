@@ -82,6 +82,23 @@ struct GroupChatInviteLinkViewModelTests {
         #expect(harness.logs(.error).isEmpty)
     }
 
+    /// What the sheet's fade is keyed by: the wait, the retry after a failed read, the link; a reset swaps the link
+    /// under the same phase, so nothing but the link changes on screen.
+    @Test func thePhaseNamesWhatTheSheetShowsNotTheLink() async {
+        chats.linkResults = [.failure(.network), .success(first)]
+        let viewModel = makeViewModel()
+        #expect(viewModel.phase == .waiting)
+
+        await viewModel.load()
+        #expect(viewModel.phase == .failed)
+
+        await viewModel.load()
+        #expect(viewModel.link == first && viewModel.phase == .arrived)
+
+        await viewModel.reset()
+        #expect(viewModel.link == second && viewModel.phase == .arrived)
+    }
+
     @Test func onlyTheOwnerResets() async {
         let member = await loaded(role: .member)
         #expect(!member.canReset && member.link == first, "every member reads the link")

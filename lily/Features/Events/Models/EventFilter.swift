@@ -22,6 +22,17 @@ nonisolated struct EventFilter: Hashable, Sendable {
 
     var isActive: Bool { self != EventFilter() }
 
+    /// How many criteria stand away from the default: what the filter button counts.
+    var activeCount: Int {
+        [!types.isEmpty,
+         maxDistanceMeters != EventFilter().maxDistanceMeters,
+         minAttendees != nil,
+         !timesOfDay.isEmpty,
+         skillLevel != nil,
+         dateWindow != nil,
+         openSpotsOnly].filter { $0 }.count
+    }
+
     func includes(_ type: EventType) -> Bool { types.contains(type) }
 
     /// `origin` is the reference point for the distance criterion. Without one (location denied or not yet known)
@@ -43,13 +54,23 @@ nonisolated struct EventFilter: Hashable, Sendable {
 
     mutating func clear() { self = EventFilter() }
 
+    /// Whether the selection lets the sport through: any does while nothing is chosen.
+    func allows(_ type: EventType) -> Bool {
+        types.isEmpty || types.contains(type)
+    }
+
+    /// Whether `spot` lies within the radius around `origin`; always while there is no radius or no origin to judge by.
+    func reaches(_ spot: Coordinate, from origin: Coordinate?) -> Bool {
+        guard let maxDistanceMeters, let origin else { return true }
+        return spot.distance(to: origin) <= maxDistanceMeters
+    }
+
     private func matchesType(_ event: SportEvent) -> Bool {
-        types.isEmpty || types.contains(event.type)
+        allows(event.type)
     }
 
     private func matchesDistance(_ event: SportEvent, from origin: Coordinate?) -> Bool {
-        guard let maxDistanceMeters, let origin else { return true }
-        return event.location.coordinate.distance(to: origin) <= maxDistanceMeters
+        reaches(event.location.coordinate, from: origin)
     }
 
     private func matchesAttendees(_ event: SportEvent) -> Bool {

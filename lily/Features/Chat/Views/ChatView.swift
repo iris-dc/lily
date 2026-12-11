@@ -80,8 +80,8 @@ struct ChatView: View {
         Label(title, systemImage: DesignTokens.Symbols.info)
     }
 
-    /// Over an empty transcript once its history is no longer awaited (the transcript's spinner shows until then), fading
-    /// in as the spinner fades out: Try again when the load failed, else the empty state (also for a room just cleared).
+    /// Over an empty transcript once its history is no longer awaited (nothing is drawn until then), fading in: Try
+    /// again when the load failed, else the empty state (also for a room just cleared).
     private var placeholder: some View {
         FadingPresence(isShown: viewModel.rows.isEmpty && !viewModel.isAwaitingHistory, animation: .firstPageFade) { emptyState }
     }

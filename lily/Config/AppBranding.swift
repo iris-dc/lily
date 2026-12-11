@@ -58,6 +58,8 @@ nonisolated enum AppBranding {
         /// `Groups.caption`, the one joiner ("in 3 hours · 4 spots left · €5").
         static let separatorGlyph = "·"
         static let captionSeparator = " \(separatorGlyph) "
+        /// Between the names of a short list inside one caption part ("Football, Tennis").
+        static let listSeparator = ", "
         static var lookingForTitle: String { localized("Looking for") }
         /// The chip on the detail's map; tapping it hands the spot to Apple Maps.
         static var openInMaps: String { localized("Open in Maps") }

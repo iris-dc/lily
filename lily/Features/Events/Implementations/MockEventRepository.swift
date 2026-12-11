@@ -31,12 +31,14 @@ final class MockEventRepository: EventRepository {
          identity: any IdentityProvider,
          logger: any Logging,
          failsFirstLoad: Bool = false,
-         deletedHost: Bool = false) {
+         deletedHost: Bool = false,
+         sharedVenue: Bool = false) {
         var events = MockEventFixtures.feed(now: now).enumerated().map { index, event in
             event.updatingParticipation(count: event.participantCount,
                                         isJoined: MockEventFixtures.isInitiallyJoined(index: index))
         }
         if deletedHost { events.append(MockEventFixtures.deletedHostEvent(now: now)) }
+        if sharedVenue { events.append(contentsOf: MockEventFixtures.sharedVenueEvents(now: now)) }
         self.events = events
         self.now = now
         self.identity = identity

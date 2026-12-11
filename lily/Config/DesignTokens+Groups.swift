@@ -65,8 +65,6 @@ nonisolated extension DesignTokens.Layout {
     /// A fall of the transcript's bottom within this of what the composer said a sent draft gives back is the
     /// composer's, and the room is kept under the arriving row; any other fall is the keyboard's or the window's.
     static let composerGiveBackTolerance: CGFloat = 1
-    /// Fixed slot above the oldest loaded message; the older-page spinner shows in it, so loading never shifts the rows.
-    static let olderPageSlotHeight: CGFloat = 28
     /// Scrolling to within this many points of the top asks for the page before the oldest loaded message.
     static let olderPageTriggerDistance: CGFloat = 200
     /// Text inset inside a chat bubble.

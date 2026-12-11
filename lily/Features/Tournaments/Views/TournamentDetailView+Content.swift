@@ -7,15 +7,13 @@ extension TournamentDetailView {
 
     /// Everything sits in the readable column except a bracket, which keeps the whole width and scrolls under both
     /// screen edges, its first column lined up with the text above it. A preview (the opener's copy, the fetch still
-    /// out) draws the header, the facts and the People card, and a spinner where the bracket and matches will be.
+    /// out) draws the header, the facts and the People card, and keeps the room where the bracket and matches will be.
     func content(_ detail: TournamentDetail, isPreview: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     header(detail.tournament)
-                    DetailSection(title: People.detailsSection) {
-                        TournamentFacts(tournament: detail.tournament)
-                    }
+                    detailsSection(detail.tournament)
                     peopleSection(detail, isPreview: isPreview)
                     if let team = viewModel.myTeam {
                         TournamentTeamCard(entry: team,
@@ -49,8 +47,18 @@ extension TournamentDetailView {
         .refreshable { await viewModel.load() }
     }
 
+    /// The facts with the map of the place under them.
+    private func detailsSection(_ tournament: Tournament) -> some View {
+        DetailSection(title: People.detailsSection) {
+            TournamentFacts(tournament: tournament)
+            EventLocationMap(location: tournament.location,
+                             symbolName: tournament.type.symbolName,
+                             identifier: AccessibilityIdentifiers.tournamentDetailMap)
+        }
+    }
+
     /// The caller's team is on its way: a previewed detail of a team tournament they entered, while the load is out.
-    /// A failed load draws nothing there (the segment slot below offers Try again), never an endless spinner.
+    /// A failed load draws nothing there (the segment slot below offers Try again), never a card left empty.
     private func showsTeamPlaceholder(for tournament: Tournament, isPreview: Bool) -> Bool {
         isPreview && tournament.isTeam && tournament.hasEntered && !viewModel.previewLoadFailed
     }
@@ -225,16 +233,11 @@ extension TournamentDetailView {
         }
     }
 
-    /// Where the bracket and matches will be while the fetch is out: a spinner, or Try again once the fetch failed,
-    /// in the shared slot so the content below keeps its place.
+    /// Where the bracket and matches will be while the fetch is out: the room kept for them, or Try again fading
+    /// into it once the fetch failed, in the shared slot so the content below keeps its place.
     @ViewBuilder var loadingSlot: some View {
         TournamentSegmentSlot {
-            if viewModel.previewLoadFailed {
-                Button(AppBranding.Groups.tryAgain) { Task { await viewModel.load() } }
-                    .lilyGlassButton(sizing: .fitted)
-            } else {
-                ProgressView()
-            }
+            TournamentPreviewRoom(loadFailed: viewModel.previewLoadFailed, onRetry: retryLoad)
         }
         // A container's identifier would otherwise stamp every child; Try again keeps its own element.
         .accessibilityElement(children: .contain)

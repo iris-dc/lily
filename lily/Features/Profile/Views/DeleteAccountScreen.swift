@@ -17,13 +17,7 @@ struct DeleteAccountScreen: View {
 
     var body: some View {
         ContentScreen {
-            if viewModel.isDeleted {
-                acknowledgment
-            } else if viewModel.isDeleting {
-                deleting
-            } else {
-                summary
-            }
+            stages.arrivalFade(on: viewModel.stage)
         }
         .navigationTitle(Copy.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -44,20 +38,28 @@ struct DeleteAccountScreen: View {
         .tint(Color.lilyInk)
     }
 
+    /// One stage of the flow at a time, each fading into the last one's place.
+    @ViewBuilder private var stages: some View {
+        switch viewModel.stage {
+        case .summary: summary
+        case .deleting: deleting
+        case .deleted: acknowledgment
+        }
+    }
+
     /// What deleting touches, each consequence a marked row: one plural line per non-zero count (zero rows dropped),
     /// the counts framed as approximate, and the messages sentence unconditionally, so an account owning nothing
-    /// still reads it.
+    /// still reads it. The sentences that are always true are there from the first frame. A preview that lands
+    /// with counts fades the whole list across: the list without them fades out where it stood while the list with
+    /// them fades in, the sentences now below the counts, so nothing slides. A preview with no counts changes nothing.
     private var summary: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                    if viewModel.isLoadingPlan {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                    }
                     consequenceList
                     footnotes
                 }
+                .arrivalFade(on: viewModel.summaryRows.isEmpty)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -119,13 +121,11 @@ struct DeleteAccountScreen: View {
             .accessibilityIdentifier(AccessibilityIdentifiers.deleteAccountConfirm)
     }
 
+    /// The locked wait, in words alone.
     private var deleting: some View {
-        VStack(spacing: DesignTokens.Spacing.lg) {
-            ProgressView()
-            Text(Copy.deleting)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
+        Text(Copy.deleting)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
     }
 
     /// The one-time acknowledgment; only this tap triggers the account-deleted session end, which collapses the

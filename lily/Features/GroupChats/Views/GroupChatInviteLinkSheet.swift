@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A group chat's invite link, from its info screen: the link in full, Share and Copy, the line that says whom it
 /// lets in, and for the owner the reset behind a confirmation. Every member opens it; the link is read as the sheet
-/// comes up, and a failed read leaves a retry in its place.
+/// comes up and fades in with all that stands under it, and a failed read leaves a retry in its place.
 struct GroupChatInviteLinkSheet: View {
     @State private var viewModel: GroupChatInviteLinkViewModel
     @State private var resetRequest: ResetRequest?
@@ -23,6 +23,7 @@ struct GroupChatInviteLinkSheet: View {
         NavigationStack {
             ContentScreen {
                 content
+                    .arrivalFade(on: viewModel.phase)
             }
             .navigationTitle(Copy.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -50,6 +51,7 @@ struct GroupChatInviteLinkSheet: View {
                message: { _ in Text(Copy.resetMessage) })
     }
 
+    /// Follows `viewModel.phase`, which the fade between the three is keyed by.
     @ViewBuilder private var content: some View {
         if let link = viewModel.link {
             loaded(link)
@@ -61,7 +63,7 @@ struct GroupChatInviteLinkSheet: View {
                 Task { await viewModel.load() }
             }
         } else {
-            ProgressView()
+            LoadingSpace()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

@@ -7,10 +7,16 @@ import SwiftUI
 /// A cancellation leaves the state as it was, so a page swiped away mid-download never shows the failed glyph when it
 /// comes back, and a download that still lands is kept, since the loader shares it with anyone else asking. Nothing
 /// resets when a view's `.task(id:)` re-runs for another attachment.
+/// `wasFetched` is how a tile tells a picture that arrives from one the device held: the cache is asked before the
+/// wait, so the answer does not depend on how long the wait takes.
 @Observable @MainActor
 final class AttachmentImageLoad {
     private(set) var image: UIImage?
     private(set) var failed = false
+    /// Whether the load under way, or the last one, had to fetch: `false` for what the cache held and for an object
+    /// there was nothing to fetch for. Known before the wait, so it is read in the frame the picture or the failure
+    /// lands in.
+    private(set) var wasFetched = false
 
     var isLoading: Bool { image == nil && !failed }
 
@@ -24,9 +30,11 @@ final class AttachmentImageLoad {
               through loader: AttachmentLoader,
               available: Bool = true) async -> UIImage? {
         guard available else {
+            wasFetched = false
             failed = true
             return nil
         }
+        wasFetched = loader.cachedFile(for: attachment, variant: variant) == nil
         do {
             let url = try await loader.file(for: attachment, variant: variant, in: message)
             let loaded = try await ImageFile.load(url, maxDimension: variant.maxDecodedDimension)

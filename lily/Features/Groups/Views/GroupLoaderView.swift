@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A group reached through a reference (an event's "Hosted in" badge): fetched first, then shown as the detail; gone
-/// groups get the "no longer available" state, other failures a retry.
+/// A group reached through a reference (an event's "Hosted in" badge), through `LoaderScreen`: the reference's name
+/// titles the screen at once and the detail fades in when the fetch answers; gone groups get the "no longer
+/// available" state, other failures a retry.
 struct GroupLoaderView: View {
     @State private var viewModel: GroupLoaderViewModel
     private let dependencies: AppDependencies
@@ -14,32 +15,27 @@ struct GroupLoaderView: View {
     }
 
     var body: some View {
-        Group {
-            switch viewModel.state {
-            case .loading:
-                ContentScreen { ProgressView() }
-            case .loaded(let group):
+        LoaderScreen(title: viewModel.ref.name, phase: viewModel.phase, gone: gone, failed: failed) {
+            if let group = viewModel.group {
                 GroupDetailView(viewModel: dependencies.makeGroupDetailViewModel(for: group, context: .standalone),
                                 dependencies: dependencies)
-            case .notFound:
-                ContentScreen {
-                    EmptyStateView(symbolName: DesignTokens.Symbols.groups,
-                                   title: Copy.unavailable,
-                                   message: Copy.unavailableMessage)
-                }
-            case .failed:
-                ContentScreen {
-                    EmptyStateView.loadFailed(title: Copy.loadFailedTitle,
-                                              message: Copy.loadFailedMessage,
-                                              actionTitle: Copy.tryAgain) {
-                        Task { await viewModel.load() }
-                    }
-                }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .hidesTabBarOnCompact()
         .task { await viewModel.loadIfNeeded() }
+    }
+
+    private var gone: EmptyStateView {
+        EmptyStateView(symbolName: DesignTokens.Symbols.groups,
+                       title: Copy.unavailable,
+                       message: Copy.unavailableMessage)
+    }
+
+    private var failed: EmptyStateView {
+        .loadFailed(title: Copy.loadFailedTitle,
+                    message: Copy.loadFailedMessage,
+                    actionTitle: Copy.tryAgain) {
+            Task { await viewModel.load() }
+        }
     }
 }
 

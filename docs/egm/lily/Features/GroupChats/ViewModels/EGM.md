@@ -59,6 +59,7 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel]` (2026-12-02);
   `init(chat: SportGroup, repository: any GroupChatRepository, pasteboard: any Pasteboard, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, sleep: @escaping Sleep = systemSleep)`;
   read-only `link: URL?`, `isLoading`, `loadFailed`, `isResetting`, `justCopied`; `let canReset: Bool`;
+  `phase: LoadPhase` (2026-12-10; [Changes](../../../Core/Changes/EGM.md));
   `load() async`, `reset() async`, `copy() async`; private `gate: WriteGate`, `copies`, `noteLoadFailure()`,
   `landed(_:replacing:despite:)`.
 - `@Observable final class JoinGroupChatViewModel`
@@ -67,7 +68,9 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   read-only `state: State`, `isJoining`, `joinedChat: SportGroup?`; computed `canJoin`; `load() async`,
   `join() async`; private `gate: WriteGate`, `isLoading`, `finish(with:)`, `show(_:)`, `markDead(on:)`,
   `landed(_:wasMember:despite:)`, `catchUp()`.
-- `enum State: Equatable { loading, ready(GroupChatInvitePreview), dead, failed }`
+- `enum State: Equatable { loading, ready(GroupChatInvitePreview), dead, failed }`, with
+  `phase: LoadPhase` (2026-12-10: the case without the chat it carries — `.loading` is `.waiting`, `.ready`
+  `.arrived`, `.dead` `.gone`, `.failed` `.failed`)
   `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:JoinGroupChatViewModel.State]`.
 - `GroupChatInfoViewModel.canShareInviteLink` (2026-12-02): `access.canAddPeople`, every member of the chat
   `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:canShareInviteLink]`.
@@ -180,7 +183,11 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   the link is read once; the read makes the link when the chat has none, so it runs in the gate (one `TRY_AGAIN`
   repeat, a cancellation silent). A failed read sets `loadFailed`, is logged at error and reaches the popup; the
   next `load()` clears the flag and reads again
-  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:load]`.
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:load]`. `phase` (2026-12-10) is
+  `.arrived` once a link is held, else `.failed` while `loadFailed`, else `.waiting` (before the first read and
+  through a retry), never `.gone`; a reset swaps the link under `.arrived`, so what the sheet keys by the phase
+  stays put
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:phase]`.
 - `reset()` needs `canReset`, a held link and no reset in flight. A failure that leaves the outcome unknown
   (`.network`, `.inviteLinkUnavailable`) reads the link back through `LostAnswer` before any popup: the fresh link
   is shown, and a link other than the old one means the reset landed (nothing reported). A refusal, or a read-back
@@ -194,7 +201,10 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   `SessionController.restore()`) and asks nothing with nobody signed in. `INVITE_LINK_NOT_FOUND` sets `.dead` and is
   logged at warning, never reported; any other failure sets `.failed`, is logged at error and reaches the popup, and
   the next `load()` goes back through `.loading`; an answer for a previous caller is dropped (`isStillCaller`)
-  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:load]`.
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:load]`. `state.phase` (2026-12-10) names the
+  case alone: two `.ready` states with different previews (the catch-up after a chat filled up, a lost answer
+  read back) share `.arrived`, so the sheet's content keeps its identity
+  `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:JoinGroupChatViewModel.State.phase]`.
 - `canJoin` is `.ready`, not joining, not joined, and `!preview.isClosedToCaller`: a member opens a full chat, a
   newcomer to a full chat is offered nothing `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:canJoin]`.
 - `join()` for someone already in the chat (`preview.isMember`) whose Mine holds `preview.chatId` sends nothing:
@@ -272,7 +282,8 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   read-back and catch-up, the rename), `GroupChatInfoViewModelTests.swift`).
 - Invite links: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift` (`theLinkIsReadOnceForTheChat`,
   `onlyTheOwnerResets`, `aLostAnswerWhoseResetLandedShowsTheNewLinkWithoutAPopup`,
-  `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`), `JoinGroupChatViewModelTests.swift` (every state,
+  `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`, and, 2026-12-10, `thePhaseNamesWhatTheSheetShowsNotTheLink`),
+  `JoinGroupChatViewModelTests.swift` (every state, `thePhaseNamesTheStateWithoutTheChatItCarries` (2026-12-10),
   `aChatThatFilledUpReachesThePopupAndTheSheetCatchesUp`, `aLinkResetBeforeTheTapTurnsTheSheetDead`,
   `aJoinAnswerForAPreviousCallerIsDropped`, `theSheetIsHeldForAsLongAsAJoinIsOut`),
   `JoinGroupChatViewModelTests+Members.swift` (`someoneAlreadyInOpensTheChatFromMineWithoutARequest`,
