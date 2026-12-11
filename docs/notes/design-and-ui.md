@@ -1337,3 +1337,24 @@ slice, the iPhone 17 Pro class simulator on iOS 26.5).
   `FilterLineBar` (the glyph, the criteria in words on one line, Reset; plain at a page's margin, on a glass
   capsule over a map). The owner chose "badge + summary line" over either alone. The line is words, not chips:
   "filter criteria are never a chip row on a screen" stands. Details in `events.md`, same date.
+
+## 2026-12-11: Reset is a button beside the filter's words, and the "+" stands clear of the tab bar
+
+- **Reset stands out (the owner: "make filter Reset stand out a bit, now it blends with the filter text,
+  especially on the map view").** In `FilterLineBar` Reset was a text button in the caption font and in ink, the
+  same ink as the criteria beside it; over the map both stood in one glass capsule and read as one phrase
+  ("Football Reset"). It is now the app's secondary capsule (`lilyGlassButton(sizing: .fitted, controlSize:
+  .regular, labelColor: .lilyInk)`, the look of every in-row action). At a page's margin it ends the line;
+  over the map the words keep their glass capsule and the button stands beside it as a capsule of its own, the
+  two as tall as each other. No accent: the accent stays on the glyph that says the filter is on. Seen on the
+  simulator (`shots3/02-list-reset.png`, `03-map-reset.png` under `reviews/2026-12-10-corrections/`).
+- **The "+" rests higher (the owner: "the plus button overlaps with the bottom menu, make it a bit higher").**
+  `floatingButtonBottomPadding` 3 -> 15 (the 3 pt the scale overhangs plus `Spacing.md`), with
+  `floatingButtonClearance` now derived from it (68 + the padding = 83). The 2026-10 entries above put the
+  circle's edge on the bottom safe-area line with "about 19 pt clear of the floating tab bar"; since the tab bar
+  became the system's own that line is the top of the bar's capsule, so on the 26.5 simulator the circle
+  touched the bar (about 3 pt of air) and on the owner's phone (iOS 27) it overlapped. It now shows about
+  15 pt of air on the simulator (`shots3/01-plus-default.png`). Above the map's panel nothing changes: the gap
+  over the panel is `floatingButtonPanelGap`, and `FloatingButtonLift.lift` is clamped at zero now that the
+  rest is higher than that gap. Tests: `LilySmokeTests.testThePlusStandsClearOfTheTabBar`,
+  `FloatingButtonLiftTests.aPanelUnderTheRestingButton`. Not checked on the phone.

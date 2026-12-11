@@ -25,6 +25,12 @@ struct FloatingButtonLiftTests {
         #expect(rest + (lift(reach: 340) ?? 0) == 340 + gap, "foot at the panel's reach plus the gap")
     }
 
+    @Test("A panel that stays under the resting button never moves it down")
+    func aPanelUnderTheRestingButton() {
+        #expect(lift(reach: 1) == 0)
+        #expect(lift(reach: max(rest - gap, 1)) == 0, "the gap above it is there already")
+    }
+
     @Test("The button gives way where it would ride into what stands in the top corner")
     func noRoom() {
         let button: CGFloat = 56

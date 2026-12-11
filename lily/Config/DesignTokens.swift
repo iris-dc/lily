@@ -99,14 +99,13 @@ nonisolated enum DesignTokens {
         /// The "+"'s layout distance from the trailing edge: `Spacing.lg` plus the design's 23 pt leftward nudge,
         /// plus the ~3 pt the scale grows the control beyond its layout box on each side.
         static let floatingButtonTrailingPadding: CGFloat = 42
-        /// The "+"'s layout distance from the bottom safe area: exactly the ~3 pt the scale grows the circle past
-        /// its layout box, so the visible edge sits on the safe-area line and never crosses it. The anchor is the
-        /// bottom safe area, never a bar height: on a home-button phone (iPhone SE) the bar's capsule starts right
-        /// under that line and the former 0 padding let the dip graze it; indicator phones keep ~22 pt of air.
-        static let floatingButtonBottomPadding: CGFloat = 3
-        /// Bottom clearance of the event list: the scaled "+" control (about 70 pt) plus its bottom padding, with
-        /// the visible edge now on the safe-area line, so the last card scrolls clear of it.
-        static let floatingButtonClearance: CGFloat = 71
+        /// The "+"'s layout distance from the bottom safe area: the ~3 pt the scale grows the circle past its
+        /// layout box, and air over the tab bar, whose capsule starts right under that line. The anchor is the
+        /// bottom safe area, never a bar height.
+        static let floatingButtonBottomPadding: CGFloat = 3 + Spacing.md
+        /// Bottom clearance of the event list: the scaled "+" control and its bottom padding, so the last card
+        /// scrolls clear of it.
+        static let floatingButtonClearance: CGFloat = 68 + floatingButtonBottomPadding
         /// Crosshair pin drawn over the centre of the location picker's map.
         static let locationPickerPinSize: CGFloat = 44
         /// How far a growing text field (the create form's description) stretches before it scrolls inside.

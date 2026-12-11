@@ -404,9 +404,10 @@ use the generated `Color.lily*` asset symbols.
   with their filter's `activeCount`, and `FilterDropdownButton` here with `showsCount: false`. And
   `FilterLineBar(text: String, onReset: () -> Void, floats: Bool = false)`
   [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar`], the line that says a filter is on: the
-  filter's glyph in the accent, the criteria in words on one line, and Reset, the way back to the defaults.
-  Plain at a page's margin (Explore's list, above its header; Find's list); with `floats` it stands on a glass
-  capsule and takes only the width its words need, over a map (`EventsMapView`). The words are the caller's:
+  filter's glyph in the accent, the criteria in words on one line, and Reset, the way back to the defaults, a
+  glass capsule button of its own since 2026-12-11. Plain at a page's margin (Explore's list, above its header;
+  Find's list); with `floats` the words stand on a glass capsule beside the button and take only the width they
+  need, over a map (`EventsMapView`). The words are the caller's:
   `EventFilterLine` ([Events Models](../../../Features/Events/Models/EGM.md)) and the coaches' `CoachFilterLine`.
 - Errors and sheets: `ErrorPopupView(presented: PresentedError, onDismiss:)` and `func errorPopup(_ errorCenter: ErrorCenter) -> some View`
   [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView`, `View.errorPopup`];
@@ -820,16 +821,21 @@ use the generated `Color.lily*` asset symbols.
   `LilyTheme.Fonts.caption`: the `Symbols.filterActive` glyph in the accent, hidden from accessibility; `text`
   in ink on one line, truncated where it does not fit, labelled for VoiceOver
   `AppBranding.Groups.caption([AppBranding.Events.Filter.lineLabel, text])` ("Filtered by", then the criteria)
-  under `AccessibilityIdentifiers.filterLineText`; and a `Button(AppBranding.Events.Filter.reset)` calling
-  `onReset`, a `lilyTextButton` in the caption font at `.semibold` under `filterLineReset`. Plain, the text
-  fills the row (`frame(maxWidth: .infinity, alignment: .leading)`) and the row is padded by
-  `Layout.screenMargin` at the sides; with `floats` the text takes its own width and the row stands on
-  `lilyGlass(in: .capsule)`, padded `Spacing.md` leading and `Spacing.sm` trailing. Either form is a container
+  under `AccessibilityIdentifiers.filterLineText`; and beside them a `Button(AppBranding.Events.Filter.reset)`
+  calling `onReset`, a `lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)` under
+  `filterLineReset` (2026-12-11, the owner's "make Reset stand out a bit, it blends with the filter text,
+  especially on the map"; it was a `lilyTextButton` in the caption font), with `layoutPriority(1)` so the words
+  are cut before the button's label is. Plain, the text fills the row
+  (`frame(maxWidth: .infinity, alignment: .leading)`) and the row is padded by `Layout.screenMargin` at the
+  sides; with `floats` the text takes its own width and the glyph and the text alone stand on
+  `lilyGlass(in: .capsule)`, padded `Spacing.md` at the sides and as tall as the button beside them
+  (`frame(maxHeight: .infinity)` in a row of `fixedSize(horizontal: false, vertical: true)`), so the map shows
+  two capsules, the words and the button. Either form is a container
   (`accessibilityElement(children: .contain)`) under `AccessibilityIdentifiers.filterLine`, so the text and
   Reset keep their own identifiers. The bar decides nothing: whether it shows, and what Reset does, are the
   caller's. The criteria are words on one line, never chips: "filter criteria are never a chip row on a
   screen" stands (`docs/notes/design-and-ui.md`, 2026-12-10)
-  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar.body`, `FilterLineBar.line`].
+  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar.body`, `FilterLineBar.criteria`].
 - Rating stars (2026-12-06): `RatingStarFill.fills(for:)` clamps the rating into `0...scale`, rounds it to the
   nearest half and answers five fills, the first star first: a star at or under the rounded rating is `full`, the
   one less than a whole star above it `half`, the rest `empty` (4.7 is four full and a half, 4.2 four full and an
@@ -891,7 +897,7 @@ use the generated `Color.lily*` asset symbols.
   `LoadingSpace` call nothing and write nothing; `LoaderScreen` wears `hidesTabBarOnCompact()`, so it registers
   its hide with the stack's `TabBarHiding` as a detail does ([Layout](../Layout/EGM.md)), and starts no task
   of its own: the load is the caller's
-  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar.line`,
+  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar.body`,
   `lily/Core/UI/Components/LoaderScreen.swift:LoaderScreen.body`];
   `PullUpPanel` writes its `isExpanded` binding, as `pullUpPanelTap` does the one it is given while enabled, and
   calls `onDismiss`, `MapPanelHeader` calls `onClose` and

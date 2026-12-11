@@ -17,12 +17,13 @@ nonisolated enum FloatingButtonLift {
     }
 
     /// The rise for a panel reaching `panelReach` above the bottom edge the button and the panel are both laid out
-    /// from; zero with no panel. `nil` where the room above the panel cannot hold the button under what stands in
-    /// the top corner (a pulled-up panel on a short screen): the button then gives way.
+    /// from; zero with no panel, and for one that stays under the resting button. `nil` where the room above the
+    /// panel cannot hold the button under what stands in the top corner (a pulled-up panel on a short screen):
+    /// the button then gives way.
     static func lift(panelReach: CGFloat, buttonHeight: CGFloat, containerHeight: CGFloat) -> CGFloat? {
         guard panelReach > 0 else { return 0 }
         let rest = DesignTokens.Layout.floatingButtonBottomPadding
-        let lift = panelReach + DesignTokens.Layout.floatingButtonPanelGap - rest
+        let lift = max(panelReach + DesignTokens.Layout.floatingButtonPanelGap - rest, 0)
         let top = rest + lift + buttonHeight
         return top <= containerHeight - DesignTokens.Layout.floatingButtonTopClearance ? lift : nil
     }

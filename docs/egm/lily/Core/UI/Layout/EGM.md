@@ -335,10 +335,12 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `.expand` the panel does not follow ([Components](../Components/EGM.md)); the rules here are unchanged.
 - `FloatingButtonLift.lift` (2026-12-05): `panelReach <= 0` answers `0`, whatever the room. Otherwise the lift is
   `panelReach + DesignTokens.Layout.floatingButtonPanelGap - DesignTokens.Layout.floatingButtonBottomPadding`:
-  the button rests `floatingButtonBottomPadding` (3 pt) above the edge, so the foot of its layout box comes to
+  the button rests `floatingButtonBottomPadding` (15 pt since 2026-12-11: the 3 pt the scale overhangs and
+  `Spacing.md` of air over the tab bar; it was 3) above the edge, so the foot of its layout box comes to
   stand `floatingButtonPanelGap` (12 pt) above the panel's top, about 9 pt of air as drawn, since the scaled
-  circle overhangs its box by about 3 pt. The sum is positive for any panel, the gap being larger
-  than the resting padding, so it is not clamped. The answer is `nil`
+  circle overhangs its box by about 3 pt. The rest being higher than the gap, the sum is clamped at zero: a
+  panel that stays under the resting button never moves it down
+  (`FloatingButtonLiftTests.aPanelUnderTheRestingButton`). The answer is `nil`
   when the lifted button's top, `floatingButtonBottomPadding + lift + buttonHeight`, is more than
   `containerHeight - DesignTokens.Layout.floatingButtonTopClearance` (64 pt, the room kept under the top of the
   map for its location button), as with a pulled-up panel on a short screen; a top exactly on that line fits
@@ -726,9 +728,10 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `LilySmokeTests.testTheMapPanelFollowsADrag` and, for a panel with nothing to pull up,
   `testAMapPanelWithNothingToPullUpStaysAtRest` (`lilyUITests/LilySmokeTests+Map.swift`); no film of it exists
   (`docs/notes/events.md`, 2026-12-04).
-  `FloatingButtonLiftTests` (2026-12-05, `@MainActor`) has five cases. Three pin `lift`: `noPanel` (no panel is
+  `FloatingButtonLiftTests` (2026-12-05, `@MainActor`) has six cases. Four pin `lift`: `noPanel` (no panel is
   no lift, even in a container of no height), `overAPanel` (the button's foot stands the gap above the panel's
-  reach) and `noRoom` (the tallest panel that just fits is carried, a point more answers `nil`). Two pin `move`:
+  reach), `aPanelUnderTheRestingButton` (2026-12-11: a panel lower than the resting button never moves it down)
+  and `noRoom` (the tallest panel that just fits is carried, a point more answers `nil`). Two pin `move`:
   `riseAndFall` (a higher target is `.rise`, from rest and for a panel pulled up; a lower one above zero is
   `.fall(after: 0)`, a panel folding taking the button down with it; zero is `.fall(after: mapPanelLeave)`) and
   `givingWayAndComingBack` (`nil` is `.giveWay`, in sight or away; away, a target that fits is

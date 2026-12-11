@@ -970,7 +970,7 @@ empty: `Features/Coaches/Interfaces/CoachCache.swift` and `CoachPreloading.swift
 `lilyTests/Groups/CandidateListContentTests.swift`, `lilyTests/Events/EventFilterExploreTests.swift`,
 `EventFilterLineTests.swift`, `EventListNarrowingTests.swift` and `MapPanelPagingTests.swift`,
 `lilyTests/Coaches/CoachCacheTests.swift`, `CoachPreloaderTests.swift` and `CoachFilterLineTests.swift`,
-`lilyTests/UI/DragAxisTests.swift`; the UI files `lilyUITests/LilySmokeTests+Filter.swift`,
+`lilyTests/UI/DragAxisTests.swift`; the UI files `lilyUITests/LilySmokeTests+CreateButton.swift` (2026-12-11), `lilyUITests/LilySmokeTests+Filter.swift`,
 `LilySmokeTests+MapPages.swift`, `LilyGroupsTests+HostedIn.swift`, `LilyIPadTests+Map.swift` and
 `LilyUITestCase+Map.swift` (`mapPin`, `zoomMapIn` and `selectOnMap`, out of `LilySmokeTests+Map.swift`, where
 they were private). Types that joined existing files: `TournamentEmptyState` (`TournamentDetailView.swift`),

@@ -334,7 +334,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the tree and rides above the map's panel (2026-12-05): `withCreateButton` puts
   `.ridesAbovePanel(reach: panelReachUnderCreateButton, in: floatingAreaHeight)` on `CreateButton`, before its
   trailing padding (`floatingButtonTrailingPadding`), the one padding the screen gives the button: the modifier
-  rests it `floatingButtonBottomPadding` above the bottom edge itself
+  rests it `floatingButtonBottomPadding` above the bottom edge itself, clear of the tab bar's capsule since
+  2026-12-11 (`LilySmokeTests.testThePlusStandsClearOfTheTabBar`, `lilyUITests/LilySmokeTests+CreateButton.swift`)
   (`lily/Core/UI/Layout/FloatingButtonLift.swift:View.ridesAbovePanel(reach:in:)`,
   [Layout](../../../Core/UI/Layout/EGM.md)). `panelReachUnderCreateButton` is `mapPanelReach` while
   `showsMapAlone && !layoutMode.isRegular` and zero otherwise; `floatingAreaHeight` is the height of the
