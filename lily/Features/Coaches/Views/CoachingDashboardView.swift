@@ -1,32 +1,107 @@
 import SwiftUI
 
-/// The Coaching pane, a coach's own side of the tab: the requests to answer first, each on a card that says who
-/// asks, for what, when and where; then the confirmed sessions of this week and of the weeks after, each with its
-/// cancel; a quiet line of numbers; and the ways to the schedule, the offers and the coach profile. Declining and
-/// cancelling ask first. The headings, the rating and the ways on stand from the first frame; the bookings and
-/// the week's count fade in when they answer, and what stands under the bookings makes room. Scrolling and
-/// pull-to-refresh are the root's, which also owns the view model.
+/// The Coaching pane, a coach's own side of the tab, read top-down by what needs the coach: first "To answer"
+/// with its count, each request on a card that says who asks, for what, when and where, under the session
+/// requests each request for a pack, and under those each new time a client proposed, as a row that leads to its
+/// session's page, where it is answered (`CoachingToAnswer`: the packs stand by their own read, whatever the
+/// bookings' came to); then "Today" as a line of hours; the chips that lead to the hours, the offers and the
+/// coach profile; the week in one line; the confirmed sessions of the rest of this week and of the weeks after,
+/// each with its cancel; "Packs", the approved packs clients hold, each with what it has left and its close;
+/// and last "Recent sessions", the ones that are over, each a row that leads to its page and its notes. A card
+/// and a row of today open the session's page and say when a new time is proposed for the session.
+/// Approving a session goes through the invitation's sheet, which this view presents; declining, cancelling and
+/// closing a pack ask first.
+/// The pane is drawn against the minute it is, the one clock it has: a session that ended dims, a request whose
+/// start passed and a proposed time that has passed leave "To answer", and at midnight today is another day,
+/// with nothing read for any of it. The list itself, and with it the packs asked of the coach, is read on every
+/// appearance, on every return to the app and whenever anything of coaches changed, unless what is held is still
+/// fresh; the two are one look, which says a failure once (`CoachingPaneReads`). Scrolling and pull-to-refresh
+/// are the root's, which also owns the two view models.
 struct CoachingDashboardView: View {
-    @Bindable var viewModel: CoachingDashboardViewModel
+    let viewModel: CoachingDashboardViewModel
+    /// The pane's packs: the requests for one among what is to answer, and the ones clients hold.
+    let packs: CoachingPacksViewModel
     let dependencies: AppDependencies
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var reads: CoachingPaneReads { dependencies.makeCoachingPaneReads(coaching: viewModel, packs: packs) }
+
+    /// What one look at the list is for: a change to anything of coaches, or the app coming back to the pane.
+    private struct Occasion: Hashable {
+        let version: Int
+        let isActive: Bool
+    }
+
+    private var occasion: Occasion {
+        Occasion(version: dependencies.coachChanges.version, isActive: scenePhase == .active)
+    }
+
+    var body: some View {
+        @Bindable var viewModel = viewModel
+        let (occasion, reads) = (occasion, reads)
+        return TimelineView(.everyMinute) { timeline in
+            CoachingDashboardSections(viewModel: viewModel, packs: packs, reads: reads, moment: timeline.date)
+        }
+        .task(id: occasion) {
+            guard occasion.isActive else { return }
+            await reads.loadIfStale()
+        }
+        .sheet(item: $viewModel.inviting) { booking in
+            let invite = dependencies.makeApproveInviteViewModel(for: booking) { message in
+                await viewModel.approve(booking, message: message)
+            }
+            ApproveInviteSheet(viewModel: invite, errorCenter: dependencies.errorCenter)
+        }
+    }
+}
+
+/// The pane's sections as they read at one moment, on the coach's own clock; a device on another clock is told
+/// whose times these are. The headings, the chips and the week's card stand from the first frame; the bookings
+/// and what is counted from them fade in when they answer, and what stands under them makes room, as it does
+/// for the packs when they answer.
+private struct CoachingDashboardSections: View {
+    @Bindable var viewModel: CoachingDashboardViewModel
+    let packs: CoachingPacksViewModel
+    /// The pane's reads, for the retry after a failed one.
+    let reads: CoachingPaneReads
+    /// The minute the pane's timeline is at.
+    let moment: Date
     @Environment(\.motion) private var motion
 
     private typealias Copy = AppBranding.Coaches.Dashboard
 
     var body: some View {
-        let agenda = viewModel.agenda
+        let agenda = viewModel.agenda(at: moment)
+        let asked = packs.layout
+        let format = SessionTimeFormat(calendar: viewModel.calendar)
+        let waiting = CoachingToAnswer(agenda: agenda,
+                                       packs: asked,
+                                       bookings: viewModel.state,
+                                       packsAnswered: packs.hasAnswered)
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            requests(agenda.requests)
-            sessions(Copy.thisWeek, agenda.thisWeek, identifier: AccessibilityIdentifiers.coachingThisWeek)
-            sessions(Copy.later, agenda.later, identifier: AccessibilityIdentifiers.coachingLater)
-            stats(agenda)
-            links
+            if viewModel.isOnAnotherClock(at: moment) {
+                CoachingQuietLine(text: Copy.zoneNote(format.zoneName),
+                                  identifier: AccessibilityIdentifiers.coachingZoneNote)
+                    .readableColumn()
+            }
+            toAnswer(waiting, format)
+            CoachingTodaySection(rows: agenda.today, format: format, hasLoaded: viewModel.hasLoaded)
+            CoachingToolChips {
+                if let coach = viewModel.ownCoach { CoachShareChip(coach: coach) }
+            }
+            CoachingWeekCard(line: CoachingWeekLine(agenda: agenda, rating: viewModel.rating),
+                             hasLoaded: viewModel.hasLoaded,
+                             isPaused: viewModel.isPaused)
+            sessions(Copy.thisWeek, agenda.thisWeek, format, identifier: AccessibilityIdentifiers.coachingThisWeek)
+            sessions(Copy.later, agenda.later, format, identifier: AccessibilityIdentifiers.coachingLater)
+            CoachingPacksSection(rows: asked.held, viewModel: packs)
+            CoachingRecentSection(rows: agenda.recent, moment: moment, format: format)
         }
-        // The sessions arrive between the requests and the numbers on the requests' clock, and the numbers
-        // slide down for them; where nothing may move they stand lower at once.
+        // The bookings arrive on the requests' clock, and what stands under them slides down for them; where
+        // nothing may move it stands lower at once. The packs make room for themselves the same way.
         .animation(motion.allowsMovement ? .arrival : nil, value: phase)
-        // Every appearance and every change to anything of coaches reads the list again.
-        .task(id: dependencies.coachChanges.version) { await viewModel.loadIfStale() }
+        .animation(motion.allowsMovement ? .arrival : nil, value: packs.hasAnswered)
+        .coachingPackConfirmations(packs)
         .alert(item: $viewModel.cancelling,
                title: { _ in AppBranding.Coaches.Sessions.cancelTitle },
                actions: { booking in
@@ -45,12 +120,30 @@ struct CoachingDashboardView: View {
     /// views here, so they are one phase: the first booking ever, or the last one going, swaps nothing.
     private var phase: ListState { viewModel.state == .empty ? .content : viewModel.state }
 
+    /// "To answer": the heading with how many things wait, then what the bookings' own read puts under it, the
+    /// requests for a pack, which stand by their own read whatever the bookings' came to, and the proposed
+    /// times. What the heading counts is drawn.
     @ViewBuilder
-    private func requests(_ requests: [Booking]) -> some View {
+    private func toAnswer(_ waiting: CoachingToAnswer, _ format: SessionTimeFormat) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SectionTitle(text: requests.isEmpty ? Copy.requests : Copy.requests(requests.count))
-            requestCards(requests)
-                .arrivalFade(on: phase)
+            SectionTitle(text: Copy.toAnswer) {
+                if waiting.count >= 1 {
+                    ToAnswerCount(count: waiting.count, identifier: AccessibilityIdentifiers.coachingRequestsCount)
+                }
+            }
+            if waiting.lead != nil || !waiting.requests.isEmpty {
+                sessionRequests(waiting, format)
+                    .arrivalFade(on: phase)
+            }
+            ForEach(waiting.packRequests) { row in
+                // The chat circle goes the bookings' way to a conversation: one at a time for the whole pane.
+                CoachingPackRequestCard(row: row, moment: moment, format: format, viewModel: packs, coaching: viewModel)
+                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
+            }
+            ForEach(waiting.proposals) { booking in
+                ProposalToAnswerRow(booking: booking, role: .coach, moment: moment, format: format)
+                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
+            }
         }
         .readableColumn()
         .accessibilityElement(children: .contain)
@@ -66,12 +159,13 @@ struct CoachingDashboardView: View {
                message: { _ in Text(Copy.answerMessage) })
     }
 
-    /// What stands under the heading: the space the first answer is awaited in, the retry after a failed read,
-    /// else the requests, or that there are none.
+    /// What the bookings' own read puts under the heading: the space their first answer is awaited in, the
+    /// retry after a failed read, which reads both lists the block draws, the one quiet line that nothing
+    /// waits, or the requests for a session.
     @ViewBuilder
-    private func requestCards(_ requests: [Booking]) -> some View {
-        switch viewModel.state {
-        case .loading:
+    private func sessionRequests(_ waiting: CoachingToAnswer, _ format: SessionTimeFormat) -> some View {
+        switch waiting.lead {
+        case .waiting:
             LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.xl)
@@ -79,44 +173,30 @@ struct CoachingDashboardView: View {
             EmptyStateView.loadFailed(title: Self.failure.title,
                                       message: AppBranding.Groups.loadFailedMessage,
                                       actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await viewModel.reload() }
+                Task { _ = await reads.reload() }
             }
-        case .empty, .content:
+        case .nothing:
+            CoachingQuietLine(text: Copy.nothingToAnswer, identifier: AccessibilityIdentifiers.coachingNoRequests)
+        case nil:
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                if requests.isEmpty {
-                    noRequests
-                }
-                ForEach(requests) { booking in
-                    CoachingRequestCard(booking: booking, moment: viewModel.moment, viewModel: viewModel)
+                ForEach(waiting.requests) { booking in
+                    CoachingRequestCard(booking: booking, moment: moment, format: format, viewModel: viewModel)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 }
             }
         }
     }
 
-    private var noRequests: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text(Copy.noRequestsTitle)
-                    .font(LilyTheme.Fonts.itemTitle)
-                Text(Copy.noRequestsMessage)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, DesignTokens.Layout.screenMargin)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityIdentifiers.coachingNoRequests)
-    }
-
     @ViewBuilder
-    private func sessions(_ title: String, _ bookings: [Booking], identifier: String) -> some View {
+    private func sessions(_ title: String,
+                          _ bookings: [Booking],
+                          _ format: SessionTimeFormat,
+                          identifier: String) -> some View {
         if !bookings.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 SectionTitle(text: title)
                 ForEach(bookings) { booking in
-                    CoachingSessionCard(booking: booking, moment: viewModel.moment, viewModel: viewModel)
+                    CoachingSessionCard(booking: booking, moment: moment, format: format, viewModel: viewModel)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 }
             }
@@ -125,83 +205,6 @@ struct CoachingDashboardView: View {
             .accessibilityIdentifier(identifier)
         }
     }
-
-    /// How many sessions the week holds and the coach's rating, side by side while they fit; a coach who paused
-    /// is told so under them. The rating is the coach's own and known at once; the count is the first answer's.
-    private func stats(_ agenda: CoachingAgenda) -> some View {
-        let count = Copy.sessionsThisWeek(agenda.sessionsThisWeek)
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    awaited(count)
-                    awaited(AppBranding.Events.separatorGlyph)
-                    rating
-                }
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    awaited(count)
-                    rating
-                }
-            }
-            // Nothing moves for the count, so it fades in under either motion preference.
-            .animation(.arrival, value: viewModel.hasLoaded)
-            if viewModel.isPaused {
-                ValidationHint(Copy.paused)
-            }
-        }
-        .font(LilyTheme.Fonts.caption)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, DesignTokens.Layout.screenMargin + DesignTokens.Spacing.xs)
-        .readableColumn()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityIdentifiers.coachingStats)
-    }
-
-    /// The coach's own rating: the stars with the average and the count, or that nobody reviewed them yet.
-    @ViewBuilder private var rating: some View {
-        if let average = viewModel.rating.average {
-            RatingLine(average: average, count: viewModel.rating.count)
-        } else {
-            Text(AppBranding.Coaches.Find.noReviews)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    /// A quiet line the first answer decides. Until then a hidden copy keeps its room, so the rating beside it
-    /// stands where it will: a count drawn from no bookings would read as a fact.
-    @ViewBuilder
-    private func awaited(_ text: String) -> some View {
-        if viewModel.hasLoaded {
-            Text(text)
-                .foregroundStyle(.secondary)
-        } else {
-            Text(text)
-                .hidden()
-        }
-    }
-
-    private var links: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            GlassNavigationRow(title: Copy.schedule,
-                               subtitle: Copy.scheduleSubtitle,
-                               systemImage: DesignTokens.Symbols.game,
-                               value: CoachingDestination.schedule,
-                               identifier: AccessibilityIdentifiers.coachingSchedule)
-            GlassNavigationRow(title: AppBranding.Coaches.Offers.title,
-                               subtitle: Copy.offersSubtitle,
-                               systemImage: DesignTokens.Symbols.coachOffers,
-                               value: CoachingDestination.offers,
-                               identifier: AccessibilityIdentifiers.coachingOffers)
-            GlassNavigationRow(title: Copy.profile,
-                               subtitle: Copy.profileSubtitle,
-                               systemImage: DesignTokens.Symbols.profile,
-                               value: CoachingDestination.profile,
-                               identifier: AccessibilityIdentifiers.coachingProfile)
-        }
-        // One column for the three glyphs, so the titles start on one line whatever the glyph's width.
-        .labelStyle(.iconColumn)
-        .padding(.horizontal, DesignTokens.Layout.screenMargin)
-        .readableColumn()
-    }
 }
 
 #Preview {
@@ -209,7 +212,9 @@ struct CoachingDashboardView: View {
     NavigationStack {
         ContentScreen {
             ScrollView {
-                CoachingDashboardView(viewModel: dependencies.makeCoachingDashboardViewModel(), dependencies: dependencies)
+                CoachingDashboardView(viewModel: dependencies.makeCoachingDashboardViewModel(),
+                                      packs: dependencies.makeCoachingPacksViewModel(),
+                                      dependencies: dependencies)
             }
         }
     }

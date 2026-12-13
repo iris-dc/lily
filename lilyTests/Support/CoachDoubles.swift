@@ -89,6 +89,8 @@ final class FakeMyCoachRepository: MyCoachRepository, HoldsRequests {
     private(set) var savedDrafts: [CoachDraft] = []
     private(set) var scheduleRequests: [(from: CalendarDay, days: Int)] = []
     private(set) var hoursWrites: [(day: CalendarDay, hours: [HoursInterval]?)] = []
+    /// The usual texts asked to be kept, in order; `nil` for a clearing.
+    var savedInvitations: [String?] = []
 
     func coach() async throws -> Coach? {
         loadCount += 1
@@ -134,12 +136,12 @@ final class FakeMyCoachRepository: MyCoachRepository, HoldsRequests {
         try loseAnswerIfScripted()
     }
 
-    private func throwIfScripted() throws {
+    func throwIfScripted() throws {
         if !transientErrors.isEmpty { throw transientErrors.removeFirst() }
         if let writeError { throw writeError }
     }
 
-    private func loseAnswerIfScripted() throws {
+    func loseAnswerIfScripted() throws {
         guard let lost = lostAnswerError else { return }
         lostAnswerError = nil
         throw lost
@@ -163,8 +165,11 @@ final class FakeBookingRepository: BookingRepository, HoldsRequests {
     var transientErrors: [AppError] = []
     /// Thrown once by a write after it stored its result, as a commit whose answer never arrived.
     var lostAnswerError: (any Error)?
-    /// Who cancels: the side the caller is on in the tests' bookings.
+    /// Who cancels and who proposes: the side the caller is on in the tests' bookings.
     var cancellingSide = BookingRole.booker
+    /// How many sessions each pack holds, by id: a request that names one of these answers a booking taken
+    /// from it. A request that names any other pack is answered as one for a session by itself.
+    var packSizes: [String: Int] = [:]
     let hold = RequestHold()
     /// Parks an approval while enabled, so a test can act while the write is out.
     let approvalHold = RequestHold()
@@ -172,19 +177,38 @@ final class FakeBookingRepository: BookingRepository, HoldsRequests {
     private(set) var listedRoles: [BookingRole] = []
     private(set) var lookedUpIDs: [String] = []
     private(set) var approvedIDs: [String] = []
+    /// The message each approval carried, in order; `nil` for one without.
+    private(set) var approvalMessages: [String?] = []
     private(set) var declinedIDs: [String] = []
     private(set) var cancelledIDs: [String] = []
     private(set) var reviews: [(bookingID: String, draft: ReviewDraft)] = []
+    /// The writes about a new time and the notes, in order (`SessionChangeDoubles.swift`).
+    var sessionChanges: [SessionChange] = []
+    /// The proposal each accept and decline named, in order; `nil` for an answer that named none.
+    var namedProposalIDs: [String?] = []
+    /// What `moveSlots` answers, whatever booking and range are asked for: nothing until a test says.
+    var movableSlots = CoachSlots(timeZone: "Europe/Berlin",
+                                  stepMinutes: 30,
+                                  from: CoachTime.day("2026-12-07"),
+                                  days: 7,
+                                  slots: [])
+    /// Thrown by `moveSlots` when set.
+    var moveSlotsError: AppError?
+    /// Parks a `moveSlots` read while enabled, so a test can act while a page's read is out.
+    let moveSlotsHold = RequestHold()
+    var moveSlotRequests: [MoveSlotRequest] = []
 
     func request(_ request: BookingRequest) async throws -> Booking {
         requests.append(request)
         try throwIfScripted()
         let offer = CoachOffer.fixture(id: request.offerID, minutes: request.minutes, euros: request.price?.amount)
         let coach = Coach.fixture(id: request.coachID, offers: [offer])
-        let booking = Booking.fixture(id: request.clientBookingId,
-                                      coach: coach,
-                                      startsAt: request.startsAt,
-                                      note: request.trimmedNote)
+        let asked = Booking.fixture(id: request.clientBookingId,
+                                    coach: coach,
+                                    startsAt: request.startsAt,
+                                    note: request.trimmedNote)
+        let pack = request.packID.flatMap { id in packSizes[id].map { (id: id, sessions: $0) } }
+        let booking = pack.map { asked.takenFromPack(id: $0.id, sessions: $0.sessions) } ?? asked
         stored[booking.id] = booking
         try loseAnswerIfScripted()
         return booking
@@ -205,9 +229,10 @@ final class FakeBookingRepository: BookingRepository, HoldsRequests {
         return booking
     }
 
-    func approve(id: String) async throws -> Booking {
+    func approve(id: String, message: String?) async throws -> Booking {
         await approvalHold.wait()
         approvedIDs.append(id)
+        approvalMessages.append(message)
         return try await change(id) { $0.approving(at: .now) }
     }
 
@@ -227,7 +252,7 @@ final class FakeBookingRepository: BookingRepository, HoldsRequests {
         return CoachReview.fixture(coachId: reviewed.coachId, stars: draft.stars, tags: draft.tags, text: draft.trimmedText)
     }
 
-    private func change(_ id: String, _ transition: (Booking) -> Booking) async throws -> Booking {
+    func change(_ id: String, _ transition: (Booking) -> Booking) async throws -> Booking {
         try throwIfScripted()
         guard let booking = stored[id] else { throw AppError.bookingNotFound }
         let changed = transition(booking)
@@ -245,49 +270,5 @@ final class FakeBookingRepository: BookingRepository, HoldsRequests {
         guard let lost = lostAnswerError else { return }
         lostAnswerError = nil
         throw lost
-    }
-}
-
-/// The two stores and the booking writer over fakes, wired as `CoachDependencies` wires them.
-@MainActor
-struct CoachHarness {
-    let bookings = FakeBookingRepository()
-    let ownCoach = FakeMyCoachRepository()
-    /// The caller's display name: the test caller's, chosen, unless a test says otherwise.
-    let names = FakeDisplayNames()
-    let identity = FakeIdentityProvider(currentUserID: TestFixtures.user.id)
-    let changes = ChangeTracker()
-    let logger = SpyLogger()
-    let snapshots = InMemoryListSnapshotStore()
-    let errorCenter: ErrorCenter
-    let myBookings: MyBookingsStore
-    let writer: BookingWriter
-
-    init() {
-        errorCenter = ErrorCenter(logger: logger)
-        myBookings = MyBookingsStore(repository: bookings,
-                                     identity: identity,
-                                     changes: changes,
-                                     errorCenter: errorCenter,
-                                     logger: logger)
-        writer = BookingWriter(repository: bookings,
-                               store: myBookings,
-                               changes: changes,
-                               identity: identity,
-                               errorCenter: errorCenter,
-                               logger: logger,
-                               tryAgainDelay: .zero)
-    }
-
-    /// Built on demand, since it reads the snapshot the test may have seeded first.
-    func makeMyCoachStore(now: @escaping () -> Date = { .now }) -> MyCoachStore {
-        MyCoachStore(repository: ownCoach,
-                     identity: identity,
-                     changes: changes,
-                     errorCenter: errorCenter,
-                     logger: logger,
-                     snapshots: snapshots,
-                     tryAgainDelay: .zero,
-                     now: now)
     }
 }

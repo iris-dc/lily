@@ -20,52 +20,59 @@ struct BackendErrorCodeTests {
                 "\(code.rawValue) reads the generic copy")
     }
 
+    /// Every code of the enum beside the error it becomes.
+    private static let expected: [String: AppError] = [
+        "EVENT_NOT_FOUND": .eventNotFound, "EVENT_FULL": .eventFull, "ALREADY_JOINED": .alreadyJoined,
+        "NOT_A_PARTICIPANT": .notAParticipant, "HOST_CANNOT_LEAVE": .hostCannotLeave, "NOT_HOST": .notHost,
+        "CAPACITY_TOO_LOW": .capacityTooLow, "TRY_AGAIN": .tryAgain, "RATE_LIMITED": .rateLimited(retryAfter: nil),
+        "CONTENT_REJECTED": .contentRejected, "FORBIDDEN": .insufficientRole, "NOT_A_MEMBER": .notAMember,
+        "BANNED": .bannedFromGroup, "ACCOUNT_SUSPENDED": .accountSuspended, "TERMS_REQUIRED": .termsRequired,
+        "GROUP_NOT_FOUND": .groupNotFound, "MESSAGE_NOT_FOUND": .messageNotFound,
+        "USER_NOT_FOUND": .userNotFound, "EVENT_ID_TAKEN": .eventCreationFailed, "EVENT_ID_REUSED": .createIdReused,
+        "GROUP_ID_TAKEN": .groupCreationFailed, "REQUEST_TOO_LARGE": .requestTooLarge, "INVITE_LIMIT": .tournamentInviteLimit,
+        "GROUP_ID_REUSED": .createIdReused, "GROUP_FULL": .groupFull, "OWNER_CANNOT_LEAVE": .ownerCannotLeave,
+        "MEMBER_BANNED": .memberBanned, "MEMBERSHIP_LIMIT": .membershipLimitReached,
+        "INVITE_EXPIRED": .inviteExpired, "INVITE_NOT_PENDING": .inviteNotPending,
+        "INBOX_ITEM_NOT_FOUND": .inviteNotPending, "ALREADY_MEMBER": .alreadyMember, "CANNOT_INVITE": .cannotInvite,
+        "BLOCK_LIMIT": .blockLimitReached, "CONVERSATION_LIMIT": .conversationLimit,
+        "GROUP_CHAT_LIMIT": .groupChatLimit, "INVITE_LINK_NOT_FOUND": .inviteLinkNotFound,
+        "REPLY_TARGET_NOT_FOUND": .replyTargetNotFound, "ATTACHMENT_NOT_FOUND": .attachmentNotFound,
+        "ATTACHMENT_TOO_LARGE": .attachmentTooLarge(caps: .group), "ATTACHMENT_TYPE_NOT_ALLOWED": .attachmentTypeNotAllowed,
+        "ATTACHMENTS_DISABLED": .attachmentsDisabled, "TOURNAMENT_NOT_FOUND": .tournamentNotFound,
+        "POLLS_NOT_ALLOWED": .pollsNotAllowed, "NOT_A_POLL": .notAPoll, "POLL_ANONYMOUS": .pollAnonymous,
+        "NOT_PINNABLE": .notPinnable, "TOO_MANY_PINS": .tooManyPins,
+        "TOURNAMENT_ID_TAKEN": .tournamentCreationFailed, "TOURNAMENT_ID_REUSED": .createIdReused,
+        "TOURNAMENT_LIMIT": .tournamentLimit, "NOT_ORGANIZER": .notOrganizer, "TOURNAMENT_LOCKED": .tournamentLocked,
+        "REGISTRATION_CLOSED": .registrationClosed, "TOURNAMENT_FULL": .tournamentFull, "ALREADY_ENTERED": .alreadyEntered,
+        "TEAM_FULL": .teamFull, "ENTRY_NOT_FOUND": .entryNotFound, "NOT_ENOUGH_ENTRIES": .notEnoughEntries,
+        "NOT_IN_MATCH": .notInMatch, "MATCH_NOT_READY": .matchNotReady, "MATCH_NOT_FOUND": .matchNotFound,
+        "DRAW_NOT_ALLOWED": .drawNotAllowed, "EVENT_STARTED": .eventStarted,
+        "COACH_NOT_FOUND": .coachNotFound, "OFFER_NOT_FOUND": .offerNotFound, "CANNOT_BOOK_SELF": .cannotBookSelf,
+        "SLOT_UNAVAILABLE": .slotUnavailable, "BOOKING_LIMIT": .bookingLimit, "BOOKING_ID_REUSED": .bookingAlreadyRequested,
+        "BOOKING_ID_TAKEN": .bookingRequestFailed, "BOOKING_NOT_FOUND": .bookingNotFound,
+        "BOOKING_NOT_PENDING": .bookingNotPending, "BOOKING_STARTED": .bookingStarted,
+        "BOOKING_NOT_ACTIVE": .bookingNotActive, "REVIEW_NOT_ALLOWED": .reviewNotAllowed, "OFFER_CHANGED": .offerChanged,
+        "REVIEW_NOT_FOUND": .reviewNotFound, "DISPLAY_NAME_REQUIRED": .displayNameRequired,
+        "PROPOSAL_EXISTS": .proposalExists, "PROPOSAL_NOT_FOUND": .proposalNotFound, "BOOKING_NOT_ENDED": .bookingNotEnded,
+        "OFFER_HAS_PACKS": .offerHasPacks, "PACK_NOT_FOUND": .packNotFound, "PACK_NOT_PENDING": .packNotPending,
+        "PACK_NOT_ACTIVE": .packNotActive, "PACK_EXHAUSTED": .packExhausted, "PACK_ID_REUSED": .packIDReused,
+        "TOO_MANY_PACK_REQUESTS": .tooManyPackRequests,
+    ]
+
     @Test func everyCodeMapsToItsCase() {
-        let expected: [String: AppError] = [
-            "EVENT_NOT_FOUND": .eventNotFound, "EVENT_FULL": .eventFull, "ALREADY_JOINED": .alreadyJoined,
-            "NOT_A_PARTICIPANT": .notAParticipant, "HOST_CANNOT_LEAVE": .hostCannotLeave, "NOT_HOST": .notHost,
-            "CAPACITY_TOO_LOW": .capacityTooLow, "TRY_AGAIN": .tryAgain, "RATE_LIMITED": .rateLimited(retryAfter: nil),
-            "CONTENT_REJECTED": .contentRejected, "FORBIDDEN": .insufficientRole, "NOT_A_MEMBER": .notAMember,
-            "BANNED": .bannedFromGroup, "ACCOUNT_SUSPENDED": .accountSuspended, "TERMS_REQUIRED": .termsRequired,
-            "GROUP_NOT_FOUND": .groupNotFound, "MESSAGE_NOT_FOUND": .messageNotFound,
-            "USER_NOT_FOUND": .userNotFound, "EVENT_ID_TAKEN": .eventCreationFailed, "EVENT_ID_REUSED": .createIdReused,
-            "GROUP_ID_TAKEN": .groupCreationFailed, "REQUEST_TOO_LARGE": .requestTooLarge, "INVITE_LIMIT": .tournamentInviteLimit,
-            "GROUP_ID_REUSED": .createIdReused, "GROUP_FULL": .groupFull, "OWNER_CANNOT_LEAVE": .ownerCannotLeave,
-            "MEMBER_BANNED": .memberBanned, "MEMBERSHIP_LIMIT": .membershipLimitReached,
-            "INVITE_EXPIRED": .inviteExpired, "INVITE_NOT_PENDING": .inviteNotPending,
-            "INBOX_ITEM_NOT_FOUND": .inviteNotPending, "ALREADY_MEMBER": .alreadyMember, "CANNOT_INVITE": .cannotInvite,
-            "BLOCK_LIMIT": .blockLimitReached, "CONVERSATION_LIMIT": .conversationLimit,
-            "GROUP_CHAT_LIMIT": .groupChatLimit, "INVITE_LINK_NOT_FOUND": .inviteLinkNotFound,
-            "REPLY_TARGET_NOT_FOUND": .replyTargetNotFound, "ATTACHMENT_NOT_FOUND": .attachmentNotFound,
-            "ATTACHMENT_TOO_LARGE": .attachmentTooLarge(caps: .group), "ATTACHMENT_TYPE_NOT_ALLOWED": .attachmentTypeNotAllowed,
-            "ATTACHMENTS_DISABLED": .attachmentsDisabled, "TOURNAMENT_NOT_FOUND": .tournamentNotFound,
-            "POLLS_NOT_ALLOWED": .pollsNotAllowed, "NOT_A_POLL": .notAPoll, "POLL_ANONYMOUS": .pollAnonymous,
-            "NOT_PINNABLE": .notPinnable, "TOO_MANY_PINS": .tooManyPins,
-            "TOURNAMENT_ID_TAKEN": .tournamentCreationFailed, "TOURNAMENT_ID_REUSED": .createIdReused,
-            "TOURNAMENT_LIMIT": .tournamentLimit, "NOT_ORGANIZER": .notOrganizer, "TOURNAMENT_LOCKED": .tournamentLocked,
-            "REGISTRATION_CLOSED": .registrationClosed, "TOURNAMENT_FULL": .tournamentFull, "ALREADY_ENTERED": .alreadyEntered,
-            "TEAM_FULL": .teamFull, "ENTRY_NOT_FOUND": .entryNotFound, "NOT_ENOUGH_ENTRIES": .notEnoughEntries,
-            "NOT_IN_MATCH": .notInMatch, "MATCH_NOT_READY": .matchNotReady, "MATCH_NOT_FOUND": .matchNotFound,
-            "DRAW_NOT_ALLOWED": .drawNotAllowed, "EVENT_STARTED": .eventStarted,
-            "COACH_NOT_FOUND": .coachNotFound, "OFFER_NOT_FOUND": .offerNotFound, "CANNOT_BOOK_SELF": .cannotBookSelf,
-            "SLOT_UNAVAILABLE": .slotUnavailable, "BOOKING_LIMIT": .bookingLimit, "BOOKING_ID_REUSED": .bookingAlreadyRequested,
-            "BOOKING_ID_TAKEN": .bookingRequestFailed, "BOOKING_NOT_FOUND": .bookingNotFound,
-            "BOOKING_NOT_PENDING": .bookingNotPending, "BOOKING_STARTED": .bookingStarted,
-            "BOOKING_NOT_ACTIVE": .bookingNotActive, "REVIEW_NOT_ALLOWED": .reviewNotAllowed,
-            "OFFER_CHANGED": .offerChanged, "REVIEW_NOT_FOUND": .reviewNotFound,
-            "DISPLAY_NAME_REQUIRED": .displayNameRequired,
-        ]
-        for (raw, error) in expected {
+        for (raw, error) in Self.expected {
             #expect(BackendErrorCode(rawValue: raw)?.appError == error, "\(raw)")
         }
-        #expect(Set(expected.keys) == Set(BackendErrorCode.allCases.map(\.rawValue)), "every case of the enum is in this table")
+        let named = Set(BackendErrorCode.allCases.map(\.rawValue))
+        #expect(Set(Self.expected.keys) == named, "every case of the enum is in this table")
         #expect(APIError.http(status: 403, body: APIErrorBody(code: "TERMS_REQUIRED", message: "m")).appError(fallback: .unknown)
                 == .termsRequired)
     }
 
-    /// Laurel's 86 codes (71, the coaches plan's 14 and `DISPLAY_NAME_REQUIRED`) are the enum's 79 less the retired
-    /// `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived on, as `REPORT_NOT_FOUND` (the operator's per-report
-    /// routes, which the app never calls) always has.
+    /// Laurel's 96 codes (71, the coaches plan's 14, `DISPLAY_NAME_REQUIRED`, the contact plan's three for a new
+    /// time and the notes and its seven for session packs) are the enum's 89 less the retired `TERMS_REQUIRED`,
+    /// plus these eight; each falls to the fallback of the route it arrived on, as `REPORT_NOT_FOUND` (the
+    /// operator's per-report routes, which the app never calls) always has.
     @Test(arguments: codesWithoutACase)
     func laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose(code: String) {
         #expect(BackendErrorCode(rawValue: code) == nil)
@@ -75,7 +82,7 @@ struct BackendErrorCodeTests {
     }
 
     @Test func theEnumAndTheCodesWithoutACaseAreLaurelsList() {
-        #expect(BackendErrorCode.allCases.count == 79)
+        #expect(BackendErrorCode.allCases.count == 89)
         #expect(Set(Self.codesWithoutACase).isDisjoint(with: BackendErrorCode.allCases.map(\.rawValue)))
     }
 }

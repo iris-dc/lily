@@ -14,7 +14,8 @@ nonisolated enum ChatTimeline {
         var currentUserID: String?
         var groupingWindow: TimeInterval = AppConfig.Chat.groupingWindow
         var calendar = Calendar.autoupdatingCurrent
-        /// Whether the build carries the coaches feature: without it a session request is a kind it does not know.
+        /// Whether the build carries the coaches feature: without it a session's rows and a pack's are kinds it
+        /// does not know.
         var showsBookings = AppConfig.FeatureFlags.coaches
     }
 
@@ -84,13 +85,20 @@ nonisolated enum ChatTimeline {
         return rows
     }
 
-    /// A blocked sender's rows are hidden, and so is a row of a kind this build does not know, a session request
-    /// in a build without coaches (a card that leads to a tab that is not there) and one that lost its booking
-    /// (deleted: a card about nothing): nothing is better than a wrong line, and the day dividers and runs are
-    /// judged over what is shown.
+    /// A blocked sender's rows are hidden, and so is a row of a kind this build does not know, a session's request
+    /// or update and a pack's update in a build without coaches (a card that leads to a tab that is not there)
+    /// and one that lost its booking or its pack (deleted: a card about nothing): nothing is better than a wrong
+    /// line, and the day dividers and runs are judged over what is shown.
     private static func isShown(_ message: ChatMessage, _ input: Input) -> Bool {
         guard !input.blockedUserIDs.contains(message.senderUserId), !message.kind.isUnknown else { return false }
-        return message.kind != .bookingRequested || (input.showsBookings && message.booking != nil)
+        guard message.kind.isCoachingNote else { return true }
+        return input.showsBookings && carriesItsSubject(message)
+    }
+
+    /// Whether a row of the coaches feature still says what it is about: a session's row its booking, a pack's
+    /// its pack.
+    private static func carriesItsSubject(_ message: ChatMessage) -> Bool {
+        message.kind.isPackNote ? message.pack != nil : message.booking != nil
     }
 
     /// The caller's newest message runs on into their first unsent one as it will once that is stored, so the

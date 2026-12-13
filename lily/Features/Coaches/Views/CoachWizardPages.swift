@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The flow's first step: what the caller coaches, as the interests picker's bubbles, up to three. A tap past the
-/// third does nothing; the caption says the limit. Every step of this flow ends above the bar's button and fades
-/// out into it (`fadesIntoBar`), instead of running on under it: the honeycomb as on the interests page, and a
-/// page with a field so that the button, lifted by the keyboard, never stands over the row under the field.
+/// The first step that asks something: what the caller coaches, as the interests picker's bubbles, up to three. A
+/// tap past the third does nothing; the caption says the limit. Every step of this flow ends above the bar's
+/// button and fades out into it (`fadesIntoBar`), instead of running on under it: the honeycomb as on the
+/// interests page, and a page with a field so that the button, lifted by the keyboard, never stands over the row
+/// under the field.
 struct CoachSportsPage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void
@@ -20,8 +21,8 @@ struct CoachSportsPage: View {
     }
 }
 
-/// The flow's second step: the name the coach is listed under, the headline of their card and what they write
-/// about themselves. The cursor starts in the name field while there is no name, else in the headline.
+/// The name the coach is listed under, the headline of their card and what they write about themselves. The
+/// cursor starts in the name field while there is no name, else in the headline.
 struct CoachAboutPage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void
@@ -46,7 +47,7 @@ struct CoachAboutPage: View {
     }
 }
 
-/// The flow's third step: the offers the coach builds, each added or edited on a pushed page.
+/// The offers the coach builds, each added or edited on a pushed page.
 struct CoachOffersPage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void
@@ -63,28 +64,39 @@ struct CoachOffersPage: View {
     }
 }
 
-/// The flow's fourth step: where the coach works, picked as an event's place is.
+/// Where the coach works, picked as an event's place is, and under it where exactly they meet people there,
+/// which a coach may leave out.
 struct CoachPlacePage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void
+    @FocusState private var isMeetingPointFocused: Bool
 
     private static var step: CoachWizardStep { .place }
 
     var body: some View {
-        WizardStepScaffold(wizard: wizard, step: Self.step, fadesIntoBar: true, onCancel: onCancel) {
-            CoachPlaceFields(editor: wizard.editor) {
+        @Bindable var editor = wizard.editor
+        WizardStepScaffold(wizard: wizard,
+                           step: Self.step,
+                           scrollTarget: isMeetingPointFocused ? AnyHashable(CoachMeetingPointField.scrollID) : nil,
+                           fadesIntoBar: true,
+                           onCancel: onCancel) {
+            CoachPlaceFields(editor: editor) {
                 WizardPlaceMapRow(mapStep: CoachWizardStep.map,
                                   identifier: AccessibilityIdentifiers.coachPlaceMap,
-                                  placeChosen: wizard.editor.draft.placeChosen,
-                                  hasSpot: wizard.editor.draft.coordinate != nil)
+                                  placeChosen: editor.draft.placeChosen,
+                                  hasSpot: editor.draft.coordinate != nil)
             }
-            WizardIssueHint(message: wizard.blockingMessage(on: Self.step))
+            // The meeting point's own line stands under its field; here, what the place itself still needs.
+            WizardIssueHint(message: editor.draft.placeIssues.first.map(AppBranding.Coaches.Become.message(for:)))
+            CoachMeetingPointField(draft: $editor.draft, focus: $isMeetingPointFocused)
         }
+        // Focus drops the moment the stack moves, so a pop-return never re-presents the keyboard over the bar.
+        .onChange(of: wizard.path) { isMeetingPointFocused = false }
     }
 }
 
-/// The flow's last step: general availability as weekly rules, the first one offered, each added or edited on a
-/// pushed page. The scaffold's bottom bar carries the submit here.
+/// General availability as weekly rules, the first one offered, each added or edited on a pushed page. The last
+/// step that asks something: Next leads to the look at what players will see.
 struct CoachHoursPage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void

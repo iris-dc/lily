@@ -419,3 +419,288 @@ or date that it did not read from the screen.
   with a doubled first keystroke ("PPitch map ...") that `enterMessage`'s two retypes did not cure; alone on the
   same simulator it passes, and no composer code changed in the round. Three `xcodebuild test` sessions at once
   is where the keyboard starts to stutter; two had not shown it.
+
+## 2026-12-11: the coaches round's first phase: the gate so far, strings merged by one step, new walks in no new class
+
+The first phase of the coaches round (`coaches.md`, same date) was written by three agents at once on disjoint
+files, then fixed by three more after two reviews; none of the six built or ran anything. What follows is the
+gate as far as it had come when this was written, and what the way of working taught. Nothing is committed.
+
+- **The gate so far (staging rules: lint, build, unit, the UI tests of what changed; not the final gate).** The
+  three slices, put together, built at the first attempt. Unit tests: 4,044 passed before the review's fixes and
+  4,096 after them (3,939 on 2026-12-10). UI tests before the fixes: the four coach classes 24 of 24
+  (`LilyCoachesTests` 8, `LilyCoachBookingTests` 6, `LilyCoachingTests` 7, `LilyCoachReviewTests` 3, as the tree
+  declares them), and `LilyProfileTests`, `LilySmokeTests` and `LilySettingsTests` together 43 of 43 (9, 25 and
+  9). The UI runs after the fixes were still going when this was written, so no UI result stands yet for the
+  tree as it is (they finished the same evening: the four coach classes 24 of 24, `LilyProfileTests`,
+  `LilySmokeTests`, `LilySettingsTests` and `LilyPeopleTests` 47 of 47, `LilyIPadTests` 14 of 14 on an iPad;
+  then the screenshot helper and its calls were taken out, `ci.sh lint` passed and the unit suite ran again
+  on that tree, 4,096 tests). The round's hand-over (`~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-contact-STATE.md`)
+  adds that lint and the l10n check were clean on the integrated slices and that the tree builds with no warning
+  under `/lily/` after the fixes, and lists what is still owed before a commit: the UI results after the fixes,
+  the iPad class (`LilyIPadTests` was not run in this round), `ci.sh lint` on the final tree, and the throwaway
+  capture calls taken out (below).
+- **Strings as a JSON file per agent, merged by one step.** The catalog is one hand-maintained JSON file that a
+  round trip must reproduce byte for byte, and `scripts/l10n-check.py` refuses both a literal with no key and a
+  key no literal uses; three agents editing it at once would have written over each other, and each would have
+  seen the others' half-added keys as failures. So no agent touched `lily/Localizable.xcstrings`: each wrote its
+  new keys with their six translations (plural forms included) to a JSON file of its own, in one agreed shape
+  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/l10n/slice-a.json`, `slice-b.json`,
+  `slice-c.json`, and the fixers' `fix-y.json` and `fix-z.json`; the shape is in `BRIEF.md` beside them), and one
+  merge step put them into the catalog (`tools/l10n_add.py` under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/`). An agent that removed the last use of
+  an `AppBranding` member deleted the member and listed its key under "keys to remove", which the same step took
+  out. That kept three agents out of each other's way: 48 keys in, 10 out, the check clean and the round trip
+  intact (`localization.md`, same date).
+- **The same for constants and factories.** Each agent put its copy, identifiers and tokens into new
+  `nonisolated extension` files of its own (`AppBranding+CoachDoors`, `+Session`, `+CoachingToday`, and the
+  three `AccessibilityIdentifiers+…`, three `DesignTokens+…` and two `AppConfig+…` files beside them) and its
+  factories into a new `AppDependencies+<Area>.swift`, never into a file another agent might have open. The cost
+  is eleven small files in `lily/Config` and three in `lily/App` beside the coaches files that were there.
+- **New walks joined existing classes, so no shard moved.** A new UI test class needs a shard (`UI_SHARDS`, the
+  workflow's matrix), so the round's eight new walks are extensions of classes that have one:
+  `LilyCoachBookingTests+Session.swift` (two), `LilyCoachingTests+Pane.swift` (two),
+  `LilyProfileTests+Coaching.swift` (one), `LilySmokeTests+NextSession.swift` (one), and two in
+  `LilyCoachesTests.swift`. `LilyCoachingTests+Becoming.swift` holds the pages the lengthened becoming walk steps
+  through (the class's own file is at its length limit), and `LilyUITestCase+CoachDoors.swift` the identifiers
+  and helpers the coach walks and the profile walk share. Shard 5 (`LilyProfileTests` and the four
+  coach classes) therefore holds seven walks more than the 1,029 s measured on 2026-12-09 covered, and shard 4
+  one more; neither was timed again in this round.
+- **Captures were taken from inside the real walks this time.** Instead of the throwaway class of the recipe
+  (which `ci.sh lint` refuses as a class in no shard), the walks call `scratchShot(_:)` at the frames worth a
+  look: the helper is `lilyUITests/ScratchShotHelper.swift`, every call is marked `// SCRATCH-SHOT` (ten calls
+  in six files), and the pictures land in `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/shots/`.
+  It saves a second walk to the same screens; it also means the tree under test carries throwaway code until the
+  helper and the marked lines are deleted, which is owed before the gate (`grep -rn SCRATCH-SHOT lilyUITests`
+  must print nothing). Each call sleeps 0.9 s before it writes, so a walk runs that much longer per call.
+
+## 2026-12-11: the coaches round's second phase: three shared steps in the UI walks, eleven walks in no new class
+
+The second phase (`coaches.md`, same date, "Phase 2") was written by four agents at once on disjoint files over
+the first phase's uncommitted tree, by the first phase's way of working: none of them built or ran anything,
+each wrote its strings to a JSON file of its own (`l10n/p2-d.json`, `p2-e.json`, `p2-f.json`, `p2-g.json` and
+the fixers' `p2-fix-x.json` and `p2-fix-y2.json` under
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/`), merged by the one step, and its constants
+and factories to new `+Area` files. Nothing is committed. The gate's numbers are not in this note:
+`~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-contact-STATE.md`.
+
+- **A UI test that books or approves now passes a shared step.** Two things every such walk meets changed under
+  it, so each became a helper on `LilyUITestCase`, and a test that sends a request or taps Approve calls it.
+  - `passRequestSent(with:sayingHello:)` (`lilyUITests/LilyUITestCase+RequestSent.swift`, with `RequestSentIDs`):
+    a request that goes through no longer closes its sheet, the sheet turns into "Request sent". The helper
+    waits for the title and the line that the coach approves each request, for the form's submit to be gone,
+    for the session's card naming the coach and its status "Waiting for approval", runs `sayingHello` on the
+    page for a walk that writes to the coach first, then taps Done and waits for it to go. Only after it is the
+    caller on My sessions. `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn` passes
+    it, and the two walks of "Say hello" hand it their closure.
+  - `approveOnTheInvitation(sendingTheMessage:)` (`LilyUITestCase+ApproveInvite.swift`, with `ApproveInviteIDs`):
+    Approve, on a card of the Coaching pane or on a session's page, no longer approves; it raises the
+    invitation's sheet. The helper waits for the bar "Approve and invite", taps "Approve and send" (the default,
+    with the text the sheet opened on) or "Approve without a message", scrolling to it first, and waits for the
+    sheet to close. `LilyCoachingTests.testARequestIsApprovedAndAnotherDeclined` passes it. `invitationField`
+    beside it finds the invitation's field, which a growing field exposes as a text view.
+  - `assertTheConversationShowsAConfirmedSessionsCard(offer:place:)` (`LilyUITestCase+BookingCards.swift`, with
+    `BookingCardIDs`) is what the player's and the coach's walk to a confirmed session's card share: the
+    composer is there, the card says "Session confirmed", the offer and the place, Directions and "Add to
+    calendar" are elements of their own whose frames lie inside the card's and which can be tapped by
+    themselves; it answers the card at rest. The card and its controls are found as the first button whose
+    identifier begins with `booking-update-`, `booking-directions-` or `booking-calendar-`, because the
+    identifiers end in the message's id, which the mock mints per run. `tapTheSurface(of:)` taps the card a
+    quarter down from its top, above the controls that stand along its lower edge.
+- **Eleven walks, each an extension of a class that has a shard.** `LilyCoachBookingTests+RequestSent.swift`
+  (two), `+MeetingPoint.swift` (one) and `+ChatCards.swift` (one); `LilyCoachingTests+ApproveInvite.swift`
+  (three), `+ChatCards.swift` (one) and `+Share.swift` (two); `LilyCoachesTests+Link.swift` (one, with
+  `CoachContactIDs`). `scripts/ci.sh` did not change. All eleven are in shard 5's classes, on top of the first
+  phase's seven; the shard was not timed again. `LilyCoachBookingTests.openSchedule(of:named:)` and
+  `chooseAFreeStartOfTheComingWeek(continuingWith:)` lost `private` so the extensions can call them.
+- **What the walks lean on.** A first message that does not go is made by the mock chat's own rule: a message
+  that starts with `AppConfig.Chat.mockFailingPrefix` (`!fail`) is never stored and fails like a lost
+  connection; that walk launches with `-hold-popups`, because the popup fades after four seconds, which on the
+  runner was before the test had looked. A UI test cannot tap a universal link, and the Debug build is signed
+  without the associated domain anyway, so the coach link's walk launches with `-start-as-guest -open-url
+  <link>`, which hands the link over as the system would.
+- **The throwaway walks came and went.** This phase's captures were taken by tests of their own, not from inside
+  the real walks: two files of scratch tests, extensions of `LilyCoachBookingTests` and `LilyCoachingTests`,
+  over the screenshot helper of the first phase, all marked `// SCRATCH-SHOT`. Being extensions of classes with
+  a shard, `ci.sh lint` would not have refused them, and they would have run with shard 5. They were in the
+  tree while the phase was built and are out of it as this is written: `grep -rn SCRATCH-SHOT lilyUITests`
+  prints nothing.
+
+## 2026-12-12: the coaches round's third phase: one way to find a Coaches pane, eleven walks in no new class
+
+The third phase of the coaches round (a session's new time and its notes; the feature's record is `coaches.md`,
+same date, "Phase 3"). Nothing is committed by this entry, and the phase's numbers are not in it: `coaches.md`
+keeps the line for them.
+
+- **A Coaches pane is found by its name, never by one label.** The picker's titles carry counts since this
+  phase ("My sessions · 1" for a new time a coach proposed, "Coaching · 3" for requests and new times of
+  clients), and a count arrives with the lists and goes with each answer, so `segment.buttons["My sessions"]`
+  finds the pane only some of the time. `lilyUITests/LilyUITestCase+CoachPanes.swift` is how every class finds
+  one: `CoachPane` (`find`, `mySessions`, `coaching`, each by the name its title begins with, and
+  `title(counting:)`), `coachPanes` (the picker), `coachPane(_:)` (the segment whose label is the name or
+  begins with the name and " · "), `showCoachPane(_:)` (waits for the picker and the pane, then taps),
+  `assertCoachPaneIsShown(_:_:)` (waits until it is selected) and `assertCoachPane(_:counts:_:)` (waits until
+  the title counts exactly that many; none is the name alone). The lookups of the four coach classes and
+  their extension files, of `LilyIPadTests+Coaches.swift`, `LilyProfileTests+Coaching.swift` and
+  `LilySmokeTests+NextSession.swift` went over to it, and the classes' own `coachingSegment` helpers of the
+  first phase went. A new walk never writes a pane's label.
+- **A test that counts "To answer" counts proposals.** The heading's number on the Coaching pane and the
+  number in the pane's title are the requests and the new times clients proposed.
+  `LilyCoachingTests.testThePaneReadsTopDownAndARequestOpensItsSession` now expects "3" (Piotr's and Sara's
+  requests and the new time Felix proposed) and asserts the title through `assertCoachPane(.coaching, counts:
+  3, …)`. A fixture that adds a proposal the mock coach must answer moves both numbers, and one that adds a
+  proposal by a coach of the mock caller moves "My sessions · 1".
+- **The mock world has more confirmed sessions, and two walks changed with it.** The caller has a second
+  confirmed session (Marta, the Saturday of Aylin's, at 12:00), so in
+  `LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` the next
+  session's card no longer goes when Aylin's session is cancelled: Marta's takes it. The mock coach has a
+  second confirmed session too (Felix's, more than a week ahead whatever the weekday), which the week's line
+  never counts.
+- **Eleven walks, each an extension of a class that has a shard.** `LilyCoachBookingTests+NewTime.swift`
+  (three, with `NewTimeIDs`), `+NewTimeTold.swift` (two, with `NewTimeToldIDs`), `+Notes.swift` (one, with
+  `SessionNotesIDs`) and `+ToAnswer.swift` (one, with `SessionProposalIDs`); `LilyCoachingTests+NewTime.swift`
+  (one), `+Notes.swift` (two) and `+Recent.swift` (one, with `CoachingRecentIDs`). `scripts/ci.sh` did not
+  change. All eleven are in shard 5's classes, on top of the eighteen of the first two phases; the shard was
+  not timed again.
+- **A walk that names a grid cell computes it.** The week grid's cells are identified by their column in the
+  week the device's calendar draws and by their time of day on the device's clock, and the mock world's
+  sessions are relative to today on the coaches' clock in Berlin (the lesson of 2026-12-09).
+  `MockNextSession` (in `LilyCoachBookingTests+NewTime.swift`) works out the caller's next session, nine on the
+  first Saturday after today in Berlin, and the identifier of the cell of any instant, free or taken, so
+  `testTheNextSessionIsMovedByHalfAnHourOverItsOwnTime` taps the cell half an hour after the session's own on
+  any weekday and in any zone the simulator sits in.
+- **What no walk covers.** A refused save of the notes (the unit suites refuse one through a double), the
+  popup over the New time picker, "Show more" and "Show less" under
+  "Recent sessions" (the mock coach has two finished sessions, fewer than a batch of three), the cards of an
+  accepted, a declined and a withdrawn time and of the notes in a conversation, the notes' notice in the
+  inbox, and the calendar editor, as before.
+- **Throwaway walks are in the tree as this is written.** Three files with `Scratch` in their name
+  (`lilyUITests/LilyCoachBookingTests+Scratch.swift`, `LilyCoachingTests+Scratch.swift`,
+  `ScratchShotHelper.swift`) hold this phase's capture tests. Being extensions of classes with a shard,
+  `ci.sh lint` does not refuse them, and they would run with shard 5: they go before the gate. (Gone by the
+  evening of 2026-12-12: no file with `Scratch` in its name is left in `lilyUITests/`.)
+
+## 2026-12-12: the coaches round's fourth phase: ten walks in no new class, and a simulator service only a reboot brought back
+
+The fourth phase of the coaches round (session packs; the feature's record is `coaches.md`, same date, "Phase
+4"). Nothing is committed by this entry, and the phase's numbers are not in it: `coaches.md` keeps the line for
+them, still empty, for the reason the last bullet gives.
+
+- **Ten walks, each an extension of a class that has a shard** (eleven since 2026-12-13, with
+  `testAPackRequestsCardOpensTheConversationWithWhoeverAsks` in `LilyCoachingTests+Packs.swift`; the entry
+  of that date). `LilyCoachesTests+Packs.swift` (one, with
+  `PlayerPackIDs`): `testAPlayerAsksForAPackOfTenAndItWaitsUnderMyPacks`. `LilyCoachBookingTests+Packs.swift`
+  (two): `testMyPacksShowsTheApprovedPackAndASessionBookedFromItSaysSo` and
+  `testARequestForAPackIsWithdrawnAfterTheQuestion`. `LilyCoachBookingTests+PackCards.swift` (two, with
+  `PackToldIDs` and the shared step that scrolls a pack's card of the conversation on screen into reach):
+  `testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions` and
+  `testTheInboxTellsOfAPackConfirmedAndItsNoticeLandsOnMySessions`. `LilyCoachingTests+Packs.swift` (three, with
+  `CoachingPackIDs`): `testTheCoachApprovesAPackRequestAndTheCountFollows`,
+  `testAClientsPackStandsUnderPacksAndIsClosedAfterTheQuestion` and
+  `testTheCoachAddsAPackToAnOfferAndSeesItOnTheirPage`. `LilyCoachingTests+PackCards.swift` (two):
+  `testThePacksCardInAClientsConversationLandsOnTheCoachingPane` and
+  `testTheInboxTellsOfAPackRequestAndItsNoticeLandsOnTheCoachingPane`. No new class, so `scripts/ci.sh` and its
+  `UI_SHARDS` did not change: all ten are in shard 5's classes (`LilyCoachingTests`, `LilyCoachesTests`,
+  `LilyCoachBookingTests`), on top of the twenty-nine of the first three phases, and the shard was not timed
+  again. Two shared steps changed for them: `chooseAFreeStartOfTheComingWeek(continuingWith:checking:)` hands
+  the bar's chosen session to a test with something to say of it before Continue is tapped, and
+  `LilyCoachesTests.openMartasPage()` is no longer private.
+- **A test that counts "To answer" counts pack requests.** The heading's number on the Coaching pane and the
+  number in the pane's title are the requests, the pack requests and the new times clients proposed. The mock
+  coach's world has one pack request (Piotr's, `CoachingPackIDs.piotrRequest`), so every expectation moved by
+  one: `testThePaneReadsTopDownAndARequestOpensItsSession` expects "4" and `assertCoachPane(.coaching, counts:
+  4, …)`, the approve walks of `LilyCoachingTests.swift` and `LilyCoachingTests+ApproveInvite.swift` count down
+  from four and end one higher than before, and the row of Felix's new time is asserted under the pack's
+  request, which stands under both session requests. The count is read with `waitUntil(count, holds: "label ==
+  %@", "4")`, not at once: the packs arrive by a read of their own beside the bookings'. A fixture that adds a
+  pack request the mock coach must answer moves both numbers; closing a pack moves neither
+  (`testAClientsPackStandsUnderPacksAndIsClosedAfterTheQuestion` ends on `counts: 4`).
+- **An identifier on a `Label` or a `ValidationHint` needs `.accessibilityElement(children: .combine)` first.**
+  Both are a mark beside a text: an identifier put on the view lands on the icon and on the text, so a query
+  by identifier matches more than one element and a test cannot count on the one it gets carrying the words.
+  Combined first, the identifier is on one element whose label is the words. The phase's lines do so (the
+  offer editor's pack line and its note in `CoachOfferPacksSection`, the request's "From your pack" line, the
+  standing on `PackRequestSentPage`, the lines of a card under "My packs"). Where a test still has to find
+  such a line by its words whichever element carries them, it asks for
+  the identifier with a label that is not empty (`packLine(_:)` in `LilyCoachingTests+Packs.swift`). This is the
+  sibling of the rule for containers in `AGENTS.md` (`.accessibilityElement(children: .contain)` before an
+  identifier that must not be stamped on the children).
+- **A line built with unbreakable spaces is matched with `\u{00A0}`.** A fact that must keep to one line (a count
+  with its noun, a length, a price) is drawn through `String.unbroken` (`lily/Core/Foundation/String+Unbroken.swift`),
+  which makes every space of it a no-break space, and that is what the accessibility label carries. A
+  predicate with an ordinary space does not match it: `testTheCoachApprovesAPackRequestAndTheCountFollows` looks
+  for `"5\u{00A0}sessions"` on the request's card (changed 2026-12-13: that card's terms read "5 sessions
+  for" with ordinary spaces and only the price unbroken, so the walk looks for the words as typed; the walks'
+  no-break match is now `PlayerPackIDs.sessionLine`, "From your pack of 5", which keeps to one line since that
+  date). The dots between the facts keep ordinary spaces, and a line
+  that is not built through `unbroken` (the offer's row on the Offers page, "5 sessions") is matched as typed.
+- **What no walk covers.** The player's Close on a pack under "My packs" (the walk asserts the control and its
+  label, "Close pack", and does not tap it; the coach's Close is walked, with its question, by
+  `testAClientsPackStandsUnderPacksAndIsClosedAfterTheQuestion`); a spent pack on either side; the approval
+  sheet's line for a session taken from a pack; the switch "Pay for this one instead" flipped (its presence is
+  asserted); a decline of a pack request carried through (Decline's question is asked and the request kept);
+  the cards of a pack requested, declined, withdrawn and closed in a conversation (the walks tap the
+  approval's card, on each side) and the notices of a decline and a close in the inbox (the mock inbox has
+  neither, `inbox-people-and-push.md`, same date); a refused pack write and its popup.
+- **`xcodebuild` lost the simulator service system-wide, and only a reboot brought it back (the lesson of
+  2026-12-12; the reboot did bring it back, 2026-12-13, see the entry of that date).** In the evening `xcodebuild` lost the simulator service, system-wide: launchd logged XPC bundles
+  as `tainted with reason "missing root"`, while `simctl` kept working. Only a reboot brought it back, and the
+  standing rule held meanwhile: CoreSimulatorService is never touched with `launchctl` or `pkill` (`AGENTS.md`).
+  What still works in that state is a build with no device:
+  `xcodebuild build-for-testing -destination 'generic/platform=iOS Simulator' -IDEBuildingContinueBuildingAfterErrors=YES`
+  still compiles all three targets (only the asset catalog step fails), so the Swift of the app, the unit tests
+  and the UI tests is known to compile, and `ci.sh lint` needs no simulator. The consequence for this phase:
+  after the review fixes of that evening the tree compiles for all three targets and lints, and nothing could
+  be run on a simulator, so the unit and UI numbers of Phase 4 are owed after a reboot (`coaches.md`, "Phase
+  4", kept "Verification: (numbers to be filled in)" until the gate ran on 2026-12-13, after the reboot). A single device whose `simctl launch` hangs is the
+  other, older case (`xcrun simctl shutdown <udid>` and `boot`).
+
+## 2026-12-13: packs after the screenshots: a capture is not taken where a walk only asserts existence, and what a compile check promises
+
+The follow-up of the fourth phase (`coaches.md`, same date, "Phase 4, the look after the screenshots").
+Nothing is committed by this entry, and the gate's numbers are not in it but for the one named below: the
+Verification line of `coaches.md`'s Phase 4 section keeps them.
+
+- **The reboot did bring the simulator service back.** After it `xcodebuild` reached the simulator again and
+  the gate ran. The rule of `AGENTS.md` stands as it is (never `launchctl` or `pkill` on
+  CoreSimulatorService): for that state, ask the user for a reboot.
+- **What the compile check with a generic destination promises, and no more.** The fix wave of the evening of
+  2026-12-12 was written with no simulator to run on and checked only by `xcodebuild build-for-testing
+  -destination 'generic/platform=iOS Simulator'`. The first full unit run after it passed whole: 4,886
+  tests. That is what the check had promised, that the Swift of the three targets compiles, and no more: it
+  says nothing of a test's result or of a screen, so a wave checked that way still owes its unit run, its UI
+  walks and its look at the screens, and is recorded as owing them until they ran.
+- **Twenty captures from inside the real walks, judged by a separate agent.** The pack screens were captured
+  the way of 2026-12-11 (throwaway `scratchShot` calls in the walks, removed again: `grep -rn "scratchShot"
+  lilyUITests` prints nothing) into
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/shots/p4/` (`small/` the downscaled
+  copies), and read by an agent of their own that reports text, as `CLAUDE.md` has it.
+- **A capture taken where the walk asserts existence can miss its subject.** Eight of the twenty frames had
+  their subject under the tab bar: the capture was put right after the walk's `waitForExistence`, and an
+  element exists for XCTest while it stands under the floating tab bar or below the fold (a plain stack
+  reports the frames of what is not on screen). That is the capture point, not the app. Bring the subject to
+  the middle first, by its frame (`dragToMiddle(_:)`, `lilyUITests/LilyUITestCase+Hittability.swift`), and
+  then capture; a walk that needs the element only to exist does not need the drag, the picture does.
+- **Tell the judge what each frame should show.** A judge handed the pictures with the subject of each frame
+  named reports a missing subject as missing, instead of passing a frame that merely looks sound: that is
+  how the eight were found. Without the list a frame that looks sound passes: `c03-packs-section` shows the
+  top of the Coaching pane and no "Packs" section, which stood below the fold when it was taken.
+- **An eleventh pack walk, in no new class.** `LilyCoachingTests.testAPackRequestsCardOpensTheConversationWithWhoeverAsks`
+  (`lilyUITests/LilyCoachingTests+Packs.swift`, with `CoachingPackIDs.chatPrefix`): the chat circle of a pack
+  request's card stands after Decline and in its row, opens the conversation over the pane, and Back leaves
+  the request waiting. `scripts/ci.sh` and its `UI_SHARDS` did not change, and the shard was not timed again.
+  The walks' words follow the pass: a pack's terms are looked for as "5 sessions for", its saving as "save
+  10%", and the player's chat-card walk asserts that the card holds no "pack of".
+- **Not recorded here.** The result of the UI walks on the tree after the polish pass (they were running when
+  this was written), and a second set of captures: the twenty pictures are of the tree before the pass.
+  (Superseded 2026-12-13, same day: a second round of 21 captures of the tree after the pass is in
+  `shots/p4/after/`; `coaches.md`, the follow-up at the end of that section.)
+- **A combined element's frame is the union of what is read, not of what is drawn (2026-12-13, after the
+  second round of captures).** The check on the My packs card's last row compared where "Book a session"
+  starts with the frame of the card's combined lines (`PlayerPackIDs.linesPrefix`), which begins at the
+  initials' letters (39.3 pt) and not at the circle's edge (32 pt, the card's content edge, where the button
+  stands and should stand): the card was right and the check was wrong, and it now asserts that the button
+  starts no further right than those lines (`assertMyPacksShowsTheApprovedPack`,
+  `lilyUITests/LilyCoachBookingTests+Packs.swift`). A decorative shape, such as the circle behind a person's
+  initials, is not in a combined accessibility element's frame, so an edge is measured against an element
+  that has that edge, or asserted as an inequality.

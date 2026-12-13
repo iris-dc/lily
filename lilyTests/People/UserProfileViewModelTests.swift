@@ -165,7 +165,7 @@ struct UserProfileViewModelTests {
         #expect(viewModel.openedConversation == conversation, "the view pushes this chat on its own stack")
         #expect(harness.navigation.selectedTab != .chat && harness.navigation.chatPath.isEmpty, "no tab switch")
         #expect(harness.logs(.info).mentioning("Conversation", conversation.id, "u-2").count == 1)
-        #expect(!viewModel.isStartingConversation && harness.presentedError == nil)
+        #expect(harness.presentedError == nil)
     }
 
     @Test func aLostRaceIsRepeatedOnceWithoutAPopup() async {
@@ -199,18 +199,20 @@ struct UserProfileViewModelTests {
         #expect(harness.presentedError == .termsRequired)
     }
 
+    /// The starter opens one conversation at a time, so the profile needs no flag of its own.
     @Test func aSecondTapWhileOneRunsIsDropped() async {
+        let users = users
         users.holdsRequests = true
         let viewModel = makeViewModel()
 
         let first = Task { await viewModel.message() }
-        await settle(until: { viewModel.isStartingConversation })
+        await settle(until: { users.isHolding })
         await viewModel.message()
-        #expect(users.conversationRequests.count == 1)
+        #expect(users.conversationRequests.count == 1 && viewModel.openedConversation == nil)
 
         users.releaseRequests()
         await first.value
-        #expect(!viewModel.isStartingConversation && viewModel.openedConversation != nil)
+        #expect(viewModel.openedConversation != nil && harness.presentedError == nil)
     }
 
     @Test func cancellationIsQuiet() async {

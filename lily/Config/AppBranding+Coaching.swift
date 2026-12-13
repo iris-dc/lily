@@ -32,12 +32,14 @@ nonisolated extension AppBranding.Coaches {
             listMessage(for: issue) ?? nameMessage(for: issue) ?? fieldMessage(for: issue)
         }
 
-        /// The name the coach is listed under, worded and limited as the profile's own editor has it.
+        /// The name the coach is listed under, worded and limited as the profile's own editor has it, and the
+        /// meeting point's limit.
         private static func nameMessage(for issue: CoachDraft.Issue) -> String? {
             switch issue {
             case .nameMissing: localized("Enter your name")
             case .nameIsPlaceholder: AppBranding.DisplayName.defaultSubtitle
             case .nameTooLong: AppBranding.DisplayName.tooLong(limit: AppConfig.DisplayName.length.upperBound)
+            case .meetingPointTooLong: AppBranding.Coaches.MeetingPoint.tooLong
             default: nil
             }
         }
@@ -130,12 +132,8 @@ nonisolated extension AppBranding.Coaches {
         }
     }
 
-    /// The Coaching pane: the requests to answer, the confirmed sessions, the stats line and the link rows.
+    /// The Coaching pane: the requests to answer and the confirmed sessions.
     enum Dashboard {
-        static var requests: String { localized("Requests") }
-        static func requests(_ count: Int) -> String { localized("Requests (\(count))") }
-        static var noRequestsTitle: String { localized("No requests right now") }
-        static var noRequestsMessage: String { localized("When someone asks for a session, it shows up here.") }
         static var newClient: String { localized("New client") }
         /// "3rd session with you": the number arrives worded (an ordinal in English, the plain number elsewhere).
         static func sessionWithYou(_ number: String) -> String { localized("\(number) session with you") }
@@ -150,12 +148,8 @@ nonisolated extension AppBranding.Coaches {
         static var answerMessage: String { localized("The person is told, and the time becomes free again.") }
         static var thisWeek: String { localized("This week") }
         static var later: String { localized("Later (sessions)") }
-        static func sessionsThisWeek(_ count: Int) -> String { localized("\(count) sessions this week") }
         static var schedule: String { AppBranding.Create.tournamentSchedule }
-        static var scheduleSubtitle: String { localized("General hours and single days") }
-        static var offersSubtitle: String { localized("What people can book") }
         static var profile: String { localized("Coach profile") }
-        static var profileSubtitle: String { localized("Sports, about you, place, visibility") }
         /// Beside the stats while the coach is off the list.
         static var paused: String { localized("Paused: you are not in the coaches list") }
     }

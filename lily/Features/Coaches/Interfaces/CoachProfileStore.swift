@@ -42,6 +42,10 @@ protocol CoachProfileStore: AnyObject, Observable {
     func setHours(_ hours: [HoursInterval], on day: CalendarDay) async -> Bool
     /// Returns a date to the general hours; answers whether it landed, a failure having been reported.
     func resetHours(on day: CalendarDay) async -> Bool
+    /// Keeps `text` as what the coach usually sends with an approval, and `coach` in step with it; a blank text
+    /// or none clears it. Answers whether it landed, a failure having been reported; nothing is sent for someone
+    /// who is no coach.
+    func saveInvitation(_ text: String?) async -> Bool
 }
 
 extension CoachProfileStore {

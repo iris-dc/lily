@@ -33,6 +33,7 @@ struct ProfileView: View {
                             InterestsRow(store: profile) { path.append(ProfileEditor.interests) }
                                 .id(language)
                             activityRow
+                            coachingRow
                             settingsRow
                         } else {
                             guest
@@ -116,6 +117,26 @@ struct ProfileView: View {
                         subtitle: AppBranding.Activity.rowSubtitle,
                         systemImage: DesignTokens.Symbols.activity,
                         identifier: AccessibilityIdentifiers.profileActivity) { path.append(ActivityDestination()) }
+    }
+
+    /// The door into coaching that is always here: the become-a-coach flow for a caller who is no coach, their
+    /// Coaching pane for a coach; nothing until the backend said which, nor in a build without the tab.
+    @ViewBuilder private var coachingRow: some View {
+        if dependencies.navigation.shows(.coaches), let row = dependencies.myCoach.profileRow {
+            SettingsLinkRow(title: row.title,
+                            subtitle: row.subtitle,
+                            systemImage: DesignTokens.Symbols.coaches,
+                            identifier: AccessibilityIdentifiers.profileCoaching) { openCoaching(row) }
+        }
+    }
+
+    /// Either way the sheet goes down and the Coaches tab shows; the flow is asked for once the sheet has gone.
+    private func openCoaching(_ row: CoachProfileRow) {
+        let navigation = dependencies.navigation
+        switch row {
+        case .coaching: navigation.showCoaches(.coaching)
+        case .become: Task { await navigation.requestCoachWizardFromProfile() }
+        }
     }
 
     /// The name is the backend's, or the last one shown while the load runs: a glyph and an empty line stand in only

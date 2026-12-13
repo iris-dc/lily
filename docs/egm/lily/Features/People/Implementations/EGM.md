@@ -15,7 +15,8 @@ group mock's direct groups. So previews, UI tests and `-mock-events` runs need n
 Y2 of the coaches plan) the directory also holds `ConversationStarter`, the one `ConversationStarting`: it starts
 a direct conversation through a `UserRepository`, with the `WriteGate` and the Mine insert that
 `UserProfileViewModel.message()` held itself until then, so a profile, a coach's page and the Coaching pane share
-them.
+them. Since 2026-12-11 it also starts one conversation at a time: a start asked for while another is out is
+dropped there, so no screen keeps a busy flag of its own, and a starter is one screen's own.
 
 ## Interface
 
@@ -35,8 +36,12 @@ them.
 - `final class ConversationStarter: ConversationStarting` (2026-12-06)
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter]`: `init(repository: any
   UserRepository, myGroups: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration =
-  AppConfig.API.tryAgainDelay)`; `start(with userID: String) async -> SportGroup?`; private `gate: WriteGate`.
-  Built per screen by `AppDependencies.makeConversationStarter()` (`lily/App/AppDependencies+People.swift`).
+  AppConfig.API.tryAgainDelay)`; `start(with userID: String) async -> SportGroup?`; private `gate: WriteGate` and,
+  since 2026-12-11, private `isStarting`.
+  Built per screen by `AppDependencies.makeConversationStarter()` (`lily/App/AppDependencies+People.swift`): for
+  a profile, for a coach's page and, since 2026-12-11, inside each `SessionMessenger`
+  (`AppDependencies.makeSessionMessenger()`, `lily/App/AppDependencies+Sessions.swift`), which the Coaching pane,
+  My sessions, Home's next-session card and a session's page each get their own of.
 
 ## Invariants
 
@@ -75,8 +80,14 @@ them.
   work ran through; a failure or a cancellation answers `nil`. The `WriteGate` is built with category `.groups`,
   `tryAgainDelay` (400 ms by default) and `report: { errorCenter.report($0) }`, `isExpected` left at its default,
   so every failed write logs at error; the gate repeats one `TRY_AGAIN` through `LostRace.attemptTwice`, which is
-  safe because the backend keeps one conversation per pair, and is silent on a cancellation. It holds no busy
-  flag: single flight is the caller's
+  safe because the backend keeps one conversation per pair, and is silent on a cancellation. Single flight is
+  the starter's own since 2026-12-11 (the caller's before): `start(with:)` first checks `isStarting`, and while
+  another start is out, for the same person or anyone else, it sends nothing, shows no popup, logs one debug
+  line and answers `nil`; otherwise it sets the flag and clears it with `defer`, so a start that failed or was
+  cancelled leaves the starter free for the next tap. Why here: the screen that asked opens the chat the answer
+  names, and a second tap must not open one more over it. A starter is therefore one screen's own and never
+  shared between screens, whose starts would drop each other
+  (`ConversationStarterTests.aStartAskedForWhileAnotherIsOutIsDropped`, `aStartThatDidNotAnswerFreesTheStarter`)
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`,
   `[lily/Core/Networking/WriteGate.swift:WriteGate.run]`, `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
 - All three classes are main-actor isolated by the target's default.
@@ -100,7 +111,8 @@ them.
   conversation with <id>")`; `myGroups.add(conversation)` (`MyGroupsStore.add` removes a same-id entry, inserts
   per `SportGroup.mineOrder` and records a change, `lily/Features/Groups/State/MyGroupsStore.swift:add`);
   `errorCenter.report` through the gate on a failed write; info "Conversation <id> started with <id>" under
-  `.groups`, ids only
+  `.groups`, ids only; since 2026-12-11 debug "A conversation is starting; the start with <id> asked for
+  meanwhile is dropped" under `.groups` for a start dropped while another is out, which touches nothing else
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`.
 - No disk, UserDefaults, timers or spawned tasks.
 
@@ -109,7 +121,10 @@ them.
 - Run: `./scripts/ci.sh unit` (`lilyTests/People/MockUserRepositoryTests.swift`, `RemoteUserRepositoryTests.swift`; the
   wiring through `lilyTests/App/AppDependenciesPeopleTests.swift`; since 2026-12-06
   `lilyTests/People/ConversationStarterTests.swift`: the conversation is in Mine when it is answered, a lost race
-  is repeated once, a failure reaches the popup and answers nothing, a cancellation is quiet).
+  is repeated once, a failure reaches the popup and answers nothing, a cancellation is quiet; since 2026-12-11
+  `aStartAskedForWhileAnotherIsOutIsDropped` (the first start held: a second for the same person and one for
+  another send nothing, answer `nil`, show no popup and log two debug lines; the starter is free once the first
+  answered) and `aStartThatDidNotAnswerFreesTheStarter` (after a failure and after a cancellation)).
 - The coaches world's people (2026-12-06): `lilyTests/App/AppDependenciesCoachTests.swift`,
   `AppDependenciesCoachTests.theCoachesPeopleHaveProfilesAndConversations` (a coach and a client have a profile
   under their name, a conversation with a coach is the group mock's direct group for that id, an id nobody names

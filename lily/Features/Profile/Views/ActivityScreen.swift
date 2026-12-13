@@ -47,12 +47,12 @@ struct ActivityScreen: View {
                     .buttonStyle(.plain)
                     .lilyHoverable()
                 }
-                FoldControls(hasMore: viewModel.hasMoreGames,
-                             canShowLess: viewModel.canShowLessGames,
-                             moreIdentifier: AccessibilityIdentifiers.activityMoreGames,
-                             lessIdentifier: AccessibilityIdentifiers.activityLessGames,
-                             onMore: viewModel.showMoreGames,
-                             onLess: viewModel.showLessGames)
+                ShowMoreControls(hasMore: viewModel.hasMoreGames,
+                                 canShowLess: viewModel.canShowLessGames,
+                                 moreIdentifier: AccessibilityIdentifiers.activityMoreGames,
+                                 lessIdentifier: AccessibilityIdentifiers.activityLessGames,
+                                 onMore: viewModel.showMoreGames,
+                                 onLess: viewModel.showLessGames)
             }
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 RowsSection(title: Copy.pastTournamentsTitle,
@@ -60,12 +60,12 @@ struct ActivityScreen: View {
                             items: viewModel.visibleTournaments) {
                     SharedTournamentRow(tournament: $0)
                 }
-                FoldControls(hasMore: viewModel.hasMoreTournaments,
-                             canShowLess: viewModel.canShowLessTournaments,
-                             moreIdentifier: AccessibilityIdentifiers.activityMoreTournaments,
-                             lessIdentifier: AccessibilityIdentifiers.activityLessTournaments,
-                             onMore: viewModel.showMoreTournaments,
-                             onLess: viewModel.showLessTournaments)
+                ShowMoreControls(hasMore: viewModel.hasMoreTournaments,
+                                 canShowLess: viewModel.canShowLessTournaments,
+                                 moreIdentifier: AccessibilityIdentifiers.activityMoreTournaments,
+                                 lessIdentifier: AccessibilityIdentifiers.activityLessTournaments,
+                                 onMore: viewModel.showMoreTournaments,
+                                 onLess: viewModel.showLessTournaments)
             }
         }
     }
@@ -77,35 +77,6 @@ struct ActivityScreen: View {
             Button(AppBranding.Groups.tryAgain) { Task { await viewModel.load() } }
                 .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
-        }
-    }
-}
-
-/// "Show more" and "Show less" under a folded section, at the rows' margin; both change the rows and themselves in
-/// one frame (`withoutAnimation`), or the revealed rows land at once while the buttons drift after them.
-private struct FoldControls: View {
-    let hasMore: Bool
-    let canShowLess: Bool
-    let moreIdentifier: String
-    let lessIdentifier: String
-    let onMore: () -> Void
-    let onLess: () -> Void
-
-    var body: some View {
-        if hasMore || canShowLess {
-            HStack(spacing: DesignTokens.Spacing.xl) {
-                if hasMore {
-                    Button(AppBranding.Activity.showMore) { withoutAnimation(onMore) }
-                        .lilyTextButton()
-                        .accessibilityIdentifier(moreIdentifier)
-                }
-                if canShowLess {
-                    Button(AppBranding.Groups.showLess) { withoutAnimation(onLess) }
-                        .lilyTextButton()
-                        .accessibilityIdentifier(lessIdentifier)
-                }
-            }
-            .padding(.horizontal, DesignTokens.Layout.screenMargin)
         }
     }
 }

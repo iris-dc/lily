@@ -75,8 +75,8 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 - `SharedGroupRow` always passes `hasUnread: false` and links to `group.ref` (`isDeleted: false`)
   `[lily/Features/People/Views/SharedGroupRow.swift:body]`, `[lily/Features/People/Models/GroupSummary.swift:ref]`.
 - The Message bar renders only `if viewModel.canMessage` (the bottom inset adds nothing otherwise); while
-  `viewModel.isStartingConversation` the button keeps its look — no spinner (2026-11-28) and no disable; the view
-  no longer reads the flag (2026-11-29), `UserProfileViewModel.message()` ignoring a second tap by it
+  a conversation is being opened the button keeps its look — no spinner (2026-11-28) and no disable; the view
+  model's own flag is gone (2026-12-11), `ConversationStarter` dropping a second start while one is out
   `[lily/Features/People/Views/UserProfileView.swift:body]`, `[lily/Features/People/Views/UserProfileView.swift:messageButton]`.
 - State to content: `.loading` an invisible `LoadingSpace` under the header (no section titles yet; a
   `ProgressView` until 2026-12-10, when the app stopped spinning); `.failed` the failed state with

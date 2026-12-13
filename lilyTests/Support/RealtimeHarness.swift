@@ -69,6 +69,7 @@ final class RealtimeHarness {
                                                now: { clock.now },
                                                sleep: { try await sleep.sleep(for: $0) },
                                                random: { $0.upperBound })
+        controller.coachChanges = coachChanges
         clearer = ChatHistoryClearer(repository: chat,
                                      cache: cache,
                                      outbox: outbox,

@@ -23,7 +23,11 @@ feature's data layer and, since the Coaches tab of the same day (slice Y2), is r
 tab and loads the caller's bookings and own coach behind it, and since 2026-12-07 by `NotificationKind.offered`
 (the booking switches in Settings) and, as the default of a parameter, by `PushPayload.tap(from:coaches:)`,
 `InboxItem.isVisible` and `ChatTimeline.Input.showsBookings`, so a build without the feature opens nothing from a
-booking notification, hides the booking notices of the inbox and draws no request card in a conversation.
+booking notification, hides the booking notices of the inbox and draws no request card in a conversation (nor,
+since 2026-12-11, the card of an approval, a decline or a cancellation, nor, since 2026-12-12, those of a new
+time and of the coach's notes, which are rows of the same kind and four more inbox kinds). Since Phase 4 of the
+coaches round (2026-12-12) the same holds for a pack of sessions: a notification about one opens nothing, its
+four inbox kinds are hidden and its conversation row, of the new kind `pack_update`, is not drawn.
 Everything runs without AWS credentials behind the mock set that
 `-mock-auth -mock-events` selects. Unit suites: `lilyTests/` (`./scripts/ci.sh unit`); end-to-end: `lilyUITests/`
 (`./scripts/ci.sh ui`, `ui-ipad`).

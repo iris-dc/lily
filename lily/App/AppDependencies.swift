@@ -45,6 +45,9 @@ final class AppDependencies {
     /// The caller's bookings, their own coach, the booking writes and the coach change counter; lazy like `lists`,
     /// built where its stores register as session observers.
     private(set) lazy var coaches = makeCoachDependencies()
+    /// The packs boundary, the caller's packs and the pack writes; lazy like `coaches`, whose change counter
+    /// they share. See `AppDependencies+Packs.swift`.
+    private(set) lazy var packs = makePackDependencies()
     /// The device registration and the game behind a tapped reminder; see `AppDependencies+Push.swift`.
     let push: PushDependencies
     /// Where the tabs' lists and Mine keep their last answer for the next launch's first frame; see `AppDependencies+Shell.swift`.
@@ -133,7 +136,7 @@ final class AppDependencies {
     /// is wired to end the session (`AppDependencies+Session.swift`).
     private func finishWiring(recorder: any SessionObserver, expiry: (any SessionExpiryReporter)?) {
         navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)
-        let observers: [any SessionObserver] = groups.sessionObservers + coaches.sessionObservers
+        let observers: [any SessionObserver] = groups.sessionObservers + coaches.sessionObservers + packs.sessionObservers
             + [navigation, inviteLinks, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
         wireBookingNotices()

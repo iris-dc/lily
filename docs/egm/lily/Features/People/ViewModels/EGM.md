@@ -25,7 +25,8 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
 - `phase: LoadPhase` ([Changes](../../../Core/Changes/EGM.md); `.waiting`, `.arrived` or `.failed`, never
   `.gone`), the state without the profile it carries (2026-12-10): what the screen's `arrivalFade(on:)` is keyed
   by `[lily/Features/People/ViewModels/UserProfileViewModel.swift:phase]`.
-- `destination: UserProfileDestination`; read-only `state` (starts `.loading`) and `isStartingConversation`;
+- `destination: UserProfileDestination`; read-only `state` (starts `.loading`; the read-only
+  `isStartingConversation` left 2026-12-11, with the starter's own guard);
   `var openedConversation: SportGroup?` (set by a successful `message()`, cleared by SwiftUI when the reader pops the
   chat; the view binds it to a `navigationDestination(item:)`); `userID`
   (`destination.userId`), `displayName` (`profile?.displayName ?? destination.displayName`), `profile: UserProfile?`
@@ -42,11 +43,16 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   is one Back away)
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:canMessage]`,
   `[lily/Features/People/Models/UserProfileDestination.swift:UserProfileDestination]`.
-- `message()` is single-flight: `guard canMessage, !isStartingConversation`, the flag set and reset with `defer`
+- `message()` guards `canMessage` alone since 2026-12-11 and keeps no busy flag: a second tap while a
+  conversation is opening is dropped by the starter, which opens one at a time and answers `nil` meanwhile
+  ([Implementations](../Implementations/EGM.md)), so one request goes out and nothing opens twice
+  (`UserProfileViewModelTests.aSecondTapWhileOneRunsIsDropped`). Until then this class held the guard itself
+  (`!isStartingConversation`, set and reset with `defer`)
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`.
 - `message()` awaits `conversations.start(with: userID)` and sets `openedConversation` only when it answers a
   conversation, which is then already in Mine (and on the Chats tab) before its chat opens in place; a `nil`
-  answer (a failure the starter reported, or a cancellation) changes nothing here (2026-12-06; until then the
+  answer (a failure the starter reported, a cancellation or, since 2026-12-11, a start dropped while another is
+  out) changes nothing here (2026-12-06; until then the
   order ran inside this class's own gate: `repository.startConversation(with:)`, `myGroups.add(conversation)`,
   the log line, `openedConversation = conversation`) `[lily/Features/People/ViewModels/UserProfileViewModel.swift:message]`.
 - `load()` logs the open once per instance however often the view's `.task` restarts, sets `.loading` only when no
@@ -84,4 +90,6 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/People/UserProfileViewModelTests.swift`, which builds the view model
   over a real `ConversationStarter` since 2026-12-06, so its message tests still walk the gate and the Mine
-  insert; the starter's own suite is `lilyTests/People/ConversationStarterTests.swift`).
+  insert; the starter's own suite is `lilyTests/People/ConversationStarterTests.swift`). Since 2026-12-11
+  `aSecondTapWhileOneRunsIsDropped` holds the repository's request, not a flag of this class: the second
+  `message()` sends nothing and opens nothing, and the first opens its chat once released, with no popup.

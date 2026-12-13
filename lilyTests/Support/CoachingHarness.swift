@@ -16,26 +16,65 @@ struct CoachingDashboardHarness {
     /// The conversations the pane handed on for the tab's stack.
     let opened = Recorded<SportGroup>()
     let store: MyCoachStore
+    /// What the booking writes answered for the coach's side, as the composition root keeps it for the pane.
+    let answers: CoachAnswerLedger
+    /// The writer the other screens write through, as the composition root wires it: the real booking writer,
+    /// keeping what it answers for the coach's side.
+    let screensWriter: CoachSideBookingWriter
+    /// The packs boundary, scripted, and the caller's packs over it, on the harness's caller and change counter
+    /// as the composition root shares them.
+    let packRepository = FakePackRepository()
+    let packs: MyPacksStore
 
     init() {
         store = coaching.makeMyCoachStore()
+        answers = CoachAnswerLedger(logger: coaching.logger)
+        screensWriter = CoachSideBookingWriter(writer: coaching.writer,
+                                               answers: answers,
+                                               identity: coaching.identity,
+                                               changes: coaching.changes)
+        packs = MyPacksStore(repository: packRepository,
+                             identity: coaching.identity,
+                             changes: coaching.changes,
+                             errorCenter: coaching.errorCenter,
+                             logger: coaching.logger)
     }
 
     var repository: FakeBookingRepository { coaching.bookings }
     var logger: SpyLogger { coaching.logger }
     var presentedError: AppError? { coaching.errorCenter.current?.error }
+    /// How often the popup was raised: every report leaves one line.
+    var reports: Int { coaching.logger.count(in: .ui, at: .info, mentioning: "Presenting error") }
 
-    /// The pane over the real booking writer, or over `writer` when a test scripts the writes itself.
-    func makeViewModel(writer: (any BookingWriting)? = nil) -> CoachingDashboardViewModel {
+    /// The pane's packs over the harness's store, their writes through the real pack writer on the scripted
+    /// packs boundary.
+    func makePacksViewModel() -> CoachingPacksViewModel {
+        let writer = PackWriter(repository: packRepository,
+                                store: packs,
+                                changes: coaching.changes,
+                                identity: coaching.identity,
+                                errorCenter: coaching.errorCenter,
+                                logger: coaching.logger,
+                                tryAgainDelay: .zero)
+        return CoachingPacksViewModel(store: packs, writer: writer, logger: coaching.logger)
+    }
+
+    /// The pane over the real booking writer, or over `writer` when a test scripts the writes itself; its chat
+    /// goes through the real session messenger over the scripted starter, or through `messaging` when a test
+    /// says who can be written to.
+    func makeViewModel(writer: (any BookingWriting)? = nil,
+                       messaging: (any SessionMessaging)? = nil) -> CoachingDashboardViewModel {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = CoachTime.berlin
         calendar.firstWeekday = 2
+        let messenger = SessionMessenger(conversations: conversations, logger: coaching.logger, chatIsOn: true)
         return CoachingDashboardViewModel(repository: coaching.bookings,
                                           identity: coaching.identity,
                                           writer: writer ?? coaching.writer,
                                           store: store,
-                                          conversations: conversations,
+                                          messaging: messaging ?? messenger,
                                           changes: coaching.changes,
+                                          answers: answers,
                                           errorCenter: coaching.errorCenter,
                                           logger: coaching.logger,
                                           calendar: calendar,
@@ -55,6 +94,14 @@ struct CoachingDashboardHarness {
         coaching.bookings.stored[id] = booking
         return booking
     }
+
+    /// Stores a pack of five lessons Piotr asked the caller's coach for, which waits for the coach's answer.
+    @discardableResult
+    func seedPackRequest(_ id: String) -> SessionPack {
+        let request = SessionPack.fixture(id: id, coach: Self.own, bookerId: Self.piotrID, bookerName: "Piotr")
+        packRepository.stored[id] = request
+        return request
+    }
 }
 
 /// A `BookingWriting` that parks an approval until released and then answers the booking approved, so a test can
@@ -63,10 +110,13 @@ struct CoachingDashboardHarness {
 final class ParkedBookingWriter: BookingWriting, HoldsRequests {
     let hold = RequestHold()
     private(set) var approvedIDs: [String] = []
+    /// The message each approval carried, in order; `nil` for one without.
+    private(set) var approvalMessages: [String?] = []
     private(set) var otherWrites = 0
 
-    func approve(_ booking: Booking) async -> Booking? {
+    func approve(_ booking: Booking, message: String?) async -> Booking? {
         approvedIDs.append(booking.id)
+        approvalMessages.append(message)
         await hold.wait()
         return booking.approving(at: booking.createdAt)
     }
@@ -160,6 +210,10 @@ final class ScriptedScheduleRepository: MyCoachRepository {
         await writeHold.wait()
         try throwIfScripted()
         overrides[day] = nil
+    }
+
+    func saveInvitation(_ text: String?) async throws {
+        throw AppError.coachUpdateFailed
     }
 
     private func throwIfScripted() throws {

@@ -13,6 +13,7 @@ struct CoachPageViewModelTests {
     private let logger = SpyLogger()
     private let recorder = SpyInteractionRecorder()
     private let read = Recorded<Coach>()
+    private let opened = Recorded<SportGroup>()
     private let errorCenter: ErrorCenter
     private let listed = Coach.fixture()
     private let fresh = Coach.fixture(rating: CoachRating(distribution: [0, 0, 0, 1, 5]), sessionCount: 12)
@@ -35,7 +36,8 @@ struct CoachPageViewModelTests {
                            recorder: recorder,
                            logger: logger,
                            now: { CoachListHarness.now },
-                           onChange: read.record)
+                           onChange: read.record,
+                           onConversation: opened.record)
     }
 
     private static func reviews(_ count: Int) -> [CoachReview] {
@@ -165,7 +167,7 @@ struct CoachPageViewModelTests {
 
         #expect(viewModel.chat == .signIn && viewModel.booking == .signIn)
         await viewModel.message()
-        #expect(conversations.startedWith.isEmpty && viewModel.openedConversation == nil)
+        #expect(conversations.startedWith.isEmpty && opened.values.isEmpty)
     }
 
     /// Nobody books or writes to themselves.
@@ -212,37 +214,24 @@ struct CoachPageViewModelTests {
         #expect(own.coach != nil && own.isOwnPage && recorder.interactions.isEmpty)
     }
 
-    /// The chat is pushed on the page's own stack, so the view model only names the conversation.
+    /// The chat is pushed over the page by whoever owns the stack, so the view model only hands the conversation on.
     @Test func theChatCircleOpensTheConversationWithTheCoach() async {
         let viewModel = makeViewModel()
 
         await viewModel.message()
 
-        #expect(conversations.startedWith == ["coach-1"] && viewModel.openedConversation == .conversationFixture())
-        #expect(!viewModel.isStartingConversation)
+        #expect(conversations.startedWith == ["coach-1"] && opened.values == [.conversationFixture()])
     }
 
-    @Test func aSecondTapWhileTheConversationStartsIsDropped() async {
-        conversations.holdsRequests = true
-        let viewModel = makeViewModel()
-        let first = Task { await viewModel.message() }
-        await settle(until: { viewModel.isStartingConversation })
-
-        await viewModel.message()
-        #expect(conversations.startedWith.count == 1)
-
-        conversations.releaseRequests()
-        await first.value
-        #expect(viewModel.openedConversation != nil)
-    }
-
+    /// A start that failed was reported by the starter, which also drops a second tap while one is opening
+    /// (`ConversationStarterTests`).
     @Test func aConversationThatFailedToStartOpensNothing() async {
         conversations.result = nil
         let viewModel = makeViewModel()
 
         await viewModel.message()
 
-        #expect(viewModel.openedConversation == nil && !viewModel.isStartingConversation)
+        #expect(conversations.startedWith == ["coach-1"] && opened.values.isEmpty)
     }
 
     /// "Write a review" is offered while the caller's bookings hold a finished session with this coach that is

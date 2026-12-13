@@ -7,45 +7,72 @@ Source: `lily/Features/Chat/`
 The Chat feature of iskra: the Chats tab (conversation list and inbox entry), one open room (transcript, composer,
 replies, polls, pins, attachments and the full-screen attachment viewer), and the data layer under them. The folder
 holds no source files of its own; its seven subfolders follow the project's feature-and-layer layout. `Interfaces`
-holds the seven protocols every other layer depends on (`ChatRepository`, `ChatHistoryCache`, `AttachmentCache`,
-`MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem`); `Implementations` the `Remote*` and `Mock*`
+holds the eight protocols every other layer depends on (`ChatRepository`, `ChatHistoryCache`, `AttachmentCache`,
+`MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem` and, since 2026-12-11 (Phase 2),
+`RoomMessageSending`); `Implementations` the `Remote*` and `Mock*`
 repositories, the in-memory room cache and on-disk attachment cache, and the attachment pipeline; `Models` the wire
-types (`ChatMessage`, `MessagePage`, `Attachment`, polls, pins, `MessageKind` and `AttachmentKind` tolerating unknown
-kinds), the drafts, the per-room `ChatRoomState` and the pure presentation rules; `Services` the four main-actor
-services between the screens, the realtime controller and the data layer, `ImageFile`, the one decode of a picture
-file for a view, and `RoomChatOpener`, the event and tournament details' chat opener (2026-11-17); `State` the observable objects that
+types (`ChatMessage`, `MessagePage`, `Attachment`, polls, pins, `MessageKind`, `AttachmentKind` and, since
+2026-12-11 (Phase 2), `BookingEvent` and, since 2026-12-12 (Phase 4), `PackEvent` tolerating unknown
+kinds), the drafts, the per-room `ChatRoomState` and the pure presentation rules; `Services` the five main-actor
+services between the screens, the realtime controller and the data layer (four until 2026-12-11, Phase 2, when
+`RoomMessageSender` joined them), `ImageFile`, the one decode of a picture
+file for a view, `RoomChatOpener`, the event and tournament details' chat opener (2026-11-17), and, since
+2026-12-12 (Phase 3), `BookingSideReader`, which says which side of a booking the caller reads one of its rows
+from; `State` the observable objects that
 outlive a room (`ChatOutbox`, `UnreadCenter`) or are shared between a chat and its viewer (`ViewerHero`,
 `ViewerMoveDriver`); `ViewModels` the two `@Observable` classes (`ChatViewModel`, `AttachmentComposerModel`);
 `Views` the SwiftUI screens and row primitives.
 
 The room cache (`ChatHistoryCache`) is the truth that the realtime controller (`lily/Core/Realtime`) and
 `ChatViewModel` both write; `RemoteChatRepository` performs no retry of its own (one `client.send` per route, the
-caller's `LostRace.attemptTwice` repeats); only `ChatHistoryClearer` in `Services` reports to the shared `ErrorCenter`
+caller's `LostRace.attemptTwice` repeats); in `Services` only `ChatHistoryClearer` and, since 2026-12-11 (Phase 2),
+`RoomMessageSender` report to the shared `ErrorCenter`
 (2026-11-08: the `GroupErrorReporter` seam went with the terms gate). Everything runs without a backend behind the mocks, and
 the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
 
 ## Subdirectories & Boundaries
 
-- Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - the seven protocols with no concrete type among them:
+- Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - the eight protocols with no concrete type among them:
   `ChatRepository` (fourteen async routes: newest/older/newer pages, send, delete, markRead, clearHistory, upload
   tickets, attachment refresh, vote, polls, voters, pin and unpin), `ChatHistoryCache`, `AttachmentCache`,
-  `MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem`; two extensions supply defaults.
-- Models: [`./Models/EGM.md`](./Models/EGM.md) - 51 files of value types: the wire shapes exchanged with Laurel's chat
+  `MediaPreparer`, `AttachmentUploader`, `FrameClock`, `GalleryItem` and `RoomMessageSending` (2026-12-11,
+  Phase 2: a send into a room for a screen that is not the room's chat, answering a `MessageSendOutcome`); two
+  extensions supply defaults.
+- Models: [`./Models/EGM.md`](./Models/EGM.md) - 55 files of value types (58 since 2026-12-12, Phase 4): the wire shapes exchanged with Laurel's chat
   routes (since 2026-12-07 the `booking_requested` row of a direct conversation, a session asked of a coach, with
-  its `BookingRef`; a row that lost its booking is hidden, and so is every such row in a build without the coaches
-  flag, `ChatTimeline.Input.showsBookings`), `AttachmentCaps` per room kind, drafts,
+  its `BookingRef`, and since 2026-12-11 (Phase 2) the `booking_update` row, what became of it: a `BookingEvent`
+  that tolerates new names, with the place and meeting point of an approval and the side of a cancellation as
+  optionals of `BookingRef`; since 2026-12-12 (Phase 3) the event also names a new time proposed, accepted,
+  declined or withdrawn and the coach's notes, `BookingRef` carries the proposed time of a row about a new time
+  that is not the session's, a new time accepted says where the two meet as an approval does, and a row about a
+  new time, which names no side, is placed by the booking's other rows; a row that lost its booking is hidden,
+  and so is every such row in a build without
+  the coaches flag, `ChatTimeline.Input.showsBookings`; since 2026-12-12 (Phase 4) the `pack_update` row, what
+  became of a pack of sessions: a `PackRef` with a `PackEvent` that tolerates new names, the reader's side read
+  off the row's own `coachId`, hidden by the same two rules when it lost its pack or the build has no coaches,
+  and `ChatMessage.shownSenderName`, the sender as a card names them), `AttachmentCaps` per room kind, drafts,
+  `MessageSendOutcome` (2026-12-11, Phase 2),
   `ChatRoomState` merging pages and live rows in id order, and the
   presentation rules (`ChatTimeline`, `TranscriptScrollPolicy`, gallery layout, viewer geometry and motion, message
   menus, and `MessageLinks`, the memo that marks the `http` and `https` addresses in a message's words as links where
   the host they open is spelled out, forgotten with the session, 2026-12-03); `SystemRowContent`, `SystemRowLinks`
-  (which bumps the events, tournaments or, since 2026-12-07, coaches change counter for a live system row) and
+  (which bumps the events, tournaments or, since 2026-12-07, coaches change counter for a live system row, since
+  2026-12-12, Phase 4, a pack's row among the coaches') and
   `LinkedContent` are main-actor, every other type is `nonisolated`, and all are `Sendable` but `MovingPicture`.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteChatRepository` over
   `/api/groups/{id}` chat paths with a fixed fallback `AppError` per route; `MockChatRepository` (rooms above a
   per-caller history floor, echoing writes over the mock realtime bus) built from the pure `MockChatFixtures`
   (the fixture group chat's scripted thread in `MockChatFixtures+GroupChats`, 2026-12-01; one `booking_requested`
   row per session asked between the two of a conversation, added from the mock coaches world when the room is
-  read, `MockChatRepository+Bookings`, 2026-12-07);
+  read, `MockChatRepository+Bookings`, 2026-12-07, and since 2026-12-11 (Phase 2) the `booking_update` rows of
+  what became of each session and the coach's invitation, added the same way: on a read, so they move neither
+  Mine's order nor the unread state and do not arrive on the live channel; since 2026-12-12 (Phase 3) which
+  rows a booking has earned is `MockBookingRows`, which adds a new time proposed and what became of it and the
+  coach's notes, each row once by its key and in the order things happened; a proposal that went with its
+  booking's answer or cancellation, and notes taken down again, are told only where the conversation was read
+  in time; since 2026-12-12 (Phase 4) `MockPackRows` adds, on the same read and in one order with the sessions'
+  rows, the rows a pack of sessions has earned where it stands: the request, the coach's answer, the request
+  taken back, a close by a named side);
   `InMemoryChatHistoryCache` and `DiskAttachmentCache` (Caches/Attachments, LRU within 200 MiB, both cleared on
   sign-out); the attachment pipeline (`DeviceMediaPreparer` over image, video and file preparers,
   `URLSessionAttachmentUploader`) with its mocks; `DisplayLinkFrameClock`.
@@ -57,7 +84,14 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   its header declares more pixels than the cap), `RoomChatOpener` (the room behind an event or a tournament fetched
   for its chat, a missing or unreadable one remapped to the surface's error, a member room placed in Mine;
   2026-11-17), `MessageLinkOpener` (where a link tapped in a message leads: the app's own invite link to its join
-  sheet, any other address to the browser with one `.chat` info line that never names it; 2026-12-03).
+  sheet, since 2026-12-11 (Phase 2) a coach's share link to that coach's page, asked after the invite link, any
+  other address to the browser with one `.chat` info line that never names it; 2026-12-03), `RoomMessageSender`
+  (2026-12-11, Phase 2: the chat's send rules for a sender with no transcript on screen, the one repeat of a
+  `TRY_AGAIN`, the cached room and Mine, the epoch, the read-back of a lost answer and the popup; it leaves the
+  cooldown to the screen that sends, the outcome naming the failure, and does not move the read marker),
+  `BookingSideReader` (2026-12-12, Phase 3: the side the caller reads a booking's row from, for the tap that
+  opens the session: the conversation's rows where one says, else the caller's own bookings and coach as the
+  stores hold them, the booker's side last, with nothing asked of the backend).
 - State: [`./State/EGM.md`](./State/EGM.md) - `ChatOutbox` (unsent and failed messages per room) and `UnreadCenter`
   (rooms with unseen messages, feeding the tab badge), both `SessionObserver`s cleared on sign-out; `FirstPageReveal`,
   `ViewerHero` and `ViewerMoveDriver`, which runs the viewer's open and close move one frame at a time on one
@@ -73,8 +107,20 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   both wearing the compose button that starts a group chat, `newChatComposer` from `lily/Features/GroupChats`,
   2026-12-01),
   `ConversationList`, `ChatView` with `ChatTranscript` over `MessageComposer`, bubbles, quotes, polls, pins,
-  galleries, `AttachmentViewerSheet` and `BookingRequestCard` (the session request's card, whose tap opens the
-  reader's pane of the Coaches tab, 2026-12-07); scroll decisions are delegated to `TranscriptScrollPolicy`
+  galleries, `AttachmentViewerSheet` and `BookingRequestCard` (the session request's card, 2026-12-07, whose tap
+  opens the session's own page over the reader's pane of the Coaches tab since 2026-12-11; the pane alone
+  before) with, since 2026-12-11 (Phase 2), `BookingUpdateCard` (what became of the session; a confirmed one
+  says where the two meet and offers the way there and the calendar; since 2026-12-12 (Phase 3) also the card
+  of a new time proposed, accepted, declined or withdrawn and of the coach's notes, a proposal showing the
+  proposed time over the one it would replace and a new time accepted standing as a confirmation does) on one
+  `BookingCardSurface`, whose whole
+  surface is the tap with no button for it, and `BookingRowView`, which hosts a booking's row, its tap (no
+  change of the coaches' lists is recorded for it; the side read through `BookingSideReader` since 2026-12-12,
+  Phase 3) and its calendar sheet; since 2026-12-12 (Phase 4) `PackRowView` and `PackUpdateCard` on the same
+  surface, what became of a pack of sessions, whose tap lands on the pane the pack stands on for its reader
+  (My sessions, or Coaching for the pack's coach; a pack has no page), an update this build cannot name being a
+  centred line with no tap (`SystemMessageLine`); scroll decisions are delegated to
+  `TranscriptScrollPolicy`
   through a
   reference-type `ScrollTracker`. A link tapped in a message is routed by the transcript (`messageLinkOpening`
   over Services' `MessageLinkOpener`, 2026-12-03).

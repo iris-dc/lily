@@ -7,12 +7,19 @@ Source: `lily/Core/Push/`
 Push notifications for game and match reminders and, since 2026-12-07 (slice Y5 of the coaches plan), for a
 booking's updates and its reminder. `PushCoordinator` keeps Laurel's device registry in step with this
 device (`PUT`/`DELETE` through `DeviceRepository`), asks for the permission at the right moment (after the user
-committed to a game, through `PushOptIn`), and opens the event, the match or the booking's pane behind a tapped
+committed to a game, through `PushOptIn`), and opens the event, the match or the booking's session (its page
+over its pane on the Coaches tab since 2026-12-11) behind a tapped
 notification. A registration is
 repeated only when the token, the user or the app's language changed or the last one is older than
 `AppConfig.Push.reregisterInterval`, and is undone before a sign-out while the Bearer is still sent. Failures are
 logged, never shown. The system calls (`UNUserNotificationCenter`, APNs registration) sit behind `PushRegistrar`, so
 the `-mock-events` run never meets the permission alert.
+
+Since 2026-12-12 (Phase 4, session packs) the coordinator also opens what is behind a tapped notification about
+a pack of sessions: the pane the pack stands on for its reader, through a second opener it is handed,
+`PackNoticeOpening`. Such a push goes out under the bookings' kind `booking_update` with a `packId` and no
+`bookingId`; the payload's reader makes it `PushTap.pack(id:role:)` ([`Models/EGM.md`](Models/EGM.md)). No kind,
+no mute and nothing of the registration changed.
 
 ## Interface
 
@@ -39,6 +46,14 @@ the `-mock-events` run never meets the permission alert.
   (`lily/App/AppDependencies+Coaches.swift:wireBookingNotices`), and the protocol lives with the feature
   (`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:BookingNoticeOpening`)
   [`lily/Core/Push/PushCoordinator.swift:PushCoordinator.bookingNotices`].
+- `var packNotices: (any PackNoticeOpening)?` (2026-12-12, Phase 4): where a tapped notification about a pack of
+  sessions leads. A settable property for the same reason, set beside `bookingNotices` in
+  `AppDependencies.wireBookingNotices()` to `AppDependencies.packNotices`
+  (`lily/App/AppDependencies+PackNotices.swift:AppDependencies.packNotices`), which is the object
+  `bookingNotices` is set to; the protocol is
+  `lily/Features/Inbox/Interfaces/PackNoticeOpening.swift:PackNoticeOpening`
+  ([`../../Features/Inbox/Interfaces/EGM.md`](../../Features/Inbox/Interfaces/EGM.md))
+  [`lily/Core/Push/PushCoordinator.swift:PushCoordinator.packNotices`].
 - `func sync() async` (every shell sync for a signed-in user), `func offerReminders() async`,
   `func handleTap(_ tap: PushTap)`, `func openPendingTap() async`, `func sessionWillEnd() async`,
   `func sessionWillEndWithoutNetwork() async`, `func sessionDidEnd()`
@@ -67,14 +82,33 @@ the `-mock-events` run never meets the permission alert.
   through `tournamentOpener.open(tournamentID:matchID:from:)` [`PushCoordinator.swift:PushCoordinator.handleTap(_:)`, `PushCoordinator.swift:PushCoordinator.openPendingTap()`].
 - A `.booking(id:role:)` tap (2026-12-07) goes through `bookingNotices?.open(for: role, bookingID:, from: "a
   notification")`, the same opener the inbox's booking card and the conversation's request card use, so the three
-  land alike: the Coaching pane for the coach, My sessions for the booker
-  ([`../../Features/Coaches/Services/EGM.md`](../../Features/Coaches/Services/EGM.md)). It waits for a signed-in
+  land alike: since 2026-12-11 on the session's own page, over the Coaching pane for the coach and over My
+  sessions for the booker (`AppNavigation.showCoaches(_:pushing:)`; the pane alone before)
+  ([`../../Features/Coaches/Services/EGM.md`](../../Features/Coaches/Services/EGM.md)). The role handed on is
+  the payload's `recipientRole`, for the pushes of a new time and of a session's notes too (2026-12-12, Phase 3:
+  they are `booking_update` pushes and changed nothing here); the inbox's card differs from a notification in
+  this alone since 2026-12-12, reading the caller's side off the two parties its notice names, which a push
+  payload does not carry
+  ([`../../Features/Inbox/ViewModels/EGM.md`](../../Features/Inbox/ViewModels/EGM.md)). It waits for a signed-in
   user like a reminder's tap. While `bookingNotices` is `nil` the tap is cleared and opens nothing; the composition
   root always sets it. In a build without the coaches feature no `.booking` tap reaches the coordinator
   (`PushPayload.tap(from:coaches:)` answers `nil`), and the opener refuses one that did with the warning "Booking
   <id> not opened from <source>: coaches are switched off in this build"
   (`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener`)
   [`PushCoordinator.swift:PushCoordinator.openPendingTap()`].
+- A `.pack(id:role:)` tap (2026-12-12, Phase 4) goes through `packNotices?.open(for: role, packID:, from: "a
+  notification")`, the three-argument form, so a tapped notification is news of its pack as the inbox's card
+  is: the opener marks everything of coaches stale and lands on the root of the pane of that side, Coaching for
+  the coach's side while the caller is a coach and My sessions for everyone else (`AppNavigation.showCoaches(_:)`);
+  no page is pushed, since a pack has none, and the landing is the pane and not the pack
+  ([`../../Features/Coaches/Services/EGM.md`](../../Features/Coaches/Services/EGM.md),
+  [`../../Features/Inbox/Interfaces/EGM.md`](../../Features/Inbox/Interfaces/EGM.md)). The role handed on is
+  the payload's `recipientRole`, as for a booking; the inbox's card reads the same field first
+  (`PackNoticePayload.side(of:)`), so the two agree wherever the backend names the side. It waits for a
+  signed-in user like a reminder's tap. While `packNotices` is `nil` the tap is cleared and opens nothing; the
+  composition root always sets it. In a build without the coaches feature no `.pack` tap reaches the
+  coordinator, and the opener refuses one that did with the warning "Pack <id> not opened from <source>:
+  coaches are switched off in this build" [`PushCoordinator.swift:PushCoordinator.openPendingTap()`].
 - `sessionWillEnd()` runs only when a registration is stored or in flight; it awaits the in-flight registration
   (never cancels it, since a cancelled PUT may have landed), then unregisters the set of the token known before and the
   token stored meanwhile; the whole is bounded by `Deadline.within(AppConfig.Push.unregisterTimeout, sleep:, orThrow: .timedOut)`;
@@ -93,14 +127,16 @@ the `-mock-events` run never meets the permission alert.
   [`PushCoordinator.swift:PushCoordinator.performRegistration(for:)`, `PushCoordinator.swift:PushCoordinator.unregister(tokens:)`].
 - System: `registrar.authorization()`, `requestAuthorization()`, `deviceToken()` (the permission prompt and APNs
   registration behind the seam) [`PushCoordinator.swift:PushCoordinator.offerReminders()`].
-- Navigation through `EventOpener`, `TournamentOpener` and, for a booking, the injected `BookingNoticeOpening`
+- Navigation through `EventOpener`, `TournamentOpener` and, for a booking, the injected `BookingNoticeOpening`;
+  since 2026-12-12 (Phase 4), for a pack, the injected `PackNoticeOpening`, whose landing also records one
+  change on the coach-changes counter (the opener's, not the coordinator's)
   [`PushCoordinator.swift:PushCoordinator.openPendingTap()`].
 - Tasks: the `registration` task; `Task { await openPendingTap() }` from `handleTap`
   [`PushCoordinator.swift:PushCoordinator.register(for:)`, `PushCoordinator.swift:PushCoordinator.handleTap(_:)`].
 - Logging under `.push`: debug "Device not registered: notifications not authorized", "Device not registered: the
   system refused a token this launch", "Device registration still current"; info "Notification permission granted",
   "Notification permission declined", "Notification tapped for <logName>" (for a booking `booking <id> as the
-  <role>`, 2026-12-07), "Device registered for push
+  <role>`, 2026-12-07; for a pack `pack <id> as the <role>`, 2026-12-12, Phase 4), "Device registered for push
   (<environment>, <locale>)", "Device unregistered for push"; warning "Device registration failed", "Device
   unregistration failed" [`PushCoordinator.swift:PushCoordinator`].
 
@@ -116,3 +152,19 @@ the `-mock-events` run never meets the permission alert.
   `AppDependenciesCoachNoticeTests.aConversationCarriesTheRequestAndANotificationOpensItsPane` (a booker's tap
   lands on the Coaches tab's My sessions). Without the feature: `CoachesFlagTests.aBookingNotificationAsksForNothing`
   and `aNoticeOpensNothingAndAsksNothing` (`lilyTests/Coaches/CoachesFlagTests.swift`).
+- The pack tap (2026-12-12, Phase 4): `lilyTests/Push/PackPushTests.swift`, over `PushHarness` with
+  `SpyPackNoticeOpener` (`lilyTests/Support/PackNoticeDoubles.swift`) and `SpyBookingNoticeOpener`:
+  `PackPushTests.aTappedPackNotificationOpensItsPane` (the pack opener is called once with the role, the id and
+  the source "a notification", as news; the booking opener is not called, no event is fetched, the pending tap
+  is cleared, one info line `tapped for pack <id> as the coach`) and
+  `PackPushTests.aTapBeforeTheSessionIsRestoredWaitsForIt` (kept in `pendingTap` without a user, opened once
+  one is signed in). Through the composition root, in `lilyTests/App/AppDependenciesPackNoticeTests.swift`,
+  `AppDependenciesPackNoticeTests.aConversationCarriesThePacksRowsAndATappedNotificationOpensItsPane` (a
+  booker's `.pack` tap from another tab lands on the Coaches tab's My sessions and bumps the coach-changes
+  counter by one, where the conversation's card before it bumped nothing). The payload's reader is pinned in
+  [`Models/EGM.md`](Models/EGM.md). Not pinned: a `.pack` tap while `packNotices` is `nil`, and a `.pack` tap
+  in a build without the coaches feature through the coordinator (the opener's refusal is pinned in
+  `PackNoticeOpenerTests.withoutTheCoachesTabANoticeOpensNothing`). No push is ever tapped on a simulator (no
+  APNs there). Nothing here was run after the review's fixes of the evening of 2026-12-12: no simulator could
+  be reached (`docs/notes/build-test-and-simulator.md`, same date); the tree compiles for all three targets and
+  lints, and the unit and UI numbers are owed.

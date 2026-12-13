@@ -1,7 +1,8 @@
 import Foundation
 
 /// Keeps the backend's device registry in step with this device, asks for the permission at the right moment and
-/// opens the game, the match or the booking's pane behind a tapped notification. The registration is repeated when the token, the user or the
+/// opens the game, the match, the booking's pane or the pack's behind a tapped notification. The registration is
+/// repeated when the token, the user or the
 /// app's language changed or the last one is a day old, and undone before a sign-out while the Bearer is still there.
 /// Failures are logged, never shown: a reminder that does not arrive is not worth a popup.
 final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
@@ -23,6 +24,8 @@ final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
     private let tournamentOpener: TournamentOpener
     /// Where a tapped booking notification leads; set once the coaches collaborators exist, which is after this.
     var bookingNotices: (any BookingNoticeOpening)?
+    /// Where a tapped notification about a pack of sessions leads; set with `bookingNotices`.
+    var packNotices: (any PackNoticeOpening)?
     private let defaults: UserDefaults
     private let appVersion: AppVersion
     /// The language the app shows, read at each registration so the backend's reminder follows a change.
@@ -101,6 +104,8 @@ final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
             await tournamentOpener.open(tournamentID: tournamentID, matchID: matchID, from: "a notification")
         case .booking(let bookingID, let role):
             await bookingNotices?.open(for: role, bookingID: bookingID, from: "a notification")
+        case .pack(let packID, let role):
+            await packNotices?.open(for: role, packID: packID, from: "a notification")
         }
     }
 

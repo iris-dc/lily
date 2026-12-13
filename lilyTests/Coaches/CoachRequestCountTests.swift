@@ -97,6 +97,8 @@ struct CoachRequestCountTests {
         await schedule.submitRequest()
         #expect(schedule.loadKey != key, "the booking is a change the view's task restarts on")
         await schedule.load()
+        // Done on the sheet that says the request was sent: leading on costs nothing either.
+        schedule.finishRequest()
 
         #expect(paths == [slotsPath, "POST /api/coaches/\(coach.id)/bookings"])
         #expect(booked.values.count == 1 && errorCenter.current == nil)

@@ -66,11 +66,12 @@ extension AppDependencies {
                                onJoined: onJoined)
     }
 
-    /// `-open-url`: the link a debug launch was opened with, handed over as a universal link would be; a value that
-    /// is no URL is ignored with a warning, a URL that is no invite link by the router.
+    /// `-open-url`: the link a debug launch was opened with, handed over as a universal link would be (an invite
+    /// link, or a coach's page); a value that is no URL is ignored with a warning, a URL that is neither by the
+    /// routers.
     func openingLaunchURL(from arguments: [String]) -> AppDependencies {
         if let url = Self.url(following: AppConfig.LaunchArguments.openURL, in: arguments, logger: logger) {
-            inviteLinks.receive(url)
+            receiveLink(url)
         }
         return self
     }

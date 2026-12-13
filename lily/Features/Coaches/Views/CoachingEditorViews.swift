@@ -62,13 +62,14 @@ struct CoachingRuleEditor: View {
 }
 
 /// The coach profile page: the name the coach is listed under, the headline and the text about them, their
-/// sports, their place, and whether they show in the coaches list, saved together by the bar's Save (the name
-/// through the profile, first); under them the way to their page as others see it. A save the backend refuses
+/// sports, their place with its meeting point, and whether they show in the coaches list, saved together by
+/// the bar's Save (the name through the profile, first); under them the way to their page as others see it. A save the backend refuses
 /// for want of a name says so in the popup, and the name field asks for one.
 struct CoachingProfileView: View {
     @State private var editor: CoachProfileEditor
     @State private var isPickingSpot = false
     @FocusState private var focusedField: CoachAboutFields.Field?
+    @FocusState private var isMeetingPointFocused: Bool
     private let store: any CoachProfileStore
 
     private typealias Copy = AppBranding.Coaches.Profile
@@ -87,8 +88,8 @@ struct CoachingProfileView: View {
                     DetailSection(title: Copy.sports) { sports }
                     DetailSection(title: Copy.place) { place }
                     listed
-                    // The name's own line stands under its field.
-                    WizardIssueHint(message: editor.draft.issues.first.map(AppBranding.Coaches.Become.message(for:)))
+                    // The name's own line stands under its field, and so does the meeting point's.
+                    WizardIssueHint(message: pageIssue.map(AppBranding.Coaches.Become.message(for:)))
                     viewPage
                 }
                 .padding(DesignTokens.Layout.screenMargin)
@@ -131,13 +132,20 @@ struct CoachingProfileView: View {
     }
 
     private var place: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+        @Bindable var editor = editor
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             CoachPlaceFields(editor: editor) {
                 GlassNavigationRow(identifier: AccessibilityIdentifiers.coachPlaceMap, action: { isPickingSpot = true }, label: {
                     PlaceMapRowLabel(placeChosen: editor.draft.placeChosen, hasSpot: editor.draft.coordinate != nil)
                 })
             }
+            CoachMeetingPointField(draft: $editor.draft, focus: $isMeetingPointFocused)
         }
+    }
+
+    /// What the page's one hint says: the first rule the draft breaks that has no line of its own.
+    private var pageIssue: CoachDraft.Issue? {
+        editor.draft.issues.first { $0 != .meetingPointTooLong }
     }
 
     private var listed: some View {

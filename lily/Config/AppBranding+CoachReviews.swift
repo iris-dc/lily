@@ -35,8 +35,6 @@ nonisolated extension AppBranding.Coaches {
         static func cancelled(by person: String, offer: String) -> String { localized("\(person) cancels \(offer)") }
         /// "Private lesson with Marta Kowalska": what a reminder is about.
         static func session(offer: String, with person: String) -> String { localized("\(offer) with \(person)") }
-        static var openCoaching: String { localized("Open Coaching") }
-        static var openSessions: String { localized("Open My sessions") }
         /// The chat card's line when the caller is the one who asked.
         static func youRequested(offer: String) -> String { localized("You asked for \(offer)") }
     }

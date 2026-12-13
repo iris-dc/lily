@@ -1,51 +1,66 @@
 import SwiftUI
 
 /// The coach destinations a `NavigationStack` root registers: a coach's page, the list of all their reviews, the
-/// schedule the page leads on to, and the coach's own pages (schedule, offers, profile, and the editors of an offer
-/// and of a rule). Each is built only while the Coaches path holds pages (`StackPage`): a landing replaces the
-/// stack, and the new one is asked once for the page the old one had on top.
+/// schedule the page leads on to, a session's own page with the page where its new time is picked, and the
+/// coach's own pages (schedule, offers, profile, and the editors of an offer and of a rule). Each is built only
+/// for an entry the Coaches path holds (`StackPage`): a landing replaces the stack, and the new one is asked once
+/// for the page the old one had on top, which is not built, whether the landing left the path empty or with its
+/// one page.
 private struct CoachDestinations: ViewModifier {
     let dependencies: AppDependencies
 
     func body(content: Content) -> some View {
         content
             .navigationDestination(for: CoachDestination.self) { destination in
-                page {
+                page(destination) {
                     CoachPageView(viewModel: dependencies.makeCoachPageViewModel(for: destination),
                                   dependencies: dependencies)
                 }
             }
             .navigationDestination(for: CoachReviewsDestination.self) { destination in
-                page {
+                page(destination) {
                     CoachReviewsView(viewModel: dependencies.makeCoachReviewsViewModel(for: destination),
                                      dependencies: dependencies)
                 }
             }
             .navigationDestination(for: CoachScheduleDestination.self) { destination in
-                page {
+                page(destination) {
                     CoachScheduleView(viewModel: dependencies.makeCoachScheduleViewModel(for: destination),
                                       errorCenter: dependencies.errorCenter)
                 }
             }
+            .navigationDestination(for: SessionDestination.self) { destination in
+                page(destination) {
+                    SessionPageView(viewModel: dependencies.makeSessionPageViewModel(for: destination),
+                                    dependencies: dependencies)
+                }
+            }
+            .navigationDestination(for: NewTimeDestination.self) { destination in
+                page(destination) {
+                    NewTimeView(viewModel: dependencies.makeNewTimeViewModel(for: destination))
+                }
+            }
             .navigationDestination(for: CoachingDestination.self) { destination in
-                page { coachingPage(destination) }
+                page(destination) { coachingPage(destination) }
             }
             .navigationDestination(for: CoachOfferRoute.self) { route in
-                page { CoachingOfferEditor(route: route, dependencies: dependencies) }
+                page(route) { CoachingOfferEditor(route: route, dependencies: dependencies) }
             }
             .navigationDestination(for: CoachRuleRoute.self) { route in
-                page { CoachingRuleEditor(route: route, dependencies: dependencies) }
+                page(route) { CoachingRuleEditor(route: route, dependencies: dependencies) }
             }
     }
 
-    private func page(@ViewBuilder _ page: @escaping () -> some View) -> some View {
-        StackPage(pathHoldsPages: { [navigation = dependencies.navigation] in !navigation.coachesPath.isEmpty },
+    /// The page of `destination`, built only while the Coaches path holds it.
+    private func page(_ destination: some Hashable, @ViewBuilder _ page: @escaping () -> some View) -> some View {
+        StackPage(destination: AnyHashable(destination),
+                  path: { [navigation = dependencies.navigation] in navigation.coachesPagePath },
                   page: page)
     }
 }
 
 extension CoachDestinations {
-    /// The coach's own pages behind the Coaching pane's link rows.
+    /// The coach's own pages behind the Coaching pane's chips.
     @ViewBuilder
     fileprivate func coachingPage(_ destination: CoachingDestination) -> some View {
         switch destination {

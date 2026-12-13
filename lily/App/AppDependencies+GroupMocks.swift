@@ -39,11 +39,13 @@ extension GroupRepositories {
                          eventInvites: eventInvites)
     }
 
-    /// The inbox's booking notices, written from the coaches world as it starts; none without one.
+    /// The inbox's notices about bookings and packs, written from what the coaches world holds as it starts;
+    /// none without one.
     private static func bookingNotices(of coaching: MockCoachRepository?) -> [InboxItem] {
         guard let coaching else { return [] }
         return MockInboxFixtures.bookingNotices(coaches: coaching.storedCoaches,
                                                 bookings: coaching.storedBookings,
+                                                packs: coaching.storedPacks,
                                                 now: coaching.now())
     }
 

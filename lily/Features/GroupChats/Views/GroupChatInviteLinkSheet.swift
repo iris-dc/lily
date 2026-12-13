@@ -68,24 +68,22 @@ struct GroupChatInviteLinkSheet: View {
         }
     }
 
+    /// The link with its line, Share and Copy, and the owner's reset as a text action under them.
     private func loaded(_ link: URL) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                GlassCard {
-                    // Wraps rather than truncates, and breaks anywhere rather than hyphenating: a link cut in the
-                    // middle of its token, or shown with a hyphen it does not hold, is no link. Copy and Share
-                    // carry the link itself, so the shown text is not selectable.
-                    Text(link.absoluteString.breakingAnywhere)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(link.absoluteString)
-                        .accessibilityIdentifier(AccessibilityIdentifiers.inviteLinkValue)
+            VStack(spacing: DesignTokens.Spacing.md) {
+                LinkShareCard(link: link,
+                              note: Copy.note,
+                              labels: LinkShareLabels(share: Copy.share, copy: Copy.copy, copied: Copy.copied),
+                              identifiers: Self.linkIdentifiers,
+                              isCopied: viewModel.justCopied,
+                              onCopy: { await viewModel.copy() })
+                if viewModel.canReset {
+                    Button(Copy.reset) { resetRequest = ResetRequest() }
+                        .lilyTextButton()
+                        .disabled(viewModel.isResetting)
+                        .accessibilityIdentifier(AccessibilityIdentifiers.inviteLinkReset)
                 }
-                Text(Copy.note)
-                    .font(LilyTheme.Fonts.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-                actions(for: link)
-                    .padding(.top, DesignTokens.Spacing.sm)
             }
             .padding(DesignTokens.Layout.detailMargin)
             .readableColumn()
@@ -93,35 +91,9 @@ struct GroupChatInviteLinkSheet: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
-    /// Share as the call to action, Copy as its quiet sibling, and the owner's reset as a text action under them.
-    private func actions(for link: URL) -> some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            GlassEffectContainer(spacing: DesignTokens.Spacing.md) {
-                VStack(spacing: DesignTokens.Spacing.md) {
-                    ShareLink(item: link) {
-                        Label(Copy.share, systemImage: DesignTokens.Symbols.share)
-                    }
-                    .lilyProminentButton()
-                    .accessibilityIdentifier(AccessibilityIdentifiers.inviteLinkShare)
-                    AsyncButton(action: { await viewModel.copy() }, label: { copyLabel })
-                        .lilyGlassButton(labelColor: .lilyInk)
-                        .accessibilityIdentifier(AccessibilityIdentifiers.inviteLinkCopy)
-                }
-            }
-            if viewModel.canReset {
-                Button(Copy.reset) { resetRequest = ResetRequest() }
-                    .lilyTextButton()
-                    .disabled(viewModel.isResetting)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.inviteLinkReset)
-            }
-        }
-    }
-
-    /// Says "Copied" in place for a moment, so the copy needs no popup.
-    private var copyLabel: some View {
-        Label(viewModel.justCopied ? Copy.copied : Copy.copy,
-              systemImage: viewModel.justCopied ? DesignTokens.Symbols.copied : DesignTokens.Symbols.copy)
-    }
+    private static let linkIdentifiers = LinkShareIdentifiers(link: AccessibilityIdentifiers.inviteLinkValue,
+                                                              share: AccessibilityIdentifiers.inviteLinkShare,
+                                                              copy: AccessibilityIdentifiers.inviteLinkCopy)
 }
 
 #Preview {

@@ -20,7 +20,9 @@ extension ChatViewModel {
             if let clientMessageID = message.clientMessageId, message.isSent(by: identity.currentUserID) {
                 await confirmPending(clientMessageID: clientMessageID, with: message)
             }
-            // A game or a tournament's progress announced here changed elsewhere; the lists behind this screen must reload.
+            // A game, a tournament's progress, a session or a pack of sessions announced here changed elsewhere:
+            // the lists behind this screen must reload. The controller counts such a row only for a room that
+            // is not open, so each counts once.
             systemRows.recordChange(for: message.kind)
             noteRead()
         case .memberJoined(_, _, let memberCount, let epoch):

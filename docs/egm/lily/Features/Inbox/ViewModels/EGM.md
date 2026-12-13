@@ -6,14 +6,24 @@ Source: `lily/Features/Inbox/ViewModels/`
 
 `InboxViewModel` is the inbox screen's model: the store's items as timeline rows, Accept and Decline on an invite, the
 event behind an event reminder, the tournament behind a match reminder, the group behind an ownership notice and,
-since 2026-12-07, the pane of the Coaches tab a booking notice speaks of. It
+since 2026-12-07, what a booking notice speaks of on the Coaches tab (since 2026-12-11 the session's own page
+over a pane, the pane alone before; since 2026-12-12, Phase 3, the pane of the caller's own side of the booking,
+read off the notice's two parties, where it was the side the notice was written for until then: a new time is
+proposed and answered by either side). It
 holds no copy of the items; they live in
 `InboxStore` ([State](../State/EGM.md)), which the realtime controller and the Chats row share.
+
+Since 2026-12-12 (Phase 4, session packs) it also opens what a notice about a pack of sessions speaks of: the
+pane of the Coaches root the pack stands on for the caller, Coaching for the pack's coach and My sessions for
+the person who asked, and nothing over it, since a pack has no page of its own. The three members for it
+(`pane(for:)`, `openLabel(for:)`, `openPack(for:)`) are an extension in the same file, under the type-body
+limit, and go through a second opener the model is handed, `PackNoticeOpening`
+([Interfaces](../Interfaces/EGM.md)).
 
 ## Interface
 
 - `@Observable final class InboxViewModel` `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel]`;
-  `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), bookingNotices: any BookingNoticeOpening (2026-12-07), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })`.
+  `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), bookingNotices: any BookingNoticeOpening (2026-12-07), identity: any IdentityProvider (2026-12-12, Phase 3: whose inbox it is), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })`.
 - State: `store`, `busyItemIDs: Set<String>` (answers in flight), `openingItemID: String?` (the reminder whose game
   is being fetched, the ownership notice or the booking notice being opened), `now`; derived `rows: [InboxTimelineRow]` (`InboxTimeline.rows(store.items)`), `hasOlder`,
   `isLoadingOlder`, `loadFailed`, `isInitialLoad` (`!store.hasLoaded && !store.loadFailed`), `listState: ListState`
@@ -23,6 +33,16 @@ holds no copy of the items; they live in
   `noteNewItems() async`,
   `accept(_:) async`, `decline(_:) async`, `openEvent(for:) async`, `openTournament(for:)`, `openGroup(for:) async`,
   `openBooking(for:) async` (2026-12-07).
+- Pack notices (2026-12-12, Phase 4), in `extension InboxViewModel` of the same file. The `init` gained
+  `packNotices: any PackNoticeOpening` after `bookingNotices` (stored private; the composition root passes
+  `AppDependencies.packNotices`, `lily/App/AppDependencies+Inbox.swift:AppDependencies.makeInboxViewModel`).
+  `pane(for pack: PackNoticePayload) -> CoachesSegment`
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.pane]`,
+  `openLabel(for pack: PackNoticePayload) -> String`
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openLabel]` and
+  `openPack(for item: InboxItem) async`
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`. `openingItemID` is also the
+  pack notice being opened.
 - Private: `answer(_:verb:wanting:_:)`, `noteLanded(_:of:)`, `syncRoom(forEvent:)` (2026-11-15),
   `inviteReadBack: LostAnswer<[InboxItem]>`,
   `restated(_:for:)`, `AppError.isInviteVerdict` (`inviteNotPending` or `inviteExpired`)
@@ -72,13 +92,54 @@ holds no copy of the items; they live in
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openGroup]`.
 - `openBooking(for:)` (2026-12-07) runs only for an item with a `booking` payload and one at a time
   (`openingItemID`, the same gate as `openEvent` and `openGroup`). It fetches nothing and reports nothing itself:
-  it hands the payload's `recipientRole` and `bookingId` to the injected `BookingNoticeOpening`
+  it hands a role and the payload's `bookingId` to the injected `BookingNoticeOpening`
   (`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift`) with the source `"notice <item id>"`, and the
-  opener picks the pane (Coaching for a coach's notice, My sessions for a booker's) and has it read its list again
+  opener picks the pane (Coaching for the role `.coach`, My sessions for `.booker`), has it read its list again
+  and, since 2026-12-11, puts the session's own page over it, which reads its booking itself
+  (`AppNavigation.showCoaches(_:pushing:)` with `SessionDestination(bookingID:role:)`). The role is, since
+  2026-12-12 (Phase 3), the caller's own side of the booking, `booking.side(of: identity.currentUserID)`
+  (`lily/Features/Inbox/Models/BookingNoticePayload.swift:side`); until then it was the payload's `recipientRole`,
+  the side the notice was written for
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`. In a build with
   `AppConfig.FeatureFlags.coaches` off no row is a booking notice (`rows` goes through `InboxTimeline.rows`, which
   asks `InboxItem.isVisible`), and the opener itself opens nothing when the Coaches tab is not shown (a warning,
   `lily/Features/Coaches/Services/BookingNoticeOpener.swift:open`).
+- Where a booking notice lands, by kind (2026-12-12, Phase 3). The side is never read off the kind: all nine
+  kinds take the same line, and the role is `.coach` when the caller is the booking's `coachId`, `.booker` when
+  they are its `bookerId`, and the payload's `recipientRole` when they are neither (a mock's notice names the
+  caller by a marker) or when `identity.currentUserID` is `nil`. So `booking_time_proposed`, which goes to the
+  side that answers, and `booking_time_accepted` and `booking_time_declined`, which go to the side that proposed,
+  open the session's page over Coaching for the booking's coach and over My sessions for the person who booked,
+  whichever of the two proposed; `booking_notes`, which goes to the person who booked, opens it over My sessions
+  (over Coaching for a caller who is the booking's coach, whatever `recipientRole` says). The opener's own rules
+  apply to the role it is handed: a `.coach` whose caller turns out to be no coach, and a role this build does
+  not know, land on My sessions (`lily/Features/Coaches/Services/BookingNoticeOpener.swift:open`). The lists are
+  told for every kind: the model calls the three-argument `open(for:bookingID:from:)`, which is
+  `tellingTheLists: true` (`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:open`: a notice is news
+  of its booking), so the opener marks everything of coaches stale before the landing; the model records no
+  change itself `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`.
+- `openPack(for:)` (2026-12-12, Phase 4) runs only for an item with a `pack` payload and one at a time: while
+  any item is being opened (`openingItemID`) a second tap is dropped, and the id is cleared when the opener
+  returns. It hands the opener the reader's side, `pack.side(of: identity.currentUserID)` (the side the notice
+  was written for where the backend names one this build knows, else the coach's exactly when the caller is
+  the pack's coach: [Models](../Models/EGM.md)), the pack's `packId` and the source `"notice <item id>"`,
+  through the three-argument `open(for:packID:from:)`, which is `tellingTheLists: true`: a notice is news of
+  its pack, so the opener marks everything of coaches stale before the landing. The model fetches nothing,
+  records no change itself, reports nothing to the popup and logs nothing; a kind without its payload opens
+  nothing `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`.
+- Where a pack's notice lands is the opener's to settle, not the model's (2026-12-12, Phase 4): the pane's
+  root, Coaching for the coach's side while the caller is a coach, My sessions for everyone else and for a
+  side this build cannot name (`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener`,
+  `lily/Features/Coaches/Models/BookingRole+NoticePane.swift:BookingRole.noticePane`). It is the pane and not
+  the pack: nothing is scrolled to or marked, and a pack that ended is listed on neither pane, so a
+  `pack_declined` or a `pack_closed` notice lands on a pane that does not show its pack (the owner's open
+  call: `docs/notes/inbox-people-and-push.md`, 2026-12-12).
+- What a pack's card says of its tap is what the tap would do now (2026-12-12, Phase 4): `pane(for:)` and
+  `openLabel(for:)` ask the same opener for the same side `openPack(for:)` would hand it, so the card reads
+  "Open my coaching" exactly when the landing would show Coaching and "Open my sessions" otherwise, and follows
+  the caller's coach as the store holds it at the moment the card is drawn
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.pane]`,
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openLabel]`.
 - Main-actor isolated by the target's default.
 
 ## Side Effects
@@ -98,7 +159,15 @@ holds no copy of the items; they live in
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openTournament]`.
 - `bookingNotices.open(for:bookingID:from:)` on a booking notice's tap (2026-12-07): the navigation, the change
   counter's bump and the log line are the opener's ([Coaches Services](../../Coaches/Services/EGM.md)), none are
-  this model's `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`.
+  this model's. Since 2026-12-12 (Phase 3) the tap first reads `identity.currentUserID` to pick the role (a
+  property read, no network); the four new kinds bring no log line of this model's
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openBooking]`.
+- `packNotices.open(for:packID:from:)` on a pack notice's tap (2026-12-12, Phase 4), after one read of
+  `identity.currentUserID`: the navigation, the bump of the coach-changes counter, the read of the caller's own
+  coach and the log lines are the opener's ([Coaches Services](../../Coaches/Services/EGM.md)), none are this
+  model's. `pane(for:)` and `openLabel(for:)` read the identity and ask the opener's `pane(for:)`, which reads
+  the own-coach store's `isCoach`; nothing is requested, written or logged for them
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`.
 - `errorCenter.report(failure)` for every failed answer the read-back did not find landed
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:answer]`.
 - Logging under `.inbox`: info on an accept (group, or tournament with its entry), a decline, a reminder opening a
@@ -125,4 +194,56 @@ holds no copy of the items; they live in
   approval's with `.booker`, each with the booking's id and the source `notice <id>`; an item without its payload
   opens nothing; no popup, nothing left busy), over `GroupHarness`'s `SpyBookingNoticeOpener`; through the
   composition root with the real opener, `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
-  `AppDependenciesCoachNoticeTests.theInboxNoticesOpenTheirPanes`.
+  `AppDependenciesCoachNoticeTests.theInboxNoticesOpenTheirPanes` (the tab and the pane; the session's page over
+  the pane, 2026-12-11, is pinned at the opener, in the same file's suite `BookingNoticeOpenerTests`,
+  `aBookersNoticeOpensTheSessionOverMySessionsAndMarksTheListsStale` and
+  `aCoachsNoticeOpensTheSessionOverCoachingOnceTheCoachIsKnown`, and on a simulator by
+  `LilyCoachReviewTests.testARequestsNoticeOpensItsSessionOverCoachingAndItsConversationShowsTheRequest`). In
+  `aTapOpensThePaneOfTheSideItWasWrittenFor` neither party of Laurel's samples is the harness's caller, so since
+  2026-12-12 it pins the fall-back to `recipientRole`.
+- The reader's own side (2026-12-12, Phase 3): `lilyTests/Coaches/BookingSessionChangeNoticeTests.swift`,
+  `BookingSessionChangeNoticeTests.aTapOpensTheSessionOnTheReadersOwnSide`, over `GroupHarness` and its
+  `SpyBookingNoticeOpener`: seven notices of the four new kinds. In five the caller is the booking's coach or
+  its booker and the notice is written for that side, one is written for a role this build does not know with
+  the caller as its coach, one names neither party as the caller; the roles handed on are `.coach`, `.booker`,
+  `.coach`, `.booker`, `.booker`, `.coach`, `.coach` in that order, each with the booking's id, the source
+  `notice <id>` and `tellingTheLists` true; no popup, nothing left busy. Through the composition root with the
+  real opener and the mock world, under
+  `-mock-coach`: `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
+  `AppDependenciesCoachNoticeTests.theNoticesOfANewTimeAndOfTheNotesOpenTheirSessions` (Felix's proposal opens
+  his session over Coaching as the coach, Marta's over My sessions, the notes' notice the noted session as the
+  booker; the mock names the caller by a marker, so these three land by `recipientRole`). On a simulator, run
+  with `./scripts/ci.sh ui` (or `ui-shard 5`): `lilyUITests/LilyCoachBookingTests+NewTimeTold.swift`,
+  `LilyCoachBookingTests.testTheInboxTellsOfANewTimeAndItsNoticeOpensTheSession` (the card
+  `inbox-item-01J8MOCKNA0000000000000007` is tapped in the inbox, the "Session" page names Marta Kowalska, and
+  Back leads to the Coaches tab's root).
+- Pack notices (2026-12-12, Phase 4), under `./scripts/ci.sh unit`: `lilyTests/Inbox/PackNoticeTests.swift`,
+  suite `PackNoticeTests`, over `GroupHarness` and its `SpyPackNoticeOpener`
+  (`lilyTests/Support/PackNoticeDoubles.swift`). `aTapLandsOnThePaneOfTheReadersSide`: six notices (a request
+  to the caller as coach, an approval to the caller as booker, a close and a decline that name no side, a close
+  written for the coach of a pack whose parties are both someone else, a close written for a role this build
+  does not know with the caller as its coach); the roles handed on are `.coach`, `.booker`, `.coach`,
+  `.booker`, `.coach`, `.coach` in that order, each with the pack's id, the source `notice <id>` and
+  `tellingTheLists` true; a pack kind without its payload opens nothing; the booking opener is not called, no
+  popup, nothing left busy; `pane(for:)` answers Coaching, My sessions, Coaching, My sessions, Coaching,
+  Coaching. `theCardSaysWhereItsTapLandsAsTheOpenerWouldLandIt`: `openLabel(for:)` and `pane(for:)` for a
+  notice to the coach and one to the booker, and both again once the spy says the caller is no coach (My
+  sessions, the same words as the booker's). `aLiveNoticeIsUnreadAndIsHandedOn` is the store's
+  ([State](../State/EGM.md)): a live pack notice counts as unread and reaches `onLiveItem`. Through the
+  composition root with the real opener and the mock world: `lilyTests/App/AppDependenciesPackNoticeTests.swift`,
+  `AppDependenciesPackNoticeTests.theMockInboxTellsOfThePacksAndTheirNoticesLandOnTheirPanes` (under
+  `-mock-coach` Piotr's request lands on Coaching at the tab's root with a page that was pushed there gone,
+  Marta's approval on My sessions, each bumping the coach-changes counter and showing no popup; the two labels
+  say "coaching" and "sessions"). On a simulator, `./scripts/ci.sh ui`:
+  `LilyCoachBookingTests.testTheInboxTellsOfAPackConfirmedAndItsNoticeLandsOnMySessions`
+  (`lilyUITests/LilyCoachBookingTests+PackCards.swift`, the card `inbox-item-01J8MOCKNA0000000000000009`) and
+  `LilyCoachingTests.testTheInboxTellsOfAPackRequestAndItsNoticeLandsOnTheCoachingPane`
+  (`lilyUITests/LilyCoachingTests+PackCards.swift`, the card `inbox-item-01J8MOCKNA0000000000000010`). Not
+  pinned: that a second tap is dropped while a pack notice is being opened (the spy returns at once), and a
+  tap with no user id through the model. Nothing here was run after the review's fixes of the evening of
+  2026-12-12: no simulator could be reached (`docs/notes/build-test-and-simulator.md`, same date); the tree
+  compiles for all three targets and lints, and the unit and UI numbers are owed.
+- Not walked: a tap with no user id through the model (`side(of: nil)` is pinned on the payload alone); on a
+  simulator, the notes' notice and the mock coach's notice of Felix's proposal (no UI test taps
+  `inbox-item-01J8MOCKNA0000000000000006` or `inbox-item-01J8MOCKNA0000000000000008`), and which pane shows
+  after Back from a notice of a new time (the UI test asks only for the panes' picker).

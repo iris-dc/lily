@@ -1,14 +1,23 @@
 import SwiftUI
 
-/// The schedule page's pinned bar: the chosen session, its day over its hours, beside "Continue", which is off until
-/// a start is chosen. The grid scrolls under the bar, so the bar stands on a dark foot that the rows fade into;
-/// bare over the cells, its words and its button could not be read. At the accessibility type sizes the session
-/// stands over the button, where the two would squeeze each other side by side.
+/// The pinned bar of a page of starts: the chosen session, its day over its hours, beside the page's one button,
+/// which is off until a start is chosen: "Continue" on the schedule behind "Book a session", and what another
+/// page names it. Under the hours stands one quiet line where the page has something to say of the session (that
+/// it is taken from a pack). The grid scrolls under the bar, so the bar stands on a dark foot that the rows fade
+/// into; bare over the cells, its words and its button could not be read. At the accessibility type sizes the
+/// session stands over the button, where the two would squeeze each other side by side.
 struct CoachScheduleBar: View {
     /// The chosen session; `nil` while nothing is chosen.
     let start: Date?
     let end: Date?
     let format: SessionTimeFormat
+    /// What the button says, and how a test finds the chosen session and the button: the booking page's unless
+    /// another page hands in its own.
+    var title = AppBranding.Coaches.Schedule.proceed
+    var selectionIdentifier = AccessibilityIdentifiers.coachScheduleSelection
+    var buttonIdentifier = AccessibilityIdentifiers.coachScheduleContinue
+    /// What the page says of the chosen session under its hours; `nil` says nothing.
+    var note: String?
     let onContinue: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -48,17 +57,22 @@ struct CoachScheduleBar: View {
                 Text(format.hours(from: start, to: end))
                     .font(LilyTheme.Fonts.caption)
                     .foregroundStyle(.secondary)
+                if let note {
+                    Text(note)
+                        .font(LilyTheme.Fonts.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(AccessibilityIdentifiers.coachScheduleSelection)
+            .accessibilityIdentifier(selectionIdentifier)
         }
     }
 
     private var proceed: some View {
-        Button(AppBranding.Coaches.Schedule.proceed, action: onContinue)
+        Button(title, action: onContinue)
             .lilyProminentButton()
             .disabled(start == nil)
-            .accessibilityIdentifier(AccessibilityIdentifiers.coachScheduleContinue)
+            .accessibilityIdentifier(buttonIdentifier)
     }
 
     /// Clear where the rows arrive, black from the bar's own edge down to the screen's: the black every screen's

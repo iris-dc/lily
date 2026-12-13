@@ -1,50 +1,74 @@
 import Foundation
 import Observation
 
-/// The Coaching pane: the coach's bookings (`GET /api/me/bookings?role=coach`) laid out as requests to answer and
-/// the sessions agreed, and the three writes on them. It has no store: the list is read when the pane shows and
-/// again whenever anything of coaches changed, never polled. An answer or a cancel goes through the booking
-/// writer, whose answer takes the booking's place at once; a refusal (the request was withdrawn meanwhile, its
-/// start passed) was reported by the writer and the list is read again, so the card shows as the booking stands.
+/// The Coaching pane: the coach's bookings (`GET /api/me/bookings?role=coach`) laid out as what is to answer (the
+/// requests, and the new times clients proposed) and the sessions agreed, and the three writes on them. A
+/// proposed time is answered on the session's own page, never here. It has no store: the list is read when the
+/// pane shows and, ahead of that, for the count in the pane's title, then again once it is stale by the lists'
+/// rules or anything of coaches changed; one request at a time, never polled. What the pane shows is a function
+/// of that list and a moment the view names, on one calendar: the device's, on the coach's own clock. An answer
+/// or a cancel goes through the booking writer, whose answer takes the booking's place at once; a refusal (the
+/// request was withdrawn meanwhile, its start passed) was reported by the writer and the list is read again, so
+/// the card shows as the booking stands. A write made on another screen (a new time answered on the session's
+/// page, the notes written there) shows at once too: its answer stands in for the list's older copy until the
+/// list is read again (`CoachSideAnswers`). An approval is asked for on the invitation's sheet wherever the
+/// person who booked can be written to.
 @Observable
 final class CoachingDashboardViewModel {
-    private(set) var bookings: [Booking] = []
-    private(set) var hasLoaded = false
-    private(set) var loadFailed = false
+    /// Who asked for a read, which says who is told when it fails.
+    private enum Asker {
+        /// The pane on screen: the popup says why at once.
+        case pane
+        /// The pane's title, ahead of the pane: nobody is told until the pane is looked at.
+        case title
+        /// A write that was refused and reported that itself: nobody is told twice.
+        case write
+    }
+
+    /// The coach's bookings as they were last read, with this pane's own writes in place.
+    private var list: [Booking] = []
+    /// The count of coach changes `list` was read at: what a write answered after it is newer.
+    private var listVersion = 0
+    /// The request whose approval waits on the invitation's sheet.
+    var inviting: Booking?
     /// The request whose decline waits for the coach's word.
     var declining: Booking?
     /// The confirmed session whose cancel waits for the coach's word.
     var cancelling: Booking?
     /// The bookings a write is out for. Their buttons stay as they are; a second tap is dropped.
     private(set) var busy: Set<String> = []
-    /// Whose list is held, and the coach-changes version it was read at.
-    private var loadedFor: LoadKey?
-    private var isOpeningChat = false
-
-    private struct LoadKey: Equatable {
-        let userID: String
-        let version: Int
-    }
+    /// When the list was last read, for whom and at which count of the changes to coaches.
+    private var freshness = ContentFreshness.standard
+    /// Whose list, and whose failed read, is held.
+    private var holder: String?
+    /// The failure of a read made for the title, which nobody has been told of yet.
+    private var untoldFailure: (any Error)?
+    private let reads = SingleFlight()
 
     private let repository: any BookingRepository
     private let identity: any IdentityProvider
-    private let writer: any BookingWriting
+    let writer: any BookingWriting
     private let store: any CoachProfileStore
-    private let conversations: any ConversationStarting
+    let messaging: any SessionMessaging
     private let changes: ChangeTracker
+    /// What the writes of other screens answered for the coach's side; `nil` for a pane that stands alone.
+    private let answers: (any CoachSideAnswers)?
     private let errorCenter: ErrorCenter
     private let logger: any Logging
-    private let calendar: Calendar
-    private let now: () -> Date
+    /// The device's calendar: its first weekday is the week's, whatever clock the pane is on.
+    private let deviceCalendar: Calendar
+    let now: () -> Date
     /// Where the conversation a card's chat circle opened goes: onto the tab's stack.
-    private let onConversation: @MainActor (SportGroup) -> Void
+    let onConversation: @MainActor (SportGroup) -> Void
 
+    /// `calendar` is the device's; the pane reads it on the coach's clock.
     init(repository: any BookingRepository,
          identity: any IdentityProvider,
          writer: any BookingWriting,
          store: any CoachProfileStore,
-         conversations: any ConversationStarting,
+         messaging: any SessionMessaging,
          changes: ChangeTracker,
+         answers: (any CoachSideAnswers)? = nil,
          errorCenter: ErrorCenter,
          logger: any Logging,
          calendar: Calendar = .current,
@@ -54,130 +78,213 @@ final class CoachingDashboardViewModel {
         self.identity = identity
         self.writer = writer
         self.store = store
-        self.conversations = conversations
+        self.messaging = messaging
         self.changes = changes
+        self.answers = answers
         self.errorCenter = errorCenter
         self.logger = logger
-        self.calendar = calendar
+        deviceCalendar = calendar
         self.now = now
         self.onConversation = onConversation
     }
 
+    /// The coach's bookings, by start: the list, with a booking a write answered since the list was read in
+    /// place of the list's own copy of it. Such an answer may carry another start (a new time that was taken),
+    /// so the backend's order, by start and then by id, is restored.
+    var bookings: [Booking] {
+        guard let answers else { return list }
+        let shown = list.map { answers.answer(to: $0.id, after: listVersion) ?? $0 }
+        return shown == list ? list : shown.sorted { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
+    }
+
+    var hasLoaded: Bool { freshness.hasLoaded }
+    /// True from a failed read until the next one that answers.
+    var loadFailed: Bool { freshness.loadFailed }
+    /// The last read of the caller's list answered.
+    private var standsRead: Bool { hasLoaded && !loadFailed }
     var state: ListState {
         ListState(isInitialLoad: !hasLoaded && !loadFailed, isEmpty: bookings.isEmpty, loadFailed: loadFailed)
     }
-    var agenda: CoachingAgenda { CoachingAgenda(bookings: bookings, now: now(), calendar: calendar) }
-    /// The moment the cards are worded against ("Tomorrow", "2 hr. ago").
-    var moment: Date { now() }
     var rating: CoachRating { store.coach?.rating ?? .none }
+    /// The coach whose pane this is, for the page they pass on; none until the store has read it.
+    var ownCoach: Coach? { store.coach }
     /// Off the list by the coach's own switch.
     var isPaused: Bool { store.coach.map { !$0.listed } ?? false }
 
-    func canAnswer(_ booking: Booking) -> Bool {
-        booking.canAnswer(now: now()) && !busy.contains(booking.id)
+    /// The pane's one calendar: the device's, on the coach's own clock, so today, the week and every time the
+    /// pane words are the coach's wherever the device is. The clock is the own coach's; until that is known, the
+    /// one the bookings carry.
+    var calendar: Calendar {
+        var calendar = deviceCalendar
+        calendar.timeZone = store.coach?.zone ?? bookings.first?.zone ?? deviceCalendar.timeZone
+        return calendar
     }
 
-    func canCancel(_ booking: Booking) -> Bool {
-        booking.canCancel(now: now()) && !busy.contains(booking.id)
+    /// Whether the device's clock shows another time at `moment` than the pane's: the pane then says whose clock
+    /// its times are on.
+    func isOnAnotherClock(at moment: Date) -> Bool {
+        deviceCalendar.timeZone.secondsFromGMT(for: moment) != calendar.timeZone.secondsFromGMT(for: moment)
     }
 
-    /// Reads the list unless it was read for this caller at this version of the coach changes already. Another
-    /// caller's list is dropped first, and a guest has none.
-    func loadIfStale() async {
-        guard let userID = identity.currentUserID else {
-            clear()
-            return
-        }
-        guard loadedFor != LoadKey(userID: userID, version: changes.version) else { return }
-        if loadedFor?.userID != userID { clear() }
-        await load(reporting: true)
+    /// The pane as it reads at `moment`.
+    func agenda(at moment: Date) -> CoachingAgenda {
+        CoachingAgenda(bookings: bookings, now: moment, calendar: calendar)
     }
 
-    /// Pull-to-refresh and Try again.
-    func reload() async {
-        await load(reporting: true)
+    /// The pane as it reads by the clock the writes are judged by.
+    var agenda: CoachingAgenda { agenda(at: now()) }
+
+    /// How many bookings wait for the coach's answer at `moment`, the requests and the new times clients
+    /// proposed: with the packs asked of the coach, the number in the pane's title, which names the minute the
+    /// pane is drawn at.
+    func waitingCount(at moment: Date) -> Int {
+        bookings.count { $0.waitsForCoach(now: moment) }
     }
 
-    func approve(_ booking: Booking) async {
-        guard canAnswer(booking) else { return }
-        await write(on: booking) { [writer] in await writer.approve(booking) }
+    /// The same by the clock the writes are judged by.
+    var waitingCount: Int { waitingCount(at: now()) }
+
+    /// The pane showing, the app coming back to it, or anything of coaches changing under it: reads the list
+    /// unless the one held is the caller's and fresh by the lists' rules, and joins a read that is out. A failure
+    /// is reported, the one of a read made for the title included, since nobody was told of that. Another
+    /// caller's list is dropped first, and a guest has none. Answers whether the list stands read: not after a
+    /// failed read, told here or within its cooldown, which is what lets the reads beside this one keep quiet.
+    @discardableResult
+    func loadIfStale() async -> Bool {
+        await readIfStale(for: .pane)
+        tellUntoldFailure()
+        return standsRead
     }
 
-    /// A decline cannot be taken back, so it asks first.
-    func askToDecline(_ booking: Booking) {
-        guard canAnswer(booking) else { return }
-        declining = booking
+    /// The same read ahead of the pane, for the count in its title: a failure is logged, and told only once the
+    /// pane is looked at.
+    func preload() async {
+        await readIfStale(for: .title)
     }
 
-    func decline(_ booking: Booking) async {
-        guard canAnswer(booking) else { return }
-        await write(on: booking) { [writer] in await writer.decline(booking) }
+    /// Pull-to-refresh and Try again: always reads, unless a read is out, which it joins. Answers as
+    /// `loadIfStale` does.
+    @discardableResult
+    func reload() async -> Bool {
+        guard let userID = enter() else { return false }
+        await read(for: userID, .pane)
+        tellUntoldFailure()
+        return standsRead
     }
 
-    /// Cancelling a confirmed session tells the person who booked, so it asks first.
-    func askToCancel(_ booking: Booking) {
-        guard canCancel(booking) else { return }
-        cancelling = booking
-    }
-
-    func cancel(_ booking: Booking) async {
-        guard canCancel(booking) else { return }
-        await write(on: booking) { [writer] in await writer.cancel(booking) }
-    }
-
-    /// Whether a card offers the conversation with the person who booked: chat can be pulled from a build.
-    var offersChat: Bool { AppConfig.FeatureFlags.chat }
-
-    /// Opens the direct conversation with the person who booked; a second tap while one is opening is dropped.
-    func openChat(with booking: Booking) async {
-        guard offersChat, !isOpeningChat else { return }
-        isOpeningChat = true
-        defer { isOpeningChat = false }
-        if let conversation = await conversations.start(with: booking.bookerId) { onConversation(conversation) }
-    }
-
-    /// One write through the booking writer. Its answer is the booking as the backend now holds it and takes the
-    /// card's place; the list needs no second read for it. Without an answer the writer reported why, and the
-    /// list is read again quietly so a booking that moved shows as it stands.
-    private func write(on booking: Booking, _ send: () async -> Booking?) async {
+    /// One write through the booking writer; answers whether it landed. Its answer is the booking as the
+    /// backend now holds it and takes the card's place; the list needs no second read for it. Without an answer
+    /// the writer reported why, and the list is read again quietly so a booking that moved shows as it stands.
+    @discardableResult
+    func write(on booking: Booking, _ send: () async -> Booking?) async -> Bool {
         busy.insert(booking.id)
         defer { busy.remove(booking.id) }
         let before = changes.version
         if let fresh = await send() {
-            if let index = bookings.firstIndex(where: { $0.id == fresh.id }) { bookings[index] = fresh }
+            if let index = list.firstIndex(where: { $0.id == fresh.id }) { list[index] = fresh }
             // Good for the version the write itself moved the counter to; a change that arrived while it was out
             // (a request just made) is still owed a read.
-            if let held = loadedFor, held.version == before, changes.version == before + 1 {
-                loadedFor = LoadKey(userID: held.userID, version: changes.version)
-            }
-        } else {
-            logger.debug(.coaches, "Booking \(booking.id) was not changed; the coach's list is read again")
-            await load(reporting: false)
+            if changes.version == before + 1 { freshness.acknowledge(version: changes.version, after: before) }
+            return true
         }
+        logger.debug(.coaches, "Booking \(booking.id) was not changed; the coach's list is read again")
+        if let userID = enter() { await read(for: userID, .write) }
+        return false
+    }
+
+    /// The caller the pane is read for, once whatever was held for anyone else is dropped; `nil` for a guest.
+    private func enter() -> String? {
+        guard let userID = identity.currentUserID else {
+            clear()
+            return nil
+        }
+        if holder != userID {
+            clear()
+            holder = userID
+        }
+        return userID
     }
 
     private func clear() {
-        (bookings, hasLoaded, loadFailed, loadedFor) = ([], false, false, nil)
+        (list, listVersion) = ([], 0)
+        freshness.reset()
+        (holder, untoldFailure) = (nil, nil)
     }
 
-    private func load(reporting: Bool) async {
-        guard let userID = identity.currentUserID else { return }
-        let key = LoadKey(userID: userID, version: changes.version)
+    private func readIfStale(for asker: Asker) async {
+        guard let userID = enter() else { return }
+        switch freshness.decision(now: now(), version: changes.version, userID: userID) {
+        case .waitAfterFailure:
+            logger.debug(.cache, "Not retrying the coach's bookings yet: a load failed recently")
+        case .fresh:
+            logger.debug(.cache, "Reusing the coach's bookings: fresh")
+        case .stale(let reason):
+            logger.debug(.cache, "Reloading the coach's bookings: \(reason)")
+            await read(for: userID, asker)
+        }
+    }
+
+    /// One read at a time: a call made while one is out for the caller joins it, so a pane shown mid-read sends
+    /// no second request. What changed while a request was out may be missing from its answer, which is kept all
+    /// the same and earns one more request in the same run.
+    private func read(for userID: String, _ asker: Asker) async {
+        await reads.run(key: userID) { [self] in
+            guard await readOnce(for: userID, asker) else { return }
+            logger.debug(.cache, "Coaches changed while the coach's bookings were out; reading once more")
+            _ = await readOnce(for: userID, asker)
+        }
+    }
+
+    /// One request, kept for the caller it was made for. Answers whether anything of coaches changed while it
+    /// was out; `false` after a dropped answer, a cancellation or a failure.
+    private func readOnce(for userID: String, _ asker: Asker) async -> Bool {
+        let version = changes.version
         do {
             let loaded = try await repository.bookings(as: .coach)
-            guard identity.isStillCaller(userID, orDrop: "The coach's bookings", logger: logger) else { return }
-            (bookings, hasLoaded, loadFailed, loadedFor) = (loaded, true, false, key)
-            logger.info(.coaches, "Loaded \(bookings.count) bookings of the caller's coach")
+            guard isStill(userID) else { return false }
+            keep(loaded, readAt: version, for: userID)
+            logger.info(.coaches, "Loaded \(loaded.count) bookings of the caller's coach")
+            return changes.version != version
         } catch AppError.coachNotFound {
+            guard isStill(userID) else { return false }
             // The snapshot said coach and the backend says otherwise: the store settles it, and the pane goes with it.
-            (bookings, hasLoaded, loadFailed) = ([], true, false)
+            keep([], readAt: version, for: userID)
             logger.warning(.coaches, "The caller's coach is gone; reading the own coach again")
             await store.reload()
         } catch {
-            guard !AppError.isCancellation(error) else { return }
+            guard !AppError.isCancellation(error), isStill(userID) else { return false }
+            freshness.recordFailure(at: now(), version: version, userID: userID)
             logger.error(.coaches, "Loading the coach's bookings failed: \(error)")
-            loadFailed = true
-            if reporting { errorCenter.report(error) }
+            tell(error, to: asker)
         }
+        return false
+    }
+
+    private func isStill(_ userID: String) -> Bool {
+        identity.isStillCaller(userID, orDrop: "The coach's bookings", logger: logger)
+    }
+
+    private func keep(_ loaded: [Booking], readAt version: Int, for userID: String) {
+        (list, listVersion) = (loaded, version)
+        freshness.recordSuccess(at: now(), version: version, userID: userID)
+        untoldFailure = nil
+    }
+
+    private func tell(_ failure: any Error, to asker: Asker) {
+        switch asker {
+        case .pane:
+            untoldFailure = nil
+            errorCenter.report(failure)
+        case .title:
+            untoldFailure = failure
+        case .write:
+            break
+        }
+    }
+
+    private func tellUntoldFailure() {
+        guard let failure = untoldFailure else { return }
+        untoldFailure = nil
+        errorCenter.report(failure)
     }
 }

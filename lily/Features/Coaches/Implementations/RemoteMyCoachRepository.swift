@@ -37,4 +37,10 @@ final class RemoteMyCoachRepository: MyCoachRepository {
         let request = APIRequest<NoContent>.delete(AppConfig.API.Paths.myCoachOverride(date: day.wireText))
         _ = try await client.send(request, failingWith: .availabilityUpdateFailed)
     }
+
+    func saveInvitation(_ text: String?) async throws {
+        let request = APIRequest<NoContent>.put(AppConfig.API.Paths.myCoachInvitation,
+                                                body: CoachInvitationPayload(text: text))
+        _ = try await client.send(request, failingWith: .coachUpdateFailed)
+    }
 }

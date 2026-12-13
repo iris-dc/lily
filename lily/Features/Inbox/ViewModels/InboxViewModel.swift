@@ -2,9 +2,9 @@ import Foundation
 import Observation
 
 /// The inbox screen: the store's items as rows, Accept / Decline on an invite, the game behind a game reminder, the
-/// tournament behind a match reminder, the group behind an ownership notice and the Coaches pane behind a booking
-/// notice. The items live in `InboxStore`, which the realtime controller and the Chats row share, so the screen
-/// never holds a copy.
+/// tournament behind a match reminder, the group behind an ownership notice and the Coaches pane behind a notice
+/// about a booking or a pack of sessions. The items live in `InboxStore`, which the realtime controller and the
+/// Chats row share, so the screen never holds a copy.
 @Observable
 final class InboxViewModel {
     let store: InboxStore
@@ -20,8 +20,12 @@ final class InboxViewModel {
     private let groupRepository: any GroupRepository
     private let tournamentChanges: ChangeTracker
     private let eventChanges: ChangeTracker
-    /// Where a notice about a booking leads: the Coaching pane or My sessions.
+    /// Where a notice about a booking leads: the session's page, over the Coaching pane or My sessions.
     private let bookingNotices: any BookingNoticeOpening
+    /// Where a notice about a pack of sessions leads: the Coaching pane or My sessions.
+    private let packNotices: any PackNoticeOpening
+    /// Whose inbox it is: a booking's notice and a pack's open on that person's side of it.
+    private let identity: any IdentityProvider
     private let navigation: AppNavigation
     private let errorCenter: ErrorCenter
     private let logger: any Logging
@@ -36,6 +40,8 @@ final class InboxViewModel {
          tournamentChanges: ChangeTracker,
          eventChanges: ChangeTracker,
          bookingNotices: any BookingNoticeOpening,
+         packNotices: any PackNoticeOpening,
+         identity: any IdentityProvider,
          navigation: AppNavigation,
          errorCenter: ErrorCenter,
          logger: any Logging,
@@ -49,6 +55,8 @@ final class InboxViewModel {
         self.tournamentChanges = tournamentChanges
         self.eventChanges = eventChanges
         self.bookingNotices = bookingNotices
+        self.packNotices = packNotices
+        self.identity = identity
         self.navigation = navigation
         self.errorCenter = errorCenter
         self.logger = logger
@@ -166,13 +174,16 @@ final class InboxViewModel {
         navigation.openInChat(reminder.destination)
     }
 
-    /// The pane a booking notice speaks of, on the Coaches tab: Coaching for a coach's notice, My sessions for a
-    /// booker's; nothing is fetched here, the pane reads its list again.
+    /// The session a booking notice speaks of, on the Coaches tab, over the pane of the caller's side of the
+    /// booking: Coaching for its coach, My sessions for the person who booked. The side is read off the notice's
+    /// two parties (`BookingNoticePayload.side(of:)`), never off its kind: a new time is proposed and answered by
+    /// either side. Nothing is fetched here: the pane reads its list again and the session's page its booking.
     func openBooking(for item: InboxItem) async {
         guard let booking = item.booking, openingItemID == nil else { return }
         openingItemID = item.id
         defer { openingItemID = nil }
-        await bookingNotices.open(for: booking.recipientRole, bookingID: booking.bookingId, from: "notice \(item.id)")
+        let role = booking.side(of: identity.currentUserID)
+        await bookingNotices.open(for: role, bookingID: booking.bookingId, from: "notice \(item.id)")
     }
 
     /// The group an ownership notice names, on Home: the caller owns it now, so Mine holds it — reloaded once when the
@@ -255,6 +266,29 @@ final class InboxViewModel {
     private static func restated(_ error: any Error, for item: InboxItem) -> any Error {
         guard item.kind == .tournamentInvite, error as? AppError == .membershipLimitReached else { return error }
         return AppError.tournamentMembershipLimit
+    }
+}
+
+/// Notices about a pack of sessions; in an extension of this file, under the type-body limit.
+extension InboxViewModel {
+    /// The pane a pack's notice lands on for the caller, as the opener would land it now: Coaching for the
+    /// pack's coach while the caller is one, My sessions for the person who asked (`PackNoticePayload.side(of:)`).
+    func pane(for pack: PackNoticePayload) -> CoachesSegment {
+        packNotices.pane(for: pack.side(of: identity.currentUserID))
+    }
+
+    /// What the notice's card says of its tap, for VoiceOver: that pane, in words.
+    func openLabel(for pack: PackNoticePayload) -> String {
+        packNotices.openLabel(for: pack.side(of: identity.currentUserID))
+    }
+
+    /// The pane the pack a notice speaks of stands on, on the Coaches tab; a pack has no page of its own.
+    /// Nothing is fetched here: the pane reads its packs again.
+    func openPack(for item: InboxItem) async {
+        guard let pack = item.pack, openingItemID == nil else { return }
+        openingItemID = item.id
+        defer { openingItemID = nil }
+        await packNotices.open(for: pack.side(of: identity.currentUserID), packID: pack.packId, from: "notice \(item.id)")
     }
 }
 

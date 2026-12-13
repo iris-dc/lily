@@ -12,12 +12,22 @@ write that lost a race once (`LostRace`, `WriteGate`), read a write whose answer
 updating it (`CreateFlow`), and read a download with progress (`ProgressDataTask`). Paths, header names, status codes and
 timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 
+Since 2026-12-12 (Phase 4 of the coaches round, session packs) `APIFailureMapping.swift` has the seven codes a
+pack earns and one more way to send: `sendIfServed(_:failingWith:)`, for a read of a route an older backend may
+not have. A 404 whose body names no code the app knows means the backend does not serve the path at all, and
+that send answers `nil` for it, which its caller reads as nothing there; every other failure is mapped as
+before. One route is read this way, the caller's packs (`GET /api/me/packs`,
+[`../../Features/Coaches/Implementations/EGM.md`](../../Features/Coaches/Implementations/EGM.md)), so an app with
+packs against a Laurel without them shows no packs and no popup. Roll-out is still Laurel first
+(`docs/notes/coaches.md`, "Phase 4").
+
 ## Interface
 
 - Children: [Interfaces](./Interfaces/EGM.md) (`APIClient`), [Models](./Models/EGM.md) (`APIRequest`, `APIError`,
   `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`),
   [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
-- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 79 cases (78 on 2026-12-07, 76 before)
+- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 89 cases (82 until Phase 4 of 2026-12-12,
+  79 until that day, 78 on 2026-12-07, 76 before)
   whose raw values are Laurel's codes
   (`EVENT_NOT_FOUND`, `EVENT_FULL`, `ALREADY_JOINED`, `NOT_A_PARTICIPANT`, `HOST_CANNOT_LEAVE`, `NOT_HOST`,
   `CAPACITY_TOO_LOW`, `TRY_AGAIN`, `RATE_LIMITED`, `REQUEST_TOO_LARGE`, `CONTENT_REJECTED`, `FORBIDDEN`, `NOT_A_MEMBER`, `BANNED`,
@@ -38,17 +48,34 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   price the request says the caller saw; nothing was written) and `REVIEW_NOT_FOUND` (a report of a review an
   operator deleted meanwhile; until then an operator code with no case), and, since 2026-12-08,
   `DISPLAY_NAME_REQUIRED` (a save of the caller's coach while the account still has no display name of its own:
-  a coach is listed under a name));
+  a coach is listed under a name), and, since 2026-12-12 (Phase 3 of the coaches contact plan), the three of a
+  session's new time and its notes: `PROPOSAL_EXISTS` (a new time for a booking that has one waiting for its
+  answer), `PROPOSAL_NOT_FOUND` (an answer to a proposed time that was withdrawn, answered or has passed, or
+  that names another proposal than the one that stands) and `BOOKING_NOT_ENDED` (notes for a session that has
+  not ended), and, since 2026-12-12 (Phase 4 of that plan), the seven of session packs: `OFFER_HAS_PACKS` (a
+  save of the caller's coach that removes or re-times an offer a waiting or running pack names),
+  `PACK_NOT_FOUND` (also a pack the caller is no party to), `PACK_NOT_PENDING`, `PACK_NOT_ACTIVE` (a close of,
+  or a session from, a pack that is not approved or has ended), `PACK_EXHAUSTED` (a session from a pack with
+  none left; also what the loser of a race for the last one is answered), `PACK_ID_REUSED` (the same client id
+  sent again with other details) and `TOO_MANY_PACK_REQUESTS`);
   `var appError: AppError`
-  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 86 codes (71 on 2026-12-02, the
-  fourteen of the coaches plan and `DISPLAY_NAME_REQUIRED`, on Laurel's `main` at `161af0f`, 2026-12-08) are
-  these 79 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case
+  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode`]. Laurel's 96 codes as
+  `BackendErrorCodeTests` counts them (89 until Phase 4 of 2026-12-12, 86 until that day: 71 on 2026-12-02, the
+  fourteen of the coaches plan
+  and `DISPLAY_NAME_REQUIRED`, on Laurel's `main` at `161af0f`, 2026-12-08; the three of Phase 3 and the seven
+  of Phase 4 are in Laurel's uncommitted tree at the time of writing) are
+  these 89 less `TERMS_REQUIRED`, which Laurel retired, plus eight with no case
   on purpose: the framework codes `VALIDATION_FAILED`, `UNAUTHENTICATED`, `INTERNAL_ERROR`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
   `UNSUPPORTED_MEDIA_TYPE` and the operator codes `REPORT_NOT_FOUND` and `FEEDBACK_NOT_FOUND`, which fall to the
   route's fallback.
 - `extension APIError { func appError(fallback: AppError) -> AppError }` [`lily/Core/Networking/APIFailureMapping.swift:APIError.appError(fallback:)`].
 - `extension APIClient { func send<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws -> Response }`
   [`lily/Core/Networking/APIFailureMapping.swift:APIClient.send(_:failingWith:)`].
+- Since 2026-12-12 (Phase 4): `extension APIError { var saysTheRouteIsMissing: Bool }`
+  [`lily/Core/Networking/APIFailureMapping.swift:APIError.saysTheRouteIsMissing`] and `extension APIClient { func
+  sendIfServed<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws
+  -> Response? }` [`lily/Core/Networking/APIFailureMapping.swift:APIClient.sendIfServed(_:failingWith:)`]. The
+  status it looks for is `AppConfig.API.notFoundStatus` (404, `lily/Config/AppConfig+Packs.swift`).
 - `enum LostRace` (main-actor): `static func attemptTwice<Value>(delay: Duration, sleep: Sleep = systemSleep, logger: any Logging, category: LogCategory, retrying what: String, _ attempt: () async throws -> Value) async throws -> Value`
   [`lily/Core/Networking/LostRace.swift:LostRace.attemptTwice`].
 - `struct WriteGate` (main-actor): `category: LogCategory`, `logger`, `tryAgainDelay: Duration`,
@@ -91,7 +118,11 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   The code of 2026-12-08 maps one to one as well, `displayNameRequired` to `.displayNameRequired`: it is
   answered to a save of the caller's coach (a 409), so with its case the popup says the name is missing and
   the coach screens lead back to the name field, where the route's fallback `.coachUpdateFailed` said only that
-  the save failed
+  the save failed. The three codes of 2026-12-12 (Phase 3) map one to one: `proposalExists` to
+  `.proposalExists`, `proposalNotFound` to `.proposalNotFound`, `bookingNotEnded` to `.bookingNotEnded`. Each
+  is a 409 or a 404 of a booking's proposal or notes route (`docs/egm/lily/Features/Coaches/Implementations/EGM.md`,
+  `RemoteBookingRepository`), so with its case the popup says what stands in the way, where the routes'
+  fallback `.bookingActionFailed` said only that it did not work
   [`APIFailureMapping.swift:BackendErrorCode.appError`].
 - `APIError.appError(fallback:)`: a non-`.http` error is the fallback; `AppConfig.API.unauthorizedStatus` is
   `.sessionExpired`, `AppConfig.API.rateLimitedStatus` is `.rateLimited(retryAfter:)` and
@@ -101,6 +132,34 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
 - `send(_:failingWith:)`: an `APIError` becomes its `appError(fallback:)`; a `URLError` other than `.cancelled`
   becomes `AppError.network`; `URLError.cancelled` and every other error pass through unchanged
   [`APIFailureMapping.swift:APIClient.send(_:failingWith:)`].
+- The packs' codes (2026-12-12, Phase 4). Each of the seven has a case and an `AppError` of its own
+  (`.offerHasPacks`, `.packNotFound`, `.packNotPending`, `.packNotActive`, `.packExhausted`, `.packIDReused`,
+  `.tooManyPackRequests`), on whichever route answers it: `PACK_NOT_FOUND`, `PACK_NOT_ACTIVE` and
+  `PACK_EXHAUSTED` also arrive on the bookings route, for a session asked for from a pack. `PACK_ID_REUSED` is
+  not `.createIdReused`: a pack has no update to send in the create's place, so the stored request stands and
+  the caller is told so. `FORBIDDEN` keeps its shared mapping here (`.insufficientRole`) and is reworded to
+  `.notYourPack` by the packs' repository alone, as the bookings' does for its routes. The day's cap on pack
+  requests is a 429 and so `.rateLimited(retryAfter:)`, with no case
+  [`APIFailureMapping.swift:BackendErrorCode.appError`,
+  `lily/Features/Coaches/Implementations/RemotePackRepository.swift:asPackRoute`].
+- `saysTheRouteIsMissing` (2026-12-12, Phase 4) is true for an `.http` error with status
+  `AppConfig.API.notFoundStatus` whose body is absent or names a code with no case in `BackendErrorCode`
+  (Laurel's framework `NOT_FOUND` among them), and for nothing else: a 404 with a code the app knows
+  (`COACH_NOT_FOUND`, `PACK_NOT_FOUND`) is a thing a route looked for and did not find, and any other status is
+  a failure whatever its body says [`APIFailureMapping.swift:APIError.saysTheRouteIsMissing`].
+- `sendIfServed(_:failingWith:)` (2026-12-12, Phase 4) answers `nil` exactly when the failure
+  `saysTheRouteIsMissing`; otherwise it is `send(_:failingWith:)`: an `APIError` becomes its
+  `appError(fallback:)`, a `URLError` other than `.cancelled` becomes `.network`, a cancellation and every other
+  error pass through. It is for a list an older backend may not have; a read of one thing, or a write, must
+  not use it, since "not served" would then read as success. Its one caller is the packs' list
+  (`lily/Features/Coaches/Implementations/RemotePackRepository.swift:RemotePackRepository.packs(as:)`), which
+  answers an empty list and logs one warning; one pack, the request and the four writes go through the plain
+  send, so the same 404 there is their route's fallback
+  [`APIFailureMapping.swift:APIClient.sendIfServed(_:failingWith:)`]. Known gap: the client under it has
+  already logged that 404 at error, since an uncoded 404 is no refusal by its rule
+  (`lily/Core/Networking/Implementations/URLSessionAPIClient.swift:isRefusal`), so against a Laurel without
+  packs every read of the list leaves one error line (`<endpoint> failed with status 404`) beside the
+  repository's warning, though nothing failed for the caller.
 - `LostRace.attemptTwice` retries exactly once, only on `AppError.tryAgain`, after `sleep(delay)`; a second
   `tryAgain` propagates like any refusal [`LostRace.swift:LostRace.attemptTwice`].
 - `WriteGate.run` wraps the work in `LostRace.attemptTwice(delay: tryAgainDelay)`, answers `true` on success; a
@@ -153,12 +212,17 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   <clientID>", warning "Could not check whether <noun> <clientID> landed", warning "Create of <noun> <clientID> was
   repeated with other details; updating it", info "<Noun> <id> updated with the latest details", error "Update after a
   reused id failed for <noun> <clientID>: <error>" [`CreateFlow.swift`].
+- `sendIfServed(_:failingWith:)` (2026-12-12, Phase 4) makes the one request its `send` makes and logs nothing
+  itself: the line that a route is not served is its caller's (`RemotePackRepository.packs(as:)`, at warning
+  under `.network`: `The backend serves no /api/me/packs: no packs as the <role>`), the client's own failure
+  line stands as described above [`APIFailureMapping.swift:APIClient.sendIfServed(_:failingWith:)`].
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Networking`:
   `SendFailingWithTests`, `LostRaceTests`, `WriteGateTests`, `LostAnswerTests`, `CreateFlowTests`; `BackendErrorCode`'s
-  79 cases, their mappings and the eight Laurel codes without a case are pinned by
+  89 cases (since Phase 4 of 2026-12-12; 82 since Phase 3 of that day), their mappings and the eight Laurel codes
+  without a case are pinned by
   `lilyTests/Errors/BackendErrorCodeTests.swift`: `BackendErrorCodeTests.theEnumAndTheCodesWithoutACaseAreLaurelsList`
   (the count), `everyCodeMapsToItsCase` (the table, `OFFER_CHANGED` and `REVIEW_NOT_FOUND` in it since
   2026-12-07, `DISPLAY_NAME_REQUIRED` since 2026-12-08), `everyCodeHasItsOwnCopy` and
@@ -166,7 +230,26 @@ timeouts live in `AppConfig.API` (`lily/Config/`) and are cited by name.
   through `APIError.appError(fallback:)`, a 409 and a 404, by
   `CoachesConfigTests.anOfferThatChangedAndAReviewThatWentHaveTheirOwnCopy` (`lilyTests/Coaches`), and the one
   of 2026-12-08, the sampled 409 body over the fallback `.coachUpdateFailed`, by
-  `CoachesConfigTests.aSaveRefusedForWantOfANameHasItsOwnCodeAndCopy`)
+  `CoachesConfigTests.aSaveRefusedForWantOfANameHasItsOwnCodeAndCopy`; the three of 2026-12-12 (Phase 3) are
+  in `everyCodeMapsToItsCase`'s table and, each as a sampled 409 body through `APIError.appError(fallback:)`
+  with its copy, in `CoachesConfigTests.aNewTimeAndTheNotesHaveTheirOwnRefusalCopy`). Since Phase 4 of 2026-12-12
+  the count the first of those tests holds is 89 and its comment reads Laurel's list as 96; the seven pack codes
+  are in `everyCodeMapsToItsCase`'s table.
+- The packs' codes and the missing route (2026-12-12, Phase 4), under the same command, in `lilyTests/Coaches`:
+  `PackRefusalCopyTests.theSevenCodesBecomeTheirErrorsOnAnyRoute` (each as a sampled 409 body over the fallback
+  `.packActionFailed` and through `BackendErrorCode.appError`; a 500 with `INTERNAL_ERROR` is the fallback);
+  `PackRoutesTests` over the remote repository and a fake client: `aBackendWithoutPacksHoldsNone` (a 404 with
+  `NOT_FOUND` and a 404 with no body each answer an empty list with one warning mentioning the path and `no
+  packs`, and nothing else is logged by the repository), `onlyAMissingListRouteReadsAsNoPacks` (a 404
+  `COACH_NOT_FOUND` on the list stays `.coachNotFound`; the uncoded 404 on one pack, the request and a close is
+  each route's fallback; a 500 with `NOT_FOUND` on the list is `.bookingsUnavailable`; no warning),
+  `theDaysCapOnRequestsIsAThrottleWithItsWait`, `thePackCodesBecomeTheirOwnErrors`,
+  `theWrongSideIsToldItIsTheOtherSides` and `eachRouteHasItsFallback`. `sendIfServed` and
+  `saysTheRouteIsMissing` have no suite under `lilyTests/Networking`: they are pinned through those two tests of
+  the one route that uses them, and the client's error line for the uncoded 404 is pinned by no test (the fake
+  client logs nothing). After the review fixes of the evening of 2026-12-12 nothing could be run on a simulator
+  (`docs/notes/build-test-and-simulator.md`, same date): the tree compiles for all three targets and lints,
+  and the unit and UI numbers of Phase 4 are owed.
 - The level of `CreateFlow`'s failure line: `BookingRefusalTests.aRefusalTheScreenExpectsIsLoggedAsAWarning` (one
   warning "Create failed for booking", no error, for each expected refusal) and
   `BookingRefusalTests.aFaultIsStillLoggedAsAnError` (`lilyTests/Coaches/BookingRefusalTests.swift`); the same rule

@@ -1,0 +1,26 @@
+import Foundation
+
+/// Copy of the sheet a coach approves a request on: the invitation that goes with the approval.
+nonisolated extension AppBranding.Coaches {
+    enum ApproveInvite {
+        static var title: String { localized("Approve and invite") }
+        /// Over the field; the person by their first name, as the greeting has them.
+        static func fieldTitle(_ name: String) -> String { localized("Your invitation to \(name)") }
+        /// The line the field starts with: the person's first name, the day, the time and the place, each worded
+        /// by the system in the app's language.
+        static func greeting(name: String, day: String, time: String, place: String) -> String {
+            localized("Hi \(name), see you on \(day) at \(time) at \(place).")
+        }
+        /// Under the field: what the approval tells the person by itself.
+        static var confirmationNote: String {
+            localized("The confirmation in your chat carries the place, directions and the calendar.")
+        }
+        static var saveUsual: String { localized("Save as my usual text") }
+        /// The same switch once the coach left nothing of the usual text they have stored.
+        static var removeUsual: String { localized("Remove my usual text") }
+        static var send: String { localized("Approve and send") }
+        static var withoutMessage: String { localized("Approve without a message") }
+        /// Between the generated line and the coach's usual text.
+        static let lineBreak = "\n"
+    }
+}

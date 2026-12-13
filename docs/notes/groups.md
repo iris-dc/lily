@@ -229,7 +229,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   (`AppError.inviteLinkNotFound`, "This invite link no longer works": unknown, reset and deleted are one answer) and
   one fallback, `inviteLinkUnavailable`, for all four routes; through `inAGroupChat(fallback:)` a join's `GROUP_FULL`
   reads "This chat is full" and a member's reset (`FORBIDDEN`) the fallback. `GroupChatInviteLink` parses a URL into
-  its token and accepts one shape only: https, the host `AppConfig.InviteLinks.host` (the associated domain), no port
+  its token and accepts one shape only: https, the host `AppConfig.InviteLinks.host` (the associated domain;
+  `AppConfig.AssociatedLinks.host` since 2026-12-11, see the entry of that date), no port
   or credentials, the path `/join` and the fragment, with the host, the path and the fragment each compared as
   written, before any decoding (`GroupChatInviteLinkTests` rejects 31 near misses: another host, http, a token carried
   in the query alone, a wrong length, an extra path, a percent-encoded spelling of the host, the path or the token). A
@@ -407,3 +408,27 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   **Not seen.** The fades of this entry are not among those captures; the review read the code
   (`review/r5-groups.md` there). A group renamed since the reference was written changes the loader's title
   once, at the answer.
+- 2026-12-11 — **The invite link shares its ground with a coach's share link** (the second phase of the coaches
+  round, which gave a coach's page a link of its own; `coaches.md` and `shell-and-navigation.md`, same date).
+  Nothing about the invite link changed for its user; four parts it had to itself are now shared.
+  **What makes a URL one of the app's** is `Core/Navigation/AssociatedLink` (`parts(of:)`: https, the associated
+  host in whatever letter case, no port, no credentials, the host read as written; `url(path:fragment:)` spells
+  one). `GroupChatInviteLink.init?(url:)` asks it and then judges its own part, the path `/join` and the token
+  in the fragment; `url(carrying:)` spells its link through it. The constants moved with the rule:
+  `AppConfig.AssociatedLinks` (`AppConfig+AssociatedLinks.swift`) holds `scheme`, `host` and `copiedDuration`,
+  and `AppConfig.InviteLinks` keeps what is the invite link's alone, `path`, `tokenPattern` and `redacted`.
+  **A whole match** is `String.matchesWhole(_:)` (`Core/Validation/String+WholeMatch.swift`), which `isToken(_:)`
+  now calls: the match must cover the whole text, since `$` alone lets a trailing line break through.
+  **"Copied" for a moment** is `MomentaryFlag` (`Core/Concurrency`): raised, it comes down by itself after its
+  time, and an earlier raise's timer does not lower a flag a later raise holds up.
+  `GroupChatInviteLinkViewModel.justCopied` reads one, where the view model counted its copies itself.
+  **The card** is `LinkShareCard` (`Core/UI/Components`): the link in full, the line about it, Share as the call
+  to action and Copy as its quiet sibling. `GroupChatInviteLinkSheet` hands it its texts and its identifiers
+  (`invite-link-value`, `-share`, `-copy` as before) and keeps the owner's "Reset link" under it.
+  **The root.** `InviteLinkPresenter` hands every URL the app is opened with to
+  `AppDependencies.receiveLink(_:)`, which asks the invite link router first, and `inviteLinkSheets(dependencies:)`
+  also hands down what makes a coach's share sheet (`coachSharing(dependencies:)`), being the one place over
+  every screen that is given the root's dependencies.
+  Tests: `AssociatedLinkTests`, `WholeMatchTests`, `MomentaryFlagTests`; `GroupChatInviteLinkTests` and
+  `GroupChatInviteLinkViewModelTests` read the host and the moment from `AppConfig.AssociatedLinks` and are
+  otherwise as they were. The invite link's UI walks were not changed by this.

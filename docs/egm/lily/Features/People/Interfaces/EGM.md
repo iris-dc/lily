@@ -35,7 +35,8 @@ write itself before.
   `startConversation` is idempotent per pair `[lily/Features/People/Interfaces/UserRepository.swift:UserRepository]`.
 - `ConversationStarting.start(with:)` (2026-12-06, doc-comment contract): a conversation it answers is already in
   Mine, so the Chats tab lists it too; `nil` means a failure, which was already reported, or a cancellation, so
-  the caller reports nothing itself. The caller keeps its own busy flag and pushes the chat the answer names
+  the caller reports nothing itself. Since 2026-12-11 the implementation drops a second start while one is out,
+  so a caller keeps no busy flag of its own; it pushes the chat the answer names
   `[lily/Features/People/Interfaces/ConversationStarting.swift:ConversationStarting.start(with:)]`.
 
 ## Side Effects

@@ -74,14 +74,15 @@ struct AppDependenciesCoachNoticeTests {
         #expect(!late.isSubmitted && dependencies.errorCenter.current?.error == .reviewNotFound)
     }
 
-    /// A coach's mock inbox holds one notice of each kind; the request's opens Coaching, a booker's My sessions.
+    /// A coach's mock inbox holds a notice of each kind the mock world has a story for; the request's opens
+    /// Coaching, a booker's My sessions.
     @Test func theInboxNoticesOpenTheirPanes() async throws {
         let dependencies = await makeSignedInMockDependencies(extraArguments: [AppConfig.LaunchArguments.mockCoach])
         let inbox = dependencies.makeInboxViewModel()
         await inbox.appear()
         let notices = dependencies.inbox.items.filter { $0.booking != nil }
         #expect(Set(notices.map(\.kind)) == [.bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled,
-                                             .bookingReminder])
+                                             .bookingReminder, .bookingNotes, .bookingTimeProposed])
         let request = try #require(notices.first { $0.kind == .bookingRequested })
         #expect(request.booking?.bookingId == MockCoachFixtures.piotrRequestID && request.booking?.recipientRole == .coach)
         #expect(request.caption == "Piotr asks for Lesson")
@@ -93,6 +94,40 @@ struct AppDependenciesCoachNoticeTests {
 
         await inbox.openBooking(for: try #require(notices.first { $0.kind == .bookingApproved }))
         #expect(dependencies.navigation.coachesSegment == .mySessions)
+    }
+
+    /// The mock inbox tells of the new time Marta proposes and of her notes and, to a coach, of the new time
+    /// Felix proposes; each opens the session it speaks of over the pane of the caller's side of that booking.
+    @Test func theNoticesOfANewTimeAndOfTheNotesOpenTheirSessions() async throws {
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [AppConfig.LaunchArguments.mockCoach])
+        let navigation = dependencies.navigation
+        let inbox = dependencies.makeInboxViewModel()
+        await inbox.appear()
+        let fixtures = MockCoachFixtures.self
+        let moves = dependencies.inbox.items.filter { $0.kind == .bookingTimeProposed }
+        #expect(moves.map(\.id) == [MockInboxFixtures.bookingTimeProposedID, MockInboxFixtures.clientTimeProposedID])
+        #expect(moves.map(\.booking?.bookingId) == [fixtures.callerNewTimeBookingID, fixtures.felixSessionID])
+        #expect(moves.map(\.caption) == ["Marta Kowalska proposes a new time for Private lesson",
+                                         "Felix proposes a new time for Lesson"])
+        let session = try await dependencies.bookingRepository.booking(id: fixtures.callerNewTimeBookingID)
+        #expect(moves[0].booking?.proposedStartsAt == session.proposal?.startsAt)
+        #expect(moves[0].booking?.startsAt == session.startsAt && session.proposal != nil)
+        let notes = try #require(dependencies.inbox.items.first { $0.kind == .bookingNotes })
+        #expect(notes.id == MockInboxFixtures.bookingNotesID && notes.booking?.bookingId == fixtures.callerNotedBookingID)
+        #expect(notes.caption == "Marta Kowalska leaves notes on Private lesson")
+
+        await inbox.openBooking(for: moves[1])
+        #expect(navigation.selectedTab == .coaches && navigation.coachesSegment == .coaching, "Felix's session is the coach's")
+        #expect(navigation.coachesPath == sessionPath(fixtures.felixSessionID, as: .coach))
+        await inbox.openBooking(for: moves[0])
+        #expect(navigation.coachesSegment == .mySessions, "the session with Marta is the caller's as the one who booked")
+        await inbox.openBooking(for: notes)
+        #expect(navigation.coachesPath == sessionPath(fixtures.callerNotedBookingID, as: .booker))
+    }
+
+    /// The Coaches stack with the session of `bookingID` alone over its root.
+    private func sessionPath(_ bookingID: String, as role: BookingRole) -> NavigationPath {
+        NavigationPath([SessionDestination(bookingID: bookingID, role: role)])
     }
 
     /// A notice that arrives live makes everything of coaches stale; any other item leaves it alone.
@@ -117,7 +152,7 @@ struct AppDependenciesCoachNoticeTests {
         let thread = try await dependencies.chatRepository.newest(groupID: conversation.id).items
         #expect(thread.map(\.sentAt) == thread.map(\.sentAt).sorted(), "a room's rows run forward in time")
         let rows = thread.filter { $0.booking != nil }
-        #expect(rows.count == 2, "the finished session's request and the one that waits")
+        #expect(rows.count == 9, "three confirmed sessions, the notes on one, a new time for another, and the request")
         let waiting = try #require(rows.last)
         #expect(waiting.kind == .bookingRequested && waiting.senderUserId == caller)
         #expect(waiting.booking?.bookingId == MockCoachFixtures.callerPendingBookingID)

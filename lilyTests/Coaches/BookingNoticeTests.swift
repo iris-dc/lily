@@ -3,8 +3,9 @@ import SwiftUI
 import Testing
 @testable import lily
 
-/// The five booking notices of the inbox: Laurel's JSON decoded key for key, what each card says to which side,
-/// and where a tap leads.
+/// The five notices of a booking's own course in the inbox: Laurel's JSON decoded key for key, what each card
+/// says to which side, and where a tap leads. The four about a new time and the notes are
+/// `BookingSessionChangeNoticeTests`.
 @MainActor
 struct BookingNoticeTests {
     private static let samples: [(kind: InboxItemKind, json: String)] = [
@@ -98,7 +99,8 @@ struct BookingNoticeTests {
         calendar.timeZone = CoachTime.berlin
         let format = SessionTimeFormat(locale: Locale(identifier: "en_GB"), calendar: calendar)
         let dayBefore = CoachTime.instant("2026-09-25", "12:00")
-        #expect(booking.sessionLine(now: dayBefore, format: format) == "Tomorrow, 18:00\u{2009}–\u{2009}19:00")
+        let line = booking.sessionLine(for: .bookingApproved, now: dayBefore, format: format)
+        #expect(line == "Tomorrow, 18:00\u{2009}–\u{2009}19:00")
     }
 
     /// A known kind without its payload, and a kind this build cannot name, stay hidden as before.
@@ -109,7 +111,7 @@ struct BookingNoticeTests {
         #expect(!unknown.isVisible)
         let rows = InboxTimeline.rows([bare, unknown, try item(ContractSamples.inboxBookingReminder)])
         #expect(rows.count == 2, "a day chip and the one card")
-        #expect(InboxItemKind.known.count == 12 && InboxItemKind(wireName: "booking_reminder") == .bookingReminder)
+        #expect(InboxItemKind.known.count == 20 && InboxItemKind(wireName: "booking_reminder") == .bookingReminder)
     }
 
     /// A tap opens the pane of the side the notice was written for; nothing is fetched by the inbox.
@@ -144,7 +146,8 @@ struct BookingNoticeTests {
     }
 }
 
-/// Where a notice about a booking leads: the pane of the side it was written for, read anew.
+/// Where a notice about a booking leads: the session's own page, over the pane of the side the notice was written
+/// for, read anew. A conversation's card leads there too and marks nothing stale.
 @MainActor
 struct BookingNoticeOpenerTests {
     private let coach = SpyCoachProfileStore()
@@ -156,27 +159,34 @@ struct BookingNoticeOpenerTests {
         BookingNoticeOpener(coach: coach, changes: changes, navigation: navigation, logger: logger)
     }
 
-    @Test func aBookersNoticeLandsOnMySessionsAndMarksTheListsStale() async {
+    /// The Coaches stack with the session of `bookingID` alone over its root.
+    private func path(_ bookingID: String, as role: BookingRole) -> NavigationPath {
+        NavigationPath([SessionDestination(bookingID: bookingID, role: role)])
+    }
+
+    @Test func aBookersNoticeOpensTheSessionOverMySessionsAndMarksTheListsStale() async {
         navigation.coachesPath.append("something pushed")
         navigation.isProfilePresented = true
 
         await makeOpener().open(for: .booker, bookingID: "b1", from: "notice i1")
 
         #expect(navigation.selectedTab == .coaches && navigation.coachesSegment == .mySessions)
-        #expect(navigation.coachesPath.isEmpty && !navigation.isProfilePresented && navigation.coachesLanding == 1)
+        #expect(navigation.coachesPath == path("b1", as: .booker), "what was pushed before gives way to the session")
+        #expect(!navigation.isProfilePresented && navigation.coachesLanding == 1 && navigation.coachesStack == 1)
         #expect(changes.version == 1 && coach.loadIfStaleCount == 0)
         #expect(logger.count(in: .coaches, at: .info, mentioning: "Booking b1 opened from notice i1") == 1)
     }
 
     /// The Coaching pane is offered only once the caller's coach is known: a coach the store holds is read only
     /// when stale, never asked for anew.
-    @Test func aCoachsNoticeLandsOnCoachingOnceTheCoachIsKnown() async {
+    @Test func aCoachsNoticeOpensTheSessionOverCoachingOnceTheCoachIsKnown() async {
         coach.coach = .fixture(id: TestFixtures.user.id)
 
         await makeOpener().open(for: .coach, bookingID: "b2", from: "a notification")
 
         #expect(coach.loadIfStaleCount == 1 && coach.reloadCount == 0)
         #expect(navigation.coachesSegment == .coaching && navigation.selectedTab == .coaches && changes.version == 1)
+        #expect(navigation.coachesPath == path("b2", as: .coach) && navigation.coachesStack == 0)
     }
 
     /// The store holds "no coach" and the notice says otherwise (the caller became a coach on another device):
@@ -188,14 +198,88 @@ struct BookingNoticeOpenerTests {
         await makeOpener().open(for: .coach, bookingID: "b5", from: "a notification")
 
         #expect(coach.reloadCount == 1 && coach.loadIfStaleCount == 0 && navigation.coachesSegment == .coaching)
+        #expect(navigation.coachesPath == path("b5", as: .coach))
     }
 
-    /// Announced to a coach, but the caller is none (the profile went, another account): the pane everyone has.
+    /// Announced to a coach, but the caller is none (the profile went, another account): the pane everyone has,
+    /// with the session over it under the side the notice named; its page takes the booking's own word.
     @Test func someoneWhoIsNoCoachLandsOnMySessions() async {
         await makeOpener().open(for: .coach, bookingID: "b3", from: "a conversation")
+        #expect(navigation.coachesSegment == .mySessions && navigation.coachesPath == path("b3", as: .coach))
+
         await makeOpener().open(for: .unknown("operator"), bookingID: "b4", from: "a notification")
 
         #expect(navigation.coachesSegment == .mySessions && navigation.coachesLanding == 2 && coach.reloadCount == 1)
+        #expect(navigation.coachesPath == path("b4", as: .unknown("operator")), "one session over the root, the newest")
         #expect(logger.count(in: .coaches, at: .warning, mentioning: "the caller is none") == 1)
+    }
+
+    /// The pane and the session are one landing: the stack that takes the place of one with a coach's page on
+    /// top is asked for that page once, with the session already on the path, and builds the session alone.
+    @Test func theStackThatTakesAnothersPlaceBuildsTheSessionAndNotTheOldTopPage() async {
+        let old = CoachDestination(id: "coach-1")
+        navigation.pushOnCoaches(old)
+        #expect(StackPageRule.builds(AnyHashable(old), on: navigation.coachesPagePath, hasStood: false))
+
+        await makeOpener().open(for: .booker, bookingID: "b1", from: "notice i1")
+
+        let session = SessionDestination(bookingID: "b1", role: .booker)
+        #expect(navigation.coachesStack == 1 && navigation.coachesPath == path("b1", as: .booker))
+        #expect(StackPageRule.builds(AnyHashable(session), on: navigation.coachesPagePath, hasStood: false))
+        #expect(!StackPageRule.builds(AnyHashable(old), on: navigation.coachesPagePath, hasStood: false))
+    }
+
+    /// A second notice about the session that stands alone over its pane (an inbox card tapped twice) shows it:
+    /// no other stack, nothing pushed over it. The lists are stale all the same.
+    @Test func aNoticeAboutTheSessionThatStandsShowsItAndPushesNothing() async {
+        await makeOpener().open(for: .booker, bookingID: "b1", from: "notice i1")
+        navigation.selectedTab = .home
+        navigation.isProfilePresented = true
+
+        await makeOpener().open(for: .booker, bookingID: "b1", from: "notice i1")
+
+        #expect(navigation.selectedTab == .coaches && !navigation.isProfilePresented)
+        #expect(navigation.coachesPath == path("b1", as: .booker))
+        #expect(navigation.coachesLanding == 1 && navigation.coachesStack == 0 && changes.version == 2)
+        #expect(logger.count(in: .coaches, at: .info, mentioning: "Booking b1 opened from notice i1") == 2)
+    }
+
+    /// A session's card in a conversation is no news: it opens the session as a notice does, the coach's side
+    /// over Coaching, and marks nothing stale, however often it is tapped.
+    @Test func aConversationsCardOpensTheSessionAndMarksNothingStale() async {
+        coach.coach = .fixture(id: TestFixtures.user.id)
+        navigation.coachesPath.append("something pushed")
+
+        await makeOpener().openCard(for: .coach, bookingID: "b1")
+
+        #expect(navigation.selectedTab == .coaches && navigation.coachesSegment == .coaching)
+        #expect(navigation.coachesPath == path("b1", as: .coach))
+        #expect(changes.version == 0 && coach.loadIfStaleCount == 1, "nothing of coaches is marked stale")
+
+        await makeOpener().openCard(for: .coach, bookingID: "b1")
+
+        #expect(navigation.coachesPath == path("b1", as: .coach) && navigation.coachesLanding == 1)
+        #expect(navigation.coachesStack == 1 && changes.version == 0, "only the first landing left a page behind")
+        #expect(logger.count(in: .coaches, at: .info, mentioning: "Booking b1 opened from a conversation") == 2)
+    }
+
+    /// The card's tap goes out as no news of its booking, on the side its reader is on.
+    @Test func theCardsTapIsNoNewsOfItsBooking() async {
+        let spy = SpyBookingNoticeOpener()
+
+        await spy.openCard(for: .booker, bookingID: "b7")
+
+        #expect(spy.opened == [.init(role: .booker, bookingID: "b7", source: "a conversation", tellingTheLists: false)])
+    }
+
+    /// The pane a notice lands on is one rule for a booking's and a pack's: Coaching for the coach's side of a
+    /// caller who is a coach, My sessions for everyone else.
+    @Test func thePaneOfANoticeIsOneRule() {
+        #expect(BookingRole.coach.noticePane(callerIsCoach: true) == .coaching)
+        #expect(BookingRole.coach.noticePane(callerIsCoach: false) == .mySessions)
+        for isCoach in [true, false] {
+            #expect(BookingRole.booker.noticePane(callerIsCoach: isCoach) == .mySessions)
+            #expect(BookingRole.unknown("operator").noticePane(callerIsCoach: isCoach) == .mySessions)
+        }
     }
 }

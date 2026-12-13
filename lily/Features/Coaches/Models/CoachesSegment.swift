@@ -16,13 +16,19 @@ nonisolated enum CoachesSegment: Hashable, CaseIterable, Sendable {
         allCases.filter { $0.isOffered(isCoach: isCoach) }
     }
 
-    /// The segment's short label in the picker.
+    /// The segment's short name.
     var title: String {
         switch self {
         case .find: AppBranding.Coaches.findSegment
         case .mySessions: AppBranding.Coaches.mySessionsSegment
         case .coaching: AppBranding.Coaches.coachingSegment
         }
+    }
+
+    /// The segment's label in the picker: its name, followed by the number of things that wait on the pane for
+    /// the caller's answer while there are any ("My sessions · 1", "Coaching · 3").
+    func title(waiting: Int) -> String {
+        waiting >= 1 ? AppBranding.Coaches.segmentTitle(title, waiting: waiting) : title
     }
 
     private func isOffered(isCoach: Bool) -> Bool {

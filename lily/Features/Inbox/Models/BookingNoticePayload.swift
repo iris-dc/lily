@@ -1,9 +1,11 @@
 import Foundation
 
-/// The `booking` payload of the five booking kinds (`booking_requested`, `booking_approved`, `booking_declined`,
-/// `booking_cancelled`, `booking_reminder`): a snapshot of the session and of both sides' names, written for one
-/// side. A notice, not an invite: nothing is answered here, the card opens the Coaching pane for a coach and
-/// My sessions for the person who booked.
+/// The `booking` payload of the nine booking kinds (`booking_requested`, `booking_approved`, `booking_declined`,
+/// `booking_cancelled`, `booking_reminder`, `booking_time_proposed`, `booking_time_accepted`,
+/// `booking_time_declined`, `booking_notes`): a snapshot of the session and of both sides' names, written for one
+/// side. A notice, not an invite: nothing is answered here, the card opens the session's own page, over the
+/// Coaching pane for the booking's coach and over My sessions for the person who booked. What the four kinds
+/// about a new time and the notes say is in `BookingNoticePayload+SessionChanges.swift`.
 nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
     let bookingId: String
     let coachId: String
@@ -12,12 +14,15 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
     let bookerName: String
     let offerName: String
     let minutes: Int
+    /// The session's start as what happened left it: the new one once a proposed time was accepted.
     let startsAt: Date
     let locationName: String
     /// The side this notice was written for.
     let recipientRole: BookingRole
     /// Only on a cancellation: which side called the session off.
     let cancelledBy: BookingRole?
+    /// Only on the three notices about a new time: the start that was proposed.
+    let proposedStartsAt: Date?
 
     init(bookingId: String,
          coachId: String,
@@ -29,7 +34,8 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
          startsAt: Date,
          locationName: String,
          recipientRole: BookingRole,
-         cancelledBy: BookingRole? = nil) {
+         cancelledBy: BookingRole? = nil,
+         proposedStartsAt: Date? = nil) {
         self.bookingId = bookingId
         self.coachId = coachId
         self.coachName = coachName
@@ -41,9 +47,20 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
         self.locationName = locationName
         self.recipientRole = recipientRole
         self.cancelledBy = cancelledBy
+        self.proposedStartsAt = proposedStartsAt
     }
 
-    var endsAt: Date { startsAt.addingTimeInterval(TimeInterval(minutes) * .minute) }
+    var length: TimeInterval { TimeInterval(minutes) * .minute }
+    var endsAt: Date { startsAt.addingTimeInterval(length) }
+
+    /// The side of the booking `userID` is on, by the two parties the notice names: where the session's page
+    /// opens for them. Where neither party is theirs (a mock's notice names the caller by a marker, a guest has
+    /// no id) it is the side the notice was written for.
+    func side(of userID: String?) -> BookingRole {
+        guard let userID else { return recipientRole }
+        if coachId == userID { return .coach }
+        return bookerId == userID ? .booker : recipientRole
+    }
 
     /// The other side of the booking, as the reader of the notice sees it: the booker for a coach, the coach for
     /// the person who booked.
@@ -58,23 +75,26 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
         }
     }
 
-    /// The card's caption over its sentence, by kind; `nil` for a kind that is no booking notice.
+    /// The card's caption over its sentence, by kind; `nil` for a kind that is no booking notice. A notice of
+    /// what a conversation's row also tells is captioned as that row's card is.
     static func title(for kind: InboxItemKind) -> String? {
-        let copy = AppBranding.Coaches.Notice.self
         switch kind {
-        case .bookingRequested: return copy.requestedTitle
-        case .bookingApproved: return copy.approvedTitle
-        case .bookingDeclined: return copy.declinedTitle
-        case .bookingCancelled: return copy.cancelledTitle
-        case .bookingReminder: return copy.reminderTitle
+        case .bookingRequested:
+            return AppBranding.Coaches.Notice.requestedTitle
+        case .bookingReminder:
+            return AppBranding.Coaches.Notice.reminderTitle
+        case .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingTimeProposed, .bookingTimeAccepted,
+             .bookingTimeDeclined, .bookingNotes:
+            return kind.bookingEvent?.title
         case .groupInvite, .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
-             .groupOwnershipTransferred, .unknown:
+             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .unknown:
             return nil
         }
     }
 
     /// Who and what in one line, by kind: "Piotr asks for Lesson", "Private lesson with Marta Kowalska is
-    /// confirmed"; `nil` for a kind that is no booking notice.
+    /// confirmed", "Marta Kowalska proposes a new time for Private lesson"; `nil` for a kind that is no booking
+    /// notice.
     func sentence(for kind: InboxItemKind) -> String? {
         sentence(for: kind, person: nil, offer: offerName)
     }
@@ -89,26 +109,24 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
         case .bookingDeclined: return copy.declined(by: person ?? coachName, offer: offer)
         case .bookingCancelled: return copy.cancelled(by: person ?? cancellerName, offer: offer)
         case .bookingReminder: return copy.session(offer: offer, with: person ?? counterpartName)
+        case .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes:
+            return changeSentence(for: kind, person: person ?? personName(for: kind), offer: offer)
         case .groupInvite, .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
-             .groupOwnershipTransferred, .unknown:
+             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .unknown:
             return nil
         }
     }
 
-    /// The name `sentence(for:)` puts in the person's place.
+    /// The name `sentence(for:)` puts in the person's place: whoever acted, or the other side of the session.
     func personName(for kind: InboxItemKind) -> String {
         switch kind {
         case .bookingRequested: bookerName
-        case .bookingApproved, .bookingDeclined: coachName
+        case .bookingApproved, .bookingDeclined, .bookingNotes: coachName
         case .bookingCancelled: cancellerName
-        case .bookingReminder, .groupInvite, .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
-             .groupOwnershipTransferred, .unknown:
+        case .bookingReminder, .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .groupInvite,
+             .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
+             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .unknown:
             counterpartName
         }
-    }
-
-    /// "Tomorrow, 18:00 – 19:00": the session's day and hours.
-    func sessionLine(now: Date, format: SessionTimeFormat = SessionTimeFormat()) -> String {
-        format.session(from: startsAt, to: endsAt, relativeTo: now)
     }
 }

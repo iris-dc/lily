@@ -4,7 +4,7 @@ Source: `lily/Features/Chat/Interfaces/`
 
 ## Overview
 
-The seven protocols the Chat feature's services and view models depend on; the folder holds no concrete type. `ChatRepository` is the backend's chat routes, `ChatHistoryCache` the in-memory room cache, `AttachmentCache` the on-disk attachment byte cache, `MediaPreparer` and `AttachmentUploader` the attachment pipeline (prepare a file on the device, PUT it to a presigned target), `FrameClock` a per-frame clock for the media viewer, and `GalleryItem` the view a gallery needs of a stored attachment or an unsent draft. Every file imports only Foundation (`FrameClock` imports QuartzCore). Two extensions supply default implementations; the rest is requirements and the doc comments that bind the conformers. The concrete types are in [Implementations](../Implementations/EGM.md), the services that drive them in [Services](../Services/EGM.md), the value types the signatures name in [Models](../Models/EGM.md).
+The eight protocols (seven until 2026-12-11, Phase 2) the Chat feature's services and view models depend on; the folder holds no concrete type. `ChatRepository` is the backend's chat routes, `ChatHistoryCache` the in-memory room cache, `AttachmentCache` the on-disk attachment byte cache, `MediaPreparer` and `AttachmentUploader` the attachment pipeline (prepare a file on the device, PUT it to a presigned target), `FrameClock` a per-frame clock for the media viewer, `GalleryItem` the view a gallery needs of a stored attachment or an unsent draft, and `RoomMessageSending` (2026-12-11, Phase 2) a send into a room for a screen that is not the room's chat. Every file imports only Foundation (`FrameClock` imports QuartzCore). Two extensions supply default implementations; the rest is requirements and the doc comments that bind the conformers. The concrete types are in [Implementations](../Implementations/EGM.md), the services that drive them in [Services](../Services/EGM.md), the value types the signatures name in [Models](../Models/EGM.md).
 
 Citations are `[file:symbol]`, files relative to the repository root.
 
@@ -21,6 +21,9 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `MediaPreparer` (`protocol`, default main-actor): `prepareImage(_ data: Data, id: String, caps: AttachmentCaps) async throws -> AttachmentDraft`, `prepareVideo(at url: URL, id:caps:)`, `prepareFile(at url: URL, id:caps:)` (same shape); `photoWithoutPicker() -> Data?`, `videoWithoutPicker() -> URL?`, `fileWithoutPicker() -> URL?`, the last three returning `nil` in the extension [`lily/Features/Chat/Interfaces/MediaPreparer.swift`:`MediaPreparer`, `photoWithoutPicker()`].
 - `FrameClock` (`@MainActor protocol ... : AnyObject`): `start(_ frame: @escaping @MainActor (CFTimeInterval) -> Void)`, `stop()` [`lily/Features/Chat/Interfaces/FrameClock.swift`:`FrameClock`].
 - `GalleryItem` (`nonisolated protocol`): `kind: AttachmentKind`, `aspectRatio: CGFloat?` [`lily/Features/Chat/Interfaces/GalleryItem.swift`:`GalleryItem`].
+- `RoomMessageSending` (`protocol`, default main-actor, 2026-12-11, Phase 2): `send(_ draft: MessageDraft, to group:
+  SportGroup) async -> MessageSendOutcome`; it does not throw, the outcome says how the send ended
+  [`lily/Features/Chat/Interfaces/RoomMessageSending.swift`:`RoomMessageSending`].
 
 ## Invariants
 
@@ -38,6 +41,16 @@ The rules below are the doc-comment contract every conformer keeps; the mock and
 - `MediaPreparer`: `id` is the draft's client id, chosen before the work starts so the strip can show the slot; `caps` are the room's. A picture is downsampled and re-encoded as JPEG with a thumbnail, a video exported at 720p into an MP4 with a thumbnail frame, any other file copied in under its own name and type. Over `caps.imageMaxBytes` after re-encoding, longer than `AppConfig.Chat.Attachments.videoMaxDurationSeconds` (180 s, refused before any export) or over `caps.videoMaxBytes` once exported, or over `caps.fileMaxBytes` is `.attachmentTooLarge`; bytes that are no image, a file without a video track, or a folder is `.attachmentTypeNotAllowed`. The `*WithoutPicker()` defaults return `nil` (open the system picker); only the mock preparer behind `-mock-attachment-picker` answers, because XCUITest cannot drive the out-of-process picker [`lily/Features/Chat/Interfaces/MediaPreparer.swift`:`MediaPreparer`, `prepareImage(_:id:caps:)`, `prepareVideo(at:id:caps:)`, `prepareFile(at:id:caps:)`, `photoWithoutPicker()`; `lily/Config/AppConfig+Attachments.swift`:`videoMaxDurationSeconds`].
 - `FrameClock` calls back once per display frame with the time the frame will be shown at, until `stop()`; the callback is typed `@MainActor` [`lily/Features/Chat/Interfaces/FrameClock.swift`:`FrameClock`].
 - `GalleryItem.aspectRatio` is width over height when known, `nil` means square; `AttachmentColumn` draws the unsent draft bubble and the stored attachment over this protocol so both follow one layout rule [`lily/Features/Chat/Interfaces/GalleryItem.swift`:`GalleryItem`].
+- `RoomMessageSending.send(_:to:)` (2026-12-11, Phase 2) is for a screen that is not the room's chat: the first
+  line to a coach from the page that says a request was sent. A chat on screen sends its own, with a bubble
+  standing for the message meanwhile. It answers `.sent` once the room holds the message: stored by this send, or
+  by an earlier one under the draft's id, which the backend answers again (`ChatRepository.send` is idempotent on
+  `clientMessageID`). A failure was reported before it is answered (`.failed`); a cancellation stays quiet
+  (`.dropped`); the three outcomes are `MessageSendOutcome`'s ([Models](../Models/EGM.md)). The one conformer in
+  the app is `RoomMessageSender` ([Services](../Services/EGM.md)), which the Coaches feature's `SessionMessenger`
+  sends through [`lily/Features/Chat/Interfaces/RoomMessageSending.swift`:`send(_:to:)`;
+  `lily/Features/Chat/Models/MessageSendOutcome.swift`:`MessageSendOutcome`;
+  `lily/Features/Coaches/Services/SessionMessenger.swift`:`SessionMessenger`].
 
 ## Side Effects
 
@@ -46,3 +59,7 @@ The rules below are the doc-comment contract every conformer keeps; the mock and
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Chat`). `startEmpty` is pinned under `lilyTests/GroupChats/GroupChatRoomTests` (`aNewChatsRoomStartsEmptyAndLoaded`).
+- `RoomMessageSending` (2026-12-11, Phase 2) is pinned through its conformer,
+  `lilyTests/Chat/RoomMessageSenderTests.swift` (suite `RoomMessageSenderTests`, listed in
+  [Services](../Services/EGM.md)); the scripted double a caller's tests send through is `FakeRoomMessageSender`
+  (`lilyTests/Support/SessionDoubles.swift`).

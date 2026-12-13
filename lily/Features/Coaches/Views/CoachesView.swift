@@ -1,42 +1,40 @@
 import SwiftUI
 
-/// What the Coaches root presents over itself: the become-a-coach flow, or the sign-in sheet a guest gets instead.
-enum CoachesSheet: String, Identifiable, WizardPresentable {
-    case wizard
-    case signIn
-
-    var id: String { rawValue }
-    var isWizard: Bool { self == .wizard }
-}
-
 /// The Coaches root: one pane at a time behind a segmented picker in Home's style, which is drawn only while the
-/// caller is offered more than one pane. Find draws the app-lifetime list of `ShellLists`, My sessions the
-/// bookings store and Coaching, which only a coach is offered, the dashboard this root keeps, so the tab keeps its
-/// content. Two tasks keep it fresh: the caller's bookings and own coach whenever the caller or anything of
-/// coaches changed, and Find's list only while Find is the pane on screen, so a booking made or answered on
-/// another pane costs no read of a list nobody is looking at. The way into coaching under Find's list opens the
-/// become-a-coach flow here (a full-screen cover on a compact width, a form sheet elsewhere).
+/// caller is offered more than one pane; a pane's title carries the number of things that wait on it for the
+/// caller's answer (`CoachPaneCounts`): on My sessions the new times their coaches proposed, on Coaching the
+/// requests, the new times clients proposed and the packs asked of the coach. The titles are drawn against the
+/// minute it is, the clock the Coaching pane is drawn on, so a title's number goes with the row it counted. Find
+/// draws the app-lifetime list of `ShellLists`, My sessions the bookings store and Coaching, which only a coach
+/// is offered, the dashboard and the packs this root keeps, so the tab keeps its content. Two tasks keep it
+/// fresh: the caller's bookings and own coach whenever the caller or anything of coaches changed (and with them
+/// a coach's bookings, quietly, and the packs asked of the coach, for the Coaching pane's title, while that pane
+/// is not the one on screen), and Find's list only while Find is the pane on screen, so a booking made or
+/// answered on another pane costs no read of a list nobody is looking at. The titles' numbers are read off
+/// those lists; nothing more is asked for them. Find draws the way into coaching where the tab's door places it
+/// (`CoachDoor`); the flow and the sign-in sheet behind it are the tab's to present, since a landing makes this
+/// root again.
 struct CoachesView: View {
     let dependencies: AppDependencies
-    /// The Coaching pane's model, kept here so the pane keeps its list across a change of pane and
-    /// pull-to-refresh can reach it.
+    /// The ways into coaching, owned by the tab: where the door stands on Find, and what a tap on it comes to.
+    let door: CoachDoor
+    /// The Coaching pane's model, kept here so the pane keeps its list across a change of pane, pull-to-refresh
+    /// can reach it and the pane's title can count what waits on it.
     @State private var coaching: CoachingDashboardViewModel
-    /// The flow behind "Coach on iskra", made once per presentation and owned above both presenters, so a
-    /// width-class change mid-flow re-hosts the same flow.
-    @State private var wizardModel: CoachWizardModel?
-    @State private var presentedSheet: CoachesSheet?
+    /// The Coaching pane's packs, kept here for the same reasons: a write that is out outlives a change of pane.
+    @State private var coachingPacks: CoachingPacksViewModel
 
-    init(dependencies: AppDependencies) {
+    init(dependencies: AppDependencies, door: CoachDoor) {
         self.dependencies = dependencies
+        self.door = door
         _coaching = State(initialValue: dependencies.makeCoachingDashboardViewModel())
+        _coachingPacks = State(initialValue: dependencies.makeCoachingPacksViewModel())
     }
 
     private var coaches: CoachListViewModel { dependencies.lists.coaches }
     private var segments: [CoachesSegment] { CoachesSegment.offered(isCoach: dependencies.myCoach.isCoach) }
-    /// The card under Find's list: for a guest, and for a caller the backend answered is no coach.
-    private var offersCoaching: Bool {
-        dependencies.myCoach.offersBecomingCoach(signedIn: dependencies.sessionController.state.isSignedIn)
-    }
+    /// What waits on each pane, for its title.
+    private var counts: CoachPaneCounts { dependencies.makeCoachPaneCounts(coaching: coaching) }
 
     /// What one run of the caller's loads is for; a new caller or a change to anything of coaches starts another.
     private struct CallerKey: Hashable {
@@ -64,14 +62,18 @@ struct CoachesView: View {
 
     var body: some View {
         @Bindable var navigation = dependencies.navigation
-        // Read here, not in the presenter's closure: the body must run again when the flow's model is set, or the
-        // cover is built from the closure of a body that never saw it.
-        let wizardModel = wizardModel
         ContentScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     if segments.count > 1 {
-                        picker(selection: $navigation.coachesSegment)
+                        // On the Coaching pane's clock: a request whose start passes leaves the title at the
+                        // minute it leaves the pane.
+                        TimelineView(.everyMinute) { timeline in
+                            CoachPanePicker(segments: segments,
+                                            counts: counts,
+                                            selection: $navigation.coachesSegment,
+                                            moment: timeline.date)
+                        }
                     }
                     pane(navigation.coachesSegment)
                         .segmentFade(on: navigation.coachesSegment)
@@ -103,74 +105,29 @@ struct CoachesView: View {
         }
         .task(id: listKey) { await loadListIfStale() }
         .task(id: callerKey) { await loadCallerIfStale() }
-        .wizardPresenter(item: $presentedSheet,
-                         onDismissed: wizardDismissed,
-                         wizard: {
-                             if let wizardModel {
-                                 CoachWizardView(model: wizardModel, errorCenter: dependencies.errorCenter)
-                             }
-                         },
-                         sheetContent: { _ in
-                             SignInSheet(session: dependencies.sessionController,
-                                         errorCenter: dependencies.errorCenter,
-                                         language: dependencies.language.language)
-                         })
-    }
-
-    /// The way into coaching: the paged flow for someone signed in, the sign-in sheet for a guest.
-    private func becomeCoach() {
-        guard dependencies.sessionController.state.isSignedIn else {
-            dependencies.logger.info(.auth, "Sign-in asked for to become a coach")
-            presentedSheet = .signIn
-            return
-        }
-        // The card was drawn before the caller's coach answered: a coach goes to the pane they have, not the flow.
-        guard !dependencies.myCoach.isCoach else {
-            dependencies.navigation.coachesSegment = .coaching
-            return
-        }
-        wizardModel = dependencies.makeCoachWizardModel()
-        presentedSheet = .wizard
-    }
-
-    /// A real dismissal is where the flow's close is booked: the abandoned log, once and never after a save.
-    private func wizardDismissed() {
-        wizardModel?.noteClosed()
-        wizardModel = nil
-    }
-
-    private func picker(selection: Binding<CoachesSegment>) -> some View {
-        Picker(AppBranding.Home.segmentPicker, selection: selection) {
-            ForEach(segments, id: \.self) { segment in
-                Text(segment.title).tag(segment)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier(AccessibilityIdentifiers.coachesSegment)
-        .padding(.horizontal, DesignTokens.Layout.screenMargin)
-        .readableColumn()
     }
 
     @ViewBuilder
     private func pane(_ segment: CoachesSegment) -> some View {
         switch segment {
-        case .find: CoachFindView(viewModel: coaches, offersCoaching: offersCoaching, onBecomeCoach: becomeCoach)
+        case .find:
+            CoachFindView(viewModel: coaches,
+                          door: door.placement,
+                          onBecomeCoach: door.open,
+                          onNotNow: door.putCardAway)
         case .mySessions: MySessionsView(dependencies: dependencies)
-        case .coaching: CoachingDashboardView(viewModel: coaching, dependencies: dependencies)
+        case .coaching: CoachingDashboardView(viewModel: coaching, packs: coachingPacks, dependencies: dependencies)
         }
     }
 
-    /// Pull-to-refresh reloads the visible pane alone.
+    /// Pull-to-refresh reloads the visible pane alone. A pane that reads more than one list refreshes them as
+    /// one, so a refresh that failed is told once.
     private func refresh(_ segment: CoachesSegment) async {
         switch segment {
         case .find: await coaches.load()
-        case .mySessions: await dependencies.myBookings.reload()
-        case .coaching:
-            // The rating in the stats line is the own coach's.
-            let (coaching, myCoach) = (coaching, dependencies.myCoach)
-            async let list: Void = coaching.reload()
-            async let ownCoach: Void = myCoach.reload()
-            _ = await (list, ownCoach)
+        case .mySessions: await dependencies.refreshMySessions()
+        // With the pane's lists, the own coach: its rating stands in the week's line.
+        case .coaching: await dependencies.makeCoachingPaneReads(coaching: coaching, packs: coachingPacks).refresh()
         }
     }
 
@@ -181,7 +138,10 @@ struct CoachesView: View {
     }
 
     /// The caller's bookings and own coach are theirs alone, so they wait for the pool to confirm the cached user;
-    /// a guest's are cleared without a request.
+    /// a guest's are cleared without a request. The bookings are also what My sessions' title counts. A coach's
+    /// bookings are read with them while another pane shows, for the Coaching pane's title, and quietly: a
+    /// failure there is no news about a pane nobody is looking at. The packs asked of the coach are read beside
+    /// them, by their store's rules and as quietly. On screen the pane reads both itself, and tells.
     private func loadCallerIfStale() async {
         await dependencies.sessionController.restore()
         guard !Task.isCancelled else { return }
@@ -189,11 +149,40 @@ struct CoachesView: View {
         async let bookings: Void = myBookings.loadIfStale()
         async let ownCoach: Void = myCoach.loadIfStale()
         _ = await (bookings, ownCoach)
+        guard !Task.isCancelled, myCoach.isCoach, dependencies.navigation.coachesSegment != .coaching else { return }
+        let (coaching, packs) = (coaching, dependencies.myPacks)
+        async let list: Void = coaching.preload()
+        async let asked: Void = packs.loadIfStale(as: .coach, quietly: true)
+        _ = await (list, asked)
+    }
+}
+
+/// The panes' picker, each title with the number that waits on its pane at `moment`. The titles are worded in
+/// this view's body, so the lists the numbers are read off are observed where they are read.
+private struct CoachPanePicker: View {
+    let segments: [CoachesSegment]
+    let counts: CoachPaneCounts
+    @Binding var selection: CoachesSegment
+    /// The minute the titles count at.
+    let moment: Date
+
+    var body: some View {
+        let titles = Dictionary(uniqueKeysWithValues: segments.map { ($0, counts.title(of: $0, at: moment)) })
+        Picker(AppBranding.Home.segmentPicker, selection: $selection) {
+            ForEach(segments, id: \.self) { segment in
+                Text(titles[segment] ?? segment.title).tag(segment)
+            }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier(AccessibilityIdentifiers.coachesSegment)
+        .padding(.horizontal, DesignTokens.Layout.screenMargin)
+        .readableColumn()
     }
 }
 
 #Preview {
+    let dependencies = AppDependencies.makeMock()
     NavigationStack {
-        CoachesView(dependencies: .makeMock())
+        CoachesView(dependencies: dependencies, door: dependencies.makeCoachDoor())
     }
 }

@@ -124,6 +124,10 @@ final class SpyCoachProfileStore: CoachProfileStore {
     private(set) var markStaleCount = 0
     /// What a reload answers, for a caller who turns out to be a coach only once asked again.
     var reloaded: Coach?
+    /// Whether a save of the usual invitation lands; a failed one was reported by the real store.
+    var savesInvitation = true
+    /// The usual texts asked to be kept, in order; `nil` for a clearing.
+    private(set) var savedInvitations: [String?] = []
 
     func loadIfStale() async {
         loadIfStaleCount += 1
@@ -149,6 +153,12 @@ final class SpyCoachProfileStore: CoachProfileStore {
     func setHours(_ hours: [HoursInterval], on day: CalendarDay) async -> Bool { true }
 
     func resetHours(on day: CalendarDay) async -> Bool { true }
+
+    func saveInvitation(_ text: String?) async -> Bool {
+        savedInvitations.append(text)
+        if savesInvitation { coach = coach?.settingInvitationText(text) }
+        return savesInvitation
+    }
 }
 
 /// Records where a notice about a booking was asked to lead.
@@ -158,12 +168,14 @@ final class SpyBookingNoticeOpener: BookingNoticeOpening {
         let role: BookingRole
         let bookingID: String
         let source: String
+        /// A notice, unless a test says the opening was no news.
+        var tellingTheLists = true
     }
 
     private(set) var opened: [Opened] = []
 
-    func open(for role: BookingRole, bookingID: String, from source: String) async {
-        opened.append(Opened(role: role, bookingID: bookingID, source: source))
+    func open(for role: BookingRole, bookingID: String, from source: String, tellingTheLists: Bool) async {
+        opened.append(Opened(role: role, bookingID: bookingID, source: source, tellingTheLists: tellingTheLists))
     }
 }
 

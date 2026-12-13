@@ -3,7 +3,7 @@ import Testing
 @testable import lily
 
 /// Laurel's own JSON for the booking notices, copied from its strict-JSON suites (each sample names the suite it
-/// is from): the booking request's body, the five booking inbox items, the conversation's request row, the booking
+/// is from): the booking request's body, the nine booking inbox items, the conversation's request row, the booking
 /// pushes and the two refusals the app gained a code for.
 extension ContractSamples {
     /// A body `POST /api/coaches/{coachId}/bookings` accepts, with a priced offer (`BookingControllerIt`).
@@ -57,6 +57,44 @@ extension ContractSamples {
     "minutes":60,"startsAt":"2026-09-26T16:00:00Z","locationName":"Tennis Club Tiergarten",\#
     "recipientRole":"coach"}}
     """#
+    /// `booking_time_proposed` as `GET /api/me/inbox` answers it (`InboxControllerIt.BOOKING_TIME_PROPOSED_JSON`):
+    /// the session's start, and the start that is proposed.
+    static let inboxBookingTimeProposed = #"""
+    {"id":"01ARYZ6S41TSV4RRFFQ69G5FB7","kind":"booking_time_proposed","createdAt":"2026-09-25T10:00:00Z",\#
+    "booking":{"bookingId":"b00c1e00-0000-4000-8000-000000000001","coachId":"sub-7",\#
+    "coachName":"Marta Kowalska","bookerId":"sub-1","bookerName":"Piotr","offerName":"Private lesson",\#
+    "minutes":60,"startsAt":"2026-09-26T16:00:00Z","locationName":"Tennis Club Tiergarten",\#
+    "recipientRole":"coach","proposedStartsAt":"2026-09-27T16:00:00Z"}}
+    """#
+    /// `booking_time_accepted` as `GET /api/me/inbox` answers it (`InboxControllerIt.BOOKING_TIME_ACCEPTED_JSON`).
+    static let inboxBookingTimeAccepted = #"""
+    {"id":"01ARYZ6S41TSV4RRFFQ69G5FB8","kind":"booking_time_accepted","createdAt":"2026-09-25T10:00:00Z",\#
+    "booking":{"bookingId":"b00c1e00-0000-4000-8000-000000000001","coachId":"sub-7",\#
+    "coachName":"Marta Kowalska","bookerId":"sub-1","bookerName":"Piotr","offerName":"Private lesson",\#
+    "minutes":60,"startsAt":"2026-09-26T16:00:00Z","locationName":"Tennis Club Tiergarten",\#
+    "recipientRole":"booker","proposedStartsAt":"2026-09-27T16:00:00Z"}}
+    """#
+    /// `booking_time_accepted` as the accept announces it: the booking has moved by then, so its start is the
+    /// proposed one too. The fixture above keeps the old start beside it.
+    static let inboxBookingTimeAcceptedMoved = inboxBookingTimeAccepted
+        .replacingOccurrences(of: #""startsAt":"2026-09-26T16:00:00Z""#, with: #""startsAt":"2026-09-27T16:00:00Z""#)
+    /// `booking_time_declined` as `GET /api/me/inbox` answers it (`InboxControllerIt.BOOKING_TIME_DECLINED_JSON`).
+    static let inboxBookingTimeDeclined = #"""
+    {"id":"01ARYZ6S41TSV4RRFFQ69G5FB9","kind":"booking_time_declined","createdAt":"2026-09-25T10:00:00Z",\#
+    "booking":{"bookingId":"b00c1e00-0000-4000-8000-000000000001","coachId":"sub-7",\#
+    "coachName":"Marta Kowalska","bookerId":"sub-1","bookerName":"Piotr","offerName":"Private lesson",\#
+    "minutes":60,"startsAt":"2026-09-26T16:00:00Z","locationName":"Tennis Club Tiergarten",\#
+    "recipientRole":"booker","proposedStartsAt":"2026-09-27T16:00:00Z"}}
+    """#
+    /// `booking_notes` as `GET /api/me/inbox` answers it (`InboxControllerIt.BOOKING_NOTES_JSON`): the booking's
+    /// payload alone, none of the notes.
+    static let inboxBookingNotes = #"""
+    {"id":"01ARYZ6S41TSV4RRFFQ69G5FBA","kind":"booking_notes","createdAt":"2026-09-25T10:00:00Z",\#
+    "booking":{"bookingId":"b00c1e00-0000-4000-8000-000000000001","coachId":"sub-7",\#
+    "coachName":"Marta Kowalska","bookerId":"sub-1","bookerName":"Piotr","offerName":"Private lesson",\#
+    "minutes":60,"startsAt":"2026-09-26T16:00:00Z","locationName":"Tennis Club Tiergarten",\#
+    "recipientRole":"booker"}}
+    """#
     /// The `booking_requested` row of a conversation, with the note as its text (`ChatControllerIt.BOOKING_REQUESTED_ROW_JSON`).
     static let bookingRequestedRow = #"""
     {"id":"01ARYZ6S41TSV4RRFFQ69G5FAV","groupId":"d1","senderUserId":"sub-2","senderName":"Piotr",\#
@@ -80,6 +118,18 @@ extension ContractSamples {
     static let pushBookingCancelledToCoach = #"""
     {"aps":{"alert":{"title":"Session cancelled","body":"Piotr · Private lesson"},"sound":"default",\#
     "thread-id":"bookings"},"kind":"booking_update","recipientRole":"coach","bookingId":"b00c1e00-0000-4000-8000-000000000001"}
+    """#
+    /// The APNs body of a new time proposed, to the booker: the kind and the data are a booking update's.
+    static let pushBookingTimeProposed = #"""
+    {"aps":{"alert":{"title":"New time proposed","body":"Marta Kowalska · Private lesson"},\#
+    "sound":"default","thread-id":"bookings"},"kind":"booking_update","recipientRole":"booker",\#
+    "bookingId":"b00c1e00-0000-4000-8000-000000000001"}
+    """#
+    /// The APNs body of the session's notes written, to the booker.
+    static let pushBookingNotes = #"""
+    {"aps":{"alert":{"title":"Session notes added","body":"Marta Kowalska · Private lesson"},\#
+    "sound":"default","thread-id":"bookings"},"kind":"booking_update","recipientRole":"booker",\#
+    "bookingId":"b00c1e00-0000-4000-8000-000000000001"}
     """#
     /// The APNs body of `booking_reminder.toBooker`, as `ApnsPushSender.payload` builds it.
     static let pushBookingReminder = #"""

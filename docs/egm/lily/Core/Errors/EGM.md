@@ -5,7 +5,9 @@ Source: `lily/Core/Errors/`
 ## Overview
 
 The app's single typed failure and the one funnel that shows it. `AppError` is the `nonisolated`, `Equatable`, `Sendable`
-enum every repository and service throws (134 cases since 2026-12-08; 133 since 2026-12-07, 131 before), with
+enum every repository and service throws (146 cases since 2026-12-12, Phase 4 of the coaches contact plan, session
+packs; 137 since Phase 3 of that plan, earlier the same day; 134
+since 2026-12-08, 133 since 2026-12-07, 131 before), with
 `wrapping(_:)` to normalise
 any thrown error and
 `isCancellation(_:)` to tell a caller leaving mid-request from a fault. `ErrorMessageMapper` turns every case into a
@@ -13,6 +15,11 @@ localized `ErrorMessage` through one exhaustive switch that routes to per-area `
 chaining to the next and ending in `unknownMessage`. `ErrorCenter`, an `@Observable` main-actor class mounted once on
 the root, holds the error on screen, logs what the user was shown and tracks popup presenters so only the topmost mount
 draws.
+
+Since 2026-12-12 (Phase 4 of the coaches round, session packs) `AppError` has nine more cases, one per backend
+code a pack earns (seven), the fallback of a pack's writes and the other side's write on a pack, and
+`ErrorMessageMapper+Coaches.swift` a seventh switch, `packMessage(for:)`, with their copy. All nine ride the
+coaches arm of `message(for:)`, so the main switch keeps its nine arms. Nothing else in the directory changed.
 
 ## Interface
 
@@ -73,12 +80,38 @@ draws.
     caller's coach was not saved because the account has no display name of its own yet; a coach is listed
     under a name, never under the backend's default), declared beside `coachUpdateFailed`, with its copy on the
     people arm beside the name's own save. It is the one refusal the own-coach store's writes expect, logged
-    at warning (`lily/Features/Coaches/State/MyCoachStore.swift:writeGate`). Which of the coaches cases are
+    at warning (`lily/Features/Coaches/State/MyCoachStore.swift:writeGate`). Since 2026-12-12 (Phase 3: a
+    session's new time and its notes) three more, declared between `bookingNotActive` and `notYourBooking`:
+    `proposalExists` (`PROPOSAL_EXISTS`: a new time for a booking that has one waiting for its answer),
+    `proposalNotFound` (`PROPOSAL_NOT_FOUND`: an answer to a proposed time that is no longer there: withdrawn,
+    answered, passed, or replaced by another than the one the answer names) and `bookingNotEnded`
+    (`BOOKING_NOT_ENDED`: notes for a session that has not ended yet). The same phase widened what four older
+    cases stand for, in their doc comments: `slotUnavailable` is what a request and a proposed new time are
+    both answered; `bookingStarted` is too late to answer, cancel or move; `bookingNotActive` answers a cancel,
+    a new time, the answer to one, and notes for a booking that is not a confirmed session or whose booker's
+    account is gone; `notYourBooking` also covers the coach alone writing notes and nobody answering their own
+    proposal; `bookingActionFailed` is the fallback of every one of those writes
+    (`lily/Core/Errors/AppError.swift:AppError`). Which of the coaches cases are
     refusals a booking's own state or the caller's standing earns
     (logged at warning by `WriteGate` and `CreateFlow`, `.rateLimited` among them) and which mean the screen held
     an older booking is told by `AppError.isBookingRefusal` and `saysTheBookingMoved`, declared beside their one
     caller, not in this directory (`lily/Features/Coaches/Implementations/BookingWriter.swift:isBookingRefusal`,
-    `saysTheBookingMoved`);
+    `saysTheBookingMoved`). Since 2026-12-12 (Phase 4: session packs) nine more, declared after
+    `availabilityUpdateFailed` and before `unknown`: `offerHasPacks` (`OFFER_HAS_PACKS`: a save that removes or
+    re-times an offer a waiting or running pack names), `packNotFound` (`PACK_NOT_FOUND`: the pack is gone, or
+    the caller is neither its coach nor the person who asked), `packNotPending` (`PACK_NOT_PENDING`: an answer
+    to, or a withdrawal of, a request that is no longer waiting), `packNotActive` (`PACK_NOT_ACTIVE`: a close
+    of, or a session from, a pack that is not approved or has ended), `packExhausted` (`PACK_EXHAUSTED`: a
+    session from a pack whose sessions are all taken), `packIDReused` (`PACK_ID_REUSED`: the pack id sent again
+    with other details; the earlier request stands), `tooManyPackRequests` (`TOO_MANY_PACK_REQUESTS`: the caller
+    has `AppConfig.Coaches.pendingPacksLimit` requests waiting), `packActionFailed` (no code: the fallback of an
+    answer to a request, its withdrawal and a close) and `notYourPack` (no code of its own: `FORBIDDEN` on a
+    pack route, remapped by `lily/Features/Coaches/Implementations/RemotePackRepository.swift:asPackRoute`)
+    (`lily/Core/Errors/AppError.swift:AppError`). Which of them a pack's writer expects and which mean the
+    screen held an older pack is told by `AppError.isPackRefusal` and `saysThePackMoved`, declared beside their
+    caller as the booking's pair is (`lily/Features/Coaches/Implementations/PackWriter.swift:isPackRefusal`,
+    `saysThePackMoved`); the same phase added `.packNotFound`, `.packNotActive` and `.packExhausted` to
+    `isBookingRefusal`, since a session asked for from a pack is refused on the bookings route;
   - and `unknown`.
 - `AppError.wrapping(_ error: any Error) -> AppError`, `AppError.isCancellation(_ error: any Error) -> Bool`
   (`lily/Core/Errors/AppError.swift:wrapping`, `isCancellation`).
@@ -97,9 +130,14 @@ draws.
   `matchMessage`, `tournamentInviteMessage`, `tournamentLimitMessage`, `tournamentMembershipLimitMessage`);
   `coachMessage(for:)` (`+Coaches.swift`, 2026-12-06, its own arm, private `bookingRequestMessage`,
   `bookingActionMessage`, `coachingMessage`, `bookingLimitMessage`, `bookingAlreadyRequestedMessage`,
-  `reviewNotAllowedMessage` and, since 2026-12-07, `staleMessage(for:)`, what changed under the caller); private
+  `reviewNotAllowedMessage` and, since 2026-12-07, `staleMessage(for:)`, what changed under the caller, and,
+  since 2026-12-12 (Phase 3), `sessionChangeMessage(for:)`, a session's new time and its notes, and, since
+  2026-12-12 (Phase 4), `packMessage(for:)`, session packs, with the private `offerHasPacksMessage`,
+  `notYourPackMessage`, `packExhaustedMessage`, `packAlreadyRequestedMessage` and
+  `tooManyPackRequestsMessage`); private
   `transportMessage(for:)` in `ErrorMessageMapper.swift` for `.network`, `.rateLimited`, `.requestTooLarge` and,
-  since 2026-12-06, `.unknown`, which takes its `default`.
+  since 2026-12-06, `.unknown`, which takes its `default`; since 2026-12-12 it is reached through
+  `authMessage(for:)`, whose `default` hands those four on to it.
 - `PresentedError` (`lily/Core/Errors/ErrorCenter.swift:PresentedError`): `struct: Identifiable, Equatable` (main-actor);
   `id: UUID`, `error: AppError`, `message: ErrorMessage`.
 - `ErrorCenter` (`lily/Core/Errors/ErrorCenter.swift:ErrorCenter`): `@Observable final class`;
@@ -110,10 +148,17 @@ draws.
 
 ## Invariants
 
-- `message(for:)` is an exhaustive `switch` over all 134 cases with no `default`, so a new `AppError` case that is not
+- `message(for:)` is an exhaustive `switch` over all 146 cases (137 until Phase 4 of 2026-12-12, 134 until that
+  day) with no `default`, so a new
+  `AppError` case that is not
   routed is a compile error; `.network`, `.rateLimited`, `.requestTooLarge` and `.unknown` go to `transportMessage(for:)`
   (`.requestTooLarge` reads "Couldn't send that / It's larger than the server
-  accepts."), every other case goes to an area function (`ErrorMessageMapper.swift:message(for:)`).
+  accepts."), every other case goes to an area function (`ErrorMessageMapper.swift:message(for:)`). Since
+  2026-12-12 (Phase 3) those four share the arm of the sign-in and session cases: the arm calls
+  `authMessage(for:)`, which names its eight and whose `default` is `transportMessage(for:)`, so the copy of
+  each is what it was and the main switch has one arm fewer (the code's comment: "One arm for two switches";
+  `CoachesConfigTests.theTransportsFailuresKeepTheirCopyBehindTheSessionsArm`)
+  (`ErrorMessageMapper.swift:authMessage(for:)`).
 - `.rateLimited`'s title is "Slow down a moment" whatever the wait. Its body follows the `retryAfter` it carries
   (2026-12-07, slice Y5; before, the value was not used in the copy): a wait longer than
   `AppConfig.API.longRetryAfter` (60 s) reads "Too many requests. Try again later.", a shorter one or none reads
@@ -148,10 +193,21 @@ draws.
   "The coach changed its length or price. Check it and ask again.", `.reviewNotFound` "Review not found" over
   "This review is no longer available.", and its `default` is the chain's `unknownMessage`, which was
   `coachingMessage`'s before; both cases ride the coaches arm of `message(for:)`, so the main switch keeps its
-  ten arms);
+  ten arms; the sixth switch, `sessionChangeMessage`, since 2026-12-12 (Phase 3), takes `staleMessage`'s
+  `default` and ends the chain in `unknownMessage`: `.proposalExists` reads "A new time is already waiting"
+  over "It has to be answered or withdrawn before another time is proposed.", `.proposalNotFound` "No new time
+  to answer" over "The proposed time was withdrawn or has passed.", `.bookingNotEnded` "Not over yet" over
+  "Notes can be written once the session has ended."; the three ride the coaches arm too. The same day
+  `.bookingNotActive`, in `bookingActionMessage`, was reworded from "Nothing to cancel" over "This booking was
+  declined or has expired." to "No longer active" over "Nothing more can be changed about this booking.": the
+  code now answers a cancel, a new time, the answer to one and the notes, so its words name none of those
+  writes and none of the reasons; the seventh switch, `packMessage`, since 2026-12-12 (Phase 4), takes
+  `sessionChangeMessage`'s `default` and ends the chain in `unknownMessage`, see the bullet on the packs' copy
+  below);
   `.createIdReused`
-  shares `.tryAgain`'s copy in `eventMessage` (`CreateFlow` settles it before any popup); `authMessage`,
-  `attachmentMessage` and `moderationMessage` fall straight to `unknownMessage` (`ErrorMessageMapper*.swift`).
+  shares `.tryAgain`'s copy in `eventMessage` (`CreateFlow` settles it before any popup); `attachmentMessage`
+  and `moderationMessage` fall straight to `unknownMessage`, and `authMessage` did until 2026-12-12, since when
+  its `default` is `transportMessage(for:)`, which ends in the generic copy (`ErrorMessageMapper*.swift`).
 - Every title and body is read through `localized(_:)` (`lily/Core/Localization/Localized.swift`); the limits in the copy
   come from `AppConfig` (`Groups.maxMemberships`, `Moderation.supportEmail`, `People.maxConversations`,
   `GroupChats.maxChats` and, through the shared hint, `GroupChats.memberRange`,
@@ -178,8 +234,10 @@ draws.
   dismissal, nothing in this directory does (`ErrorCenter.swift:autoDismissDelay`).
 - `AppError`, `ErrorMessage` and `ErrorMessageMapper` are `nonisolated`, and all nine per-area files are
   `nonisolated extension ErrorMessageMapper`, so copy can be read from any isolation; `PresentedError` and `ErrorCenter`
-  are main-actor. The main switch has ten arms, each an area function (`authMessage`, `transportMessage` and
-  `eventMessage` in the root file, the other seven in the `+Area` files; `groupChatMessage` in `+GroupChats.swift` and
+  are main-actor. The main switch has nine arms since 2026-12-12 (ten until then), each an area function
+  (`authMessage`, which since that day also takes the transport's four cases and hands them to
+  `transportMessage`, and `eventMessage` in the root file, the other seven in the `+Area` files;
+  `groupChatMessage` in `+GroupChats.swift` and
   `accountMessage` in `+Profile.swift` are chained from `peopleMessage`, not arms); `.unknown` had an arm of its own
   until 2026-12-06, when the coaches arm took its place and it joined the transport arm; the chained files keep each
   area switch under SwiftLint's complexity limit.
@@ -188,6 +246,25 @@ draws.
   join sheet's dead state draws; `.inviteLinkUnavailable` reads "Invite link unavailable" over "Please try again in
   a moment."; `.groupChatFull`'s title is `AppBranding.GroupChats.chatFull`, shared with the join sheet's standing
   [`lily/Core/Errors/ErrorMessageMapper+GroupChats.swift:ErrorMessageMapper.groupChatMessage(for:)`].
+- The packs' copy (2026-12-12, Phase 4), all in `packMessage(for:)`
+  [`lily/Core/Errors/ErrorMessageMapper+Coaches.swift:ErrorMessageMapper.packMessage(for:)`]. `.offerHasPacks`
+  reads "This offer has packs" over "Someone asked for a pack of this offer, or holds one whose sessions have
+  not all taken place. Answer or close it before you remove the offer or change its length.": it says what
+  holds an offer as the backend judges it (a request that waits, and an approved pack until every session of
+  it took place, since one booked ahead can still be cancelled back into it), so it never says "sessions
+  left", and it tells the coach what to do. `.packNotFound` reads "Pack not found" over "This pack is no longer
+  available."; `.packNotPending` "Already answered" over "This request was already answered or withdrawn.",
+  the same message as `.bookingNotPending`; `.packNotActive` "Pack not active" over "This pack is not approved
+  yet, or it has ended."; `.packExhausted` "No sessions left" over "Every session of this pack is taken. Ask
+  for a new pack, or book this session by itself."; `.packIDReused` "Request already sent" (the title of
+  `.bookingAlreadyRequested`) over "Your earlier request for this pack went through. You'll find it under My
+  sessions."; `.tooManyPackRequests` "Too many requests waiting" (the title of `.bookingLimit`) over a body
+  that names `AppConfig.Coaches.pendingPacksLimit` (`lily/Config/AppConfig+Packs.swift`), so the copy never
+  disagrees with what is refused; `.packActionFailed` "Couldn't update the pack" over "Please try again in a
+  moment."; `.notYourPack` "Not yours to do" over "Only the coach can answer a pack request, and only the
+  person who asked can withdraw it.", words of its own and none of a booking's. The nine bodies differ from
+  one another and none is the generic copy. The day's cap on pack requests has no case: it arrives as a 429
+  and reads as every throttle does (`.rateLimited`, with the long wait's "Try again later.").
 
 ## Side Effects
 
@@ -224,3 +301,28 @@ draws.
   reads the title and body above); `AppErrorCases.all` lists the case, and
   `BackendErrorCodeTests.everyCodeHasItsOwnCopy` (`lilyTests/Errors/BackendErrorCodeTests.swift`) holds its code
   to copy that is not the generic one.
+- The copy of 2026-12-12 (Phase 3), in `lilyTests/Coaches/CoachesConfigTests.swift`:
+  `CoachesConfigTests.aNewTimeAndTheNotesHaveTheirOwnRefusalCopy` (the titles and bodies of `.proposalExists`,
+  `.proposalNotFound` and `.bookingNotEnded` as above, and each code as a sampled 409 body over the fallback
+  `.bookingActionFailed`), `aBookingThatIsNoLongerActiveSaysSoWhateverWasTried` (the new title and body of
+  `.bookingNotActive`, which hold none of the words "cancel", "declined", "expired", "notes" or "time", and the
+  code's mapping), `theTransportsFailuresKeepTheirCopyBehindTheSessionsArm` (`.network`, `.requestTooLarge`,
+  `.rateLimited`, `.sessionExpired` and `.invalidCredentials` still read their own titles through the shared
+  arm) and `bookingRefusalsAreExpectedAndFaultsAreNot`, which now holds the three new cases to
+  `isBookingRefusal` and `saysTheBookingMoved`
+  (`lily/Features/Coaches/Implementations/BookingWriter.swift`). `AppErrorCases.all` lists the three, so
+  `everyErrorHasCopy` holds them to copy of their own.
+- The packs' cases and copy (2026-12-12, Phase 4): `PackRefusalCopyTests` in
+  `lilyTests/Coaches/PackRefusalCopyTests.swift` (`eachPackRefusalSaysWhatHappened`,
+  `theOfferRefusalSaysWhatHoldsTheOffer`, which also holds the body to not saying "sessions left",
+  `theOtherSidesWriteHasThePacksOwnWords`, `whatReadsAsABookingDoesKeepsItsWords`,
+  `theCapOfWaitingRequestsIsNamedFromTheConfiguration`, `noPackErrorReadsTheGenericCopy`, with nine different
+  bodies, `theSevenCodesBecomeTheirErrorsOnAnyRoute` and `thePathsAreTheContracts`). `AppErrorCases.all` and its
+  exhaustive `listed(_:)` (`lilyTests/Errors/AppErrorCases.swift`) list the nine, so
+  `AppErrorCasesTests.everyCaseIsListedOnce` and `ErrorMessageMapperTests.everyErrorHasCopy` cover them, and
+  `BackendErrorCodeTests.everyCodeHasItsOwnCopy` holds the seven codes to copy that is not the generic one
+  ([`../Networking/EGM.md`](../Networking/EGM.md)). `isPackRefusal` and `saysThePackMoved` are pinned with their
+  writer ([`../../Features/Coaches/Implementations/EGM.md`](../../Features/Coaches/Implementations/EGM.md)).
+  After the review fixes of the evening of 2026-12-12 nothing could be run on a simulator
+  (`docs/notes/build-test-and-simulator.md`, same date): the tree compiles for all three targets and lints,
+  and the unit and UI numbers of Phase 4 are owed.

@@ -61,7 +61,8 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   caller depends on a protocol in an `Interfaces/` folder, with implementations in `Implementations/`. The exceptions
   are `PushEventRelay`, the process-wide relay that `LilyAppDelegate`, `SystemPushRegistrar` and `PushCoordinator`
   share by design, and the push openers (`EventOpener`, `TournamentOpener`) the coordinator owns; its third, where
-  a booking's notice leads, is handed in by the root behind `BookingNoticeOpening` (2026-12-07).
+  a booking's notice leads, is handed in by the root behind `BookingNoticeOpening` (2026-12-07), and since
+  2026-12-12 (Phase 4) a fourth, where a notice about a pack of sessions leads, behind `PackNoticeOpening`.
 - **One owner per state.** `SessionController` owns `SessionState` (signedOut, guest, signedIn) and is the one place
   that mutates it; `ErrorCenter` is the one funnel for user-facing errors and `AppError` the one typed failure, mapped
   to copy only in `ErrorMessageMapper`; `MyGroupsStore` is the one source of the caller's groups (conversations,
@@ -72,8 +73,12 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   registers on this device and whose profile has no `interests`, never for one that existed; raised only while the
   shell is not in use), `ChatHistoryCache` the room truth the realtime controller and `ChatViewModel` both write;
   `MyBookingsStore` of the caller's bookings as the person who booked, `MyCoachStore` of the caller's own coach,
-  `BookingWriter` the one place a booking is written from and `ReviewPrompt` of the review sheet's one
-  presentation (2026-12-06 and 2026-12-07); `AppNavigation` the
+  `BookingWriter` the one place a booking is written from (since 2026-12-12 the screens reach it through
+  `CoachSideBookingWriter`, which passes every write on and keeps what one answered for the caller as a coach,
+  `CoachAnswerLedger`, so the Coaching pane shows it before its list is read again) and `ReviewPrompt` of the
+  review sheet's one presentation (2026-12-06 and 2026-12-07); since 2026-12-12 (Phase 4) `MyPacksStore` of the
+  caller's packs of sessions, one list per side (the packs asked for, the packs to coach), and `PackWriter` the one
+  place a pack is written from; `AppNavigation` the
   one navigation state; `AppLocale` the one process-wide locale.
 - **Session first.** The first frame shows the cached session from `SessionStore`; `restore()` verifies it with Cognito
   once per process, and `ShellSync.run` and the tab loads join that check before loading anything for a user.
@@ -85,7 +90,8 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   `.rateLimited`; every request carries `X-App-Version`; debug builds may send `X-Local-User-Id` to a local Laurel.
   Writes repeat one `TRY_AGAIN` (`LostRace.attemptTwice`, `WriteGate`), a write with an unknown outcome refetches
   before any popup (`LostAnswer`), creates are idempotent by client id (`CreateFlow`, `clientEventId`,
-  `clientMessageId` and, for a session request, `clientBookingId`).
+  `clientMessageId` and, for a session request, `clientBookingId`; since 2026-12-12, Phase 4, `clientPackId` for a
+  request for a pack).
   Repositories themselves send exactly once; the repeat lives in the callers.
 - **Cache before network.** Lists reload only on `ContentFreshness` rules and `ChangeTracker` bumps, start from the
   last answer on disk (`ListSnapshotStore`, a hint, never the truth) and never poll; the first Explore request waits
@@ -94,7 +100,9 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   tolerate new enum values through `WireNamedKind` with `case unknown(String)`: the seventeen conformers are
   `EventType`, `SkillLevel`, `MessageKind`, `GroupKind`, `InboxItemKind`, `AttachmentKind`, `TournamentFormat`,
   `TournamentStatus`, `EntryStatus`, `MatchStatus`, `MatchSlot`, `InviteStatus`, `InviteCandidateSource`,
-  `MembershipChange.Kind` and, since 2026-12-06, `BookingStatus`, `BookingRole` and `ReviewTag`. `GroupVisibility` and `MemberRole` stay strict on purpose: a binary access rule and a
+  `MembershipChange.Kind` and, since 2026-12-06, `BookingStatus`, `BookingRole` and `ReviewTag` (twenty since
+  2026-12-12: `BookingEvent` joined on 2026-12-11, and Phase 4 added `PackStatus` and `PackEvent`).
+  `GroupVisibility` and `MemberRole` stay strict on purpose: a binary access rule and a
   permission ladder the app also writes, and Laurel refuses an unknown value of either, so neither grows without a
   wire version on both sides (judged 2026-11-02, `docs/notes/groups.md`).
 - **Isolation.** The app target compiles with default `@MainActor` isolation; data types are `nonisolated` and
@@ -111,7 +119,8 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   the coaches flag also by `NotificationKind.offered` (2026-12-07: Settings offers the booking switches only with
   the feature on) and, as a parameter's default, by `PushPayload.tap(from:coaches:)`, `InboxItem.isVisible` and
   `ChatTimeline.Input.showsBookings` (2026-12-07: without the feature a booking notification opens nothing, the
-  inbox hides the booking notices and a conversation draws no request card); launch arguments
+  inbox hides the booking notices and a conversation draws no request card nor, since 2026-12-11, an update
+  card); launch arguments
   (`AppConfig.LaunchArguments`) are read in debug builds only.
 - **Folder hygiene.** `lily/` holds only Swift sources, `Assets.xcassets`, the two string catalogs and
   `PrivacyInfo.xcprivacy` (the privacy manifest, which must ship at the bundle root; `ci.sh lint`'s `check_app_folder`

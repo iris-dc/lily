@@ -4,8 +4,8 @@ import XCTest
 /// first): a user picks what the message is about, writes it and is thanked; the mock accepts the send, so no backend
 /// is needed. The currency row on Settings: a pick changes the currency the create form's price and the filter's cap
 /// are typed in. The display name: a new account starts as the backend's "Player" and chooses a name on the card; the
-/// "About you" card writes the bio. And Sign out, at the end of Settings: it returns to the landing and forgets the
-/// session.
+/// "About you" card writes the bio. The row into coaching starts the become-a-coach flow on the Coaches tab. And
+/// Sign out, at the end of Settings: it returns to the landing and forgets the session.
 final class LilyProfileTests: LilyUITestCase {
     /// The symbol the en_US simulator shows for złoty is the code itself; a Polish device shows "zł".
     private static let zlotySymbols: Set<String> = ["PLN", "zł"]

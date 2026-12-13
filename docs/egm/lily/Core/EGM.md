@@ -34,17 +34,29 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   (`ListState`), the app-lifetime stores' load bookkeeping (`StoreLoader`), and the snapshot layer that keeps a
   list's last answer on the device (`ListSnapshotStore`, `FileListSnapshotStore`). Since 2026-12-07 a store that
   records a change for its own write stamps itself current for that one change only
-  (`acknowledge(version:after:)`), so a change it had not read yet is still read.
-- Concurrency: [`./Concurrency/EGM.md`](./Concurrency/EGM.md) - six helpers giving async code its cancellation and
-  ordering rules: `Deadline`, `HeadStart`, `SingleFlight`, `SlotGate`, `DetachedWork`, and the injectable `Sleep`.
+  (`acknowledge(version:after:)`), so a change it had not read yet is still read. Since 2026-12-12 (Phase 4 of
+  the coaches contact plan) a load may be made `quietly` (`loadIfStale(quietly:fetch:apply:)`,
+  `reload(quietly:fetch:apply:)`): its failure is logged and kept, and told by the next call that is not quiet,
+  unless a load succeeded first; the packs of sessions are read that way for a title's count and beside a
+  screen that shows something else.
+- Concurrency: [`./Concurrency/EGM.md`](./Concurrency/EGM.md) - seven helpers (six until 2026-12-11, Phase 2)
+  giving async code its cancellation and ordering rules: `Deadline`, `HeadStart`, `SingleFlight`, `SlotGate`,
+  `DetachedWork`, the injectable `Sleep`, and `MomentaryFlag` (2026-12-11, Phase 2), a flag that comes down by
+  itself once its time has passed, behind Copy's "Copied" on the two sheets that hand a link out.
 - Currency: [`./Currency/EGM.md`](./Currency/EGM.md) - the currency the user types prices in and judges the price cap
   in (`CurrencyStore`: the Profile choice, else the device region's, else the default); prices on events keep their
   own currency, nothing is converted.
-- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (133 cases, `wrapping(_:)`,
+- Errors: [`./Errors/EGM.md`](./Errors/EGM.md) - `AppError`, the one typed failure (137 cases since 2026-12-12,
+  when Phase 3 of the coaches contact plan added `proposalExists`, `proposalNotFound` and `bookingNotEnded`;
+  146 since Phase 4 of the same day, with nine for session packs: `offerHasPacks`, `packNotFound`,
+  `packNotPending`, `packNotActive`, `packExhausted`, `packIDReused`, `tooManyPackRequests`, `packActionFailed`
+  and `notYourPack`;
+  133 on 2026-12-07; `wrapping(_:)`,
   `isCancellation(_:)`); `ErrorCenter`, the one funnel that shows it; `ErrorMessageMapper`, one exhaustive switch
   routing to per-area `nonisolated extension` files.
 - Foundation: [`./Foundation/EGM.md`](./Foundation/EGM.md) - `String.trimmed` and `nonBlankTrimmed`, how every typed
-  field is read.
+  field is read; since 2026-12-12 (Phase 4) `String.unbroken`, a text with every space a no-break one, for a
+  fact that must keep to one line (display only).
 - Localization: [`./Localization/EGM.md`](./Localization/EGM.md) - `AppLocale` (the one process-wide locale context
   behind a `Mutex`, readable from `nonisolated` types), `LanguageStore` (loads, applies and publishes the user's
   choice), `localized(_:)` (the one function every string goes through).
@@ -65,10 +77,22 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   `isLeavingShell`; 2026-12-04), so the session ends out of sight and nothing reaches the shell meanwhile.
   `InviteLinkRouter`
   (2026-12-02): the group chat invite link the app was opened with, kept behind the sign-in until its join sheet is
-  done with it; a link it keeps lowers the shell's sheets.
+  done with it; a link it keeps lowers the shell's sheets. Since 2026-12-11 (Phase 2): `AssociatedLink`, what
+  makes a URL one of the app's own links (`https` on the associated host, no port, no credentials) and how one
+  is spelled, shared by the group chat invite link and the link to a coach's page; and the conversation a
+  session's page or a coach's page opens is pushed on the Coaches path (`pushOnCoaches(_:)`; in place by an
+  item binding until then), so a landing on a page its conversation covers finds a path that moved on and lands
+  anew, the page alone over its pane. Since 2026-12-12 (Phase 3): the page where a session's new time is
+  picked is one more entry the session's page pushes on that path, and `popCoaches(from:)` takes it off again
+  once its proposal went, only while the path is still the one that page stood on top of.
 - Networking: [`./Networking/EGM.md`](./Networking/EGM.md) - the seam to Laurel: `APIClient` and
   `URLSessionAPIClient`, `APIRequest`, `APIFailureMapping.swift` (`BackendErrorCode` exhaustive, 401 to `sessionExpired`,
-  429 to `rateLimited`; 78 codes since 2026-12-07), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat; a
+  429 to `rateLimited`; 82 codes since 2026-12-12, with `PROPOSAL_EXISTS`, `PROPOSAL_NOT_FOUND` and
+  `BOOKING_NOT_ENDED` of Phase 3; 89 since Phase 4 of the same day, with `OFFER_HAS_PACKS`, `PACK_NOT_FOUND`,
+  `PACK_NOT_PENDING`, `PACK_NOT_ACTIVE`, `PACK_EXHAUSTED`, `PACK_ID_REUSED` and `TOO_MANY_PACK_REQUESTS`; 78 on
+  2026-12-07; since Phase 4 also `APIClient.sendIfServed(_:failingWith:)`, a read that answers `nil` for a 404
+  whose body names no code the app knows, `APIError.saysTheRouteIsMissing`: a route an older backend does not
+  serve reads as nothing there), `LostRace` and `WriteGate` (one `TRY_AGAIN` repeat; a
   refusal the caller names as expected, `isExpected`, logs at warning and a fault at error, on `WriteGate` and,
   since 2026-12-07, on `CreateFlow`),
   `LostAnswer` (the read-back after a
@@ -80,20 +104,29 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   asks for the permission after the user committed to a game, opens the event or match behind a tapped reminder
   and, since 2026-12-07, the pane of a booking behind a tapped booking notification (two more kinds a device may
   mute, `booking_update` and `booking_reminder`; in a build without the coaches feature the payload reader makes
-  no booking tap and Settings offers no switch for the two), unregisters before a sign-out; failures are logged,
-  never shown.
+  no booking tap and Settings offers no switch for the two) and, since 2026-12-12 (Phase 4), the pane of a pack
+  of sessions behind a notification about one (`PushTap.pack`: it goes out under `booking_update` and names a
+  `packId` and no `bookingId`; the opener is `PackNoticeOpening`), unregisters before a sign-out; failures are
+  logged, never shown.
 - Realtime: [`./Realtime/EGM.md`](./Realtime/EGM.md) - `RealtimeSessionController`, the one realtime connection of a
   signed-in foregrounded app: subscribes the user's channel plus the open room and recent groups, applies envelopes
   to the chat room cache and the stores, renews before token expiry, backs off on failures, follows channel epochs and
   recovers over REST what the socket missed; as `RoomEnding` it also ends a room the caller left or deleted on this
-  device everywhere at once (2026-12-01).
+  device everywhere at once (2026-12-01). Since 2026-12-12 (Phase 4) someone else's row about a session or a
+  pack of sessions (`MessageKind.isCoachingNote`) that arrives for a room that is not open also records a change
+  on the coach-changes counter the root hands it (`coachChanges`), so the coaches' lists and the packs read
+  again; of a pack request taken back that row is the only word that arrives.
 - Statistics: [`./Statistics/EGM.md`](./Statistics/EGM.md) - usage statistics buffered on the device and posted in
   batches (`InteractionRecorder`, `RemoteInteractionRecorder`, `NoOpInteractionRecorder`); ids, types and flags only,
   never a guest.
-- System: [`./System/EGM.md`](./System/EGM.md) - the `Pasteboard` seam, `Calendar.nextFullHour(after:)`,
+- System: [`./System/EGM.md`](./System/EGM.md) - the `Pasteboard` seam, the calendar editor seam
+  (`CalendarEditing`, `CalendarDraft`; 2026-12-11), `Calendar.nextFullHour(after:)`,
   `FileManager.removeItemIfPresent(at:)`, and `TimeInterval.minute` (2026-12-06), `.hour` and `.day`.
 - UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and field
-  modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftScreen` and `DraftSheet`), Layout
+  modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftScreen` and `DraftSheet`, and, since
+  2026-12-11 (Phase 2), `LinkShareCard` and `QRCodeView`, a link to hand out on a card and as a QR code, and,
+  since 2026-12-12 (Phase 3), `ShowMoreControls`, the two buttons under a folded section, over Layout's
+  `ListFold`), Layout
   (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`, grids, `readableColumn`, `lilyFormSheet`,
   tab-bar hiding, and since 2026-12-07 `WindowPresentationProbe` and `restsOnItsEnd(marker:)` over the pure
   `ScrollEnd`, a list that opens on its end and stays there), Effects (the `nonisolated` aurora and grain
@@ -104,4 +137,6 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   over the app's root).
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and
-  `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`.
+  `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`, and, since 2026-12-11 (Phase 2),
+  `String.matchesWhole(_:)` (a regular expression that must cover the whole text, how a link's token and a
+  coach's id are judged).

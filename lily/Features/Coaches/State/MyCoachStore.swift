@@ -9,21 +9,24 @@ import Observation
 /// a failure, and is held as long as any other. The last answer is kept on the device (`ListSnapshotStore`, swept
 /// with the session) and is the first frame of the next launch, so the segment does not arrive a moment late; a
 /// hint only, the load still runs. Its writes run through `WriteGate`, read a lost answer back and are logged with
-/// ids only.
+/// ids only, never a text.
 @Observable
 final class MyCoachStore: CoachProfileStore, SessionObserver {
     private(set) var coach: Coach?
-    private let loader: StoreLoader
+    /// Internal, not private, with the repository, the caller, the own changes and the logger, so the
+    /// `+Invitation` file can reach them.
+    let loader: StoreLoader
 
-    private let repository: any MyCoachRepository
-    private let identity: any IdentityProvider
+    let repository: any MyCoachRepository
+    let identity: any IdentityProvider
     /// What the lists and pages of coaches reload on; this store tells them of its writes and does not listen.
     private let changes: ChangeTracker
-    /// Counts what changed the caller's coach where this store did not get the answer (`markStale()`).
-    private let ownChanges: ChangeTracker
+    /// Counts what changed the caller's coach beside a load: where this store did not get the answer
+    /// (`markStale()`), and a write of the usual invitation, which a read that was out may have missed.
+    let ownChanges: ChangeTracker
     private let snapshots: any ListSnapshotStore
     private let errorCenter: ErrorCenter
-    private let logger: any Logging
+    let logger: any Logging
     private let tryAgainDelay: Duration
 
     /// What the device keeps between launches: the answer, coach or not.
@@ -129,6 +132,7 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
                                     },
                                     { [repository] in saved = try await repository.save(draft) })
         guard landed, let saved, identity.isStillCaller(userID, orDrop: "Coach profile answer", logger: logger) else {
+            if refusal == .offerHasPacks { showWhatHoldsTheOffer() }
             return refusal == .displayNameRequired ? .nameRequired : .notStored
         }
         keep(saved, for: userID)
@@ -162,6 +166,14 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
         logger.debug(.cache, "The caller's coach cleared on sign-out")
     }
 
+    /// A save refused because a pack holds an offer: the request or the pack that holds it may have arrived
+    /// since the Coaching pane last read, so everything of coaches is marked changed and the pane reads the
+    /// packs asked of the coach again, where the refusal sends the coach to answer or close it.
+    private func showWhatHoldsTheOffer() {
+        changes.recordChange()
+        logger.info(.coaches, "A pack holds an offer of the caller's coach; the packs asked of them are read again")
+    }
+
     /// One write of a date's hours: a lost answer is read off that date's schedule. The coach itself holds no
     /// per-date hours, so nothing is kept or read here; the slots behind it changed, which the siblings learn
     /// from the change counter.
@@ -188,8 +200,13 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
     }
 
     /// The frame of one write: a failure is reported to the popup and handed to `note`, since a save leads on
-    /// from a name the backend asks for first; that refusal is a state the screens show, logged at warning.
-    private func writeGate(_ note: @escaping (AppError?) -> Void = { _ in }) -> WriteGate {
+    /// from a name the backend asks for first; that refusal is a state the screens show, logged at warning, as
+    /// is whatever else `isExpected` names for the write.
+    func writeGate(_ note: @escaping (AppError?) -> Void = { _ in },
+                   expecting isExpected: @escaping (AppError) -> Bool = {
+                       // A name the backend asks for first, and an offer a live pack names, are answers.
+                       $0 == .displayNameRequired || $0 == .offerHasPacks
+                   }) -> WriteGate {
         WriteGate(category: .coaches,
                   logger: logger,
                   tryAgainDelay: tryAgainDelay,
@@ -197,7 +214,7 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
                       note(error as? AppError)
                       errorCenter.report(error)
                   },
-                  isExpected: { $0 == .displayNameRequired })
+                  isExpected: isExpected)
     }
 
     private func fetchMine() async throws -> Coach? {
@@ -211,7 +228,7 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
     }
 
     /// The backend's answer becomes the store's and the next launch's first frame.
-    private func keep(_ loaded: Coach?, for userID: String) {
+    func keep(_ loaded: Coach?, for userID: String) {
         coach = loaded
         snapshots.save(Snapshot(coach: loaded), for: snapshotKey(for: userID))
     }

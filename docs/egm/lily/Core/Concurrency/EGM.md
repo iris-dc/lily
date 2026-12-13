@@ -4,10 +4,12 @@ Source: `lily/Core/Concurrency/`
 
 ## Overview
 
-Six small helpers that give the app's async code its cancellation and ordering rules: a deadline whose loser is
-cancelled but not awaited (`Deadline`), a head start whose loser is left to finish (`HeadStart`), one run at a time keyed
-by caller (`SingleFlight`), at most N at a time in order (`SlotGate`), off-main-actor work that dies with its caller
-(`DetachedWork`), and the injectable pause tests hold instead of waiting on a clock (`Sleep`, `systemSleep`).
+Seven small helpers (six until 2026-12-11, Phase 2) that give the app's async code its cancellation and ordering
+rules: a deadline whose loser is cancelled but not awaited (`Deadline`), a head start whose loser is left to finish
+(`HeadStart`), one run at a time keyed by caller (`SingleFlight`), at most N at a time in order (`SlotGate`),
+off-main-actor work that dies with its caller (`DetachedWork`), the injectable pause tests hold instead of waiting
+on a clock (`Sleep`, `systemSleep`), and, since 2026-12-11 (Phase 2), a flag that comes down by itself once its
+time has passed (`MomentaryFlag`).
 
 ## Interface
 
@@ -23,6 +25,10 @@ by caller (`SingleFlight`), at most N at a time in order (`SlotGate`), off-main-
   `private(set) var active: Int`, `waiting: Int`; `acquire() async throws`, `release()`.
 - `DetachedWork` (`lily/Core/Concurrency/DetachedWork.swift:DetachedWork`): `nonisolated enum`;
   `static run<T: Sendable>(priority: TaskPriority = .userInitiated, _ work: @escaping @Sendable @concurrent () async throws -> T) async throws -> T`.
+- `MomentaryFlag` (`lily/Core/Concurrency/MomentaryFlag.swift:MomentaryFlag`) (2026-12-11, Phase 2): `@Observable
+  final class`, main-actor by the target's default;
+  `init(lasting duration: Duration, sleep: @escaping Sleep = systemSleep)`; `private(set) var isRaised = false`;
+  `raise() async`.
 
 ## Invariants
 
@@ -44,15 +50,38 @@ by caller (`SingleFlight`), at most N at a time in order (`SlotGate`), off-main-
 - `DetachedWork.run`: throws before starting for an already-cancelled caller (`Task.checkCancellation`); the detached
   task is cancelled when the awaiting task is (`withTaskCancellationHandler`); `@concurrent` keeps a closure formed on the
   main actor from being inferred as isolated to it (`DetachedWork.swift:run`).
+- `MomentaryFlag.raise` (2026-12-11, Phase 2): sets `isRaised` at once, sleeps `duration` on the injected `Sleep`
+  and then lowers the flag only when no later raise began meanwhile: `raises` counts the raises, and a raise lowers
+  the flag only while its own number is still the latest. So a raise while the flag stands starts the moment again,
+  and the earlier raise's timer ends nothing. The call returns when its own moment is over, whether or not the flag
+  came down with it. The sleep's error is dropped (`try?`), so a cancelled caller's moment is over at once: the flag
+  comes down then, unless a later raise holds it up. Down again, the flag takes its next raise like its first
+  (`MomentaryFlag.swift:raise`). Two models hold one, each built with `AppConfig.AssociatedLinks.copiedDuration`
+  (2 s, `lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks`) and the `sleep` they were given,
+  and each reads it as `justCopied`, the moment Copy says "Copied" on a sheet that hands a link out:
+  `lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel` (which kept
+  a count of its copies and a flag of its own until then) and
+  `lily/Features/Coaches/ViewModels/CoachShareViewModel.swift:CoachShareViewModel`.
 
 ## Side Effects
 
 - Spawned tasks: `Deadline.within` (worker, timer and a settling task); `SingleFlight.run` (one `Task` per run);
   `DetachedWork.run` (`Task.detached` at `priority`); `SlotGate.cancelWaiter` (a `Task { @MainActor }` from the
-  cancellation handler); `HeadStart.give` (a two-task group).
-- Sleeps: the injected `Sleep` (`systemSleep` in production) for the deadline and head-start timers.
-- Observable state: `SingleFlight.isRunning`. No I/O, no logging.
+  cancellation handler); `HeadStart.give` (a two-task group). `MomentaryFlag.raise` spawns none: the moment is
+  slept in the caller's own task.
+- Sleeps: the injected `Sleep` (`systemSleep` in production) for the deadline and head-start timers and, since
+  2026-12-11 (Phase 2), one per `MomentaryFlag.raise()`.
+- Observable state: `SingleFlight.isRunning` and, since 2026-12-11 (Phase 2), `MomentaryFlag.isRaised`. No I/O, no
+  logging.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Concurrency`).
+- `lilyTests/Concurrency/MomentaryFlagTests.swift` (suite `MomentaryFlagTests`, 2026-12-11, Phase 2), on a held
+  clock (`HeldSleep`): `theFlagStandsUntilItsTimeHasPassed` (down before the raise, up while the one sleep of the
+  given duration is held, down once it is released), `anEarlierRaisesTimerDoesNotLowerTheFlagALaterOneHoldsUp`
+  (the earlier of two raises cancelled: the flag stands until the later one's sleep is released),
+  `theFlagIsRaisedAgainAfterItCameDown` and `aCancelledRaiseLowersTheFlagAtOnce`. The two holders pin their own
+  moment: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift`
+  (`copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`, `anEarlierCopysTimerDoesNotEndALaterOnesConfirmation`) and
+  `lilyTests/Coaches/CoachShareViewModelTests.swift` (`copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`).

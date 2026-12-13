@@ -11,7 +11,12 @@ bodies `CreateGroupChatPayload`, `AddGroupChatMembersPayload` and `RenameGroupCh
 [Groups Models](../../Groups/Models/EGM.md). All four types are `nonisolated`, `Equatable` and `Sendable`; the
 bodies keep the backend's key names. Invite links (2026-12-02) add `GroupChatInviteLink` (a link the app was opened
 with, parsed to its token), `GroupChatInvitePreview` (what a link leads to), the token body
-`GroupChatInviteTokenPayload` and the link answer `GroupChatInviteLinkAnswer`.
+`GroupChatInviteTokenPayload` and the link answer `GroupChatInviteLinkAnswer`. Since 2026-12-11 (Phase 2) the
+link shares two rules with the link to a coach's page (`lily/Features/Coaches/Models/CoachShareLink.swift`):
+what makes a URL one of the app's own and how one is spelled (`AssociatedLink`,
+[Navigation](../../../Core/Navigation/EGM.md)) and the whole-text match its token is judged by
+(`String.matchesWhole(_:)`, [Validation](../../../Core/Validation/EGM.md)); the path, the fragment and the
+token's pattern stay its own.
 
 ## Interface
 
@@ -66,18 +71,33 @@ with, parsed to its token), `GroupChatInvitePreview` (what a link leads to), the
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:CreateGroupChatPayload.init(draft:)]`.
 - Every type is `nonisolated`; the three bodies are encode-only and `let`-only
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:CreateGroupChatPayload]`.
-- A URL is an invite link only as `https://<AppConfig.InviteLinks.host>/join#<token>`: the scheme and the host
+- A URL is an invite link only as `https://<AppConfig.AssociatedLinks.host>/join#<token>`: the scheme and the host
   compared without case (`https`, `api.iskra.red`), the host as written (`encodedHost`, so `api%2Eiskra.red` is
   refused), no port, user or password, the path exactly `AppConfig.InviteLinks.path` as written
   (`percentEncodedPath`, so `/%6Aoin`, `/Join` and `/join/` are refused), and the fragment as written
   (`percentEncodedFragment`) a token; anything else is `nil`. A query is let through and never read: the
   association file's `/join` matches whatever query follows, so a link something decorated on its way
-  (`/join?utm=x#<token>`) still reaches the app and is a link, while a token carried in the query alone is none
+  (`/join?utm=x#<token>`) still reaches the app and is a link, while a token carried in the query alone is none.
+  Since 2026-12-11 (Phase 2) the scheme, the host, the port and the credentials are judged by
+  `AssociatedLink.parts(of:)`, the rule every link of the app's shares, over `AppConfig.AssociatedLinks.scheme`
+  and `host`; until then the initializer compared them itself, with `AppConfig.InviteLinks.scheme` and `host`,
+  which are gone. The path and the fragment are still judged here, and `AppConfig.InviteLinks` keeps `path`,
+  `tokenPattern` and `redacted`
   `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.init(url:)]`,
+  `[lily/Core/Navigation/AssociatedLink.swift:AssociatedLink.parts(of:)]`,
+  `[lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks]`,
   `[lily/Config/AppConfig+GroupChats.swift:AppConfig.InviteLinks]`.
+- `url(carrying:)` spells the link of a token as the backend does, `https://api.iskra.red/join#<token>`: since
+  2026-12-11 (Phase 2) it is `AssociatedLink.url(path: AppConfig.InviteLinks.path, fragment: token)`, the same
+  link as before from the shared speller. It does not judge what it is given; the link it spells from a token
+  (`isToken`), `init(url:)` reads back
+  `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.url(carrying:)]`,
+  `[lily/Core/Navigation/AssociatedLink.swift:AssociatedLink.url(path:fragment:)]`.
 - `isToken(_:)` is true only when the whole text matches `AppConfig.InviteLinks.tokenPattern`
-  (`^[A-Za-z0-9_-]{22}$`): the matched range must be the whole string, so a trailing line break does not pass
-  `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.isToken(_:)]`.
+  (`^[A-Za-z0-9_-]{22}$`): the matched range must be the whole string, so a trailing line break does not pass.
+  Since 2026-12-11 (Phase 2) that comparison is `String.matchesWhole(_:)`'s
+  `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.isToken(_:)]`,
+  `[lily/Core/Validation/String+WholeMatch.swift:String.matchesWhole(_:)]`.
 - The token is a secret: `GroupChatInviteLink` and `GroupChatInviteTokenPayload` print
   `AppConfig.InviteLinks.redacted` in its place (`"\(link)"`, `String(describing:)`, `String(reflecting:)`); the
   encoded body alone carries it `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:description]`,
@@ -100,4 +120,7 @@ with, parsed to its token), `GroupChatInvitePreview` (what a link leads to), the
 - Invite links: `lilyTests/GroupChats/GroupChatInviteLinkTests.swift` (`theOneShapeIsALinkAndItsFragmentIsTheToken`,
   `aQueryIsLetThroughAndNeverRead`, `anythingElseIsNoLink` over 31 rejected URLs, three percent-encoded hosts among
   them, `aTokenIsTwentyTwoBase64URLCharactersAndNothingMore`,
-  `aLinkAndItsBodyPrintWithoutTheToken`, `thePreviewAndTheLinkDecodeLaurelsSamples`).
+  `aLinkAndItsBodyPrintWithoutTheToken`, `thePreviewAndTheLinkDecodeLaurelsSamples`, and
+  `theHostIsTheProductionAPIs`, which since 2026-12-11 (Phase 2) reads the host from
+  `AppConfig.AssociatedLinks` and the path from `AppConfig.InviteLinks`). The shared halves have suites of
+  their own: `lilyTests/Navigation/AssociatedLinkTests.swift` and `lilyTests/Validation/WholeMatchTests.swift`.

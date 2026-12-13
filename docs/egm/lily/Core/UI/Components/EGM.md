@@ -4,7 +4,8 @@ Source: `lily/Core/UI/Components/`
 
 ## Overview
 
-The reusable SwiftUI pieces every feature screen is built from, 70 files with no subfolders: the screen scaffold and
+The reusable SwiftUI pieces every feature screen is built from, 73 files with no subfolders (72 until 2026-12-12,
+Phase 3 of the coaches contact plan; 70 until 2026-12-11, Phase 2): the screen scaffold and
 its aurora (`ContentScreen`, `AuroraBackground`, `FilmGrainOverlay`), the glass surface modifiers (`lilyGlass`,
 `glassUnderlay`; 2026-12-04), the button, chip, picker and field modifiers that give
 the app its one look, the cards, titles, rows, avatars, sport marks (`sportFill`)
@@ -20,7 +21,10 @@ a draft's submit as a toolbar text action (`ToolbarSubmitButton`; 2026-12-07),
 the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
 2026-12-03), the panel a map pulls up for a selected pin and its parts (`PullUpPanel`, `MapPanelHeader`,
 `MapPanelFactRow`, `MapPanelFact`, `MapPanelChip`, `MapPanelPager`, `MapPanelFillRow`, `MapPanelPageLink`,
-`MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`, `MapPanelFoot`, `MapPanelSideActions`; 2026-12-04)
+`MapPanelStartFact`, `MapPanelDescription`, `MapPanelNotice`, `MapPanelFoot`, `MapPanelSideActions`; 2026-12-04),
+a link to hand out, in full on a card with Share and Copy and as a QR code drawn on the device (`LinkShareCard`,
+`QRCodeView` over `QRCodeImage`; 2026-12-11, Phase 2), the two buttons under a folded section, "Show more" and
+"Show less" (`ShowMoreControls`; 2026-12-12, Phase 3)
 and the
 UIKit-backed growing text
 field (`GrowingTextView`). The arithmetic behind the aurora is in [Effects](../Effects/EGM.md), fonts and colors in
@@ -444,6 +448,33 @@ use the generated `Color.lily*` asset symbols.
   (`lily/Features/Coaches/Views`: a card's `CoachRatingLine`, the page's stats row, `CoachRatingSummary`,
   `CoachReviewCard`, the Coaching pane's own rating in `CoachingDashboardView`, and the filter sheet's rating row
   through `RatingStars.text`).
+- A link to hand out (2026-12-11, Phase 2), two files. `LinkShareCard(link: URL, note: String? = nil, labels:
+  LinkShareLabels, identifiers: LinkShareIdentifiers, isCopied: Bool, onCopy: () async -> Void)`
+  [`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`]: the link in full on a card, a line about it
+  where the sheet has one, and under them Share as the call to action with Copy as its quiet sibling; with it
+  `nonisolated struct LinkShareLabels: Sendable` (`share`, `copy`, `copied`: what Share reads, and Copy before
+  and for a moment after a copy) and `nonisolated struct LinkShareIdentifiers: Sendable` (`link`, `share`, `copy`:
+  the identifiers of the link's text and of the two buttons)
+  [`lily/Core/UI/Components/LinkShareCard.swift:LinkShareLabels`, `LinkShareIdentifiers`]. Its callers are the
+  two sheets that hand a link out: the group chat invite link sheet, with its note
+  (`lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:GroupChatInviteLinkSheet`, which drew the same
+  itself until then), and the coach share sheet, without one
+  (`lily/Features/Coaches/Views/CoachShareSheet.swift:CoachShareSheet`). `enum QRCodeImage` with `static func
+  make(encoding text: String) -> CGImage?`, a QR code of a text made by CoreImage's generator
+  [`lily/Core/UI/Components/QRCodeView.swift:QRCodeImage.make(encoding:)`], called by the coach share sheet's
+  model for its link (`lily/Features/Coaches/ViewModels/CoachShareViewModel.swift:CoachShareViewModel`, unless
+  it is given another way to draw); and `QRCodeView(image: CGImage, label: String)`
+  [`lily/Core/UI/Components/QRCodeView.swift:QRCodeView`], a code on a light tile of its own, `label` what the
+  code is of for VoiceOver, mounted by `CoachShareSheet` alone (the invite link sheet shows no code).
+- The buttons under a folded section (2026-12-12, Phase 3). `ShowMoreControls(hasMore: Bool, canShowLess: Bool,
+  moreIdentifier: String, lessIdentifier: String, onMore: () -> Void, onLess: () -> Void)`
+  [`lily/Core/UI/Components/ShowMoreControls.swift:ShowMoreControls`]: "Show more" and "Show less" at the rows'
+  margin, each drawn only while its flag is set. It keeps no count of its own: the caller says what is offered
+  and does the folding, for which `ListFold` ([Layout](../Layout/EGM.md)) is the value to keep. One caller, the
+  Coaching pane's "Recent sessions"
+  (`lily/Features/Coaches/Views/CoachingRecentSection.swift:CoachingRecentSection`). The Activity screen draws
+  the same pair with a private view of its own, which has the same body and was left where it is
+  (`lily/Features/Profile/Views/ActivityScreen.swift:FoldControls`).
 
 ## Invariants
 
@@ -851,10 +882,55 @@ use the generated `Color.lily*` asset symbols.
   stand behind it ("Rating 4.9 · 38 reviews"). The stars and the average beside them draw the same number, which
   was read twice, and the count as a bare number, while the line's three children were read one by one
   [`lily/Core/UI/Components/RatingStars.swift:RatingLine.body`, `RatingLine.spokenText(average:count:)`].
+- The link card (2026-12-11, Phase 2). `LinkShareCard` is a leading-aligned column, `DesignTokens.Spacing.lg`
+  apart: a `GlassCard` holding the link's `absoluteString` through `String.breakingAnywhere`
+  (`lily/Core/Foundation/String+Breaks.swift`) with `fixedSize(horizontal: false, vertical: true)` and no line
+  limit, so the link wraps wherever the line ends and is never truncated or hyphenated (a link cut in the
+  middle, or shown with a hyphen it does not hold, is no link); the text is not selectable, since Copy and
+  Share carry the link itself, its accessibility label is the plain URL and its identifier `identifiers.link`.
+  Under it `note`, only where one is given, in `LilyTheme.Fonts.caption` and `.secondary`, padded
+  `Spacing.xs` at the sides. Then, `Spacing.sm` lower, the two actions in a
+  `GlassEffectContainer(spacing: Spacing.md)`: a `ShareLink(item: link)` labelled `labels.share` with
+  `DesignTokens.Symbols.share`, a `lilyProminentButton()` under `identifiers.share`, and an `AsyncButton` on
+  `onCopy`, a `lilyGlassButton(labelColor: .lilyInk)` under `identifiers.copy`, whose label reads `labels.copied`
+  with `Symbols.copied` while `isCopied` and `labels.copy` with `Symbols.copy` otherwise: Copy says so in place,
+  so a copy needs no popup. The card holds no state and decides nothing: the copy itself and how long
+  `isCopied` stands are the sheet's model's (a `MomentaryFlag` raised for
+  `AppConfig.AssociatedLinks.copiedDuration`, [Concurrency](../../Concurrency/EGM.md)), and the texts and the
+  identifiers are the sheet's, so each sheet's tests keep their own identifiers
+  [`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard.body`, `LinkShareCard.actions`,
+  `LinkShareCard.copyLabel`].
+- The QR code (2026-12-11, Phase 2). `QRCodeImage.make(encoding:)` asks CoreImage's
+  `CIFilter.qrCodeGenerator()` for the code of `text`'s UTF-8 bytes at the correction level
+  `AppConfig.QRCodes.correctionLevel` ("Q": a quarter of the code may be lost) and answers `nil` when the
+  generator gives no image. The modules are scaled by `AppConfig.QRCodes.pixelsPerModule` (8) after
+  `samplingNearest()`, so each module is that many pixels wide with hard edges, and drawn into a `CGImage` of
+  the scaled extent, the generator's own margin included. The code is made on the device: nothing is asked of
+  the network, and what it holds leaves the device only when someone scans it
+  [`lily/Core/UI/Components/QRCodeView.swift:QRCodeImage.make(encoding:)`,
+  `lily/Config/AppConfig+CoachContact.swift:AppConfig.QRCodes`]. `QRCodeView` draws the image with
+  `.interpolation(.none)`, resizable and `scaledToFit()`, at most `DesignTokens.Layout.qrCodeSide` (220) wide
+  and narrower where there is less room, keeping its shape, with `Layout.qrCodeMargin` (16) of padding on a
+  `Color.white` rounded rect of `DesignTokens.Radius.card`: a scanner reads dark modules on a light ground with
+  quiet room around them, so the code never stands on the aurora or on glass. The image's label is the
+  caller's `label`; the view sets no identifier, the caller does
+  [`lily/Core/UI/Components/QRCodeView.swift:QRCodeView.body`,
+  `lily/Config/DesignTokens+CoachContact.swift:DesignTokens.Layout.qrCodeSide`].
+- The buttons under a folded section (2026-12-12, Phase 3). `ShowMoreControls` draws nothing at all, not even
+  an empty row, while neither `hasMore` nor `canShowLess` is set. Otherwise it is one `HStack` with
+  `DesignTokens.Spacing.xl` between its buttons, padded horizontally by `DesignTokens.Layout.screenMargin`:
+  "Show more" first (`AppBranding.Activity.showMore`, the caller's `moreIdentifier`), then "Show less"
+  (`AppBranding.Groups.showLess`, the caller's `lessIdentifier`), each a `lilyTextButton()` with its defaults,
+  so each has the text button's 44 pt hit area. Both run the caller's closure inside `withoutAnimation`
+  ([Layout](../Layout/EGM.md)): the rows and the buttons change in one frame, where an animated change lands
+  the revealed rows at once and lets the buttons drift after them. The two strings are the Activity screen's
+  and the groups list's; the component adds none
+  [`lily/Core/UI/Components/ShowMoreControls.swift:ShowMoreControls.body`].
 - Isolation: `String.initials`, `GrowingTextView.Metrics`, `EventModifiers.init(_:)`, `CodeDigits`,
-  `RatingStarFill`, `RatingStars.text(_:)` and `text(_:locale:)`, `RatingLine.spokenText(average:count:)` and
-  `PasswordFieldIdentifiers` (also `Sendable`) are `nonisolated`; every other
-  type is main-actor isolated.
+  `RatingStarFill`, `RatingStars.text(_:)` and `text(_:locale:)`, `RatingLine.spokenText(average:count:)`,
+  `PasswordFieldIdentifiers` (also `Sendable`) and, since 2026-12-11 (Phase 2), `LinkShareLabels` and
+  `LinkShareIdentifiers` (both `Sendable`) are `nonisolated`; every other
+  type is main-actor isolated, `QRCodeImage` among them.
 
 ## Side Effects
 
@@ -911,6 +987,16 @@ use the generated `Color.lily*` asset symbols.
   `TouchDownRecognizer` ([Effects](../Effects/EGM.md)) sits on its view; it only listens, cancels no touch and
   recognises beside every other recognizer, and what it reports is written to the label's own `isTouched`
   [`lily/Core/UI/Components/ButtonModifiers.swift:LilyTextButtonLabel`].
+- The link card and the QR code (2026-12-11, Phase 2): `LinkShareCard`'s Copy is an `AsyncButton`, so a tap
+  spawns a `Task` that runs the caller's `onCopy` (the pasteboard write and its log line are the caller's
+  model's), and its `ShareLink` hands the link to the system's share sheet, which leaves the app's own screens;
+  the card writes nothing else. `QRCodeImage.make(encoding:)` makes a `CIContext` and draws the image on the
+  caller's actor at each call, keeps nothing, and asks nothing of the network; `QRCodeView` only draws
+  [`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard.actions`,
+  `lily/Core/UI/Components/QRCodeView.swift:QRCodeImage.make(encoding:)`].
+- `ShowMoreControls` (2026-12-12, Phase 3) runs the caller's `onMore` or `onLess` at a tap, with implicit
+  animations off for that change, and writes nothing of its own
+  [`lily/Core/UI/Components/ShowMoreControls.swift:ShowMoreControls.body`].
 - Randomness: the per-mount `UUID()` presenter token of `ErrorPopupModifier`. No logging, no I/O, no network, no haptics.
 
 ## Verification
@@ -972,3 +1058,25 @@ use the generated `Color.lily*` asset symbols.
   was looked at by screenshot on the simulator (`01-explore-default.png`, `02-explore-filtered.png`,
   `03-map-filtered.png`, `05-map-pages-first.png` to `07-map-pages-last.png` under
   `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-10-corrections/shots/`); not on the phone.
+- The link card and the QR code (2026-12-11, Phase 2) have no unit suite of their own: they are views. Run
+  `./scripts/ci.sh unit` for `QRCodeImage.make(encoding:)` through its caller,
+  `lilyTests/Coaches/CoachShareViewModelTests.swift`: `theCodeIsDrawnOnTheDeviceFromTheLink` (the image the
+  device draws for a coach's link is square, its side a multiple of `AppConfig.QRCodes.pixelsPerModule` and at
+  least 21 modules, and a longer text never takes fewer); its `nil`, for a text the generator cannot hold, is
+  forced by no test (`withoutACodeTheSheetStillSharesTheLink` hands the model a drawing that answers `nil`
+  instead). Run `./scripts/ci.sh ui` for the
+  card as each sheet mounts it: `LilyGroupChatTests.testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt`
+  (`lilyUITests/LilyGroupChatTests+Invites.swift`: the link in full under the sheet's identifier, Share, the
+  note, Copy reading "Copied" in place) and
+  `LilyCoachingTests.testACoachChangesTheMeetingPointAndTheirOwnPageOffersItsQRCode`
+  (`lilyUITests/LilyCoachingTests+Share.swift`: an image under `coach-share-code`, the link in full, the
+  system's share, Copy reading "Copied", Done). What Copy says and for how long is each model's suite
+  (`lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift`,
+  `lilyTests/Coaches/CoachShareViewModelTests.swift`: `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace` in
+  both). Not pinned by a test: that a scanner reads the drawn code, the tile's size and margin, and the
+  system's share sheet itself (the UI tests find the `ShareLink` and do not tap it).
+- `ShowMoreControls` (2026-12-12, Phase 3) has no unit test: the fold's arithmetic is `ListFoldTests`
+  (`lilyTests/UI/ListFoldTests.swift`, [Layout](../Layout/EGM.md)). No UI test taps either button on the
+  Coaching pane: `LilyCoachingTests.testTheCoachOpensAFinishedSessionFromRecentSessions`
+  (`lilyUITests/LilyCoachingTests+Recent.swift`) walks "Recent sessions" with two rows, fewer than a batch, so
+  the controls draw nothing there.

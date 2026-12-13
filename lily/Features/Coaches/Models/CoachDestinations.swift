@@ -49,6 +49,13 @@ nonisolated struct CoachReviewsDestination: Hashable, Sendable {
 /// The page where a session is picked and asked for.
 nonisolated struct CoachScheduleDestination: Hashable, Sendable {
     let coach: Coach
+    /// The offer the page opens on (a pack's own, from its card); `nil` opens on the coach's first.
+    let offerID: String?
+
+    init(coach: Coach, offerID: String? = nil) {
+        self.coach = coach
+        self.offerID = offerID
+    }
 }
 
 /// The coach's own pages behind the Coaching pane's link rows.

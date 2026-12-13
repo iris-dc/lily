@@ -17,6 +17,10 @@ final class MockChatRepository: ChatRepository {
     var pins: [String: [PinnedMessage]] = [:]
     var pollRevisions: [String: Int] = [:]
     var pollVoters: [String: [String: [PollVoters.Voter]]] = [:]
+    /// The once keys of the booking and pack rows added to the conversations: one per booking and event, one per
+    /// proposal for a row about a new time, and one per pack and event, as the backend keeps them
+    /// (`MockChatRepository+Bookings.swift`).
+    var postedBookingRows: Set<String> = []
     private var replyIndex = 0
     private var sequence = 0
     private let groups: MockGroupRepository
@@ -30,7 +34,8 @@ final class MockChatRepository: ChatRepository {
     /// Whether the Kickers room carries a line whose sender deleted their account (`-mock-deleted-user`).
     let deletedSender: Bool
     /// The coaches world, when the run has one: a conversation with a coach or a client carries a card for every
-    /// session asked between the two.
+    /// session asked between the two and for what became of it, the invitation a coach sent with an approval,
+    /// and a card for what became of every pack of sessions between the two.
     let bookings: MockCoachRepository?
     let now: () -> Date
     private let sleep: Sleep
@@ -173,7 +178,7 @@ final class MockChatRepository: ChatRepository {
             pins[groupID] = MockChatFixtures.pins(in: rooms[groupID] ?? [])
             pollVoters = pollVoters.merging(MockChatFixtures.pollVoters(in: rooms[groupID] ?? [])) { $1 }
         }
-        addRequestRows(to: group)
+        addBookingRows(to: group)
         return (group, rooms[groupID] ?? [])
     }
 

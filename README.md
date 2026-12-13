@@ -20,7 +20,7 @@ the Xcode project, scheme, module and bundle id (`iris.lily`) keep it; the home 
   in their week, and ask for the session; the coach approves or declines each request. Anyone becomes a coach
   (sports, offers with a length and a price paid on the spot, weekly hours, single days opened or closed on a
   grid). After a session the person who booked rates it; both sides are told in the inbox, by push and, for a
-  request, in their direct conversation.
+  request and what becomes of it, in their direct conversation.
 - **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a few words
   about yourself and the sports you are into (asked once when you register; matching events, groups and tournaments come
   first), showing another player what you share with them (groups, games, tournaments); direct conversations,

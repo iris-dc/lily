@@ -1,85 +1,95 @@
 import SwiftUI
 
 /// One booking in My sessions: the coach's initials beside their name, what was booked, when and where
-/// (`SessionFacts`), and under them whatever the section offers. The lines open the coach's page, handing over
-/// what the booking knows of the coach for its header; a coach whose account is gone has none.
+/// (`SessionFacts`), a new time while one stands for it, and under them whatever the section offers. The lines
+/// open the session's own page, handing over the booking for its first frame; the circle beside them opens the
+/// conversation with the coach.
 struct SessionCard<Actions: View>: View {
     let booking: Booking
     /// The moment the day is worded against ("Tomorrow").
     let moment: Date
+    /// Opens the conversation with the coach; `nil` where none can be offered.
+    var onMessage: (() async -> Void)?
     @ViewBuilder let actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                NavigationLink(value: CoachDestination(booking: booking)) {
-                    header
+                NavigationLink(value: SessionDestination(booking: booking, role: .booker)) {
+                    InitialsBeside(name: booking.shownCoachName) { lines }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(booking.isCoachDeleted)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(AccessibilityIdentifiers.sessionOpen(booking.id))
-                actions()
-                    .environment(\.sessionActionsInset, actionsInset)
+                // The circle ends the last row, as on the coach's cards, so the lines keep the card's width.
+                HStack(alignment: .center, spacing: DesignTokens.Spacing.sm) {
+                    actions()
+                        .environment(\.sessionActionsInset, typeSize.sessionActionsInset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let onMessage {
+                        message(onMessage)
+                    }
+                }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.sessionRow(booking.id))
     }
 
-    /// The initials beside the lines; over them at the accessibility type sizes, where a column beside would
-    /// leave the lines no width.
-    @ViewBuilder private var header: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                avatar
-                lines
-            }
-        } else {
-            HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-                avatar
-                lines
-            }
-        }
-    }
-
-    /// Under the lines, not under the initials.
-    private var actionsInset: CGFloat {
-        typeSize.isAccessibilitySize ? 0 : DesignTokens.Layout.avatarMedium + DesignTokens.Spacing.md
-    }
-
-    private var avatar: some View {
-        AvatarCircle(initials: booking.shownCoachName.initials, size: DesignTokens.Layout.avatarMedium)
+    /// The circle keeps its look while the conversation opens; a second tap is dropped by whoever opens it.
+    private func message(_ open: @escaping () async -> Void) -> some View {
+        AsyncButton(action: open, label: { Image(systemName: DesignTokens.Symbols.chat) })
+            .lilyGlassIconButton(controlSize: .regular)
+            .accessibilityLabel(AppBranding.People.message)
+            .accessibilityIdentifier(AccessibilityIdentifiers.sessionMessage(booking.id))
     }
 
     private var lines: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text(booking.shownCoachName)
                 .font(LilyTheme.Fonts.itemTitle)
-            SessionFacts(booking: booking, moment: moment, format: SessionTimeFormat(), showsPlace: true)
+            SessionFacts(booking: booking,
+                         moment: moment,
+                         format: SessionTimeFormat(),
+                         showsPlace: true,
+                         proposalReader: .booker)
         }
         .multilineTextAlignment(.leading)
     }
 }
 
 /// What a booking is about, on either side's card: the offer with its length and price, so two sessions with one
-/// coach on one day are told apart, the day with the hours, and the place where the card has room for it.
+/// coach on one day are told apart, the day with the hours, the place where the card has room for it, and on a
+/// card of the lists the line about a new time that stands for the session. A session taken from a pack says so
+/// where its price would stand, in the words of the side that reads it.
 struct SessionFacts: View {
     let booking: Booking
     let moment: Date
     let format: SessionTimeFormat
     let showsPlace: Bool
+    /// The side a card of the lists is read from, which then says when a new time is proposed; `nil` where the
+    /// screen says so itself.
+    var proposalReader: BookingRole?
+    /// The side the facts are worded for, where it is not the lists' reader; `nil` is that reader, else the
+    /// person who booked.
+    var reader: BookingRole?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Label(booking.offerLine, systemImage: DesignTokens.Symbols.coachOffers)
+            Label(booking.offerFact, systemImage: DesignTokens.Symbols.coachOffers)
+            if let pack = booking.packLine(for: reader ?? proposalReader ?? .booker) {
+                Label(pack, systemImage: DesignTokens.Symbols.playerPack)
+            }
             Label(format.session(from: booking.startsAt, to: booking.endsAt, relativeTo: moment),
                   systemImage: DesignTokens.Symbols.time)
             if showsPlace {
                 Label(booking.locationName, systemImage: DesignTokens.Symbols.location)
+            }
+            if let proposalReader {
+                SessionProposalLine(booking: booking, role: proposalReader, moment: moment, format: format)
             }
         }
         .font(.subheadline)
@@ -123,6 +133,14 @@ extension EnvironmentValues {
     @Entry var sessionActionsInset: CGFloat = 0
 }
 
+extension DynamicTypeSize {
+    /// The inset of a card's last row whose lines have the initials beside them: under the lines, not under
+    /// the initials, which stand over the lines at the accessibility type sizes.
+    var sessionActionsInset: CGFloat {
+        isAccessibilitySize ? 0 : DesignTokens.Layout.avatarMedium + DesignTokens.Spacing.md
+    }
+}
+
 /// How a booking stands, as a quiet chip: the word in the secondary colour, with the accent on a tick for a
 /// confirmed session.
 struct SessionMark: View {
@@ -143,5 +161,15 @@ struct SessionMark: View {
         }
         .lilyChip()
         .fixedSize()
+    }
+}
+
+extension SessionMark {
+    /// How `booking` stands at `now`, in one chip: what became of one that is over, else its status, with the tick
+    /// on a confirmed session still ahead.
+    init(booking: Booking, now: Date) {
+        let isOver = booking.isOver(now: now)
+        self.init(text: isOver ? booking.standing(now: now) : booking.status.displayName,
+                  isConfirmed: !isOver && booking.status == .approved)
     }
 }

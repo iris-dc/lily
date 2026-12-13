@@ -42,13 +42,17 @@ struct MockCoachFixtureTests {
     }
 
     /// The caller, as the person who booked: a request waiting with Marta, a confirmed session with Aylin and
-    /// yesterday's session with Marta, still to be reviewed; by start, as the backend lists them.
+    /// yesterday's session with Marta, still to be reviewed; by start, as the backend lists them, between the
+    /// earlier session that has notes and the later one that has a new time to answer
+    /// (`MockSessionChangeFixtureTests`).
     @Test func theCallersBookingsAreThePlansThree() async throws {
         let bookings = try await mock.bookings(as: .booker)
-        let (finished, pending, upcoming) = (bookings[0], bookings[1], bookings[2])
+        try #require(bookings.count == 5)
+        let (finished, pending, upcoming) = (bookings[1], bookings[2], bookings[3])
 
-        #expect(bookings.map(\.id) == [MockCoachFixtures.callerFinishedBookingID, MockCoachFixtures.callerPendingBookingID,
-                                       MockCoachFixtures.callerUpcomingBookingID])
+        #expect(bookings.map(\.id) == [MockCoachFixtures.callerNotedBookingID, MockCoachFixtures.callerFinishedBookingID,
+                                       MockCoachFixtures.callerPendingBookingID, MockCoachFixtures.callerUpcomingBookingID,
+                                       MockCoachFixtures.callerNewTimeBookingID])
         #expect(bookings.allSatisfy { $0.bookerId == TestFixtures.user.id && $0.sessionsTogether == nil })
         #expect(pending.status == .pending && pending.coachName == "Marta Kowalska" && pending.offer.name == "Private lesson")
         #expect(pending.startsAt == CoachTime.instant("2026-12-08", "18:00"))
@@ -84,7 +88,8 @@ struct MockCoachFixtureTests {
         await #expect(throws: AppError.coachNotFound) { try await mock.schedule(from: CoachTime.day("2026-12-07"), days: 7) }
     }
 
-    /// `-mock-coach`: the caller's own coach, two requests waiting and a confirmed session.
+    /// `-mock-coach`: the caller's own coach, two requests waiting, a confirmed session, and after those the
+    /// session a client proposed a new time for (`MockSessionChangeFixtureTests`).
     @Test func withTheLaunchArgumentTheCallerIsACoachWithRequestsWaiting() async throws {
         let coaching = MockCoachWorld(callerIsCoach: true).mock
         let own = try #require(try await coaching.coach())
@@ -92,11 +97,11 @@ struct MockCoachFixtureTests {
         let coming = received.filter { $0.startsAt > MockCoachWorld.start }
         let (piotr, sara, mia) = (coming[0], coming[1], coming[2])
 
-        #expect(own.id == TestFixtures.user.id && own.types == [.tennis] && own.listed && own.sessionCount == 3 && own.isNew)
+        #expect(own.id == TestFixtures.user.id && own.types == [.tennis] && own.listed && own.sessionCount == 4 && own.isNew)
         #expect(own.headline == "Club coach for adults, beginners welcome" && own.locationName == "Tennisplätze Monbijoupark")
         #expect(own.offers.map { "\($0.name) \($0.minutes) \($0.price?.amount ?? 0)" } == ["Lesson 60 40"])
         #expect(own.weeklyHours == [.fixture(days: [1, 2, 3, 4, 5], from: 17, to: 21), .fixture(days: [6], from: 9, to: 13)])
-        #expect(received.count == 5, "two earlier sessions and three to come")
+        #expect(received.count == 6, "two earlier sessions and four to come")
         #expect(received.allSatisfy { $0.coachId == TestFixtures.user.id })
         #expect(piotr.id == MockCoachFixtures.piotrRequestID && piotr.status == .pending && piotr.bookerName == "Piotr")
         #expect(piotr.startsAt == CoachTime.instant("2026-12-08", "18:00") && piotr.note == "Second session, still the serve")
@@ -105,7 +110,7 @@ struct MockCoachFixtureTests {
         #expect(sara.startsAt == CoachTime.instant("2026-12-10", "17:00") && sara.sessionsTogether == 0)
         #expect(mia.id == MockCoachFixtures.miaSessionID && mia.status == .approved)
         #expect(mia.startsAt == CoachTime.instant("2026-12-12", "10:00"))
-        #expect(try await coaching.bookings(as: .booker).count == 3, "the caller's own bookings stay")
+        #expect(try await coaching.bookings(as: .booker).count == 5, "the caller's own bookings stay")
         #expect(try await coaching.coaches(near: nil, type: nil).first?.id == MockCoachFixtures.martaID)
         #expect(try await coaching.coaches(near: nil, type: nil).count == 7, "the caller's coach is listed too")
     }
@@ -155,7 +160,7 @@ struct MockCoachFixtureTests {
         let sara = try #require(received[MockCoachFixtures.saraRequestID])
         let mia = try #require(received[MockCoachFixtures.miaSessionID])
 
-        #expect(mine.count == 3 && received.count == 5)
+        #expect(mine.count == 5 && received.count == 6)
         #expect(finished.canReview && finished.endsAt <= now && finished.endsAt > now - 2 * .day)
         #expect(pending.status == .pending && upcoming.status == .approved && mia.status == .approved)
         #expect(piotr.status == .pending && piotr.sessionsTogether == 2 && sara.status == .pending && sara.sessionsTogether == 0)

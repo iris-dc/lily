@@ -35,7 +35,7 @@ struct AppDependenciesCoachTests {
     @Test func theStoresAndTheWriterWorkOnOneWorld() async throws {
         let dependencies = await makeSignedInMockDependencies()
         await dependencies.myBookings.loadIfStale()
-        #expect(dependencies.myBookings.bookings.count == 3 && dependencies.myBookings.bookings.contains { $0.canReview })
+        #expect(dependencies.myBookings.bookings.count == 5 && dependencies.myBookings.bookings.contains { $0.canReview })
         #expect(dependencies.coachChanges === dependencies.coaches.changes)
 
         let marta = try await dependencies.coachRepository.coach(id: MockCoachFixtures.martaID)
@@ -66,6 +66,7 @@ struct AppDependenciesCoachTests {
         schedule.select(.free(startsAt: start))
         schedule.beginRequest()
         await schedule.submitRequest()
+        schedule.finishRequest()
 
         #expect(dependencies.navigation.selectedTab == .coaches && dependencies.navigation.coachesPath.isEmpty)
         #expect(dependencies.navigation.coachesSegment == .mySessions)
@@ -179,7 +180,8 @@ struct AppDependenciesCoachTests {
         await pane.loadIfStale()
         let waiting = Set(pane.agenda.requests.map(\.id))
         #expect(waiting == [MockCoachFixtures.piotrRequestID, MockCoachFixtures.saraRequestID])
-        #expect((pane.agenda.thisWeek + pane.agenda.later).map(\.id) == [MockCoachFixtures.miaSessionID])
+        let confirmed = (pane.agenda.thisWeek + pane.agenda.later).map(\.id)
+        #expect(confirmed == [MockCoachFixtures.miaSessionID, MockCoachFixtures.felixSessionID])
         let piotr = try #require(pane.agenda.requests.first { $0.id == MockCoachFixtures.piotrRequestID })
         #expect(piotr.sessionsTogether == 2 && piotr.note == MockCoachFixtures.piotrRequestNote)
 
@@ -187,8 +189,35 @@ struct AppDependenciesCoachTests {
 
         #expect(pane.agenda.requests.map(\.id) == [MockCoachFixtures.saraRequestID])
         let agreed = Set((pane.agenda.thisWeek + pane.agenda.later).map(\.id))
-        #expect(agreed == [MockCoachFixtures.piotrRequestID, MockCoachFixtures.miaSessionID])
+        #expect(agreed == [MockCoachFixtures.piotrRequestID, MockCoachFixtures.miaSessionID, MockCoachFixtures.felixSessionID])
         #expect(dependencies.errorCenter.current == nil && !pane.isPaused)
+    }
+
+    /// The new times of the mock world as the composition root wires the panes: Marta's is the caller's one
+    /// thing to answer on My sessions, Felix's stands beside the coach's two requests and the pack Piotr asks
+    /// for, and each pane's title counts them once the lists it is read off have answered.
+    @Test func theMockWorldsNewTimesAreToAnswerAndCountedInThePanesTitles() async {
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [AppConfig.LaunchArguments.mockCoach])
+        await dependencies.myCoach.loadIfStale()
+        let pane = dependencies.makeCoachingDashboardViewModel()
+        let packs = dependencies.makeCoachingPacksViewModel()
+        let counts = dependencies.makeCoachPaneCounts(coaching: pane)
+        let before = CoachesSegment.allCases.map { counts.title(of: $0, at: .now) }
+        #expect(before == ["Find", "My sessions", "Coaching"], "nothing read yet")
+
+        await dependencies.myBookings.loadIfStale()
+        await pane.preload()
+        await packs.loadIfStale()
+
+        let sessions = dependencies.makeMySessionsViewModel()
+        #expect(sessions.agenda.toAnswer.map(\.id) == [MockCoachFixtures.callerNewTimeBookingID])
+        #expect(sessions.agenda.upcoming.map(\.id).contains(MockCoachFixtures.callerNewTimeBookingID), "where it stood")
+        #expect(pane.agenda.proposals.map(\.id) == [MockCoachFixtures.felixSessionID] && pane.agenda.toAnswerCount == 3)
+        #expect(pane.agenda.later.map(\.id).contains(MockCoachFixtures.felixSessionID), "where it stood")
+        #expect(packs.layout.requests.map(\.id) == [MockCoachFixtures.piotrPackRequestID] && packs.layout.toAnswerCount == 1)
+        let titles = CoachesSegment.allCases.map { counts.title(of: $0, at: .now) }
+        #expect(titles == ["Find", "My sessions · 1", "Coaching · 4"], "two requests, a new time and a pack asked for")
+        #expect(dependencies.errorCenter.current == nil)
     }
 
     /// The session's end clears what the stores held for the user; a guest loads nothing.

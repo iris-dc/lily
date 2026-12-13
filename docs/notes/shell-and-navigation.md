@@ -4,7 +4,7 @@
 
 ## Reference (from the README)
 
-- Tabbed shell with three tabs (Home, Explore, Chats; since 2026-12-06 four, with Coaches between Explore and Chats behind `AppConfig.FeatureFlags.coaches`, its glyph `stopwatch`: the coaches to find, the caller's sessions and, for a coach, their own side, see `coaches.md` and the dated notes of 2026-12-06 and 2026-12-07 below; the profile is not a tab — a corner button on each tab's root presents it as a sheet; Home is the caller's events, tournaments and groups behind a segmented picker — one list at a time, each segment with its own create button (since 2026-11-14) — Explore the public feed with the groups to discover above it, Chats the inbox and the group rooms; the Groups tab went on 2026-09-28 and Chats arrived on 2026-09-29). The tab icons are light outline glyphs (`house`, `binoculars`, `message`), chosen by eye from rendered variants on 2026-09-29 (superseded 2026-12-03: bold outline glyphs, `house`, `magnifyingglass`, `message`; `design-and-ui.md`) and drawn from `UIImage` symbols because the iOS 26 tab bar honours no other weight (see `MainTabView`). Explore switches between a list (with distance from the user) and a map that opens on the user's position at the filter's radius, whatever the criteria match, with one glass pin per matching event; selecting a pin shows a preview card that opens the event detail (superseded 2026-12-04: a selected pin pulls up a panel with the event's facts and Join or Leave, Directions and Invite on it, and a link to the event's page once pulled up; see `events.md`). A filter panel drops down from the Explore toolbar and narrows list and map by event type (multi-select, including "Other"), distance from the user's position (10 km by default), a maximum price you type in, skill level, a date range and open spots; the filter is remembered between launches (everything but the date range, which would go stale; `-reset-session` forgets it), and the backend ranks the feed around the position the app sends. An event may carry optional details: a description, who the host is looking for, a skill level and a per-person price; the detail screen shows whichever are set, and list cards and preview cards show the price of paid games. Home asks a guest to sign in instead of requesting user-scoped lists.
+- Tabbed shell with three tabs (Home, Explore, Chats; since 2026-12-06 four, with Coaches between Explore and Chats behind `AppConfig.FeatureFlags.coaches`, its glyph `stopwatch` (`figure.2` since 2026-12-11): the coaches to find, the caller's sessions and, for a coach, their own side, see `coaches.md` and the dated notes of 2026-12-06 and 2026-12-07 below; the profile is not a tab — a corner button on each tab's root presents it as a sheet; Home is the caller's events, tournaments and groups behind a segmented picker — one list at a time, each segment with its own create button (since 2026-11-14) — Explore the public feed with the groups to discover above it, Chats the inbox and the group rooms; the Groups tab went on 2026-09-28 and Chats arrived on 2026-09-29). The tab icons are light outline glyphs (`house`, `binoculars`, `message`), chosen by eye from rendered variants on 2026-09-29 (superseded 2026-12-03: bold outline glyphs, `house`, `magnifyingglass`, `message`; `design-and-ui.md`) and drawn from `UIImage` symbols because the iOS 26 tab bar honours no other weight (see `MainTabView`). Explore switches between a list (with distance from the user) and a map that opens on the user's position at the filter's radius, whatever the criteria match, with one glass pin per matching event; selecting a pin shows a preview card that opens the event detail (superseded 2026-12-04: a selected pin pulls up a panel with the event's facts and Join or Leave, Directions and Invite on it, and a link to the event's page once pulled up; see `events.md`). A filter panel drops down from the Explore toolbar and narrows list and map by event type (multi-select, including "Other"), distance from the user's position (10 km by default), a maximum price you type in, skill level, a date range and open spots; the filter is remembered between launches (everything but the date range, which would go stale; `-reset-session` forgets it), and the backend ranks the feed around the position the app sends. An event may carry optional details: a description, who the host is looking for, a skill level and a per-person price; the detail screen shows whichever are set, and list cards and preview cards show the price of paid games. Home asks a guest to sign in instead of requesting user-scoped lists.
 
 
 ## Dated notes
@@ -277,7 +277,8 @@
   record is `coaches.md`, same date).** `AppTab` gained `coaches` in bar order (Home, Explore, Coaches, Chats) and
   `AppTab.shown(coaches:chat:)`, the rule `shown` reads the two flags through, so a test pins what a flag takes away
   (`AppNavigationTests.aTabBehindAFlagThatIsOffIsNotShown`). `MainTabView` draws the tab behind
-  `AppConfig.FeatureFlags.coaches` with the `stopwatch` glyph through the same `tabLabel(for:symbol:)` as Home and
+  `AppConfig.FeatureFlags.coaches` with the `stopwatch` glyph (superseded 2026-12-11, see below: `figure.2`)
+  through the same `tabLabel(for:symbol:)` as Home and
   Explore (a `UIImage` at `DesignTokens.TabBar.symbolWeight`), rebuilt per language like the others. `ShellCommands`
   numbers by `AppTab.shown`, so the shortcuts are now ⌘1 Home, ⌘2 Explore, ⌘3 Coaches, ⌘4 Chats; the three
   tournament walks that pressed ⌘3 for Chats (four presses) and the group tab-switch walk that pressed ⌘2 for
@@ -404,3 +405,190 @@
   bar).** `AnimatesTabBar` no longer mounts `TabBarUnderlay` (deleted from `Core/UI/Layout/TabBarFade.swift`
   with `DesignTokens.TabBar.underlayFade`); the bar's fade and hide are as they were (`TabBarFade`,
   `toolbarVisibility`). See `design-and-ui.md`, same date.
+- **`AppNavigation.showCoaches(_:pushing:)`: a pane from its root with one page over it, and a stack that builds
+  that page alone (2026-12-11, the first phase of the coaches round; the feature's record is `coaches.md`, same
+  date).** A notice about a booking and Home's card of the next session now lead to the session's own page, and
+  Back from it must lead to the pane of the side it was opened for. The page therefore goes on the Coaches path
+  in the same update as the landing, which is the case the entry of 2026-12-08 in `coaches.md` named as a hole
+  ("no caller does"): a landing over pushed pages replaces the stack (`coachesStack`), the new stack is asked
+  once for the page the old one had on top, and `StackPage`, which asked only whether the path holds any page,
+  would have built that old page beside the landed one, with state of its own and a load of its own, for a
+  screen gone a moment later. The review of the phase found it; it is closed.
+  **The landing.** `showCoaches(_ segment:, pushing destination:)` runs `showCoaches(segment)` (the shell's sheets
+  lowered, the tab selected, a new stack when pages are left behind, the path emptied, the pane set, the landing
+  counted, the tab bar held whole), appends the destination, and records it: `coachesLanded` holds the page as an
+  `AnyHashable` with the path as it stood then, because a path's entries cannot be read back, and a path that
+  still equals that one holds the landed page and no other. `coachesPath`'s `didSet` forgets the record as soon
+  as the path is another (a push over the page, a pop, a landing on the bare root, the session's end). A landing
+  on the page that already stands alone over the root (the same destination by value: a second tap on a
+  conversation's request card, a notice about the session on screen) lowers the sheets, selects the tab and the
+  pane, and pushes nothing. In a build whose shell draws no Coaches tab nothing moves, as for `showCoaches(_:)`.
+  **The rule.** `StackPage` now takes the destination it was asked for and what the path says
+  (`StackPage(destination:path:page:)`, `AppNavigation.coachesPagePath`, a `StackPageRule.Path` of `holdsPages`
+  and `landing`), and `StackPageRule.builds(_:on:hasStood:)` reads: a page that stood stays while it is popped;
+  with an empty path nothing is built; while the path is a landing's, only the landed page is built; otherwise
+  every page the path holds, as before. Once the user pushes over the landed page or comes back to it, links
+  build as ever. `groupDestinations` is still every tab's and not wrapped, so a landing over a pushed chat,
+  profile or event still builds that page once more (left on 2026-12-08, and still left).
+  **Who calls it.** `BookingNoticeOpener.open` (an inbox card, a tapped notification, a conversation's request
+  card: the session over Coaching for a coach's notice, over My sessions for a booker's) and
+  `HomeNextSessionViewModel.open` (over My sessions). `showCoaches(_:)` alone stays the landing of a request
+  just sent, of the become-a-coach flow's end, of the Profile row "My coaching" and of `requestCoachWizard()`.
+  **Where the code went.** The Coaches stack's methods (`popCoachesToRoot`, `pushOnCoaches`, the two
+  `showCoaches`, `coachesPagePath`, `letTabBarMinimize`) moved to `Core/Navigation/AppNavigation+Coaches.swift`,
+  and the intent of the next entry to `AppNavigation+CoachWizard.swift` (`AppNavigation.swift` stood at 296 lines
+  on `staging`, of the 300 SwiftLint lets a file have, and is 277 now); `coachesLanding`, `coachesStack` and
+  `keepsTabBarWhole` lost `private(set)` for it, and nothing outside `Core/Navigation` writes them.
+  `StackPageRuleTests` (`whileThePathIsALandingsOnlyTheLandedPageIsBuilt`,
+  `afterALandingWithAPageTheOldTopPageIsNotBuiltAndTheLandedOneIs`, `aLandingWithAPageOverTheBareRootBuildsThatPage`,
+  `aPushAfterTheLandingBuildsAsBefore`, `aLandingOnTheBareRootBuildsNoPage`,
+  `theLandedPageIsForgottenOnceThePathIsEmptied`, with the three of 2026-12-08 on the new signature);
+  `AppNavigationCoachesTests` (`aLandingWithAPageShowsThePaneFromItsRootWithThatPageAloneOverIt`,
+  `theLandedPageIsRecordedOnlyWhileThePathIsTheLandings`, `aLandingOnThePageThatStandsShowsItAndPushesNothing`,
+  `aLandingWithAPageMovesNothingInABuildWithoutTheTab`); `BookingNoticeTests`
+  (`theStackThatTakesAnothersPlaceBuildsTheSessionAndNotTheOldTopPage`,
+  `aNoticeAboutTheSessionThatStandsShowsItAndPushesNothing`). On screen the landing is walked by
+  `LilyCoachReviewTests.testARequestsNoticeOpensItsSessionOverCoachingAndItsConversationShowsTheRequest` and
+  `LilySmokeTests.testHomeShowsTheNextSessionAndItsBodyOpensTheSessionsPage` (Back from the session leads to the
+  pane). The round's hand-over records no film of it: a landing with a page over pushed pages is a cut to the
+  new stack with the page on it, and how that cut looks was not judged.
+- **The become-a-coach flow can be asked for from outside its tab (2026-12-11, same phase).** The owner wanted a
+  persistent way into coaching beside Find's card ("or even a persistent button somewhere"), and it is a row on
+  the Profile sheet (`ProfileView.coachingRow`). The flow is presented by the Coaches tab, so the row asks
+  through navigation, as a shortcut asks Explore for a create (`requestCreate`, `pendingCreate`):
+  `requestCoachWizard()` lands on Find (`showCoaches(.find)`) and sets `pendingCoachWizard`;
+  `takeCoachWizard()` answers once whether an ask was waiting and leaves none behind; the session's end clears
+  it; a build without the tab takes none. The ask made on the Profile sheet is
+  `requestCoachWizardFromProfile()`: it lowers the sheet first (`closeProfile()`) and asks once the sheet has
+  gone, because the tab presents the flow and a presentation begun under a sheet still on its way down is
+  refused; a session that ended while the sheet went down (`shellGeneration` moved) takes the ask with it.
+  Who takes the intent is the tab's door (`CoachDoor.settle()`, run by `CoachesTab` as it appears and whenever
+  the door's `occasion` moves, of which the pending flag is a part): it decides what the caller gets, the flow,
+  or the Coaching pane for someone who is a coach already. The door and the flow are held by `CoachesTab`, above
+  the stack's identity (`.id(coachesStack)`) and above both of the presenter's hosts, so neither a landing that
+  replaces the stack nor a width change mid-flow makes another flow; before, `CoachesView` owned the flow, and a
+  landing over pushed pages made that root again. A coach's row is plain `showCoaches(.coaching)`.
+  `AppNavigationCoachesTests` (`askingForTheCoachFlowLandsOnFindAndIsTakenOnce`,
+  `theAskGoesWithTheSessionAndABuildWithoutTheTabTakesNone`, `anAskMadeOnTheProfileWaitsForTheSheetToHaveGone`,
+  `anAskMadeOnTheProfileIsDroppedWhenTheSessionEndsMeanwhile`,
+  `theAskOpensTheFlowForACallerWhoIsNoCoachAndThePaneForACoach`,
+  `theNewCoachsEndLeadsOnToTheScheduleOverTheCoachingPane`); UI
+  `LilyProfileTests.testTheCoachingRowOnProfileStartsTheCoachFlow` (the sheet gone, the flow on its first page,
+  Find under it).
+- **Home shows the caller's next session (2026-12-11, same phase; the plan records the owner's answer that the
+  next session shows on Home too).** `HomeOverview` draws `HomeNextSession` (`Features/Shell/Views`, over the
+  Coaches feature's `NextSessionCard`) between the create button and the segment's content, on every segment,
+  and no view at all while there is no confirmed session ahead, for a guest, or in a build without the Coaches
+  tab, so Home's spacing is as it was. `HomeView` wraps the overview in `TimelineView(.everyMinute)` and hands it
+  the minute: the card is judged against it (`HomeNextSessionViewModel.booking(at:)`, over the bookings store),
+  so a session that ended gives way to the next one and at midnight tomorrow's reads as today's, with nothing
+  read. Home's `LoadKey` gained the coaches' change version, and `loadIfStale()` joins the bookings store's load
+  beside the three lists (four at once, behind `AppConfig.FeatureFlags.coaches`); `ShellSync` loads the same
+  store after launch, and the store keeps a fresh answer, so a return to Home costs no request. The card's body
+  is `showCoaches(.mySessions, pushing:)` with the session's page (above). Its Message opens the conversation
+  with the coach as a page on Home's own stack (`openInHome`), and only while the caller still looks at Home's
+  root (Home selected, its stack at the root, no profile sheet): a conversation that answers after they moved
+  on would pull them back to Home and lower what they opened, so it is not opened and stands in Chats. The
+  card's coming, going and giving way move the list on the arrival curve under `\.motion`. Not what the plan
+  says to the letter ("above the segments' content"; the mock-ups: "beside one's games"): the card stands under
+  the create button, and the owner has not been told yet. `HomeNextSessionViewModelTests` (six, among them
+  `theCardOpensTheSessionsPageOverMySessions` and `aConversationThatAnswersAfterTheCallerMovedOnOpensNothing`);
+  UI `LilySmokeTests.testHomeShowsTheNextSessionAndItsBodyOpensTheSessionsPage` (the card under the create
+  button, on the Tournaments segment too, its body opening the session, Back leading to My sessions); capture
+  `h1-home.png` under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/shots/`.
+- **The Coaches tab's glyph is `figure.2` (2026-12-11, the owner: "Let's do coach and player").** One token,
+  `DesignTokens.Symbols.coaches`, drawn by the same `tabLabel(for:symbol:)`; `design-and-ui.md`, same date.
+- **What a page over the Coaches root opens goes on the path, so a covered page is never taken for one that
+  stands (2026-12-11, the second phase of the coaches round; the feature's record is `coaches.md`, same date,
+  "Phase 2").** The first phase's landing (`showCoaches(_:pushing:)`, above) ends on the page that already
+  stands alone over the root by pushing nothing, and it knows that page by the path: `coachesLanded` holds while
+  the path is still the landing's. A session's page and a coach's page pushed their chat by an item binding
+  (`chatDestination(item:)`), which is not on `coachesPath`: the path still equalled the landing's, the page
+  counted as standing while its chat covered it, and a tap on a booking's card in the conversation opened from
+  that session's own page moved nothing. The phase's review found it. Both pages now hand the conversation on
+  (`onConversation` on `SessionPageViewModel` and `CoachPageViewModel`), and the composition root pushes it on
+  the tab's path, `pushOnCoaches(ChatDestination(group:))` (`makeSessionPageViewModel(for:)`,
+  `makeCoachPageViewModel(for:)`), as My sessions and the Coaching pane do. With the chat on the path the record
+  of the landed page is forgotten the moment the chat is pushed (`coachesPath`'s `didSet`), so a landing on that
+  session is an ordinary one: a new stack, the session alone over its pane, the conversation gone.
+  `AppNavigation` itself did not change for it; `showCoaches(_:pushing:)` gained the sentence of its comment
+  that states the rule. A first fix, a counter the landing moved and the standing page followed
+  (`coachesForward`, with a `comeForward()` on the session's model), was in the tree for part of the evening and
+  was replaced by this; nothing of it is left. `AppNavigationCoachesTests.aLandingOnAPageCoveredByWhatItPushedLandsAnew`;
+  `SessionPageWriteTests.messageOpensTheConversationWithTheOtherSide` and
+  `CoachPageViewModelTests.theChatCircleOpensTheConversationWithTheCoach` (a page hands its conversation on);
+  `AppDependenciesSessionPageTests.aRequestOpensTheConversationWithItsCoachAndIsWithdrawnFromItsPage` (the
+  conversation is on the tab's path); on screen
+  `LilyCoachBookingTests.testAConfirmedSessionsCardInTheConversationOpensTheSession` (the card opens the
+  session, Message on that page opens the conversation again, and the card there leaves the conversation and
+  shows the session it was opened from).
+- **A coach's share link is one more link the app is opened with, routed after the invite link:
+  `AppDependencies.receiveLink(_:)` (2026-12-11, same phase).** A link reaches the app in three ways, and all
+  three now end in one call: the root's `onOpenURL` and its `onContinueUserActivity(NSUserActivityTypeBrowsingWeb)`
+  (`InviteLinkPresenter`, which called the invite link router itself until now) and a debug launch's
+  `-open-url` (`openingLaunchURL(from:)`). `receiveLink` asks the group chat invite link router first
+  (`InviteLinkRouter.receive`, unchanged) and offers any URL it did not take to the coach links
+  (`AppDependencies.coachLinks`, a `CoachLinkRouter` made where it is asked for, since it keeps no state); it
+  answers whether either took it. The two kinds of link share what makes a URL one of the app's
+  (`Core/Navigation/AssociatedLink`: https, the associated host `AppConfig.AssociatedLinks.host` in whatever
+  letter case, no port, no credentials, the host read as written) and differ in the rest: an invite link is
+  `/join` with its token in the fragment, a coach's link is `/coach/` and one segment made of an id's
+  characters (`CoachShareLink`, `AppConfig.CoachLinks`), a query or a fragment let through and never read.
+  **Where a coach link lands.** `CoachLinkRouter.receive` is `showCoaches(.find, pushing: CoachDestination(id:))`:
+  the shell's sheets go down and the coach's page stands alone over Find, so Back leads to the other coaches;
+  the same link again finds the page standing and pushes nothing (the system may hand one universal link over
+  both as a URL and as a user activity), and another coach's link takes its place. It presents nothing, unlike
+  an invite link, whose sheets stay the root's; a waiting invite link keeps its sheet when a coach link arrives.
+  A coach's page is a public read, so the link is honoured for a guest as for a signed-in caller, and the page
+  reads the coach itself: a link to nobody opens a page that finds no coach and says so. In a build without
+  the Coaches tab the router takes no link (one info line). One info line names the coach whose page was
+  opened; the id is no secret. A link tapped in a chat message goes the same way (`MessageLinkOpener`,
+  `chat.md`, same date).
+  **A link received under the landing.** Nothing is presented and nobody is asked to sign in: the router sets
+  the tab and the path on the navigation, and the page waits there for whoever comes in, as the router's own
+  comment states it. No test pins that case: the suites receive the link as a guest and as a signed-in caller,
+  and the UI walk launches as a guest.
+  **Which builds the system opens.** The associated domain is in `lily.entitlements` alone, which only the
+  Release configuration signs with; Debug and Staging sign with the empty `lily.debug.entitlements`, so a
+  universal link opens neither of them, and tests hand the link over with `-open-url`.
+  `CoachLinkRouterTests` (`aCoachLinkShowsTheCoachsPageAloneOverFind`,
+  `theSameLinkAgainPushesNothingAndAnotherCoachsTakesItsPlace`, `aBuildWithoutCoachesTakesNoLink`,
+  `anyOtherAddressIsLeftAlone`, `aGuestIsShownTheCoachByTheLink`,
+  `aSignedInCallerIsShownTheCoachAndAnInviteLinkKeepsItsRouter`, `aDebugLaunchOpensTheCoachsPage`,
+  `aLinkToNobodyOpensAPageThatFindsNoCoach`), `AssociatedLinkTests`, `CoachShareLinkTests`; UI
+  `LilyCoachesTests.testACoachLinkOpensThatCoachsPageForAGuestAndBackLeadsToFind` (`-start-as-guest -open-url`:
+  the page, its meeting point, its share action, Back to Find).
+- **A page on the Coaches path takes itself off it: `AppNavigation.popCoaches(from:)`, and the New time page
+  (2026-12-12, the third phase of the coaches round; the feature's record is `coaches.md`, same date, "Phase
+  3").** Nothing is committed by this entry.
+  **One more page on the path.** "New time" on a session's page pushes a `NewTimeDestination` on the Coaches
+  path (`SessionPageViewModel.onNewTime`, which the composition root wires to `pushOnCoaches(_:)` as it wires
+  the page's conversation), and the tab's stack registers it with the other coach destinations, wrapped in
+  `StackPage` like them (`CoachDestinationsModifier`: eight destinations now). So a landing finds the page on
+  the path and takes the stack, as it does with a chat. The destination is `Hashable` by its booking and the
+  caller's side alone; the way back it carries (`SessionHandOver`, which holds the session's page weakly) is
+  no part of its identity.
+  **The pop.** Until now a page left the Coaches path only by Back, by a pop to the root or by a landing. The
+  New time page leaves by itself once its proposal landed, and a `NavigationPath` gives no entry back to
+  compare, so the page cannot ask whether it is still on top. `popCoaches(from:)`
+  (`AppNavigation+CoachesPop.swift`) takes the path as it stood with the page on top and removes the last
+  entry only while `coachesPath` still equals it; an empty path pops nothing, so the root is safe. A path that
+  moved on (the caller went back, another page stands over it, a landing took the stack) is left as it is,
+  and the method answers `false`. It moves no tab, pane, sheet or counter.
+  **The order at the hand-over.** `AppDependencies.makeNewTimeViewModel(for:)` reads `coachesPath` when the
+  stack builds the page, which is when the page's entry is on top, and its `onLeave` first hands the booking
+  as the page leaves it to the session's page (`SessionPageViewModel.take(_:)`), then pops. The session's page
+  therefore shows the proposal's card in the frame it comes back in, before any read of its own, and a caller
+  who went back before the proposal landed still gets the booking while nothing more is popped. The page is
+  left the same way after a refusal that ends the picking (another proposal met it, the booking was called off
+  or has begun, or is gone, which hands over `nil`).
+  **Tests.** `AppDependenciesNewTimeTests` (`lilyTests/App`): `aPageIsPoppedOnlyWhileItStandsOnTop`,
+  `aNewTimeIsPickedOverTheSessionsPageAndTheProposalLeadsBackToIt`,
+  `aProposalThatLandsAfterItsPageWasLeftPopsNothing`;
+  `AppDependenciesNewTimeMoveTests.aProposalThatMeetsTheOtherSidesLeadsBackToTheSessionsPageWithItsCard`;
+  `SessionPageHandOverTests` (`lilyTests/Coaches`, five, among them
+  `aProposalHandedBackStandsBeforeAnyReadAndThroughAFailedOne` and `theWayBackOutlivesItsPageQuietly`). UI:
+  `LilyCoachBookingTests.testTheNextSessionIsMovedByHalfAnHourOverItsOwnTime` and
+  `LilyCoachingTests.testTheCoachProposesANewTimeFromASessionsPageAndWaitsForTheAnswer` walk the push, the
+  proposal and the return to the session's page. No test pops under a landing that took the stack meanwhile,
+  and `popCoaches(from:)` has no suite of its own under `lilyTests/Navigation`.

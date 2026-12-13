@@ -1,21 +1,30 @@
 import Foundation
 import Observation
 
-/// The become-a-coach flow's state behind the shared wizard chrome (`WizardControlling`): the five steps, the path
+/// The become-a-coach flow's state behind the shared wizard chrome (`WizardControlling`): the seven steps, the path
 /// of entered pages, the gate that keeps Next off while the step's page owns a live issue, the dirty flag behind the
-/// discard question, and the submit. The draft is the profile editor's, the one model the editors behind the
-/// dashboard share; this only routes its issues to their steps and logs the flow's key events (issue names only).
+/// discard question, the submit on the last step, and the end the flow stands on once the coach is stored, until
+/// the caller leaves it. The draft is the profile editor's, the one model the editors behind the dashboard share;
+/// this only routes its issues to their steps and logs the flow's key events (issue names only).
 @Observable
 final class CoachWizardModel: WizardControlling {
     let editor: CoachProfileEditor
+    /// The notification permission, which the end offers while it is not granted; `nil` where there is none to
+    /// offer.
+    let notifications: NotificationsViewModel?
     /// The entries pushed beyond the stack's root, in order: steps, and the pages a step pushes over itself.
     var path: [CoachWizardStep] = [] {
         didSet { forgetLeftEditors() }
     }
     /// Whether the user edited anything this attempt; a dirty flow asks before it is discarded.
     private(set) var isDirty = false
-    /// The backend answered; the shell leaves.
+    /// The backend answered and the caller is a coach: nothing typed is left to lose. A coach the flow stored
+    /// stands on the end until they leave it (`finish(_:)`).
     private(set) var isDone = false
+    /// The flow is over; the shell leaves.
+    private(set) var isLeaving = false
+    /// The coach the flow stored, whose page the end offers to pass on; `nil` until then.
+    private(set) var storedCoach: Coach?
 
     /// What is typed on the offer and rule editors standing on the path, by their entries. The pages are made again
     /// when a width change re-hosts the flow (cover to sheet or back), and start from here instead of from nothing.
@@ -26,19 +35,34 @@ final class CoachWizardModel: WizardControlling {
     private let pristine: CoachDraft
     private let logger: any Logging
     private let onDone: @MainActor (Coach) -> Void
+    private let onSchedule: @MainActor () -> Void
     private var hasClosed = false
 
-    init(editor: CoachProfileEditor, logger: any Logging, onDone: @escaping @MainActor (Coach) -> Void) {
+    /// `onDone` leads on the moment the caller is a coach, under the end while it stands; `onSchedule` opens the
+    /// coach's schedule for a new coach who leaves the end that way.
+    init(editor: CoachProfileEditor,
+         logger: any Logging,
+         notifications: NotificationsViewModel? = nil,
+         onDone: @escaping @MainActor (Coach) -> Void,
+         onSchedule: @escaping @MainActor () -> Void = {}) {
         self.editor = editor
         self.logger = logger
+        self.notifications = notifications
         self.onDone = onDone
+        self.onSchedule = onSchedule
         pristine = editor.draft
         logger.info(.coaches, "Coach wizard begun")
     }
 
     var steps: [CoachWizardStep] { CoachWizardStep.walk }
     var isSubmitting: Bool { editor.isSaving }
-    var canSubmit: Bool { !editor.isSaving && editor.issues.isEmpty }
+    var canSubmit: Bool { !editor.isSaving && editor.issues.isEmpty && !isDone }
+    /// The end's notifications row: offered while the permission is not granted, once the system said how it stands.
+    var offersNotifications: Bool { notifications?.authorization.map { $0 != .authorized } ?? false }
+    /// The permission was declined: the system's prompt will not come again, only its settings turn it on.
+    var notificationsNeedSystemSettings: Bool { notifications?.authorization == .denied }
+    /// The link to the new coach's page, for the end's share row; `nil` before the coach is stored.
+    var shareLink: URL? { storedCoach.flatMap { CoachShareLink(coachID: $0.id).url } }
 
     /// Proposes the device's position as the coach's spot, while the first step is already editable.
     func prepare() async {
@@ -46,12 +70,18 @@ final class CoachWizardModel: WizardControlling {
     }
 
     /// The shell reports every draft change here; the first one the user made (anything the proposed spot and
-    /// the name the profile filled in do not account for) latches the dirty flag.
+    /// the name the profile filled in do not account for) latches the dirty flag. The stored coach taking the
+    /// draft's place is no edit.
     func noteDraftChanged() {
-        guard !isDirty else { return }
+        guard !isDirty, !isDone else { return }
         var judged = editor.draft
         if judged.displayName == editor.filledName { judged.displayName = pristine.displayName }
         isDirty = judged.isUserEdit(since: pristine)
+    }
+
+    /// The coach the draft would make, as the last step draws it: the card and the prices a player will find.
+    func preview(at now: Date = .now) -> Coach? {
+        editor.draft.preview(at: now)
     }
 
     /// What was typed on the offer editor at `step`, while that entry stands on the path.
@@ -106,28 +136,40 @@ final class CoachWizardModel: WizardControlling {
         return steps.prefix(upTo: index).first { !allowsNext(from: $0) }
     }
 
-    /// Sends the draft once, the name first when it is new; with the coach stored the flow is done and `onDone`
-    /// leads on. A failure was reported and the flow stays for another try; when the backend asks for a name
-    /// first (it does not hold the one this device believed it did), on the page that holds the name field,
-    /// which the editor emptied. A caller who turned out to be a coach already (the device had not heard of it
-    /// when the flow began) is led on to the coach they have; nothing was sent.
+    /// Sends the draft once, the name first when it is new; with the coach stored `onDone` leads on under the
+    /// flow, which stands on its end until the caller leaves it (`finish(_:)`). A failure was reported and the
+    /// flow stays for another try; when the backend asks for a name first (it does not hold the one this device
+    /// believed it did), on the page that holds the name field, which the editor emptied. A caller who turned
+    /// out to be a coach already (the device had not heard of it when the flow began) is led on to the coach
+    /// they have and the flow closes at once; nothing was sent.
     func submit() async {
         guard canSubmit else { return }
         switch await editor.save() {
         case .stored(let coach):
-            isDone = true
+            (isDone, isDirty) = (true, false)
+            storedCoach = coach
             logger.info(.coaches, "Coach wizard submitted")
+            path.append(.done)
             onDone(coach)
         case .nameRequired:
             logger.warning(.coaches, "Coach wizard sent back to the name: the backend asks for one first")
             pop(to: .about)
         case .existing(let coach):
-            isDone = true
+            (isDone, isLeaving) = (true, true)
             logger.warning(.coaches, "Coach wizard closed: the caller is a coach already")
             onDone(coach)
         case .notStored:
             break
         }
+    }
+
+    /// The end's ways on: the shell leaves, over the pane `onDone` already led to, and a coach who asked for
+    /// the schedule finds it open. Only from the end, and once.
+    func finish(_ exit: CoachWizardExit) {
+        guard isDone, !isLeaving else { return }
+        isLeaving = true
+        logger.info(.coaches, "Coach wizard left for \(String(describing: exit))")
+        if exit == .schedule { onSchedule() }
     }
 
     /// The presenter reports the flow's one real dismissal; a flow that made no coach logs abandoned, once.

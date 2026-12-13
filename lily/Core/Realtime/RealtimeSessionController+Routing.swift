@@ -154,14 +154,20 @@ extension RealtimeSessionController {
     }
 
     /// Into the cache; a room that is not open also gets its unread dot and, unless it is the one last open (whose
-    /// reader may be coming back to their place), keeps just the cache's newest rows.
+    /// reader may be coming back to their place), keeps just the cache's newest rows. Someone else's row about a
+    /// session or a pack of sessions is also news for the coaches' lists: of a pack request taken back it is the
+    /// only word that arrives. The open room's chat records its own rows, so each row counts once.
     private func applyMessage(_ message: ChatMessage, groupID: String) {
         cache.update(groupID: groupID) { $0.insert(message) }
         // A room not cached never reaches the cache's own note.
         store.noteMessage(message, in: groupID)
         guard openRoom?.groupID != groupID else { return }
         if lastOpenRoomID != groupID { cache.compact(groupID: groupID) }
-        if !message.isSent(by: identity.currentUserID) { unread.markUnread(groupID: groupID, messageID: message.id) }
+        guard !message.isSent(by: identity.currentUserID) else { return }
+        unread.markUnread(groupID: groupID, messageID: message.id)
+        guard message.kind.isCoachingNote, let coachChanges else { return }
+        coachChanges.recordChange()
+        logger.debug(.chat, "A \(message.kind.wireName) row in group \(groupID) marked the coaches' lists stale")
     }
 
     /// `users/<sub>`: the caller's own membership moved (Mine is stale, and a membership that ended takes the room

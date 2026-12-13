@@ -20,10 +20,15 @@ Since 2026-12-07 (slice Y5 of the coaches plan) the shell root mounts a second s
 coaching session (`CoachReviewSheet`, also Coaches Views), presented once for the whole shell from
 `dependencies.reviewPrompt` (`ReviewPrompt`, [Coaches State](../../Coaches/State/EGM.md)), runs the task that lets
 that model raise the sheet by itself, and holds the tab bar whole while `AppNavigation.keepsTabBarWhole` says so.
+Since 2026-12-11 the Home overview shows the caller's next session with a coach as a card under the create
+button, on every segment, while there is one (`HomeNextSession`, over the Coaches feature's `NextSessionCard` and
+`HomeNextSessionViewModel`, [Coaches Views](../../Coaches/Views/EGM.md) and
+[Coaches ViewModels](../../Coaches/ViewModels/EGM.md)).
 
 Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views/TabBarBareCircle.swift`, `lily/Features/Shell/Views/ProfileCornerButton.swift`,
 `lily/Features/Shell/Views/HomeTab.swift`,
 `lily/Features/Shell/Views/HomeView.swift`, `lily/Features/Shell/Views/HomeOverview.swift`,
+`lily/Features/Shell/Views/HomeNextSession.swift` (2026-12-11),
 `lily/Features/Shell/Views/ExploreTab.swift`, `lily/Features/Shell/Views/ChatTab.swift`,
 `lily/Features/Shell/Views/GuestSignInPrompt.swift`.
 
@@ -33,7 +38,7 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   and, since 2026-12-07, `\.scenePhase`.
   `TabView(selection: $navigation.selectedTab)` of `Tab(value: .home)` (`HomeTab`), `.explore` (`ExploreTab`),
   `.coaches` (`CoachesTab` of `lily/Features/Coaches/Views`, 2026-12-06, labelled through `tabLabel(for: .coaches,
-  symbol: DesignTokens.Symbols.coaches)`) and `.chat`
+  symbol: DesignTokens.Symbols.coaches)`; the symbol is `figure.2` since 2026-12-11, `stopwatch` before) and `.chat`
   (`ChatTab`, its label `chatTabLabel(count:selected:)`: the unread count drawn into the glyph image by the
   `@State`-held `TabBadgeRenderer`, because the bar ignores `UITabBarAppearance.badgePositionAdjustment` (2026-11-12
   probe) and honours only the label's title and `UIImage`; the composite is `.alwaysOriginal`, so the glyph colour
@@ -126,12 +131,15 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   draws under the bar either.
 - `[HomeView.swift:HomeView]`: `dependencies`; `events = dependencies.lists.homeEvents`, `tournaments =
   dependencies.lists.homeTournaments`; `content = HomeContent(for: dependencies.sessionController.state)`; a private
-  `LoadKey: Hashable { userID: String?; eventsVersion: Int; tournamentsVersion: Int }`; `@State wizardModel:
+  `LoadKey: Hashable { userID: String?; eventsVersion: Int; tournamentsVersion: Int; coachesVersion: Int }` (the
+  last since 2026-12-11: `dependencies.coachChanges.version`); `@State wizardModel:
   AppCreationWizardModel?` and `@State presentedSheet: WizardOnlySheet?` (2026-11-14: the create button's wizard,
   made once per presentation in `presentCreate(_:)` and owned above both presenters, so a mid-flow width-class
   change re-hosts the same flow instead of destroying it). Body: `ContentScreen` showing
   `GuestSignInPrompt(symbolName: DesignTokens.Symbols.home, message: AppBranding.Home.guestMessage, dependencies:)` or
-  `HomeOverview(groups: dependencies.myGroups, events:, tournaments:, dependencies:, onCreate: presentCreate)`;
+  `HomeOverview(groups: dependencies.myGroups, events:, tournaments:, dependencies:, moment:, onCreate:
+  presentCreate)`, the overview since 2026-12-11 inside `TimelineView(.everyMinute)`, whose `timeline.date` is the
+  `moment` it is handed;
   `.navigationTitle(AppBranding.homeTitle)`;
   `.toolbar { ProfileCornerButton(dependencies:) }`;
   `.groupDestinations(dependencies:onTournamentChange: tournaments.replace)`; `.navigationDestination(for:
@@ -146,11 +154,15 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   and never after a create) and drops the model.
 - `[HomeOverview.swift:HomeOverview]` (segmented 2026-11-14, the owner's variant-C choice): `groups: MyGroupsStore`,
   `events: EventListViewModel`, `tournaments: TournamentListViewModel`, `dependencies`, `onCreate: (CreationKind) ->
-  Void`; `@State segment: HomeSegment = .events`; reads `\.horizontalSizeClass` and `\.motion`. Renders a refreshable
+  Void`; since 2026-12-11 also `moment: Date`, the minute the screen's timeline is at, and `@State nextSession:
+  HomeNextSessionViewModel`, made once in the view's `init` by `dependencies.makeHomeNextSessionViewModel()`;
+  `@State segment: HomeSegment = .events`; reads `\.horizontalSizeClass` and `\.motion`. Renders a refreshable
   scroll of: the segmented `Picker` over `HomeSegment.offered()` (label `AppBranding.Home.segmentPicker`, identifier
   `AccessibilityIdentifiers.homeSegment`, `.readableColumn()`); the full-width create button (`segment.createTitle`
   under `lilyGlassButton(labelColor: .lilyInk)` with the accent on the `DesignTokens.Symbols.create` glyph alone,
-  identifier `AccessibilityIdentifiers.homeCreate`) calling `onCreate(segment.creationKind)`; and `segmentContent` —
+  identifier `AccessibilityIdentifiers.homeCreate`) calling `onCreate(segment.creationKind)`; since 2026-12-11,
+  under the button and over the segment's content, `HomeNextSession(booking:moment:viewModel:)` while
+  `nextSession.booking(at: moment)` answers a session; and `segmentContent` —
   one `slot(state:count:content:)` per segment over `events.listState` / `events.visibleEvents`,
   `tournaments.listState` / `tournaments.visibleTournaments` or `groups.listState` / `groups.communities`,
   drawing `EventCardList(events:distance:)`, `TournamentCardList(tournaments:distance:)` or `groupsList`. A
@@ -164,7 +176,17 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   the chosen one fades in, in place, under either motion preference. Inside a pane each slot wears
   `.arrivalFade(on: state)` (2026-12-10; `lily/Core/UI/Layout/ArrivalFade.swift`), keyed by the `ListState` alone:
   a first answer fades into the room kept for it and a list that empties fades to its hint, while rows that
-  change under `.content` swap nothing `[HomeOverview.swift:HomeOverview.slot]`.
+  change under `.content` swap nothing `[HomeOverview.swift:HomeOverview.slot]`. The card's coming, going and
+  giving way to the next session animate on `.arrival`, keyed by the session's id, only while
+  `motion.allowsMovement` (2026-12-11) `[HomeOverview.swift:HomeOverview.body]`.
+- `[HomeNextSession.swift:HomeNextSession]` (2026-12-11): `booking: Booking`, `moment: Date`, `viewModel:
+  HomeNextSessionViewModel`. The Coaches feature's `NextSessionCard(booking:moment:onOpen:onMessage:)`
+  (`lily/Features/Coaches/Views/NextSessionCard.swift`, the card My sessions opens with) at the screen margin
+  under `.readableColumn()`, with `.transition(.opacity)`. `onOpen` is `viewModel.open(booking)`; `onMessage` is
+  `nil` unless `viewModel.offersMessage(for: booking)`, and then starts `Task { await viewModel.message(booking)
+  }`. What the card shows, and its Directions, are the card's own; which session it is, where its body leads
+  and when Message opens anything are the view model's
+  (`lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift`).
 - `[ExploreTab.swift:ExploreTab]`: `dependencies`; `events = dependencies.lists.exploreEvents`, `discover =
   dependencies.lists.discover`, `tournaments = dependencies.lists.exploreTournaments`; body is
   `EventListView(listTitle:, viewModel: events, dependencies:, refreshHeader: refreshCarousels, header:
@@ -205,7 +227,8 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 - `[MainTabView.swift:MainTabView.body]` (2026-12-07): the review sheet has one presentation, here, and three ways
   to it, all through `dependencies.reviewPrompt`: the prompt raises it by itself (`offerWhenFree`), and "Rate" in
   My sessions and "Write a review" on a coach's page name their session (`ReviewPrompt.open`, called from
-  `lily/Features/Coaches/Views/MySessionsView.swift` and `CoachPageView.swift`); no screen presents a
+  `lily/Features/Coaches/Views/MySessionsView.swift` and `CoachPageView.swift`; since 2026-12-11 also from
+  `SessionPageView.swift`, "Rate your session" on a session's own page, the same call as "Rate"); no screen presents a
   `CoachReviewSheet` of its own. The sheet is up exactly while `ReviewPrompt.presented` is set, takes a view
   model made for that booking and the shared `ErrorCenter`, and closes by `presented` going `nil`: a dismissal
   writes it through the binding, and `ReviewPrompt.lower()` clears it when a screen is shown under or beside the
@@ -245,11 +268,37 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `accessibilityValue` (`AppBranding.Chats.unreadChats`) stays the one VoiceOver and test seam.
 - `[HomeView.swift:HomeView.loadIfStale]`: `await dependencies.sessionController.restore()` first, then `guard
   !Task.isCancelled, content == .overview else { return }`: a guest asks for nothing and nothing is requested before the
-  pool confirmed the cached user. The three loads (`events.loadIfStale()`, `myGroups.loadIfStale()` behind
-  `AppConfig.FeatureFlags.groups`, `tournaments.loadIfStale()` behind `AppConfig.FeatureFlags.tournaments`) run as
+  pool confirmed the cached user. The four loads (`events.loadIfStale()`, `myGroups.loadIfStale()` behind
+  `AppConfig.FeatureFlags.groups`, `tournaments.loadIfStale()` behind `AppConfig.FeatureFlags.tournaments` and,
+  since 2026-12-11, `dependencies.myBookings.loadIfStale()` behind `AppConfig.FeatureFlags.coaches`, the bookings
+  behind the next session's card; three until then) run as
   `async let` children; the position is asked for after them. The `.task(id: loadKey)` restarts on a new user id or a
-  bump of `dependencies.eventChanges.version` / `dependencies.tournamentChanges.version`. All three lists load
-  although one segment shows (deliberate, 2026-11-14: a segment switch answers from memory at once).
+  bump of `dependencies.eventChanges.version` / `dependencies.tournamentChanges.version` or, since 2026-12-11,
+  `dependencies.coachChanges.version` (a booking made, answered or cancelled elsewhere). All three lists load
+  although one segment shows (deliberate, 2026-11-14: a segment switch answers from memory at once). The
+  bookings store keeps an answer that is fresh, so while it is, a return to Home, or a run started by a change
+  to games, costs no bookings request `[HomeView.swift:HomeView.loadBookingsIfStale]`.
+- `[HomeView.swift:HomeView.body]`, `[HomeOverview.swift:HomeOverview.body]` (2026-12-11): the next session's
+  card is judged by one clock, the minute of the screen's `TimelineView(.everyMinute)`, handed down as `moment`.
+  The card is the earliest confirmed session that has not ended at that minute
+  (`HomeNextSessionViewModel.booking(at:)`, over the bookings store), so a session that ended gives way to the
+  one after it or to nothing, and at midnight "Tomorrow" becomes "Today", with nothing read and no timer of the
+  app's. It stands on every segment, between the create button and the segment's content, and without a session
+  no view is drawn at all, so Home's spacing is as it was. A guest never sees it (the overview is the signed-in
+  content, and the view model answers `nil` without a caller), nor does a build without the Coaches tab
+  (`navigation.shows(.coaches)` in the view model; the bookings are not loaded here with the flag off). The
+  view model is made once per `HomeOverview` and kept in `@State`, so its one messenger drops a second tap on
+  Message while a conversation is opening.
+- `[HomeNextSession.swift:HomeNextSession]` (2026-12-11): the card's body leaves Home: `HomeNextSessionViewModel.open`
+  lands on the Coaches tab's My sessions with the session's page the one page over it
+  (`AppNavigation.showCoaches(.mySessions, pushing: SessionDestination(booking:role: .booker))`), so Back leads
+  to the caller's other sessions. Message stays on Home: the conversation with the coach is pushed on Home's
+  stack (`navigation.openInHome(ChatDestination(group:))`), and only while the caller still looks at what the
+  card stands on, Home's tab selected, its stack at the root and no profile sheet up (`showsHomeRoot`); a
+  conversation that answers after they moved on, or for a caller who left, opens nothing and stands in Chats.
+  No Message is drawn where no conversation is offered (a build without chat, a coach whose account is gone)
+  (`lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.open`,
+  `HomeNextSessionViewModel.message`).
 - `[HomeOverview.swift:HomeOverview.body]` (2026-11-14): the picker offers only `HomeSegment.offered()`, so a feature
   flag that is off removes its segment (events always ship); every segment keeps the create button, the empty and
   failed states included.
@@ -282,13 +331,17 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 ## Side Effects
 
 - Loads: `[HomeView.swift:HomeView.loadIfStale]` calls `sessionController.restore()`, `events.loadIfStale()`,
-  `myGroups.loadIfStale()`, `tournaments.loadIfStale()`, then `events.loadUserLocation()` and (flag)
+  `myGroups.loadIfStale()`, `tournaments.loadIfStale()` and, since 2026-12-11, `myBookings.loadIfStale()` (flag;
+  `GET /api/me/bookings` for the caller as the person who booked, when the store's answer is stale), then
+  `events.loadUserLocation()` and (flag)
   `tournaments.loadUserLocation()` (location permission and fix). `[ExploreTab.swift:ExploreTab.body]` runs
   `.task(id: dependencies.groupChanges.version)` → `discover.loadIfStaleNearTheUser()` and `.task(id:
   dependencies.tournamentChanges.version)` → `tournaments.loadIfStaleNearTheUser()`; `refreshCarousels` calls
   `discover.search()` and `tournaments.load()`.
 - `[HomeOverview.swift:HomeOverview.refreshVisible]`: pull-to-refresh reloads the visible segment alone —
-  `events.load()`, `tournaments.load()` or `groups.reload()` (2026-11-14; all three until then).
+  `events.load()`, `tournaments.load()` or `groups.reload()` (2026-11-14; all three until then). It does not
+  reload the bookings behind the next session's card (2026-12-11): those follow the store's freshness and the
+  coach-changes counter.
 - Navigation writes: `[HomeOverview.swift:HomeOverview.groupsList]` `dependencies.navigation.open(group:)` (the
   whole-screen empty state and its Explore jump were removed 2026-11-14 with the segmented redesign);
   `[MainTabView.swift:MainTabView.body]` binds `selectedTab` and `isProfilePresented` (presenting `ProfileView` as the
@@ -296,6 +349,15 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `onDismiss` (2026-12-04: it lets go whoever waits in `AppNavigation.closeProfile()`, a sign-out from Settings,
   and changes nothing after any other dismissal), sets `usesSplitChats`; `[ProfileCornerButton.swift:ProfileCornerButton]` sets `isProfilePresented = true`;
   `[HomeTab.swift:HomeTab]` and `[ChatTab.swift:ChatTab]` bind `homePath` and `chatPath`.
+- The next session's card (2026-12-11): `[HomeNextSession.swift:HomeNextSession]` writes nothing itself. Its
+  body calls `HomeNextSessionViewModel.open`, which selects the Coaches tab, shows My sessions from its root and
+  pushes the session's page (`AppNavigation.showCoaches(_:pushing:)`, lowering the shell's sheets) and logs
+  "Session … opened from Home" under `.coaches`; its Message calls `HomeNextSessionViewModel.message`, which
+  starts or reopens the direct conversation through the session messenger (`UserRepository.startConversation`
+  under `ConversationStarter`, a failure reported to the shared popup there) and then `navigation.openInHome(_:)`;
+  its Directions hands the place to Maps (`NextSessionCard`). All three are the Coaches feature's code
+  (`lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift`,
+  `lily/Features/Coaches/Views/NextSessionCard.swift`).
 - The review prompt (2026-12-07): `[MainTabView.swift:MainTabView.body]` binds `ReviewPrompt.presented`
   (presenting `CoachReviewSheet`, which mounts the popup itself through `lilyFormSheet(errorCenter:lockedWhile:)`
   with the `ErrorCenter` it is given), builds a
@@ -318,7 +380,9 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `tournaments.add` (inserted, not refetched: the by-user index is eventually consistent and could answer without
   the new tournament; `add` still invalidates the sibling lists) then `navigation.open(tournament:)` — and
   `[HomeView.swift:HomeView.wizardDismissed]` books `noteClosed()` on a real dismissal alone, never on a re-host.
-- No logging is made directly by these views, and no disk or `UserDefaults` access.
+- No logging is made directly by these views, and no disk or `UserDefaults` access. The system's minute tick
+  (`TimelineView(.everyMinute)` around the overview, 2026-12-11) redraws the overview once a minute while Home
+  is on screen; it starts no task and no request.
 
 ## Verification
 
@@ -340,6 +404,24 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   tournament's pin leaves while the football cup's stays. That a carousel the filter empties is not drawn,
   that a single group left takes one carousel row, and Home's `arrivalFade(on:)` are asserted by no test; the
   pane state the fade is keyed by is `lilyTests/Changes/ListStateTests.swift`'s.
+- The next session's card (2026-12-11). Unit: the model the card reads is pinned in
+  `lilyTests/Coaches/HomeNextSessionViewModelTests.swift`: `theCardShowsTheEarliestConfirmedSessionThatHasNotEnded`
+  (no booking, no card; a session under way is still the next one, and one that ended gives way from the
+  instant of its end with nothing read), `aGuestAndABuildWithoutCoachesSeeNoCard`,
+  `theCardOpensTheSessionsPageOverMySessions` (whatever the Coaches stack held before),
+  `messageOpensTheConversationWithTheCoachOnHomesStack` (a second tap while one is opening is dropped),
+  `aConversationThatAnswersAfterTheCallerMovedOnOpensNothing` and
+  `aFailedStartADeletedCoachAndACallerWhoLeftOpenNothing`; which session is next in
+  `lilyTests/Coaches/SessionsAgendaTests.swift` (`theNextSessionIsTheEarliestConfirmedOneThatHasNotEnded`).
+  `HomeNextSession`, the timeline around the overview, the fourth load and the load key's `coachesVersion` have no
+  unit test: they are view code. UI, on the mock world (`./scripts/ci.sh ui`, shard 4 with `LilySmokeTests`):
+  `LilySmokeTests.testHomeShowsTheNextSessionAndItsBodyOpensTheSessionsPage`
+  (`lilyUITests/LilySmokeTests+NextSession.swift`): after sign-in Home shows the card (`next-session`), its
+  opening part (`next-session-open`) names the mock world's confirmed session with Aylin Demir, the card stands
+  under the create button (by their frames) and is still there with the Tournaments segment picked; a tap on
+  it opens the page titled "Session" with its status and the coach's name, and Back leads to the Coaches
+  root with My sessions selected. The card's Message, its going at the session's end and its fade are asserted
+  by no UI test.
 - The review sheet and the whole bar (2026-12-07). Unit: the model this view binds and asks is pinned in
   `lilyTests/Coaches/ReviewPromptTests.swift` (`theFirstFinishedSessionIsAskedAboutOnceTheShellIsUp`: nothing with
   `shellIsUp` false; `itWaitsForAnotherPresentationToGo`, `aCancelledWaitRaisesNothing`,

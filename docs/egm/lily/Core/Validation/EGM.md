@@ -6,8 +6,9 @@ Source: `lily/Core/Validation/`
 
 Client-side checks that mirror what the backend refuses, so a draft that passes here is never a 400 there: the email and
 password rules used before credentials leave the device, the UTF-16 length the backend's `@Size` counts, the code-point
-length Laurel's display-name rule counts, and a small collection helper that names the first wrong field of a form
-section. Everything is `nonisolated` and pure.
+length Laurel's display-name rule counts, a small collection helper that names the first wrong field of a form
+section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or id is judged by
+(`String.matchesWhole(_:)`). Everything is `nonisolated` and pure.
 
 ## Interface
 
@@ -21,6 +22,8 @@ section. Everything is `nonisolated` and pure.
   [`lily/Core/Validation/String+CodePoints.swift:String.codePointCount`, `String+CodePoints.swift:String.prefix(codePoints:)`].
 - `nonisolated extension Collection where Element: Equatable`: `func first(of candidates: [Element]) -> Element?`,
   `func first(of candidates: Element...) -> Element?` [`lily/Core/Validation/Collection+FirstOf.swift:Collection.first(of:)`].
+- `nonisolated extension String` (2026-12-11, Phase 2): `func matchesWhole(_ pattern: String) -> Bool`
+  [`lily/Core/Validation/String+WholeMatch.swift:String.matchesWhole(_:)`].
 
 ## Invariants
 
@@ -41,6 +44,16 @@ section. Everything is `nonisolated` and pure.
   inside one [`String+CodePoints.swift:String.codePointCount`, `String+CodePoints.swift:String.prefix(codePoints:)`].
 - `first(of:)` is ordered by the candidates, not by the collection: it answers the first candidate the collection
   contains [`Collection+FirstOf.swift:Collection.first(of:)`].
+- `matchesWhole(_:)` (2026-12-11, Phase 2) reads `pattern` as a regular expression and is true only when the range
+  it first matches is the whole text (`range(of: pattern, options: .regularExpression) == startIndex..<endIndex`).
+  The pattern's anchors are not relied on: `$` alone matches before a line break that ends the text, so `"abc\n"`
+  does not pass `^[a-z]{3}$` here, and a pattern without anchors still has to cover the whole text. Its callers
+  are the two kinds of link on the app's associated domain, each with a pattern from
+  `lily/Config`: `GroupChatInviteLink.isToken(_:)` with `AppConfig.InviteLinks.tokenPattern`
+  (`lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink`, which held the same comparison
+  itself until then) and `CoachShareLink.isCoachID(_:)` with `AppConfig.CoachLinks.coachIDPattern`
+  (`lily/Features/Coaches/Models/CoachShareLink.swift:CoachShareLink`)
+  [`String+WholeMatch.swift:String.matchesWhole(_:)`].
 
 ## Side Effects
 
@@ -49,3 +62,9 @@ section. Everything is `nonisolated` and pure.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Validation`)
+- `lilyTests/Validation/WholeMatchTests.swift` (suite `WholeMatchTests`, 2026-12-11, Phase 2):
+  `theWholeTextMustMatch` (a longer, a shorter, an empty and a padded text are refused),
+  `aTrailingLineBreakIsNoPartOfAMatch` and `aPatternWithoutAnchorsStillHasToCoverTheWholeText`. Through its callers:
+  `GroupChatInviteLinkTests.aTokenIsTwentyTwoBase64URLCharactersAndNothingMore`
+  (`lilyTests/GroupChats/GroupChatInviteLinkTests.swift`) and `CoachShareLinkTests.aTrailingLineBreakIsNoPartOfAnId`
+  (`lilyTests/Coaches/CoachShareLinkTests.swift`).

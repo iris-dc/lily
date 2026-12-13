@@ -113,12 +113,15 @@ struct OfferChangedTests {
         #expect(harness.coaching.logger.count(in: .coaches, at: .warning, mentioning: "again for the schedule failed") == 1)
     }
 
-    /// A request that went through leads on: the bump it caused costs no read on a page being left.
+    /// A request that went through says so and then leads on: the bump it caused costs no read on a page being
+    /// left, while its sheet stands and after it.
     @Test func aRequestThatLandedReadsNothingMore() async {
         let viewModel = await makeRequesting()
         await viewModel.submitRequest()
         let reads = (harness.repository.fetchedIDs.count, harness.repository.slotRequests.count)
 
+        await viewModel.load()
+        viewModel.finishRequest()
         await viewModel.load()
         #expect(harness.booked.values.count == 1)
         #expect((harness.repository.fetchedIDs.count, harness.repository.slotRequests.count) == reads)

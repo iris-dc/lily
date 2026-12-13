@@ -2,7 +2,7 @@ import SwiftUI
 
 nonisolated extension DesignTokens.Symbols {
     /// The Coaches tab, and the mark of whatever leads into coaching.
-    static let coaches = "stopwatch"
+    static let coaches = "figure.2"
     /// A rating's stars: lit, half lit and unlit.
     static let star = "star.fill"
     static let starHalf = "star.leadinghalf.filled"

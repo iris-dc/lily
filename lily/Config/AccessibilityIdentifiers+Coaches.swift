@@ -7,7 +7,7 @@ nonisolated extension AccessibilityIdentifiers {
     static let coachesSearch = "coaches-search"
     /// The toolbar button that opens Find's filter.
     static let coachesFilter = "coaches-filter"
-    /// The quiet card under Find's list that leads to coaching oneself.
+    /// The way into coaching oneself on Find: the card's start, or the quiet row under the list once put away.
     static let coachBecome = "coach-become"
     /// The filter sheet: "Any sport" (the sport chips are the shared `filterType(_:)`), the three sliders, "Any day"
     /// and the submit that says how many coaches match.
@@ -134,7 +134,7 @@ nonisolated extension AccessibilityIdentifiers {
     }
 
     /// One cell per half hour on the coach's own grid, by its column (0 is the week's first day) and its time of
-    /// day: `coach-hours-open-1-1800`, `-closed-`, `-booked-` or `-requested-`.
+    /// day: `coach-hours-open-1-1800`, `-closed-`, `-booked-`, `-requested-` or `-proposed-`.
     static func coachHours(_ state: String, day: Int, time: String) -> String {
         "coach-hours-\(state)-\(day)-\(time.filter(\.isNumber))"
     }

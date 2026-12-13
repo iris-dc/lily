@@ -54,10 +54,10 @@ struct CoachingDashboardAnswerTests {
         await viewModel.loadIfStale()
 
         viewModel.askToCancel(session)
-        #expect(viewModel.cancelling == session && repository.cancelledIDs.isEmpty && viewModel.agenda.hasSessions)
+        #expect(viewModel.cancelling == session && repository.cancelledIDs.isEmpty && viewModel.agenda.later == [session])
 
         await viewModel.cancel(try #require(viewModel.cancelling))
-        #expect(repository.cancelledIDs == ["mia"] && !viewModel.agenda.hasSessions && harness.presentedError == nil)
+        #expect(repository.cancelledIDs == ["mia"] && viewModel.agenda.later.isEmpty && harness.presentedError == nil)
         #expect(viewModel.bookings.first?.status == .cancelled && viewModel.bookings.first?.cancelledBy == .coach)
         #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "Booking mia cancelled by the coach") == 1)
     }

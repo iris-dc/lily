@@ -1,0 +1,72 @@
+import SwiftUI
+
+/// A link to hand out: the link in full on a card, a line about it where the sheet has one, and under them Share
+/// as the call to action with Copy as its quiet sibling. Copy says "Copied" in place for a moment, so the copy
+/// needs no popup. The copy itself and its moment are the sheet's model's; the texts and the identifiers are
+/// the sheet's.
+struct LinkShareCard: View {
+    let link: URL
+    /// What the link does, under the card; none on a sheet that says it elsewhere.
+    var note: String?
+    let labels: LinkShareLabels
+    let identifiers: LinkShareIdentifiers
+    /// True while Copy reads "Copied".
+    let isCopied: Bool
+    let onCopy: () async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+            GlassCard {
+                // Wraps rather than truncates, and breaks anywhere rather than hyphenating: a link cut in the
+                // middle, or shown with a hyphen it does not hold, is no link. Copy and Share carry the link
+                // itself, so the shown text is not selectable.
+                Text(link.absoluteString.breakingAnywhere)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(link.absoluteString)
+                    .accessibilityIdentifier(identifiers.link)
+            }
+            if let note {
+                Text(note)
+                    .font(LilyTheme.Fonts.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
+            }
+            actions
+                .padding(.top, DesignTokens.Spacing.sm)
+        }
+    }
+
+    private var actions: some View {
+        GlassEffectContainer(spacing: DesignTokens.Spacing.md) {
+            VStack(spacing: DesignTokens.Spacing.md) {
+                ShareLink(item: link) {
+                    Label(labels.share, systemImage: DesignTokens.Symbols.share)
+                }
+                .lilyProminentButton()
+                .accessibilityIdentifier(identifiers.share)
+                AsyncButton(action: onCopy, label: { copyLabel })
+                    .lilyGlassButton(labelColor: .lilyInk)
+                    .accessibilityIdentifier(identifiers.copy)
+            }
+        }
+    }
+
+    private var copyLabel: some View {
+        Label(isCopied ? labels.copied : labels.copy,
+              systemImage: isCopied ? DesignTokens.Symbols.copied : DesignTokens.Symbols.copy)
+    }
+}
+
+/// What Share reads, and Copy before and for a moment after a copy.
+nonisolated struct LinkShareLabels: Sendable {
+    let share: String
+    let copy: String
+    let copied: String
+}
+
+/// The identifiers of the link's text and of the two buttons.
+nonisolated struct LinkShareIdentifiers: Sendable {
+    let link: String
+    let share: String
+    let copy: String
+}

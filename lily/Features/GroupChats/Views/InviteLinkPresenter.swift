@@ -3,7 +3,8 @@ import SwiftUI
 /// The root's side of a group chat invite link: the two ways a universal link reaches the app, and the sheet the
 /// waiting link asks for (`InviteLinkRouter`), the sign-in for a caller who is not signed in and the join sheet once
 /// one is, presented over whatever the shell or the landing shows. A sheet or cover a screen already has up gives
-/// way: the system takes it down for the one here.
+/// way: the system takes it down for the one here. A link that is no invite link is offered to the coach links,
+/// which present nothing here: a coach's page is shown on its tab (`AppDependencies.receiveLink(_:)`).
 private struct InviteLinkPresenter: ViewModifier {
     let dependencies: AppDependencies
 
@@ -15,9 +16,9 @@ private struct InviteLinkPresenter: ViewModifier {
         let needsSignIn = router.needsSignIn(in: session.state)
         let joinable = router.joinable(in: session.state)
         return content
-            .onOpenURL { router.receive($0) }
+            .onOpenURL { dependencies.receiveLink($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                if let url = activity.webpageURL { router.receive(url) }
+                if let url = activity.webpageURL { dependencies.receiveLink(url) }
             }
             // The sheet closes itself once a user is signed in; the state is read then, so that close keeps the link.
             .sheet(isPresented: Binding(get: { needsSignIn },
@@ -38,8 +39,11 @@ private struct InviteLinkPresenter: ViewModifier {
 }
 
 extension View {
-    /// On the root: takes the invite links the app is opened with and presents their sheets.
+    /// On the root: takes the links the app is opened with and presents an invite link's sheets. What makes a
+    /// coach's share sheet is handed down from here too (`coachSharing(dependencies:)`): this is the one place
+    /// over every screen that is given the root's dependencies.
     func inviteLinkSheets(dependencies: AppDependencies) -> some View {
         modifier(InviteLinkPresenter(dependencies: dependencies))
+            .coachSharing(dependencies: dependencies)
     }
 }

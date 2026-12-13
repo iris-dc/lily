@@ -1270,10 +1270,11 @@ slice, the iPhone 17 Pro class simulator on iOS 26.5).
   been put side by side on one screen, and no record says the owner compared them.
 - **A fourth tab, Coaches, between Explore and Chats.** The bar reads Home, Explore, Coaches, Chats
   (`AppTab`, the tab behind `AppConfig.FeatureFlags.coaches`). Its glyph is `DesignTokens.Symbols.coaches`,
-  `stopwatch`, drawn by the same `MainTabView.tabLabel(for:symbol:)` as the house and the magnifier: a `UIImage`
+  `stopwatch` (superseded 2026-12-11, see below: `figure.2`), drawn by the same `MainTabView.tabLabel(for:symbol:)` as the house and the magnifier: a `UIImage`
   with a symbol configuration at `DesignTokens.TabBar.symbolWeight` (`.bold`), so it is an outline of the same
   weight as its neighbours and is never filled by the bar (the rule of 2026-12-03 above). Only the Chats tab
-  still has a label of its own, for the count drawn into its glyph. The same stopwatch is the mark of a booking
+  still has a label of its own, for the count drawn into its glyph. The same stopwatch (superseded 2026-12-11,
+  see below: the same two figures) is the mark of a booking
   notice in the inbox and of a session request in a conversation (`AvatarCircle(systemImage:)` on
   `BookingNoticeCard` and `BookingRequestCard`). On a regular width the tab is one more button in the iPad's top
   bar. The mechanics of the tab are in `shell-and-navigation.md`, 2026-12-06.
@@ -1288,7 +1289,7 @@ slice, the iPhone 17 Pro class simulator on iOS 26.5).
   profile page (`CoachingProfileView`). `DraftScreen`'s own submit, in the draft sheets and the profile's pushed
   editors, is still `DraftSubmitButton` in the prominent style; this feature neither changed nor re-captured it.
 - **The creation wizard's chrome is every paged flow's, and looks as it did.** The become-a-coach flow (five
-  steps) wears the chrome the event, group and tournament flows wear: what the flow makes as the bar's
+  steps; seven since 2026-12-11, and an end page of its own, see below) wears the chrome the event, group and tournament flows wear: what the flow makes as the bar's
   principal item ("Coach on iskra", as "New group" there), the step's large title over the progress mark, a
   caption, Cancel, and the one primary button in a transparent bottom bar. For that the chrome became generic
   over the step (`WizardShell`, `WizardControlling<Step>`,
@@ -1358,3 +1359,62 @@ slice, the iPhone 17 Pro class simulator on iOS 26.5).
   over the panel is `floatingButtonPanelGap`, and `FloatingButtonLift.lift` is clamped at zero now that the
   rest is higher than that gap. Tests: `LilySmokeTests.testThePlusStandsClearOfTheTabBar`,
   `FloatingButtonLiftTests.aPanelUnderTheRestingButton`. Not checked on the phone.
+
+## 2026-12-11 (coaches, round 2, phase 1): two figures on the tab, a card set apart by a rim, a flow that ends on a page
+
+What the first phase of the coaches round adds to the shared look. The screens, the owner's words and the tests
+are in `coaches.md`, same date; the mock-ups the owner chose from are
+`~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-ideas-2026-12-11/coaches-ideas.html` and the captures
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/shots/`. Nothing is committed by this entry.
+
+- **The Coaches tab's glyph is two figures (the owner: "Let's do coach and player").**
+  `DesignTokens.Symbols.coaches` is `figure.2`; it was `stopwatch`, which the mock-ups' first page says "says
+  'timer', not 'coach'". It is drawn as before, by `MainTabView.tabLabel(for:symbol:)` at the bar's bold symbol
+  weight, so it is an outline of its neighbours' weight. The mock-ups offered seven marks and picked a whistle,
+  which the system does not have and which would have been a custom symbol in the asset catalog; of the two
+  figures they note that it "is close to the Groups glyph" (`person.3`). The owner took the two figures. The one
+  token is also the mark of the ways into coaching (Find's card and quiet row, the Profile row, the flow's end),
+  of the inbox's booking cards and of a conversation's request card, so all of them changed with it
+  (`a1-find-card.png`, `a4-end.png`, `p1-profile.png` among the captures).
+- **A card set apart: the next session wears an accent hairline.** `NextSessionCard` (My sessions and Home) is
+  the app's glass card with one line more: a rounded rectangle stroked in the accent at 55 %
+  (`DesignTokens.Opacity.nextSessionRim`), one point wide (`DesignTokens.Layout.nextSessionRim`), laid over the
+  card and taking no touches. It is the first card in the app that says "this one first" by its edge; the cards
+  beside it stay borderless, dark by what is under them. The accent rule holds: the rim is a mark, the words in
+  the card are ink and `.secondary`, the day stands in the caption ("Your next session · Tomorrow"), and the one
+  filled thing is the Message button, prominent, beside a glass Directions (`b1-my-sessions.png`,
+  `h1-home.png`). Whether the rim reads over the aurora on a phone was not checked.
+- **The door card is set apart by where it stands and by its mark, not by a rim.** `CoachDoorCard` is a plain
+  glass card, first on Find: the coaches mark at the title size in the accent beside "Coach on iskra" in the
+  card-title font and one `.secondary` line, then a prominent "Start in 2 minutes" and a glass "Not now", side by
+  side while they fit and under each other otherwise (`ViewThatFits`). Once put away it is the quiet glass row
+  under the list that Find had before (`GlassNavigationRow`). The card's coming and going moves the search field
+  and the list on the arrival curve, under `\.motion`.
+- **The first paged flow that ends on a page.** The creation flows close onto what they made, and the coach
+  flow closed onto the Coaching pane; the mock-ups: "An end that says it worked ... Today the flow just closes."
+  `CoachWizardEndPage` is that end: the coaches mark at 54 pt (`DesignTokens.Layout.coachDoneGlyph`) in the
+  accent over a centred title, "You are a coach on iskra", and its line (`DetailTitle`); glass rows for what a new
+  coach does next, their glyphs in one column; and the one prominent button, "Open my coaching", where every
+  step's bar has its button (the same margins, as a bottom inset). It has no Back and no Cancel, and stands over
+  the shell's one aurora like every page of the flow. It is not the shared scaffold restyled: like the pushed
+  editors and the map it is a path entry that draws its own screen, so the rule "a flow never restyles the
+  chrome" stands (`a4-end.png`). The only other place that confirms on its own ground is the contact form,
+  which swaps its fields for "Thanks for writing" on the same page; this is the first flow that pushes a page to
+  say so.
+- **The flow's two other new pages wear the shared chrome unchanged.** The intro (four glass cards, each a mark
+  in the accent in one glyph column beside a title and a line) and the last look (Find's own card and a coach
+  page's own prices section, drawn from the draft; choice chips as the ways back) are steps on
+  `WizardStepScaffold` and pass `fadesIntoBar`, as the five steps between them do, so seven steps pass it now
+  (`a2-intro.png`, `a3-preview.png`).
+- **Marks, not coloured words, on the two new lists of moments.** "Where it stands" on a session's page draws a
+  filled circle in the accent before a step that has happened and an empty one in `.secondary` before a step
+  still to come (`DesignTokens.Symbols.stepDone`, `stepAhead`); the words are ink for the first and `.secondary`
+  for the second. "Today" on the Coaching pane draws each session as a small filled circle in the accent on a
+  two-point rule at 14 % ink, the start in bold ink, the rest in ink; a session that is over is the same row at
+  half strength (`DesignTokens.Opacity.endedSession`). The marks are glyphs, so they sit on the text's baseline
+  and grow with the type. The pane's three tool chips are the app's interactive glass chip with a glyph and a
+  word in ink (`CoachingToolChipLabel`), a full control high (`b2-session-page.png`, `c1-coaching-pane.png`; the
+  line of today's hours with a session on it was not rendered: the mock world has none today).
+- **A count in a segment's title.** The Coaches root's picker reads "Coaching · 2" while requests wait. A
+  segmented `Picker` takes text alone, so the number rides after the dot every caption uses and is no badge; the
+  mock-ups drew a small count beside the segment's name. The owner was told.

@@ -1,10 +1,14 @@
 import Foundation
 
-/// The caller's bookings as My sessions lays them out at one moment: what waits for the coach, what is confirmed
-/// and still ahead, what was called off before its time, and everything whose time has passed. A booking is judged
-/// by how it reads at `now`, so a request whose start passed unanswered is already among the past ones, whatever
-/// the list loaded earlier still says.
+/// The caller's bookings as My sessions lays them out at one moment: what waits for the caller's own answer, what
+/// waits for the coach, what is confirmed and still ahead, what was called off before its time, and everything
+/// whose time has passed. A booking is judged by how it reads at `now`, so a request whose start passed unanswered
+/// is already among the past ones and a proposed time that has passed is nothing to answer, whatever the list
+/// loaded earlier still says.
 nonisolated struct SessionsAgenda: Equatable, Sendable {
+    /// Bookings whose coach proposed a new time the caller has yet to answer, the nearest start first. The list
+    /// points at them: each still stands in its own section below.
+    let toAnswer: [Booking]
     /// Requests the coach has not answered, the nearest start first.
     let waiting: [Booking]
     /// Confirmed sessions that have not ended, the nearest start first.
@@ -18,6 +22,7 @@ nonisolated struct SessionsAgenda: Equatable, Sendable {
 
     /// `bookings` in the backend's order, by start.
     init(bookings: [Booking], now: Date) {
+        toAnswer = bookings.filter { $0.mustAnswerProposal(as: .booker, now: now) }
         waiting = bookings.filter { $0.status(now: now) == .pending }
         upcoming = bookings.filter { $0.status == .approved && !$0.hasEnded(now: now) }
         let over = bookings.filter { $0.isOver(now: now) }
@@ -26,6 +31,11 @@ nonisolated struct SessionsAgenda: Equatable, Sendable {
     }
 
     var isEmpty: Bool { waiting.isEmpty && upcoming.isEmpty && calledOff.isEmpty && past.isEmpty }
+
+    /// The confirmed session that comes first, one under way included: what stands above the sections, and on Home.
+    var next: Booking? {
+        upcoming.min { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
+    }
 }
 
 nonisolated extension Booking {

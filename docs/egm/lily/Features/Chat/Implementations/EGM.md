@@ -4,7 +4,15 @@ Source: `lily/Features/Chat/Implementations/`
 
 ## Overview
 
-The concrete types behind the protocols in [Interfaces](../Interfaces/EGM.md): two `ChatRepository`s (remote, one `APIRequest` per route against Laurel's `/api/groups/{id}` chat routes, and mock, in-memory rooms that mirror the backend's rules and echo writes over the mock realtime bus), the fixtures the mock rooms are built from, the `ChatHistoryCache` kept in memory, the `AttachmentCache` kept under `Caches/Attachments`, the attachment pipeline (`DeviceMediaPreparer` delegating to the image, video and file preparers, the presigned `URLSessionAttachmentUploader`), their mock stand-ins (`MockMediaPreparer`, `MockAttachmentUploader`, `MockAttachmentStore` with the `URLProtocol` that serves `mock://` links), and the display-link `FrameClock`. The value types they produce are in [Models](../Models/EGM.md); the services that call them in [Services](../Services/EGM.md). Everything runs without AWS credentials: the mocks need no backend.
+The concrete types behind the protocols in [Interfaces](../Interfaces/EGM.md): two `ChatRepository`s (remote, one `APIRequest` per route against Laurel's `/api/groups/{id}` chat routes, and mock, in-memory rooms that mirror the backend's rules and echo writes over the mock realtime bus), the fixtures the mock rooms are built from, `MockBookingRows` (2026-12-12, Phase 3: the rows a booking has earned in the mock conversation of its two people, read off the mock coaches world, a new time proposed and what became of it and the coach's notes among them), the `ChatHistoryCache` kept in memory, the `AttachmentCache` kept under `Caches/Attachments`, the attachment pipeline (`DeviceMediaPreparer` delegating to the image, video and file preparers, the presigned `URLSessionAttachmentUploader`), their mock stand-ins (`MockMediaPreparer`, `MockAttachmentUploader`, `MockAttachmentStore` with the `URLProtocol` that serves `mock://` links), and the display-link `FrameClock`. The value types they produce are in [Models](../Models/EGM.md); the services that call them in [Services](../Services/EGM.md). Everything runs without AWS credentials: the mocks need no backend.
+
+Since 2026-12-12 (Phase 4, session packs) one more file, `MockPackRows.swift`: the rows a pack of sessions has
+earned in the mock conversation of its two people, read off where the pack stands in the mock coaches world
+(the request, the coach's approval or decline, the request taken back, a close). `MockChatRepository` adds them
+on the read that adds the sessions' rows, each once, in one order with them. `RemoteChatRepository` did not
+change: a `pack_update` row arrives as any other message of a page or of the live channel and decodes by
+[Models](../Models/EGM.md) (`ChatMessage.pack`). The feature's record is `docs/notes/coaches.md` ("Phase 4") and
+`docs/notes/chat.md`, both 2026-12-12.
 
 Citations are `[file:symbol]`, files relative to the repository root.
 
@@ -15,7 +23,37 @@ Citations are `[file:symbol]`, files relative to the repository root.
   - `send`: `POST /api/groups/{id}/messages`, body `draft.payload`, decoding `SentMessage`; `delete`: `DELETE /api/groups/{id}/messages/{mid}` decoding `ChatMessage`; `markRead`: `PUT /api/groups/{id}/read`, body `ReadMarkerPayload`, decoding `ReadMarker`; `clearHistory`: `DELETE /api/groups/{id}/messages` decoding `ClearedHistory`;
   - `requestUpload`: `POST /api/groups/{id}/uploads`, body `UploadRequestPayload`, decoding `UploadTicket`; `refreshAttachment`: `GET /api/groups/{id}/messages/{mid}/attachments/{aid}` decoding `AttachmentLink`;
   - `vote`: `PUT /api/groups/{id}/messages/{mid}/vote`, body `VotePayload`, decoding `VoteResult`; `polls`: `GET /api/groups/{id}/polls?ids={comma-joined}` decoding `PollStates`; `voters`: `GET /api/groups/{id}/messages/{mid}/votes` decoding `PollVoters`; `pin` / `unpin`: `PUT` / `DELETE /api/groups/{id}/pins/{mid}` decoding `PinList` [`lily/Config/AppConfig+Groups.swift`:`group(id:)`, `limit`; `lily/Config/AppConfig+Chat.swift`:`messages(id:)`, `message(id:messageID:)`, `read(id:)`, `before`, `after`; `lily/Config/AppConfig+Attachments.swift`:`uploads(id:)`, `attachment(id:messageID:attachmentID:)`; `lily/Config/AppConfig+Polls.swift`:`vote`, `voters`, `polls`, `pin`, `ids`].
-- `MockChatRepository` (`final class`, `ChatRepository`): `init(groups: MockGroupRepository, transport: MockRealtimeTransport, identity: any IdentityProvider, logger: any Logging, attachments: MockAttachmentStore, autoReplies: Bool, deletedSender: Bool = false, bookings: MockCoachRepository? = nil, now: () -> Date = { .now }, sleep: Sleep = systemSleep)` (no defaults for the store and `autoReplies`; both callers pass them; `bookings`, 2026-12-07, is the mock coaches world when the run has one, kept as `let bookings`); internal state `rooms: [String: [ChatMessage]]`, `pins: [String: [PinnedMessage]]` (oldest first), `pollRevisions: [String: Int]`, `pollVoters`, and private `floors: [String: String]` (the caller's history floor per room) and `groups`; `callerID` (`identity.currentUserID ?? ""`) and `callerName` (`AppBranding.Groups.Create.mockOwnerName`), the one spelling of the caller for the fixtures and the stamps; helpers `room(_:)`, `visibleRoom(_:)`, `post(_:in:echoAfter:)`, `nextID(in:)`, `storedAttachments(_:in:by:)`, and in `+Polls.swift` the private `visibleMessage(_:in:)` (a non-deleted row by id, else `.messageNotFound`) and `visiblePoll(groupID:messageID:)` (the room, the message, then its poll, else `.notAPoll`: Laurel's `requirePoll`); the attachment routes are in `+Attachments.swift`, polls and pins in `+Polls.swift`, and since 2026-12-07 `addRequestRows(to: SportGroup)`, the session requests of a conversation, in `+Bookings.swift` (split out under the type-body limit) [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`MockChatRepository`; `lily/Features/Chat/Implementations/MockChatRepository+Attachments.swift`:`requestUpload(groupID:_:)`; `lily/Features/Chat/Implementations/MockChatRepository+Polls.swift`:`vote(groupID:messageID:optionIDs:)`; `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addRequestRows(to:)`].
+- `MockChatRepository` (`final class`, `ChatRepository`): `init(groups: MockGroupRepository, transport: MockRealtimeTransport, identity: any IdentityProvider, logger: any Logging, attachments: MockAttachmentStore, autoReplies: Bool, deletedSender: Bool = false, bookings: MockCoachRepository? = nil, now: () -> Date = { .now }, sleep: Sleep = systemSleep)` (no defaults for the store and `autoReplies`; both callers pass them; `bookings`, 2026-12-07, is the mock coaches world when the run has one, kept as `let bookings`); internal state `rooms: [String: [ChatMessage]]`, `pins: [String: [PinnedMessage]]` (oldest first), `pollRevisions: [String: Int]`, `pollVoters`, `postedBookingRows: Set<String>` (2026-12-12, Phase 3: the once keys of the booking rows added to the conversations), and private `floors: [String: String]` (the caller's history floor per room) and `groups`; `callerID` (`identity.currentUserID ?? ""`) and `callerName` (`AppBranding.Groups.Create.mockOwnerName`), the one spelling of the caller for the fixtures and the stamps; helpers `room(_:)`, `visibleRoom(_:)`, `post(_:in:echoAfter:)`, `nextID(in:)`, `storedAttachments(_:in:by:)`, and in `+Polls.swift` the private `visibleMessage(_:in:)` (a non-deleted row by id, else `.messageNotFound`) and `visiblePoll(groupID:messageID:)` (the room, the message, then its poll, else `.notAPoll`: Laurel's `requirePoll`); the attachment routes are in `+Attachments.swift`, polls and pins in `+Polls.swift`, and in `+Bookings.swift` (split out under the type-body limit) the rows a conversation carries for the sessions asked between its two people: since 2026-12-11 (Phase 2) `addBookingRows(to: SportGroup)` (the requests, what became of them and the coach's invitation; `addRequestRows(to:)`, the requests alone, from 2026-12-07 until then) and `static func invitationClientID(for bookingID: String) -> String` (`invitation-<booking id>`); which rows a booking has earned is `MockBookingRows`, next bullet, since 2026-12-12 (Phase 3; until then the file's private `BookingRow`, a `nonisolated enum` of `.requested`, `.update(BookingEvent)` and `.invitation(String)`, removed 2026-12-12) [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`MockChatRepository`, `postedBookingRows`; `lily/Features/Chat/Implementations/MockChatRepository+Attachments.swift`:`requestUpload(groupID:_:)`; `lily/Features/Chat/Implementations/MockChatRepository+Polls.swift`:`vote(groupID:messageID:optionIDs:)`; `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`, `invitationClientID(for:)`].
+- The rows a booking has earned in a mock conversation (2026-12-12, Phase 3), three `nonisolated` types in
+  `MockBookingRows.swift`. `MockBookingRow` (`enum`), one row the backend would have posted for a booking:
+  `.requested`, `.update(BookingEvent)` (the coach's approval or decline, a cancellation, the coach's notes),
+  `.invitation(String)`, `.proposed(BookingProposal, replacing: Date)` (a new time proposed, in place of the
+  start the session had then) and `.answered(EndedProposal)` (what became of a proposed time); `kind:
+  MessageKind`, `isInvitation: Bool`, `isAnswer: Bool` (the coach's approval or decline of the request), `name:
+  String`, `onceKey(of: Booking) -> String`, `actor(of: Booking) -> BookingRole`, `moment(of: Booking) -> Date?`,
+  `text(of: Booking) -> String?` and `payload(of: Booking, asked: Date) -> BookingRef?`. `MockBookingRows`
+  (`struct`): `booking: Booking`, `invitation: String?` (what the coach sent with the approval), `ended:
+  [EndedProposal]` (the booking's proposed times that no longer wait, oldest first); `earned: [MockBookingRow]`,
+  `askedStart: Date` and `postings(at now: Date) -> [MockBookingPosting]`. `MockBookingPosting` (`struct`):
+  `row`, `booking`, `key: String`, `payload: BookingRef?`, `at: Date`. `BookingProposal` and `EndedProposal` are
+  the Coaches feature's (`lily/Features/Coaches/Models/BookingProposal.swift`,
+  `lily/Features/Coaches/Implementations/MockCoachRepository+SessionChanges.swift`)
+  [`lily/Features/Chat/Implementations/MockBookingRows.swift`:`MockBookingRow`, `MockBookingRows`,
+  `MockBookingPosting`].
+- The rows a pack of sessions has earned in a mock conversation (2026-12-12, Phase 4), three `nonisolated`
+  types in `MockPackRows.swift`. `MockPackRows` (`struct`): `pack: SessionPack` (the pack as the coaches world
+  keeps it and as the caller reads it), `earned: [PackEvent]` (every event the pack has earned, in the order
+  they happened), `postings(at now: Date) -> [MockPackPosting]` and `static onceKey(of pack: SessionPack, _
+  event: PackEvent) -> String`. `MockPackPosting` (`struct`): `pack`, `event`, `key: String`, `by: BookingRole`
+  (the side that posted it), `payload: PackRef`, `at: Date`. `MockCoachingPosting` (`enum`): `.pack(MockPackPosting)`
+  or `.booking(MockBookingPosting)`, with `key` and `at`, so a conversation's pack rows and booking rows are
+  placed in one order. `SessionPack` is the Coaches feature's (`lily/Features/Coaches/Models/SessionPack.swift`),
+  `PackRef` and `PackEvent` are [Models](../Models/EGM.md)'s
+  [`lily/Features/Chat/Implementations/MockPackRows.swift`:`MockPackRows`, `MockPackPosting`,
+  `MockCoachingPosting`]. `MockChatRepository` gained no public member for them: its `postedBookingRows` now
+  holds the packs' once keys beside the bookings', and `addBookingRows(to:)` adds both
+  [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`postedBookingRows`;
+  `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`].
 - `MockChatFixtures` (`nonisolated enum`): `senders` (Marta, Jonas, Ayşe), `replies` (the four auto-reply lines), `conversationLastMessageAge` (`2 * TimeInterval.hour`); `messageID(groupID:index:)` (`01J8MOCK` + a two-symbol group code + a 16-digit index), `sentMessageID(groupID:sequence:)` (index `1_000_000 + sequence`), `newestMessageID(for:)`, `lastMessageID(for:) -> String?` (nil for a room with no fixture rows: the badminton open's `rowCount` is 0 and its `messages` answer is empty whatever `count` asks — a just-announced room, 2026-11-15), `lastReadMessageID(for:)` (three rows before the newest); `messages(in: SportGroup,callerID:callerName:now:count: Int?)` (the last row's moment is the group's `lastMessageAt ?? createdAt`; `count` nil means the room's fixture size) builds a room: Marta's conversation (six lines 120 s apart: Marta, the caller twice, Marta three times), the table-tennis tournament room (nine rows including `tournamentStarted`, `matchResult`, `matchDisputed` notes; `MockChatFixtures+Tournament.swift`), the sunset event room's five lines (`MockChatFixtures+Events.swift`; the scripted-rooms dispatch is `scriptedMessages`, keyed on the room's kind for event rooms, so every room of kind `event` but the sunset thread — a run-created game's included — is empty, 2026-11-15), the fixture group chat's five lines (`MockChatFixtures+GroupChats.swift`, 2026-12-01: `groupChatLines`, voiced by Noor, Tom, the caller, Ines and Noor, and `groupChatMessages(groupID:callerID:callerName:lastMessageAt:)`, which answers rows for `MockGroupChatFixtures.fridayPadelID` alone — the dispatch is keyed on the kind here too, so a group chat made in the run starts empty; both scripted threads are built by `scriptedRows(_:in:caller:lastMessageAt:)` in `MockChatFixtures+Events.swift`, nine minutes apart and ending at the room's `lastMessageAt`, a line without a sender being the caller's and carrying a `mock-client-<index>` client id), or `mockMessagesPerRoom` (12) text rows 540 s apart with an `eventCreated` system row at index 5 for the Kickers, Padel and Runners groups and a reply quote at the Kickers room's line 7; `decorated(_:groupID:)` replaces two Padel rows with Marta's public poll and Jonas's pin note; `pins(in:)`, `pollVoters(in:)` [`lily/Features/Chat/Implementations/MockChatFixtures.swift`:`MockChatFixtures`; `lily/Features/Chat/Implementations/MockChatFixtures+Polls.swift`:`decorated(_:groupID:)`; `lily/Features/Chat/Implementations/MockChatFixtures+GroupChats.swift`:`groupChatMessages(groupID:callerID:callerName:lastMessageAt:)`; `lily/Features/Chat/Implementations/MockChatFixtures+Events.swift`:`scriptedRows(_:in:caller:lastMessageAt:)`].
 - `InMemoryChatHistoryCache` (`@Observable final class`, `ChatHistoryCache`, `SessionObserver`): `init(limit: Int = roomCacheLimit, activity: (any RoomActivityRecorder)? = nil, linkedText: MessageLinks = .shared, logger:)` (`linkedText`, 2026-12-03, is the bubbles' linked-text memo, which goes with the rooms it was read from); `cachedGroupIDs`, `room(for:)`, `store(_:for:)`, `drop(groupID:reason:)`, `compact(groupID:)`, `clear()`, `sessionDidEnd()` [`lily/Features/Chat/Implementations/InMemoryChatHistoryCache.swift`:`InMemoryChatHistoryCache`].
 - `DiskAttachmentCache` (`final class`, `AttachmentCache`, `SessionObserver`): `init(directory: URL = defaultDirectory, previewDirectory: URL = PreviewFiles.directory, limitBytes: Int = diskCacheBytes, logger:, now:)`; `static var defaultDirectory` (`Caches/Attachments`); `fileURL(for:variant:)`, `store(_:for:variant:)`, `store(copying:for:variant:)`, `evict()`, `clear()`, `sessionWillEnd()`, `sessionDidEnd()`. `AttachmentCacheFiles` (`nonisolated enum`): `write(_:to:usedAt:)`, `copy(_:to:usedAt:)`, `touch(_:usedAt:)`, `evict(in:limitBytes:)`, `evict(_ listing: [Entry], limitBytes:) -> Eviction`, `clear(_:previews:) -> Clearing`, `cachedFiles(in:) -> [Entry]` [`lily/Features/Chat/Implementations/DiskAttachmentCache.swift`:`DiskAttachmentCache`, `AttachmentCacheFiles`].
@@ -33,22 +71,109 @@ Citations are `[file:symbol]`, files relative to the repository root.
 
 - `RemoteChatRepository` retries nothing itself: each route is a single `client.send`, and the fallback error is fixed per route (reads, `delete`, `markRead`, `clearHistory`, `polls`, `voters` fall back to `.chatUnavailable`; `send` to `.messageSendFailed`; `requestUpload` to `.attachmentUploadFailed`; `refreshAttachment` to `.attachmentUnavailable`; `vote` to `.voteFailed`; `pin` and `unpin` to `.pinFailed`); backend `{code, message}` bodies map through the shared `BackendErrorCode` [`lily/Features/Chat/Implementations/RemoteChatRepository.swift`:`RemoteChatRepository`].
 - The mock mirrors the backend. Every route first needs `group.isMember` (`.notAMember`); a room's rows are built once per group id on first access for the caller of that moment, and under `autoReplies` with `mockLongRoomMessages` (300) rows. Under `deletedSender` (`-mock-deleted-user`, 2026-11-07) the Kickers room's seeding appends `MockChatFixtures.deletedSenderMessage(groupID:after:)`: sender `MockChatFixtures.deletedUserID` (`mock-user-deleted`, in no roster), `senderName` the backend placeholder with `deleted: true` — the by-sender scrub's shape — its id `messageID(index: rowCount)`, after every fixture row and below every id minted in the run [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`room(_:)`; `lily/Features/Chat/Implementations/MockChatFixtures.swift`:`deletedSenderMessage(groupID:after:)`]. Pages are cut from the rows above the caller's floor in ascending id order: `newest` the last 50, `older` the 50 before the cursor, `newer` the first 200 after it, `hasMore` when more remain; every page carries the group's `channelEpoch`, the room's poll revision and pins [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`room(_:)`, `visibleRoom(_:)`, `page(_:hasMore:in:)`; `lily/Config/AppConfig+Chat.swift`:`mockLongRoomMessages`].
-- Session requests in the mock (2026-12-07). The backend posts one `booking_requested` row per request into the
-  conversation of the two, as the booker, with the note as its text; the mock adds the row when the conversation is
-  read. `room(_:)` calls `addRequestRows(to:)` on every read, after the room's fixture rows exist. It does nothing
-  without a coaches world (`bookings == nil`), for a room that is not a direct conversation, or for one without a
-  counterpart. Otherwise it takes every session asked between the caller and the counterpart on either side
-  (`MockCoachRepository.requests(with:)`), oldest first by `createdAt`, and for each booking no row of the room
-  names yet (by `booking.bookingId`) appends one row: kind `.bookingRequested`, the sender the booker (the caller's
-  own id and name when the booker is the caller's marker, else the booking's `bookerId` and `bookerName`), `text`
-  the booking's note (`nil` without one), `booking` a `BookingRef` of the booking's id, its offer's name and
-  minutes, and its start. So there is one row per booking however often the room is read, and a request made
-  later in the run joins on the next read. A row is always appended after every row the room holds, its id minted
-  by `nextID(in:)`, and stamped `max(booking.createdAt, the last row's sentAt)`: never earlier than the row before
-  it, since a room's rows run forward in time. The row is not echoed over the mock realtime bus and does not move
-  the group's last message [`lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addRequestRows(to:)`;
-  `lily/Features/Chat/Implementations/MockChatRepository.swift`:`room(_:)`;
-  `lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`requests(with:)`].
+- A session's rows in the mock (the request's row 2026-12-07; the updates and the invitation 2026-12-11, Phase 2;
+  a new time and the notes 2026-12-12, Phase 3, in the next bullet; a pack's rows 2026-12-12, Phase 4, in the
+  last bullet of this section).
+  The backend posts a row into the conversation of the two when a session is asked for, as the booker with the
+  note as its text, and one for what becomes of it, as whoever acted: the coach's approval, then the coach's
+  invitation as an ordinary message when the approval carried one, the coach's decline, a cancellation by either
+  side. The mock adds the rows when the conversation is read: `room(_:)` calls `addBookingRows(to:)`
+  (`addRequestRows(to:)` until 2026-12-11, Phase 2) on every read, after the room's fixture rows exist. It does
+  nothing without a coaches world (`bookings == nil`), for a room that is not a direct conversation, or for one
+  without a counterpart. Otherwise it takes every session asked between the caller and the counterpart on either
+  side (`MockCoachRepository.requests(with:)`), oldest first by `createdAt`, and for each the rows the booking has
+  earned as it stands by then (`MockBookingRows.earned` since 2026-12-12, Phase 3; the private
+  `BookingRow.rows(for:invitation:)` until then): always
+  the request; the approval when the booking is `.approved`, or `.cancelled` with an `answeredAt` (an approval is
+  told from its answer's stamp, which a later cancellation leaves in place), followed by the invitation when
+  `MockCoachRepository.invitationMessage(for:)` holds words for the booking; the decline when it is `.declined`;
+  the cancellation when it is `.cancelled` with a `cancelledBy` this build knows (one with no known side posts
+  nothing, since nobody could be named as its sender). Each row is appended once. Since 2026-12-12 (Phase 3) once
+  is kept by key, as the backend keeps one per booking and event: every earned row has a once key
+  (`MockBookingRow.onceKey(of:)`: `<booking id>#<name>`, the name being `request`, `invitation` or the event's
+  wire name), a row whose key `postedBookingRows` holds is left out, and the key joins the set as its row is
+  appended. Until then the room's stored rows were searched: a request or an update was held already when a
+  stored row of that kind named the booking (and, for an update, carried the same `event`), the invitation when
+  a stored row carried `invitationClientID(for:)` as its `clientMessageId`; the invitation still carries that id
+  (derived from the booking as the backend derives it). So the rows that stood are not written
+  again however often the room is read, and a request, an answer or a cancellation made later in the run joins on
+  the next read. Since 2026-12-12 (Phase 3) the rows one read adds stand in the order they happened across the
+  bookings: sorted by their moment, two rows of one moment keeping the order they were earned in, the older
+  booking's first (until then one booking's rows after another's, the oldest booking first; since 2026-12-12,
+  Phase 4, the packs' rows are sorted in with them and a pack's row stands before a session's of the same
+  moment, see the last bullet of this section). The sender is the
+  side that acted (`MockBookingRow.actor(of:)`, the private `BookingRow.actor(of:)` until 2026-12-12: the booker
+  for the request, the coach
+  for an approval, a decline and the invitation, the booking's `cancelledBy` for a cancellation), named by the
+  booking's `bookerId` and `bookerName` or `coachId` and `coachName`, and by the caller's own id and name where
+  that side is the caller's marker (`MockCoachFixtures.callerMarker`). What a row carries: the request is
+  `.bookingRequested` with the booking's note as `text` (`nil` without one) and a `BookingRef` of the booking's
+  id, its offer's name and minutes, and a start; an update is `.bookingUpdate` with no `text` and the same four
+  plus `event`, on an approval also `locationName`, `latitude`, `longitude` and `meetingPoint` as the booking
+  holds them, on a cancellation also `cancelledBy`; the invitation is `.text` with the coach's words, no
+  `booking`, and the derived `clientMessageId`. The start is the booking's `startsAt` on a cancellation; on the
+  request and the coach's answer it is, since 2026-12-12 (Phase 3), the start that was asked for
+  (`MockBookingRows.askedStart`: the start the first accepted time replaced, or the one the booking still has),
+  whatever time the session moved to since (the booking's `startsAt` until then, the same while no session
+  could move). A row is always appended after every row the room holds, its id
+  minted by `nextID(in:)`, and stamped `max(its moment, the last row's sentAt)`: never earlier than the row
+  before it, since a room's rows run forward in time. Its moment is the booking's `createdAt` for the request,
+  its `answeredAt` for the coach's answer and the invitation, and `now()` where the booking keeps none (a
+  cancellation keeps no time, so its row is stamped as it is added). A row added this way is not posted
+  (`post(_:in:echoAfter:)` is not called), so three things the backend's row does are not mirrored: it neither
+  starts the conversation nor moves it up Mine (no `groups.noteMessage`, so the group's last message stays, and
+  no `unhideConversation`), it marks nothing unread, and it does not arrive live in a chat that is open (no
+  envelope on the mock realtime bus)
+  [`lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`,
+  `invitationClientID(for:)`, `append(_:to:)`; `lily/Features/Chat/Implementations/MockBookingRows.swift`:`earned`,
+  `askedStart`, `postings(at:)`, `onceKey(of:)`, `actor(of:)`, `moment(of:)`, `payload(of:asked:)`;
+  `lily/Features/Chat/Implementations/MockChatRepository.swift`:`room(_:)`, `postedBookingRows`,
+  `post(_:in:echoAfter:)`; `lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`requests(with:)`,
+  `invitationMessage(for:)`].
+- The rows of a new time and of the notes in the mock (2026-12-12, Phase 3). `MockBookingRows.earned` reads them
+  off what the coaches world keeps of the booking, after the request and the coach's answer and in this order.
+  For every proposed time that was taken, turned down or taken back (`ended`: the booking's entries of
+  `MockCoachRepository.endedProposals`, oldest first), its proposal and then what became of it
+  (`.proposed(past.proposal, replacing: past.replacedStartsAt)`, then `.answered(past)`: `time_accepted`,
+  `time_declined` or `time_withdrawn`). Then the proposal the booking carries (`.proposed(standing, replacing:
+  booking.startsAt)`), then the cancellation, then the notes (`.update(.notes)`) while the booking carries
+  notes. A request that was confirmed by taking a proposed time has no approval of its own and no invitation:
+  where one of the ended proposals `confirmedARequest`, its `time_accepted` row says it. Senders
+  (`actor(of:)`): a proposal is its proposer's (`proposal.by`), what became of it is the row of the side the
+  world names (`ended.by`: whoever accepted or declined, the proposer on a withdrawal), the notes are the
+  coach's. Moments (`moment(of:)`): a proposal when it was made (`proposal.createdAt`), its answer when it was
+  given (`ended.at`), the notes when they were first written (`notes.writtenAt`). Once keys: a row about a new
+  time adds its proposal's id (`<booking id>#time_proposed#<proposal id>`, and the same form under the answer's
+  event), so each proposal is told once, its own, a later proposal of the same time included, and a proposal's
+  row keeps its key once the proposal is answered; the notes' key is `<booking id>#notes`, so an edit adds no
+  row, and neither do notes written again after a removal. What the rows carry (`payload(of:asked:)`), with the
+  session's start as the row's event left it: a proposal, and one turned down or taken back, the start it would
+  have replaced as `startsAt` beside the proposed start and end (`proposedStartsAt`, `proposedEndsAt`); an
+  accepted one the proposed start as `startsAt`, which is the session's by then, no proposed time, and the place
+  and the meeting point as an approval's row has them (the two events that `settlesTheSession`); the notes the
+  session as it stands, with no `text`: the row carries no word of them. So far a conversation tells the same
+  whenever it is first read: a proposal that was answered or taken back before the first read brings both its
+  rows, as its proposer's and as whoever acted, with the same `booking` payloads as a conversation that showed
+  the proposal while it stood
+  [`lily/Features/Chat/Implementations/MockBookingRows.swift`:`MockBookingRows`, `earned`, `postings(at:)`,
+  `onceKey(of:)`, `actor(of:)`, `moment(of:)`, `payload(of:asked:)`;
+  `lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`endedProposals`;
+  `lily/Features/Coaches/Implementations/MockCoachRepository+SessionChanges.swift`:`EndedProposal`;
+  `lily/Features/Chat/Models/BookingEvent.swift`:`settlesTheSession`].
+- Known gaps of the mock's booking rows (2026-12-12, Phase 3), as the comment on `MockBookingRows` admits them:
+  two things the coaches world keeps no word of, which the backend's conversation tells whenever it is read and
+  the mock's only where it was read in time. First, a proposal that went with its booking. The coach's approval
+  or decline of the request and a cancellation drop the proposal from the booking and record no
+  `EndedProposal`, so its `time_proposed` row is earned only while the proposal stands: a conversation read
+  while it stood keeps that row, and the booking's own row (`approved`, `declined` or `cancelled`) is the only
+  one that follows it; a conversation first read afterwards tells nothing of the proposal, where the backend
+  keeps the `time_proposed` row it posted. Second, notes the coach took down again. The notes' row is earned
+  only while the booking carries notes, so a conversation first read after the removal has no such row, where
+  the backend's stays. A row that was added is not taken back, since nothing removes a row from `rooms`: in a
+  conversation that showed the notes' row it stays when the notes are removed, as the backend's does
+  [`lily/Features/Chat/Implementations/MockBookingRows.swift`:`MockBookingRows`, `earned`;
+  `lily/Features/Coaches/Models/Booking.swift`:`cancelling(by:)`, `answering(_:at:)`, `removingNotes()`;
+  `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`].
 - `MockChatRepository.send` is idempotent on `clientMessageID` (the stored row is answered when the sender matches, else `.messageSendFailed`); a text starting with `mockFailingPrefix` (`!fail`) is never stored and fails as `.network`; an empty payload is `.messageSendFailed`; a poll in a conversation is `.pollsNotAllowed`; a reply to a row below the floor, missing or deleted is `.replyTargetNotFound`, to a system row `.messageSendFailed`; every attachment named must be an object the caller uploaded into this room (`.attachmentNotFound`) [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`send(groupID:_:)`, `replyQuote(for:in:_:)`; `lily/Features/Chat/Implementations/MockAttachmentStore.swift`:`stored(_:groupID:uploader:now:)`].
 - `delete` needs the sender or an admin (`.insufficientRole`), answers an already deleted row unchanged before any pin removal, and removes the pin of a row it deletes; `clearHistory` mints a fresh id as the floor so every stored row leaves the caller's pages, parks the read marker at the floor and hides a conversation; ids minted in a run (`nextID`) come from one increasing sequence above `1_000_000`, so they sort after every fixture row and every earlier id, as the backend's ULIDs do [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`delete(groupID:messageID:)`, `clearHistory(groupID:)`, `nextID(in:)`; `lily/Features/Chat/Implementations/MockChatFixtures.swift`:`sentMessageID(groupID:sequence:)`].
 - Polls and pins in the mock: `vote` refuses a deleted or invisible row (`.messageNotFound`), a row without a poll (`.notAPoll`), duplicate or unknown option ids or several ids on a single-answer poll (`.voteFailed`); the same choice again changes nothing, a change bumps the room's `pollRevision`; `voters` of an anonymous poll is `.pollAnonymous`; `vote`, `voters` and `pin` judge a missing or deleted message through one lookup (`visibleMessage`, `.messageNotFound`), `vote` and `voters` then the poll (`visiblePoll`, `.notAPoll`), `pin` after the rights check; `pin` and `unpin` need an admin outside a conversation (`.insufficientRole`), a system row is `.notPinnable`, a pin past `Pins.maxPins` (50) is `.tooManyPins`, pinning a pinned row returns the list unchanged, a pin posts a `messagePinned` note and an unpin posts nothing; `polls` does not enforce `refreshMaxIDs` [`lily/Features/Chat/Implementations/MockChatRepository+Polls.swift`:`vote(groupID:messageID:optionIDs:)`, `voters(groupID:messageID:)`, `pin(groupID:messageID:)`, `requirePinRights(in:)`; `lily/Config/AppConfig+Polls.swift`:`maxPins`].
@@ -62,11 +187,47 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `URLSessionAttachmentUploader` uses its own session (`waitsForConnectivity`, request and resource timeouts `uploadTimeout` 120 s, foreground only); the file is PUT first, the thumbnail only when the ticket and the draft both have one; headers are the ticket's, set verbatim; a 2xx is the only success, the bucket's error body is never read, so no signed URL reaches a log; a `URLError` other than cancellation is `.network`, a refused PUT `.attachmentUploadFailed`; the share reported is file and thumbnail as one total and ends with `report(1)` [`lily/Features/Chat/Implementations/URLSessionAttachmentUploader.swift`:`makeSession()`, `upload(_:with:progress:)`, `put(_:to:id:onBytesSent:)`; `lily/Config/AppConfig+Attachments.swift`:`uploadTimeout`].
 - `MockAttachmentStore` is `nonisolated` with its state under a `Mutex`, because the URL protocol reads it from a `URLSession` queue; a ticket passes `UploadPolicy.check` first; `receive` for a ticket nobody issued is `.attachmentNotFound`; `stored` needs every ref uploaded in full (thumbnail included when requested) by the same uploader into the same group; tickets live `mockUploadTicketTTL` (900 s), links `mockLinkTTL` (3600 s); the protocol answers 200 with the bytes and a `Content-Length`, 404 otherwise, never caching [`lily/Features/Chat/Implementations/MockAttachmentStore.swift`:`issueTicket(groupID:_:uploader:now:caps:)`, `receive(_:for:variant:)`, `MockAttachmentURLProtocol.startLoading()`; `lily/Config/AppConfig+Attachments.swift`:`mockUploadTicketTTL`, `mockLinkTTL`].
 - `DisplayLinkFrameClock.start` stops any earlier link first; `stop` invalidates the link and drops the callback [`lily/Features/Chat/Implementations/DisplayLinkFrameClock.swift`:`start(_:)`, `stop()`].
+- A pack's rows in the mock (2026-12-12, Phase 4). The backend posts a `pack_update` row into the conversation
+  of the two for what becomes of a pack of sessions, as whoever acted, once per pack and event
+  (`coaches-contact-plan.md`, 4.2 and 4.4). `MockPackRows.earned` reads the events off where the pack stands:
+  `.requested` alone while it is `.pending` (and for a status this build cannot name); `.requested`, `.approved`
+  for an `.active` one; `.requested`, `.declined` for a `.declined` one; `.requested`, `.cancelled` for a
+  `.cancelled` one (the request taken back); `.requested`, `.approved`, `.closed` for a `.closed` one whose
+  `closedBy` is a side this build knows, and without the close otherwise. So a pack that finished, which the
+  backend closes with no side named, posts no close, as the backend posts none, and neither does a close by a
+  side a newer backend names, since nobody could be named as its sender. `postings(at:)` gives each earned
+  event its once key (`onceKey(of:_:)`: `pack-<pack id>#<event's wire name>`, never a booking's key), the side
+  that posted it (the person who asked for `.requested` and `.cancelled`, the coach for `.approved` and
+  `.declined`, the closing side for `.closed`), its payload (a `PackRef` of the pack's id and coach, the offer's
+  name, the size and the price as the pack holds them, the event, and `closedBy` on the close alone) and its
+  moment: `createdAt` for the request, `answeredAt` for the coach's answer, `closedAt` for a withdrawal and a
+  close, and the read's `now` where the pack keeps none. `addBookingRows(to:)` takes every pack between the
+  caller and the counterpart on either side (`MockCoachRepository.packs(with:)`, oldest first), wraps its
+  postings and the bookings' as `MockCoachingPosting`s, leaves out those whose key `postedBookingRows` holds,
+  and appends the rest in one order by moment; the packs' postings are listed first, so of two rows of one
+  moment the pack's stands first (a session is taken from a pack that stands). A pack's row is a `ChatMessage`
+  of kind `.packUpdate` with the payload as its `pack`, no text and no `clientMessageId`, an id from `nextID(in:)`
+  and a `sentAt` never earlier than the room's last row (the pack's `createdAt` for an empty room); its sender
+  is the acting side's id and name off the pack (`coachId` and `coachName`, or `bookerId` and `bookerName`), and
+  the caller's own name where that id is the caller's. As every row added on a read it is not posted: it neither
+  starts the conversation nor moves it up Mine, marks nothing unread and does not arrive live. The guards are
+  the booking rows': nothing without a coaches world, for a room that is not a direct conversation, or for one
+  without a counterpart [`lily/Features/Chat/Implementations/MockPackRows.swift`:`earned`, `postings(at:)`,
+  `onceKey(of:_:)`; `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`,
+  `append(_:to:)`; `lily/Features/Coaches/Implementations/MockCoachRepository+Packs.swift`:`packs(with:)`].
+- What the mock conversations tell of packs as seeded (2026-12-12, Phase 4; the fixtures are
+  `lily/Features/Coaches/Implementations/MockCoachFixtures+Packs.swift`,
+  [`../../Coaches/Implementations/EGM.md`](../../Coaches/Implementations/EGM.md)): with Marta the caller's
+  request and her approval of the running pack (`callerActivePackID`), above the sessions taken from it; with
+  Aylin the request that waits (`callerPendingPackID`); under `-mock-coach`, with Piotr his waiting request
+  (`piotrPackRequestID`) and with Mia her request and the caller's approval (`miaPackID`). A decline, a
+  withdrawal and a close are rows only after the act in the same run, on the next read of the conversation
+  [`lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`].
 
 ## Side Effects
 
 - Network: `RemoteChatRepository` issues the fourteen requests listed under Interface (the three page reads share one `GET .../messages` path) and nothing else, with no logging and no local state [`lily/Features/Chat/Implementations/RemoteChatRepository.swift`:`RemoteChatRepository`]; `URLSessionAttachmentUploader` PUTs to the ticket's presigned URLs over its own `URLSession`, relaying progress to the main actor through a `Task`, and logs `.chat` at warning ("upload failed before a response") and error ("upload refused with status N"), ids only [`lily/Features/Chat/Implementations/URLSessionAttachmentUploader.swift`:`put(_:to:id:onBytesSent:)`].
-- Mock state and bus: `MockChatRepository` appends to `rooms`, moves `floors`, `pins`, `pollRevisions`, calls `groups.noteMessage`, `groups.markRead`, `groups.hideConversation` and `unhideConversation`, and posts `RealtimeEnvelope`s (`.message`, `.messageDeleted`) to the room's channel on `MockRealtimeTransport` from a `Task` after `sleep(mockEchoDelay)` (200 ms); under `autoReplies` a second `Task` posts Marta's reply after `mockAutoReplyDelay` (1.5 s); it logs `.chat` at debug ("Mock send replayed", "Mock upload ticket ... issued", and since 2026-12-07 "Mock request row added to conversation <group id> for booking <booking id>", once per row `addRequestRows(to:)` appends to `rooms`, which reads the coaches world and writes nothing to it) and info ("Mock chat history cleared") [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`post(_:in:echoAfter:)`, `publish(_:to:after:)`, `scheduleReply(in:)`; `lily/Config/AppConfig+Chat.swift`:`mockEchoDelay`, `mockAutoReplyDelay`].
+- Mock state and bus: `MockChatRepository` appends to `rooms`, moves `floors`, `pins`, `pollRevisions`, calls `groups.noteMessage`, `groups.markRead`, `groups.hideConversation` and `unhideConversation`, and posts `RealtimeEnvelope`s (`.message`, `.messageDeleted`) to the room's channel on `MockRealtimeTransport` from a `Task` after `sleep(mockEchoDelay)` (200 ms); under `autoReplies` a second `Task` posts Marta's reply after `mockAutoReplyDelay` (1.5 s); it logs `.chat` at debug ("Mock send replayed", "Mock upload ticket ... issued", and since 2026-12-07 "Mock request row added to conversation <group id> for booking <booking id>", once per row `addBookingRows(to:)` appends to `rooms` (`addRequestRows(to:)` until 2026-12-11, Phase 2), which reads the coaches world and writes nothing to it; since 2026-12-11 (Phase 2) the line names the row, "Mock <request | approved | declined | cancelled | invitation> row added to conversation ...", and such a row reaches neither `groups` nor the bus; since 2026-12-12 (Phase 3) the name may also be `time_proposed`, `time_accepted`, `time_declined`, `time_withdrawn` or `notes`, `addBookingRows(to:)` reads the world's `endedProposals` too and `now()` once per read, and the once key of every row it appends joins `postedBookingRows`; since 2026-12-12 (Phase 4) it reads the world's packs with that person as well (`MockCoachRepository.packs(with:)`) and logs, once per pack row it appends, "Mock <requested | approved | declined | cancelled | closed> row added to conversation <group id> for pack <pack id>") and info ("Mock chat history cleared") [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`post(_:in:echoAfter:)`, `publish(_:to:after:)`, `scheduleReply(in:)`; `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`, `append(_:to:)`; `lily/Config/AppConfig+Chat.swift`:`mockEchoDelay`, `mockAutoReplyDelay`].
 - Disk: `DiskAttachmentCache` creates `Caches/Attachments`, writes (atomic) or copies files there, sets modification dates, removes files during eviction and removes the directory and `PreviewFiles` on `clear`, all on `Task.detached` (`.userInitiated` for stores and clears, `.utility` for eviction); it logs `.cache` at info ("evicted N files"), warning ("could not evict", "could not be cleared") and debug ("cleared", "store refused: the session is ending") [`lily/Features/Chat/Implementations/DiskAttachmentCache.swift`:`store(_:for:variant:)`, `evict()`, `clear()`, `refuseWhileEnding(_:)`]. The preparers write `<id>.jpg`, `<id>.thumb.jpg`, `<id>.mp4` or `<id>.<ext>` into the temporary directory, removing an earlier file of that name, and log `.chat` at debug ("Attachment <id> prepared: ...") [`lily/Features/Chat/Implementations/ImagePreparer.swift`:`prepareImage(_:id:caps:)`; `lily/Features/Chat/Implementations/VideoPreparer.swift`:`prepareVideo(at:id:caps:)`; `lily/Features/Chat/Implementations/FilePreparer.swift`:`prepareFile(at:id:caps:)`]. `MockMediaPreparer` writes the bundled clip and file into the temporary directory and logs `.chat` at debug or, for a missing asset or failed write, error [`lily/Features/Chat/Implementations/MockMediaPreparer.swift`:`fixtureFile(asset:named:)`].
 - Media frameworks: `ImageEncoding` uses ImageIO (`CGImageSourceCreateThumbnailAtIndex` through `ImageFile.downsampled` in `lily/Features/Chat/Services`, `CGImageDestination`); `VideoEncoding` loads `AVURLAsset` duration and tracks, runs `AVAssetExportSession.export(to:as: .mp4)` and `AVAssetImageGenerator` [`lily/Features/Chat/Implementations/ImagePreparer.swift`:`ImageEncoding.downsample(_:maxDimension:)`; `lily/Features/Chat/Implementations/VideoPreparer.swift`:`VideoEncoding.export(_:to:preset:)`].
 - Memory and observation: `InMemoryChatHistoryCache` is `@Observable`, so the open chat redraws on a store; it logs `.cache` at info ("Room cache dropped") and debug ("compacted", "cleared on sign-out") and calls `RoomActivityRecorder.noteMessage` [`lily/Features/Chat/Implementations/InMemoryChatHistoryCache.swift`:`store(_:for:)`, `drop(groupID:reason:)`]. `MockAttachmentUploader` reads the draft's files and writes their bytes into `MockAttachmentStore` after four paced sleeps (600 ms in all) [`lily/Features/Chat/Implementations/MockAttachmentUploader.swift`:`upload(_:with:progress:)`; `lily/Config/AppConfig+Attachments.swift`:`mockUploadSteps`, `mockUploadDelay`]. `MockAttachmentURLProtocol.serve` holds the store in a static `Mutex` for the session its `makeSession()` builds [`lily/Features/Chat/Implementations/MockAttachmentStore.swift`:`serve(_:)`].
@@ -78,7 +239,95 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - The request rows (2026-12-07), through the composition root's one mock world:
   `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
   `AppDependenciesCoachNoticeTests.aConversationCarriesTheRequestAndANotificationOpensItsPane`: the conversation
-  with Marta runs forward in time (`sentAt` ascending) and carries two request rows, the finished session's and
-  the one that waits, the latter sent as the caller with the note as its text and the pending booking's id; a
+  with Marta runs forward in time (`sentAt` ascending) and carries nine rows with a booking since 2026-12-12
+  (Phase 3): three confirmed sessions' requests and confirmations, the notes on one, a new time proposed for
+  another, and the request that waits (three rows from 2026-12-11, Phase 2, the finished session's request and
+  its confirmation and the request that waits; the two requests before that), the last sent as the caller with
+  the note as its text and the pending booking's id; a
   request made in the run is the last row of the conversation with that coach, and reading the room again keeps
-  it at one row. No unit test builds `MockChatRepository` with `bookings` directly.
+  it at one row.
+- The rows of what became of a session (2026-12-11, Phase 2):
+  `lilyTests/Chat/MockChatRepositoryBookingRowsTests.swift`, suite `MockChatRepositoryBookingRowsTests`, which builds `MockChatRepository` with a `MockCoachRepository` as
+  `bookings` (no unit test did until then) and reads a conversation through `room(_:)`.
+  `aConfirmedSessionsConversationCarriesTheRequestTheApprovalAndTheInvitation` (with Aylin: the request as the
+  caller with no `event`, the approval as the coach with the booking's id, offer, minutes, start, place and
+  meeting point and no `text`, then the invitation as the coach's `.text` message with the mock world's words,
+  no `booking` and `invitationClientID(for:)`; `sentAt` and ids ascending over the whole room; the same rows on
+  a second read), `aCancellationIsARowFromWhoeverCancelled` (a request withdrawn and a confirmed session called
+  off each add one `cancelled` row from the caller with `cancelledBy` `.booker`, the withdrawn request's with
+  no place and no meeting point; the rows that stood are not written again and the approval stays; since
+  2026-12-12 (Phase 3) also the order of the caller's four bookings with Marta before the cancellations: two
+  finished sessions with the notes on the first, the session Marta would move with her `time_proposed`, then
+  the request that waits, as they happened and not booking by booking),
+  `theCoachsAnswersAreRowsFromTheCoach` (as the mock coach: an approval with words adds the confirmation and then
+  the words as the coaches world keeps them, both as the caller, the confirmation's id below the invitation's;
+  a decline adds `declined`; the coach's own cancellation adds
+  `cancelled` with `cancelledBy` `.coach`) and `aConversationWithoutSessionsCarriesNoBookingRow` (no coaches
+  world, or someone no session was asked of). Not pinned by a test: that a row added on a read leaves the
+  group's last message, Mine's order and the unread state where they were and posts nothing on the mock bus
+  (read from `addBookingRows(to:)`, which never calls `post(_:in:echoAfter:)`), the stamp of a cancellation's
+  row (`now()`), and the debug line.
+- The rows of a new time and of the notes (2026-12-12, Phase 3), read through `MockConversations`
+  (`lilyTests/Support/MockConversations.swift`: the mock chat over a `MockCoachWorld` on a held clock; `rows(with:)`
+  answers a conversation's rows that carry a `booking`).
+  `lilyTests/Chat/MockChatRepositorySessionChangeRowsTests.swift`, suite
+  `MockChatRepositorySessionChangeRowsTests`: `aStandingProposalAndTheNotesAreRowsOfTheConversation` (with
+  Marta: her `time_proposed` after the approval of the session it would move, as her row, with the session's
+  time and the proposed start and end and no place; her notes between the bookings where she wrote them, with
+  no text; `sentAt` and ids ascending; the same rows on a second read),
+  `aBookingsRowsArePlacedWhenTheyHappenedAndSpeakOfTheStartTheyKnew` (`MockBookingRows.postings(at:)` alone: the
+  names, the moments and the once keys of a session with a standing proposal and of one with notes; after an
+  accepted time the request, the approval and the proposal still speak of the start that was asked for, the
+  `time_accepted` row of the new one, and the first three keys are unchanged),
+  `theCoachReadsAClientsProposalAndWritesTheNotesRow` (as the mock coach: Felix's proposal is his row and the
+  caller reads it as the coach through `bookingSide(of:reading:)`; notes saved in the run add one `notes` row
+  from the caller, stamped at the clock; an edit adds none), `aNotesRowThatStoodStaysWhenTheNotesAreTakenDown`
+  (a `notes` row the conversation showed is still there, unchanged, after `removeNotes`),
+  `anAcceptedTimeIsARowFromWhoeverTookIt` (the caller's `time_accepted` at the new time with the place and no
+  proposed time, stamped at the clock; the approval before it is superseded, `supersede(_:)`; once),
+  `anAcceptedTimeTheConversationNeverShowedGetsBothRows` (first read after the move: `time_proposed` from Marta
+  with the hour it would replace, then `time_accepted` from the caller; the request and its approval keep the
+  hour that was asked for; the same `booking` payloads in the same order as a conversation that showed the
+  proposal) and `aDeclinedTimeIsToldInFullWheneverTheConversationIsFirstRead` (the caller's `time_declined` with
+  the session's start and the proposed one, the approval not superseded; a conversation first read after the
+  decline carries both rows with the same payloads). `lilyTests/Chat/MockProposalEndingRowsTests.swift`, suite
+  `MockProposalEndingRowsTests`: `aProposalTheCallerMakesAndTakesBackIsTwoRowsOfTheirs` (the coach proposes for
+  Mia's session and withdraws: `time_proposed`, then `time_withdrawn` with the proposed start, both the
+  caller's; the same time proposed again is told again), `aWithdrawnTimeTheConversationNeverShowedGetsBothRows`
+  (first read after the withdrawal; a second proposal of the same time that went the same way adds its own two
+  rows), `aProposalThatEndedWithTheBookingsOwnRowHasNoRowOfItsOwn` (read while the proposal stood: a
+  cancellation, and the coach's approval of a request at its own time, are the only rows that follow it),
+  `aProposalThatWentWithTheBookingBeforeTheFirstReadIsNotTold` (the first known gap, pinned as it is: after a
+  cancellation the booking's rows are `request`, `approved`, `cancelled`, after an approval `request`,
+  `approved`; the test's comment says a world that remembers such a proposal changes it),
+  `aRequestConfirmedByTakingTheProposedTimeHasNoApprovalRow` (Marta's proposal on the caller's request, taken by
+  the caller: `time_accepted` with the place and no `approved` row, on this read or a later one) and
+  `aRequestConfirmedBeforeTheConversationWasReadTellsTheSame` (`request`, `time_proposed`, `time_accepted`, the
+  first two at the hour that was asked for). Not pinned by a test: the second known gap's other half, a
+  conversation first read after the notes were removed (no row); notes written again after a removal (no
+  second row, by the once key); and the debug line's new names.
+- A pack's rows in the mock (2026-12-12, Phase 4), under `./scripts/ci.sh unit`:
+  `lilyTests/Chat/MockChatRepositoryPackRowsTests.swift`, suite `MockChatRepositoryPackRowsTests`, seven tests
+  over `MockConversations` (`lilyTests/Support/MockConversations.swift`: the mock chat over the mock coaches
+  world) and `MockCoachWorld`. `anApprovedPacksConversationCarriesTheRequestAndTheApprovalBeforeItsSessions`
+  (with Marta: `requested` from the caller and `approved` from her, the first two cards of the conversation,
+  stamps and ids running forward, the payload's pack, coach, offer, size 5 and price, read as the booker's; a
+  second read adds nothing), `aRequestTakenBackAndAPackClosedEachAddTheirRowOnce` (with Aylin the waiting
+  request is the conversation's newest row; after the mock's `cancel` and `close` the rows that stood are not
+  written again and the new row is the caller's, the close with `closedBy == .booker`),
+  `theCoachsAnswersAreRowsFromTheCoach` (as the mock coach: Piotr's request names the caller as the pack's
+  coach, the approval and the close of Mia's pack are the caller's rows, the close with `closedBy == .coach`),
+  `aDeclineIsARowFromTheCoach`, `aPacksRowsFollowWhereItStands` (`MockPackRows.earned` for each status, a
+  finished pack and one closed by an unknown side without a close; `postings(at:)`: who posted each, the
+  moments the pack names and never the read's, `closedBy` on the close alone, three keys under `pack-<id>#`),
+  `aPackThatFinishedAddsNoRowToItsConversation` and `aConversationWithoutPacksCarriesNoPackRow`. Through the
+  composition root: `AppDependenciesPackNoticeTests.aConversationCarriesThePacksRowsAndATappedNotificationOpensItsPane`
+  (`lilyTests/App/AppDependenciesPackNoticeTests.swift`). As rendered (`./scripts/ci.sh ui`): the "Pack
+  confirmed" card in the conversation with Marta
+  (`LilyCoachBookingTests.testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions`,
+  `lilyUITests/LilyCoachBookingTests+PackCards.swift`) and in the mock coach's with Mia
+  (`LilyCoachingTests.testThePacksCardInAClientsConversationLandsOnTheCoachingPane`,
+  `lilyUITests/LilyCoachingTests+PackCards.swift`). Not pinned by a test: the debug line of a pack's row, and
+  the order of a pack's row and a session's that share one moment. After the review's fixes of the evening of
+  2026-12-12 nothing could be run on a simulator: the tree compiles for all three targets and lints, and the
+  unit and UI numbers are owed (`docs/notes/coaches.md`, "Phase 4", Verification).

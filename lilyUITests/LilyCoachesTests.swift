@@ -25,8 +25,8 @@ enum CoachIDs {
 /// The Coaches tab against the mock world: Find with its search and filter, a coach's page with its prices and
 /// reviews, and what the pinned bar does for a guest and for a signed-in caller.
 final class LilyCoachesTests: LilyUITestCase {
-    /// The tab opens on the coach cards for a guest too, each card saying who and what; under the last one stands
-    /// the way into coaching oneself.
+    /// The tab opens on the coach cards for a guest too, each card saying who and what. The way into coaching
+    /// oneself stands first, as a card over the search field, and nowhere else while it does.
     @MainActor
     func testTheCoachesTabOpensWithCoachesAndTheWayIntoCoaching() {
         relaunchAsGuest()
@@ -39,20 +39,62 @@ final class LilyCoachesTests: LilyUITestCase {
         XCTAssertTrue(lena.label.contains("9 reviews"), "the card counts the reviews: \(lena.label)")
         XCTAssertEqual(lena.label.components(separatedBy: "Rating").count, 2, "and says the rating once: \(lena.label)")
         XCTAssertTrue(lena.label.contains("Next free"), "the card says when the coach is free: \(lena.label)")
-        let segment = app.segmentedControls["coaches-segment"]
-        XCTAssertTrue(segment.buttons["Find"].isSelected, "the root opens on Find")
-        XCTAssertTrue(segment.buttons["My sessions"].exists, "and offers a guest My sessions too")
+        XCTAssertTrue(coachPane(.find).isSelected, "the root opens on Find")
+        XCTAssertEqual(coachPane(.mySessions).label, "My sessions", "and offers a guest My sessions too, counting nothing")
+        XCTAssertFalse(coachPane(.coaching).exists, "nobody who is no coach is offered Coaching")
+        let card = app.descendants(matching: .any)[CoachDoorIDs.card]
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "the way into coaching stands first, as a card")
+        XCTAssertTrue(card.staticTexts["Coach on iskra"].exists, "which says what it leads to")
+        XCTAssertLessThan(card.frame.minY, app.textFields[CoachIDs.search].frame.minY, "over the search field")
 
         // The cards are lazy: one below the fold is in the tree only once a scroll reached it.
         let daniel = app.buttons[CoachIDs.danielRow]
         scrollUntilHittable(daniel, maxSwipes: 8)
         XCTAssertTrue(daniel.label.contains("New"), "an unreviewed coach reads as new: \(daniel.label)")
-        let become = app.buttons[CoachIDs.become]
-        scrollUntilHittable(become, maxSwipes: 8)
-        XCTAssertFalse(segment.buttons["Coaching"].exists, "nobody who is no coach is offered Coaching")
-        become.tap()
+        let doors = app.buttons.matching(identifier: CoachIDs.become)
+        XCTAssertEqual(doors.count, 1, "while the card stands no row repeats the door under the list")
+    }
+
+    /// "Not now" puts the card away: the quiet row under the last coach is the way into coaching from then on. A
+    /// guest who takes it is asked to sign in first.
+    @MainActor
+    func testNotNowPutsTheCardAwayForTheRowUnderTheList() {
+        relaunchAsGuest()
+        openCoachesTab()
+        XCTAssertTrue(app.buttons[CoachIDs.lenaRow].waitForExistence(timeout: 10), "Find lists the coaches")
+        let card = app.descendants(matching: .any)[CoachDoorIDs.card]
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "the way into coaching stands first, as a card")
+
+        app.buttons[CoachDoorIDs.notNow].tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "Not now puts the card away")
+        let row = app.buttons[CoachIDs.become]
+        scrollUntilHittable(row, maxSwipes: 8)
+        XCTAssertTrue(row.label.contains("Coach on iskra"), "the quiet row under the list is the door now: \(row.label)")
+        XCTAssertEqual(app.buttons.matching(identifier: CoachIDs.become).count, 1, "the only one")
+
+        row.tap()
         XCTAssertTrue(app.buttons["Continue with Apple"].waitForExistence(timeout: 5), "a guest signs in before coaching")
-        XCTAssertFalse(app.navigationBars["What do you coach?"].exists, "the flow does not open for a guest")
+        XCTAssertFalse(app.navigationBars[CoachDoorIDs.introTitle].exists, "the flow does not open for a guest")
+    }
+
+    /// A guest who takes the door signs in and goes straight on into the flow, without finding the door again.
+    /// Cancelled on its first page, where nothing was typed, the flow closes without a question.
+    @MainActor
+    func testAGuestWhoSignsInAtTheDoorGoesStraightOnIntoTheFlow() {
+        relaunchAsGuest()
+        openCoachesTab()
+        let start = app.buttons[CoachIDs.become]
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "the card offers a guest the way into coaching")
+        start.tap()
+        let apple = app.buttons["Continue with Apple"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 5), "a guest signs in before coaching")
+        XCTAssertFalse(app.navigationBars[CoachDoorIDs.introTitle].exists, "the flow does not open for a guest")
+        apple.tap()
+
+        assertTheCoachFlowOpensOnItsFirstPage("the sign-in landed, and the flow opens by itself")
+        cancelTheCoachFlowOnItsFirstPage()
+        XCTAssertTrue(app.navigationBars["Coaches"].waitForExistence(timeout: 5), "back on the Coaches root")
+        XCTAssertTrue(app.buttons[CoachIDs.become].waitForExistence(timeout: 5), "where the door still stands")
     }
 
     /// The search narrows the loaded list on the device; a search nobody answers offers the way back.
@@ -176,7 +218,7 @@ final class LilyCoachesTests: LilyUITestCase {
 
     /// Opens the Coaches tab and Marta's page from her card.
     @MainActor
-    private func openMartasPage() {
+    func openMartasPage() {
         openCoachesTab()
         XCTAssertTrue(app.buttons[CoachIDs.lenaRow].waitForExistence(timeout: 10), "Find lists the coaches")
         // The cards are lazy: hers is in the tree only once a scroll reached it.

@@ -35,7 +35,7 @@ enum CoachingIDs {
     /// The mark of the hours the coach's grid leaves out, ending in the first time it skips.
     static let hoursGapPrefix = "coach-hours-gap-"
     static let weekNext = "coach-week-next"
-    /// The mock world's two requests and its confirmed session (`MockCoachFixtures`).
+    /// The mock world's two requests (`MockCoachFixtures`).
     static let piotrRequest = "b00c1e00-0000-4000-8000-000000000021"
     static let saraRequest = "b00c1e00-0000-4000-8000-000000000022"
 }
@@ -43,55 +43,43 @@ enum CoachingIDs {
 /// The coach's side against the mock world: becoming a coach through the paged flow, and, as the mock coach
 /// (`-mock-coach`), answering requests, changing a single day's hours and adding an offer.
 final class LilyCoachingTests: LilyUITestCase {
-    /// The way into coaching for someone who is no coach: the paged flow from the card under Find's list, a sport,
-    /// the name with a headline, an offer added on its page, a place from its suggestion and the offered hours.
-    /// An account without a name of its own cannot go on without one, nor under the name every account starts
-    /// with. Sent, the flow closes on the Coaching pane, which has no request yet, and Find lists the new coach
-    /// under their name.
+    /// The way into coaching for someone who is no coach: the card that stands first on Find starts the paged
+    /// flow. Its first page says how coaching works and asks nothing; then a sport, the name with a headline, an
+    /// offer added on its page, a place from its suggestion, the offered hours, and the last look, which draws
+    /// the card and the prices a player will find and sends the profile. An account without a name of its own
+    /// cannot go on without one, nor under the name every account starts with. Sent, the flow stands on its
+    /// end, which says it worked; its button closes the flow on the Coaching pane, which has no request yet, and
+    /// Find lists the new coach under their name.
     @MainActor
     func testBecomingACoachLandsOnCoaching() {
         tapSignInWithApple()
         openCoachesTab()
         XCTAssertTrue(app.buttons[CoachIDs.lenaRow].waitForExistence(timeout: 10), "Find lists the coaches")
-        tapAfterScrolling(app.buttons[CoachIDs.become])
+        XCTAssertTrue(app.descendants(matching: .any)[CoachDoorIDs.card].waitForExistence(timeout: 10),
+                      "the way into coaching stands first, as a card")
+        tapAfterScrolling(app.buttons[CoachIDs.become], direction: .down)
+        assertTheCoachFlowOpensOnItsFirstPage("the card's start opens the flow")
+        tapNext()
 
-        waitForWizardStep("What do you coach?")
         let next = app.buttons["create-next"]
-        XCTAssertFalse(next.isEnabled, "no sport, no way on")
-        app.buttons["interest-tennis"].tap()
-        tapNext()
-
-        waitForWizardStep("About you")
-        let name = app.textFields[CoachingIDs.name]
-        XCTAssertTrue(waitForKeyboardFocus(name), "an account without a name starts in the name field")
-        enter("Club coach, beginners welcome", into: app.textFields[CoachingIDs.headline])
-        XCTAssertFalse(next.isEnabled, "no name, no way on")
-        XCTAssertTrue(labelled("Enter your name").waitForExistence(timeout: 5), "the step says what it waits for")
-        enter("Player", into: name)
-        XCTAssertTrue(labelled("Choose a name other players will see").waitForExistence(timeout: 5),
-                      "the name every account starts with is nobody's own")
-        XCTAssertFalse(next.isEnabled, "and no way on either")
-        replaceText(in: name, with: "Ada Lovelace")
-        tapNext()
-
+        fillSportAndAbout(next: next)
         fillOffersPlaceAndHours(next: next)
+        tapNext()
+        lookOverWhatPlayersWillSee()
         let submit = app.buttons[CoachingIDs.wizardSubmit]
         assertBecomesEnabled(submit, "a complete profile can be sent")
         submit.tap()
 
-        let segment = app.segmentedControls[CoachBookingIDs.segment]
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), "the flow closes on the tab's root")
-        XCTAssertTrue(waitUntil(segment.buttons["Coaching"], holds: "isSelected == true"), "with Coaching showing")
-        XCTAssertTrue(app.descendants(matching: .any)[CoachingIDs.noRequests].waitForExistence(timeout: 10),
-                      "a new coach has no request yet")
-        XCTAssertTrue(app.buttons[CoachingIDs.schedule].exists, "and the way to the schedule")
-        segment.buttons["Find"].tap()
+        leaveTheEndForCoaching()
+        showCoachPane(.find)
         let own = app.buttons[CoachingIDs.ownRow]
         scrollUntilHittable(own, maxSwipes: 8)
         XCTAssertTrue(own.label.contains("Ada Lovelace"), "Find lists the coach under their name: \(own.label)")
+        XCTAssertFalse(app.descendants(matching: .any)[CoachDoorIDs.card].exists, "and offers a coach no way into coaching")
     }
 
-    /// The flow's last three steps: an offer added on its page, a place from its suggestion, the offered hours.
+    /// The flow's last three steps that ask something: an offer added on its page, a place from its suggestion,
+    /// the offered hours.
     @MainActor
     private func fillOffersPlaceAndHours(next: XCUIElement) {
         waitForWizardStep("What do you offer?")
@@ -108,8 +96,10 @@ final class LilyCoachingTests: LilyUITestCase {
         XCTAssertTrue(app.buttons[CoachingIDs.firstRule].waitForExistence(timeout: 5), "a first rule is offered")
     }
 
-    /// A request is approved and stands with the confirmed sessions; another is declined after the confirmation
-    /// and is gone.
+    /// A request is approved on the invitation's sheet and stands with the confirmed sessions; another is
+    /// declined after the confirmation and is gone. The heading and the pane's title count each answer down
+    /// from four, the two requests, the pack Piotr asks for and the new time Felix proposed, to the pack's
+    /// request and that proposal, which the pane cannot answer.
     @MainActor
     func testARequestIsApprovedAndAnotherDeclined() {
         openCoaching()
@@ -117,12 +107,18 @@ final class LilyCoachingTests: LilyUITestCase {
         XCTAssertTrue(piotr.waitForExistence(timeout: 10), "Piotr's request waits")
         XCTAssertTrue(labelled("Second session, still the serve").exists || piotr.label.contains("serve"),
                       "the card carries the note")
-        XCTAssertTrue(app.staticTexts["Requests (2)"].exists, "the section counts the requests")
+        let count = app.staticTexts[CoachingPaneIDs.requestsCount]
+        XCTAssertTrue(waitUntil(count, holds: "label == %@", "4"),
+                      "the heading counts what waits: two requests, a pack asked for and a new time: \(count.label)")
+        assertCoachPane(.coaching, counts: 4, "and so does the pane's title")
 
         let approve = app.buttons[CoachingIDs.approvePrefix + CoachingIDs.piotrRequest]
         scrollUntilHittable(approve, maxSwipes: 4)
         approve.tap()
+        approveOnTheInvitation()
         XCTAssertTrue(piotr.waitForNonExistence(timeout: 10), "an approved request is no longer one to answer")
+        XCTAssertTrue(waitUntil(count, holds: "label == %@", "3"), "and the count follows")
+        assertCoachPane(.coaching, counts: 3, "in the pane's title too")
         let confirmed = app.descendants(matching: .any)[CoachingIDs.sessionPrefix + CoachingIDs.piotrRequest]
         scrollUntilHittable(confirmed, maxSwipes: 6)
         XCTAssertTrue(confirmed.exists, "it stands with the confirmed sessions")
@@ -136,8 +132,13 @@ final class LilyCoachingTests: LilyUITestCase {
         decline.tap()
         confirm("Decline")
         XCTAssertTrue(sara.waitForNonExistence(timeout: 10), "a declined request is gone")
-        XCTAssertTrue(app.descendants(matching: .any)[CoachingIDs.noRequests].waitForExistence(timeout: 5),
-                      "and nothing waits any more")
+        XCTAssertTrue(waitUntil(count, holds: "label == %@", "2"), "which leaves two things to answer")
+        assertCoachPane(.coaching, counts: 2, "as the pane's title says")
+        XCTAssertTrue(app.descendants(matching: .any)[CoachingPackIDs.requestPrefix + CoachingPackIDs.piotrRequest].exists,
+                      "the pack Piotr asks for, which has answers of its own")
+        XCTAssertTrue(app.buttons[CoachingPaneIDs.proposalPrefix + CoachingPaneIDs.felixSession].exists,
+                      "and the new time Felix proposed, which is answered on his session's page")
+        XCTAssertFalse(app.staticTexts[CoachingIDs.noRequests].exists, "so the pane does not say that nothing waits")
     }
 
     /// On the schedule a tap closes an open half hour of one date, which marks the day; resetting the day brings
@@ -146,7 +147,7 @@ final class LilyCoachingTests: LilyUITestCase {
     func testAHalfHourIsClosedAndTheDayReset() {
         openCoaching()
         tapAfterScrolling(app.buttons[CoachingIDs.schedule])
-        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 5), "the row opens the schedule")
+        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 5), "the chip opens the schedule")
         XCTAssertTrue(app.descendants(matching: .any)[CoachingIDs.rules].waitForExistence(timeout: 5),
                       "general availability stands on top")
         // The coming week: every half hour in it is ahead, whatever day and hour the test runs at.
@@ -181,7 +182,7 @@ final class LilyCoachingTests: LilyUITestCase {
     func testAGapOnTheGridDrawsItsHoursToOpen() {
         openCoaching()
         tapAfterScrolling(app.buttons[CoachingIDs.schedule])
-        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 5), "the row opens the schedule")
+        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 5), "the chip opens the schedule")
         tapAfterScrolling(app.buttons[CoachingIDs.weekNext])
         let gaps = NSPredicate(format: "identifier BEGINSWITH %@", CoachingIDs.hoursGapPrefix)
         let firstGap = app.buttons.matching(gaps).firstMatch
@@ -211,7 +212,7 @@ final class LilyCoachingTests: LilyUITestCase {
     func testAnOfferIsAdded() {
         openCoaching()
         tapAfterScrolling(app.buttons[CoachingIDs.offers])
-        XCTAssertTrue(app.navigationBars["Offers"].waitForExistence(timeout: 5), "the row opens the offers")
+        XCTAssertTrue(app.navigationBars["Offers"].waitForExistence(timeout: 5), "the chip opens the offers")
         XCTAssertTrue(offerRow(named: "Lesson").waitForExistence(timeout: 5), "the coach's offer is listed")
 
         addOffer(named: "Doubles clinic", price: "25")
@@ -219,19 +220,16 @@ final class LilyCoachingTests: LilyUITestCase {
         XCTAssertTrue(offerRow(named: "Doubles clinic").waitForExistence(timeout: 10), "the new offer is listed")
     }
 
-    /// Signs in as the mock coach and shows the Coaching pane.
+    /// Signs in as the mock coach and shows the Coaching pane. The pane's title carries the number of things
+    /// that wait for the coach's answer once they are read ("Coaching · 4"), so the segment is found by the pane.
     @MainActor
-    private func openCoaching() {
+    func openCoaching() {
         relaunch(appending: "-mock-coach")
         tapSignInWithApple()
         openCoachesTab()
-        let segment = app.segmentedControls[CoachBookingIDs.segment]
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), "the root offers its panes")
-        let coaching = segment.buttons["Coaching"]
-        XCTAssertTrue(coaching.waitForExistence(timeout: 10), "a coach is offered Coaching")
-        coaching.tap()
+        showCoachPane(.coaching)
         XCTAssertTrue(app.descendants(matching: .any)[CoachingIDs.requests].waitForExistence(timeout: 10),
-                      "the pane opens on the requests")
+                      "the pane opens on what is to answer")
     }
 
     /// Opens the editor of a new offer from the list on screen, fills it and saves it.

@@ -1,27 +1,35 @@
 import Foundation
 
 /// The repositories of the coaches feature, built together in `Repositories` so a mock run stays in memory
-/// throughout: the three boundaries answer from the Laurel backend, or from one mock world.
+/// throughout: the four boundaries answer from the Laurel backend, or from one mock world.
 struct CoachRepositories {
     /// The anonymous reads: the list, a coach's page, slots and reviews.
     let coaches: any CoachRepository
     /// The caller's own coach, its schedule and per-date hours.
     let myCoach: any MyCoachRepository
     let bookings: any BookingRepository
+    /// Session packs: asking for one, the caller's packs on each side and the answers.
+    let packs: any PackRepository
     /// Whether the review prompt is raised over the shell by itself: always against the backend, and in a mock run
     /// only when the launch asks for it, so no other walk of the mock world meets a sheet.
     var raisesReviewPrompt = true
 
-    static func remote(client: any APIClient) -> CoachRepositories {
+    /// `logger` is where the packs boundary says that the backend serves no packs yet.
+    static func remote(client: any APIClient, logger: any Logging) -> CoachRepositories {
         CoachRepositories(coaches: RemoteCoachRepository(client: client),
                           myCoach: RemoteMyCoachRepository(client: client),
-                          bookings: RemoteBookingRepository(client: client))
+                          bookings: RemoteBookingRepository(client: client),
+                          packs: RemotePackRepository(client: client, logger: logger))
     }
 
-    /// One mock world behind all three, so a request holds its time on the coach's slots and a review moves the
+    /// One mock world behind all four, so a request holds its time on the coach's slots and a review moves the
     /// rating; the inbox, chat and moderation mocks read the same world.
     static func mock(world: MockCoachRepository, raisesReviewPrompt: Bool = false) -> CoachRepositories {
-        CoachRepositories(coaches: world, myCoach: world, bookings: world, raisesReviewPrompt: raisesReviewPrompt)
+        CoachRepositories(coaches: world,
+                          myCoach: world,
+                          bookings: world,
+                          packs: world,
+                          raisesReviewPrompt: raisesReviewPrompt)
     }
 }
 
@@ -60,11 +68,18 @@ struct CoachDependencies {
     let myBookings: MyBookingsStore
     /// The one source of the caller's own coach.
     let myCoach: MyCoachStore
-    /// Where every screen sends a booking write.
-    let bookingWriter: BookingWriter
+    /// The one source of the caller's packs, the ones they asked for and the ones asked of them as a coach.
+    /// Built here, for the booking writer: a write on a pack's session moves that pack's count. The pack
+    /// writes are in `PackDependencies`, which holds this same store.
+    let myPacks: MyPacksStore
+    /// What the booking writes answered for the caller as a coach, which the Coaching pane shows at once.
+    let coachAnswers: CoachAnswerLedger
+    /// Where every screen sends a booking write: the booking writer, which also keeps what it answers for the
+    /// coach's side.
+    let bookingWriter: any BookingWriting
     /// The review sheet's one presentation and the prompt that raises it.
     let reviewPrompt: ReviewPrompt
-    /// Where a notice about a booking leads.
+    /// Where a notice about a booking or a pack leads.
     let bookingNotices: BookingNoticeOpener
     /// The coaches read this session, which a coach's page starts from, and what fills it ahead of a tap on a
     /// booking's card.
@@ -92,12 +107,22 @@ struct CoachDependencies {
                                errorCenter: errorCenter,
                                logger: logger,
                                snapshots: snapshots)
-        bookingWriter = BookingWriter(repository: repositories.bookings,
-                                      store: myBookings,
-                                      changes: changes,
-                                      identity: identity,
-                                      errorCenter: errorCenter,
-                                      logger: logger)
+        let myPacks = MyPacksStore(repository: repositories.packs,
+                                   identity: identity,
+                                   changes: changes,
+                                   errorCenter: errorCenter,
+                                   logger: logger)
+        self.myPacks = myPacks
+        let coachAnswers = CoachAnswerLedger(logger: logger)
+        self.coachAnswers = coachAnswers
+        let writer = BookingWriter(repository: repositories.bookings,
+                                   store: myBookings,
+                                   packs: myPacks,
+                                   changes: changes,
+                                   identity: identity,
+                                   errorCenter: errorCenter,
+                                   logger: logger)
+        bookingWriter = CoachSideBookingWriter(writer: writer, answers: coachAnswers, identity: identity, changes: changes)
         reviewPrompt = ReviewPrompt(bookings: myBookings,
                                     identity: identity,
                                     snapshots: snapshots,
@@ -105,20 +130,25 @@ struct CoachDependencies {
                                     raisesPrompt: repositories.raisesReviewPrompt && navigation.shows(.coaches),
                                     logger: logger)
         bookingNotices = BookingNoticeOpener(coach: myCoach, changes: changes, navigation: navigation, logger: logger)
-        let cache = InMemoryCoachCache(logger: logger)
-        self.cache = cache
-        preloader = CoachPreloader(repository: repositories.coaches,
-                                   cache: cache,
-                                   identity: identity,
-                                   changes: changes,
-                                   logger: logger)
+        let ahead = Self.makeFetchAhead(of: repositories.coaches, identity: identity, changes: changes, logger: logger)
+        (cache, preloader) = (ahead.cache, ahead.preloader)
         // The review is the shell's second sheet: a route that lowers the profile sheet lowers it too.
         navigation.lowersReviewSheet = { [reviewPrompt] in reviewPrompt.lower() }
     }
 
+    /// The session's cache of coaches and the fetch-ahead that fills it.
+    private static func makeFetchAhead(of repository: any CoachRepository,
+                                       identity: any IdentityProvider,
+                                       changes: ChangeTracker,
+                                       logger: any Logging) -> (cache: InMemoryCoachCache, preloader: CoachPreloader) {
+        let cache = InMemoryCoachCache(logger: logger)
+        return (cache, CoachPreloader(repository: repository, cache: cache, identity: identity, changes: changes, logger: logger))
+    }
+
     /// Everything here that holds state for the signed-in user; `SessionController` tells them when the session
-    /// ends. The fetch-ahead and the cache it fills are told in one turn, so their order decides nothing.
-    var sessionObservers: [any SessionObserver] { [myBookings, myCoach, reviewPrompt, preloader, cache] }
+    /// ends. The fetch-ahead and the cache it fills are told in one turn, so their order decides nothing. The
+    /// caller's packs are told through `PackDependencies`, once.
+    var sessionObservers: [any SessionObserver] { [myBookings, myCoach, reviewPrompt, preloader, cache, coachAnswers] }
 }
 
 /// What a coaching screen takes from the composition root: the three boundaries for its own reads, the two stores
@@ -136,15 +166,18 @@ extension AppDependencies {
     var coachCache: any CoachCache { coaches.cache }
     var coachPreloader: any CoachPreloading { coaches.preloader }
 
-    /// What a notice about a booking reaches, wired once the coaches collaborators exist: a tapped notification
-    /// opens its pane, and a notice that arrives live in the inbox makes everything of coaches stale, so My sessions
-    /// and the Coaching pane show what it says. The profile's rename is wired here too.
+    /// What a notice about a booking or a pack of sessions reaches, wired once the coaches collaborators exist: a
+    /// tapped notification opens its pane, and a notice that arrives live in the inbox makes everything of coaches
+    /// stale, so My sessions and the Coaching pane show what it says; so does a session's or a pack's row that
+    /// arrives for a conversation that is not open. The profile's rename is wired here too.
     func wireBookingNotices() {
         push.coordinator.bookingNotices = coaches.bookingNotices
+        push.coordinator.packNotices = packNotices
         let changes = coaches.changes
         groups.inbox.onLiveItem = { item in
-            if item.booking != nil { changes.recordChange() }
+            if item.booking != nil || item.pack != nil { changes.recordChange() }
         }
+        groups.realtime.coachChanges = changes
         // A coach is listed under the account's name: a rename makes the caller's own coach stale.
         profile.onRenamed = { [myCoach = coaches.myCoach] in myCoach.markStale() }
     }
@@ -188,7 +221,8 @@ extension AppDependencies {
                            recorder: interactionRecorder,
                            logger: logger,
                            cache: coachCache,
-                           onChange: lists.coaches.replace)
+                           onChange: lists.coaches.replace,
+                           onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) })
     }
 
     /// The pushed list of all of a coach's reviews, continuing from what the page had loaded.
@@ -209,19 +243,29 @@ extension AppDependencies {
     /// The schedule page of a coach. A request that went through lands the caller on My sessions, at the tab's root.
     func makeCoachScheduleViewModel(for destination: CoachScheduleDestination) -> CoachScheduleViewModel {
         CoachScheduleViewModel(coach: destination.coach,
+                               offerID: destination.offerID,
                                repository: coachRepository,
                                writer: bookingWriter,
                                bookings: myBookings,
+                               packs: myPacks,
                                changes: coachChanges,
                                errorCenter: errorCenter,
+                               messaging: makeSessionMessenger(),
                                logger: logger,
                                onBooked: { [navigation] _ in navigation.showCoaches(.mySessions) })
     }
 
-    /// My sessions: the bookings store as an agenda, the cancel of a booking, and the fetch-ahead of the cards'
-    /// coaches.
+    /// My sessions: the bookings store as an agenda, the cancel of a booking, the fetch-ahead of the cards'
+    /// coaches, and where the cards lead: the session's own page and the conversation with its coach, both on
+    /// the tab's stack.
     func makeMySessionsViewModel() -> MySessionsViewModel {
-        MySessionsViewModel(store: myBookings, writer: bookingWriter, logger: logger, preloader: coachPreloader)
+        MySessionsViewModel(store: myBookings,
+                            writer: bookingWriter,
+                            logger: logger,
+                            preloader: coachPreloader,
+                            routes: MySessionsViewModel.Routes(messaging: makeSessionMessenger(),
+                                                               identity: identity,
+                                                               navigation: navigation))
     }
 
     /// The caller's coach profile as a draft: a new one for the wizard, the stored one for the editors behind the
@@ -234,36 +278,15 @@ extension AppDependencies {
         return CoachProfileEditor(store: myCoach, names: profile, services: services, errorCenter: errorCenter, logger: logger)
     }
 
-    /// The become-a-coach flow. With the coach stored the caller lands on the Coaching pane, at the tab's root.
+    /// The become-a-coach flow. With the coach stored the caller lands on the Coaching pane, at the tab's root,
+    /// under the flow's end, which offers the notification permission and leads on to the pane or to the
+    /// schedule over it, where single days are blocked.
     func makeCoachWizardModel() -> CoachWizardModel {
         CoachWizardModel(editor: makeCoachProfileEditor(),
                          logger: logger,
-                         onDone: { [navigation] _ in navigation.showCoaches(.coaching) })
-    }
-
-    /// The Coaching pane: the coach's bookings, their answers and cancels, and the chat with whoever booked, which
-    /// is pushed on the tab's path: the pane is the stack's root, and a landing must find the chat on the path.
-    func makeCoachingDashboardViewModel() -> CoachingDashboardViewModel {
-        CoachingDashboardViewModel(repository: bookingRepository,
-                                   identity: identity,
-                                   writer: bookingWriter,
-                                   store: myCoach,
-                                   conversations: makeConversationStarter(),
-                                   changes: coachChanges,
-                                   errorCenter: errorCenter,
-                                   logger: logger,
-                                   onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) })
-    }
-
-    /// The coach's own schedule page. A tap on a requested half hour lands on the Coaching pane, where the
-    /// requests stand first.
-    func makeCoachingScheduleViewModel() -> CoachingScheduleViewModel {
-        CoachingScheduleViewModel(repository: myCoachRepository,
-                                  store: myCoach,
-                                  changes: coachChanges,
-                                  errorCenter: errorCenter,
-                                  logger: logger,
-                                  onOpenRequest: { [navigation] _ in navigation.showCoaches(.coaching) })
+                         notifications: makeNotificationsViewModel(),
+                         onDone: { [navigation] _ in navigation.showCoaches(.coaching) },
+                         onSchedule: { [navigation] in navigation.pushOnCoaches(CoachingDestination.schedule) })
     }
 
     /// Find's filter as last set, forgotten on a fresh start (`-reset-session`) like Explore's.

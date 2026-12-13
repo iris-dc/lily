@@ -13,7 +13,7 @@ extension LilyIPadTests {
         let lena = app.buttons[CoachIDs.lenaRow]
         let tomasz = app.buttons[CoachIDs.tomaszRow]
         XCTAssertTrue(lena.waitForExistence(timeout: 10) && tomasz.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.segmentedControls[CoachBookingIDs.segment].buttons["Find"].isSelected, "the root opens on Find")
+        XCTAssertTrue(coachPane(.find).isSelected, "the root opens on Find")
         waitUntilHittableAndStill(lena)
         let usable = app.scrollViews.firstMatch.frame.maxX - lena.frame.minX
         if usable >= 2 * cardMinWidth + cardSpacing {

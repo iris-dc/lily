@@ -1,9 +1,13 @@
 import Foundation
 
-/// The coaches world in memory, for previews, UI tests and `-mock-events` runs: one instance behind the three
-/// boundaries (`CoachRepository` here, `MyCoachRepository` in `+MyCoach`, `BookingRepository` in `+Bookings`), so a
-/// request holds its time on the coach's slots, an approval moves the count and a review moves the rating, as on the
-/// backend. The rules are the backend's (`SlotCalendar`, expiry and review eligibility on read, the pending cap).
+/// The coaches world in memory, for previews, UI tests and `-mock-events` runs: one instance behind the four
+/// boundaries (`CoachRepository` here, `MyCoachRepository` in `+MyCoach`, `BookingRepository` in `+Bookings`,
+/// `PackRepository` in `+Packs`, with what its rows read as in `+PackRules`), so a request holds its time on the
+/// coach's slots, an approval moves the count, a review moves the rating and a session booked from a pack is one
+/// fewer left in it, as on the backend. The rules are the backend's (`SlotCalendar`, expiry and review
+/// eligibility on read, the pending cap, the message an approval carries and the coach's usual text for it, a
+/// proposed new time with the half hours it holds and the starts a booking may move to, the coach's notes on a
+/// finished session, an offer's packs and the packs people hold).
 /// The caller is `MockCoachFixtures.callerMarker` in every stored row and whoever `identity` names on the way out,
 /// so one set of fixtures serves any mock sign-in. The word filter and blocks are not mirrored.
 final class MockCoachRepository: CoachRepository {
@@ -18,6 +22,22 @@ final class MockCoachRepository: CoachRepository {
     /// When a request was declined, or withdrawn before an answer, by booking id: such a request leaves the lists
     /// `AppConfig.Coaches.requestRetention` later.
     var withdrawnAt: [String: Date] = [:]
+    /// What a coach wrote with an approval, by booking id.
+    var sentInvitations: [String: String] = MockCoachFixtures.seededInvitations
+    /// The last new time of a booking that was taken and the side that took it, by booking id: how a repeated
+    /// accept is told from an accept with nothing to accept, or of another proposal.
+    var acceptedProposals: [String: AcceptedProposal] = [:]
+    /// The start a booking was first asked for, by booking id, once its session moved: what a replay of its
+    /// request is held against.
+    var requestedStarts: [String: Date] = [:]
+    /// The new times of a booking that no longer wait for an answer, oldest first, by booking id: what the
+    /// conversation of the two tells of each.
+    var endedProposals: [String: [EndedProposal]] = [:]
+    /// The packs people asked for, by id, without what they have used: a read counts that from the bookings.
+    var storedPacks: [String: SessionPack]
+    /// How often a pack's row or its sessions changed, by pack id: what a booking request from the pack is
+    /// written against, so two that race for one session cannot both take it.
+    var packVersions: [String: Int] = [:]
     let identity: any IdentityProvider
     /// Where the caller's display name is read for a save of their coach; a world built without one (a test of
     /// something else) asks for no name.
@@ -37,6 +57,7 @@ final class MockCoachRepository: CoachRepository {
         storedCoaches = coaches
         storedBookings = MockCoachFixtures.bookings(coaches: coaches, now: moment, callerIsCoach: callerIsCoach)
         storedReviews = MockCoachFixtures.reviews(now: moment)
+        storedPacks = MockCoachFixtures.packs(coaches: coaches, now: moment, callerIsCoach: callerIsCoach)
         self.identity = identity
         self.logger = logger
         self.now = now
@@ -97,6 +118,12 @@ final class MockCoachRepository: CoachRepository {
             .sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
     }
 
+    /// What the coach sent with the approval of a booking: the message that follows the confirmation in the
+    /// conversation of the two. `nil` for an approval without one.
+    func invitationMessage(for bookingID: String) -> String? {
+        sentInvitations[bookingID]
+    }
+
     /// Whether the coach has a review under this id, for a report of it; a coach who is not there is
     /// `COACH_NOT_FOUND`.
     func holdsReview(_ reviewID: String, ofCoach coachID: String) throws -> Bool {
@@ -122,25 +149,28 @@ final class MockCoachRepository: CoachRepository {
         return coach
     }
 
-    /// The backend's slot rules over the coach's hours, overrides and the half hours its bookings hold right now.
-    func calendar(of coach: Coach) -> SlotCalendar {
+    /// The backend's slot rules over the coach's hours, overrides and the half hours its bookings hold right now:
+    /// each booking's own, and the ones proposed for it while that proposal stands. `bookingID` leaves one
+    /// booking's half hours out, so a new time for it is judged as if it held nothing.
+    func calendar(of coach: Coach, leavingOut bookingID: String? = nil) -> SlotCalendar {
         let moment = now()
         let held = storedBookings.values
-            .filter { $0.coachId == coach.id && $0.holdsTime(now: moment) }
-            .flatMap { SlotCalendar.halfHours(from: $0.startsAt, minutes: $0.offer.minutes) }
+            .filter { $0.coachId == coach.id && $0.id != bookingID }
+            .flatMap { $0.heldHalfHours(now: moment) }
         return SlotCalendar(zone: coach.zone,
                             weeklyHours: coach.weeklyHours ?? [],
                             overrides: storedOverrides[coach.id] ?? [:],
                             held: Set(held))
     }
 
-    /// The coach as a reader gets it: `nextFreeAt` for the shortest offer (none while paused), the general hours for
-    /// the owner alone, the marker swapped for the caller.
+    /// The coach as a reader gets it: `nextFreeAt` for the shortest offer (none while paused), the general hours
+    /// and the usual invitation for the owner alone, the marker swapped for the caller.
     func read(_ coach: Coach, asOwner: Bool = false) -> Coach {
         let nextFree = coach.listed
             ? coach.shortestOffer.flatMap { calendar(of: coach).nextFree(minutes: $0.minutes, now: now()) }
             : nil
-        return coach.read(nextFreeAt: nextFree, includingHours: asOwner)
+        let shown = asOwner ? coach : coach.settingInvitationText(nil)
+        return shown.read(nextFreeAt: nextFree, includingHours: asOwner)
             .replacingUser(MockCoachFixtures.callerMarker, with: identity.currentUserID)
     }
 }

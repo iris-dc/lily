@@ -19,7 +19,7 @@ enum CoachReviewIDs {
 
 /// Reviews and booking notices against the mock world: the prompt of a finished session (`-mock-review-prompt`),
 /// the two other ways to the same sheet, a review's report, and, as the mock coach (`-mock-coach`), a request's
-/// card in the inbox and in the conversation.
+/// card in the inbox and in the conversation, each opening the session's own page.
 final class LilyCoachReviewTests: LilyUITestCase {
     private static let question = "How was your session with Marta Kowalska?"
     private static let words = "On time and to the point."
@@ -38,9 +38,7 @@ final class LilyCoachReviewTests: LilyUITestCase {
         XCTAssertTrue(star.waitForNonExistence(timeout: 5), "Not now closes it")
 
         openCoachesTab()
-        let segment = app.segmentedControls[CoachBookingIDs.segment]
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), "the root offers its panes")
-        segment.buttons["My sessions"].tap()
+        showCoachPane(.mySessions)
         let rate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", CoachBookingIDs.ratePrefix)).firstMatch
         XCTAssertTrue(rate.waitForExistence(timeout: 10), "the finished session offers Rate")
         XCTAssertFalse(star.exists, "a session asked about is not asked about again")
@@ -60,8 +58,8 @@ final class LilyCoachReviewTests: LilyUITestCase {
         XCTAssertTrue(star.waitForNonExistence(timeout: 10), "a posted review closes the sheet")
         XCTAssertTrue(rate.waitForNonExistence(timeout: 10), "a rated session offers no Rate")
 
-        scrollUntilHittable(segment, direction: .down, maxSwipes: 4)
-        segment.buttons["Find"].tap()
+        scrollUntilHittable(coachPanes, direction: .down, maxSwipes: 4)
+        showCoachPane(.find)
         tapAfterScrolling(app.buttons[CoachIDs.martaRow])
         XCTAssertTrue(app.navigationBars["Marta Kowalska"].waitForExistence(timeout: 5), "the card opens the coach's page")
         dragUpUntilExists(labelled(Self.words), maxDrags: 10)
@@ -96,18 +94,21 @@ final class LilyCoachReviewTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Report review"].waitForExistence(timeout: 5), "the report flow opens for the review")
     }
 
-    /// A coach's inbox card of a request opens the Coaching pane; the conversation with the booker carries the
-    /// request as a card, which leads there too.
+    /// A coach's inbox card of a request opens the session's own page, where the request is answered, over the
+    /// Coaching pane; the conversation with the booker carries the request as a card, which leads to that page
+    /// too.
     @MainActor
-    func testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest() {
+    func testARequestsNoticeOpensItsSessionOverCoachingAndItsConversationShowsTheRequest() {
         relaunch(appending: "-mock-coach")
         tapSignInWithApple()
         openInbox()
         let notice = app.buttons[CoachReviewIDs.requestNotice]
         tapAfterScrolling(notice, "the inbox holds the request's notice", direction: .down)
-        let segment = app.segmentedControls[CoachBookingIDs.segment]
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), "the notice lands on the Coaches tab")
-        XCTAssertTrue(waitUntil(segment.buttons["Coaching"], holds: "isSelected == true"), "with Coaching showing")
+        assertTheRequestsSessionIsOpen("the notice opens the session it speaks of")
+        XCTAssertTrue(labelled("Second session, still the serve").exists, "with the note that came with the request")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(coachPanes.waitForExistence(timeout: 10), "Back leads to the Coaches tab's root")
+        assertCoachPaneIsShown(.coaching, "with Coaching showing")
         let requests = app.descendants(matching: .any)[CoachingIDs.requests]
         XCTAssertTrue(requests.waitForExistence(timeout: 10), "where the request waits for its answer")
 
@@ -123,16 +124,26 @@ final class LilyCoachReviewTests: LilyUITestCase {
         XCTAssertTrue(newest.label.contains("Second session, still the serve"), "with the note: \(newest.label)")
         scrollUntilHittable(newest, maxSwipes: 4)
         newest.tap()
-        XCTAssertTrue(requests.waitForExistence(timeout: 10), "the card leads to the Coaching pane")
-        XCTAssertTrue(waitUntil(segment.buttons["Coaching"], holds: "isSelected == true"))
-        // The conversation was opened from this very pane: the landing must leave it behind with its hold on
-        // the tab bar, not keep a root without one.
+        assertTheRequestsSessionIsOpen("the card leads to the session it speaks of")
+        // The conversation was opened from the Coaching pane: the landing must leave it behind with its hold on
+        // the tab bar, so the root under the session comes back with one.
         XCTAssertTrue(app.descendants(matching: .any)["chat-composer"].waitForNonExistence(timeout: 5),
                       "the conversation is left behind")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(requests.waitForExistence(timeout: 10), "Back leads to the Coaching pane")
+        assertCoachPaneIsShown(.coaching, "which is still the one the picker shows")
         XCTAssertTrue(homeTab.waitForExistence(timeout: 5), "and the tab bar is back")
         XCTAssertTrue(waitUntil(homeTab, holds: "isHittable == true"), "whole, with its other tabs to tap")
         homeTab.tap()
         XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 5), "which lead where they say")
+    }
+
+    /// The session's page of the request, as its coach sees it: titled, with the two answers.
+    @MainActor
+    private func assertTheRequestsSessionIsOpen(_ message: String) {
+        XCTAssertTrue(app.navigationBars["Session"].waitForExistence(timeout: 10), message)
+        XCTAssertTrue(app.buttons[SessionPageIDs.approve].waitForExistence(timeout: 10), "where the coach answers it")
+        XCTAssertTrue(app.buttons[SessionPageIDs.decline].exists, "either way")
     }
 
     /// The review's text, which a growing field exposes as a text view.

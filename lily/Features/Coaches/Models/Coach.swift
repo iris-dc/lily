@@ -16,6 +16,8 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     let locationName: String
     let latitude: Double
     let longitude: Double
+    /// Where exactly the coach meets people at their place ("Clubhouse door, court 3"); absent when none is set.
+    let meetingPoint: String?
     /// IANA id of the zone the coach's hours are local to, such as `Europe/Berlin`.
     let timeZone: String
     let offers: [CoachOffer]
@@ -30,6 +32,9 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     private(set) var nextFreeAt: Date?
     /// The general availability; only on the caller's own coach (`GET` and `PUT /api/me/coach`).
     private(set) var weeklyHours: [WeeklyHours]?
+    /// The text the coach usually sends with an approval; only on the caller's own coach, and absent when none
+    /// is kept.
+    private(set) var invitationText: String?
     let createdAt: Date
 
     init(id: String,
@@ -39,6 +44,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
          about: String = "",
          types: [EventType],
          place: EventLocation,
+         meetingPoint: String? = nil,
          timeZone: String,
          offers: [CoachOffer],
          rating: CoachRating = .none,
@@ -47,6 +53,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
          availableDays: [Int] = [],
          nextFreeAt: Date? = nil,
          weeklyHours: [WeeklyHours]? = nil,
+         invitationText: String? = nil,
          createdAt: Date) {
         self.id = id
         self.displayName = displayName
@@ -57,6 +64,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         locationName = place.name
         latitude = place.coordinate.latitude
         longitude = place.coordinate.longitude
+        self.meetingPoint = meetingPoint
         self.timeZone = timeZone
         self.offers = offers
         self.rating = rating
@@ -65,12 +73,13 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         self.availableDays = availableDays
         self.nextFreeAt = nextFreeAt
         self.weeklyHours = weeklyHours
+        self.invitationText = invitationText
         self.createdAt = createdAt
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, displayName, deleted, headline, about, types, locationName, latitude, longitude, timeZone, offers, rating,
-             sessionCount, listed, availableDays, nextFreeAt, weeklyHours, createdAt
+        case id, displayName, deleted, headline, about, types, locationName, latitude, longitude, meetingPoint, timeZone,
+             offers, rating, sessionCount, listed, availableDays, nextFreeAt, weeklyHours, invitationText, createdAt
     }
 
     /// Hand-written only to read a missing `about` as empty: the save may leave it out, and a coach who wrote nothing
@@ -86,6 +95,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         locationName = try container.decode(String.self, forKey: .locationName)
         latitude = try container.decode(Double.self, forKey: .latitude)
         longitude = try container.decode(Double.self, forKey: .longitude)
+        meetingPoint = try container.decodeIfPresent(String.self, forKey: .meetingPoint)
         timeZone = try container.decode(String.self, forKey: .timeZone)
         offers = try container.decode([CoachOffer].self, forKey: .offers)
         rating = try container.decode(CoachRating.self, forKey: .rating)
@@ -94,6 +104,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         availableDays = try container.decode([Int].self, forKey: .availableDays)
         nextFreeAt = try container.decodeIfPresent(Date.self, forKey: .nextFreeAt)
         weeklyHours = try container.decodeIfPresent([WeeklyHours].self, forKey: .weeklyHours)
+        invitationText = try container.decodeIfPresent(String.self, forKey: .invitationText)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
     }
 
@@ -152,8 +163,17 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         return copy
     }
 
-    /// The owner's save: everything a coach may set is the draft's; the rating, the count and the creation stay,
-    /// and the name is the account's as it stands at the save (`name`), or stays where none is given.
+    /// The coach with `text` as the usual invitation, or with none: it has a route of its own, apart from the
+    /// save.
+    func settingInvitationText(_ text: String?) -> Coach {
+        var copy = self
+        copy.invitationText = text
+        return copy
+    }
+
+    /// The owner's save: everything a coach may set is the draft's, a blank meeting point being none; the
+    /// rating, the count, the creation and the usual invitation stay, and the name is the account's as it
+    /// stands at the save (`name`), or stays where none is given.
     func saving(_ draft: CoachDraft, at coordinate: Coordinate, named name: String? = nil) -> Coach {
         Coach(id: id,
               displayName: name ?? displayName,
@@ -162,6 +182,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
               about: draft.about.trimmed,
               types: draft.types,
               place: EventLocation(name: draft.composedLocationName, coordinate: coordinate),
+              meetingPoint: draft.trimmedMeetingPoint,
               timeZone: draft.timeZone,
               offers: draft.trimmedOffers,
               rating: rating,
@@ -169,6 +190,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
               listed: draft.listed,
               availableDays: draft.weeklyHours.availableDays,
               weeklyHours: draft.weeklyHours,
+              invitationText: invitationText,
               createdAt: createdAt)
     }
 }
@@ -181,12 +203,30 @@ nonisolated struct CoachOffer: Identifiable, Hashable, Codable, Sendable {
     let minutes: Int
     /// Absent means free; a price keeps its own currency, as an event's.
     let price: Price?
+    /// Several sessions at one price, as the coach lists them; absent when there are none.
+    let packs: [OfferPack]?
 
-    init(id: String = CoachOffer.newID(), name: String, minutes: Int, price: Price? = nil) {
+    /// An offer without packs carries no key for them, so it is sent as it was before there were any.
+    init(id: String = CoachOffer.newID(), name: String, minutes: Int, price: Price? = nil, packs: [OfferPack]? = nil) {
         self.id = id
         self.name = name
         self.minutes = minutes
         self.price = price
+        self.packs = packs.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, minutes, price, packs
+    }
+
+    /// Hand-written only to read an empty list of packs as none, so an offer equals itself as it is sent.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try container.decode(String.self, forKey: .id),
+                  name: try container.decode(String.self, forKey: .name),
+                  minutes: try container.decode(Int.self, forKey: .minutes),
+                  price: try container.decodeIfPresent(Price.self, forKey: .price),
+                  packs: try container.decodeIfPresent([OfferPack].self, forKey: .packs))
     }
 
     var isFree: Bool { price?.isFree ?? true }

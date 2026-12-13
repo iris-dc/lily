@@ -104,7 +104,9 @@ struct ChatTranscript: View {
             .animation(.firstPageFade) { $0.opacity(firstPageReveal.isShown ? 1 : 0) }
         }
         .environment(\.viewerHero, hero)
-        .messageLinkOpening(MessageLinkOpener(inviteLinks: dependencies.inviteLinks, logger: dependencies.logger))
+        .messageLinkOpening(MessageLinkOpener(inviteLinks: dependencies.inviteLinks,
+                                              coachLinks: dependencies.coachLinks,
+                                              logger: dependencies.logger))
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { hero.viewport = $0 })
         .overlay { firstPageWait }
         .onChange(of: viewModel.isAwaitingHistory) { historyEnded() }

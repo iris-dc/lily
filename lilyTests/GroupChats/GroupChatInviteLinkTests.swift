@@ -82,8 +82,8 @@ struct GroupChatInviteLinkTests {
 
     /// The host is the API's, the one the entitlement associates the app with.
     @Test func theHostIsTheProductionAPIs() {
-        #expect(AppConfig.InviteLinks.host == AppConfig.API.productionBaseURL.host())
-        #expect(AppConfig.InviteLinks.host == "api.iskra.red" && AppConfig.InviteLinks.path == "/join")
+        #expect(AppConfig.AssociatedLinks.host == AppConfig.API.productionBaseURL.host())
+        #expect(AppConfig.AssociatedLinks.host == "api.iskra.red" && AppConfig.InviteLinks.path == "/join")
     }
 
     @Test func aTokenIsTwentyTwoBase64URLCharactersAndNothingMore() {

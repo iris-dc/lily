@@ -32,8 +32,10 @@ final class SystemRowContent {
             return AppBranding.Chat.tournamentCompleted(winner: message.text)
         case .messagePinned:
             return pinnedText(for: message)
-        case .bookingRequested:
-            return AppBranding.Coaches.Notice.requested(by: message.senderName, offer: message.booking?.offerName ?? "")
+        case .bookingRequested, .bookingUpdate, .packUpdate:
+            // A session's rows and a pack's are cards (`BookingRowView`, `PackRowView`); the one drawn as a line
+            // is an update this build cannot name, which says only that the session or the pack changed.
+            return message.kind.isPackNote ? AppBranding.Coaches.PackUpdate.updated : AppBranding.Coaches.BookingUpdate.updated
         case .poll:
             return message.poll?.question ?? ""
         case .text, .unknown:

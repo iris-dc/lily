@@ -35,7 +35,7 @@ struct Repositories {
                                             identity: identity,
                                             tokenProvider: tokenProvider,
                                             logger: logger),
-                            coaches: .remote(client: client),
+                            coaches: .remote(client: client, logger: logger),
                             devices: RemoteDeviceRepository(client: client),
                             pushRegistrar: SystemPushRegistrar(logger: logger))
     }

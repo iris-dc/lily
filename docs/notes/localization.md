@@ -204,3 +204,302 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   2026-12-08; all six are machine-written, and the round's captures are in English. For that read: pt «A
   carregar» is the European form, like «Introduza» of 2026-12-08, while «senha» of 2026-12-03 is the Brazilian
   word, so the catalog's Portuguese is not yet of one country.
+- 2026-12-11 — **The coaches round's first phase: 48 keys added, 10 removed (1,119 → 1,157).** Counted over the
+  catalog's JSON against `HEAD` (`git show HEAD:lily/Localizable.xcstrings`): 48 keys added, all at the tail, 10
+  removed, and no key that stayed changed a translation; `lily/InfoPlist.xcstrings` is untouched. English is the
+  key itself for 45 of the 48; the other three are named below. Every new key carries a value in ru, es, fr, uk,
+  pl and pt. What the strings are for is in `coaches.md`, same date.
+  **Added, a session's own page** (`AppBranding.Coaches.SessionPage`, `Config/AppBranding+Session.swift`; 16):
+  "Session", "Open session" (what the inbox card and the chat's request card read to VoiceOver), "Directions",
+  "Add to calendar", "Where it stands", "Note for the coach", "Requested (session)", "Waiting for %@'s answer",
+  "Waiting for your answer", "Confirmed by %@", "Confirmed by you", "Reminder an hour before", "Rate your
+  session", "Cancelled by the coach", "Cancelled by the client", "Cancelled by you".
+  **Added, the next session's card** (`AppBranding.Coaches.NextSession`, the same file; 1): "Your next session".
+  **Added, the ways into coaching** (`AppBranding.Coaches.Door`, `Config/AppBranding+CoachDoors.swift`; 4): "Set
+  your sports, prices and hours. You approve every booking.", "Start in 2 minutes", "My coaching", "Requests,
+  sessions and your hours".
+  **Added, the flow's intro, last look and end** (`AppBranding.Coaches.Become`, the same file; 20): "How
+  coaching works", "You say what you offer", "Sports, sessions with a length and a price, where you coach.",
+  "You set your hours", "Players only see the starts you are free for.", "You approve each request", "Nothing is
+  booked until you say yes. Paid on the spot.", "You talk in the app", "Every booking has its chat with the
+  player.", "This is what players see", "Edit profile", "Edit offers", "Edit hours", "You are a coach on iskra",
+  "Players near you can find you and ask for a session. You will get a notification for each request.", "Block
+  single days", "Holidays and days off", "Turn notifications on", "So a request never waits", "Open my
+  coaching".
+  **Added, the Coaching pane** (`AppBranding.Coaches.Dashboard`, `Config/AppBranding+CoachingToday.swift`; 7):
+  "To answer", "Nothing to answer", "No sessions today", "Your week", "%lld sessions", "%lld new clients", "Times
+  are in your coach profile's time zone: %@".
+  **Reused, not added:** the door's title and the row's are the existing "Coach on iskra", its "Not now" the
+  review sheet's, "Today" the chat's, the chips "Hours", "Offers" and "Profile" the existing words, the last
+  look's hours heading the event form's "When", a session card's "Message" the profile's, and the pane's count
+  in a segment's title ("Coaching · 2") is put together from the segment's name and the caption's dot, no key.
+  **Removed (10).** Eight from the Coaching pane as it was (`AppBranding.Coaches.Dashboard`): "Requests",
+  "Requests (%lld)", "No requests right now", "When someone asks for a session, it shows up here.", "%lld
+  sessions this week", "General hours and single days", "What people can book", "Sports, about you, place,
+  visibility". Two from the booking notices (`AppBranding.Coaches.Notice`): "Open Coaching", "Open My sessions".
+  **Role key and plurals.** `Requested (session)` has an explicit `en` value, "Requested": the first line of
+  "Where it stands" is a sentence about the request in four of the languages (ru «Заявка отправлена», uk «Заявку
+  надіслано», pl «Prośba wysłana», pt «Pedido feito»), where the schedule legend's existing "Requested" is a half
+  hour's label (ru «Заявка»). "%lld sessions" and "%lld new clients" carry plural variations in all seven
+  languages: one and other in en, es, fr and pt, one, few, many and other in ru, uk and pl ("%lld занятие /
+  занятия / занятий", "%lld trening / treningi / treningów"). The removed "%lld sessions this week" was the only
+  counted phrase the pane had.
+  **How it was written.** Each of the round's agents wrote its strings as a JSON file of its own and one merge
+  step put them into the catalog (`build-test-and-simulator.md`, same date), so the catalog was edited by one
+  hand. All 48 are machine-written. Register as the catalog has it: ru, uk, fr and pt address the user formally
+  (ru «Вы тренер в iskra», fr « Votre prochaine séance », pt «A sua próxima sessão»), es and pl informally (es
+  «Tu próxima sesión», pl «Twój następny trening»). The terms of 2026-12-07 are kept: a session is занятие /
+  sesión / séance / заняття / trening / sessão, a coach тренер / entrenador / coach / тренер / trener /
+  treinador. `scripts/l10n-check.py` passes on this tree (run 2026-12-11) and the json round trip still
+  reproduces the file byte for byte.
+  **Owed.** A native read of the 48 in the six languages, with the 219 of 2026-12-07, the three of 2026-12-08
+  and the six of 2026-12-10. For that read, seen while listing them: "Where it stands" is a noun in every
+  translation (ru and uk «Статус», es and pt «Estado», fr «Suivi», pl «Status»); "My coaching" is not literal
+  anywhere but in French (ru «Я тренирую», es «Como entrenador», pl «Jako trener», pt «Como treinador»), and
+  "Open my coaching" names the pane, in quotation marks in ru and uk («Открыть «Тренирую»», «Відкрити «Треную»»),
+  which must stay the segment's own word ("Coaching": «Тренирую», «Треную»), and as "my coach's panel" in es,
+  pl and pt, which is not the segment's word there («Entrenador», «Trener», «Treinador»); the steps that name
+  the coach put "тренера" / "trenera" before the name in ru, uk and pl ("Ждём ответа тренера %@"), so the name
+  stays in the nominative; Polish capitalises the pronoun in two values («Tak widzą Cię gracze», «Twojego
+  profilu trenera») and not in two others («twoją odpowiedź», «przez ciebie»); the Portuguese is European
+  throughout («A aguardar», «por si»). The round's captures are in English.
+- 2026-12-11 — **The coaches round's second phase: 26 keys added, none removed (1,157 → 1,183).** Counted over
+  the catalog's JSON against the first phase's tree (the snapshot under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/phase1-snapshot/`, since neither phase is
+  committed): 26 keys added, all at the tail, none removed, and no key that stayed changed a translation;
+  `lily/InfoPlist.xcstrings` is untouched. English is the key itself for all 26, none has plural variations, and
+  every one carries a value in ru, es, fr, uk, pl and pt. What the strings are for is in `coaches.md`, same
+  date, "Phase 2".
+  **Added, "Request sent" and "Say hello"** (`AppBranding.Coaches.RequestSent`,
+  `Config/AppBranding+RequestSent.swift`; 7): "Request sent", "Say hello", "It's my first session", "What should
+  I bring?", "Where exactly do we meet?", "Write to %@…", "Sent" (what VoiceOver says of a ready line that went).
+  **Added, the approval's invitation** (`AppBranding.Coaches.ApproveInvite`,
+  `Config/AppBranding+ApproveInvite.swift`; 8): "Approve and invite", "Your invitation to %@", "Hi %@, see you on
+  %@ at %@ at %@.", "The confirmation in your chat carries the place, directions and the calendar.", "Save as my
+  usual text", "Remove my usual text", "Approve and send", "Approve without a message".
+  **Added, the chat cards of a session** (`AppBranding.Coaches.BookingUpdate`,
+  `Config/AppBranding+BookingUpdates.swift`; 3): "Session updated", "You cancelled %@", "Calendar".
+  **Added, the meeting point** (`AppBranding.Coaches.MeetingPoint`, `Config/AppBranding+CoachContact.swift`; 4):
+  "Meeting point", "Clubhouse door, court 3" (the field's placeholder), "It shows on your coach page and on
+  every confirmed session.", "Meeting point: %@" (what VoiceOver reads for the line under a place).
+  **Added, a coach's page passed on** (`AppBranding.Coaches.Share`, the same file; 4): "Share your coach page",
+  "A link for your club, your clients, your bio", "Scan the code to open your page in iskra.", "QR code of your
+  coach page".
+  **Reused, not added:** the cards' captions and the other side's cancellation sentence are the booking
+  notices' (`AppBranding.Coaches.Notice`), "Directions" and what the card's Calendar reads aloud ("Add to
+  calendar") the session page's, the line under "Request sent" the request sheet's ("%@ approves each request
+  before it is booked."), Share the chat attachments' word, Copy and "Copied" the invite link's, Done the
+  app's and Cancel the forms', and the two length hints the forms' "too long" with the limit.
+  **Words that are sent to another person.** Two of the phase's strings do not stay on the screen that shows
+  them. A ready line of "Say hello" is sent to the coach as it stands, in the sender's app language
+  (`HelloLine.text`), and the invitation's first line is worded in the coach's app language and sent to the
+  person who booked. Whoever receives them reads the sender's language, as with any typed message.
+  **How it was written.** As in the first phase: a JSON file per agent, one merge step
+  (`build-test-and-simulator.md`, same date). All 26 are machine-written. Register as the catalog has it: ru,
+  uk, fr and pt address the user formally (ru «Поздоровайтесь», uk «Привітайтеся», fr « Dites bonjour », pt
+  «Diga olá»), es and pl informally (es «Saluda», pl «Przywitaj się»). The terms are kept: a session is занятие /
+  sesión / séance / заняття / trening / sessão. `scripts/l10n-check.py` passes on this tree (run 2026-12-11,
+  inside `./scripts/ci.sh lint`) and the json round trip still reproduces the file byte for byte.
+  **Owed.** A native read of the 26 in the six languages, with the 48 of the first phase and what was owed
+  before them. For that read, seen while listing them: the greeting takes four arguments by position
+  (`%1$@` to `%4$@`: the first name, the day, the time, the place) and keeps the English prepositions only in
+  es and fr; ru, uk, pl and pt set the day, the time and the place after a colon, divided by commas (ru
+  «Здравствуйте, %1$@! Жду вас: %2$@, %3$@, %4$@.»), so no case has to agree with a place's name, and it greets
+  the person formally in ru and uk and with «Cześć» in pl. "Write to %@…" puts "тренеру" / "trenera" before the
+  name in ru, uk and pl, as the first phase's steps do, so the name stays in the nominative. "You cancelled %@"
+  names the session and sets the offer in quotation marks in ru, uk and pl (ru «Вы отменили занятие «%@»»), and
+  the Polish value is in the present tense («Odwołujesz trening „%@”») where the others are in the past.
+- 2026-12-12 — **The coaches round's third phase: 51 keys added, 3 removed (1,183 → 1,231).** Counted over the
+  catalog's JSON against the second phase's tree (the snapshot under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/phase2-snapshot/`, since no phase is
+  committed): 51 keys added, three removed, and no key that stayed changed a translation;
+  `lily/InfoPlist.xcstrings` is untouched. None has plural variations, and every one carries a value in ru, es,
+  fr, uk, pl and pt. English is the key itself for 48; three are role keys with an English value of their own
+  (below). What the strings are for is in `coaches.md`, same date, "Phase 3".
+  **Added, a session's new time** (`AppBranding.Coaches.NewTime`, `Config/AppBranding+NewTime.swift`; 13): "New
+  time", "Now: %@", "Propose this time", "You proposed a new time", "A new time is proposed", "Waiting for %@",
+  "Withdraw", "Decline the new time?", "The coach is told, and the session keeps its time.", "The person is
+  told, and the session keeps its time.", "Withdraw the new time?", "The session keeps its time.", "The new
+  time was accepted before you withdrew it, so the session has moved."
+  **Added, a new time in the lists** (`AppBranding.Coaches.SessionProposals`,
+  `Config/AppBranding+SessionProposals.swift`; 5): "%@ proposes a new time", "Instead of %@", "New time
+  proposed: %@", and the two role keys "You proposed %@, waiting for %@ (the coach)" and "... (the client)",
+  each with the English value "You proposed %1$@, waiting for %2$@".
+  **Added, the notes** (`AppBranding.Coaches.Notes`, `Config/AppBranding+SessionNotes.swift`; 11): "Session
+  notes", "Homework", "Notes" (a card's mark), "Write down what you worked on and what to practise. Your client
+  reads it here.", "Write notes", the role key "edited (notes)" with the English value "edited", "What you
+  worked on", "Homework, optional", "Remove notes", "Remove these notes?", "Your client will no longer see
+  them."
+  **Added, the chat cards and the inbox's notices** (`AppBranding.Coaches.BookingUpdate`,
+  `Config/AppBranding+BookingUpdates.swift`; 11): "New time proposed", "New time confirmed", "New time
+  declined", "New time withdrawn", "%@ proposes a new time for %@", "You proposed a new time for %@", "%@
+  accepts the new time for %@", "%@ keeps its time", "%@ with %@ keeps its time", "%@ leaves notes on %@", "You
+  left notes on %@". The notes' caption there is the key "Session notes" again.
+  **Added, the Coaching pane and the coach's grid** (`Config/AppBranding+CoachingRecent.swift`; 2): "Recent
+  sessions", "Proposed time".
+  **Added, the refusals** (`ErrorMessageMapper+Coaches`; 8): "A new time is already waiting" over "It has to be
+  answered or withdrawn before another time is proposed.", "No new time to answer" over "The proposed time was
+  withdrawn or has passed.", "Not over yet" over "Notes can be written once the session has ended.", and "No
+  longer active" over "Nothing more can be changed about this booking.", which took the place of two that
+  left.
+  **Added, the switch's caption** (`AppBranding.Notifications.caption(for:)`; 1): "Session requests and answers,
+  cancellations, new times and notes".
+  **Removed (3):** "Nothing to cancel" and "This booking was declined or has expired." (`.bookingNotActive`
+  now answers more than a cancel) and "When a session is requested, confirmed, declined or cancelled" (the
+  caption above replaced it).
+  **Reused, not added:** Accept and Decline on the proposal's card are the inbox's, the way out of the two
+  questions the review's "Not now", Edit and Save on the notes the event editor's, "Show more" and "Show less"
+  under "Recent sessions" the Activity screen's and the groups list's, "Finished" on Today's line the
+  sessions' own, and the cancel of the removal's question the forms'.
+  **Why three role keys.** The card's line to the side that proposed names the other person after a verb. In
+  ru, uk and pl a name is not declined in the catalog, so the sentence says whose answer is awaited before the
+  name, "тренера" or "клиента", and that needs one key per role; es, fr and pt carry the same value under both.
+  The third, "edited (notes)", names in its key what was edited; no other key of the catalog says "edited".
+  **How it was written.** As in the first two phases: a JSON file per agent (`l10n/p3-*.json` in the reviews
+  folder, the fixes' among them), one merge step (`build-test-and-simulator.md`, 2026-12-11). All 51 are
+  machine-written. Register as the catalog has it: ru, uk, fr and pt address the user formally, es and pl
+  informally. The terms are kept: a session is занятие / sesión / séance / заняття / trening / sessão, and a
+  new time is новое время / nueva hora / nouvel horaire / новий час / nowy termin / novo horário throughout.
+  **Owed.** A native read of the 51 in the six languages, with the 74 of the first two phases and what was
+  owed before them. For that read, seen while listing them: ru, uk and pl name the session and set the offer
+  in quotation marks wherever a sentence takes an offer (ru «%1$@ предлагает новое время для занятия «%2$@»»),
+  as "You cancelled %@" does since phase 2, and turn "%@ keeps its time" round so that nothing agrees with the
+  offer (ru «Время занятия «%@» не меняется»). "Waiting for %@" sets the name after a colon in ru, uk and pl
+  (ru «Ждём ответа: %@»), so it stays in the nominative. The Polish "You proposed a new time" is a noun phrase
+  («Nowy termin zaproponowany przez ciebie»), which avoids a gendered past tense. "No longer active" is
+  feminine in pl, es and pt («Już nieaktywna», «Ya no está activa», «Não está mais ativa»), agreeing with the
+  booking, which the title does not name. In pt that title uses "não … mais" where the same phase's other
+  strings are European in form («A aguardar a resposta de %@», «deixará de as ver»): one of the two is out of
+  register. "What you worked on" addresses the coach in ru, uk and fr, speaks of the two together in pl and pt
+  («Nad czym pracowaliście», «O que trabalharam») and is impersonal in es («Lo que se trabajó»). "edited"
+  after the notes' moment is masculine singular in es and fr («editado», «modifié») beside notes that are
+  feminine plural in both; ru, uk and pl are impersonal («изменено», «змінено», «edytowano»).
+  `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh
+  lint` runs both, and its result is in the phase's verification (`coaches.md`, same date).
+- 2026-12-12 — **The coaches round's fourth phase (session packs): 68 keys added, 1 removed (1,231 → 1,298).**
+  Counted over the catalog's JSON against the third phase's tree (the snapshot under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-11-coaches/phase3-snapshot/`, since no phase is
+  committed): 68 keys added, one removed, and no key that stayed changed a translation;
+  `lily/InfoPlist.xcstrings` is untouched. Every one carries a value in ru, es, fr, uk, pl and pt, English is
+  the key itself for all 68 (no role key), and seven have plural variations (below). What the strings are for
+  is in `coaches.md`, same date, "Phase 4".
+  **Added, the coach's side** (`AppBranding.Coaches.CoachPacks`, `Config/AppBranding+CoachPacks.swift`; 16):
+  "Packs", "Several sessions at one price. People ask for a pack, and you approve each request.", "Add pack",
+  "Remove pack", "Price for the pack", "That is as many packs as an offer can list.", "saves %@" (removed
+  2026-12-13, see below), "Asks for a
+  pack", "Decline this pack request?", "The person is told, and no session is booked from the pack.", "No
+  further session can be booked from it. The sessions already booked stay as they are.", and the five lines
+  under a pack's fields: "Only an offer with a price has packs. Set a price, or remove the packs.", "A pack
+  holds between %lld and %lld sessions", "Another pack of this offer holds as many sessions", "Enter the pack's
+  price", "A pack costs no more than its sessions one by one".
+  **Added, the player's side** (`AppBranding.Coaches.PlayerPacks`, `Config/AppBranding+PlayerPacks.swift`; 21):
+  "Get a pack", "Pack of %lld", "save %@", "%lld sessions for %@", "%@ less than booking them one by one", "%@
+  approves each pack.", "You pay the coach directly. The app takes no payment.", "A session cancelled before
+  its start goes back into the pack.", "Ask for this pack", "My packs", "%lld of %@ left", "Close this pack?",
+  "No more sessions can be booked from it. The sessions you have booked stay, and the coach is told.", "Close
+  pack", "Keep pack", "Withdraw this request?", "The coach has not answered it yet. You can ask for a pack
+  again, within the day's limit of requests.", "From your pack · %lld left", "Pay for this one instead", "From
+  your pack of %lld", "From a pack of %lld". The same file reads "No sessions left", counted with the refusals.
+  **Added, the chat cards and the inbox's notices** (`AppBranding.Coaches.PackUpdate`,
+  `Config/AppBranding+PackUpdates.swift`; 17): the captions "Pack requested", "Pack confirmed", "Pack declined",
+  "Request withdrawn", "Pack closed" and "Pack updated" (an event this build cannot name), each event's line
+  as the other side reads it and as whoever acted does ("%@ asks for a pack of %@" and "You asked for a pack of
+  %@", "%@ confirms the pack of %@" and "You confirmed the pack of %@", "%@ declines the pack of %@" and "You
+  declined the pack of %@", "%@ withdraws the request for a pack of %@" and "You withdrew the request for a
+  pack of %@", "%@ closes the pack of %@" and "You closed the pack of %@") (all ten removed 2026-12-13, when
+  four sentences of the notice's own came, see below), and "Open my sessions", what
+  VoiceOver says a tap opens.
+  **Added, the refusals** (`ErrorMessageMapper+Coaches`; 13): "This offer has packs" over "Someone asked for a
+  pack of this offer, or holds one whose sessions have not all taken place. Answer or close it before you
+  remove the offer or change its length.", "Pack not found" over "This pack is no longer available.", "Pack
+  not active" over "This pack is not approved yet, or it has ended.", "No sessions left" over "Every session
+  of this pack is taken. Ask for a new pack, or book this session by itself.", "Your earlier request for this
+  pack went through. You'll find it under My sessions.", "You can have at most %lld pack requests waiting.
+  Withdraw one, or wait for a coach to answer.", "Couldn't update the pack", and "Not yours to do" over "Only
+  the coach can answer a pack request, and only the person who asked can withdraw it."
+  **Added, the switch's caption** (`AppBranding.Notifications.caption(for:)`; 1): "Session and pack requests
+  and their answers, cancellations, new times and notes".
+  **Removed (1):** "Session requests and answers, cancellations, new times and notes" (the caption above
+  replaced it).
+  **Reused, not added:** the titles "Already answered" (over "This request was already answered or
+  withdrawn."), "Request already sent" and "Too many requests waiting" and the body "Please try again in a
+  moment." of the pack refusals are the bookings'; "Open my coaching", what VoiceOver says of a card that
+  leads to the Coaching pane, is the door's; the count in "5 sessions · €210" on a card is the Coaching
+  pane's ("%lld sessions") (since 2026-12-13 a card says "5 sessions for €210", the player's "%lld sessions
+  for %@", and "%lld sessions" only where a row or a notice names no price, see below).
+  **The seven with plural variations:** "Pack of %lld", "%lld sessions for %@", "%lld of %@ left", "From your
+  pack · %lld left", "From your pack of %lld", "From a pack of %lld" and "You can have at most %lld pack
+  requests waiting. …". English differs between one and other in two of them ("%lld session for %@", "… pack
+  request waiting"); ru, uk and pl carry one, few, many and other throughout. The catalog test of the phase is
+  `PackPluralCatalogTests` (`lilyTests/Localization/`). "A pack holds between %lld and %lld sessions" takes two
+  numbers and has no variations: its numbers are the limits (2 and 20), so one form serves.
+  **How it was written.** As in the first three phases: a JSON file per agent (`l10n/p4-*.json` in the reviews
+  folder, the fixes' among them), one merge step (`build-test-and-simulator.md`, 2026-12-11). All 68 are
+  machine-written. Register as the catalog has it: ru, uk, fr and pt address the user formally, es and pl
+  informally. The terms are kept: a session is занятие / sesión / séance / заняття / trening / sessão, and a
+  pack is пакет / paquete / forfait / пакет / pakiet / pacote throughout.
+  **Owed.** A native read of the 68 in the six languages, with the 125 of the first three phases and what was
+  owed before them. For that read, seen while listing them: **the six translated titles of the switch still
+  speak of sessions only** (ru «Изменения занятий», es «Novedades de sesiones», fr «Actualités des séances», uk
+  «Зміни занять», pl «Zmiany treningów», pt «Novidades das sessões») over a caption that now names packs; the
+  English title, "Coaching updates", names neither, and no title was changed by this phase. ru, uk and pl name
+  the pack as one "of sessions" and set the offer in quotation marks wherever a sentence takes an offer (ru
+  «%1$@ просит пакет занятий «%2$@»», pl «%1$@ prosi o pakiet treningów „%2$@”»), as the sessions' sentences
+  do since phase 2; es, fr and pt take the offer after "de" with no marks («un paquete de %2$@»), which reads
+  as a pack of the offer's name (superseded 2026-12-13, see below: those sentences are gone, and the four in
+  their place set the offer straight after the noun). The Polish "You closed the pack of %@" is in the present
+  tense («Zamykasz pakiet treningów „%@”»), as the Polish "You cancelled %@" is, where the others are in the
+  past (removed 2026-12-13 with its key). "save %@"
+  (a coach's page) and "saves %@" (the coach's editor) carry the same noun phrase in all six («экономия %@»,
+  «ahorro de %@», «économie de %@», «економія %@», «oszczędność %@», «poupança de %@»), so the two keys differ
+  in English alone (one key since 2026-12-13: "saves %@" is removed, see below). "Pay for this one instead" names the session in ru and uk («Оплатить это занятие
+  отдельно») and stands on a pronoun in es, fr, pl and pt whose gender is the session's («Pagar esta por
+  separado», «Payer celle-ci à part», «Zapłać za ten osobno», «Pagar esta à parte»). "Not yours to do" is
+  reworded in ru and uk as "the other side does this" («Это делает другая сторона»). "My packs" follows "My
+  sessions" in every language (pt «Meus pacotes» beside «Minhas sessões»). "%lld of %@ left" agrees its verb
+  with the number in pl («Został», «Zostały», «Zostało») and keeps one form in ru and uk («Осталось %lld из
+  %@»). `PackPluralCatalogTests` reads the Polish and the Spanish forms of two of the seven ("%lld sessions for
+  %@", "%lld of %@ left") and that the keys are the ones the app builds; the other five and the other four
+  languages are read by no test.
+  `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh lint` runs
+  both, and what is recorded of the tree after the phase's review fixes is in `coaches.md`, same date
+  ("Verification").
+- 2026-12-13 — **Packs after the screenshots: 4 keys added, 11 removed (1,298 → 1,291).** The polish pass
+  that gave packs one look (`coaches.md`, same date, "Phase 4, the look after the screenshots") took the
+  sentence off the conversation's card and one of two wordings off the saving. Counted over the catalog's
+  JSON: it holds 1,291 keys; the four below are in it and the eleven are not; `lily/InfoPlist.xcstrings` is
+  untouched.
+  **Added (4), the notice's sentences** (`AppBranding.Coaches.PackUpdate`,
+  `Config/AppBranding+PackUpdates.swift`): "%@ asks for the %@ pack", "%@ confirms the %@ pack", "%@ declines
+  the %@ pack", "%@ closes the %@ pack". The first `%@` is whoever acted, the second the offer's name, which
+  stands before the word "pack" as a session's notice names its offer ("Piotr asks for the Lesson pack").
+  English is the key itself, none is a plural, and each carries a value in ru, es, fr, uk, pl and pt with
+  positional arguments: ru «%1$@ просит пакет занятий «%2$@»», «… подтверждает …», «… отклоняет …», «…
+  закрывает …»; uk «%1$@ просить пакет занять «%2$@»», «… підтверджує …», «… відхиляє …», «… закриває …»; pl
+  «%1$@ prosi o pakiet treningów „%2$@”», «… potwierdza …», «… odrzuca …», «… zamyka …»; es «%1$@ solicita el
+  paquete %2$@», «… confirma …», «… rechaza …», «… cierra …»; fr «%1$@ demande le forfait %2$@», «… confirme
+  …», «… refuse …», «… clôture …»; pt «%1$@ pede o pacote %2$@», «… confirma …», «… recusa …», «… fecha …».
+  **Removed (11).** The ten sentences of the conversation's card, each event as the other side read it and
+  as whoever acted did: "%@ asks for a pack of %@" and "You asked for a pack of %@", "%@ confirms the pack of
+  %@" and "You confirmed the pack of %@", "%@ declines the pack of %@" and "You declined the pack of %@", "%@
+  withdraws the request for a pack of %@" and "You withdrew the request for a pack of %@", "%@ closes the
+  pack of %@" and "You closed the pack of %@": the card says the caption over the offer's name and no
+  sentence, and a request taken back has no notice, so a withdrawal has no sentence at all any more. And
+  "saves %@", the coach's own wording of what a pack saves: both sides read "save %@" now
+  (`CoachOffer.savingNote(percent:)`), whose six translations are the noun phrase the removed key had too
+  («экономия %@», «ahorro de %@», «économie de %@», «економія %@», «oszczędność %@», «poupança de %@»), so no
+  translated screen changed by it.
+  **Reused, not added.** A pack's terms on every screen are the player's "%lld sessions for %@" (one of the
+  seven with plural variations, unchanged), now read on the coach's request card, in the coach's own lines of
+  an offer's packs, on the conversation's card and on the notice; a row or a notice that names a size and no
+  price says the Coaching pane's "%lld sessions".
+  **How it was written.** As before: one JSON file for the pass (`l10n/p4-fix-v.json` in the reviews folder)
+  and the one merge step. All four are machine-written, in the register and with the terms the catalog has
+  (a pack is пакет / paquete / forfait / пакет / pakiet / pacote).
+  **Owed.** A native read of the four, with what the four phases owe. For that read: ru, uk and pl keep the
+  pack as one "of sessions" with the offer in quotation marks, word for word what their removed sentences
+  had; es, fr and pt set the offer straight after the noun with no marks («el paquete %2$@», «le forfait
+  %2$@», «o pacote %2$@»), where the removed ones had "de"; fr "closes" is «clôture». The six titles of the
+  switch in Settings still speak of sessions only (the entry above).
+  `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh lint` runs
+  both.

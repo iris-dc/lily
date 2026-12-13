@@ -9,6 +9,9 @@ nonisolated enum PushTap: Hashable, Sendable {
     case match(tournamentID: String, matchID: String)
     /// A notice or a reminder about a booking: the Coaching pane for the coach, My sessions for the booker.
     case booking(id: String, role: BookingRole)
+    /// A notice about a pack of sessions: the pane the pack stands on, Coaching for its coach, My sessions for
+    /// the person who asked.
+    case pack(id: String, role: BookingRole)
 
     /// For log lines: ids only.
     var logName: String {
@@ -16,15 +19,17 @@ nonisolated enum PushTap: Hashable, Sendable {
         case .event(let id): "event \(id)"
         case .match(let tournamentID, let matchID): "match \(matchID) of tournament \(tournamentID)"
         case .booking(let id, let role): "booking \(id) as the \(role.wireName)"
+        case .pack(let id, let role): "pack \(id) as the \(role.wireName)"
         }
     }
 }
 
 /// Reads the notification payload the backend sends; the one place that knows its keys.
 nonisolated enum PushPayload {
-    /// The tap a reminder or a booking notification asks for, or `nil` for any other payload or one missing its
-    /// ids. A booking notification asks for nothing in a build without the coaches feature (`coaches`): the pane
-    /// it leads to is not there.
+    /// The tap a reminder or a notification of the coaches feature asks for, or `nil` for any other payload or
+    /// one missing its ids. A pack's notification goes out under the bookings' kind and names its pack where a
+    /// booking's names its booking; one that names both is the booking's. Neither asks for anything in a build
+    /// without the coaches feature (`coaches`): the pane it leads to is not there.
     static func tap(from userInfo: [AnyHashable: Any], coaches: Bool = AppConfig.FeatureFlags.coaches) -> PushTap? {
         let keys = AppConfig.Push.Payload.self
         switch userInfo[keys.kind] as? String {
@@ -36,10 +41,9 @@ nonisolated enum PushPayload {
             }
             return .match(tournamentID: tournamentID, matchID: matchID)
         case keys.bookingUpdate, keys.bookingReminder:
-            guard coaches, let bookingID = value(userInfo, keys.bookingID), let role = value(userInfo, keys.recipientRole) else {
-                return nil
-            }
-            return .booking(id: bookingID, role: BookingRole(wireName: role))
+            guard coaches, let role = value(userInfo, keys.recipientRole).map(BookingRole.init(wireName:)) else { return nil }
+            if let bookingID = value(userInfo, keys.bookingID) { return .booking(id: bookingID, role: role) }
+            return value(userInfo, keys.packID).map { .pack(id: $0, role: role) }
         default:
             return nil
         }

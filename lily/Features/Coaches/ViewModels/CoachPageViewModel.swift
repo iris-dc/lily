@@ -25,9 +25,6 @@ final class CoachPageViewModel {
     private(set) var hasLoadedReviews = false
     /// The reviews were asked for and never answered: the section offers a retry where the cards were awaited.
     private(set) var reviewsFailed = false
-    private(set) var isStartingConversation = false
-    /// The conversation whose chat the view pushes; SwiftUI clears it when the reader comes back.
-    var openedConversation: SportGroup?
     private var reviewsCursor: String?
     private var hasRecordedView = false
     private var hasLoggedOpen = false
@@ -46,6 +43,8 @@ final class CoachPageViewModel {
     private let cache: any CoachCache
     /// The coach as just read, for the list behind the page.
     private let onChange: @MainActor (Coach) -> Void
+    /// Where the conversation with the coach goes: a page on the tab's path, so the path says what covers this one.
+    private let onConversation: (SportGroup) -> Void
 
     init(destination: CoachDestination,
          repository: any CoachRepository,
@@ -58,7 +57,9 @@ final class CoachPageViewModel {
          logger: any Logging,
          now: @escaping () -> Date = { .now },
          cache: any CoachCache = NoOpCoachCache(),
-         onChange: @escaping @MainActor (Coach) -> Void = { _ in }) {
+         onChange: @escaping @MainActor (Coach) -> Void = { _ in },
+         onConversation: @escaping (SportGroup) -> Void = { _ in }) {
+        self.onConversation = onConversation
         self.destination = destination
         self.repository = repository
         self.bookings = bookings
@@ -95,6 +96,13 @@ final class CoachPageViewModel {
 
     var isOwnPage: Bool { identity.currentUserID == coachID }
 
+    /// The link to this page, for the bar's share: once a coach is on screen, so a page that turns out to be
+    /// nobody's hands out nothing, and never for an account that is gone.
+    var shareLink: URL? {
+        guard let coach, !coach.isDeleted else { return nil }
+        return CoachShareLink(coachID: coach.id).url
+    }
+
     /// Anyone may write to a coach but the coach themselves; a guest is asked to sign in first. Without the chat
     /// feature there is no conversation to open.
     var chat: CoachPageOffer {
@@ -104,9 +112,13 @@ final class CoachPageViewModel {
 
     /// A session can be asked of a coach who takes bookings, by anyone but themselves; a guest signs in first.
     var booking: CoachPageOffer {
-        guard let coach, coach.listed, !coach.isDeleted, !isOwnPage else { return .none }
+        guard let coach, coach.takesBookings, !isOwnPage else { return .none }
         return offerForCaller
     }
+
+    /// A pack is asked of whom a session is, by the same people: the rows of an offer's packs lead on to "Get a
+    /// pack", for a guest after the sign-in, and are plain lines where no booking is offered.
+    var packs: CoachPageOffer { booking }
 
     /// The caller's finished session with this coach that is still to be reviewed: while there is one the page
     /// offers "Write a review".
@@ -158,13 +170,11 @@ final class CoachPageViewModel {
         recorder.record(.coachViewed(coachID: coachID, at: now()))
     }
 
-    /// Opens (or reopens) the direct conversation with the coach; the chat is pushed on this stack, so Back returns
-    /// to the page.
+    /// Opens (or reopens) the direct conversation with the coach and hands it on to be pushed over the page, so
+    /// Back returns here. The starter opens one at a time, so a second tap while one is opening is dropped there.
     func message() async {
-        guard chat == .open, !isStartingConversation else { return }
-        isStartingConversation = true
-        defer { isStartingConversation = false }
-        if let conversation = await conversations.start(with: coachID) { openedConversation = conversation }
+        guard chat == .open else { return }
+        if let conversation = await conversations.start(with: coachID) { onConversation(conversation) }
     }
 
     private var offerForCaller: CoachPageOffer {

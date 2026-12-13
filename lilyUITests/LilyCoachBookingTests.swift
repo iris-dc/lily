@@ -21,18 +21,21 @@ enum CoachBookingIDs {
     static let openPrefix = "session-open-"
     static let cancelPrefix = "session-cancel-"
     static let ratePrefix = "session-rate-"
+    static let messagePrefix = "session-message-"
 }
 
-/// Booking a session against the mock world: the schedule page with its week grid, the request sheet, and My
-/// sessions with its sections and the two ways a booking is cancelled.
+/// Booking a session against the mock world: the schedule page with its week grid, the request sheet and the page
+/// it turns into once the request was sent, My sessions with its next session, its sections and the two ways a
+/// booking is cancelled, and a session's own page.
 final class LilyCoachBookingTests: LilyUITestCase {
-    /// A free start is chosen on the grid, asked for with a note, and stands under "Waiting for approval" on the
-    /// tab's root; withdrawing the request moves it to the ones called off: its date is still ahead.
+    /// A free start is chosen on the grid and asked for with a note; the sheet says the request was sent, and
+    /// after Done it stands under "Waiting for approval" on the tab's root; withdrawing the request moves it to
+    /// the ones called off: its date is still ahead.
     @MainActor
     func testARequestedSessionWaitsForApprovalAndCanBeWithdrawn() {
         tapSignInWithApple()
         openCoachesTab()
-        let segment = app.segmentedControls[CoachBookingIDs.segment]
+        let segment = coachPanes
         XCTAssertTrue(segment.waitForExistence(timeout: 10), "the root offers its panes")
         let restingTop = segment.frame.minY
         // A coach far down Find's list, so the root is scrolled when the request lands on it.
@@ -54,6 +57,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(labelled("Mauerpark Courts").exists, "and the place")
         enter("Footwork off the dribble", into: app.textFields[CoachBookingIDs.note])
         app.buttons[CoachBookingIDs.submit].tap()
+        passRequestSent(with: "Daniel Okafor")
 
         assertTheRootRestsOnMySessions(segment, top: restingTop)
         let request = session(with: "Daniel Okafor", in: CoachBookingIDs.waiting)
@@ -98,8 +102,10 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(waitUntil(offer, holds: "label CONTAINS %@", "Extended session"), "the picked offer is on the control")
     }
 
-    /// My sessions shows what waits, what is confirmed and what is over; a confirmed session asks before it is
-    /// cancelled, a finished one offers Rate, and a card opens its coach's page.
+    /// My sessions shows the next confirmed session on a card of its own over what waits, what is confirmed and
+    /// what is over; a confirmed session asks before it is cancelled, the one after it then takes the card, a
+    /// finished one offers Rate, and a card opens the session's own page, whose header leads on to the coach's.
+    /// What stands over that card, the new time to answer, is another test's (`LilyCoachBookingTests+ToAnswer.swift`).
     @MainActor
     func testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling() {
         tapSignInWithApple()
@@ -108,6 +114,11 @@ final class LilyCoachBookingTests: LilyUITestCase {
             XCTAssertTrue(app.descendants(matching: .any)[section].waitForExistence(timeout: 10), "\(section) is shown")
         }
         XCTAssertTrue(session(with: "Marta Kowalska", in: CoachBookingIDs.waiting).exists, "the request with Marta waits")
+        let next = app.buttons[SessionPageIDs.nextOpen]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "the next confirmed session stands on a card of its own")
+        XCTAssertTrue(next.label.contains("Aylin Demir"), "naming its coach: \(next.label)")
+        let waiting = app.descendants(matching: .any)[CoachBookingIDs.waiting]
+        XCTAssertLessThan(next.frame.minY, waiting.frame.minY, "over the agenda's sections")
 
         let confirmed = session(with: "Aylin Demir", in: CoachBookingIDs.upcoming)
         XCTAssertTrue(confirmed.waitForExistence(timeout: 5), "the confirmed session is ahead")
@@ -120,6 +131,8 @@ final class LilyCoachBookingTests: LilyUITestCase {
         cancel.tap()
         confirm("Cancel session")
         XCTAssertTrue(confirmed.waitForNonExistence(timeout: 10), "a cancelled session is no longer ahead")
+        XCTAssertTrue(waitUntil(next, holds: "label CONTAINS %@", "Marta Kowalska"),
+                      "nor the next one: the confirmed session after it takes its card")
         let cancelled = session(with: "Aylin Demir", in: CoachBookingIDs.calledOff)
         scrollUntilHittable(cancelled, maxSwipes: 6)
         XCTAssertFalse(session(with: "Aylin Demir", in: CoachBookingIDs.past).exists, "next Saturday is not past")
@@ -135,8 +148,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(cancelled.waitForExistence(timeout: 5))
         scrollUntilHittable(cancelled, maxSwipes: 6)
         cancelled.tap()
-        XCTAssertTrue(app.navigationBars["Aylin Demir"].waitForExistence(timeout: 5), "a card opens its coach's page")
-        XCTAssertTrue(app.descendants(matching: .any)[CoachIDs.stats].waitForExistence(timeout: 5), "with the coach on it")
+        assertTheSessionsPageLeadsOnToItsCoach(named: "Aylin Demir", standing: "Cancelled")
     }
 
     /// A guest is offered My sessions and asked to sign in there; signed in, their sessions show.
@@ -154,7 +166,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
 
     /// Opens the Coaches tab, a coach's page from their card and the schedule behind "Book a session".
     @MainActor
-    private func openSchedule(of row: String, named name: String) {
+    func openSchedule(of row: String, named name: String) {
         openCoachesTab()
         XCTAssertTrue(app.buttons[CoachIDs.lenaRow].waitForExistence(timeout: 10), "Find lists the coaches")
         tapAfterScrolling(app.buttons[row])
@@ -165,17 +177,20 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(app.navigationBars["Pick a time"].waitForExistence(timeout: 5), "Book a session opens the schedule")
     }
 
-    /// The coming week: every start in it is far enough ahead, whatever day the test runs on.
+    /// The coming week: every start in it is far enough ahead, whatever day the test runs on. `checking` reads
+    /// the bar's chosen session before Continue is tapped, for a test with something to say of it.
     @MainActor
-    private func chooseAFreeStartOfTheComingWeek(continuingWith proceed: XCUIElement) {
+    func chooseAFreeStartOfTheComingWeek(continuingWith proceed: XCUIElement,
+                                         checking chosen: (@MainActor (XCUIElement) -> Void)? = nil) {
         app.buttons[CoachBookingIDs.nextWeek].tap()
         let free = slots(CoachBookingIDs.freeSlotPrefix, of: .button).firstMatch
         XCTAssertTrue(free.waitForExistence(timeout: 10), "the coming week has free starts")
         scrollUntilHittable(free, maxSwipes: 4)
         free.tap()
         XCTAssertTrue(waitUntil(free, holds: "isSelected == true"), "the tapped start is the choice")
-        XCTAssertTrue(app.descendants(matching: .any)[CoachBookingIDs.selection].waitForExistence(timeout: 5),
-                      "the bar spells the chosen session")
+        let selection = app.descendants(matching: .any)[CoachBookingIDs.selection]
+        XCTAssertTrue(selection.waitForExistence(timeout: 5), "the bar spells the chosen session")
+        chosen?(selection)
         assertBecomesEnabled(proceed, "a chosen start can be continued with")
         proceed.tap()
     }
@@ -185,18 +200,18 @@ final class LilyCoachBookingTests: LilyUITestCase {
     @MainActor
     private func assertTheRootRestsOnMySessions(_ segment: XCUIElement, top: CGFloat) {
         XCTAssertTrue(segment.waitForExistence(timeout: 10), "a request sent lands on the tab's root")
-        XCTAssertTrue(waitUntil(segment.buttons["My sessions"], holds: "isSelected == true"), "with My sessions showing")
+        assertCoachPaneIsShown(.mySessions, "with My sessions showing")
         XCTAssertTrue(waitUntil(segment, holds: "isHittable == true"), "from its top, however far Find was scrolled")
         XCTAssertEqual(segment.frame.minY, top, accuracy: 1, "under the large title, as the tab first opened")
         XCTAssertTrue(waitUntil(app.tabBars.buttons["Home"], holds: "isHittable == true"), "and over the whole tab bar")
     }
 
+    /// Opens the Coaches tab on My sessions. The pane's title counts what waits for the caller's answer once
+    /// their bookings are read ("My sessions · 1"), so the segment is found by the pane, not by one label.
     @MainActor
-    private func openMySessions() {
+    func openMySessions() {
         openCoachesTab()
-        let segment = app.segmentedControls[CoachBookingIDs.segment]
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), "the root offers its panes")
-        segment.buttons["My sessions"].tap()
+        showCoachPane(.mySessions)
     }
 
     /// The grid's cells of one kind, in reading order.
@@ -205,9 +220,9 @@ final class LilyCoachBookingTests: LilyUITestCase {
         app.descendants(matching: type).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
     }
 
-    /// The card of the session with `coach` in one of the agenda's sections: the part of it that opens the coach.
+    /// The card of the session with `coach` in one of the agenda's sections: the part of it that opens the session.
     @MainActor
-    private func session(with coach: String, in section: String) -> XCUIElement {
+    func session(with coach: String, in section: String) -> XCUIElement {
         let cards = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", CoachBookingIDs.openPrefix, coach)
         return app.descendants(matching: .any)[section].buttons.matching(cards).firstMatch
     }

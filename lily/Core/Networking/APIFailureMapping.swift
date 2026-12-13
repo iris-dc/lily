@@ -114,12 +114,31 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     case bookingNotPending = "BOOKING_NOT_PENDING"
     case bookingStarted = "BOOKING_STARTED"
     case bookingNotActive = "BOOKING_NOT_ACTIVE"
+    /// A new time for a booking that has one waiting for its answer.
+    case proposalExists = "PROPOSAL_EXISTS"
+    /// An answer to a proposed time that was withdrawn, answered or has passed.
+    case proposalNotFound = "PROPOSAL_NOT_FOUND"
+    /// Notes for a session that has not ended.
+    case bookingNotEnded = "BOOKING_NOT_ENDED"
     case reviewNotAllowed = "REVIEW_NOT_ALLOWED"
     /// A report of a review an operator deleted meanwhile.
     case reviewNotFound = "REVIEW_NOT_FOUND"
     /// A save of the caller's coach while the account still has no display name of its own: a coach is listed
     /// under a name.
     case displayNameRequired = "DISPLAY_NAME_REQUIRED"
+    /// A save of the caller's coach that removes or re-times an offer a waiting or running pack names.
+    case offerHasPacks = "OFFER_HAS_PACKS"
+    /// Also a pack the caller is no party to.
+    case packNotFound = "PACK_NOT_FOUND"
+    case packNotPending = "PACK_NOT_PENDING"
+    /// A close of, or a session from, a pack that is not approved or has ended.
+    case packNotActive = "PACK_NOT_ACTIVE"
+    /// A session from a pack with none left; also what the loser of a race for the last one is answered.
+    case packExhausted = "PACK_EXHAUSTED"
+    /// The same client id sent again with other details. A pack has no update to send instead, so this is not
+    /// `.createIdReused`: the stored request stands.
+    case packIdReused = "PACK_ID_REUSED"
+    case tooManyPackRequests = "TOO_MANY_PACK_REQUESTS"
 
     /// Exhaustive, so a code added above without a mapping fails to compile.
     var appError: AppError {
@@ -198,9 +217,19 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .bookingNotPending: .bookingNotPending
         case .bookingStarted: .bookingStarted
         case .bookingNotActive: .bookingNotActive
+        case .proposalExists: .proposalExists
+        case .proposalNotFound: .proposalNotFound
+        case .bookingNotEnded: .bookingNotEnded
         case .reviewNotAllowed: .reviewNotAllowed
         case .reviewNotFound: .reviewNotFound
         case .displayNameRequired: .displayNameRequired
+        case .offerHasPacks: .offerHasPacks
+        case .packNotFound: .packNotFound
+        case .packNotPending: .packNotPending
+        case .packNotActive: .packNotActive
+        case .packExhausted: .packExhausted
+        case .packIdReused: .packIDReused
+        case .tooManyPackRequests: .tooManyPackRequests
         }
     }
 }
@@ -217,6 +246,13 @@ extension APIError {
         guard let body, let code = BackendErrorCode(rawValue: body.code) else { return fallback }
         return code.appError
     }
+
+    /// A 404 whose body names no code the app knows: the backend does not serve the path at all, as one that
+    /// has not got the feature yet. A thing a route looked for and did not find carries a code of its own.
+    var saysTheRouteIsMissing: Bool {
+        guard case .http(let status, let body, _) = self, status == AppConfig.API.notFoundStatus else { return false }
+        return body.flatMap { BackendErrorCode(rawValue: $0.code) } == nil
+    }
 }
 
 extension APIClient {
@@ -225,6 +261,22 @@ extension APIClient {
     func send<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws -> Response {
         do {
             return try await send(request)
+        } catch let error as APIError {
+            throw error.appError(fallback: fallback)
+        } catch let error as URLError where error.code != .cancelled {
+            throw AppError.network
+        }
+    }
+
+    /// The same for a read of a route an older backend may not have: `nil` where the backend does not serve the
+    /// path, which the caller reads as nothing there; every other failure is mapped as `send(_:failingWith:)`
+    /// maps it.
+    func sendIfServed<Response: Decodable>(_ request: APIRequest<Response>,
+                                           failingWith fallback: AppError) async throws -> Response? {
+        do {
+            return try await send(request)
+        } catch let error as APIError where error.saysTheRouteIsMissing {
+            return nil
         } catch let error as APIError {
             throw error.appError(fallback: fallback)
         } catch let error as URLError where error.code != .cancelled {

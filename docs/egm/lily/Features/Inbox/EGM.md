@@ -6,13 +6,23 @@ Source: `lily/Features/Inbox/`
 
 The inbox feature: the "iskra" conversation pinned as the first row of the Chats tab, holding group, tournament and event (2026-11-15)
 invites (Accept / Decline), event and match reminders (open the event or the tournament), the account-deletion
-notices (an event cancelled, a group handed to the caller) and, since 2026-12-07, the five notices about a coach's
-booking (requested, approved, declined, cancelled, a reminder: nothing to answer, a tap opens the Coaching pane for
-a coach's notice and My sessions for a booker's). Data flows from
+notices (an event cancelled, a group handed to the caller) and, since 2026-12-07, the notices about a coach's
+booking: five until 2026-12-12 (requested, approved, declined, cancelled, a reminder), nine since (Phase 3: a new
+time proposed, accepted or declined, and the coach's notes written). They have nothing to answer; a tap opens the
+session's own page on the Coaches tab (the pane alone until 2026-12-11), over Coaching for the booking's coach
+and over My sessions for the person who booked (the caller's own side of the booking since 2026-12-12; the side
+the notice was written for until then). Since 2026-12-12 (Phase 4, session packs) four notices about a pack of
+sessions stand beside them (a pack requested, approved, declined, closed; a request taken back tells nobody
+here). They have nothing to answer either, and a pack has no page: a tap lands on the pane the pack stands on
+for the reader, Coaching for the pack's coach and My sessions for the person who asked, not at the pack (an
+ended pack is listed on neither pane: the owner's open call, `docs/notes/inbox-people-and-push.md`, same
+date). Data flows from
 `InboxRepository` (the `/api/me/inbox` routes) into `InboxStore`, the one source of the inbox kept for the app's
 lifetime and cleared on sign-out, then through `InboxViewModel` to the views. Wire types keep the backend's key names
 and `InboxItemKind` tolerates kinds this build does not know (`.unknown`, drawn as nothing and never lighting the
-badge); a build with `AppConfig.FeatureFlags.coaches` off treats the five booking kinds the same way
+badge); a build with `AppConfig.FeatureFlags.coaches` off treats the booking kinds (nine since 2026-12-12) and,
+since Phase 4 of the same day, the four pack kinds the
+same way
 (`InboxItem.isVisible(coaches:)`: no card, no caption on the Chats row, no badge). No source files live at this
 level; the six subdirectories below hold them.
 
@@ -20,17 +30,27 @@ level; the six subdirectories below hold them.
 
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `InboxRepository` with `page(before:limit:)`,
   `markRead(itemID:)`, `accept(itemID:)`, `decline(itemID:)`; doc-comment contract: ascending pages, monotonic marker,
-  idempotent replay.
+  idempotent replay. Since 2026-12-12 (Phase 4) also `PackNoticeOpening`, where a notice, a tapped notification
+  or a conversation's card about a pack of sessions leads (`pane(for:)`, `open(for:packID:from:tellingTheLists:)`,
+  and in its extension `openCard(of:readBy:)` and `openLabel(for:)`); its one implementer is
+  `BookingNoticeOpener` under `lily/Features/Coaches/Services/` (a recorded gap: the protocol stands here, its
+  implementer and the booking's protocol under Coaches).
 - Models: [./Models/EGM.md](./Models/EGM.md) - `nonisolated` values: `InboxItem` and `InboxItemKind`, the payloads
   `InvitePayload`, `ReminderPayload`, `TournamentInvitePayload`, `MatchReminderPayload`, `EventCancelledPayload`,
-  `GroupOwnershipTransferredPayload`, `BookingNoticePayload` (2026-12-07, shared by the five booking kinds), the
+  `GroupOwnershipTransferredPayload`, `BookingNoticePayload` (2026-12-07, shared by the booking kinds: five then,
+  nine since 2026-12-12, when it gained `proposedStartsAt` and the file `BookingNoticePayload+SessionChanges.swift`
+  with what the four new kinds say and which time a notice shows), `PackNoticePayload` (2026-12-12, Phase 4,
+  shared by the four pack kinds: only its three ids are counted on; with `InboxItemKind.packEvent`), the
   `InviteAnswer` protocol,
   `InboxPage`, `InviteAcceptance`, `InviteDeclination`, `InboxReadPayload`, `InboxReadMarker`, the pure
   `InboxTimeline` and `InboxTimeCaption`, and the `InboxDestination` navigation value.
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteInboxRepository` (`GET /api/me/inbox`,
   `PUT /api/me/inbox/read`, `POST /api/me/inbox/{id}/accept` and `/decline`), `MockInboxRepository` mirroring the
   backend's refusals and the monotonic marker (the two deletion notices under `-mock-deleted-user`), `MockInboxFixtures`
-  and, since 2026-12-07, the booking notices it writes from the mock coaches world.
+  and, since 2026-12-07, the booking notices it writes from the mock coaches world (since 2026-12-12 the notes'
+  notice and the new time proposed, to the caller and to the mock coach, among them; since Phase 4 of the same
+  day followed by the notices about a pack the world holds: Marta's approval of the caller's pack and, for the
+  mock coach, Piotr's request; none of a pack declined or closed).
 - State: [./State/EGM.md](./State/EGM.md) - `InboxStore: SessionObserver`: the newest page through `StoreLoader`,
   earlier pages on demand, live items applied in id order and handed on to `onLiveItem` (2026-12-07), the read
   marker, `hasUnread`, cleared on sign-out.
@@ -38,8 +58,13 @@ level; the six subdirectories below hold them.
   with one `TRY_AGAIN` retry, a lost answer read back from the inbox before the popup, verdicts reloaded as stale
   cards, acceptance into a group or tournament opening it,
   reminders opening their game or match, an ownership notice opening its group, a booking notice opening its
-  pane of the Coaches tab through `BookingNoticeOpening` (2026-12-07).
+  session's own page over its pane of the Coaches tab through `BookingNoticeOpening` (2026-12-07; the page
+  since 2026-12-11, the pane alone before; since 2026-12-12 the pane of the caller's own side of the booking,
+  read off the notice's two parties through the injected `IdentityProvider`), and, since 2026-12-12 (Phase 4), a
+  pack's notice landing on the pane of the reader's side through `PackNoticeOpening`, with what its card says
+  of that tap (`openPack(for:)`, `pane(for:)`, `openLabel(for:)`).
 - Views: [./Views/EGM.md](./Views/EGM.md) - `InboxView` (the cards in a plain stack that opens on its newest card
   and follows its end, `restsOnItsEnd(marker:)`, 2026-12-07), `InboxRow`, `InboxItemRow` with the per-kind cards
-  (`TournamentInviteCard`, `MatchReminderCard`, `EventCancelledCard`, `GroupOwnershipCard`, `BookingNoticeCard`) and
+  (`TournamentInviteCard`, `MatchReminderCard`, `EventCancelledCard`, `GroupOwnershipCard`, `BookingNoticeCard`
+  and, since 2026-12-12, Phase 4, `PackNoticeCard`) and
   the shared card parts; plain fills, never glass.

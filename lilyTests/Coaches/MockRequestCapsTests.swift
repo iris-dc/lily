@@ -87,7 +87,7 @@ struct MockRequestCapsTests {
         let piotr = MockCoachFixtures.personID("Piotr")
         #expect(coaching.mock.requests(with: piotr).map(\.id).last == MockCoachFixtures.piotrRequestID)
         #expect(coaching.mock.requests(with: piotr).count == 3, "his two earlier sessions and the request")
-        #expect(coaching.mock.requests(with: MockCoachFixtures.martaID).count == 2, "the caller's own two with Marta")
+        #expect(coaching.mock.requests(with: MockCoachFixtures.martaID).count == 4, "the caller's own four with Marta")
         #expect(coaching.mock.requests(with: "nobody").isEmpty)
 
         let first = try #require(try await mock.reviews(coachID: MockCoachFixtures.martaID, cursor: nil).items.first)

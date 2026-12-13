@@ -6,7 +6,9 @@ nonisolated enum NotificationKind: String, CaseIterable, Sendable {
     case eventReminder = "event_reminder"
     case matchReminder = "match_reminder"
     case eventCancelled = "event_cancelled"
-    /// A session was asked for, confirmed, declined or cancelled.
+    /// Anything that happens to a session but its reminder: asked for, confirmed, declined, cancelled, a new time
+    /// proposed or answered, notes written. What becomes of a pack of sessions goes out under it too: asked for,
+    /// approved, declined, closed.
     case bookingUpdate = "booking_update"
     /// An hour before a confirmed session, to the coach and to the person who booked.
     case bookingReminder = "booking_reminder"

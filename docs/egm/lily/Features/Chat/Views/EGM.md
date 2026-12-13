@@ -4,12 +4,16 @@ Source: `lily/Features/Chat/Views/`
 
 ## Overview
 
-The SwiftUI screens and row primitives of the Chats tab and of one open room: 53 files, no subdirectory. The tab is
+The SwiftUI screens and row primitives of the Chats tab and of one open room: 56 files (58 since 2026-12-12,
+Phase 4, see the last paragraph), no subdirectory. The tab is
 `ChatsView` (compact widths) or `ChatsSplitView` (regular widths), both hosting one `ConversationList`, one
 destination set and one load task. A room is `ChatView`: a `ChatTranscript` (a bottom-anchored `ScrollView` whose
 scroll decisions are delegated to `TranscriptScrollPolicy` through a reference-type `ScrollTracker`) over a
 `MessageComposer`. Rows are `ChatRowView` drawing `MessageBubble`, `PendingMessageBubble`, `SystemMessageRow`,
-`BookingRequestCard` (a session asked of a coach, in the conversation of the two, 2026-12-07) or
+`BookingRowView` (a session's row in the conversation of the two, 2026-12-11, Phase 2: `BookingRequestCard`, a
+session asked of a coach, 2026-12-07, `BookingUpdateCard`, what became of it, or a plain line, the two cards on
+one `BookingCardSurface`; since 2026-12-12 (Phase 3) `BookingUpdateCard` also draws a new time proposed,
+accepted, declined or withdrawn and the coach's notes, and the tap's side is read by `BookingSideReader`) or
 `DaySeparator`; bubbles are plain colour fills from `BubbleInk`, never glass, and a web address in a message's words
 is a link whose tap the transcript routes (`messageLinkOpening`, 2026-12-03). Polls, quotes, pins and attachments (the
 `+` menu and strip while composing, galleries on bubbles, the full-screen viewer whose open and close move two
@@ -20,6 +24,18 @@ Explicit isolation is rare: `@MainActor` on `AttachmentImageLoad`, `ScrollTracke
 viewer's private `LoadedPictures`; `nonisolated` on `TranscriptScrollPolicy.Snapshot.init` and on the static
 `MessageRemovalTransition.leavingScale(motion:)` and `Animation.messageArrival(_:)`;
 everything else takes the app target's default `@MainActor`.
+
+Since 2026-12-12 (Phase 4, session packs) two more files, `PackRowView.swift` and `PackUpdateCard.swift`: what
+became of a pack of sessions (`pack_update`, [`../Models/EGM.md`](../Models/EGM.md)) is a card on the booking
+cards' surface, and its tap lands on the pane the pack stands on for its reader, not on a page: a pack has
+none. An update this build cannot name is a centred line with no tap, drawn by `SystemMessageLine`, the line
+split out of `SystemMessageRow` for it. `BookingCardSurface` gained `openLabel`, what the chevron says the tap
+opens, since a pack's card leads elsewhere than a session's; the session's two cards name their sender by
+`ChatMessage.shownSenderName`, and `BookingRowView` opens through the opener's `openCard(for:bookingID:)`. The
+feature's record is `docs/notes/coaches.md` ("Phase 4") and `docs/notes/chat.md`, both 2026-12-12. Since
+2026-12-13 the pack's card reads as a session's card does (the caption, the offer's name in bold, the pack's
+terms beside the pack's mark) and has no sentence about who did what, so it no longer takes `isOwn`
+(`docs/notes/coaches.md`, "Phase 4, the look after the screenshots", and `docs/notes/chat.md`, same date).
 
 ## Interface
 
@@ -61,8 +77,9 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   presented items, `shownPinIndex`, `highlightedMessageID`,
   `revealing: Task<Void, Never>?`; `reveal(_ quote:)` (in `+Scrolling.swift`), `loadOlderPage()`. Same file:
   `nonisolated TranscriptScrollPolicy.Snapshot.init(_: ScrollGeometry)`. Its body applies
-  `.messageLinkOpening(MessageLinkOpener(inviteLinks: dependencies.inviteLinks, logger: dependencies.logger))`
-  (2026-12-03).
+  `.messageLinkOpening(MessageLinkOpener(inviteLinks: dependencies.inviteLinks, coachLinks:
+  dependencies.coachLinks, logger: dependencies.logger))` (2026-12-03; `coachLinks`, the composition root's
+  `CoachLinkOpening`, since 2026-12-11, Phase 2).
 - `[MessageLinkOpening.swift:View.messageLinkOpening]` (2026-12-03) `func messageLinkOpening(_ opener:
   MessageLinkOpener) -> some View`: on a transcript, the links in its messages open where `opener` says, by replacing
   `\.openURL` in its environment with an `OpenURLAction` that answers `.handled` when `opener.takes(_:)` is true and
@@ -130,13 +147,47 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `[SystemMessageRow.swift:SystemMessageRow]` `message`, `viewModel`, `onTap`, `onOpen: (SystemRowDestination) ->
   Void`. `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) `message: ChatMessage`, `booking: BookingRef`,
   `isOwn: Bool` (the reader is the one who asked), `now: Date`, `onOpen: () -> Void`: a `booking_requested` row as a
-  system card, one plain `Button` on the inbox's card fill (`inboxCard()`, `lilyHoverable()`) holding the coaches
-  mark (`AvatarCircle`, `DesignTokens.Symbols.coaches`), the caption `AppBranding.Coaches.Notice.requestedTitle`,
-  the sentence, a `Label` of the session's day and hours, the booker's note in quotation marks when the row has a
-  `text`, and a chevron. `[MessageContextMenu.swift:MessageContextMenu]` `items: MessageMenuItems`, `row`, `viewModel`, `onReport`,
+  system card: the caption `AppBranding.Coaches.Notice.requestedTitle`, the sentence, a `Label` of the session's
+  day and hours, and the booker's note in quotation marks when the row has a `text`. Since 2026-12-11 (Phase 2)
+  these are the lines of a `BookingCardSurface` (`BookingCardHead`, then the note), which is the one plain
+  `Button` on the inbox's card fill with the coaches mark and the chevron; until then the card drew that button
+  itself. `[MessageContextMenu.swift:MessageContextMenu]` `items: MessageMenuItems`, `row`, `viewModel`, `onReport`,
   `onBlock`. `[QuoteBlock.swift:QuoteBlock]` `quote`, `isDeleted`, `own`; the bar in `BubbleInk.accent`, the sender's
   name in `BubbleInk.primary`; `QuoteBar(color:)`; `QuoteStack: Layout` (its spacing a private constant,
   `DesignTokens.Spacing.xs`).
+- `[BookingRowView.swift:BookingRowView]` (2026-12-11, Phase 2, as is the rest of this bullet) `message:
+  ChatMessage`, `booking: BookingRef`, `viewModel: ChatViewModel`, `dependencies: AppDependencies`; `@State`
+  `isAddingToCalendar`: what `ChatRowView` draws for a booking's row, the request's card, an update's card or
+  the plain line, with the row's tap and its calendar sheet.
+  `[BookingUpdateCard.swift:BookingUpdateCard]` `message`, `booking`, `isOwn:
+  Bool` (the reader is whoever posted the row: the one who answered, cancelled, proposed or wrote; "approved,
+  declined or cancelled" until 2026-12-12), `isSuperseded = false` (2026-12-12, Phase 3: the conversation holds
+  a later row that called this session off or moved it; `isCalledOff`, a later cancellation alone, until then),
+  `now: Date`, `onOpen: () -> Void`, `onCalendar:
+  () -> Void`. `[BookingUpdateCard.swift:BookingUpdateControls]` `messageID: String`, `onDirections`, `onCalendar`:
+  the way there and the calendar, the two controls of a confirmed session's card and, since 2026-12-12
+  (Phase 3), of the card of a new time accepted.
+  `[BookingCardSurface.swift:BookingCardSurface]` `struct BookingCardSurface<Lines: View, Controls: View>`:
+  `identifier: String`, `onOpen: () -> Void`; `init(identifier:onOpen:lines:controls:)` (two `@ViewBuilder`
+  closures) and, where `Controls == EmptyView`, `init(identifier:onOpen:lines:)` for a card that is its lines
+  alone (since 2026-12-12, Phase 4, also `openLabel: String`, what the chevron says the tap opens: both inits
+  take `openLabel:` after `identifier:`, default `AppBranding.Coaches.SessionPage.open`). Same file: `[BookingCardSurface.swift:BookingCardHead]` `title: String`, `sentence: Text`, `booking`,
+  `now` (the lines every booking card begins with: the caption, the sentence, and the day and hours the card is
+  about, since 2026-12-12 (Phase 3) the proposed ones on a proposal and the session's on every other card; they
+  join the card's column one by one, so a card adds its own lines after them) and
+  `[BookingCardSurface.swift:BookingCardSentence]` (`enum`) `static func text(person: String, offer: String, copy:
+  (_ person: String, _ offer: String) -> String) -> Text` (a card's sentence with the person and the offer in
+  bold; since 2026-12-12 (Phase 3) the inbox's notice of a booking sets its sentence through it too,
+  `lily/Features/Inbox/Views/InboxItemRow+Bookings.swift`).
+- `[PackRowView.swift:PackRowView]` (2026-12-12, Phase 4, as is the rest of this bullet) `message: ChatMessage`,
+  `pack: PackRef`, `viewModel: ChatViewModel`, `dependencies: AppDependencies`: what `ChatRowView` draws for a
+  pack's row, the card or the plain line, with the card's tap. `[PackUpdateCard.swift:PackUpdateCard]` `message`,
+  `pack`, `openLabel: String` (where the tap lands, in words), `onOpen: () -> Void` (until 2026-12-13 also
+  `isOwn: Bool`, whether the reader posted the row, which chose between the card's two sentences; the card
+  has none since).
+  `[SystemMessageRow.swift:SystemMessageLine]` `message`, `viewModel`: the centred line of a system note, its
+  mark and its words, in the room a tappable note takes; `SystemMessageRow`'s label, and by itself a note that
+  leads nowhere.
 - `[PollBubble.swift:PollBubble]` `poll`, `own`, `isEnabled`, `onVote`, `onShowVoters`; Vote and View votes are
   `lilyTextButton(font: .footnote.weight(.semibold), color: ink.primary, minHeight: DesignTokens.Layout.pollFooterHeight)`.
   `[PollOptionPill.swift:PollOptionPill]` `option`, `display: PollOptionDisplay`, `own`, `onTap`.
@@ -323,31 +374,204 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   timeline's last date says; `clock.retiringTime(at:)` goes to `MessageBubble` and `PendingMessageBubble` alone (the
   latter with the row's `isLastInRun`); a context menu only when `MessageMenuItems.items(...).hasEnabledItems`; a
   system row gets a tap only for `.messagePinned` with a `replyTo`.
-- `[ChatRowView.swift:ChatRowView.systemRow]` (2026-12-07) A `.system` row of kind `.bookingRequested` that has its
-  `booking` is drawn as `BookingRequestCard`; every other system row is the centred `SystemMessageRow` as before
-  (`ChatTimeline` never hands over a `booking_requested` row without its booking, nor any such row in a build
-  without the coaches flag, `ChatTimeline.Input.showsBookings`, `../Models/EGM.md`). `isOwn` is
-  `message.isSent(by: dependencies.identity.currentUserID)`: the row is posted as the booker, so it is true for the
-  one who asked and false for the coach. A tap opens the Coaches pane of the reader's side through
-  `dependencies.bookingNotices` (`BookingNoticeOpening`, `lily/Features/Coaches/Interfaces`): `.booker` (My
-  sessions) when `isOwn`, else `.coach` (Coaching), with the booking's id and the source `"a conversation"`. Which
-  pane the role lands on is the opener's rule (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`: a
-  `.coach` notice lands on Coaching only for a caller who is a coach, on My sessions otherwise, and in a build
-  without the Coaches tab it opens nothing and logs a warning; the timeline shows no card there to tap).
-- `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) The card takes `readableColumn()` (slice Y6b): in
-  a transcript wider than `DesignTokens.Layout.readableWidth` (a conversation pushed on the Coaches stack of a
+- `[ChatRowView.swift:ChatRowView.systemRow]` (2026-12-07) A `.system` row of a booking note
+  (`message.kind.isBookingNote`: `.bookingRequested`, and since 2026-12-11 (Phase 2) `.bookingUpdate`) that has
+  its `booking` is handed to `BookingRowView` with the room's view model and the dependencies (since 2026-12-11,
+  Phase 2; until then `ChatRowView` drew `BookingRequestCard` itself and opened the session from here); since
+  2026-12-12 (Phase 4) a pack's row (`message.kind.isPackNote`) that has its `pack` is handed to `PackRowView`
+  the same way; every other system row is the centred `SystemMessageRow` as before
+  (`ChatTimeline` never hands over a booking's row without its booking, nor any such row in a build
+  without the coaches flag, `ChatTimeline.Input.showsBookings`, `../Models/EGM.md`).
+- `[BookingRowView.swift:BookingRowView]` (2026-12-11, Phase 2) One of three drawings, by the row: a
+  `booking_requested` row is `BookingRequestCard`; a `booking_update` row whose event this build can name
+  (`booking.updateTitle != nil`: approved, declined, cancelled and, since 2026-12-12 (Phase 3), a new time
+  proposed, accepted, declined or withdrawn and the notes) is `BookingUpdateCard`; any other `booking_update`
+  row (an event a newer backend names, or none at all) is the centred `SystemMessageRow`, which reads "Session
+  updated" (`SystemRowContent.text(for:)`, `../Models/EGM.md`) under the coaches mark, with the row's tap as its
+  `onTap` and an `onOpen` that does nothing. `isOwn` is
+  `message.isSent(by: dependencies.identity.currentUserID)`: a request is posted as the booker, so it is true for
+  the one who asked and false for the coach; an update is posted as whoever acted. Both cards are handed
+  `viewModel.now()`, never the wall clock. The body is a `TimelineView(.everyMinute)`, so the row is drawn again
+  as each minute starts and a confirmed card's controls leave when its session ends. Since 2026-12-12 (Phase 3)
+  `isSuperseded` is read only for a row that settled the session (`booking.event?.settlesTheSession == true`:
+  an approval or a new time accepted), from `viewModel.room.messages.supersede(message)` (`../Models/EGM.md`: a
+  later row of the room called the session off or moved it), so no other row reads the room's rows and is
+  redrawn when a message lands. Until then it was `isCalledOff`, read only for a confirmation
+  (`booking.event == .approved`) from `holdCancellation(of:)` (removed 2026-12-12).
+- `[BookingRowView.swift:BookingRowView.open]` (2026-12-11, Phase 2) Every one of the three opens the session's
+  own page on the Coaches tab, over the pane of the reader's side, with one tap (the session's page since
+  2026-12-11; the pane alone before): the whole card is the tap, for the cards of a new time and of the notes
+  as for the others. Since 2026-12-12 (Phase 3) the side is
+  `dependencies.bookingSides.side(reading: message, among: viewModel.room.messages)` (`BookingSideReader`,
+  `../Services/EGM.md`), read at the tap, before the `Task`: the row's own word where it names its side, else
+  that of another row of the same booking the room holds, else what the app holds of the caller's own bookings
+  and coach, and `.booker` last. A row about a new time names no side, since either side may propose and
+  answer. Until then the side was `message.bookingSide(of: dependencies.identity.currentUserID)`
+  (`../Models/EGM.md`), which followed from who posted the row and what happened and was `.booker` where the
+  row did not say (until 2026-12-11 (Phase 2) the request's card passed `.booker` when `isOwn`, else `.coach`,
+  the same answer for a request). A `Task` calls
+  `dependencies.bookingNotices.open(for:bookingID:from:tellingTheLists:)`
+  (`BookingNoticeOpening`, `lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift`) with that side, the
+  booking's id, the source `"a conversation"` and `tellingTheLists: false`: a card that stands in a conversation
+  is no news of its booking, so the opener records no change of the coaches' lists for it (a notice goes through
+  the protocol's three-argument form, which passes `true`, as the request's card did until 2026-12-11, Phase 2).
+  Since 2026-12-12 (Phase 4) the row calls the protocol's `openCard(for:bookingID:)`, which passes that source
+  and `tellingTheLists: false` itself; what reaches the opener is unchanged.
+  Which pane the role lands on, and the page over it, are the opener's rule
+  (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`: a
+  `.coach` notice lands on Coaching only for a caller who is a coach, on My sessions otherwise, with
+  `SessionDestination(bookingID:role:)` the one page over the pane, `AppNavigation.showCoaches(_:pushing:)`; in a
+  build without the Coaches tab it opens nothing and logs a warning; the timeline shows no card there to tap).
+- `[BookingRowView.swift:BookingRowView]` (2026-12-11, Phase 2) The calendar sheet is the row's: one
+  `.sheet(isPresented:)` on `isAddingToCalendar`, which the update card's calendar control sets, presenting
+  `dependencies.calendarEditor.editor(for:)` (`CalendarEditing`, `lily/Core/System/Interfaces/CalendarEditing.swift`:
+  the system's editor for a new event, which lowers the sheet itself once the user saves or cancels) filled in
+  from `booking.calendarDraft(with: viewModel.group.counterpart?.displayName)`. The draft is read from the row
+  alone (`../Models/EGM.md`): the offer and the other person of the conversation as its title, the place and its
+  spot, the session's start and end, kept in the device's zone (no zone is handed in, and the row names none);
+  it omits the meeting point. On the card of a new time accepted (2026-12-12, Phase 3) the start and end are
+  the new time's, which the row carries as the session's. Without a place there is no draft and the sheet would
+  be empty; the control that
+  raises it is offered only on a card that has its place. It is the row's one sheet, beside the transcript's
+  own (the voters and the report sheets): in a chat shown inside the profile sheet it is a sheet over that sheet,
+  as those two are.
+- `[BookingCardSurface.swift:BookingCardSurface]` (2026-12-11, Phase 2) The surface both booking cards stand on,
+  so the two read as one family. The whole surface is one plain `Button` whose action is `onOpen`: no "Open"
+  button stands on a card, and VoiceOver reads the card as one element. Its label is the coaches mark
+  (`AvatarCircle`, `DesignTokens.Symbols.coaches`, `DesignTokens.Layout.avatarMedium`), the card's lines in a
+  leading column and a chevron, on the inbox's card fill (`inboxCard()`, with `lilyHoverable()`): a plain
+  fill, never glass, like every row of a transcript. The chevron's accessibility label says what the tap opens,
+  the same for both sides since 2026-12-11: `AppBranding.Coaches.SessionPage.open` ("Open session";
+  `Notice.openSessions` and `openCoaching`, which named the pane, are gone). Since 2026-12-12 (Phase 4) the
+  label is the surface's `openLabel`, which a session's two cards leave at that default and a pack's card sets
+  to the pane its tap lands on (`PackUpdateCard`, below). The identifier is on the button. A
+  card with controls builds them twice: once inside the label, hidden and hidden from accessibility, which keeps
+  their room under the lines, and once as an overlay at the bottom leading corner, inset by
+  `DesignTokens.Layout.bookingCardInset` and outside the button, so each control is a hit target of its own and
+  a tap on one is never the card's. The surface takes `readableColumn()` (slice Y6b, the request's card since
+  2026-12-07): in a transcript wider than `DesignTokens.Layout.readableWidth` (a conversation pushed on the Coaches stack of a
   regular width, which is as wide as the window) it is a centred column of that width, and everywhere else,
-  every compact width and the split view's detail column included, it spans the transcript as before. The
-  sentence is
+  every compact width and the split view's detail column included, it spans the transcript as before.
+- `[BookingCardSurface.swift:BookingCardHead]`, `[BookingCardSurface.swift:BookingCardSentence]` (2026-12-11,
+  Phase 2) The head is the caption in `LilyTheme.Fonts.caption` and `.secondary`, the sentence in `.body`, and a
+  `Label` under `DesignTokens.Symbols.time`, in `.subheadline` and `.secondary`, of `booking.timeLine(now: now)`
+  since 2026-12-12 (Phase 3; `../Models/EGM.md`): the proposed time on a proposal that names one, its date
+  spelled, and on every other card the session's time as the row has it, its day as an agenda names it
+  ("Tomorrow, 18:00 – 19:00"), the new time where one was accepted and the time the session keeps where one was
+  declined or taken back. Until then the label was
+  `SessionTimeFormat().session(from: booking.startsAt, to: booking.endsAt, relativeTo: now)`, which is what
+  `timeLine` still answers for a request, an approval, a decline and a cancellation. The sentence is
+  worded by the card's `copy` round two object-replacement markers, which the
+  inbox's `SentenceEmphasis` swaps for the person's name and the offer's name in bold, wherever a language puts
+  them; a sentence that names no person carries the offer alone in bold.
+- `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) Since 2026-12-11 (Phase 2) the card is its lines on
+  `BookingCardSurface`: `BookingCardHead` with the caption `AppBranding.Coaches.Notice.requestedTitle`, then the
+  note. The sentence is
   `AppBranding.Coaches.Notice.youRequested(offer:)` ("You asked for **Private lesson**") when `isOwn`, else
-  `requested(by:offer:)` ("**Piotr** asks for **Lesson**"), formatted with object-replacement markers that the
-  inbox's `SentenceEmphasis` swaps for the sender's name and the offer's name in bold, wherever a language puts
-  them. The hours are `SessionTimeFormat().session(from: booking.startsAt, to: booking.endsAt, relativeTo: now)`,
-  `now` being the caller's (`viewModel.now()`), never the wall clock. The note line is shown only when
-  `message.text` is not `nil`, through `AppBranding.Coaches.Dashboard.quoted(_:)`. The chevron's accessibility
-  label names the pane the tap opens: `Notice.openSessions` when `isOwn`, else `openCoaching`. The identifier is
-  `AccessibilityIdentifiers.bookingRequestCard(message.id)` (`booking-request-<message id>`) on the button. A plain
-  fill, never glass, like every row of a transcript.
+  `requested(by:offer:)` ("**Piotr** asks for **Lesson**"), through `BookingCardSentence` with the row's
+  `senderName` (since 2026-12-12, Phase 4, `shownSenderName`: "Deleted user" for a sender whose account is
+  gone) and the booking's `offerName`. The note line is shown only when
+  `message.text` is not `nil`, through `AppBranding.Coaches.Dashboard.quoted(_:)`. The identifier is
+  `AccessibilityIdentifiers.bookingRequestCard(message.id)` (`booking-request-<message id>`), on the surface's
+  button. It carries no controls.
+- `[BookingUpdateCard.swift:BookingUpdateCard]` (2026-12-11, Phase 2) What became of a session, on the request
+  card's surface. Its lines: `BookingCardHead` with the caption `booking.updateTitle` ("Session confirmed",
+  "Request declined" or "Session cancelled"; `AppBranding.Coaches.BookingUpdate.updated` stands in for a row
+  without one, which `BookingRowView` never hands over) and the sentence
+  `booking.updateSentence(isOwn:person:offer:)` through `BookingCardSentence`, with the row's `senderName`
+  (`shownSenderName` since 2026-12-12, Phase 4) and
+  the booking's `offerName`: the offer alone, and on a cancellation who called the session off as the reader
+  sees it ("You cancelled **Lesson**" for whoever did, "**Marta** cancels **Lesson**" for the other side); then,
+  where `booking.placeLine` is not `nil` (a confirmed session that names its place or its meeting point), a
+  `Label` of it under `DesignTokens.Symbols.location`. Controls stand on the card only while `!isSuperseded`
+  (`!isCalledOff` until 2026-12-12) and `booking.wayThere(at: now)` answers the place: a confirmed session with
+  its place that has neither ended nor been called off, or since 2026-12-12 (Phase 3) moved, by a later row of
+  the room. Then the surface carries `BookingUpdateControls`; in every other
+  case the card is its lines alone. A tap anywhere else opens the session's page. The identifier is
+  `AccessibilityIdentifiers.bookingUpdateCard(message.id)` (`booking-update-<message id>`).
+- `[BookingUpdateCard.swift:BookingUpdateCard]` (2026-12-12, Phase 3) The cards of a new time and of the notes
+  are the same card, by what the row tells (`../Models/EGM.md`). The caption: "New time proposed", "New time
+  confirmed", "New time declined", "New time withdrawn" or "Session notes". The sentence, the person and the
+  offer in bold: on a proposal "You proposed a new time for **Lesson**" for whoever posted the row and
+  "**Marta** proposes a new time for **Lesson**" for the other side; on a new time accepted the offer alone;
+  on one declined or taken back "**Lesson** keeps its time", the same to both; on the notes "You left notes on
+  **Lesson**" for the coach and "**Marta** leaves notes on **Lesson**" for the other side. The card carries no
+  word of the notes. A proposed time that came to nothing (`booking.keepsTheSessionAsItWas`: declined or
+  withdrawn) is said in a lower voice: its sentence takes `.secondary` as its foreground, where every other
+  card's sentence keeps the default one. Which times are shown: the head's clock line is
+  `booking.timeLine(now:)`, and on a proposal that names its time a second line follows it,
+  `booking.replacedTimeLine()` ("Instead of Sat 19 Dec, 12:00 – 13:00") in `.subheadline` and `.secondary`:
+  the proposed time over the one it would replace, both days by their date. A proposal that names no time, a
+  new time accepted, one declined or taken back and the notes show one clock line and no such second line: the
+  session's time as the row has it, which is the new time once one was accepted and the time the session keeps
+  where one was not. A new time accepted settles the
+  session as an approval does: the card says where the two meet (`booking.placeLine`) and carries
+  `BookingUpdateControls` while `booking.wayThere(at: now)` answers the place and no later row superseded it,
+  that is until the session at the new time has ended, a later row moved it again or one called it off. Its
+  arrival takes the controls off the approval before it (and off an earlier accepted time), whose card stays
+  with its lines. A proposal, one declined or withdrawn and the notes never carry controls, and take none off
+  another card. The whole card opens the session's page, as every booking card does; no button on it stands
+  for accepting, declining or withdrawing a proposal or for reading the notes, which are the session's page's
+  (`docs/egm/lily/Features/Coaches/Views/EGM.md`)
+  `[BookingUpdateCard.swift:BookingUpdateCard.lines]`, `[BookingUpdateCard.swift:BookingUpdateCard.sentence]`.
+- `[BookingUpdateCard.swift:BookingUpdateControls]` (2026-12-11, Phase 2) Two buttons through
+  `lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)`, side by side while both fit
+  on one line and under each other otherwise (`ViewThatFits(in: .horizontal)`: a longer language, a large type
+  size). Directions (`AppBranding.Coaches.SessionPage.directions`, `DesignTokens.Symbols.directions`,
+  `AccessibilityIdentifiers.bookingUpdateDirections(_:)`, `booking-directions-<message id>`) hands the place to
+  Maps under its name (`EventLocation.openInMaps()`, `lily/Features/Events/Services/EventLocation+Maps.swift`).
+  Calendar (`AppBranding.Coaches.BookingUpdate.calendar`, "Calendar", `DesignTokens.Symbols.addEvent`, read
+  aloud as `AppBranding.Coaches.SessionPage.addToCalendar`, "Add to calendar";
+  `AccessibilityIdentifiers.bookingUpdateCalendar(_:)`, `booking-calendar-<message id>`) calls `onCalendar`.
+  Neither identifier begins as the card's does, so a query for the cards finds the cards alone.
+- `[SystemMessageRow.swift:SystemMessageRow]` The row's mark is `DesignTokens.Symbols.disputed` for a disputed
+  match, `pin` for a pin's note, `coaches` for a booking note (2026-12-11, Phase 2: the one such row drawn as a
+  line is an update this build cannot name; since 2026-12-12, Phase 4, for any note of the coaches feature,
+  `isCoachingNote`, a pack's included), `tournament` for any other tournament note and `game` otherwise.
+  Since 2026-12-12 (Phase 4) the mark and the words are `SystemMessageLine`, which the row's button takes as
+  its label under `contentShape(.rect)` (see `SystemMessageLine` below).
+- `[SystemMessageRow.swift:SystemMessageLine]` (2026-12-12, Phase 4) A `Label` of
+  `viewModel.systemText(for: message)` under the note's mark, in `LilyTheme.Fonts.caption` and `.secondary`,
+  centred over the full width, at least `DesignTokens.Layout.controlHeight` high: what `SystemMessageRow` drew
+  itself until then (through `tappableLabel()`, whose two parts are now the line's minimum height and the row's
+  `contentShape(.rect)`), so a tappable note looks and hits as before. By itself it is no button, has no
+  identifier and loads nothing: a note that leads nowhere promises no destination.
+- `[PackRowView.swift:PackRowView]` (2026-12-12, Phase 4) One of two drawings, by the row. While
+  `pack.leadsToItsPane` (an event this build can name, `../Models/EGM.md`) it is `PackUpdateCard`, with `openLabel` from
+  `dependencies.packNotices.openLabel(for: pack.side(of: reader))`, `reader` being
+  `dependencies.identity.currentUserID` (until 2026-12-13 also with `isOwn` from `message.isSent(by:)`): the pane the opener would land the reader
+  on as the caller's coach stands when the row is drawn (`PackNoticeOpening.pane(for:)`,
+  `lily/Features/Inbox/Interfaces/PackNoticeOpening.swift`), in words. Otherwise (an event a newer backend
+  names, or none at all) it is `SystemMessageLine` alone, combined into one accessibility element under
+  `AccessibilityIdentifiers.message(id:)`: the line reads "Pack updated", and nothing on it can be tapped, where
+  a session's unnamed update still opens its session (`BookingRowView`). A pack has no page of its own, and
+  where a pack stands after something the build cannot name is not its to say. No calendar sheet, no controls
+  and no `.task`: the row loads nothing.
+- `[PackRowView.swift:PackRowView.open]` (2026-12-12, Phase 4) The card's tap spawns a `Task` into
+  `dependencies.packNotices.openCard(of: pack, readBy: reader)`, which reads the side off the row
+  (`PackRef.side(of:)`: the coach's exactly when the reader is the row's `coachId`) and calls the opener with
+  the pack's id, the source `"a conversation"` and `tellingTheLists: false`: a card that stands in a
+  conversation is no news of its pack. The landing is the opener's rule
+  (`docs/egm/lily/Features/Coaches/Services/EGM.md`, `BookingNoticeOpener`): the Coaching pane for the coach's
+  side of a caller who is a coach, My sessions for everyone else, at the pane's root. It is not "at the pack":
+  no pane scrolls to or marks the pack, and a pack that ended is listed on neither pane.
+- `[PackUpdateCard.swift:PackUpdateCard]` (2026-12-12, Phase 4) What became of a pack, on the booking cards'
+  surface (`BookingCardSurface`, its lines-only form: no controls). Its lines: the caption `pack.updateTitle`
+  ("Pack requested", "Pack confirmed", "Pack declined", "Request withdrawn", "Pack closed";
+  `AppBranding.Coaches.PackUpdate.updated` stands in for a row without one, which `PackRowView` never hands
+  over) in `LilyTheme.Fonts.caption` and `.secondary`; where the row names an offer (`pack.offerLine`, the
+  row's `offerName.nonBlankTrimmed`), the offer's name alone in `.body` and in bold, set through
+  `BookingCardSentence` as a session's card sets its own offer (the private `title(_:)`); where
+  `pack.termsLine` is not `nil`, a `Label` of it under `DesignTokens.Symbols.playerPack` in `.subheadline` and
+  `.secondary` ("5 sessions for €210", the words every screen says a pack's terms in). So the card reads the
+  same to whoever posted the row and to the other side and names nobody. Until 2026-12-13 the line under
+  the caption was a sentence, `pack.updateSentence(isOwn:person:offer:)` with `message.shownSenderName` and
+  the offer in bold ("You asked for a pack of **Lesson**", "**Piotr** asks for a pack of **Lesson**"), which
+  said the caption a second time, and the terms stood under `DesignTokens.Symbols.price` as "5 sessions ·
+  €210". It has no `BookingCardHead` and no clock line: a pack has no time. The identifier is
+  `AccessibilityIdentifiers.packUpdateCard(message.id)` (`pack-update-<message id>`), on the surface's button,
+  and the chevron's accessibility label is `openLabel` ("Open my sessions" or "Open my coaching"), so
+  VoiceOver reads the caption, the offer, the terms and where the tap leads as one element.
 - `[MessageComposer.swift:MessageComposer]` The menu button only when `attachmentsEnabled || canCreatePolls`
   (`onPoll` nil unless `canCreatePolls`); send `.disabled(!canSend)`; the cooldown caption wins over the counter;
   Return goes through `ReturnKeyPolicy.action(modifiers:canSend:)`; a new `replyTarget` focuses the field. Its
@@ -373,7 +597,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   text by `MessageLinks`; quotes and the pinned bar stay plain text. A tap asks `MessageLinkOpener.takes(_:)`: only a
   URL that reads as the app's invite link reaches `InviteLinkRouter.receive(_:)`, and an answer of `true` there (the
   link kept) is `.handled`, so its join sheet opens in the app — the system never hands an app its own universal link
-  back, it would open the browser; anything else, an invite link in a build without group chats included, is
+  back, it would open the browser; since 2026-12-11 (Phase 2) a coach's share link is `.handled` too, in a build
+  with coaches: what the invite router did not take is offered to `dependencies.coachLinks`, which shows that
+  coach's page on the Coaches tab (`../Services/EGM.md`); anything else, an invite link in a build without group
+  chats and a coach's link in a build without coaches included, is
   `.systemAction`, the browser. The replaced `\.openURL` is the environment's for the whole transcript, so it answers
   every `openURL` raised under it. Known and accepted: an invite link tapped in a chat shown inside the profile sheet
   closes that sheet, the root's join sheet taking its place (`receive(_:)` clears `navigation.isProfilePresented`).
@@ -487,7 +714,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[MessageLinkOpening.swift:View.messageLinkOpening]` (2026-12-03) A tapped link runs `MessageLinkOpener.takes(_:)`
   (`lily/Features/Chat/Services/MessageLinkOpener.swift`): for the app's invite link, `inviteLinks.receive(url)`
   (`lily/Core/Navigation/InviteLinkRouter.swift`: a kept link clears `navigation.isProfilePresented` and the root
-  presents its join sheet, with the router's own `.groups` lines); for anything it does not take, one info line under
+  presents its join sheet, with the router's own `.groups` lines); since 2026-12-11 (Phase 2), for a coach's
+  share link, `coachLinks.receive(url)` (`lily/Features/Coaches/Services/CoachLinkRouter.swift`: the Coaches tab
+  on Find with the coach's page pushed, and the router's own `.coaches` line); for anything it does not take,
+  one info line under
   `.chat`, "A link in a message was opened in the browser" — never the address, since an invite link's token is a
   secret — and the view answers `.systemAction`, which leaves the app for the browser.
 - `[ChatTranscript+Scrolling.swift:ChatTranscript.log]` Debug lines "Transcript ... in group" under `.chat` on
@@ -505,14 +735,40 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `Task.sleep` until `slack.endsAt`, then the write of `slack = nil`.
 - `[ChatRowView.swift:ChatRowView]` `Task.sleep` until `clock.restsAt` (a `.task(id:)` on it), then the write of
   `restedAt`; `viewModel.vote(in:for:)`;
-  `SystemRowDestination.open(through: navigation)`; a tapped `BookingRequestCard` spawns a `Task` into
-  `dependencies.bookingNotices.open(for:bookingID:from:)` (2026-12-07; the tab, the pane, the change counter's bump
-  and the log line are the opener's, `docs/egm/lily/Features/Coaches/Services/EGM.md`).
+  `SystemRowDestination.open(through: navigation)`. Since 2026-12-11 (Phase 2) a booking's row is
+  `BookingRowView`'s, and the `Task` a tapped card spawns is its own, below (until then `ChatRowView` spawned it
+  for a tapped `BookingRequestCard`, into `dependencies.bookingNotices.open(for:bookingID:from:)`, 2026-12-07,
+  which also bumped the coaches' change counter).
   `[MessageContextMenu.swift:MessageContextMenu]`,
   `[PendingMessageBubble.swift:PendingMessageBubble]` call `startReply(to:)` and `copy(_:)` directly and spawn
   `Task`s into `pin`, `unpin`, `retractVote`, `delete`, `retry`; `discard` runs synchronously under
   `withAnimation(.messageArrival(motion))` (`\.motion`).
   `[SystemMessageRow.swift:SystemMessageRow]` `loadLinkedContent(for:)` on task, `destination(for:)` on tap.
+- `[BookingRowView.swift:BookingRowView]` (2026-12-11, Phase 2) A tap on a card's surface, or on the plain line,
+  spawns a `Task` into `dependencies.bookingNotices.open(for:bookingID:from:tellingTheLists:)` with
+  `tellingTheLists: false`: the tab, the pane, the session's page over it and the log line ("Booking <id> opened
+  from a conversation on <pane>", `.coaches`, info) are the opener's
+  (`docs/egm/lily/Features/Coaches/Services/EGM.md`), and it records no change of the coaches' lists. Since
+  2026-12-12 (Phase 3) the tap first reads the side, before the `Task`, through `dependencies.bookingSides` (a
+  `BookingSideReader` built for that tap, `../Services/EGM.md`): it reads the room's rows and, where they place
+  nobody, the caller's bookings store and coach store as they stand, asks nothing of the backend, and logs one
+  `.coaches` debug line when it settles a side past the room ("Booking <id> names no side in its conversation;
+  read as the <side>"). The
+  plain line also runs `viewModel.loadLinkedContent(for:)` on its task, which fetches nothing for a booking's
+  row. Directions calls `EventLocation.openInMaps()` (`MKMapItem.openInMaps()`: leaves the app for Maps).
+  Calendar sets `isAddingToCalendar`, and the row presents the system's calendar editor as a sheet
+  (`dependencies.calendarEditor`, a `SystemCalendarEditor` built per read; the editor runs outside the app, which
+  asks for no calendar access). A `TimelineView(.everyMinute)` re-runs the row's content as each minute starts.
+  Since 2026-12-12 (Phase 4) the `Task` goes into the protocol's `openCard(for:bookingID:)`, which makes the
+  same call.
+- `[PackRowView.swift:PackRowView]` (2026-12-12, Phase 4) Drawing a card reads
+  `dependencies.identity.currentUserID` and `dependencies.packNotices.pane(for:)` (through `openLabel(for:)`),
+  which reads whether the caller is a coach off the own-coach store and asks nothing of the backend. A tap on
+  the card spawns a `Task` into `dependencies.packNotices.openCard(of:readBy:)`: the tab, the pane's root and
+  the log line ("Pack <id> opened from a conversation on <pane>", `.coaches`, info) are the opener's
+  (`docs/egm/lily/Features/Coaches/Services/EGM.md`); it may read the caller's own coach first, for a reader
+  on the coach's side, and it records no change of the coaches' lists. The plain line of an unnamed update
+  does nothing: no task, no tap, no log. `[PackUpdateCard.swift:PackUpdateCard]` has no effect of its own.
 - `[MessageComposer.swift:MessageComposer]` A `.task(id: cooldownUntil)` ticking every `AppConfig.Chat.cooldownTick`
   while cooling down; `send()`, `sendPoll(_:)`, `cancelReply()`; keyboard focus; the poll sheet; writes to the
   shared `ComposerGiveBack` (`measured(_:isAtRest:)` from `onGeometryChange`, `draftSent()` on a send).
@@ -564,17 +820,22 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   empty state), `FirstPageRevealTests.oneWaitCoversTheLoadAndTheSettling` (in `../State/EGM.md`'s suite),
   `ViewerMotionTests`, `ViewerDismissalTests`, `ViewerGeometryTests`, and, 2026-12-03, `MessageLinksTests` (which
   addresses link) and `MessageLinkOpenerTests` (where a tap leads: the browser branch with its one log line, the
-  invite link kept, the invite link in a build without group chats). Rendering: `./scripts/ci.sh ui`
+  invite link kept, the invite link in a build without group chats; since 2026-12-11 (Phase 2) a coach's share
+  link taken, left to the browser in a build without coaches or without coach links, and every other link left
+  where it went: `aCoachsShareLinkOpensTheirPageInTheApp`, `aCoachLinkNobodyTakesGoesToTheBrowser`,
+  `theCoachLinksLeaveEveryOtherLinkWhereItWent`). Rendering: `./scripts/ci.sh ui`
   (`LilyChatTests` and its `+Area` files in `lilyUITests`; `+Links`, 2026-12-03: `testAWebAddressInAMessageIsALink`,
   the address is a link in the bubble, not tapped, since that would leave for the browser, and
   `testAnInviteLinkInAMessageOpensTheJoinSheet`; the compose button, a group chat's info label and the
   chat following its info screen on Back in `LilyGroupChatTests`). No UI test taps a link that leaves for the
   browser; the opener's unit test pins that branch and its log line.
 - The session request's card (2026-12-07). On screen: `lilyUITests/LilyCoachReviewTests.swift`,
-  `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest` (`./scripts/ci.sh ui`):
+  `LilyCoachReviewTests.testARequestsNoticeOpensItsSessionOverCoachingAndItsConversationShowsTheRequest`
+  (renamed 2026-12-11; `./scripts/ci.sh ui`):
   as the mock coach, the conversation with Piotr, opened from the Coaching pane, carries a button whose identifier
   begins with `booking-request-` and whose label holds "Piotr asks for Lesson" and the note; tapping it shows the
-  Coaching pane with the request, the conversation left behind and the tab bar back and hittable. The row behind
+  session's page (titled "Session", with the coach's two answers) and leaves the conversation behind, and Back
+  from there shows the Coaching pane with the request and the tab bar back and hittable. The row behind
   the card is pinned by `lilyTests/Chat/BookingRequestRowTests.swift`
   (`../Models/EGM.md`), the rows a mock conversation carries and the booker's side by
   `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
@@ -582,6 +843,96 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   absence in a build without the coaches flag by `CoachesFlagTests.aConversationShowsNoRequestCard`
   (`lilyTests/Coaches/CoachesFlagTests.swift`, on the timeline, not on screen). No test reads the
   card's bold runs, the "You asked for" wording on screen or the chevron's label.
+- The cards of what became of a session (2026-12-11, Phase 2). What the cards read from the row is pinned under
+  `lilyTests/Chat` (`./scripts/ci.sh unit`, `../Models/EGM.md`): `BookingUpdateCardTests` (the reader's side
+  that the tap opens, `theReadersSideFollowsFromWhoPostedTheRowAndWhatHappened` and
+  `aRowThatDoesNotSayWhoActedPlacesNobody` (named `aRowThatDoesNotSayWhoActedReadsAsTheBookers` until
+  2026-12-12, Phase 3); the caption and the sentence,
+  `theCardSaysWhatHappenedAndOnACancellationWhoCalledItOff`; the place line,
+  `aConfirmedSessionSaysWhereTheTwoMeet`; when the controls stand,
+  `theWayThereAndTheCalendarAreOfferedUntilTheSessionEnds` and
+  `aLaterCancellationCallsTheConfirmedSessionOff` (named `aCancellationAmongTheRowsCallsTheConfirmedSessionOff`
+  until 2026-12-12, Phase 3); the calendar's draft,
+  `theCalendarDraftIsTheSessionAsTheRowTellsIt`) and `BookingUpdateRowTests`
+  (`anUpdateThisBuildCannotNameReadsAsOneLineAndAnyMarksTheCoachesListsStale`: the plain line's words). That a
+  tap which tells the lists nothing marks nothing stale is the opener's, pinned by
+  `BookingNoticeOpenerTests.aConversationsCardOpensTheSessionAndMarksNothingStale`
+  (`lilyTests/Coaches/BookingNoticeTests.swift`). On screen (`./scripts/ci.sh ui`), against the mock world, with
+  the helpers in `lilyUITests/LilyUITestCase+BookingCards.swift`
+  (`assertTheConversationShowsAConfirmedSessionsCard(offer:place:)`: a button whose identifier begins with
+  `booking-update-` and whose label holds "Session confirmed", the offer and the place; the buttons beginning
+  `booking-directions-` and `booking-calendar-`, labelled "Directions" and "Add to calendar", inside the card's
+  frame and each hittable; `tapTheSurface(of:)` taps the card above its controls):
+  `lilyUITests/LilyCoachBookingTests+ChatCards.swift`,
+  `LilyCoachBookingTests.testAConfirmedSessionsCardInTheConversationOpensTheSession` (the player: the
+  conversation with Aylin, opened from the next session's card, carries her approval as the card; a tap on its
+  surface shows the session's page, "Confirmed", naming the coach, and leaves the conversation behind; Message
+  there opens the conversation again and the card leads back to the page; Back shows My sessions selected) and
+  `lilyUITests/LilyCoachingTests+ChatCards.swift`,
+  `LilyCoachingTests.testTheCoachsConfirmedSessionCardInTheConversationOpensTheSession` (the mock coach: the
+  conversation with Mia carries the coach's own approval as the card; a tap opens the session's page and Back
+  shows the Coaching pane selected). Not rendered by a test: the declined and the cancelled card, a confirmed
+  card without its controls (the session ended or called off), the plain line of an unknown update, the
+  controls under each other, the bold runs. No test taps Directions (it leaves for Maps) or Calendar, so the
+  calendar sheet and its draft's default zone are not pinned on screen; no test asserts in the view that the
+  tap passes `tellingTheLists: false`.
+- The cards of a new time and of the notes (2026-12-12, Phase 3). What the cards read from the row is pinned
+  under `lilyTests/Chat` (`./scripts/ci.sh unit`, `../Models/EGM.md`) by `BookingSessionChangeRowTests`: the
+  captions and the sentences for both readers and the lower voice's rule,
+  `theCardSaysWhatHappenedFromTheReadersSide`; which times are shown,
+  `aProposalShowsTheProposedTimeOverTheOneItWouldReplace`, `aProposalsCardNamesBothItsDaysByTheDate` and
+  `aProposalReadsWithoutItsEndAndWithoutItsTime`; the place line and when the controls stand,
+  `aSessionMovedToANewTimeOffersTheWayThereUntilThatTimeEnds` and `aLaterMoveTakesTheControlsOffTheCardBeforeIt`;
+  that each is a card and not the plain line, `theTimelineShowsEachAsASystemRow`. The side the tap opens is
+  pinned by `theReadersSideOfANewTimeFollowsFromTheBookingsOtherRows` and `aRowThatNamesItsSideIsReadByItself`
+  in that suite and by `BookingSideReaderTests` (`../Services/EGM.md`), whose
+  `aCoachWhoTapsANewTimeThatStandsAloneLandsOverCoaching` hands the reader's answer to the opener as the row's
+  tap does. On screen (`./scripts/ci.sh ui`), against the mock world:
+  `lilyUITests/LilyCoachBookingTests+NewTimeTold.swift`,
+  `LilyCoachBookingTests.testANewTimeProposedStandsInTheConversationAndItsCardOpensTheSession` (the player: the
+  conversation with Marta, opened from her page, carries a button whose identifier begins with
+  `booking-update-` and whose label holds "New time proposed", "Private lesson" and "Instead of", and neither
+  "Today" nor "Tomorrow"; a tap on its surface shows the session's page, naming Marta as its coach, and leaves
+  the conversation behind; Back shows the Coaches root). The same file's
+  `testTheInboxTellsOfANewTimeAndItsNoticeOpensTheSession` is the inbox's
+  (`docs/egm/lily/Features/Inbox/Views/EGM.md`). `lilyUITests/LilyCoachingTests+Notes.swift` reaches a finished
+  session through a card: in `testTheCoachWritesTheNotesOfAFinishedSessionAndEditsThem` and
+  `testTheCoachRemovesTheNotesAfterTheQuestionAndTheInvitationStandsAgain` the mock coach opens the
+  conversation with Piotr and taps the surface of the lower of its "Session confirmed" cards, which opens that
+  session's page; neither looks for the notes' card afterwards. The two confirmed-card tests above find their
+  pane through `assertCoachPaneIsShown(_:_:)` (`lilyUITests/LilyUITestCase+CoachPanes.swift`) since 2026-12-12,
+  the panes' titles carrying counts. Not rendered by a test: the cards of a new time accepted (with or without its
+  controls), declined and withdrawn (the lower voice) and of the notes; a proposal's card on the coach's side;
+  the controls leaving an approval's card once a later row moved its session; a proposal that names no time.
+  No UI test taps a card whose side the room's rows do not tell, so the reader's read of the stores is pinned
+  by its unit suite alone, and the UI test of the proposal's card does not assert which pane the session
+  opened over.
+- A pack's card (2026-12-12, Phase 4). What the card reads from the row is pinned under `./scripts/ci.sh unit`
+  by `lilyTests/Chat/PackUpdateCardTests.swift` and `lilyTests/Chat/PackUpdateRowTests.swift`
+  ([`../Models/EGM.md`](../Models/EGM.md): the captions over the offer's name, the same to both readers
+  since 2026-12-13, the terms line, the deleted sender's name, `leadsToItsPane`, the plain line's words); what the card says of its tap and where the tap
+  lands by `lilyTests/Inbox/PackNoticeOpenerTests.swift` (`whatACardSaysOfItsTapIsWhereTheTapLands`,
+  `aCoachTheStoreLearnsOfAtTheTapLandsOnCoachingAndTheLabelFollows`,
+  `aConversationsCardLandsOnThePaneAndMarksNothingStale`, `theCardsTapIsNoNewsOfItsPack`) and, through the
+  composition root, `AppDependenciesPackNoticeTests.aConversationCarriesThePacksRowsAndATappedNotificationOpensItsPane`.
+  No unit test renders `PackRowView`, `PackUpdateCard` or `SystemMessageLine`. As rendered, against the mock
+  world (`./scripts/ci.sh ui`, or `-only-testing:lilyUITests/LilyCoachBookingTests` and
+  `lilyUITests/LilyCoachingTests`), both through the shared `packCard(saying:)`
+  (`lilyUITests/LilyCoachBookingTests+PackCards.swift`), which finds a button whose identifier begins
+  `pack-update-` and whose label holds the caption:
+  `LilyCoachBookingTests.testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions` (the
+  conversation with Marta opened from her page: the card's label holds "Pack confirmed", "Private lesson",
+  "5 sessions for" and "Open my sessions", and since 2026-12-13 not the words "pack of", the sentence the
+  card no longer has; a tap lands on the Coaches root with My sessions shown and the conversation gone) and
+  `LilyCoachingTests.testThePacksCardInAClientsConversationLandsOnTheCoachingPane`
+  (`lilyUITests/LilyCoachingTests+PackCards.swift`, under `-mock-coach`: the conversation with Mia is started
+  from her session's card, left, and opened again from Chats while the Coaches root shows Find; the card's
+  label holds "Lesson", "5 sessions for" and "Open my coaching", and a tap lands on the Coaching pane). Not
+  rendered by a test: the cards of a request, a decline, a withdrawal and a close, a card without its offer or
+  its terms, the plain line of an unnamed update (and that nothing on it can be tapped), and a session's card
+  of a sender whose account is gone. After the review's fixes of the evening of 2026-12-12 nothing could be
+  run on a simulator: the tree compiles for all three targets and lints, and the unit and UI numbers are owed
+  (`docs/notes/coaches.md`, "Phase 4", Verification).
 - The composer's mount and the room's following (2026-12-05; `docs/notes/chat.md`, same date). That a room just
   opened follows its bottom, so the keyboard carries the newest message up, is asserted by
   `assertTheNewestMessageIsAboveTheComposer` (`lilyUITests/LilyChatTests+Composer.swift`: the newest line's foot

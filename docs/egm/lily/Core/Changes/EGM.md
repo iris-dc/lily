@@ -11,6 +11,13 @@ the load bookkeeping the app-lifetime stores share (`StoreLoader`: freshness,
 one request at a time through `SingleFlight`, answers for a departed caller dropped, failures reported). The snapshot
 layer that keeps a list's last answer on the device is in `Interfaces/` and `Implementations/`.
 
+Since 2026-12-12 (Phase 4 of the coaches round, session packs) a load through `StoreLoader` can be made
+`quietly`: a read made for a title's number, or beside a screen that shows something else, is logged as every
+load is and reports nothing to the popup. Its failure is kept and told once by the store's next call that is not
+quiet, unless a load answered first. Both entry points take the flag, off by default, so every store that
+existed before reads as it did. One store passes it on, the packs' (`MyPacksStore`,
+[`../../Features/Coaches/State/EGM.md`](../../Features/Coaches/State/EGM.md)), which has a loader per side.
+
 ## Interface
 
 - `ContentFreshness` (`lily/Core/Changes/ContentFreshness.swift:ContentFreshness`): `nonisolated struct: Equatable, Sendable`;
@@ -35,6 +42,11 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   `init(noun: String, category: LogCategory, identity: any IdentityProvider, errorCenter: ErrorCenter, logger: any Logging, now: @escaping () -> Date, version: @escaping () -> Int)`;
   `isLoading`, `loadFailed`, `hasLoaded`; `loadIfStale(fetch:apply:) async`, `reload(fetch:apply:) async`,
   `acknowledge(version:)`, `acknowledge(version:after:)` (both hand over to `ContentFreshness`), `reset()`.
+  Since 2026-12-12 (Phase 4) the two loads are `loadIfStale<Fetched>(quietly: Bool = false, fetch: @escaping ()
+  async throws -> Fetched, apply: @escaping (Fetched) -> Void) async` and `reload<Fetched>(quietly: Bool = false,
+  fetch:apply:) async` (`StoreLoader.swift:StoreLoader.loadIfStale`, `StoreLoader.reload`); a call written
+  without the flag is the call it was. The failure a quiet load kept (`untold`, with the caller it was made for)
+  is private and `@ObservationIgnored`: no screen reads or draws from it.
 - Children: [Interfaces](./Interfaces/EGM.md), [Implementations](./Implementations/EGM.md).
 
 ## Invariants
@@ -70,6 +82,23 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   same flight, so `isLoading` stays true through the repeat. A cancellation is logged at debug and neither recorded nor
   reported; any other failure is recorded, logged at error under `category` and reported
   (`StoreLoader.swift:loadIfStale`, `reload`, `loadOnce`).
+- `StoreLoader`, a quiet load (2026-12-12, Phase 4). A load made `quietly` is every other load in what it asks,
+  records and logs: the same freshness decision and cooldown, the same flight, the failure recorded and logged
+  at error under `category`, `loadFailed` set. The one difference is the popup: its failure is not reported but
+  kept, one at a time, with the user id it was made for (`StoreLoader.swift:StoreLoader.loadOnce`). A failure
+  of a load that is not quiet is reported at once and leaves nothing kept; an answer, quiet or not, clears what
+  was kept; so does `reset()` (`StoreLoader.swift:StoreLoader.reset`). The repeat that follows a version moved
+  mid-flight is as quiet as the load it repeats.
+- `StoreLoader`, who tells a kept failure (2026-12-12, Phase 4). A call that is not quiet tells it, once, in
+  two places: `loadIfStale` when the decision is `.waitAfterFailure` (the cooldown keeps it from asking, and it
+  still says why nothing is there), and `reload` after its flight, which covers both a call that asked for
+  itself (what it met is what is told, since a failure of its own was reported and cleared the kept one) and a
+  call that joined a quiet load in flight (`SingleFlight` runs one request; the joiner is looking, so it tells
+  what that load met). A quiet call never tells. The kept failure is told only to the caller it was made for
+  and only while the telling task is not cancelled: a screen dismissed meanwhile is told nothing and the
+  failure waits for the next call; another user's call does not get it, and that user's own load, once it
+  answers or fails loudly, clears it (`StoreLoader.swift:StoreLoader.tellUntoldFailure`). `.fresh` tells
+  nothing: content that is fresh has no failure kept, because an answer cleared it.
 
 ## Side Effects
 
@@ -79,6 +108,12 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
 - Logging: `.cache` debug for the reuse, reload, not-retrying and version-moved decisions; `category` debug for a
   cancelled load and error for a failed one (`StoreLoader.swift`). `ChangeTracker` and `ContentFreshness` log nothing.
 - Observable state: `ChangeTracker.version`; `StoreLoader.isLoading`, `loadFailed`, `hasLoaded`.
+- A quiet load (2026-12-12, Phase 4) calls `ErrorCenter.report(_:)` never; the call that tells its failure later
+  calls it once, with the error the quiet load met, and logs one line at debug under `category`: `Telling the
+  failure a quiet load of <noun> kept`. The error line of the failed load itself (`Loading <noun> failed:
+  <error>`, at error) is written when it fails, quiet or not, so a failure nobody is ever told of is still in
+  the log (`StoreLoader.swift:StoreLoader.loadOnce`, `StoreLoader.tellUntoldFailure`). Nothing of it is kept on
+  disk or outlives the loader.
 
 ## Verification
 
@@ -93,3 +128,20 @@ layer that keeps a list's last answer on the device is in `Interfaces/` and `Imp
   (`GroupLoaderViewModelTests`, `EventLoaderViewModelTests`, `UserProfileViewModelTests`, `ActivityViewModelTests`,
   `TournamentDetailPreviewTests`, `GroupChatInviteLinkViewModelTests`, `JoinGroupChatViewModelTests`,
   `CandidateListContentTests`).
+- The quiet load (2026-12-12, Phase 4): `StoreLoaderQuietTests` in `lilyTests/Changes/StoreLoaderQuietTests.swift`,
+  eight tests over a real `StoreLoader` and `ErrorCenter` with `FakeIdentityProvider`, `SpyLogger` and
+  `RequestHold`, counting the popup by its `Presenting error` line: `aQuietFailureIsLoggedAndReportsNothing`
+  (`loadFailed` set, one error line mentioning the noun and `failed`, no popup; a second quiet call inside the
+  cooldown asks nothing and stays quiet), `theNextCallThatIsNotQuietTellsTheFailureOnce` (told while the
+  cooldown keeps it from asking, and not a second time), `aFailureThatWasReportedIsNotToldAgain`,
+  `anAnswerLeavesNothingToTell`, `aReloadThatFailsAgainTellsItsOwnFailureOnce` (the later failure is the one on
+  the popup, one report), `aCallThatJoinsAQuietLoadTellsItsFailure` (one fetch, one report),
+  `aResetForgetsTheFailureNobodyWasToldOf` and `anotherCallerIsNotToldTheFirstOnesFailure`. Not pinned by a
+  test: the debug line of the telling, that a cancelled task tells nothing and leaves the failure for the next
+  call, and the quiet repeat after a version moved mid-flight. The store that passes the flag on and the screens
+  that choose it are pinned in their own suites (`MyPacksStoreTests`, `CoachingPaneReadsTests`,
+  `CoachSchedulePackReadTests`; [`../../Features/Coaches/State/EGM.md`](../../Features/Coaches/State/EGM.md),
+  [`../../Features/Coaches/ViewModels/EGM.md`](../../Features/Coaches/ViewModels/EGM.md)). After the review fixes
+  of the evening of 2026-12-12 nothing could be run on a simulator (`docs/notes/build-test-and-simulator.md`,
+  same date): the tree compiles for all three targets and lints, and the unit and UI numbers of Phase 4 are
+  owed.

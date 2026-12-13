@@ -8,13 +8,19 @@ extension MockCoachRepository: MyCoachRepository {
         return storedCoaches[MockCoachFixtures.callerMarker].map { read($0, asOwner: true) }
     }
 
-    /// Like the backend: a draft its validation refuses is a bare `400`, which reads as the route's fallback, and an
-    /// account still under the default name is `DISPLAY_NAME_REQUIRED`; a save creates the coach under the caller's
-    /// id or replaces what a coach may set, stores the account's name with it and keeps the rating and the counts.
+    /// Like the backend: a draft its validation refuses, an offer's packs among it, is a bare `400`, which reads
+    /// as the route's fallback, and an account still under the default name is `DISPLAY_NAME_REQUIRED`; an offer
+    /// that a pack holds can be neither removed nor given another length (`+PackRules`); a save
+    /// creates the coach under the caller's id or replaces what a coach may set (the meeting point and each
+    /// offer's packs among it), stores the account's name with it and keeps the rating, the counts and the usual
+    /// invitation, which has a route of its own.
     func save(_ draft: CoachDraft) async throws -> Coach {
         let caller = try requireCaller()
-        guard draft.issues.isEmpty, let coordinate = draft.coordinate else { throw AppError.coachUpdateFailed }
+        guard draft.issues.isEmpty, draft.offers.allSatisfy(\.hasValidPacks), let coordinate = draft.coordinate else {
+            throw AppError.coachUpdateFailed
+        }
         let name = try await callerName()
+        try requireHeldOffersStay(in: draft.offers)
         let marker = MockCoachFixtures.callerMarker
         let saved = (storedCoaches[marker] ?? newCoach(in: draft.timeZone, at: coordinate))
             .saving(draft, at: coordinate, named: name)
@@ -44,7 +50,7 @@ extension MockCoachRepository: MyCoachRepository {
         let range = day.start(in: own.zone)..<day.adding(days: days).start(in: own.zone)
         let moment = now()
         let held = storedBookings.values
-            .filter { $0.coachId == own.id && $0.holdsTime(now: moment) && range.contains($0.startsAt) }
+            .filter { $0.coachId == own.id && $0.holdsTime(in: range, now: moment) }
             .sorted { $0.startsAt < $1.startsAt }
         logger.debug(.coaches, "Mock schedule served for \(days) days from \(day.wireText)")
         return CoachSchedule(timeZone: own.timeZone,
@@ -73,6 +79,17 @@ extension MockCoachRepository: MyCoachRepository {
         let own = try ownCoach()
         storedOverrides[own.id]?[day] = nil
         logger.info(.coaches, "Mock hours of \(day.wireText) reset")
+    }
+
+    /// Like the backend: a guest is refused first; a text over its length is a bare `400`, before it matters
+    /// whether the caller is a coach; a blank one or none clears what is stored.
+    func saveInvitation(_ text: String?) async throws {
+        try requireCaller()
+        let usual = text.nonBlankTrimmed
+        guard (usual?.codePointCount ?? 0) <= AppConfig.Coaches.invitationLimit else { throw AppError.coachUpdateFailed }
+        let own = try ownCoach()
+        storedCoaches[MockCoachFixtures.callerMarker] = own.settingInvitationText(usual)
+        logger.info(.coaches, "Mock usual invitation \(usual == nil ? "cleared" : "saved")")
     }
 
     /// The caller's coach before its first save: theirs by id and name, nothing set, nobody coached or reviewing yet.

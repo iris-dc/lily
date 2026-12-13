@@ -34,7 +34,9 @@ enum AppErrorCases {
         .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
         .bookingStarted, .bookingNotActive, .notYourBooking, .bookingActionFailed, .reviewNotAllowed, .reviewFailed,
         .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound,
-        .displayNameRequired,
+        .displayNameRequired, .proposalExists, .proposalNotFound, .bookingNotEnded,
+        .offerHasPacks, .packNotFound, .packNotPending, .packNotActive, .packExhausted, .packIDReused,
+        .tooManyPackRequests, .packActionFailed, .notYourPack,
         .unknown,
     ]
 
@@ -68,7 +70,9 @@ enum AppErrorCases {
              .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
              .bookingStarted, .bookingNotActive, .notYourBooking, .bookingActionFailed, .reviewNotAllowed, .reviewFailed,
              .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound,
-             .displayNameRequired,
+             .displayNameRequired, .proposalExists, .proposalNotFound, .bookingNotEnded,
+             .offerHasPacks, .packNotFound, .packNotPending, .packNotActive, .packExhausted, .packIDReused,
+             .tooManyPackRequests, .packActionFailed, .notYourPack,
              .unknown:
             break
         }

@@ -37,19 +37,25 @@ final class AppNavigation: SessionObserver {
     /// The Coaches stack, bound for the same fade; a coach's page and what it opens are pushed here by value. What
     /// a pane of the root opens over itself is pushed here too (`pushOnCoaches`), never by an item binding: a
     /// landing reads from this path whether the root is on top.
-    var coachesPath = NavigationPath()
+    var coachesPath = NavigationPath() {
+        // A path that moved on is no longer the one the landing left.
+        didSet { if let coachesLanded, coachesLanded.path != coachesPath { self.coachesLanded = nil } }
+    }
+    /// The page a landing left alone on the Coaches path (`showCoaches(_:pushing:)`), with the path as it stood
+    /// then: a path's entries cannot be read back, and a path that still is this one holds that page and no other.
+    var coachesLanded: (page: AnyHashable, path: NavigationPath)?
     /// Which pane the Coaches root shows. Kept here, not in the view, so whatever sends the user to the tab can
     /// name the pane, and the next user starts on Find.
     var coachesSegment: CoachesSegment = .find
     /// Counts the landings on the Coaches root asked for from elsewhere (`showCoaches(_:)`). The root keys its
     /// scroll view on it, so a landing shows the pane from its top, however far the root was scrolled before.
-    private(set) var coachesLanding = 0
+    var coachesLanding = 0
     /// Counts the landings that left pushed pages behind. The tab keys its stack on it: a root whose scroll view
     /// is replaced under a pushed page comes back with the title it was left with, small over a list at its top.
-    private(set) var coachesStack = 0
+    var coachesStack = 0
     /// Whether the tab bar stays whole: a landing shows a root at rest, and a bar the list before had minimised
     /// would stay a circle over it. Let go by the landed root's next scroll and by a change of tab.
-    private(set) var keepsTabBarWhole = false
+    var keepsTabBarWhole = false
     /// Whether the Chats tab draws the split view (regular width), where a room is selected rather than pushed. The
     /// shell keeps it in step with the window's layout; the model stays ignorant of size classes.
     var usesSplitChats = false
@@ -57,6 +63,8 @@ final class AppNavigation: SessionObserver {
     var selectedConversation: ConversationSelection?
     /// A create asked for by a shortcut, waiting for Explore to present its sheet.
     var pendingCreate: CreateIntent?
+    /// The become-a-coach flow asked for from outside the Coaches tab, waiting for that tab to present it.
+    var pendingCoachWizard = false
     /// Whether the profile sheet is up, presented once from the shell root (`MainTabView`); the corner button on every
     /// tab root sets it. Cleared with the session like every per-user state, and by whatever shows a screen under it
     /// (a push onto a tab, an invite link's sheet; `lowerShellSheets()`): an ancestor cannot present over a live
@@ -216,34 +224,6 @@ final class AppNavigation: SessionObserver {
         explorePath = NavigationPath()
     }
 
-    func popCoachesToRoot() {
-        coachesPath = NavigationPath()
-    }
-
-    /// Pushes `destination` over what the Coaches stack shows: the way a pane of the root opens a page (the
-    /// conversation with whoever booked), so the page stands on the path a landing judges the stack by.
-    func pushOnCoaches(_ destination: some Hashable) {
-        coachesPath.append(destination)
-    }
-
-    /// Lands on the Coaches root with `segment` showing, whatever was pushed there: where a request just sent and
-    /// a notice about a booking take the user. Nothing moves in a build without the tab.
-    func showCoaches(_ segment: CoachesSegment) {
-        guard shows(.coaches) else { return }
-        lowerShellSheets()
-        selectedTab = .coaches
-        if !coachesPath.isEmpty { coachesStack += 1 }
-        popCoachesToRoot()
-        coachesSegment = segment
-        coachesLanding += 1
-        keepsTabBarWhole = true
-    }
-
-    /// The user scrolls the root a landing showed: the bar minimises again as on every root.
-    func letTabBarMinimize() {
-        if keepsTabBarWhole { keepsTabBarWhole = false }
-    }
-
     /// Where a launch lands once the session is restored: a signed-in user on Home, their groups and games; everyone
     /// else on Explore, which is what the landing's button promises.
     static func startTab(for state: SessionState) -> AppTab {
@@ -276,6 +256,7 @@ final class AppNavigation: SessionObserver {
         selectedTab = .explore
         selectedConversation = nil
         pendingCreate = nil
+        pendingCoachWizard = false
         isProfilePresented = false
         popHomeToRoot()
         popChatToRoot()

@@ -17,7 +17,7 @@ extension CoachingScheduleViewModel {
         switch grid.cell(day: day, row: row) {
         case .open, .closed:
             return instant > now() && CalendarDay(instant, in: schedule.zone) <= lastEditableDate(in: schedule.zone)
-        case .free, .taken, .requested, .booked:
+        case .free, .taken, .requested, .booked, .proposed:
             return false
         }
     }

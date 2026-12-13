@@ -42,7 +42,8 @@ nonisolated struct WeekSpan: Hashable, Sendable {
 
 /// A week as the grid draws it, in the device's zone: seven day columns, the time-of-day rows that hold anything, and
 /// what stands in each cell. Built from a slots answer for someone booking (free and taken starts) or from the
-/// caller's own schedule (open half hours, requested and booked ones). Every cell keeps its instant, so a tap is
+/// caller's own schedule (open half hours, requested and booked ones, and the ones a proposed new time holds).
+/// Every cell keeps its instant, so a tap is
 /// answered in the coach's zone whatever zone the grid was drawn in. Both grids follow one rule for their rows:
 /// the hours that hold something are drawn, and the hours between them are one marked gap (`lines`).
 nonisolated struct WeekGrid: Hashable, Sendable {
@@ -59,18 +60,31 @@ nonisolated struct WeekGrid: Hashable, Sendable {
         case requested(Booking, startsAt: Date)
         /// On the coach's own grid: a half hour of a confirmed session.
         case booked(Booking, startsAt: Date)
+        /// On the coach's own grid: a half hour the new time proposed for a booking holds until it is answered.
+        /// Nobody else can ask for it, and the booking's own half hours stand as they did.
+        case proposed(Booking, startsAt: Date)
 
         var startsAt: Date? {
             switch self {
             case .closed: nil
-            case .free(let date), .taken(let date), .open(let date), .requested(_, let date), .booked(_, let date): date
+            case .free(let date), .taken(let date), .open(let date): date
+            case .requested(_, let date), .booked(_, let date), .proposed(_, let date): date
             }
         }
 
         var booking: Booking? {
             switch self {
-            case .requested(let booking, _), .booked(let booking, _): booking
+            case .requested(let booking, _), .booked(let booking, _), .proposed(let booking, _): booking
             case .closed, .free, .taken, .open: nil
+            }
+        }
+
+        /// The booking a tap on the cell leads to on the Coaching pane, where something about it waits: a
+        /// request for its answer, a proposed time for the answer to it.
+        var waitingBooking: Booking? {
+            switch self {
+            case .requested(let booking, _), .proposed(let booking, _): booking
+            case .closed, .free, .taken, .open, .booked: nil
             }
         }
     }
@@ -141,8 +155,10 @@ nonisolated struct WeekGrid: Hashable, Sendable {
         self.init(span: span, entries: Dictionary(entries, uniquingKeysWith: { first, _ in first }), editor: nil)
     }
 
-    /// The coach's own grid: the open half hours of each date, with the half hours of the pending and approved
-    /// bookings over them. `editor` adds the rows the coach can open beside them.
+    /// The coach's own grid: the open half hours of each date, with the half hours a proposed new time holds
+    /// over them, and over both the half hours of the pending and approved bookings themselves, so a session
+    /// keeps every half hour of its own whatever is proposed for it. `editor` adds the rows the coach can open
+    /// beside them.
     init(schedule: CoachSchedule, span: WeekSpan, now: Date, editor: EditorRows? = nil) {
         let step = schedule.stepMinutes > 0 ? schedule.stepMinutes : AppConfig.Coaches.slotStepMinutes
         var entries: [Date: Cell] = [:]
@@ -150,6 +166,12 @@ nonisolated struct WeekGrid: Hashable, Sendable {
             let open = SlotCalendar.starts(in: day.hours, on: day.date, zone: schedule.zone, minutes: step, stepMinutes: step)
             for instant in open {
                 entries[instant] = .open(startsAt: instant)
+            }
+        }
+        for booking in schedule.bookings {
+            guard let proposal = booking.standingProposal(now: now) else { continue }
+            for instant in SlotCalendar.halfHours(from: proposal.startsAt, minutes: booking.offer.minutes, stepMinutes: step) {
+                entries[instant] = .proposed(booking, startsAt: instant)
             }
         }
         for booking in schedule.bookings where booking.holdsTime(now: now) {

@@ -132,7 +132,7 @@ struct CoachModelTests {
         draft.weeklyHours = Array(repeating: .fixture(), count: 15) + [.fixture(days: [9])]
         #expect(draft.issues == [.tooManyOffers, .offerNameMissing, .offerNameTooLong, .offerLengthInvalid, .hoursInvalid,
                                  .tooManyHoursRules])
-        #expect(Set(CoachDraft.Issue.allCases).count == 19, "the route's sixteen and the name's three")
+        #expect(Set(CoachDraft.Issue.allCases).count == 20, "the route's seventeen and the name's three")
     }
 
     @Test func aDraftStartsFromTheStoredCoachAndKnowsWhenItWasSaved() {

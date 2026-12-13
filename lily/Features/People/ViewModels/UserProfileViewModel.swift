@@ -14,7 +14,6 @@ final class UserProfileViewModel {
 
     let destination: UserProfileDestination
     private(set) var state: State = .loading
-    private(set) var isStartingConversation = false
     /// The conversation whose chat the view pushes; SwiftUI clears it when the reader comes back.
     var openedConversation: SportGroup?
 
@@ -84,11 +83,10 @@ final class UserProfileViewModel {
     }
 
     /// The conversation goes into Mine before its chat opens (`ConversationStarting`), and the chat is pushed on this
-    /// stack, so Back returns to the profile rather than to the Chats list.
+    /// stack, so Back returns to the profile rather than to the Chats list. The starter opens one at a time, so a
+    /// second tap while one is opening is dropped there.
     func message() async {
-        guard canMessage, !isStartingConversation else { return }
-        isStartingConversation = true
-        defer { isStartingConversation = false }
+        guard canMessage else { return }
         if let conversation = await conversations.start(with: userID) { openedConversation = conversation }
     }
 

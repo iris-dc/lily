@@ -13,6 +13,11 @@ the live subscription. `AttachmentComposerModel` is the pictures, videos and fil
 composed, each going from preparing to uploading to uploaded or failed on its own task. The screens in
 `../Views/EGM.md` read both; every dependency is a protocol or a service type injected through `init`.
 
+Since 2026-12-12 (Phase 4, session packs) a `pack_update` row that arrives live in the open conversation is
+news for the coaches' lists and the packs, as a session's rows are: `ChatViewModel.handle` records it through
+the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature changed in this directory;
+`ChatViewModel+Live.swift` changed in a comment alone. The record is `docs/notes/chat.md`, 2026-12-12.
+
 ## Interface
 
 - `[lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.init]` takes `group: SportGroup`,
@@ -138,6 +143,15 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   user) confirms the pending bubble; `memberLeft` naming the caller or `groupDeleted` sets `isGone`;
   `tournamentChanged`, `matchUpdated`, `messageDeleted`, `membershipChanged`, `inboxItem`, `unknown` change nothing
   here.
+- `[ChatViewModel+Live.swift:ChatViewModel.handle]` (2026-12-12, Phase 4) Every `.message` that arrives for the
+  open room is handed to `systemRows.recordChange(for: message.kind)`, whoever sent it, and what that records
+  is the kind's (`../Models/EGM.md`, `SystemRowLinks.recordChange(for:)`): since Phase 4 one coaches change for a
+  `pack_update` row as for a session's two kinds (`MessageKind.isCoachingNote`), whatever the row's event, one
+  this build cannot name included, so My sessions, the Coaching pane and the packs behind the conversation read
+  again; nothing for words. The view model's code did not change for it. Each row counts once: the realtime
+  controller records a coaching row only for a room that is not open
+  ([`../../../Core/Realtime/EGM.md`](../../../Core/Realtime/EGM.md), `applyMessage`), and leaves the open
+  room's rows to this handler.
 - `[ChatViewModel+Events.swift:ChatViewModel.canDelete]` `ChatMessage.isLiveMemberMessage` (not deleted, not
   system; the one predicate the three share) and the sender or `GroupAccess.canEdit`.
   `[ChatViewModel+Pins.swift:ChatViewModel.canPin]` `isLiveMemberMessage` and `GroupAccess.canPin(in:)`; `pins`
@@ -180,7 +194,8 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
 - `[ChatViewModel]` Realtime: `RealtimeSessionController.setOpenRoom`, `closeRoom`, `ensureSubscribed`, `moveEpoch`,
   `removeGroupLocally`, the reads `hasEndedLocally`, `roomInMine` (2026-12-01) and `isOpenRoom(_:heldBy:)`, and `envelopes(for:)` consumed by `liveTask`. Cache: `ChatHistoryCache.update`, `room`.
   Outbox writes through `pending`. Read marker through `ReadMarkerFlusher.opened`, `flush`, `noteRead`,
-  `reset`. `SystemRowContent.recordChange(for:)` on live messages; `recorder.record(.chatOpened)` once;
+  `reset`. `SystemRowContent.recordChange(for:)` on live messages (since 2026-12-12, Phase 4, the coach-changes
+  counter moves for a `pack_update` row too); `recorder.record(.chatOpened)` once;
   `pasteboard.copy`; `ErrorCenter.report` for the popup.
 - `[ChatViewModel]` Logs under `.chat` (`.cache` for "Room cache hit/miss for group"): "Message sent", "deleted in
   group", "Send outcome unknown for", "Send landed for", "Blocked user", "pinned in group", "unpinned in group",
@@ -206,3 +221,13 @@ composed, each going from preparing to uploading to uploaded or failed on its ow
   resume is pinned under `lilyTests/GroupChats/GroupChatRoomTests`
   (`aCoveredChatWhoseRoomWasEndedClosesOnTheWayBackWithoutARequest`, `aCoveredChatAdoptsWhatItsInfoScreenChanged`,
   `aCoveredChatKeepsItsOwnCountWhenMineOnlyMovedWithAMessage`).
+- A pack's row that arrives live (2026-12-12, Phase 4), under `./scripts/ci.sh unit`:
+  `PackUpdateRowTests.aRowThatArrivesInTheOpenConversationMarksTheCoachesListsStale`
+  (`lilyTests/Chat/PackUpdateRowTests.swift`, over `RealtimeHarness.makeChatViewModel(for:)`: seven pack rows
+  handed to `handle(.message(_))`, the unnamed event and the row that names the pack alone among them, bump the
+  coach-changes counter once each and the events' and tournaments' counters never; a text message bumps
+  nothing). That the open room's row is counted here and not by the controller as well:
+  `RealtimeCoachingRowRoutingTests.aPacksRowForTheOpenRoomIsCountedByItsChatAlone`
+  (`lilyTests/Realtime/RealtimeCoachingRowRoutingTests.swift`). After the review's fixes of the evening of
+  2026-12-12 nothing could be run on a simulator: the tree compiles for all three targets and lints, and the
+  unit and UI numbers are owed (`docs/notes/coaches.md`, "Phase 4", Verification).

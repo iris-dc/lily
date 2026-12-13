@@ -14,12 +14,15 @@ nonisolated struct BookingRequest: Hashable, Sendable {
     let price: Price?
     var startsAt: Date
     var note: String
+    /// The caller's pack the session is taken from; `nil` for a session paid for by itself.
+    var packID: String?
 
     init(coachID: String,
          offer: CoachOffer,
          startsAt: Date,
          note: String = "",
-         clientBookingId: String = CoachOffer.newID()) {
+         clientBookingId: String = CoachOffer.newID(),
+         packID: String? = nil) {
         self.clientBookingId = clientBookingId
         self.coachID = coachID
         offerID = offer.id
@@ -27,6 +30,7 @@ nonisolated struct BookingRequest: Hashable, Sendable {
         price = offer.price
         self.startsAt = startsAt
         self.note = note
+        self.packID = packID
     }
 
     /// The note as it is sent; `nil` when nothing but whitespace was written.
@@ -38,10 +42,13 @@ nonisolated struct BookingRequest: Hashable, Sendable {
         offer.id == offerID && offer.minutes == minutes && offer.price == price
     }
 
-    /// Whether `booking` is this request as the backend stored it: how a replay is told from a reused id.
-    func describes(_ booking: Booking) -> Bool {
+    /// Whether `booking` is this request as the backend stored it: how a replay is told from a reused id. A
+    /// session that moved to a proposed time since is still the request for `askedStart`, the start it was
+    /// first asked for. The pack is part of what was asked: the same session from another pack, or paid for
+    /// by itself, is another request.
+    func describes(_ booking: Booking, askedFor askedStart: Date? = nil) -> Bool {
         booking.id == clientBookingId && booking.coachId == coachID && agrees(with: booking.offer)
-            && booking.startsAt == startsAt && booking.note == trimmedNote
+            && (askedStart ?? booking.startsAt) == startsAt && booking.note == trimmedNote && booking.packId == packID
     }
 }
 

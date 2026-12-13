@@ -2,21 +2,25 @@ import Foundation
 
 /// Bookings in the mock, by the backend's rules: a request holds every half hour it covers until it is declined,
 /// cancelled or its start passes; an unanswered request past its start reads expired; a repeat of a write that
-/// landed answers it again; a review moves the coach's rating once per session; a request declined, or withdrawn
-/// before an answer, leaves the lists a week later.
+/// landed answers it again; an approval keeps the message the coach sent with it; a review moves the coach's
+/// rating once per session; a request declined, or withdrawn before an answer, leaves the lists a week later.
+/// An answer or a cancel takes a proposed new time with it (`+SessionChanges`); the starts a booking may move to
+/// are in `+MoveSlots`; a request may take its session from a pack the caller holds (`+PackRules`).
 extension MockCoachRepository: BookingRepository {
     /// A stored id answers first, as the backend judges a replay before anything else, so a repeat is never refused
     /// by the cap or by the half hours its own request holds. Then the note, the coach (a paused one is not found),
-    /// the offer, the offer as the caller saw it, oneself, the start, the caller's waiting requests and the
-    /// requests they made within a day.
+    /// the offer, the offer as the caller saw it, oneself, the pack the session is to come from (`+PackRules`), the
+    /// start, the caller's waiting requests and the requests they made within a day.
     func request(_ request: BookingRequest) async throws -> Booking {
         try requireCaller()
+        let packVersion = await packVersionRead(for: request)
         if let existing = storedBookings[request.clientBookingId] { return try replay(of: existing, for: request) }
         guard !request.isNoteTooLong else { throw AppError.bookingRequestFailed }
         guard let coach = storedCoaches[key(for: request.coachID)], coach.listed else { throw AppError.coachNotFound }
         guard let offer = coach.offer(id: request.offerID) else { throw AppError.offerNotFound }
         guard request.agrees(with: offer) else { throw AppError.offerChanged }
         guard coach.id != MockCoachFixtures.callerMarker else { throw AppError.cannotBookSelf }
+        let pack = try claimedPack(for: request, of: coach, readAt: packVersion)
         let moment = now()
         let calendar = calendar(of: coach)
         guard calendar.isStart(request.startsAt, minutes: offer.minutes),
@@ -25,15 +29,17 @@ extension MockCoachRepository: BookingRepository {
         }
         guard waitingCount(at: moment) < AppConfig.Coaches.maxPendingPerBooker else { throw AppError.bookingLimit }
         if let wait = waitForTheDaysCap(at: moment) { throw AppError.rateLimited(retryAfter: wait) }
-        let booking = Booking(id: request.clientBookingId,
-                              coach: coach,
-                              bookerId: MockCoachFixtures.callerMarker,
-                              bookerName: AppBranding.Groups.Create.mockOwnerName,
-                              offer: offer,
-                              startsAt: request.startsAt,
-                              note: request.trimmedNote,
-                              createdAt: moment)
+        let asked = Booking(id: request.clientBookingId,
+                            coach: coach,
+                            bookerId: MockCoachFixtures.callerMarker,
+                            bookerName: AppBranding.Groups.Create.mockOwnerName,
+                            offer: offer,
+                            startsAt: request.startsAt,
+                            note: request.trimmedNote,
+                            createdAt: moment)
+        let booking = pack.map { asked.takenFromPack(id: $0.id, sessions: $0.sessions) } ?? asked
         storedBookings[booking.id] = booking
+        if let pack { noteSessionTaken(from: pack) }
         logger.info(.coaches, "Mock booking \(booking.id) requested of coach \(coach.id)")
         return read(booking, as: .booker)
     }
@@ -65,12 +71,21 @@ extension MockCoachRepository: BookingRepository {
         return read(booking, as: role)
     }
 
-    func approve(id: String) async throws -> Booking {
+    /// Like the backend: a guest is refused first; a message over its length is a bare `400`, before the
+    /// booking is looked at; a blank one counts as none; the message is kept with the approval that lands, and
+    /// a repeat keeps nothing more.
+    func approve(id: String, message: String?) async throws -> Booking {
+        try requireCaller()
+        let invitation = message.nonBlankTrimmed
+        guard (invitation?.codePointCount ?? 0) <= AppConfig.Coaches.invitationLimit else {
+            throw AppError.bookingActionFailed
+        }
         let approved = try answered(id, with: .approved)
         if storedBookings[id] != approved {
             storedBookings[id] = approved
             countSessions(of: approved.coachId, 1)
-            logger.info(.coaches, "Mock booking \(id) approved")
+            sentInvitations[id] = invitation
+            logger.info(.coaches, "Mock booking \(id) approved \(invitation == nil ? "without" : "with") a message")
         }
         return read(approved, as: .coach)
     }
@@ -147,7 +162,7 @@ extension MockCoachRepository: BookingRepository {
 
     /// The stored booking and the caller's side of it: a guest is refused first, anyone else is `BOOKING_NOT_FOUND`,
     /// and so is a request that left the lists.
-    private func party(to id: String) throws -> (Booking, BookingRole) {
+    func party(to id: String) throws -> (Booking, BookingRole) {
         try requireCaller()
         guard let booking = storedBookings[id], let role = booking.role(of: MockCoachFixtures.callerMarker),
               !isRetired(booking, at: now()) else {
@@ -162,23 +177,30 @@ extension MockCoachRepository: BookingRepository {
     }
 
     /// The seconds until the caller may ask again, once they made `AppConfig.Coaches.maxRequestsPerDay` requests
-    /// within a day, whatever became of them: until the oldest of those is a day old. `nil` under the cap.
+    /// within a day. `nil` under the cap.
     private func waitForTheDaysCap(at moment: Date) -> TimeInterval? {
-        let made = storedBookings.values
-            .filter { $0.bookerId == MockCoachFixtures.callerMarker && $0.createdAt > moment.addingTimeInterval(-.day) }
-            .map(\.createdAt)
-            .sorted(by: >)
-        let cap = AppConfig.Coaches.maxRequestsPerDay
-        guard made.count >= cap else { return nil }
-        return made[cap - 1].addingTimeInterval(.day).timeIntervalSince(moment)
+        let made = storedBookings.values.filter { $0.bookerId == MockCoachFixtures.callerMarker }.map(\.createdAt)
+        return Self.waitForADaysCap(of: AppConfig.Coaches.maxRequestsPerDay, made: made, at: moment)
+    }
+
+    /// The seconds until another request may be made, once `cap` of them were made within a day of `moment`,
+    /// whatever became of them: until the oldest of those is a day old. `nil` under the cap. `made` is when
+    /// each of the caller's requests was made; a session's and a pack's day are counted apart.
+    static func waitForADaysCap(of cap: Int, made: [Date], at moment: Date) -> TimeInterval? {
+        let today = made.filter { $0 > moment.addingTimeInterval(-.day) }.sorted(by: >)
+        guard today.count >= cap else { return nil }
+        return today[cap - 1].addingTimeInterval(.day).timeIntervalSince(moment)
     }
 
     /// Another person's id is `BOOKING_ID_TAKEN`, which reads as the request's fallback; the caller's own with the
-    /// same details is the stored booking again, with other details `BOOKING_ID_REUSED`.
+    /// same details is the stored booking again, with other details `BOOKING_ID_REUSED`. The start compared is
+    /// the one the booking was asked for, which a session that moved to a proposed time since still keeps.
     private func replay(of existing: Booking, for request: BookingRequest) throws -> Booking {
         guard existing.bookerId == MockCoachFixtures.callerMarker else { throw AppError.bookingRequestFailed }
         let stored = read(existing, as: .booker)
-        guard request.describes(stored) else { throw AppError.bookingAlreadyRequested }
+        guard request.describes(stored, askedFor: requestedStarts[existing.id]) else {
+            throw AppError.bookingAlreadyRequested
+        }
         logger.info(.coaches, "Mock booking \(existing.id) request replayed")
         return stored
     }
@@ -200,7 +222,7 @@ extension MockCoachRepository: BookingRepository {
         storedBookings.values.filter { $0.bookerId == MockCoachFixtures.callerMarker && $0.canAnswer(now: moment) }.count
     }
 
-    private func countSessions(of coachKey: String, _ delta: Int) {
+    func countSessions(of coachKey: String, _ delta: Int) {
         storedCoaches[coachKey] = storedCoaches[coachKey]?.countingSessions(delta)
     }
 }

@@ -15,7 +15,12 @@ header, roster, pinned bar, menu and confirmations). The three sheets are the sh
 `GroupChatInfoView+Bar` (the info screen's pinned bar, moved out with the link's action added),
 `GroupChatInviteLinkSheet` (the link with Share, Copy and the owner's reset), `JoinGroupChatSheet` (what a link
 opens) and `InviteLinkPresenter` (the root's `View.inviteLinkSheets(dependencies:)`: the two ways a universal link
-arrives and the sign-in and join sheets the waiting link asks for).
+arrives and the sign-in and join sheets the waiting link asks for). Since 2026-12-11 (Phase 2) the link sheet
+draws its link, note, Share and Copy through the shared `LinkShareCard`
+([Components](../../../Core/UI/Components/EGM.md)), which the coach share sheet
+(`lily/Features/Coaches/Views/CoachShareSheet.swift`) mounts too, and the presenter hands every link the app is
+opened with to `AppDependencies.receiveLink(_:)`, which asks the invite links' router first and offers the rest
+to the coach links; the root's modifier also hands down what makes a coach's share sheet.
 
 ## Interface
 
@@ -67,8 +72,12 @@ arrives and the sign-in and join sheets the waiting link asks for).
   `NavigationStack` titled `InviteLink.title` with Done (`inviteLinkDone`, `invite-link-done`); the link in a
   `GlassCard` (`inviteLinkValue`, `invite-link-value`), the note, a `ShareLink` (`inviteLinkShare`,
   `invite-link-share`), Copy (`inviteLinkCopy`, `invite-link-copy`) and, for the owner, Reset link
-  (`inviteLinkReset`, `invite-link-reset`); private `ResetRequest`, `content`, `loaded(_:)`, `actions(for:)`,
-  `copyLabel`.
+  (`inviteLinkReset`, `invite-link-reset`); private `ResetRequest`, `content`, `loaded(_:)` and, since
+  2026-12-11 (Phase 2), `linkIdentifiers` (a `LinkShareIdentifiers` of the link's, Share's and Copy's
+  identifiers, unchanged). Since then the card, the note, Share and Copy are one
+  `LinkShareCard(link:note:labels:identifiers:isCopied:onCopy:)`
+  (`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`); until then the sheet drew them itself in
+  `loaded(_:)`, `actions(for:)` and `copyLabel`, the last two of which are gone.
 - `JoinGroupChatSheet(viewModel: JoinGroupChatViewModel, errorCenter: ErrorCenter)`
   `[lily/Features/GroupChats/Views/JoinGroupChatSheet.swift:JoinGroupChatSheet]` (2026-12-02): Close as a text capsule at
   `.cancellationAction` (`joinChatClose`, `join-chat-close`), off while `viewModel.isJoining`, the chat's `DetailHeader`, the pinned button (`joinChatSubmit`,
@@ -76,7 +85,9 @@ arrives and the sign-in and join sheets the waiting link asks for).
   `joinBar(for:)`, `joinAction(for:)`, `closeButton`.
 - `View.inviteLinkSheets(dependencies: AppDependencies)`
   `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:View.inviteLinkSheets(dependencies:)]` (2026-12-02),
-  applying the private `InviteLinkPresenter`; `AppRootView` wears it.
+  applying the private `InviteLinkPresenter` and, since 2026-12-11 (Phase 2), `.coachSharing(dependencies:)`
+  over it (`lily/Features/Coaches/Views/CoachSharingEnvironment.swift:View.coachSharing(dependencies:)`);
+  `AppRootView` wears it.
 - Copy (2026-12-02): `AppBranding.GroupChats.InviteLink` (`action`, `title`, `share`, `copy`, `copied`, `note`,
   `reset`, `resetConfirmation`, `resetMessage`, `join`, `open`, `deadTitle`, `deadMessage`),
   `AppBranding.GroupChats.chatFull`, `AppBranding.done`, `AppBranding.Forms.close`, `AppBranding.Groups.tryAgain`
@@ -153,7 +164,13 @@ arrives and the sign-in and join sheets the waiting link asks for).
   plain URL as its accessibility label; the note,
   the prominent `ShareLink(item: link)`, the glass Copy whose label reads `copied` with a checkmark while
   `viewModel.justCopied` (no popup), and Reset link only while `viewModel.canReset`
-  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:loaded]`.
+  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:loaded]`. Since 2026-12-11 (Phase 2) the link,
+  the note, Share and Copy are drawn by the shared `LinkShareCard`, which the sheet gives the link, `Copy.note`,
+  `LinkShareLabels(share: Copy.share, copy: Copy.copy, copied: Copy.copied)`, its three identifiers,
+  `viewModel.justCopied` as `isCopied` and `viewModel.copy()` as `onCopy`; the sheet itself draws only the
+  owner's Reset link under the card, a `lilyTextButton()` that is off while `viewModel.isResetting`. What the
+  card draws and how is its contract ([Components](../../../Core/UI/Components/EGM.md))
+  `[lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard]`.
 - Done is `.disabled(viewModel.isResetting)`, like the swipe: while a reset is out the link on screen may be dead
   already `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:body]`.
 - Reset never runs directly: the text button sets `resetRequest`, and the reset runs from the destructive button of
@@ -171,7 +188,10 @@ arrives and the sign-in and join sheets the waiting link asks for).
   `[lily/Features/GroupChats/Views/JoinGroupChatSheet.swift:content]`,
   `[lily/Features/GroupChats/Views/JoinGroupChatSheet.swift:joinBar]`.
 - `InviteLinkPresenter` hands every URL of `.onOpenURL` and every `webpageURL` of
-  `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` to `dependencies.inviteLinks.receive(_:)`. It presents
+  `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` to `dependencies.receiveLink(_:)` since 2026-12-11
+  (Phase 2), until then to `dependencies.inviteLinks.receive(_:)`: the invite links' router is still asked
+  first, and a URL it does not take is offered to the coach links, which present nothing here (a coach's page
+  is shown on its tab; `lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)`). It presents
   `SignInSheet` while `router.needsSignIn(in: session.state)` and `JoinGroupChatSheet` for
   `router.joinable(in: session.state)`, keyed on the pending link's count. The sign-in binding's setter calls
   `router.signInDismissed(in:)` with the state read at that moment (closed by a sign-in, the link stays; closed by
@@ -182,6 +202,14 @@ arrives and the sign-in and join sheets the waiting link asks for).
   writes, so both sheets read the locale, the frozen aurora and the motion preference
   `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:InviteLinkPresenter]`,
   `[lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter]`.
+- `inviteLinkSheets(dependencies:)` also wears `.coachSharing(dependencies:)` (2026-12-11, Phase 2), outside the
+  presenter: it puts one `CoachSharing`, made from the root's dependencies and kept in state for the life of the
+  view the modifier is on, into
+  the environment (`\.coachSharing`), from which the Coaching pane's share chip makes a coach's share sheet. It
+  stands here because this modifier is the one place over every screen that is given the root's dependencies;
+  it presents nothing and has no part in an invite link
+  `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:View.inviteLinkSheets(dependencies:)]`,
+  `[lily/Features/Coaches/Views/CoachSharingEnvironment.swift:View.coachSharing(dependencies:)]`.
 
 ## Side Effects
 
@@ -208,8 +236,15 @@ arrives and the sign-in and join sheets the waiting link asks for).
   (`makeGroupChatInviteLinkViewModel(for:)`); the link sheet calls `viewModel.load()`, `copy()` and `reset()`, each
   in a `Task`, and the system share sheet through `ShareLink`; the join sheet calls `viewModel.load()` and `join()`;
   the presenter writes `InviteLinkRouter` and builds `makeJoinGroupChatViewModel(for:onJoined:)`
-  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:actions]`,
-  `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:InviteLinkPresenter]`.
+  `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:loaded]`,
+  `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:InviteLinkPresenter]`. Since 2026-12-11 (Phase 2)
+  the link sheet's `copy()` runs from the `AsyncButton` of the `LinkShareCard` and the system share sheet comes up
+  from the card's `ShareLink` (the sheet's own `actions(for:)` until then); the presenter receives a link through
+  `AppDependencies.receiveLink(_:)`, so a URL the invite links' router does not take may land the shell on a
+  coach's page (`CoachLinkRouter`, through `AppNavigation.showCoaches(_:pushing:)`), while its two sheets'
+  bindings still write the router directly (`signInDismissed(in:)`, `drop()`); and `coachSharing(dependencies:)`
+  writes `\.coachSharing` into the environment
+  `[lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)]`.
 
 ## Verification
 
@@ -219,3 +254,13 @@ arrives and the sign-in and join sheets the waiting link asks for).
   `-open-url` where a link opens the app: `testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt`,
   `testAnInviteLinkOpensTheJoinSheetAndJoiningOpensTheChat`, `testAGuestSignsInFirstAndTheJoinSheetFollows`,
   `testClosingTheSignInDropsTheInviteLink`, `testADeadInviteLinkSaysItNoLongerWorks`).
+- Since 2026-12-11 (Phase 2): the link sheet through the shared card is still walked by
+  `testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt` (the link in full under `invite-link-value`, Share, the
+  note, Copy reading "Copied" in place, the reset, and a member's sheet without it; the identifiers did not
+  change). That `AppDependencies.receiveLink(_:)`, which the presenter calls, leaves an invite link to its
+  router and gives a coach's link to the coach links is `lilyTests/Coaches/CoachLinkRouterTests.swift`
+  (`aSignedInCallerIsShownTheCoachAndAnInviteLinkKeepsItsRouter`, `aGuestIsShownTheCoachByTheLink`,
+  `aDebugLaunchOpensTheCoachsPage`), and on a simulator
+  `LilyCoachesTests.testACoachLinkOpensThatCoachsPageForAGuestAndBackLeadsToFind`
+  (`lilyUITests/LilyCoachesTests+Link.swift`, launched with `-open-url`). The `onOpenURL` and user-activity
+  wiring itself is reached by no test: a UI test cannot tap a universal link.

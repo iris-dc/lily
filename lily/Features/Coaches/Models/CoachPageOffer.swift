@@ -9,3 +9,9 @@ nonisolated enum CoachPageOffer: Equatable, Sendable {
     case signIn
     case open
 }
+
+nonisolated extension Coach {
+    /// Whether a session or a pack can be asked of the coach at all: they are listed, and their account stands.
+    /// A coach who paused or left refuses both.
+    var takesBookings: Bool { listed && !isDeleted }
+}

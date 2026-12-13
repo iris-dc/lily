@@ -51,10 +51,50 @@ struct CoachesConfigTests {
         #expect(message(.bookingAlreadyRequested).title == "Request already sent")
         #expect(message(.bookingAlreadyRequested).body.hasSuffix("You'll find it under My sessions."))
         #expect(message(.bookingNotPending).title == "Already answered" && message(.bookingStarted).title == "Too late for that")
-        #expect(message(.bookingNotActive).title == "Nothing to cancel" && message(.notYourBooking).title == "Not your booking")
+        #expect(message(.notYourBooking).title == "Not your booking")
         #expect(message(.reviewNotAllowed).body == "A confirmed session can be reviewed once it has ended, for 90 days.")
         #expect(message(.coachNotFound).title == "Coach not found" && message(.offerNotFound).title == "Session not on offer")
         #expect(message(.unknown) == ErrorMessageMapper.unknownMessage, "the generic copy still answers the unknown")
+    }
+
+    /// `BOOKING_NOT_ACTIVE` answers a cancel, a new time, the answer to one and the notes (of a booking that
+    /// was declined, cancelled or expired, and of a session whose booker's account is gone): its words name
+    /// none of those writes and none of those reasons, so they are true under each.
+    @Test func aBookingThatIsNoLongerActiveSaysSoWhateverWasTried() {
+        let message = ErrorMessageMapper.message(for: .bookingNotActive)
+        #expect(message.title == "No longer active")
+        #expect(message.body == "Nothing more can be changed about this booking.")
+        for word in ["cancel", "declined", "expired", "notes", "time"] {
+            #expect(!"\(message.title) \(message.body)".localizedCaseInsensitiveContains(word), "\(word)")
+        }
+        let refusal = APIError.http(status: 409, body: APIErrorBody(code: "BOOKING_NOT_ACTIVE", message: "m"))
+        #expect(refusal.appError(fallback: .bookingActionFailed) == .bookingNotActive)
+    }
+
+    /// The refusals of a new time and of the notes have words of their own, and the codes that carry them.
+    @Test func aNewTimeAndTheNotesHaveTheirOwnRefusalCopy() {
+        let message = { (error: AppError) in ErrorMessageMapper.message(for: error) }
+        #expect(message(.proposalExists).title == "A new time is already waiting")
+        #expect(message(.proposalExists).body == "It has to be answered or withdrawn before another time is proposed.")
+        #expect(message(.proposalNotFound).title == "No new time to answer")
+        #expect(message(.proposalNotFound).body == "The proposed time was withdrawn or has passed.")
+        #expect(message(.bookingNotEnded).title == "Not over yet")
+        #expect(message(.bookingNotEnded).body == "Notes can be written once the session has ended.")
+        let codes: [(code: String, expected: AppError)] = [("PROPOSAL_EXISTS", .proposalExists),
+                                                           ("PROPOSAL_NOT_FOUND", .proposalNotFound),
+                                                           ("BOOKING_NOT_ENDED", .bookingNotEnded)]
+        for (code, expected) in codes {
+            let refusal = APIError.http(status: 409, body: APIErrorBody(code: code, message: "m"))
+            #expect(refusal.appError(fallback: .bookingActionFailed) == expected, "\(code)")
+        }
+    }
+
+    /// The transport's failures share the session's arm of the mapper and still read their own words.
+    @Test func theTransportsFailuresKeepTheirCopyBehindTheSessionsArm() {
+        let message = { (error: AppError) in ErrorMessageMapper.message(for: error) }
+        #expect(message(.network).title == "You're offline" && message(.requestTooLarge).title == "Couldn't send that")
+        #expect(message(.rateLimited(retryAfter: nil)).title == "Slow down a moment")
+        #expect(message(.sessionExpired).title == "Session expired" && message(.invalidCredentials).title == "Check your details")
     }
 
     /// What changed under the caller has its own words, and a day's cap is not "a few seconds".
@@ -105,7 +145,8 @@ struct CoachesConfigTests {
 
     /// What `WriteGate` logs at warning: the refusals a booking's own state earns, never a fault.
     @Test func bookingRefusalsAreExpectedAndFaultsAreNot() {
-        for refusal in [AppError.bookingNotPending, .bookingStarted, .bookingNotActive, .reviewNotAllowed] {
+        for refusal in [AppError.bookingNotPending, .bookingStarted, .bookingNotActive, .reviewNotAllowed, .proposalExists,
+                        .proposalNotFound, .bookingNotEnded] {
             #expect(refusal.isBookingRefusal && refusal.saysTheBookingMoved, "\(refusal)")
         }
         for refusal in [AppError.bookingNotFound, .notYourBooking, .slotUnavailable, .bookingLimit, .cannotBookSelf] {

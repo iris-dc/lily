@@ -1,30 +1,40 @@
 import SwiftUI
 
 /// One request on the Coaching pane: who asks (their initials and name, opening their profile, and whether the
-/// coach has had them before), what for, when and where (`SessionFacts`), their note and how long ago they
-/// asked; under those Approve, Decline and the chat circle that opens the conversation with them.
+/// coach has had them before), what for, when and where (`SessionFacts`), another time the coach proposed for
+/// it, their note and how long ago they asked, all of which open the session's page; under those Approve, which
+/// leads on to the invitation's sheet, Decline and the chat circle that opens the conversation with them.
 struct CoachingRequestCard: View {
     let booking: Booking
     /// The moment the day and the request's age are worded against.
     let moment: Date
+    /// The pane's wording of days and times, on the coach's own clock.
+    let format: SessionTimeFormat
     let viewModel: CoachingDashboardViewModel
 
     private typealias Copy = AppBranding.Coaches.Dashboard
 
     var body: some View {
-        let format = SessionTimeFormat()
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 CoachingPersonHeader(booking: booking, caption: booking.clientLine(format: format))
-                SessionFacts(booking: booking, moment: moment, format: format, showsPlace: true)
-                if let note = booking.note?.nonBlankTrimmed {
-                    Text(AppBranding.Coaches.Dashboard.quoted(note))
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
+                CoachingSessionLink(booking: booking) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                        SessionFacts(booking: booking,
+                                     moment: moment,
+                                     format: format,
+                                     showsPlace: true,
+                                     proposalReader: .coach)
+                        if let note = booking.note?.nonBlankTrimmed {
+                            Text(Copy.quoted(note))
+                                .font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text(Copy.asked(format.ago(booking.createdAt, relativeTo: moment)))
+                            .font(LilyTheme.Fonts.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                Text(Copy.asked(format.ago(booking.createdAt, relativeTo: moment)))
-                    .font(LilyTheme.Fonts.caption)
-                    .foregroundStyle(.secondary)
                 actions
             }
         }
@@ -38,59 +48,58 @@ struct CoachingRequestCard: View {
             HStack(spacing: DesignTokens.Spacing.md) {
                 answers
                 Spacer(minLength: DesignTokens.Spacing.sm)
-                chat
+                CoachingChatButton(booking: booking, viewModel: viewModel)
             }
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 answers
-                chat
+                CoachingChatButton(booking: booking, viewModel: viewModel)
             }
         }
         .padding(.top, DesignTokens.Spacing.xs)
     }
 
-    /// The buttons stay as they are while an answer is out; the view model drops a second tap.
+    /// The buttons stay as they are while an answer is out; the view model drops a second tap. Approve raises
+    /// the invitation's sheet, and approves at once for someone who cannot be written to.
     @ViewBuilder private var answers: some View {
-        AsyncButton(Copy.approve) { await viewModel.approve(booking) }
+        AsyncButton(Copy.approve) { await viewModel.askToApprove(booking) }
             .lilyProminentButton(sizing: .fitted, controlSize: .regular)
             .accessibilityIdentifier(AccessibilityIdentifiers.coachingApprove(booking.id))
         Button(Copy.decline) { viewModel.askToDecline(booking) }
             .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
             .accessibilityIdentifier(AccessibilityIdentifiers.coachingDecline(booking.id))
     }
-
-    /// Nothing in a build without chat.
-    @ViewBuilder private var chat: some View {
-        if viewModel.offersChat {
-            AsyncButton(action: { await viewModel.openChat(with: booking) },
-                        label: { Image(systemName: DesignTokens.Symbols.chat) })
-                .lilyGlassIconButton(controlSize: .regular)
-                .disabled(booking.isBookerDeleted)
-                .accessibilityLabel(AppBranding.People.message)
-                .accessibilityIdentifier(AccessibilityIdentifiers.coachingChat(booking.id))
-        }
-    }
 }
 
-/// One confirmed session on the Coaching pane: who comes, what for and when, the Confirmed mark, and the cancel
-/// while the session has not begun.
+/// One confirmed session on the Coaching pane: who comes, opening their profile; what for, when and where and
+/// a new time while one stands for it, which open the session's page; then the Confirmed mark, the cancel while
+/// the session has not begun, and the chat circle.
 struct CoachingSessionCard: View {
     let booking: Booking
     let moment: Date
+    let format: SessionTimeFormat
     let viewModel: CoachingDashboardViewModel
 
     var body: some View {
-        let format = SessionTimeFormat()
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 CoachingPersonHeader(booking: booking, caption: nil)
-                SessionFacts(booking: booking, moment: moment, format: format, showsPlace: false)
+                CoachingSessionLink(booking: booking) {
+                    SessionFacts(booking: booking,
+                                 moment: moment,
+                                 format: format,
+                                 showsPlace: true,
+                                 proposalReader: .coach)
+                }
                 SessionActionRow {
                     SessionMark(text: booking.status.displayName, isConfirmed: true)
                 } action: {
-                    if booking.canCancel(now: moment) {
-                        Button(AppBranding.Coaches.Sessions.cancelSession) { viewModel.askToCancel(booking) }
-                            .lilyTextButton(font: LilyTheme.Fonts.caption)
-                            .accessibilityIdentifier(AccessibilityIdentifiers.coachingCancel(booking.id))
+                    HStack(spacing: DesignTokens.Spacing.md) {
+                        if booking.canCancel(now: moment) {
+                            Button(AppBranding.Coaches.Sessions.cancelSession) { viewModel.askToCancel(booking) }
+                                .lilyTextButton(font: LilyTheme.Fonts.caption)
+                                .accessibilityIdentifier(AccessibilityIdentifiers.coachingCancel(booking.id))
+                        }
+                        CoachingChatButton(booking: booking, viewModel: viewModel)
                     }
                 }
             }
@@ -100,47 +109,80 @@ struct CoachingSessionCard: View {
     }
 }
 
-/// Who a booking is with, on the coach's side: the initials beside the name and an optional line under it, the
-/// whole of it opening the person's profile. Someone whose account is gone opens nothing. The initials stand over
-/// the lines at the accessibility type sizes, where a column beside would leave the name no width.
-struct CoachingPersonHeader: View {
+/// The part of a card on the Coaching pane that opens the session's page: everything between the person's
+/// header, which opens their profile, and the card's buttons.
+struct CoachingSessionLink<Label: View>: View {
     let booking: Booking
-    let caption: String?
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder let label: () -> Label
 
     var body: some View {
-        NavigationLink(value: UserProfileDestination(userId: booking.bookerId, displayName: booking.shownBookerName)) {
-            layout
+        NavigationLink(value: SessionDestination(booking: booking, role: .coach)) {
+            label()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(booking.isBookerDeleted)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityIdentifiers.coachingPerson(booking.id))
+        .accessibilityIdentifier(AccessibilityIdentifiers.coachingOpen(booking.id))
     }
+}
 
-    @ViewBuilder private var layout: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                avatar
-                lines
-            }
-        } else {
-            HStack(spacing: DesignTokens.Spacing.md) {
-                avatar
-                lines
-            }
+/// The chat circle of a card on the Coaching pane: opens the conversation with the person the card is about,
+/// whoever booked a session or asked for a pack, through the pane's one way to a conversation. Nothing where
+/// none is offered: a build without chat, someone whose account is gone.
+struct CoachingChatButton: View {
+    let isOffered: Bool
+    let identifier: String
+    let open: () async -> Void
+
+    var body: some View {
+        if isOffered {
+            AsyncButton(action: open, label: { Image(systemName: DesignTokens.Symbols.chat) })
+                .lilyGlassIconButton(controlSize: .regular)
+                .accessibilityLabel(AppBranding.People.message)
+                .accessibilityIdentifier(identifier)
         }
     }
+}
 
-    private var avatar: some View {
-        AvatarCircle(initials: booking.shownBookerName.initials, size: DesignTokens.Layout.avatarMedium)
+extension CoachingChatButton {
+    /// The conversation with whoever booked `booking`.
+    init(booking: Booking, viewModel: CoachingDashboardViewModel) {
+        self.init(isOffered: viewModel.offersChat(for: booking),
+                  identifier: AccessibilityIdentifiers.coachingChat(booking.id),
+                  open: { await viewModel.openChat(with: booking) })
+    }
+
+    /// The conversation with the person who asked for a pack, who has no booking to open it from.
+    init(packRequest row: CoachingPackRow, viewModel: CoachingDashboardViewModel) {
+        self.init(isOffered: viewModel.offersChat(with: row.client),
+                  identifier: AccessibilityIdentifiers.coachingPackChat(row.id),
+                  open: { await viewModel.openChat(with: row.client) })
+    }
+}
+
+/// Who a card of the Coaching pane is about, on the coach's side: the initials beside the name and an optional
+/// line under it, the whole of it opening the person's profile. Someone whose account is gone opens nothing.
+struct CoachingPersonHeader: View {
+    let person: SessionCounterpart
+    let caption: String?
+    let identifier: String
+
+    var body: some View {
+        NavigationLink(value: UserProfileDestination(userId: person.id, displayName: person.name)) {
+            InitialsBeside(name: person.name, alignment: .center) { lines }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(person.isDeleted)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
     }
 
     private var lines: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text(booking.shownBookerName)
+            Text(person.name)
                 .font(LilyTheme.Fonts.itemTitle)
             if let caption {
                 Text(caption)
@@ -149,5 +191,14 @@ struct CoachingPersonHeader: View {
             }
         }
         .multilineTextAlignment(.leading)
+    }
+}
+
+extension CoachingPersonHeader {
+    /// Who a booking is with: the person who booked.
+    init(booking: Booking, caption: String?) {
+        self.init(person: booking.counterpart(for: .coach),
+                  caption: caption,
+                  identifier: AccessibilityIdentifiers.coachingPerson(booking.id))
     }
 }

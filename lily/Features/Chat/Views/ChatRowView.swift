@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One row of the transcript: a day chip, a member's bubble, a system note (a session request as its card) or one
-/// of the caller's unsent messages. A row
+/// One row of the transcript: a day chip, a member's bubble, a system note (a session's request, what became of
+/// it and what became of a pack of sessions as cards) or one of the caller's unsent messages. A row
 /// that arrived (`arrivedAt`) takes its height from nothing (`RowReveal`), fades in and grows from its sender's corner,
 /// drawn from a clock (`MessageArrivalCurve`) while the arrival lasts, so the unsent bubble turning into the stored
 /// message mid-way cuts nothing short. The timeline and the reveal wrap every row, paused and at full height when
@@ -83,17 +83,14 @@ struct ChatRowView: View, Equatable {
         }
     }
 
-    /// A session asked of a coach is a card that opens its Coaches pane; every other note is a centred line.
+    /// A session asked of a coach, and what became of it, are cards that open the session's own page, and what
+    /// became of a pack of sessions a card that opens the pane the pack stands on (`PackRowView`, which draws
+    /// an update this build cannot name as a line with no tap); every other note is a centred line.
     @ViewBuilder private func systemRow(for message: ChatMessage) -> some View {
-        if message.kind == .bookingRequested, let booking = message.booking {
-            let isOwn = message.isSent(by: dependencies.identity.currentUserID)
-            BookingRequestCard(message: message, booking: booking, isOwn: isOwn, now: viewModel.now()) {
-                Task {
-                    await dependencies.bookingNotices.open(for: isOwn ? .booker : .coach,
-                                                           bookingID: booking.bookingId,
-                                                           from: "a conversation")
-                }
-            }
+        if message.kind.isBookingNote, let booking = message.booking {
+            BookingRowView(message: message, booking: booking, viewModel: viewModel, dependencies: dependencies)
+        } else if message.kind.isPackNote, let pack = message.pack {
+            PackRowView(message: message, pack: pack, viewModel: viewModel, dependencies: dependencies)
         } else {
             SystemMessageRow(message: message, viewModel: viewModel, onTap: pinnedMessageTap(for: message)) {
                 $0.open(through: dependencies.navigation)

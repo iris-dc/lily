@@ -60,9 +60,21 @@ nonisolated struct SlotCalendar: Sendable {
         starts(on: CalendarDay(start, in: zone), minutes: minutes).contains(start)
     }
 
-    /// A held half hour is judged by overlap, so a session that ends inside one is refused by it whole.
+    /// Whether a fresh request may take `start`: no sooner than the lead time, inside the horizon and held by
+    /// nobody.
     func isFree(_ start: Date, minutes: Int, now: Date) -> Bool {
         guard start >= now.addingTimeInterval(minLead), start <= now.addingTimeInterval(horizon) else { return false }
+        return isUnheld(start, minutes: minutes)
+    }
+
+    /// Whether a booking may move to `start`: ahead of `now`, inside the horizon and held by nobody. A new time
+    /// owes no lead, unlike a fresh request.
+    func isOpen(_ start: Date, minutes: Int, now: Date) -> Bool {
+        start > now && start <= now.addingTimeInterval(horizon) && isUnheld(start, minutes: minutes)
+    }
+
+    /// A held half hour is judged by overlap, so a session that ends inside one is refused by it whole.
+    func isUnheld(_ start: Date, minutes: Int) -> Bool {
         let end = start.addingTimeInterval(TimeInterval(minutes) * .minute)
         let halfHour = TimeInterval(stepMinutes) * .minute
         return !held.contains { $0 < end && start < $0.addingTimeInterval(halfHour) }

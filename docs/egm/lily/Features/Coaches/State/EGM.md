@@ -4,7 +4,8 @@ Source: `lily/Features/Coaches/State/`
 
 ## Overview
 
-The two app-lifetime stores of the Coaches feature (2026-12-06), each `@Observable`, a `SessionObserver`, and held
+The two app-lifetime stores of the Coaches feature (2026-12-06; three since 2026-12-12, Phase 4, with
+`MyPacksStore`, see the last paragraph of this section), each `@Observable`, a `SessionObserver`, and held
 by `CoachDependencies` in the composition root (`lily/App/AppDependencies+Coaches.swift`). `MyBookingsStore` is the
 one source of the caller's bookings as the person who booked: My sessions, the review prompt and "Write a review"
 on a coach's page all read it. `MyCoachStore` is the one source of the caller's own coach: whether the Coaching
@@ -17,7 +18,11 @@ its writes, for the lists and pages behind, and no longer listens to it, so a bo
 cancels or reviews costs no read of the caller's coach (until slice Y7 both stores were judged against the
 shared counter). The same slice made a save answer how it ended (`CoachSaveOutcome`,
 [`../Models/EGM.md`](../Models/EGM.md)): a coach is listed under the account's display name, and a save the
-backend refuses for want of one is a state the screens lead on from.
+backend refuses for want of one is a state the screens lead on from. Since 2026-12-11 (Phase 2) `MyCoachStore`
+has one more write, the text the coach usually sends with an approval (`saveInvitation(_:)`, in
+`MyCoachStore+Invitation.swift`, the store's one extension file). That text is on the caller's own coach and
+shows on the coach's own screens alone, so it is the one write the store does not tell the shared counter of:
+it moves `ownChanges` and the store's coach, and no list or page of coaches reads again for it.
 
 Since slice Y5 (2026-12-07, reviews and notifications) a third app-lifetime model lives here: `ReviewPrompt`, the
 one presentation of the review sheet. The shell presents `CoachReviewSheet` while its `presented` is set
@@ -30,6 +35,57 @@ and `PresentationProbing` ([`../../../Core/UI/Interfaces/EGM.md`](../../../Core/
 their protocols. Since 2026-12-07 (slice Y6a) the sheet also goes down by `lower()`, which the composition root
 hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profile sheet lowers the review
 (`lily/Core/Navigation/AppNavigation.swift:AppNavigation.lowerShellSheets`).
+
+Since 2026-12-11 a fourth model lives here, and it is not app-lifetime: `CoachDoor`, the ways into coaching on
+the Coaches root and what an ask at one of them comes to. The Coaches tab makes one from the composition root
+(`lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachDoor`) and keeps it as its own state, above
+the identity of the tab's stack and above both hosts of the flow ([`../Views/EGM.md`](../Views/EGM.md),
+`CoachesTab`), so neither a landing that replaces the stack nor a width-class change makes another door or
+another flow. It holds what the tab presents over itself (`sheet`, a `CoachesSheet`: the become-a-coach flow or
+a guest's sign-in sheet), the flow's model, an ask that could not be answered at once, and where the door
+stands on Find (`placement`, a `CoachDoorPlacement`: the card, the quiet row, or nothing;
+[`../Models/EGM.md`](../Models/EGM.md)). Three doors lead to it: Find's card, Find's quiet row, and the
+profile's row, whose ask arrives through the navigation (`AppNavigation.requestCoachWizard()`,
+`takeCoachWizard()`; [`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)). It is `@Observable`,
+no `SessionObserver` (it asks the identity who the caller is each time), is used as the concrete type, and
+reads `IdentityProvider`, `CoachProfileStore`, `CoachDoorHints` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md))
+and `PresentationProbing` behind their protocols and `AppNavigation` as the type it is. Until 2026-12-11 the
+root view held the sheet and the flow itself (`CoachesView`'s `presentedSheet`, `wizardModel`, `becomeCoach()`
+and `wizardDismissed()`, all removed 2026-12-11); a landing that replaces the stack makes the root again, and
+the flow has to outlive it.
+
+Since 2026-12-12 (Phase 3) a fifth model lives here, app-lifetime again: `CoachAnswerLedger`, the bookings a
+write just answered for the caller as their coach. The Coaching pane reads its list itself and keeps it in no
+store ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `CoachingDashboardViewModel`), so until Phase 3 a write made
+on another screen reached the pane only through the coach-changes counter and a second read of the list. The
+ledger keeps the latest answer per booking, each with the count the coach-changes counter stood at once its write
+had landed, and the pane draws such an answer in place of the older copy its list holds until the list is read
+again. It is `@Observable` and a `SessionObserver` like the stores, is held by `CoachDependencies` as
+`coachAnswers`, and is read behind the protocol `CoachSideAnswers` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)).
+One writer fills it: `CoachSideBookingWriter` ([`../Implementations/EGM.md`](../Implementations/EGM.md)), the
+`BookingWriting` every screen writes through, for a booking whose coach the caller is. It makes no request,
+reads no store and changes no counter.
+
+Since 2026-12-12 (Phase 4, session packs) a sixth model lives here, the feature's third app-lifetime store:
+`MyPacksStore`, the one source of the caller's packs, with two sides. The `.booker` side holds the packs the
+caller asked coaches for (My sessions' "My packs", a coach's page, the booking page and the request sheet); the
+`.coach` side holds the packs asked of the caller as a coach (the Coaching pane's "To answer" and "Packs", the
+count in the pane's title). Each side is one list and one `StoreLoader` over `GET /api/me/packs?role=booker|coach`
+(`PackRepository.packs(as:)`), judged against the coach-changes counter the bookings store is judged against, so
+a session booked from a pack or cancelled anywhere, and any notice, makes both sides stale: what a pack has left
+is the backend's count of its bookings, and the store never derives it from the bookings it does not hold. Two
+things reach it without a read: a pack write's answer (`apply(_:)`, from `PackWriter`) and a booking write's
+answer (`countSession(_:was:recordedAfter:)`, from `BookingWriter`), which moves the count of the pack that
+session came from at once ([`../Implementations/EGM.md`](../Implementations/EGM.md)). A read may be quiet
+(`quietly: true`): its failure is logged and kept, and told by that side's next read that is not quiet
+(`lily/Core/Changes/StoreLoader.swift:StoreLoader`, [`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)).
+It is `@Observable` and a `SessionObserver`, is made in `CoachDependencies.init`
+(`lily/App/AppDependencies+Coaches.swift`), held and handed out by `PackDependencies`
+(`lily/App/AppDependencies+Packs.swift:AppDependencies.myPacks`, whose `sessionObservers` is how it is told of
+the session's end), and is read behind the protocol `PacksStore` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)).
+Nothing of it is kept on the device, as the bookings are not. The same phase gave `MyCoachStore` one more
+consequence of a save: a save refused because a pack holds an offer (`.offerHasPacks`) is an answer the store
+expects, and it marks everything of coaches changed so that the packs asked of the coach are read again.
 
 ## Interface
 
@@ -44,16 +100,56 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   `create(_:)`; since 2026-12-08, slice Y7, it takes `after prepare: () async -> Bool`),
   `save(_:) -> CoachSaveOutcome` (both answered `Coach?` until slice Y7;
   `lily/Features/Coaches/Models/CoachSaveOutcome.swift:CoachSaveOutcome`), `setHours(_:on:) -> Bool`,
-  `resetHours(on:) -> Bool`, `sessionDidEnd()`. The protocol's extension adds
+  `resetHours(on:) -> Bool`, `sessionDidEnd()`. Since 2026-12-11 (Phase 2) `saveInvitation(_ text: String?)
+  async -> Bool`, declared in an extension file
+  (`[lily/Features/Coaches/State/MyCoachStore+Invitation.swift:MyCoachStore.saveInvitation]`); for that file
+  the store's `loader`, `repository`, `identity`, `ownChanges` and `logger` are internal (they were private
+  until then), and so are `keep(_ loaded: Coach?, for userID: String)` and the gate's maker, which gained a
+  parameter: `writeGate(_ note: @escaping (AppError?) -> Void = { _ in }, expecting isExpected: @escaping
+  (AppError) -> Bool = { $0 == .displayNameRequired }) -> WriteGate` (it was the private `writeGate(_:)`; since
+  2026-12-12, Phase 4, the default expects `.offerHasPacks` as well, see below). The
+  protocol's extension adds
   `[lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.offersBecomingCoach]`
   (`offersBecomingCoach(signedIn: Bool) -> Bool`, 2026-12-07, slice Y6a), computed from this store's `hasLoaded`,
-  `loadFailed` and `isCoach`.
+  `loadFailed` and `isCoach`. Since 2026-12-11 a second extension, declared in `Models/`, adds
+  `[lily/Features/Coaches/Models/CoachProfileRow.swift:CoachProfileStore.profileRow]` (`var profileRow:
+  CoachProfileRow?`), computed from `isCoach` and that rule.
 - `[lily/Features/Coaches/State/ReviewPrompt.swift:ReviewPrompt]` (2026-12-07, slice Y5): `@Observable final class
   ReviewPrompt: SessionObserver`. `init(bookings: any BookingsStore, identity: any IdentityProvider, snapshots: any
   ListSnapshotStore, probe: any PresentationProbing, raisesPrompt: Bool = true, logger: any Logging, sleep:
   @escaping Sleep = systemSleep)`. `var presented: Booking?` (settable: the shell's `sheet(item:)` binds it and
   clears it on dismissal); `candidateID: String?`; `open(_ booking: Booking)`, `offerWhenFree(shellIsUp: Bool)
   async`, `lower()` (2026-12-07, slice Y6a), `sessionDidEnd()`.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor]` (2026-12-11): `@Observable final class CoachDoor`.
+  `init(identity: any IdentityProvider, store: any CoachProfileStore, navigation: AppNavigation, hints: any
+  CoachDoorHints, probe: any PresentationProbing, logger: any Logging, sleep: @escaping Sleep = systemSleep,
+  makeWizard: @escaping @MainActor () -> CoachWizardModel)`. `var sheet: CoachesSheet?` (settable: the tab's
+  `wizardPresenter(item:)` binds it and clears it on dismissal); `private(set) var wizard: CoachWizardModel?`;
+  `private(set) var ask: Ask?`; `occasion: Occasion`; `placement: CoachDoorPlacement`; `recall()`, `open()`,
+  `putCardAway()`, `sheetDismissed()`, `settle()`. Nested: `nonisolated enum Ask: Hashable, Sendable`
+  (`signIn`, `answer`) and `nonisolated struct Occasion: Hashable, Sendable` (`userID`, `isCoach`, `hasAnswer`,
+  `readFailed`, `hasLeftRoot`, `isAskedFromElsewhere`). `deinit` cancels the wait for the backend's answer.
+- `[lily/Features/Coaches/State/CoachAnswerLedger.swift:CoachAnswerLedger]` (2026-12-12, Phase 3): `@Observable
+  final class CoachAnswerLedger: CoachSideAnswers, SessionObserver`. `init(logger: any Logging)`.
+  `answer(to bookingID: String, after version: Int) -> Booking?`, `keep(_ booking: Booking, at version: Int)`,
+  `sessionDidEnd()`. Its entries (a booking and the count it was kept at, by booking id) are private; nothing is
+  read from it but through `answer(to:after:)`.
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore]` (2026-12-12, Phase 4): `@Observable final class
+  MyPacksStore: PacksStore, SessionObserver`. `init(repository: any PackRepository, identity: any
+  IdentityProvider, changes: ChangeTracker, errorCenter: ErrorCenter, logger: any Logging, now: @escaping () ->
+  Date = { .now })`. Every member takes the side as a `BookingRole`: `packs(as:) -> [SessionPack]`,
+  `listState(as:) -> ListState`, `isLoading(as:)`, `loadFailed(as:)`, `hasLoaded(as:)`; `pack(id:) ->
+  SessionPack?`; `bookablePack(coachID:offerID:) -> SessionPack?`; `loadIfStale(as:quietly:) async`,
+  `reload(as:quietly:) async` (the protocol's extension adds both without `quietly`, which read aloud:
+  `lily/Features/Coaches/Interfaces/PacksStore.swift:PacksStore.loadIfStale`); `apply(_ pack: SessionPack)`;
+  `countSession(_ booking: Booking, was before: Booking?, recordedAfter previous: Int)`; `sessionDidEnd()`. The
+  two lists (`packsBySide`) and the two loaders are private; the loaders' nouns, which their log lines carry,
+  are `packs asked for` (the booker's side) and `packs to coach` (the coach's).
+- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save]` (2026-12-12, Phase 4): the signature is
+  unchanged. A refusal of `.offerHasPacks` still answers `.notStored`, and before it does the store records one
+  change on the coach-changes counter (the private `showWhatHoldsTheOffer()`); the gate's default `isExpected`
+  is now `{ $0 == .displayNameRequired || $0 == .offerHasPacks }`
+  (`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.writeGate`).
 
 ## Invariants
 
@@ -80,8 +176,11 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   becomes `nil`, `hasLoaded` true, nothing is reported. A failed load is reported and keeps the coach shown.
   Since 2026-12-08 (slice Y7) the store reads on what can change the caller's coach and on nothing else. A guest
   is cleared and asked nothing. Otherwise the coach is fetched when it was never loaded, is older than the
-  lists' TTL (`AppConfig.Lists.staleAfter`), belongs to another caller, or the private `ownChanges` counter
-  moved since the last load (`markStale()`). The coach-changes counter is not among the reasons any more: a
+  lists' TTL (`AppConfig.Lists.staleAfter`), belongs to another caller, or the store's own `ownChanges` counter
+  (private until 2026-12-11, Phase 2, internal since, for the store's extension file) moved since the last load
+  (`markStale()`). Since 2026-12-11 (Phase 2) a landed write of the usual invitation moves that counter too and
+  acknowledges its own bump, so it makes a store that was current no staler and costs a read only where a load
+  was out when it landed (`saveInvitation`, below). The coach-changes counter is not among the reasons any more: a
   booking somebody asks for, answers, cancels or reviews, and a booking notice that arrives in the inbox, move
   that counter and cost no `GET /api/me/coach`. "No coach" is held as long as any other answer: asked for once
   per freshness window, not again after every change to bookings (the one caller that asks again sooner is a
@@ -95,9 +194,14 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   before the coach itself was read. While `coach` is `nil` (someone who is no coach, a guest, before any answer
   or snapshot) it does nothing and logs nothing.
 - `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save]`: runs through `WriteGate` (one `TRY_AGAIN`
-  repeat), built for each write by the private `writeGate(_:)` since 2026-12-08 (slice Y7). When the outcome is
+  repeat), built for each write by `writeGate(_:expecting:)` (since 2026-12-11, Phase 2; the private
+  `writeGate(_:)` from 2026-12-08, slice Y7, until then). When the outcome is
   unknown (`.network`, `.coachUpdateFailed`) the coach is read back and the save counts as landed when
   `CoachDraft.matches` it. Landed: the coach is kept, the snapshot written and `.stored(coach)` answered. Since
+  2026-12-11 (Phase 2) the coach carries the usual invitation, which a save neither sends nor judges (it has a
+  route of its own, and `CoachDraft.matches` does not look at it): what is kept is the answer's
+  `invitationText`, not the one the store held, so a text changed on another device arrives with the answer and
+  one removed there goes with it. Since
   slice Y7 the loader is acknowledged for the `ownChanges` version read before the save was sent
   (`StoreLoader.acknowledge(version:)`): the answer is the whole coach as the backend held it then, so it stands
   for every change recorded until that moment, a `markStale()` the store never read included, and a change
@@ -110,10 +214,15 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   refusal is not read back. A guest gets `.notStored` and nothing is sent. The caller changed meanwhile:
   `.notStored`, the answer dropped. (Until slice Y7 the answer was the coach, or `nil`.)
 - `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.writeGate]` (2026-12-08, slice Y7): the frame of
-  one write, of the coach or of a date's hours. A failure is handed to the caller's `note` and reported to
+  one write, of the coach or of a date's hours and, since 2026-12-11 (Phase 2), of the usual invitation. A
+  failure is handed to the caller's `note` and reported to
   `ErrorCenter`, in that order, which is how `save` learns which refusal it was; `isExpected` names
   `.displayNameRequired` alone, so the gate logs that refusal at warning (a state the screens show) and every
-  other failure at error. The hours writes pass no `note`.
+  other failure at error. The hours writes pass no `note`. Since 2026-12-11 (Phase 2) what a write expects is
+  a parameter, `writeGate(_:expecting:)`, whose default is that one refusal: the save and the hours writes
+  pass none and are logged as before; the usual invitation's write passes no `note` and expects
+  `.contentRejected` and `.coachNotFound`, which are then the failures logged at warning (and
+  `.displayNameRequired`, which that route does not answer, is not among them).
 - `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.create]` (2026-12-07, slice Y6a): the
   become-a-coach flow's write. A guest gets `.notStored` and nothing is asked. Otherwise the own coach is read
   first, always (`StoreLoader.reload`, whatever the snapshot or an earlier answer said), and only "no coach"
@@ -139,6 +248,31 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   stands until it is stale by the rules of `loadIfStale` (until slice Y7 the store listened to the shared
   counter and refetched the coach at its next `loadIfStale`). The coach holds no per-date hours, so nothing is
   kept here.
+- `[lily/Features/Coaches/State/MyCoachStore+Invitation.swift:MyCoachStore.saveInvitation]` (2026-12-11,
+  Phase 2): keeps the text the coach usually sends with an approval. A guest, and a caller the store holds no
+  coach for, get `false`: nothing is sent, reported or logged. The text is trimmed, and a blank one or none
+  reads as none, which clears what is stored; the repository is handed the trimmed text or `nil`
+  (`MyCoachRepository.saveInvitation(_:)`), and the store judges no length (`AppConfig.Coaches.invitationLimit`
+  is the sheet's and the backend's to hold). The write runs through the store's gate: one `TRY_AGAIN` repeat;
+  when the outcome is unknown (`.network`, or `.coachUpdateFailed`, the route's fallback) the own coach is read
+  back (`MyCoachRepository.coach()`) and the write counts as landed when that coach's `invitationText` is the
+  text that was sent, a read-back that finds no coach counting as not landed. A refusal is not read back:
+  `.contentRejected` (the word filter) and `.coachNotFound` (the backend no longer has the coach) are reported
+  to the popup like any failure and are the two the gate logs at warning.
+- `[lily/Features/Coaches/State/MyCoachStore+Invitation.swift:MyCoachStore.saveInvitation]` (2026-12-11,
+  Phase 2), what a write that landed changes and what it leaves alone. The store's coach becomes the coach it
+  held, or the one read back where there was a read-back, with the text set
+  (`Coach.settingInvitationText(_:)`, [`../Models/EGM.md`](../Models/EGM.md)); the snapshot is written, so the
+  next launch opens on it; `true` is answered. The write itself changes nothing else of the coach. `ownChanges`
+  is bumped and the bump acknowledged (`StoreLoader.acknowledge(version:after:)`): a store that was current
+  stays current and its next `loadIfStale` asks nothing; one that was not stays stale; and a read of the own
+  coach that was out while the write landed, which may have left before it and answer after it with the coach
+  as it was, finds the counter moved and runs once more, so the old text is not the last word in the store or
+  in the snapshot. The coach-changes counter is not bumped: the usual invitation shows nowhere but on the
+  coach's own screens, so no list or page of coaches is told. Not landed: `false`, the failure on the popup,
+  and the coach as the store held it (a coach read back by a write that did not land is not kept; after
+  `.coachNotFound` the store still holds its coach until a load says otherwise). For a caller who changed
+  meanwhile the answer is dropped and `false` answered.
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.sessionDidEnd]` and
   `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.sessionDidEnd]`: clear the state and reset the
   loader. The snapshot file is swept with the session by `ListSnapshotStore`, not here.
@@ -192,6 +326,161 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
 - `[lily/Features/Coaches/State/ReviewPrompt.swift:ReviewPrompt.sessionDidEnd]` (2026-12-07): clears `presented`,
   so a review sheet does not outlive the session, and since slice Y6a empties `heldBack`. The asked list is not
   touched here (`ListSnapshotStore` sweeps it).
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.placement]` (2026-12-11): how Find offers the door.
+  `.hidden` unless `CoachProfileStore.offersBecomingCoach(signedIn:)` holds for the caller (a guest, or a
+  signed-in caller the backend answered is no coach; never a coach, never while that read is out or failed) and
+  the device was asked what it kept for them (`recall()`); then `.row` when the caller put the card away, on
+  this door or on this device before, else `.card`. Reading it reads no file, so Find draws from it freely, and
+  a card that was put away never shows for a frame: before `recall()` nothing is offered at all.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.recall]` (2026-12-11): reads
+  `CoachDoorHints.isCardPutAway(for:)` for the caller the identity names and keeps the answer with that caller:
+  once per door and caller, so a second call for the same caller reads nothing, and a caller who signed in or
+  out since is read anew (a guest's answer is not the account's). Run by the tab as it appears and whenever
+  `occasion` changes, before `settle()`.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.putCardAway]` (2026-12-11): "Not now". The caller, a
+  guest being one, joins the door's own observed set, so Find redraws with the row at once; the hint is stored
+  for them (`CoachDoorHints.putCardAway(for:)`) and one info line is written. For a caller whose card is put
+  away already it does nothing. Nothing brings the card back but a hint that is gone (the session's end, a
+  fresh start).
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.open]` (2026-12-11): a tap on the door, or an ask
+  taken from elsewhere. Over a sheet of the door's that is up nothing opens and nothing is lost (one debug
+  line). A guest gets the sign-in sheet, and the ask is kept as `.signIn`. A signed-in caller's ask is answered
+  by what the own-coach store knows (private `answer()`): a coach is shown the Coaching pane
+  (`AppNavigation.coachesSegment = .coaching`) and never the flow, since a door drawn before the caller's coach
+  answered may still be tapped; after a failed read nobody knows, so nothing opens and a warning says so; a
+  caller the backend answered is no coach gets the flow, a new `CoachWizardModel` from `makeWizard` and `sheet
+  = .wizard`; and while that read is out the ask is kept as `.answer`. The door starts no read: the root's
+  loads do ([`../Views/EGM.md`](../Views/EGM.md)).
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.sheetDismissed]` (2026-12-11): the tab's presenter
+  reports a real dismissal. With a flow up, the flow's close is booked with the flow
+  (`CoachWizardModel.noteClosed()`, the abandoned line once and never after a save) and the model is let go,
+  so the next tap makes a new flow. Otherwise the sheet was the sign-in: closed without a sign-in the ask goes
+  with it; closed by a sign-in the ask is kept (one info line) and answered as above, at once when the backend
+  has answered meanwhile. The door's own sheet going is not asked of the windows.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.settle]` (2026-12-11): run by the tab as it appears
+  and whenever `occasion` changes. First an ask made elsewhere is taken, once
+  (`AppNavigation.takeCoachWizard()`), and answered as a tap. Then an ask that waits for the backend's answer
+  (`.answer`) is settled: it is dropped when the caller is no longer signed in or no longer looks at the
+  Coaches root (another tab, a page pushed on the tab's path, the profile sheet over it); when the answer
+  would open something (a coach's pane, or the flow for a caller answered "no coach") and the windows show
+  another presentation (`PresentationProbing.isPresenting`: the filter, a question on a pane, the review), it
+  is dropped as well, for good; otherwise it is answered. The windows are asked only once the answer is in, so
+  a sheet that came and went while the read was out is no obstacle, and a failed read is logged as a failed
+  read wherever the caller stands. An ask kept as `.signIn` is left alone until its sheet is dismissed, so the
+  flow never opens over the sign-in sheet.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.occasion]` (2026-12-11): everything a kept ask and an
+  ask from elsewhere are judged by, as one `Hashable` value the tab watches: the caller's id, whether they are
+  a coach, whether the backend answered, whether that read failed, whether an ask from elsewhere waits
+  (`AppNavigation.pendingCoachWizard`), and `hasLeftRoot`, which is true only while an ask waits for the
+  answer and the caller is off the root; where the caller stands is not watched otherwise, so ordinary
+  navigation settles nothing.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.boundTheWait]` (private, 2026-12-11): the wait for
+  the backend's answer has an end. An ask that becomes `.answer` starts one task that sleeps
+  `AppConfig.Coaches.doorAskWait` (five seconds, `lily/Config/AppConfig+CoachDoors.swift`) through the injected
+  `Sleep` and then drops the ask, so the flow opens by itself only for someone who has just asked; an answer
+  that comes later opens nothing, and the door stays where it was for a tap. The wait runs from the ask:
+  settling again while the read is out starts no other, since only a change of `ask` starts or ends one. Any
+  such change cancels the task, `deinit` cancels it, and the task holds the door weakly, so a door that goes
+  leaves no wait behind.
+- `[lily/Features/Coaches/State/CoachAnswerLedger.swift:CoachAnswerLedger.keep]` (2026-12-12, Phase 3): one
+  entry per booking id, the booking and the `version` it is kept at; a later `keep` of the same booking
+  replaces the earlier one, whatever the two counts are, so the latest answer is the one kept. The ledger
+  judges nothing about the booking: whose it is and whether the write landed are its caller's to decide.
+  `CoachSideBookingWriter` keeps an answer only when the write answered a booking and the caller is that
+  booking's coach (`Booking.role(of:)`), at the coach-changes counter's count after the write
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)); a booking the caller booked goes to
+  `MyBookingsStore` as before and never here, and a write that was refused keeps nothing new. Logged at debug
+  under `.cache`, the booking's id only: `Booking <id> kept as its coach's write answered it; the Coaching pane
+  shows it at once`.
+- `[lily/Features/Coaches/State/CoachAnswerLedger.swift:CoachAnswerLedger.answer]` (2026-12-12, Phase 3): the
+  kept booking only when its count is greater than `version`, the count the asker's list was read at; `nil`
+  for a booking nothing is kept for and for one kept at that count or below, since a list read at the write's
+  count holds the write already. So a kept answer is a hint with an end: it stands in for a list's copy only
+  until that list is read again at a count that is not below the answer's, and the list read is then the newer
+  word, whatever is still kept. Entries are not removed when they are overtaken: they stay until the session
+  ends, one per booking the caller's writes answered as its coach.
+- `[lily/Features/Coaches/State/CoachAnswerLedger.swift:CoachAnswerLedger.sessionDidEnd]` (2026-12-12, Phase
+  3): every entry is dropped, so the next caller on the device is shown nothing a previous one's write
+  answered. Logged at debug under `.cache`: `Answers kept for the coach's side dropped on sign-out`. The ledger
+  is among `CoachDependencies.sessionObservers` (`lily/App/AppDependencies+Coaches.swift`), which is how it is
+  told.
+- `[lily/Features/Coaches/State/CoachAnswerLedger.swift:CoachAnswerLedger]` (2026-12-12, Phase 3): the class is
+  `@Observable` and `entries` is a tracked property, so a view that asked `answer(to:after:)` while drawing
+  draws again when an answer is kept: the pane and the count in its title follow a write made on another
+  screen without a read. Nothing is written to disk, and the ledger does not outlive the process.
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.loadIfStale]` (2026-12-12, Phase 4): one side at
+  a time, each on its own loader, so a read of one side never reads or reports for the other. A guest is
+  asked nothing and both sides are cleared (lists emptied, loaders reset, so `hasLoaded` is false again); a
+  side this build cannot name (`BookingRole.unknown`) has no loader, holds nothing and asks nothing. Otherwise
+  the side is fetched when it was never loaded, is older than `AppConfig.Lists.staleAfter`, belongs to another
+  caller, or the coach-changes counter moved since its last load; one request at a time per side; an answer
+  for a caller who is no longer signed in is dropped; a failure keeps what is shown, sets `loadFailed(as:)`
+  for that side alone and is reported to the shared popup, unless the read is quiet (`StoreLoader`).
+  `reload(as:quietly:)` is the same without the freshness question: it always asks.
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.loadIfStale]` (2026-12-12, Phase 4): the quiet
+  read. With `quietly: true` a failure is logged at error, shown as failed and reported to nobody; it is kept
+  by that side's loader and told once by the side's next read that is not quiet, also while the loader waits
+  out its cooldown after the failure and asks nothing; a quiet read that answers leaves nothing to tell; the
+  other side's reads tell nothing of it. Who reads quietly is the caller's choice: a read that feeds a count
+  or stands beside a screen that shows something else (the Coaches root's preload of the coach's side,
+  `lily/Features/Coaches/Views/CoachesView.swift`; the Coaching pane's reads beside its bookings,
+  `lily/Features/Coaches/ViewModels/CoachingPaneReads.swift`; the booking page's read of the booker's side,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift`; `PackWriter`'s read after a refusal).
+  My sessions' section and pull-to-refresh read aloud ([`../ViewModels/EGM.md`](../ViewModels/EGM.md),
+  [`../Services/EGM.md`](../Services/EGM.md)).
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.fetch]` (2026-12-12, Phase 4): the coach's side
+  of someone who is no coach is an answer, not a failure. `AppError.coachNotFound` thrown by
+  `PackRepository.packs(as: .coach)` is read as no packs (`hasLoaded`, an empty list, no popup, one debug
+  line); the same error on the booker's side is a failure like any other. A backend that has no packs route
+  yet never reaches the store as an error: the repository answers an empty list for it
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md), `RemotePackRepository`).
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.packs]` (2026-12-12, Phase 4): a side is the
+  list as the backend answered it, newest first, in place whole on every load (`place`): a pack the answer
+  no longer carries (kept past its retention, or gone with its coach) leaves with the read. The store filters
+  nothing by status: requests waiting, approved packs and ended ones the backend still lists are all held,
+  and what a screen lists of them is the screen's rule ([`../Models/EGM.md`](../Models/EGM.md), `MyPackListing`,
+  `CoachingPacks`). `pack(id:)` looks on both sides. `listState(as:)` is `.loading` before the side's first
+  answer and failure, then content, empty or failed with nothing to show.
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.bookablePack]` (2026-12-12, Phase 4): among the
+  booker's side, the packs of that coach and that offer a session can be booked from (`SessionPack.canBook`:
+  `active` with `remaining > 0`), and of those the oldest (the last in the backend's order,
+  `SessionPack.listsBefore`), so one pack is used up before the next is begun; `nil` when there is none. A
+  pack that was closed with sessions left, one still waiting and one used up give nothing, however old. This
+  one rule answers every asker, so "Book a session" on the card of a newer pack of the same offer books from
+  the older one (`docs/notes/coaches.md`, Phase 4, Known gaps).
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.apply]` (2026-12-12, Phase 4): a pack the
+  caller is no party to (`SessionPack.role(of:)` answers `nil`; a guest included) is left out with one debug
+  line and nothing is recorded. One they are party to replaces the row of its id on their side or is inserted
+  where its age belongs (newest first, two of one instant by their ids: the backend's order); then the
+  coach-changes counter is bumped for the sibling screens and that side's loader acknowledged with
+  `StoreLoader.acknowledge(version:after:)` and the counter as it stood before the bump: the side counts as
+  current only when it was current before, so a change it had not read yet is still read by its next
+  `loadIfStale`. The other side is not acknowledged, so a pack written on one side costs the other one read.
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.countSession]` (2026-12-12, Phase 4): the count
+  follows the booking as the backend counts it. The pack is found on the side the caller holds the booking
+  (`Booking.role(of:)`), by the booking's `packId` and its coach (`SessionPack.holds`); a booking of no pack,
+  a pack that side does not hold, a guest and an unnamed side change nothing and acknowledge nothing, so the
+  side is left to its next read. Whether the session counts is `Booking.holdsTime(now:)` at the store's clock
+  (a confirmed session whenever it is, a request until its start); whether it counted before is the same
+  question of `before`, and only when `before` names the same pack (`nil` counts as not). When the two differ
+  `used` moves by one (`SessionPack.counting(used:)`, which keeps `used` at nothing or above and `remaining`
+  between nothing and `sessions`); when they agree nothing moves. Either way the side is then acknowledged for
+  the one change from `previous` to the counter's present value: the writer recorded that change for this
+  very booking, and a read off the backend's index just after the write could still miss it and put the old
+  count back; a change the side had not read before `previous` is still owed a read. The store records no
+  change itself here.
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.sessionDidEnd]` (2026-12-12, Phase 4): both
+  sides are emptied and both loaders reset (a failure nobody was told of is forgotten with them), so the next
+  caller on the device sees nothing of the previous one's packs and is asked for anew.
+- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save]` (2026-12-12, Phase 4): a save the backend
+  refuses with `OFFER_HAS_PACKS` (`AppError.offerHasPacks`: it would remove an offer, or change the length of
+  one, that a waiting request or a running pack names) keeps the coach as it was, answers `.notStored`, is
+  reported to the shared popup by the gate, and is logged at warning, not error, as a refusal the screen
+  expects. Before answering, the store records one change on the coach-changes counter: the request or the
+  pack that holds the offer may have arrived since the Coaching pane last read, and the refusal's copy tells
+  the coach to answer or close it (`lily/Core/Errors/ErrorMessageMapper+Coaches.swift`, "This offer has
+  packs"), which is done on that pane, so the packs asked of the coach are stale and read again. No other
+  refusal records a change. The store does not read the packs itself and holds no reference to their store.
 
 ## Side Effects
 
@@ -201,8 +490,14 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   and no save at all when that read fails or answers a coach, or (slice Y7) when its `prepare` answers
   `false`; `prepare`, the caller's own work, runs only after a read that answered "no coach". Since 2026-12-08
   (slice Y7) a bump of the coach-changes counter costs `MyCoachStore` no request, and neither does
-  `markStale()` until the next `loadIfStale`.
-- Disk: `MyCoachStore` writes and reads one snapshot through the injected `ListSnapshotStore`; `ReviewPrompt`
+  `markStale()` until the next `loadIfStale`. Since 2026-12-11 (Phase 2) `MyCoachStore.saveInvitation` calls
+  `MyCoachRepository.saveInvitation(_:)` (once, or twice around a `TRY_AGAIN`), `coach()` once more only to
+  settle an answer that was lost, and nothing for a guest or for someone the store holds no coach for; a write
+  that landed costs no read afterwards unless a load of the own coach was out when it landed, which then runs
+  once more.
+- Disk: `MyCoachStore` writes and reads one snapshot through the injected `ListSnapshotStore` (since
+  2026-12-11, Phase 2, a landed write of the usual invitation writes it too, the text with the coach);
+  `ReviewPrompt`
   (2026-12-07) reads the caller's asked list when the candidate is judged and a reviewable session that is not
   held back exists (not otherwise, since slice Y6a), and reads and writes it whenever the sheet goes up (a raise
   and, since 2026-12-08, `open`), through the same kind of store.
@@ -211,9 +506,12 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   through the injected `Sleep` between looks.
 - `ChangeTracker.recordChange()` on the coach-changes counter: `MyBookingsStore.apply`, a landed
   `MyCoachStore.save` and a landed hours write. `MyCoachStore.markStale()` (2026-12-08, slice Y7) bumps the
-  store's private `ownChanges` alone, which nothing else reads.
+  store's own `ownChanges` alone, which nothing outside the store reads (private until 2026-12-11, Phase 2;
+  internal since, for the store's extension file). Since 2026-12-11 (Phase 2) a landed
+  `MyCoachStore.saveInvitation` bumps `ownChanges` too, and not the coach-changes counter.
 - `ErrorCenter`: load failures (through `StoreLoader`) and write failures (through `WriteGate`), a save refused
-  as `.displayNameRequired` among them.
+  as `.displayNameRequired` among them and, since 2026-12-11 (Phase 2), a usual invitation refused as
+  `.contentRejected` or `.coachNotFound`.
 - Log lines, category `.coaches` unless noted, ids only: `Loaded N bookings`; `Loaded the caller's coach` or `The
   caller is no coach`; `Coach profile created for user <id> (N offers, listed|paused)` or `Coach profile saved ...`;
   `Hours of <date> set (N intervals)`; `Hours of <date> reset to the general ones`; at warning (2026-12-07, slice
@@ -227,14 +525,57 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   `StoreLoader` and `WriteGate` add their own lines with the nouns `bookings` and `the caller's coach`; the
   gate's `Saving the coach profile of user <id> failed: <error>` is at warning for `.displayNameRequired` and at
   error for any other failure (slice Y7; every failed save was at error before).
+  The usual invitation (2026-12-11, Phase 2), ids only and never the text: at info `Usual invitation saved for
+  user <id>` or `Usual invitation cleared for user <id>`; the gate's `Saving the usual invitation of user <id>
+  failed: <error>` at warning for `.contentRejected` and `.coachNotFound` and at error for any other failure;
+  `LostRace`'s and `LostAnswer`'s lines under the same name (`... lost a race; retrying once`, `... outcome
+  unknown (<error>); reading back`, `... landed despite <error>; nothing to report`); and at debug under
+  `.cache` `Usual invitation answer for a previous caller dropped`.
   `ReviewPrompt` (2026-12-07), under `.coaches`: at info `Review prompt raised for booking <id>`, `Review of
   booking <id> opened` and (slice Y6a) `Review of booking <id> lowered for a screen shown under it`; at debug
   `Review prompt held back: something else is presented`.
+- `CoachDoor` (2026-12-11) makes no request, records no change and reports nothing to `ErrorCenter`; the
+  own-coach read it waits for is the store's. Disk, through the injected `CoachDoorHints`: one read per door
+  and caller (`recall()`), one write per "Not now". Navigation: it sets `AppNavigation.coachesSegment` to
+  `.coaching` for a coach who asked, clears `pendingCoachWizard` by taking it, and reads `selectedTab`,
+  `coachesPath` and `isProfilePresented`. It reads the windows through the injected probe
+  (`WindowPresentationProbe` in the app), only for an ask whose answer is in. It makes one `CoachWizardModel`
+  per presentation of the flow through `makeWizard` (whose init logs the flow's begin) and books its close.
+  One unstructured `Task` at most, the wait, sleeping through the injected `Sleep`. Log lines, ids never:
+  under `.auth` at info `Sign-in asked for to become a coach`; under `.coaches` at info `Become-a-coach card
+  put away`, `Become-a-coach ask kept through the sign-in` and `Become-a-coach ask dropped: <reason>` (`the
+  sign-in was closed`, `the caller moved on before the answer`, `something else is presented`, `no answer in
+  time`), at warning `Become-a-coach ask dropped: whether the caller is a coach could not be read`, at debug
+  `Become-a-coach ask dropped: a sheet is already up`.
+- `CoachAnswerLedger` (2026-12-12, Phase 3) makes no request, reads and writes no disk, records no change on any
+  counter and reports nothing to `ErrorCenter`: it holds bookings in memory until the session ends. Log lines,
+  both at debug under `.cache`, the booking's id and nothing else of it: `Booking <id> kept as its coach's write
+  answered it; the Coaching pane shows it at once` (one per `keep`) and `Answers kept for the coach's side
+  dropped on sign-out` (one per `sessionDidEnd`, also when nothing was kept).
+- `MyPacksStore` (2026-12-12, Phase 4). Network, through the injected `PackRepository` and nothing else:
+  `packs(as:)` for the side asked, one request at a time per side, with one more when the coach-changes
+  counter moved while the request was out (`StoreLoader.reload`); no request for a guest or an unnamed side;
+  `apply`, `countSession`, `pack(id:)` and `bookablePack` ask nothing. Disk: none. `ErrorCenter`: a failed
+  read that is not quiet, once; a quiet one's failure when that side is next read aloud, once; nothing from
+  `apply` or `countSession`. `ChangeTracker.recordChange()` on the coach-changes counter: once per `apply` of
+  a pack the caller is party to, and never from `countSession` or a load. Log lines, ids and counts only:
+  under `.coaches` at info `Loaded <n> packs as the <booker|coach>`, at debug `The caller is no coach: no packs
+  on the coach's side`, and the loader's own under the nouns `packs asked for` and `packs to coach` (at error
+  `Loading <noun> failed: <error>`); under `.cache` at debug `Pack <id> placed in the caller's packs; sibling
+  screens invalidated`, `Pack <id> is not the caller's own; left out of their packs`, `Pack <id> counts one
+  session more with booking <id>` (or `fewer`), `Packs cleared on sign-out`, and the loader's freshness
+  lines.
+- `MyCoachStore.save` refused with `.offerHasPacks` (2026-12-12, Phase 4): one `ChangeTracker.recordChange()`
+  on the coach-changes counter (the list in the fourth bullet above is the one before Phase 4: this is the
+  one refused write that records a change), the popup through the gate, and one line at info under
+  `.coaches`: `A pack holds an offer of the caller's coach; the packs asked of them are read again`; the
+  gate's own `Saving the coach profile ... failed` line is at warning for it. No request of the store's own
+  follows.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root): `MyBookingsStoreTests`, `MyCoachStoreTests`,
-  `MyCoachStoreFreshnessTests` (2026-12-08, slice Y7), and
+  `MyCoachStoreFreshnessTests` (2026-12-08, slice Y7), `MyCoachStoreInvitationTests` (2026-12-11, Phase 2), and
   `AppDependenciesCoachTests.signingOutClearsTheCoachStores` for the session's end through the composition root.
 - The stores' Y6a rules (2026-12-07): `CoachesFreshStampTests`
   (`theBookingsStoreStillReadsAChangeRecordedBeforeItsOwnWrite`) for `acknowledge(version:after:)`, which of
@@ -271,6 +612,33 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
   test counts the read that follows it through the composition root. That an hours write costs the store no
   read: `MyCoachStoreFreshnessTests.anHoursWriteCostsNoReadOfTheCoach` (a set and a reset bump the shared
   counter twice, and the next `loadIfStale` asks nothing).
+- The usual invitation (2026-12-11, Phase 2), under the same command: `MyCoachStoreInvitationTests` in
+  `lilyTests/Coaches/MyCoachStoreInvitationTests.swift`, over `CoachHarness` and its `FakeMyCoachRepository`
+  (`lilyTests/Support/CoachDoubles.swift`; the fake's `saveInvitation` is in
+  `lilyTests/Support/ApproveInviteDoubles.swift`). `theUsualTextIsSavedTrimmedAndTheCoachKeptInStep` (the
+  repository is handed the trimmed text and the store's coach carries it; the next `loadIfStale` asks nothing;
+  the coach-changes counter stays at 0; a store made anew starts from the snapshot with the text; one info line
+  mentioning `Usual invitation saved` and the user's id, and no line with the text), `aBlankTextClearsIt`
+  (`nil` handed over, one line mentioning `Usual invitation cleared`),
+  `aSaveRepeatsALostRaceAndReportsARefusal` (two sends around a `TRY_AGAIN`; `.contentRejected` on the popup
+  with the coach as it was, one line mentioning `Saving the usual invitation` and `failed` at warning and none
+  at error), `aSaveWhoseAnswerWasLostIsReadBack` (after `.network` the read-back lands it, with one `landed
+  despite` line and no popup; after `.coachUpdateFailed` the read-back shows the old text, the failure is
+  reported and the coach stays as it was), `aCoachTheBackendNoLongerHasIsReported` (`.coachNotFound` on the
+  popup, no read-back, its line at warning), `nothingIsSentForSomeoneWhoIsNoCoachOrForAGuest` (nothing sent,
+  nothing reported), `aReadThatWasOutWhileTheTextWasSavedRunsOnceMore` (over `EarlyReadMyCoachRepository`,
+  `lilyTests/Support/ApproveInviteDoubles.swift`, whose read answers what the backend held when it was asked,
+  however late: the reload that was held is followed by one more read, the store and the snapshot keep the
+  text just saved, and the next `loadIfStale` asks nothing) and `aProfileSaveKeepsTheUsualTextItsAnswerCarries`
+  (a profile save keeps the answer's text, one changed elsewhere and one removed). Not pinned by a test: that a
+  store which was stale before the write stays stale after it (the suite's stores are current when they
+  write), the dropped answer of a caller who changed meanwhile, that the coach stands after `.coachNotFound`,
+  and the error level of a failure the write does not expect (the `.coachUpdateFailed` above is reported, its
+  line's level not asserted). The sheet that calls it: `ApproveInviteViewModelTests`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)), over `SpyCoachProfileStore`. As rendered, against the mock
+  world, where the store is the real one over the mock repository (`./scripts/ci.sh ui`):
+  `LilyCoachingTests.testATextOfTheCoachsOwnIsKeptForTheNextInvitation`
+  (`lilyUITests/LilyCoachingTests+ApproveInvite.swift`).
 - `ReviewPrompt` (2026-12-07): `ReviewPromptTests` in `lilyTests/Coaches/ReviewPromptTests.swift` over
   `SpyBookingsStore`, `InMemoryListSnapshotStore`, `FakePresentationProbe` and `HeldSleep`
   (`theFirstFinishedSessionIsAskedAboutOnceTheShellIsUp`, `itAsksOncePerSessionAndOncePerLaunch`,
@@ -295,3 +663,106 @@ hands to `AppNavigation.lowersReviewSheet`, so every route that lowers the profi
 - Run: `./scripts/ci.sh ui` (or `-only-testing:lilyUITests/LilyCoachReviewTests`): the prompt and the sheet as
   rendered, under `-mock-review-prompt`
   (`LilyCoachReviewTests.testThePromptAsksOnceAndAPostedReviewShowsOnTheCoachsPage`).
+- `CoachDoor` (2026-12-11), under `./scripts/ci.sh unit`, three suites in `lilyTests/Coaches/` over
+  `CoachDoorHarness` (`lilyTests/Support/CoachDoorDoubles.swift`: `FakeIdentityProvider`, `SpyCoachProfileStore`,
+  a real `AppNavigation` on the Coaches root, `FakeCoachDoorHints`, `FakePresentationProbe`, `HeldSleep`, and
+  the flows the door made). A tap and a kept ask, `CoachDoorTests`: `aCallerWhoIsNoCoachGetsTheFlow`,
+  `aCoachIsShownTheirPaneInstead`, `nothingOpensOverASheetThatIsUp`,
+  `closingTheFlowBooksItsCloseAndTheNextTapMakesANewFlow`,
+  `aGuestsAskIsKeptThroughTheSignInAndOpensTheFlowOnceTheBackendAnswered`,
+  `anAnswerThatCameBeforeTheSheetWentOpensTheFlowAsItGoes`, `aGuestWhoTurnsOutToBeACoachLandsOnTheirPane`,
+  `theAskIsDroppedWhenTheSignInSheetIsClosed`, `theAskIsDroppedWhenTheBackendsAnswerFails`,
+  `theAskIsDroppedWhenTheCallerLeavesTheRootBeforeTheAnswer` (another tab, a pushed page, the profile),
+  `theAskIsDroppedWhenTheSessionEndsBeforeTheAnswer`, `anAskMadeOnTheProfileIsTakenOnceAndOpensTheFlow`,
+  `anAskMadeElsewhereShowsACoachTheirPane` and `theOccasionMovesWithEverythingAnAskIsJudgedBy`. The placement,
+  `CoachDoorPlacementTests`: `theDoorIsTheCardUntilItIsPutAwayAndTheRowFromThenOn` (one "card put away" line
+  for two calls; a later door reads the hint once per caller), `drawingTheDoorReadsNothingFromTheDevice`,
+  `theHintIsEachCallersOwn` and `theDoorIsOfferedOnlyOnceTheBackendSaidNoCoach`. The windows and the wait,
+  `CoachDoorWaitTests`: `anAnswerThatFindsSomethingElsePresentedOpensNothing` (for a coach and for someone who
+  is none), `aPresentationThatWentBeforeTheAnswerIsNoObstacle`,
+  `aFailedReadIsLoggedAsSuchUnderAnotherPresentation`, `theDoorsOwnSheetGoingIsNoObstacle`,
+  `anAskWaitsForTheAnswerOnlySoLong`, `anAnswerInTimeEndsTheWait`, `settlingAgainDoesNotProlongTheWait` (one
+  sleep of `AppConfig.Coaches.doorAskWait` requested), `anAskThatIsDroppedEndsItsWaitAndTheNextWaitsAnew` and
+  `aDoorThatGoesTakesItsWaitWithIt`. The hints behind it: `CoachDoorHintsTests`
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)), which also pins `CoachProfileStore.profileRow`
+  (`theProfilesRowFollowsWhatTheBackendSaidOfTheCaller`). Through the composition root and the navigation:
+  `AppNavigationCoachesTests` in `lilyTests/Navigation/AppNavigationCoachesTests.swift`
+  (`askingForTheCoachFlowLandsOnFindAndIsTakenOnce`, `theAskGoesWithTheSessionAndABuildWithoutTheTabTakesNone`,
+  `anAskMadeOnTheProfileWaitsForTheSheetToHaveGone`, `anAskMadeOnTheProfileIsDroppedWhenTheSessionEndsMeanwhile`,
+  `theAskOpensTheFlowForACallerWhoIsNoCoachAndThePaneForACoach`). No unit test drives the tab's
+  `onChange(of: door.occasion)` itself: the suites call `recall()` and `settle()` as the tab does.
+- The doors as rendered (2026-12-11), `./scripts/ci.sh ui`:
+  `LilyCoachesTests.testTheCoachesTabOpensWithCoachesAndTheWayIntoCoaching`,
+  `testNotNowPutsTheCardAwayForTheRowUnderTheList` and
+  `testAGuestWhoSignsInAtTheDoorGoesStraightOnIntoTheFlow`; the profile's row,
+  `LilyProfileTests.testTheCoachingRowOnProfileStartsTheCoachFlow`
+  (`lilyUITests/LilyProfileTests+Coaching.swift`); and the flow behind the door,
+  `LilyCoachingTests.testBecomingACoachLandsOnCoaching`. The five-second wait is not walked on a simulator:
+  the mock's own-coach read answers at once.
+- `CoachAnswerLedger` (2026-12-12, Phase 3), under `./scripts/ci.sh unit`: `CoachSideAnswersTests` in
+  `lilyTests/Coaches/CoachSideAnswersTests.swift`, four tests over `CoachingDashboardHarness`
+  (`lilyTests/Support/CoachingHarness.swift`: a real ledger, and `screensWriter`, a `CoachSideBookingWriter`
+  over the harness's booking writer). The ledger by itself: `anAnswerIsNewerOnlyThanAListReadBeforeItsWrite`
+  (kept at 3, the booking is answered after 2 and not after 3 or 4, and a booking nothing is kept for answers
+  `nil`; a second `keep` at 5 is the one answered; `sessionDidEnd()` leaves nothing). What fills it:
+  `theScreensWriterKeepsWhatItAnswersForTheCoachsSideAlone` (an approval of a booking the caller coaches is
+  kept; a cancel of one the caller booked is not and goes to their bookings; a refused cancel leaves the
+  earlier answer). What reads it: `aPanesOwnWriteShowsOnceAndALaterReadIsTheNewerWord` (the pane's approval
+  shows with one list read in all, and a list read after a later change shows what came after, whatever is
+  kept) and `anAnswerAtAnotherStartStandsWhereThatStartBelongs` (an accepted new time moves the session behind
+  the one it now starts after, with no second read); the writer and the pane are documented in
+  [`../Implementations/EGM.md`](../Implementations/EGM.md) and [`../ViewModels/EGM.md`](../ViewModels/EGM.md).
+  Not pinned by a test: the two log lines, that the ledger is among the composition root's session observers
+  (`AppDependenciesCoachTests.signingOutClearsTheCoachStores` looks at the two stores only), and the redraw
+  that observation brings. No UI test returns to the Coaching pane after a write made on a session's page to
+  look at the row it left there:
+  `LilyCoachingTests.testTheCoachProposesANewTimeFromASessionsPageAndWaitsForTheAnswer`
+  (`lilyUITests/LilyCoachingTests+NewTime.swift`) and the notes walks
+  (`lilyUITests/LilyCoachingTests+Notes.swift`) end on the session's page.
+- `MyPacksStore` (2026-12-12, Phase 4), under `./scripts/ci.sh unit`: `MyPacksStoreTests` in
+  `lilyTests/Coaches/MyPacksStoreTests.swift`, fourteen tests over `PackHarness`
+  (`lilyTests/Support/PackDoubles.swift`: a real store over `FakePackRepository`, a real `ChangeTracker`,
+  `FakeIdentityProvider`, `SpyLogger`). Loading: `eachSideLoadsOncePerTTLAndOnItsOwn` (newest first, the other
+  side `.loading` until its own read, one info line mentioning `Loaded 2 packs` and `booker`, the booker's
+  side alone asked again after `AppConfig.Lists.staleAfter`), `aChangeAnywhereOrAnotherCallerMakesASideStale`,
+  `aFailedLoadIsReportedAndKeepsWhatIsShown` (the popup once, the other side not failed, one error line
+  mentioning `packs` and `failed`), `aQuietReadKeepsItsFailureForTheSidesNextReader` (two quiet failures, no
+  popup, two error lines mentioning `packs asked for`; the coach's side tells nothing; the booker's next read
+  aloud tells it once and asks nothing while it waits), `aQuietReadThatAnswersLeavesNothingToTell`,
+  `aGuestHasNoPacksAndIsAskedNothing`, `someoneWhoIsNoCoachHasNoPacksOnTheCoachsSide` (`.coachNotFound` is an
+  empty coach's side and a failure on the booker's), `anUnnamedSideHoldsNothing`. Writes' answers:
+  `aWritesAnswerIsTakenInPlaceOnItsSide` (inserted by age, replaced in place, the counter at one per answer,
+  no read of the side that took it and one of the other side's change),
+  `packsOfOneInstantStandInTheOrderOfTheirIds`, `aStrangersPackIsLeftOut`,
+  `anAnswerDoesNotMarkASideFreshOverAChangeItNeverLoaded`. The rest:
+  `theBookablePackIsTheOldestWithASessionLeft` and `theSessionsEndClearsBothSides`.
+- `MyPacksStore.countSession` (2026-12-12, Phase 4), under the same command, through the real `BookingWriter`:
+  `BookingWriterPackCountTests` in `lilyTests/Coaches/BookingWriterPackCountTests.swift`
+  (`aSessionAskedFromAPackIsOneFewerLeftAtOnce`, `aChangeMadeElsewhereStillEarnsARead`,
+  `aSessionTheListsReadWhileTheRequestWasOutIsNotCountedTwice`, `aCancelledSessionIsBackInThePack`,
+  `theCoachsAnswersMoveTheClientsPack`, `aRefusedWriteThatReadTheBookingBackMovesTheCountToo`,
+  `aSessionOfNoPackTheSideHoldsLeavesThePacksToTheirNextRead` and, on the store alone,
+  `aSessionCountsAsTheBackendCountsIt`: a request whose start has passed counts neither before nor after, and
+  a guest's store moves nothing); the writer's side is in
+  [`../Implementations/EGM.md`](../Implementations/EGM.md). Through the composition root:
+  `lilyTests/App/AppDependenciesPackTests.swift`, `AppDependenciesPlayerPackTests.swift` and
+  `AppDependenciesCoachPackTests.swift` ([`../../../App/EGM.md`](../../../App/EGM.md)).
+- `MyCoachStore` and a pack that holds an offer (2026-12-12, Phase 4), under the same command:
+  `MyCoachStoreTests.aSaveAPackRefusedHasThePacksReadAgain` in `lilyTests/Coaches/MyCoachStoreTests.swift`
+  (`.notStored`, `.offerHasPacks` on the popup, the counter at 1, one info line mentioning `pack holds an
+  offer` and `read again`, a real `MyPacksStore` on the same counter asks for the coach's side again, the
+  coach as it was; a save refused as `.contentRejected` leaves the counter at 1).
+- Not pinned by a test (Phase 4): the level of the gate's line for `.offerHasPacks` (warning, read from
+  `MyCoachStore.writeGate`); the debug lines of `MyPacksStore`; that `countSession` leaves `used` and
+  `remaining` within the pack's bounds through the store (`SessionPack.counting(used:)` is pinned in
+  [`../Models/EGM.md`](../Models/EGM.md)); that `MyPacksStore` is among the composition root's session
+  observers (`theSessionsEndClearsBothSides` calls `sessionDidEnd()` itself). On the coach's side a pack's
+  count can be one off when the packs are read between the backend's commit of a booking and its answer; the
+  next read heals it, and no test holds that window open (`docs/notes/coaches.md`, Phase 4, Known gaps).
+- Phase 4 as run (2026-12-12): after the review's fixes of that evening nothing could be run on a simulator
+  (`xcodebuild` had lost the simulator service system-wide; `docs/notes/build-test-and-simulator.md`, same
+  date). The tree compiles for all three targets and lints; the unit and UI numbers of the suites named in the
+  Phase 4 bullets above are owed after a reboot. The packs as rendered are walked by
+  `lilyUITests/LilyCoachBookingTests+Packs.swift`, `+PackCards.swift`, `LilyCoachesTests+Packs.swift` and
+  `LilyCoachingTests+Packs.swift`, `+PackCards.swift` ([`../Views/EGM.md`](../Views/EGM.md)), over the real
+  store and the mock repository.

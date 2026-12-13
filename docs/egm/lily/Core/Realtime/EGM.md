@@ -16,6 +16,17 @@ committed; every write is REST. The class is split into the main file (state, de
 `+Connection.swift` (open, renew, back off, close, resume protocol) and `+Routing.swift` (subscriptions and what
 arrives on them).
 
+Since 2026-12-12 (Phase 4 of the coaches round, session packs) the controller also tells the coaches' lists of a
+row of the coaches feature (`MessageKind.isCoachingNote`: a session's `booking_requested` and `booking_update`, a
+pack's `pack_update`) that someone else posted into a room that is not open: it records one change on the
+coach-changes counter, which My sessions, the Coaching pane and the packs' stores read on. It is there for the
+one event nothing else tells: a pack request taken back has a row and no inbox notice and no push, so the row's
+arrival is the only word that reaches the coach. The counter is the optional `coachChanges`, handed over by the
+composition root after the controller is built (`lily/App/AppDependencies+Coaches.swift:AppDependencies.wireBookingNotices`),
+since the coaches' collaborators are built later. The open room's rows are left to its chat
+([`../../Features/Chat/ViewModels/EGM.md`](../../Features/Chat/ViewModels/EGM.md), `ChatViewModel.handle`), so each
+row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` ("Phase 4"), both 2026-12-12.
+
 ## Interface
 
 - Children: [Interfaces](./Interfaces/EGM.md) (`RealtimeTransport`, `RealtimeEndpointProvider`, `EventsSocket`,
@@ -43,6 +54,9 @@ arrives on them).
   `groupRepository: any GroupRepository`, `errorCenter: ErrorCenter`, `logger: any Logging`, and the injectable
   `now: () -> Date`, `sleep: Sleep`, `random: (ClosedRange<Double>) -> Double`
   [`RealtimeSessionController.swift:RealtimeSessionController.init`].
+- One more collaborator, set after `init` (2026-12-12, Phase 4): `var coachChanges: ChangeTracker?`, `nil` until
+  the composition root hands over the coach-changes counter; the `init` did not change
+  [`RealtimeSessionController.swift:RealtimeSessionController.coachChanges`].
 - Shell inputs: `setDesired(active: Bool, user: AuthUser?) async`, `suspend() async`, `resume() async`,
   `syncRooms()`, `setRooms(_ rooms: [RoomSubscription])`, `setOpenRoom(_ room: RoomSubscription?, heldBy: UUID? = nil)`,
   `closeRoom(_ groupID: String, heldBy: UUID)` (lets go of the open room for that holder; clears it once nobody holds it),
@@ -119,7 +133,8 @@ arrives on them).
   [`+Routing.swift:RealtimeSessionController.streamEnded(_:id:error:)`, `+Routing.swift:RealtimeSessionController.refetchAndResubscribe(_:refusedEpoch:)`].
 - A room envelope naming another group is dropped. Room events: `message` inserts into the cache and notes it in the
   store; a room that is not open is marked unread unless the caller sent it, and compacted unless it is
-  `lastOpenRoomID`; `messageDeleted` marks the
+  `lastOpenRoomID` (since 2026-12-12, Phase 4, such a row may also be news for the coaches' lists, see the
+  bullet after the user-channel events); `messageDeleted` marks the
   row; `memberLeft` for the caller drops the group, for anyone else resubscribes with a jitter of
   `random(0...min(memberCount * AppConfig.Realtime.resubscribeJitterPerMember, AppConfig.Realtime.resubscribeJitterMax))`;
   `groupDeleted` drops the group; `groupUpdated` applies to the store and adopts the epoch; `memberJoined` adopts the
@@ -130,6 +145,17 @@ arrives on them).
   or a kind this build does not know, `MembershipChange.Kind.unknown`) notes the epoch, bumps `groupChanges` and
   reconciles, so Mine refetches and the room stays; the log lines name the kind by `wireName`; `inboxItem` goes to
   `inbox.apply`; everything else is ignored [`+Routing.swift:RealtimeSessionController.applyUserEvent(_:)`].
+- A coaching row is news for the coaches' lists (2026-12-12, Phase 4). After a `message` is in the cache and
+  noted in the store, `applyMessage` returns for the open room, whose chat records its own rows; for any other
+  room it compacts as before, returns for a message the caller sent (so their own row lights no dot and
+  records nothing: their write told the lists when it was answered), marks the room unread, and then, only for
+  a kind that `isCoachingNote` and only while `coachChanges` is set, records one change on it and logs one debug
+  line. So a pack's row and a session's row count alike and words never do; a row counts once wherever it
+  lands; and a controller that was handed no counter still caches the row and lights its dot. The row's event
+  is not looked at: every `pack_update` counts, one this build cannot name included. Nothing here reads the
+  coaches' lists or the packs: the stores read again at their next occasion, on the counter
+  [`+Routing.swift:RealtimeSessionController.applyMessage(_:groupID:)`, `RealtimeSessionController.swift:RealtimeSessionController.coachChanges`;
+  `lily/Features/Chat/Models/MessageKind.swift:MessageKind.isCoachingNote`].
 - `setOpenRoom` with a room whose id differs from `lastOpenRoomID` compacts that previous room and records the new
   id (the same room re-set, as `adoptEpoch` does, compacts nothing); `resetSessionState` (a user change, sign-out)
   clears `lastOpenRoomID`. `setOpenRoom` adds the holder it is given (a screen's own UUID) to `openRoomHolders`,
@@ -166,7 +192,9 @@ arrives on them).
   [`+Connection.swift:RealtimeSessionController.runResumeProtocol()`, `+Routing.swift:RealtimeSessionController.refetchAndResubscribe(_:refusedEpoch:)`].
 - Writes: `ChatHistoryCache` (`insert`, `markDeleted`, `noteEpoch`, `compact`, `drop`), `MyGroupsStore` (`apply`,
   `replace`, `remove`, `noteMessage`), `UnreadCenter` (`markUnread`, `markRead`), `InboxStore.apply`,
-  `ChangeTracker.recordChange` on both trackers, `ErrorCenter.report(.sessionExpired)`
+  `ChangeTracker.recordChange` on both trackers (since 2026-12-12, Phase 4, on a third as well, `coachChanges`,
+  while one was handed over: once per coaching row someone else posted into a room that is not open),
+  `ErrorCenter.report(.sessionExpired)`
   [`+Routing.swift:RealtimeSessionController.applyMessage(_:groupID:)`, `+Connection.swift:RealtimeSessionController.reportExpiredSessionOnce()`].
 - Room endings: `endRoomLocally` yields one `groupDeleted` envelope to the room's consumer streams and then makes
   every write of `removeGroupLocally` (Mine, the cache, the unread dot, the subscription), logging its "Group <id>
@@ -182,7 +210,9 @@ arrives on them).
   realtime connection", "Realtime connection refused the token", "Stream ended on <path>" ("... refused by the API;
   catch-up only" for the `.unavailable` end), "Dropped an envelope of
   another group", "Subscribe refused for group <id> at the current epoch", the stale-token and inside-margin renewals);
-  debug for renewal scheduling, unsubscribes, jittered resubscribes, ignored and superseded events. Tests pin these as
+  debug for renewal scheduling, unsubscribes, jittered resubscribes, ignored and superseded events and, since
+  2026-12-12 (Phase 4), "A <kind's wire name> row in group <id> marked the coaches' lists stale", one per change
+  recorded on `coachChanges` (the kind and the group's id; nothing of the row). Tests pin these as
   count plus fragment [`RealtimeSessionController+Connection.swift`, `RealtimeSessionController+Routing.swift`].
 
 ## Verification
@@ -191,3 +221,23 @@ arrives on them).
   membership change kind is pinned by `RealtimeMembershipChangeRoutingTests`; the room endings by
   `lilyTests/GroupChats/GroupChatRoomTests`: `endingARoomLocallyClosesItsOpenChatAndDropsItEverywhere`,
   `aRoomMineListsAgainIsNoLongerEnded`, `endingARoomNobodyHasOpenOnlyDropsIt`)
+- A coaching row for a room that is not open (2026-12-12, Phase 4), under the same command:
+  `lilyTests/Realtime/RealtimeCoachingRowRoutingTests.swift`, suite `RealtimeCoachingRowRoutingTests`, five tests
+  over `RealtimeHarness` (`lilyTests/Support/RealtimeHarness.swift`, which hands the controller its
+  `coachChanges`) and the mock transport. `aPacksRowForARoomThatIsNotOpenMarksTheCoachesListsStaleOnce` (a
+  `pack_update` from the other person: the counter at 1, the room unread, the tournaments' counter untouched,
+  one debug line mentioning `pack_update`, `group d1` and `coaches`),
+  `aSessionsRowsCountAsAPacksAndAMessageDoesNot` (two words, a `booking_requested` and a `booking_update`: the
+  counter at 2, two debug lines), `theCallersOwnRowMarksNothingStale` (the counter at 0 and no dot),
+  `aPacksRowForTheOpenRoomIsCountedByItsChatAlone` (a chat open on the room: the counter at 1, "once, not
+  twice", and no line of the controller's) and `withoutACounterTheRowStillLandsAndLightsItsDot` (`coachChanges
+  = nil`: the row reaches its consumer, the dot is lit, nothing is recorded or logged). The open room's side is
+  `PackUpdateRowTests.aRowThatArrivesInTheOpenConversationMarksTheCoachesListsStale`
+  (`lilyTests/Chat/PackUpdateRowTests.swift`). That the composition root hands the coaches' own counter over
+  (`wireBookingNotices()`): `AppDependenciesPackNoticeTests.theOpenerAndTheCounterAreTheCoachesOwn`
+  (`lilyTests/App/AppDependenciesPackNoticeTests.swift`; [`../../App/EGM.md`](../../App/EGM.md)). Not pinned by
+  a test: a coaching row that arrives for `lastOpenRoomID`, and an end-to-end read of the Coaching pane after a
+  withdrawn request's row arrived. After the
+  review's fixes of the evening of 2026-12-12 nothing could be run on a simulator: the tree compiles for all
+  three targets and lints, and the unit and UI numbers are owed (`docs/notes/coaches.md`, "Phase 4",
+  Verification).

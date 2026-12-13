@@ -46,7 +46,8 @@ struct CoachWeekHeader: View {
 /// One cell of a week grid: glass with its time when the start is free (or, on the coach's own grid, the half hour
 /// open), dim when it is taken, the accent when it is the caller's choice, and a dot where the day has nothing at
 /// that time. On the coach's own grid a confirmed session is filled with the accent and a request waiting is glass
-/// with an accent outline, each drawn as one block over the half hours it covers. It fills the frame it is given.
+/// with an accent outline, each drawn as one block over the half hours it covers; a half hour a proposed new time
+/// holds is glass with a dashed accent outline around the mark of a new time. It fills the frame it is given.
 struct CoachSlotCell: View {
     enum Look: Hashable {
         case closed
@@ -57,6 +58,8 @@ struct CoachSlotCell: View {
         case booked(CoachSlotRun)
         /// A half hour of a request waiting for the coach's answer.
         case requested(CoachSlotRun)
+        /// A half hour held by a new time proposed for a booking and not answered yet.
+        case proposed
     }
 
     let look: Look
@@ -88,7 +91,24 @@ struct CoachSlotCell: View {
                     .lilyGlass(in: shape)
                     .overlay { shape.strokeBorder(Color.lilyAccent, lineWidth: DesignTokens.Layout.slotOutline) }
             }
+        case .proposed:
+            proposedMark
         }
+    }
+
+    /// The mark of a new time on glass, inside dashes: held, and not agreed yet.
+    private var proposedMark: some View {
+        Image(systemName: DesignTokens.Symbols.newTime)
+            .font(.caption2)
+            .foregroundStyle(Color.lilyAccent)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .lilyGlass(in: shape)
+            .overlay {
+                shape.strokeBorder(Color.lilyAccent,
+                                   style: StrokeStyle(lineWidth: DesignTokens.Layout.slotOutline,
+                                                      dash: DesignTokens.Layout.slotProposedDash))
+            }
+            .contentShape(shape)
     }
 
     /// The label's hour and its minutes.

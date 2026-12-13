@@ -18,9 +18,10 @@ struct CoachEditorGround<Content: View>: View {
     }
 }
 
-/// A coach's offers as rows, each a name over its length and price and opening its editor, and under them the way
-/// to add one, or why there is none. The wizard's step and the Offers page behind the dashboard both draw it; what
-/// a row pushes is the caller's, since each stack takes its own values.
+/// A coach's offers as rows, each a name over its length and price, with the packs it lists under them, and
+/// opening its editor, and under the rows the way to add one, or why there is none. The wizard's step and the
+/// Offers page behind the dashboard both draw it; what a row pushes is the caller's, since each stack takes its
+/// own values.
 struct CoachOffersList<Route: Hashable>: View {
     let offers: [CoachOffer]
     let canAdd: Bool
@@ -35,9 +36,14 @@ struct CoachOffersList<Route: Hashable>: View {
                 GlassNavigationRow(value: route(offer.id), identifier: AccessibilityIdentifiers.coachOfferRow(offer.id)) {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                         Text(offer.name)
-                        Text(offer.termsText)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        Group {
+                            Text(offer.termsText)
+                            ForEach(CoachOfferPackSummary.summaries(of: offer)) { pack in
+                                Text(pack.line)
+                            }
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.leading)
                 }
@@ -58,8 +64,10 @@ struct CoachOffersList<Route: Hashable>: View {
 }
 
 /// One offer's editor: its name, its length on a slider from the shortest to the longest session in the backend's
-/// steps with the length spelled beside it, and its price in the events' price field (empty is free). Save hands
-/// the offer to the caller, which keeps it in a draft or saves the coach, and the page leaves once that stands.
+/// steps with the length spelled beside it, its price in the events' price field (empty is free) and, for an
+/// offer with a price, the packs it lists (`CoachOfferPacksSection`). Save hands the offer to the caller, which
+/// keeps it in a draft or saves the coach, and the page leaves once that stands; an offer with a pack that breaks
+/// a rule has no Save.
 struct CoachOfferEditorPage: View {
     @State private var draft: CoachOfferDraft
     @State private var isBusy = false
@@ -105,7 +113,9 @@ struct CoachOfferEditorPage: View {
                     nameField
                     lengthCard
                     priceCard
+                    // The offer's own line stays under its fields; each pack's stands under its row.
                     WizardIssueHint(message: draft.issues.first.map(Copy.message(for:)) ?? refusal)
+                    CoachOfferPacksSection(draft: $draft)
                     if !isNew { deletion }
                 }
                 .padding(DesignTokens.Layout.screenMargin)
@@ -156,7 +166,8 @@ struct CoachOfferEditorPage: View {
         }
     }
 
-    /// The way to delete the offer, or, on a coach's only offer, why there is none.
+    /// The way to delete the offer, or, on a coach's only offer, why there is none, said as the page's other
+    /// quiet lines are: in from the cards' edge, where the price's and the packs' lines start.
     @ViewBuilder private var deletion: some View {
         if canDelete {
             AsyncButton(action: remove, label: { Label(Copy.delete, systemImage: DesignTokens.Symbols.delete) })
@@ -166,6 +177,7 @@ struct CoachOfferEditorPage: View {
             Text(Copy.lastOffer)
                 .font(LilyTheme.Fonts.caption)
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
         }
     }
 

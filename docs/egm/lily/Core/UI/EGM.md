@@ -7,12 +7,15 @@ Source: `lily/Core/UI/`
 The app's shared SwiftUI layer, with no files of its own: five folders that give every feature screen its look and its
 adaptive behaviour. `Components` holds the views and view modifiers (the `ContentScreen` scaffold and its aurora, the
 button, chip and field modifiers, cards, rows, tiles, the error popup, the draft page and its sheet, the password
-and one-time code fields, the growing text field);
+and one-time code fields, the growing text field, since 2026-12-11 (Phase 2) a link to hand out as a card
+and as a QR code, and, since 2026-12-12 (Phase 3 of the coaches contact plan), the "Show more" and "Show less"
+under a folded section);
 `Layout` decides and measures (`LayoutMode`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
 `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, the grids, the tab bar's hiding, the footing of a screen
 that hides it, and, since 2026-12-07, `WindowPresentationProbe`, whether anything is presented over the root,
 and `ScrollEnd` with `restsOnItsEnd(marker:)`, a list that opens on its end and stays there, and, since
-2026-12-08, `StackPage`, a stack's page built only for an entry its path holds);
+2026-12-08, `StackPage`, a stack's page built only for an entry its path holds, and, since 2026-12-12
+(Phase 3), `ListFold`, how much of a long list a folded section shows);
 `Effects` is the pure arithmetic behind the aurora and the launch (`AuroraGeometry`, `AuroraPalette`, `AuroraReveal`,
 `FilmGrain`, `LaunchAnimations`) and, since 2026-12-04, `TouchDownGesture`, a finger heard as it lands, and, since
 2026-12-07, `BottomEdgeFade`, the mask a list fades into its pinned bar with, and, since 2026-12-08,
@@ -57,7 +60,14 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   (the topmost mount draws, auto- and swipe-dismiss), `DraftScreen` (the draft page, locked while its write is
   out) and `DraftSheet` around it, `PasswordField` (one secure field and an eye that draws what was typed over
   its dots) and `CodeBoxesField` (2026-12-03; both bind the caller's focus on their own field since 2026-12-04),
-  `GrowingTextView` with `PlaceholderTextView`. Every plain glass here is `lilyGlass(in:)`: the system's glass
+  `GrowingTextView` with `PlaceholderTextView`, and, since 2026-12-11 (Phase 2), `LinkShareCard` (a link in full
+  on a card over Share and Copy, which says "Copied" in place for a moment; the group chat invite link sheet and
+  the coach share sheet mount it and own the copy, the texts and the identifiers) and `QRCodeView` over
+  `QRCodeImage` (a QR code made on the device by CoreImage, drawn without smoothing on a light tile of its own;
+  the coach share sheet), and, since 2026-12-12 (Phase 3), `ShowMoreControls` ("Show more" and "Show less"
+  under a folded section, each drawn only while its caller offers it, both changing the rows and themselves in
+  one frame; the Coaching pane's "Recent sessions" mounts it). Every plain glass here is `lilyGlass(in:)`: the
+  system's glass
   over the dark underlay of `LilyTheme.glass`, which is also `lilyChip()`'s default; `glassUnderlay(in:)` lays
   the same black under the glass buttons (2026-12-04; a black tint on 2026-12-03).
 - Layout: [./Layout/EGM.md](./Layout/EGM.md) - `LayoutMode` (compact, regular, wide) resolved from the size class and
@@ -94,7 +104,11 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `StackPage` (2026-12-08), which goes around the page a `navigationDestination` builds and builds it only for
   an entry the stack's path holds, by the pure, unit-tested rule `StackPageRule`: a stack that has just taken
   another's place is asked once for the old stack's top page, with the path already empty, and that page is
-  not built (the six coach destinations, where a landing replaces the Coaches stack);
+  not built (the six coach destinations, where a landing replaces the Coaches stack; eight since 2026-12-12,
+  a session's own page and the page where its new time is picked among them);
+  `ListFold` (2026-12-12, Phase 3), the pure, unit-tested value behind a folded section: the first batch of
+  rows, a batch more for every "Show more", the first batch again on "Show less"; `ShowMoreControls` in
+  Components draws the two buttons, and the Coaching pane's "Recent sessions" is the one caller of both;
   `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
   2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`; `WindowPresentationProbe` (2026-12-07), the

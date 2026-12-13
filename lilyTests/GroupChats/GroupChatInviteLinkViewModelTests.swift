@@ -185,7 +185,7 @@ struct GroupChatInviteLinkViewModelTests {
         let copy = Task { await viewModel.copy() }
         await settle(until: { sleep.held.count == 1 })
         #expect(viewModel.justCopied && harness.pasteboard.copied == [first.absoluteString])
-        #expect(sleep.requested == [AppConfig.InviteLinks.copiedDuration] && harness.presentedError == nil)
+        #expect(sleep.requested == [AppConfig.AssociatedLinks.copiedDuration] && harness.presentedError == nil)
 
         let again = Task { await viewModel.copy() }
         await settle(until: { sleep.held.count == 2 })

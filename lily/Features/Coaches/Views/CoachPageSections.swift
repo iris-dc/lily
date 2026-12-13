@@ -139,10 +139,14 @@ struct CoachStatsRow: View {
     }
 }
 
-/// What the coach offers, one row per offer: its name over its length, the price at the trailing edge, and under
-/// them how it is paid.
+/// What the coach offers, one row per offer: its name over its length, the price at the trailing edge, the
+/// offer's packs under it, and under them all how it is paid, in a line that starts where the packs' lines do.
 struct CoachPricesSection: View {
     let offers: [CoachOffer]
+    /// What a pack's row offers the caller: nothing unless the screen says otherwise, so the row is a plain line.
+    var packs = CoachPageOffer.none
+    /// A pack's row was tapped.
+    var onPack: (CoachOffer, OfferPack) -> Void = { _, _ in }
 
     var body: some View {
         DetailSection(title: AppBranding.Coaches.Page.prices) {
@@ -150,9 +154,10 @@ struct CoachPricesSection: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                     ForEach(offers) { offer in
                         row(offer)
+                        CoachOfferPackRows(offer: offer, offered: packs) { onPack(offer, $0) }
                         Divider()
                     }
-                    Label(AppBranding.Coaches.Page.paidOnTheSpot, systemImage: DesignTokens.Symbols.price)
+                    CoachPriceNote(text: AppBranding.Coaches.Page.paidOnTheSpot, systemImage: DesignTokens.Symbols.price)
                         .font(LilyTheme.Fonts.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -198,8 +203,8 @@ struct CoachPricesSection: View {
     }
 }
 
-/// Where the coach works: the place and, when the user's position is known, how far it is, then the map that hands
-/// the spot to Apple Maps, as an event's page has it.
+/// Where the coach works: the place with the meeting point and, when the user's position is known, how far it
+/// is, then the map that hands the spot to Apple Maps, as an event's page has it.
 struct CoachPlaceSection: View {
     let coach: Coach
     var distance: String?
@@ -207,20 +212,48 @@ struct CoachPlaceSection: View {
     var body: some View {
         DetailSection(title: AppBranding.Events.Create.whereSection) {
             VStack(spacing: DesignTokens.Spacing.md) {
-                GlassCard {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                        Label(coach.locationName, systemImage: DesignTokens.Symbols.location)
-                        if let distance {
-                            Label(AppBranding.Coaches.Page.fromYou(distance), systemImage: DesignTokens.Symbols.distance)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .labelStyle(.iconColumn)
-                }
+                CoachPlaceCard(coach: coach, distance: distance)
                 EventLocationMap(location: coach.place,
                                  symbolName: coach.types.first?.symbolName ?? DesignTokens.Symbols.pickedLocation,
                                  identifier: AccessibilityIdentifiers.coachMap)
             }
         }
+    }
+}
+
+/// The place in words: its name, under it where exactly the coach meets people there, when they said so, and
+/// how far it is from the user, when that is known. A coach's page draws it over the map; the flow's last look
+/// draws it alone.
+struct CoachPlaceCard: View {
+    let coach: Coach
+    var distance: String?
+
+    var body: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                Label(coach.locationName, systemImage: DesignTokens.Symbols.location)
+                if let meetingPoint = coach.meetingPoint?.nonBlankTrimmed {
+                    MeetingPointLine(meetingPoint: meetingPoint)
+                        .accessibilityIdentifier(AccessibilityIdentifiers.coachPageMeetingPoint)
+                }
+                if let distance {
+                    Label(AppBranding.Coaches.Page.fromYou(distance), systemImage: DesignTokens.Symbols.distance)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .labelStyle(.iconColumn)
+        }
+    }
+}
+
+/// Where exactly a coach meets people at a place, as a line under the place's name: the words beside a mark of
+/// their own, read to VoiceOver with what they are, since the mark alone says it on screen.
+struct MeetingPointLine: View {
+    let meetingPoint: String
+
+    var body: some View {
+        Label(meetingPoint, systemImage: DesignTokens.Symbols.meetingPoint)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(AppBranding.Coaches.MeetingPoint.spoken(meetingPoint))
     }
 }

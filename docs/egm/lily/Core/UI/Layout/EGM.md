@@ -35,7 +35,11 @@ spinners); `DragAxis` with `DragAxisLock` is which way a drag set off, for two g
 read one axis each (2026-12-10, the pages of the map's panel); `restsOnItsEnd(marker:)` opens a scroll view on its
 end and keeps it there while the content or the room around it changes size, by the pure rule `ScrollEnd`
 (2026-12-07, for the inbox); `StackPage` builds a stack's page only for an entry its path holds, by the pure
-rule `StackPageRule` (2026-12-08, for the coach destinations). Nothing here looks at the
+rule `StackPageRule` (2026-12-08, for the coach destinations; since 2026-12-11 the rule knows the one page a
+landing left on the path and builds that page alone); `ListFold` is how much of a long list a folded section
+shows, a batch at first and a batch more for every "Show more" (2026-12-12, Phase 3 of the coaches contact plan,
+for the Coaching pane's "Recent sessions"; the two buttons under such a section are `ShowMoreControls` in
+[Components](../Components/EGM.md)). Nothing here looks at the
 device; the mode is the only switch. Widths, counts and durations come from `DesignTokens` in `lily/Config`.
 
 ## Interface
@@ -262,15 +266,30 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   ([Inbox Views](../../../Features/Inbox/Views/EGM.md)); the chat transcript keeps its own policy
   (`TranscriptScrollPolicy`, [Chat](../../../Features/Chat/EGM.md)).
 - `nonisolated enum StackPageRule` [`lily/Core/UI/Layout/StackPage.swift:StackPageRule`] (2026-12-08):
-  `static func builds(pathHoldsPages: Bool, hasStood: Bool) -> Bool`
-  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.builds(pathHoldsPages:hasStood:)`], whether a stack builds
-  a page it is asked for.
+  `static func builds(_ page: AnyHashable, on path: Path, hasStood: Bool) -> Bool` (2026-12-11; it was
+  `builds(pathHoldsPages:hasStood:)`)
+  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.builds(_:on:hasStood:)`], whether a stack builds
+  a page it is asked for; and `nonisolated struct Path { let holdsPages: Bool; let landing: AnyHashable? }`
+  (2026-12-11), what a stack's bound path says when the stack is asked for a page: whether it holds any page,
+  and the one page a landing left on it, while the path is still as the landing left it
+  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.Path`].
 - `struct StackPage<Page: View>: View` [`lily/Core/UI/Layout/StackPage.swift:StackPage`] (2026-12-08):
-  `let pathHoldsPages: () -> Bool` (whether the stack's bound path holds any page right now) and
-  `@ViewBuilder let page: () -> Page`, built as `StackPage(pathHoldsPages:page:)`. It goes inside a
-  `navigationDestination` closure, around the page that closure builds. One caller: the six coach destinations
-  (`CoachDestinations.page(_:)`, [Coaches Views](../../../Features/Coaches/Views/EGM.md)), which answer
-  `pathHoldsPages` from `AppNavigation.coachesPath`.
+  `let destination: AnyHashable` (2026-12-11: the destination the stack asked a page for),
+  `let path: () -> StackPageRule.Path` (what the stack's bound path says right now; it was
+  `pathHoldsPages: () -> Bool` until 2026-12-11) and
+  `@ViewBuilder let page: () -> Page`, built as `StackPage(destination:path:page:)`. It goes inside a
+  `navigationDestination` closure, around the page that closure builds. One caller: the eight coach destinations
+  (seven until 2026-12-12; a session's own page among them since 2026-12-11 and, since 2026-12-12, Phase 3, the
+  page where its new time is picked, `NewTimeDestination`; `CoachDestinations.page(_:_:)`,
+  [Coaches Views](../../../Features/Coaches/Views/EGM.md)), which hand over the destination as `AnyHashable` and
+  answer `path` from `AppNavigation.coachesPagePath` ([Navigation](../../Navigation/EGM.md)).
+- `nonisolated struct ListFold: Equatable, Sendable` [`lily/Core/UI/Layout/ListFold.swift:ListFold`] (2026-12-12,
+  Phase 3): `init(batch: Int)`; `let batch: Int` (how many rows the section shows at first, and how many each
+  "Show more" reveals); `private(set) var visibleCount: Int`; `func visible<Row>(of all: [Row]) -> [Row]`;
+  `func hasMore(of total: Int) -> Bool`; `var canShowLess: Bool`; `mutating func showMore()`;
+  `mutating func showLess()`. A value a view keeps in `@State`; it holds no rows. One caller:
+  `CoachingRecentSection` ([Coaches Views](../../../Features/Coaches/Views/EGM.md)), with
+  `AppConfig.Coaches.recentSessionsBatch` as the batch.
 
 ## Invariants
 
@@ -559,21 +578,40 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   the bars' insets, which arrive after it on a push, then leave the list short of its end by the top bar's
   height. `pin()` is not animated and reads no `\.motion`
   [`lily/Core/UI/Layout/RestsOnItsEnd.swift:RestsOnItsEnd.body`, `RestsOnItsEnd.pin`].
-- `StackPageRule.builds` (2026-12-08) is `pathHoldsPages || hasStood`. A page is built for an entry the path
+- `StackPageRule.builds` (2026-12-08; in this form since 2026-12-11) answers in four steps: a page that has
+  stood is built (`hasStood`); else a path that holds no page builds none; else, with no landing recorded
+  (`path.landing == nil`), the page is built; else it is built only when it equals the landed page, compared as
+  `AnyHashable` (so by value: the same booking under another role is another page). A page is built for an
+  entry the path
   holds, and one that has stood stays while it is popped, when the path is empty already and the page still
   slides away. Asked for with the path empty and never having stood, a page is not built: a stack that has just
   taken another's place (a landing that replaces the stack) is asked once for the page that stood on top of the
-  old one, and that page never stood on this stack
-  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.builds(pathHoldsPages:hasStood:)`].
+  old one, and that page never stood on this stack. Since 2026-12-11 the same holds while the path is not empty
+  because the landing left one page on it: the old stack's top page is not built and the landed page is, the
+  only one. Before, the rule asked only whether the path held any page, so a landing that pushed a page in the
+  same update built the old top page too; two callers now land that way (a booking's notice and Home's
+  next-session card, through `AppNavigation.showCoaches(_:pushing:)`). Once the path moves on from the landing
+  the caller records none, and pages are built as before
+  [`lily/Core/UI/Layout/StackPage.swift:StackPageRule.builds(_:on:hasStood:)`].
 - `StackPage` (2026-12-08) keeps `hasStood` in `@State`, `false` at first, set by `onAppear` of the page it
-  built and never cleared. Its body calls `pathHoldsPages()` on every evaluation, so a caller that reads an
+  built and never cleared. Its body calls `path()` on every evaluation, so a caller that reads an
   observable path in the closure has the page follow the path; where the rule answers no the body is empty:
   `page()` is not called, so none of the page's state exists and none of its tasks run. Why: built for the new
   stack, the old stack's top page would start with state of its own and load everything again for a screen
-  that is gone a moment later. It asks only whether the path holds any page, not which: the answer is for the
-  caller's whole path [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
+  that is gone a moment later. It judges by what the caller says of its whole path and, since 2026-12-11, by
+  its own `destination` against the landed page; it never reads the path's entries, which a `NavigationPath`
+  does not give back [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
+- `ListFold` (2026-12-12, Phase 3) starts with `visibleCount == batch`. `visible(of:)` is the first
+  `visibleCount` rows of the list it is handed, all of them when the list is shorter, so the last batch may be
+  a short one. `hasMore(of:)` is `total > visibleCount` and `canShowLess` is `visibleCount > batch`: a list no
+  longer than a batch offers neither, a section grown past its first batch offers the way back, and both can
+  be true at once. `showMore()` adds one batch whatever the list's length (the caller offers it only while
+  `hasMore`), and `showLess()` returns to the first batch in one step, not a batch at a time. The fold knows
+  nothing of the list between calls: a list that shrinks under a grown fold keeps `canShowLess` true
+  [`lily/Core/UI/Layout/ListFold.swift:ListFold.visible(of:)`, `ListFold.swift:ListFold.showMore()`,
+  `ListFold.swift:ListFold.showLess()`].
 - Isolation: `LayoutMode`, `MotionPreference`, `UsableWidth`, `FlowArrangement`, `HoneycombArrangement`,
-  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `ScrollEnd`, `StackPageRule`, `DragAxis`,
+  `PullUpPanelDrag`, `FloatingButtonLift`, `WindowFoot`, `ScrollEnd`, `StackPageRule`, `DragAxis`, `ListFold`,
   `AdaptiveCardGrid.columns(for:)`, `TileGrid.columns` and
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
   `TabBarFadeAnchor`, `KeyboardDismissal`, `WindowPresentationProbe` and `DragAxisLock` (a plain class with no
@@ -627,7 +665,7 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   its end. Its state (`position`, `follows`) is the modifier's own `@State`; it writes nothing a caller reads
   [`lily/Core/UI/Layout/RestsOnItsEnd.swift:RestsOnItsEnd.pin`].
 - `StackPage` (2026-12-08) writes its own `@State` `hasStood` from the built page's `onAppear` and reads what
-  the caller's `pathHoldsPages` reads; it writes nothing a caller reads and nothing to the environment
+  the caller's `path` reads; it writes nothing a caller reads and nothing to the environment
   [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
 - `InPlaceFade` (2026-12-10), and so `segmentFade(on:)` and `arrivalFade(on:)`, keeps no state and writes
   nothing; a change of key discards the state of the views under it, which are built anew
@@ -635,6 +673,8 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   mutable object here besides `TabBarHiding`: `axis(for:)` (and `axis(of:)` through it) writes its private
   axis on the first call of a drag and `forget()` clears it; it is not observable, so neither write redraws
   anything [`lily/Core/UI/Layout/DragAxis.swift:DragAxisLock`].
+- `ListFold` (2026-12-12, Phase 3) is a value: its two mutating methods change the copy they are called on and
+  nothing else [`lily/Core/UI/Layout/ListFold.swift:ListFold`].
 - No logging, no I/O, no network, no `DispatchQueue` hops; the suspensions are `KeyboardDismissal`'s wait and the
   one `Task` of `AnimatesTabBar.fadeOutThenHide`, which sleeps `Duration.tabBarFade` before the hide and is
   cancelled by the next change (2026-12-04).
@@ -764,10 +804,31 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `./scripts/ci.sh ui`) opens the inbox on its longest mock list (`-mock-deleted-user`) at the default type size
   and on the plain mock list at the largest, and asserts each time that the newest card's last button rests less
   than 100 pt above the window's foot.
-  `StackPageRuleTests` (2026-12-08, `lilyTests/UI/StackPageRuleTests.swift`) pins the rule in three cases:
-  `aPageIsBuiltForAnEntryThePathHolds` (standing or not), `aPageThatStoodOnThePathStaysWhileItIsPopped` and
-  `aPageAskedForWithAnEmptyPathThatNeverStoodThereIsNotBuilt`. The view has no unit test, and no test counts
+  `StackPageRuleTests` (2026-12-08, `lilyTests/UI/StackPageRuleTests.swift`) pins the rule alone in four cases:
+  `aPageIsBuiltForAnEntryThePathHolds` (standing or not), `aPageThatStoodOnThePathStaysWhileItIsPopped` (under
+  an empty path and under another page's landing), `aPageAskedForWithAnEmptyPathThatNeverStoodThereIsNotBuilt`
+  (a landing's own page included, off the path) and, since 2026-12-11,
+  `whileThePathIsALandingsOnlyTheLandedPageIsBuilt` (an equal value is built; another destination, another
+  booking and the same booking under the other role are not). Since 2026-12-11 the suite also judges the
+  Coaches stack through `AppNavigation.coachesPagePath`:
+  `afterALandingWithAPageTheOldTopPageIsNotBuiltAndTheLandedOneIs`, `aLandingWithAPageOverTheBareRootBuildsThatPage`,
+  `aPushAfterTheLandingBuildsAsBefore`, `aLandingOnTheBareRootBuildsNoPage` and
+  `theLandedPageIsForgottenOnceThePathIsEmptied(by:)` (a pop to the root, a landing on the bare root, the
+  session's end); the same through a booking's notice is
+  `BookingNoticeTests.theStackThatTakesAnothersPlaceBuildsTheSessionAndNotTheOldTopPage`
+  (`lilyTests/Coaches/BookingNoticeTests.swift`). The view has no unit test, and no test counts
   the pages a replaced stack is asked for: that ask is SwiftUI's own. On a simulator
   `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`
   (`lilyUITests/LilyCoachBookingTests.swift`, `./scripts/ci.sh ui`) walks a landing from a pushed schedule page
-  through the wrapped destinations: the page is pushed and drawn, and the request lands on the tab's root.
+  through the wrapped destinations: the page is pushed and drawn, and the request lands on the tab's root. A
+  landing with a page over a pushed page (2026-12-11) is walked by
+  `LilyCoachReviewTests.testARequestsNoticeOpensItsSessionOverCoachingAndItsConversationShowsTheRequest`
+  (`lilyUITests/LilyCoachReviewTests.swift`): from a conversation pushed on the Coaches stack its request card
+  opens the session's page, the conversation is gone, and Back leads to the Coaching pane with the tab bar whole.
+- `lilyTests/UI/ListFoldTests.swift` (suite `ListFoldTests`, 2026-12-12, Phase 3), under the same command:
+  `aSectionOpensOnItsFirstBatchAndGrowsABatchAtATime` (eight rows by threes: three, then six with both offers,
+  then all eight with "Show less" alone), `showLessFoldsBackToTheFirstBatch` (after two "Show more" the fold
+  equals a new one) and `aListNoLongerThanABatchOffersNothing` (three rows and none). On a simulator
+  `LilyCoachingTests.testTheCoachOpensAFinishedSessionFromRecentSessions`
+  (`lilyUITests/LilyCoachingTests+Recent.swift`) walks the one section that folds, with the mock coach's two
+  finished sessions, fewer than its batch of three: no UI test taps "Show more" or "Show less".

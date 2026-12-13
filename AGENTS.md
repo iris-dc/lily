@@ -120,14 +120,15 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `AppBranding` (every string, through `localized`), `DesignTokens`, `AccessibilityIdentifiers`; each extension
   file is a `nonisolated extension` (see Conventions).
 - `lily/Core/`: `Networking` (`APIClient`, `APIRequest`, `URLSessionAPIClient`, `send(_:failingWith:)`, `WriteGate`,
-  `CreateFlow`, `LostRace`, `LostAnswer`), `Auth`, `Realtime`, `Navigation` (`AppNavigation`, the tab paths), `Changes`
-  (`ContentFreshness`, `StoreLoader`, `ChangeTracker`, `ListSnapshotStore`), `Concurrency` (`SingleFlight`, `Deadline`,
-  `HeadStart`, `SlotGate`, `DetachedWork`, `Sleep`), `Localization` (`localized(_:)`, `AppLocale`, `LanguageStore`),
-  `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Errors` (`AppError`, `ErrorCenter`,
+  `CreateFlow`, `LostRace`, `LostAnswer`), `Auth`, `Realtime`, `Navigation` (`AppNavigation`, `AssociatedLink`, the tab
+  paths), `Changes` (`ContentFreshness`, `StoreLoader`, `ChangeTracker`, `ListSnapshotStore`), `Concurrency` (`SingleFlight`,
+  `Deadline`, `HeadStart`, `SlotGate`, `DetachedWork`, `Sleep`, `MomentaryFlag`), `Localization` (`localized(_:)`, `AppLocale`,
+  `LanguageStore`), `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Errors` (`AppError`, `ErrorCenter`,
   `ErrorMessageMapper` + its per-area files), `Logging`, `Validation` (`CredentialsValidator`, `String.wireLength`,
-  `String.codePointCount`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
-  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
-  how every typed field is read), `UI` (`Components`, `Layout`, `Effects`, `Theme`, `Interfaces`).
+  `String.codePointCount`, `String.matchesWhole`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
+  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `CalendarEditing`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
+  how every typed field is read; `String.unbroken`, a fact kept on one line), `UI` (`Components`, `Layout`, `Effects`,
+  `Theme`, `Interfaces`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
   `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Coaches`, `Profile`, `Interests`, `Feedback`.
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
@@ -192,15 +193,16 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   tolerate new enum values: `WireNamedKind` with `case unknown(String)` (`EventType`, `SkillLevel`, `MessageKind`,
   `GroupKind`, `InboxItemKind`, `AttachmentKind`, `TournamentFormat`, `TournamentStatus`, `EntryStatus`, `MatchStatus`,
   `MatchSlot`, `InviteStatus`, `InviteCandidateSource`, `MembershipChange.Kind`, `BookingStatus`, `BookingRole`,
-  `ReviewTag`); `GroupVisibility` and `MemberRole` stay strict on purpose (a binary access rule; a ladder the app also
-  writes). Hand-written `init(from:)` only to default a missing key.
+  `BookingEvent`, `ReviewTag`, `PackStatus`, `PackEvent`); `GroupVisibility` and `MemberRole` stay strict on purpose
+  (a binary access rule; a ladder the app also writes). Hand-written `init(from:)` only to default a missing key.
 - **Launch arguments** (`AppConfig.LaunchArguments`, debug builds only): `-reset-session`, `-start-as-guest`,
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
   `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-mock-coach`, `-mock-review-prompt`,
   `-mock-shared-venue`,
   `-hold-popups`, `-freeze-aurora`, `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`,
   `-mock-user-id <sub>`, `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal
-  link would be: a group chat invite link, `https://api.iskra.red/join#<token>`). UI tests launch with `-reset-session
+  link would be: a group chat invite link, `https://api.iskra.red/join#<token>`, or a coach's share link,
+  `https://api.iskra.red/coach/<id>`). UI tests launch with `-reset-session
   -mock-location -mock-auth -mock-events -freeze-aurora -app-language en` and must keep passing without a backend.
 - **Code comments** carry a short "why" only: no dates, review references or "until then" narrative; history: `docs/notes/`.
 - **Mocks mirror the backend's rules** (`MockEventRepository`, `MockGroupRepository`, `MockChatRepository`,
@@ -267,7 +269,8 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   found by identifier; the iPad's tabs are plain buttons (`openTab(titled:)` handles both); map annotations are queried
   from `app`, not `app.maps`; a `Toggle` in a `Form` is one element whose `tap()` lands on the label; `typeText`
   bypasses autocorrect and inline predictions, so a test that needs them taps `app.keys[...]`; a mid-page control is
-  brought to the middle by its frame (`dragToMiddle`); the scroll helpers ask hittability only of an element on screen.
+  brought to the middle by its frame (`dragToMiddle`); the scroll helpers ask hittability only of an element on screen;
+  a pane of the Coaches root is found by `coachPane(_:)` / `showCoachPane(_:)`, never by its label, which carries a count.
 - Screenshots from a test: a throwaway `@objc` test writes `XCUIScreen.main.screenshot().pngRepresentation` to the
   directory in `TEST_RUNNER_SHOT_DIR`, set as a prefix of the command (`TEST_RUNNER_SHOT_DIR=/tmp/x xcodebuild test
   ...`; written after the action it becomes a build setting and never reaches the runner), with a hardcoded fallback

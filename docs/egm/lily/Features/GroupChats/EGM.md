@@ -46,4 +46,12 @@ no file here reads a feature flag.
   `resetInviteLink(chatID:)`, `previewInvite(token:)` and `join(token:)`; `GroupChatInviteLink` (the parsed link) and
   `GroupChatInvitePreview`; `MockGroupChatRepository+InviteLinks` with the outsider fixtures "Morning runners" and
   "City league"; `GroupChatInviteLinkViewModel` and `JoinGroupChatViewModel`; `GroupChatInviteLinkSheet`,
-  `JoinGroupChatSheet` and `View.inviteLinkSheets(dependencies:)`.
+  `JoinGroupChatSheet` and `View.inviteLinkSheets(dependencies:)`. Since 2026-12-11 (Phase 2) the invite link
+  shares four pieces of `lily/Core` with the link to a coach's page: `AssociatedLink` (what makes a URL one of
+  the app's own, and how one is spelled), `String.matchesWhole(_:)` (the token's whole-text match),
+  `MomentaryFlag` (the moment Copy reads "Copied") and `LinkShareCard` (the link, the note, Share and Copy on
+  the link sheet). Its scheme, host and "Copied" duration are `AppConfig.AssociatedLinks`'
+  (`lily/Config/AppConfig+AssociatedLinks.swift`); `AppConfig.InviteLinks` keeps the path, the token's pattern
+  and the redaction. And the root's `inviteLinkSheets(dependencies:)` hands every link the app is opened with
+  to `AppDependencies.receiveLink(_:)`, which asks `InviteLinkRouter` first and offers what it did not take to
+  the coach links.

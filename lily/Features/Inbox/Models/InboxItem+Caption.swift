@@ -2,7 +2,9 @@ import Foundation
 
 nonisolated extension InboxItem {
     /// One line for the Chats row: "Noor invited you to Climbing Buddies", "Event reminder · Sunset 5-a-side",
-    /// "Match reminder · Tuesday Table Tennis", "Piotr asks for Lesson"; `nil` for a kind this build cannot draw.
+    /// "Match reminder · Tuesday Table Tennis", "Piotr asks for Lesson", "Marta proposes a new time for Lesson",
+    /// "Marta confirms the Lesson pack" (a pack's notice that names no person or no offer reads as its
+    /// caption, "Pack confirmed"); `nil` for a kind this build cannot draw.
     var caption: String? {
         switch kind {
         case .groupInvite:
@@ -19,8 +21,11 @@ nonisolated extension InboxItem {
             eventCancelled.map { AppBranding.Inbox.wasCancelled($0.title) }
         case .groupOwnershipTransferred:
             groupOwnershipTransferred.map { AppBranding.Inbox.isNowYours($0.groupName) }
-        case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder:
+        case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder,
+             .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes:
             booking.flatMap { $0.sentence(for: kind) }
+        case .packRequested, .packApproved, .packDeclined, .packClosed:
+            pack.flatMap { $0.sentence(for: kind) ?? PackNoticePayload.title(for: kind) }
         case .unknown:
             nil
         }

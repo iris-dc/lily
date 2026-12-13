@@ -16,6 +16,10 @@ them. Failures reach the shared `ErrorCenter`; every log line is under `.groups`
 [Views](../Views/EGM.md). Invite links (2026-12-02) add two more: `GroupChatInviteLinkViewModel` (the link sheet of
 the info screen: the link read once, copied, reset by the owner) and `JoinGroupChatViewModel` (the sheet a link
 opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`; neither logs a link or a token.
+Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy button reads "Copied" in a
+`MomentaryFlag` ([Concurrency](../../../Core/Concurrency/EGM.md)), the flag the coach share sheet's model
+(`lily/Features/Coaches/ViewModels/CoachShareViewModel.swift`) holds too, for
+`AppConfig.AssociatedLinks.copiedDuration`.
 
 ## Interface
 
@@ -58,9 +62,12 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
 - `@Observable final class GroupChatInviteLinkViewModel`
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel]` (2026-12-02);
   `init(chat: SportGroup, repository: any GroupChatRepository, pasteboard: any Pasteboard, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, sleep: @escaping Sleep = systemSleep)`;
-  read-only `link: URL?`, `isLoading`, `loadFailed`, `isResetting`, `justCopied`; `let canReset: Bool`;
+  read-only `link: URL?`, `isLoading`, `loadFailed`, `isResetting`, `justCopied` (since 2026-12-11 (Phase 2)
+  computed, `copied.isRaised`; a stored flag until then); `let canReset: Bool`;
   `phase: LoadPhase` (2026-12-10; [Changes](../../../Core/Changes/EGM.md));
-  `load() async`, `reset() async`, `copy() async`; private `gate: WriteGate`, `copies`, `noteLoadFailure()`,
+  `load() async`, `reset() async`, `copy() async`; private `gate: WriteGate`, `copied: MomentaryFlag` (since
+  2026-12-11 (Phase 2), built in `init` from `AppConfig.AssociatedLinks.copiedDuration` and the `sleep` given;
+  until then the model kept `sleep` and a count of its copies, `copies`), `noteLoadFailure()`,
   `landed(_:replacing:despite:)`.
 - `@Observable final class JoinGroupChatViewModel`
   `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:JoinGroupChatViewModel]` (2026-12-02);
@@ -195,8 +202,15 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:reset]`,
   `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:landed]`.
 - `copy()` puts `link.absoluteString` on the pasteboard, sets `justCopied` and clears it after
-  `AppConfig.InviteLinks.copiedDuration` (2 s) unless a later copy started meanwhile (`copies`); without a link it
-  does nothing `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:copy]`.
+  `AppConfig.AssociatedLinks.copiedDuration` (2 s; `AppConfig.InviteLinks.copiedDuration` until 2026-12-11
+  (Phase 2), when the constant moved) unless a later copy started meanwhile; without a link it
+  does nothing. Since 2026-12-11 (Phase 2) the moment is a `MomentaryFlag`'s: `copy()` ends in
+  `await copied.raise()`, `justCopied` is the flag's `isRaised`, and the rule that an earlier copy's timer does not
+  end a later one's confirmation is the flag's (until then the model counted its copies, `copies`). `copy()`
+  returns when its own moment is over, and a cancelled one at once
+  `[lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:copy]`,
+  `[lily/Core/Concurrency/MomentaryFlag.swift:MomentaryFlag]`,
+  `[lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks]`.
 - Join sheet: `load()` is single-flight, joins the session check (`confirmSession`, the root's
   `SessionController.restore()`) and asks nothing with nobody signed in. `INVITE_LINK_NOT_FOUND` sets `.dead` and is
   logged at warning, never reported; any other failure sets `.failed`, is logged at error and reaches the popup, and
@@ -257,7 +271,8 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
 - No `Task {}` spawns and no timers of their own beyond the `tryAgainDelay` sleep inside `WriteGate` and
   `CreateFlow`; no `.errorPopup` mounts.
 - Invite links (2026-12-02): `repository.inviteLink(chatID:)` on the first load and on a reset's read-back,
-  `repository.resetInviteLink(chatID:)`, `pasteboard.copy(_:)`, one `sleep` per copy;
+  `repository.resetInviteLink(chatID:)`, `pasteboard.copy(_:)`, one `sleep` per copy (slept by the model's
+  `MomentaryFlag` since 2026-12-11 (Phase 2));
   `repository.previewInvite(token:)` on a load, a read-back and a catch-up, `repository.join(token:)`,
   `store.add(chat)` and `onJoined(chat)` after a join. Logging under `.groups`: debug "Invite link of group chat
   <id> loaded" and "... copied", info "Invite link of group chat <id> reset"; the gate's "<what> failed" lines for
@@ -282,7 +297,11 @@ opens: the preview, then the join made by a tap). Neither is a `DraftSubmitting`
   read-back and catch-up, the rename), `GroupChatInfoViewModelTests.swift`).
 - Invite links: `lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift` (`theLinkIsReadOnceForTheChat`,
   `onlyTheOwnerResets`, `aLostAnswerWhoseResetLandedShowsTheNewLinkWithoutAPopup`,
-  `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace`, and, 2026-12-10, `thePhaseNamesWhatTheSheetShowsNotTheLink`),
+  `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace` (the one sleep asked for is
+  `AppConfig.AssociatedLinks.copiedDuration` since 2026-12-11 (Phase 2)),
+  `anEarlierCopysTimerDoesNotEndALaterOnesConfirmation`, `thereIsNothingToCopyBeforeTheLinkIsRead`, and,
+  2026-12-10, `thePhaseNamesWhatTheSheetShowsNotTheLink`; the flag itself is
+  `lilyTests/Concurrency/MomentaryFlagTests.swift`),
   `JoinGroupChatViewModelTests.swift` (every state, `thePhaseNamesTheStateWithoutTheChatItCarries` (2026-12-10),
   `aChatThatFilledUpReachesThePopupAndTheSheetCatchesUp`, `aLinkResetBeforeTheTapTurnsTheSheetDead`,
   `aJoinAnswerForAPreviousCallerIsDropped`, `theSheetIsHeldForAsLongAsAJoinIsOut`),

@@ -9,12 +9,11 @@ nonisolated struct ErrorMessage: Equatable, Sendable {
 nonisolated enum ErrorMessageMapper {
     static func message(for error: AppError) -> ErrorMessage {
         switch error {
+        // One arm for two switches: what `authMessage` does not name falls through to the transport's copy, and
+        // `.unknown` rides with those cases, whose switch already ends in the generic copy.
         case .authFailed, .providerUnavailable, .invalidCredentials, .emailTaken, .emailNotConfirmed,
-             .invalidConfirmationCode, .tooManyAttempts, .sessionExpired:
+             .invalidConfirmationCode, .tooManyAttempts, .sessionExpired, .network, .rateLimited, .requestTooLarge, .unknown:
             authMessage(for: error)
-        // `.unknown` rides with the transport cases, whose switch already ends in the generic copy: one arm fewer here.
-        case .network, .rateLimited, .requestTooLarge, .unknown:
-            transportMessage(for: error)
         case .eventsUnavailable, .eventNotFound, .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain,
              .participationFailed, .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventUpdateFailed,
              .placeNotFound, .eventStarted, .inviteeAlreadyJoined, .cannotInviteToEvent, .eventInviteLimit, .eventChatUnavailable:
@@ -46,7 +45,9 @@ nonisolated enum ErrorMessageMapper {
         case .coachesUnavailable, .coachNotFound, .offerNotFound, .cannotBookSelf, .slotUnavailable, .bookingLimit,
              .bookingAlreadyRequested, .bookingRequestFailed, .bookingsUnavailable, .bookingNotFound, .bookingNotPending,
              .bookingStarted, .bookingNotActive, .notYourBooking, .bookingActionFailed, .reviewNotAllowed, .reviewFailed,
-             .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound:
+             .coachUpdateFailed, .scheduleUnavailable, .availabilityUpdateFailed, .offerChanged, .reviewNotFound,
+             .proposalExists, .proposalNotFound, .bookingNotEnded, .offerHasPacks, .packNotFound, .packNotPending,
+             .packNotActive, .packExhausted, .packIDReused, .tooManyPackRequests, .packActionFailed, .notYourPack:
             coachMessage(for: error)
         }
     }
@@ -57,7 +58,8 @@ nonisolated enum ErrorMessageMapper {
     }
 
     /// Copy for what the transport answered before any route's logic ran: no connection, a throttle, a body the backend
-    /// refused as too large; `message(for:)` routes exactly those cases here, and `.unknown`, which reads the generic copy.
+    /// refused as too large; `authMessage(for:)` hands exactly those cases on to here, and `.unknown`, which reads the
+    /// generic copy.
     private static func transportMessage(for error: AppError) -> ErrorMessage {
         switch error {
         case .network:
@@ -75,7 +77,8 @@ nonisolated enum ErrorMessageMapper {
         }
     }
 
-    /// Copy for signing in, signing up and the session; `message(for:)` routes exactly those cases here.
+    /// Copy for signing in, signing up and the session; `message(for:)` routes those cases here together with the
+    /// transport's, which fall through to `transportMessage(for:)`.
     private static func authMessage(for error: AppError) -> ErrorMessage {
         switch error {
         case .authFailed(let provider):
@@ -100,7 +103,7 @@ nonisolated enum ErrorMessageMapper {
         case .sessionExpired:
             ErrorMessage(title: localized("Session expired"), body: localized("Please sign in again to continue."))
         default:
-            unknownMessage
+            transportMessage(for: error)
         }
     }
 

@@ -400,11 +400,14 @@ status code also settles the last transport checkpoint).
   "**Piotr** asks for **Lesson**" for the coach and "You asked for **Private lesson**" for the person who asked,
   the session's day and hours, and the note in quotation marks. A tap opens Coaching for the coach and My
   sessions for the person who asked, through `BookingNoticeOpening` (`ChatRowView.systemRow(for:)`; whose row it
-  is decides the side, `isSent(by:)`). The row's one-line text (`SystemRowContent.text(for:)`, read where a
-  system row is quoted or announced) is the coach's sentence. A row arriving live marks the coaches' lists stale
+  is decides the side, `isSent(by:)`) (superseded 2026-12-11, see below: the session's own page over that pane,
+  the tap is `BookingRowView`'s and records no change). The row's one-line text (`SystemRowContent.text(for:)`,
+  read where a system row is quoted or announced) is the coach's sentence (superseded 2026-12-11, see below:
+  "Session updated"). A row arriving live marks the coaches' lists stale
   (`SystemRowLinks.recordChange(for:)` over `coachChanges`), so the Coaching pane shows the request without a
   pull. The conversation list has no last-message preview in this app (a direct conversation's row says "Direct
-  message"), so no preview line was added. Mock: `MockChatRepository+Bookings.addRequestRows(to:)` adds one row
+  message"), so no preview line was added. Mock: `MockChatRepository+Bookings.addRequestRows(to:)`
+  (`addBookingRows(to:)` since 2026-12-11) adds one row
   per booking between the caller and the other person when their conversation is read, after the room's rows
   and never stamped earlier than the row before it. Tests: `BookingRequestRowTests` (the sample decodes and goes
   back out as it came, the timeline shows it as a system row and hides its tombstone, the one line, the stale
@@ -478,3 +481,289 @@ status code also settles the last transport checkpoint).
   fixed-height view stood. Also unseen: a room of new pictures beside a cached one, and the voters landing.
   An older page on its way is announced to nobody (the slot's spinner could be reached by VoiceOver). A video
   being prepared in the strip stands still with Send off, and has no share to draw a ring from.
+- 2026-12-11 — **What became of a session is a card too, and a screen that is not the chat can send (the coaches
+  round's second phase; the feature's record is `coaches.md`, same date, "Phase 2").**
+  **The kind.** Laurel posts a row of kind `booking_update` into the direct conversation of the two for an
+  approval, a decline and a cancellation, as whoever acted (the wire: `coaches-contact-plan.md`, 2.2).
+  `MessageKind.bookingUpdate`; `BookingRef` gained the optional `event` (`BookingEvent`, tolerant like every
+  wire kind: `approved`, `declined`, `cancelled`, any other name kept as `unknown`), `locationName`, `latitude`,
+  `longitude`, `meetingPoint` and `cancelledBy` (`BookingRole`). Each is absent on a request's row and on a row
+  of a backend that does not send it, so a `booking_requested` row decodes as before. The contract's `endsAt` is
+  not read: the end is the start plus `minutes` (`BookingRef.endsAt`). `MessageKind.isBookingNote` is both kinds:
+  the timeline hides either one in a build without coaches or without its booking (`ChatTimeline.isShown`), and
+  either one arriving live marks the coaches' lists stale (`SystemRowLinks`).
+  **The cards.** `ChatRowView` hands a booking's row to `BookingRowView`, which draws the request as
+  `BookingRequestCard`, an update this build can name as `BookingUpdateCard`, and any other update as the plain
+  centred line with the coaches mark. All three open the session's own page. The two cards stand on one surface
+  (`BookingCardSurface`: the coaches mark, the lines, a chevron, a plain fill like every row of a transcript,
+  kept to the readable column), whose whole surface is the one button; there is no "Open" button, on the
+  owner's word ("remove the 'Open' button from the session in the DMs, make the session clickable itself"), and
+  VoiceOver reads the card as one element. An update's card says "Session confirmed", "Request declined" or
+  "Session cancelled" over the offer and the session's day and hours (`BookingCardHead`); a cancellation says
+  who called it off as the reader sees it ("You cancelled Lesson" for whoever did, the notice's sentence with
+  the other person's name for the other side). A confirmed session's card adds where the two meet, the place
+  and then the meeting point (`BookingRef.placeLine`), and two controls of their own, Directions and Calendar
+  (`BookingUpdateControls`), which stand over the card's lower edge outside its button, so a tap on one is never
+  the card's. They are offered while the session has not ended (`BookingRef.wayThere(at:)`) and no later row of
+  the room cancels it (`holdCancellation(of:)`, read from the room only for a confirmation); the row is drawn
+  inside `TimelineView(.everyMinute)`, so they leave when the session ends with nothing read.
+  **The reader's side and the tap.** The wire says who posted a row and what happened, and the side follows
+  (`ChatMessage.bookingActor`: the booker asks, the coach approves and declines, a cancellation names its side):
+  the poster's side for whoever posted it, the other one for the other person; a row that does not say who acted
+  reads as the booker's, whose pane everyone has (`bookingSide(of:)`). Until now the side was `isSent(by:)`
+  alone, which holds for a request's row and for no other. The tap is
+  `BookingNoticeOpening.open(for:bookingID:from:tellingTheLists:)` with `tellingTheLists: false`: a card that
+  stands in a conversation is no news of its booking, so the coaches' lists are left as they are and the
+  session's page reads its booking as it opens.
+  **The row's one sheet.** The card's Calendar raises the system's editor from `BookingRowView` itself
+  (`.sheet(isPresented:)` on the row, filled in by `BookingRef.calendarDraft(with:in:)`). Where a chat stands
+  inside the Profile sheet this is a sheet over a sheet, as the transcript's own voters sheet and report sheet
+  are there (`ChatTranscript`), against the one layer of sheets (`design-and-ui.md`, 2026-12-03, "Known
+  remainder"); left as the transcript's are. The event is named by the offer and the other person, at the
+  place by name and by its spot, from the session's start to its end. It is kept in the device's zone, because
+  the row names none (the session page's is kept in the coach's), and its place line is the place alone,
+  without the meeting point.
+  **The one line.** `SystemRowContent.text(for:)` now answers "Session updated" for both booking kinds: the only
+  booking row drawn as a line is an update this build cannot name. A request's row therefore no longer reads as
+  the coach's sentence where a system row's line is asked for.
+  **A coach's link in a message.** `MessageLinkOpener` takes a group chat's invite link first and then offers the
+  address to the coach links (`CoachLinkOpening`, handed in by `ChatTranscript` from
+  `AppDependencies.coachLinks`): a coach's share link opens that coach's page in the app, since the system never
+  hands an app its own universal link back; any other address goes to the browser as before, and so does a coach
+  link where no coach links were handed in.
+  **`RoomMessageSender`: a send without a transcript.** "Say hello" on the page of a request that was sent
+  writes into the conversation with the coach from a sheet over the Coaches tab. `RoomMessageSending.send(_:to:)`
+  (`RoomMessageSender`, made with each session messenger by `AppDependencies.makeRoomMessageSender()`) sends by
+  the rules a chat on screen sends by: one `TRY_AGAIN` repeated (`WriteGate`), the stored message into the cached room and the
+  room up Mine (a room never opened has no rows to add to, so Mine is told here and the room's first open reads
+  the message with its first page), an epoch newer than the one known followed, an answer that never came
+  settled by a read of the room (`LostAnswer`: its first page for a room never read, a catch-up otherwise)
+  before anything is reported, and a room the caller turns out to have lost dropped everywhere. It answers a
+  `MessageSendOutcome`: `sent` once the room holds the message under the draft's id, `failed` with the error
+  after a failure, which went to the popup, `dropped` when nothing was sent and nothing reported. The rules are
+  written again here and not shared with `ChatViewModel.perform`, on purpose: the chat's own send is built
+  around its bubble and was tuned on film (the entry of 2026-12-02 above), and was left untouched. Unify the two
+  when that path is next opened. Two of the chat's rules are left to the screen that sends through here: the
+  pause after a message refused as one too many (the outcome names the failure; `RequestSentModel` keeps its
+  controls off for it) and the read marker, which stays where it is, because the caller has not seen the room.
+  **Mock.** `MockChatRepository+Bookings.addBookingRows(to:)` (it was `addRequestRows(to:)`) adds, when a
+  conversation is read, the rows every booking between the two has earned as it stands: the request, the
+  approval, the coach's invitation as an ordinary message under an id derived from the booking, a decline, a
+  cancellation as its side's; each once, the oldest booking first, never stamped earlier than the row before it.
+  A row added this way is not posted, so, unlike Laurel's, it neither starts the conversation nor moves it up
+  Mine, marks nothing unread and does not arrive live in a chat that is open.
+  **Tests.** `BookingUpdateRowTests` (`eachEventDecodesWithWhatItCarries`,
+  `theKindAndTheEventsRoundTripThroughTheirWireNames`, `anEventOrASideANewerBackendNamesIsKeptByName`,
+  `aRowWithoutTheNewFieldsDecodesAsBefore`, `theTimelineShowsItOnlyWithItsBookingAndInABuildWithCoaches`,
+  `anUpdateThisBuildCannotNameReadsAsOneLineAndAnyMarksTheCoachesListsStale`), `BookingUpdateCardTests`
+  (`theReadersSideFollowsFromWhoPostedTheRowAndWhatHappened`, `aRowThatDoesNotSayWhoActedReadsAsTheBookers`,
+  `theCardSaysWhatHappenedAndOnACancellationWhoCalledItOff`, `aConfirmedSessionSaysWhereTheTwoMeet`,
+  `theWayThereAndTheCalendarAreOfferedUntilTheSessionEnds`, `aCancellationAmongTheRowsCallsTheConfirmedSessionOff`,
+  `theCalendarDraftIsTheSessionAsTheRowTellsIt`), `BookingRequestRowTests.theRowMarksTheCoachesListsStale` (it
+  was `theRowReadsAsOneLineAndMarksTheCoachesListsStale`), `MockChatRepositoryBookingRowsTests` (four),
+  `RoomMessageSenderTests` (ten, among them `aMessageIntoARoomNeverOpenedMovesItUpMineAndMovesNoReadMarker`,
+  `anAnswerThatNeverCameIsSettledByTheFirstPageOfARoomNeverOpened`, `aSendThatFailedAnswersWhatFailedIt`,
+  `aRoomTheCallerLostIsDroppedEverywhere`), `MessageLinkOpenerTests` (`aCoachsShareLinkOpensTheirPageInTheApp`,
+  `theCoachLinksLeaveEveryOtherLinkWhereItWent`, `aCoachLinkNobodyTakesGoesToTheBrowser`),
+  `BookingNoticeOpenerTests.aConversationsCardOpensTheSessionAndMarksNothingStale`. UI:
+  `LilyCoachBookingTests.testAConfirmedSessionsCardInTheConversationOpensTheSession` and
+  `LilyCoachingTests.testTheCoachsConfirmedSessionCardInTheConversationOpensTheSession` (the card names the
+  offer and the place, Directions and the calendar stand on it as elements of their own, a tap on its surface
+  opens the session), through `assertTheConversationShowsAConfirmedSessionsCard` and `tapTheSurface(of:)`
+  (`lilyUITests/LilyUITestCase+BookingCards.swift`). No UI test taps Calendar on a card, and the decline's and
+  the cancellation's cards are drawn by no UI walk.
+- 2026-12-12 — **A new time and the notes are cards, and a row that does not say who posted it (the coaches
+  round's third phase; the feature's record is `coaches.md`, same date, "Phase 3").**
+  **The events.** `BookingEvent` has five more cases, each a `booking_update` row Laurel posts into the
+  conversation of the two as whoever acted (the wire: `coaches-contact-plan.md`, 3.1 and 3.2): `time_proposed`,
+  `time_accepted`, `time_declined`, `time_withdrawn` and `notes`. A name this build does not know is still kept
+  as it came. `BookingRef` gained the optional `proposedStartsAt` and `proposedEndsAt`: the three rows about a
+  new time that is not the session's (proposed, declined, taken back) carry them, and the row's own `startsAt`
+  is then the time the session keeps; on `time_accepted` it is the new start, and that row carries the place
+  and the meeting point as an approval's does (`BookingEvent.settlesTheSession`). A proposal that names its
+  start alone ends the session's length after it (`BookingRef.proposedTime`). The notes' row carries no word of
+  the notes.
+  **The cards.** `BookingEvent.title` is the caption for every event this build can name, shared with the
+  inbox's notices: "New time proposed", "New time confirmed", "New time declined", "New time withdrawn",
+  "Session notes" beside the three of phase 2. Under it one line as the reader sees it
+  (`BookingRef.updateSentence(isOwn:person:offer:)`): "You proposed a new time for Lesson" or "Marta proposes a
+  new time for Lesson"; "Lesson keeps its time" for a proposed time that was declined or taken back, to both,
+  in a lower voice than a row that changes the session (`keepsTheSessionAsItWas`); "You left notes on Lesson"
+  or "Marta leaves notes on Lesson"; the offer alone on an accepted time. Then the clock line
+  (`BookingRef.timeLine(now:format:)` over `cardTime`): the session's own day and hours, and on a proposal that
+  names its time the proposed ones, with "Instead of" the time they would replace under them
+  (`replacedTimeLine(format:)`). On that card both days are spelled by their date, never "Tomorrow": the second
+  stands inside a sentence, and the two lines read alike. An accepted time's card says where the two meet and
+  carries Directions and the calendar like an approval's, until the session at the time the row names has
+  ended. A confirmation that a later row of the room called off or moved loses those two controls
+  (`supersede(_:)`, which took the place of `holdCancellation(of:)`: a later `cancelled` or `time_accepted` row
+  of the same booking, later by id), so only the newest settled time offers the way there. The whole card
+  opens the session, as before.
+  **The reader's side.** A row about a new time does not say which side posted it: either side may propose,
+  and either may answer. `ChatMessage.bookingActor` is `nil` for the four `time_*` events (the coach still
+  posts approvals, declines and the notes; a cancellation names its side), and `bookingSide(of:)` now answers
+  `nil` where the row does not tell, where it answered the booker's side before. `BookingSideReader`
+  (`lily/Features/Chat/Services`, `AppDependencies.bookingSides`) settles it for the tap in three steps, with
+  nothing asked of the backend: the row itself; else any row of the same booking in the room that names its
+  side (the request, the coach's answer, a cancellation, the notes), since a person is on one side of a booking
+  in all of its rows (`bookingSide(of:reading:)`); else what the app holds, a booking among the caller's own
+  (`BookingsStore`) read as the person who booked, any other as a client's to a caller who is a coach, and the
+  booker's for whoever is no coach, whose pane everyone has. The last step goes by what the stores hold at
+  the tap: to a caller who is a coach, a session they booked themselves that the bookings store does not hold
+  reads as a client's. It logs one debug line ("names no side in its conversation"), and the session's page
+  takes the booking's own word once it is read. The tap is still no news (`tellingTheLists: false`).
+  **Mock.** Which rows a booking has earned is now `MockBookingRows`, read off what the coaches world keeps:
+  the request; the coach's answer (an approval and then its invitation, or a decline); for every proposed time
+  that was taken, turned down or taken back its proposal and then what became of it, from whoever acted
+  (`EndedProposal`, kept by `MockCoachRepository`); the proposal that stands; a cancellation; the notes the
+  booking carries. Each row is posted once under a key as Laurel keeps one (per booking and event, per
+  proposal for a row about a new time; `postedBookingRows`), placed at the moment it happened where the world
+  says when, and speaks of the start the session had then: the request and its approval of the hour that was
+  asked for, whatever the session moved to since. A request confirmed by taking the coach's proposed time has
+  no approval row of its own; the accepted time's row says it. So a conversation tells the same whenever it is
+  first read, with two exceptions the world keeps no word of: a proposal that went with its booking (the
+  coach's approve or decline of the request, a cancel) is told only where the conversation was read while it
+  stood, and notes the coach took down leave no row in a conversation first read after that. A notes row that
+  was shown stays when the notes are taken down, as Laurel's does, and notes written again after a removal add
+  no second row, since the notes' key is one per booking (no test pins that). As since phase 2, a row added on a read
+  neither starts the conversation nor moves it up Mine, marks nothing unread and does not arrive live.
+  **Tests.** `BookingSessionChangeRowTests` (eleven, among them `eachEventDecodesWithWhatItCarries`,
+  `aProposalReadsWithoutItsEndAndWithoutItsTime`, `theReadersSideOfANewTimeFollowsFromTheBookingsOtherRows`,
+  `aProposalShowsTheProposedTimeOverTheOneItWouldReplace`, `aProposalsCardNamesBothItsDaysByTheDate`,
+  `aLaterMoveTakesTheControlsOffTheCardBeforeIt`), `BookingSideReaderTests`
+  (`theRoomsWordStandsWhateverTheStoresHold`, `aRowAloneInTheRoomIsAClientsToACoachWhoDidNotBookIt`,
+  `aBookingAmongTheCallersOwnIsReadAsItsBookerByACoachToo`, `whoeverIsNoCoachReadsAsTheBooker`,
+  `aCoachWhoTapsANewTimeThatStandsAloneLandsOverCoaching`), `BookingUpdateCardTests`
+  (`aRowThatDoesNotSayWhoActedPlacesNobody`, which was `aRowThatDoesNotSayWhoActedReadsAsTheBookers`, and
+  `aLaterCancellationCallsTheConfirmedSessionOff`, which was
+  `aCancellationAmongTheRowsCallsTheConfirmedSessionOff`), `MockChatRepositorySessionChangeRowsTests` (among
+  them `aStandingProposalAndTheNotesAreRowsOfTheConversation`,
+  `anAcceptedTimeTheConversationNeverShowedGetsBothRows`, `aNotesRowThatStoodStaysWhenTheNotesAreTakenDown`),
+  `MockProposalEndingRowsTests` (among them `aProposalThatEndedWithTheBookingsOwnRowHasNoRowOfItsOwn`,
+  `aProposalThatWentWithTheBookingBeforeTheFirstReadIsNotTold`, which pins the first gap,
+  `aRequestConfirmedByTakingTheProposedTimeHasNoApprovalRow`). UI:
+  `LilyCoachBookingTests.testANewTimeProposedStandsInTheConversationAndItsCardOpensTheSession`
+  (`lilyUITests/LilyCoachBookingTests+NewTimeTold.swift`). The cards of an accepted, a declined and a withdrawn
+  time and of the notes are drawn by no UI walk.
+- 2026-12-12 — **What became of a pack of sessions is a card that lands on a pane, and a coaching row is news
+  for the lists wherever it arrives (the coaches round's fourth phase; the feature's record is `coaches.md`, same
+  date, "Phase 4").**
+  **The row.** A new kind, `MessageKind.packUpdate` (`pack_update`), which Laurel posts into the conversation of
+  the two as whoever acted, once per pack and event (the wire: `coaches-contact-plan.md`, 4.2 and 4.4): the
+  request and its withdrawal as the person who asked, the approval and the decline as the coach, a close as
+  whoever closed it. The row carries `pack`, a `PackRef` on `ChatMessage.pack`: `packId`, and optionally
+  `coachId`, `offerName`, `sessions`, `price` (the whole pack's), `event` and, on a close, `closedBy`. Only the id
+  is counted on; a row that names nothing else still decodes. `PackEvent` is a `WireNamedKind` (`requested`,
+  `approved`, `declined`, `cancelled`, `closed`, a newer name kept as it came). The row says neither how the
+  pack stands now nor what is left of it: the pack does (`coaches.md`). Two new questions on the kind:
+  `isPackNote`, and `isCoachingNote` for a session's row or a pack's, which is what the timeline, the row's mark
+  and the two change recorders below now ask. `ChatTimeline` shows a pack's row only with its `pack` and in a
+  build with coaches (`Input.showsBookings`), each kind judged by what it carries itself: a `pack_update` that
+  came with a booking and no pack is a card about nothing and is left out. A tombstone loses its pack with the
+  rest (`markingDeleted()`).
+  **The card.** `ChatRowView` hands the row to `PackRowView`, which draws `PackUpdateCard` on the surface the
+  session's cards have (`BookingCardSurface`): the caption by what happened (`PackEvent.title`, shared with the
+  inbox's notices: "Pack requested", "Pack confirmed", "Pack declined", "Request withdrawn", "Pack closed"),
+  under it one line as the reader sees it (`PackRef.updateSentence(isOwn:person:offer:)`: "You asked for a pack
+  of Lesson" to whoever posted the row, "Piotr asks for a pack of Lesson" to the other side, and so for each
+  event, the offer and the name in bold through `BookingCardSentence`), then the pack's size and price in one
+  line (`termsLine`, "5 sessions · €210", whichever of the two the row names) (superseded 2026-12-13, see
+  below: no sentence, the offer's name alone in bold, and the terms as "5 sessions for €210" beside the pack's
+  glyph). A row that names no offer keeps
+  the caption and that line. The card has no controls. The sender is named by `ChatMessage.shownSenderName`,
+  new with this phase: "Deleted user" once the account behind the row is gone, never the placeholder the backend
+  stored; the session's two cards read it as well now.
+  **The reader's side and where the tap leads.** `PackRef.side(of:)`: the coach's exactly when the reader's id
+  is the row's `coachId`, whoever posted the row and whatever happened; the side of the person who asked for
+  anyone else (a guest, a row that names no coach). The whole card is the tap, with no button, and it goes
+  through `PackNoticeOpening.openCard(of:readBy:)` (`AppDependencies.packNotices`, which is the coaches'
+  `BookingNoticeOpener`): the Coaching pane for the coach's side of a caller who is a coach, My sessions for
+  everyone else (`BookingRole.noticePane(callerIsCoach:)`), at the pane's root, whatever was pushed on the tab.
+  It does not land "at the pack", as the plan's 4.3 has it: a pack has no page of its own, and one that ended
+  is listed on neither pane (the owner's call is open, `coaches.md`). The card says where its tap leads in
+  words for VoiceOver ("Open my sessions", "Open my coaching": `BookingCardSurface` gained `openLabel`, which a
+  session's card leaves at "Open session"), read off the opener as the caller's coach stands when the row is
+  drawn (`pane(for:)`); the landing asks the same once it has settled the caller's coach, so a caller the store
+  learns to be a coach at the tap lands on Coaching. As for a session's card the tap is no news
+  (`tellingTheLists: false`); a session's card now says so through `BookingNoticeOpening.openCard(for:bookingID:)`.
+  **An update this build cannot name** is the centred line "Pack updated" under the coaches mark
+  (`SystemRowContent`, drawn by `SystemMessageLine`, the line `SystemMessageRow` now shares) and **no tap**,
+  where a session's unnamed update still opens its session: the build cannot tell where a pack stands after
+  something it cannot name (`PackRef.leadsToItsPane`). Left as it is: the line is inert, and nothing on it says
+  that a newer app would say more.
+  **News for the lists.** `SystemRowLinks.recordChange(for:)` records a coaches change for a pack's row as for a
+  session's (the packs' stores read the same counter), so a row that arrives in the conversation on screen makes
+  My sessions, the Coaching pane and the packs read again. New with this phase, the realtime controller does the
+  same for a room that is not open: someone else's coaching row that arrives there, a session's or a pack's,
+  records one coaches change beside the unread dot (`RealtimeSessionController.applyMessage`, over the optional
+  `coachChanges` that `AppDependencies.wireBookingNotices()` hands it once the coaches' collaborators exist). It
+  is there for the one event nothing else tells: a pack request taken back has a row and no inbox notice and no
+  push, so the row's arrival is what takes the request off the coach's "To answer". The caller's own row records
+  nothing (their write told the lists when it was answered), the open room's rows are left to its chat, so each
+  row counts once, and a controller that was handed no counter drops nothing else. One debug line under `.chat`
+  ("marked the coaches' lists stale"), the kind and the group's id.
+  **Mock.** Which rows a pack has earned is `MockPackRows`, read off where the pack stands in the coaches
+  world: the request; then the coach's approval or decline, the request taken back by the person who asked, or,
+  for a pack that ran and was closed, the approval and the close from whoever closed it, with that side. A pack
+  that finished was closed by nobody and posts no close, as Laurel posts none; nor does a close by a side this
+  build cannot name. `MockChatRepository.addBookingRows(to:)` adds them when the conversation is read, for every
+  pack between the caller and that person on either side (`MockCoachRepository.packs(with:)`), each once under a
+  key of its own (`pack-<id>#<event>`, in `postedBookingRows` beside the bookings' keys), at the moment the pack
+  says it happened (`createdAt`, `answeredAt`, `closedAt`), in one order with the sessions' rows
+  (`MockCoachingPosting`; of two rows of one moment the pack's stands first, since a session is taken from a
+  pack that stands). So the conversation with Marta opens on the caller's request for five private lessons and
+  her approval, above the sessions taken from the pack; the one with Aylin carries the request that waits; the
+  mock coach's conversations with Piotr and Mia carry his request and her confirmed pack. As since phase 2 a
+  row added on a read neither starts the conversation nor moves it up Mine, marks nothing unread and does not
+  arrive live. The cards of a decline, a withdrawal and a close exist only after the act: decline Piotr's
+  request under `-mock-coach`, withdraw the request to Aylin, close the pack with Marta, then read the
+  conversation. The mock inbox has no notice for a decline or a close either (`inbox-people-and-push.md`, same
+  date).
+  **Tests.** `PackUpdateRowTests` (eight: `eachEventDecodesWithWhatItCarries`,
+  `theKindAndTheEventsRoundTripThroughTheirWireNames`, `aRowsPackGoesBackOutAsItCameAndANewerEventIsKeptByName`,
+  `aRowThatNamesThePackAloneAndOneWithoutItsPayloadStillDecode`,
+  `theTimelineShowsItOnlyWithItsPackAndInABuildWithCoaches`, `aPacksRowIsNotShownForABookingItCarries`,
+  `anUpdateThisBuildCannotNameReadsAsOneLine`, `aRowThatArrivesInTheOpenConversationMarksTheCoachesListsStale`),
+  `PackUpdateCardTests` (six, among them `theReaderIsThePacksCoachExactlyWhenTheirIdIsTheCoachs`,
+  `theCardSaysWhatHappenedAsTheReaderSeesIt`, `aDeletedSendersCardNamesThemAsADeletedUser` (both renamed
+  2026-12-13 with what they pin, see below),
+  `anUnknownEventIsNoCardAndARowWithoutItsOfferSaysNoLine`, `everyNamedUpdateIsACardThatLeadsToItsReadersPane`),
+  `MockChatRepositoryPackRowsTests` (seven, among them
+  `anApprovedPacksConversationCarriesTheRequestAndTheApprovalBeforeItsSessions`,
+  `aRequestTakenBackAndAPackClosedEachAddTheirRowOnce`, `aPacksRowsFollowWhereItStands`,
+  `aPackThatFinishedAddsNoRowToItsConversation`), `RealtimeCoachingRowRoutingTests` (five:
+  `aPacksRowForARoomThatIsNotOpenMarksTheCoachesListsStaleOnce`, `aSessionsRowsCountAsAPacksAndAMessageDoesNot`,
+  `theCallersOwnRowMarksNothingStale`, `aPacksRowForTheOpenRoomIsCountedByItsChatAlone`,
+  `withoutACounterTheRowStillLandsAndLightsItsDot`); where the tap lands, `PackNoticeOpenerTests`
+  (`whatACardSaysOfItsTapIsWhereTheTapLands`, `aConversationsCardLandsOnThePaneAndMarksNothingStale`,
+  `theCardsTapIsNoNewsOfItsPack`) and `AppDependenciesPackNoticeTests`
+  (`aConversationCarriesThePacksRowsAndATappedNotificationOpensItsPane`). UI, each a file of an existing class:
+  `LilyCoachBookingTests.testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions`
+  (`lilyUITests/LilyCoachBookingTests+PackCards.swift`) and
+  `LilyCoachingTests.testThePacksCardInAClientsConversationLandsOnTheCoachingPane`
+  (`lilyUITests/LilyCoachingTests+PackCards.swift`, the card tapped from Chats while the Coaches root shows
+  Find); the two inbox walks beside them are the inbox note's. Both conversation walks tap a "Pack confirmed"
+  card: the cards of a request, a decline, a withdrawal and a close and the unnamed line are drawn by no UI
+  walk. After the review's fixes of the evening of 2026-12-12 nothing could be run on a simulator
+  (`build-test-and-simulator.md`, same date): the tree compiles for all three targets and lints, and the unit
+  and UI numbers are owed (`coaches.md`, "Phase 4", Verification).
+- 2026-12-13 — **A pack's card reads like a session's card (the look after the screenshots; `coaches.md`,
+  same date, "Phase 4, the look after the screenshots").** Twenty captures of the pack screens were judged,
+  and the card's sentence under its caption read wrong: it said the caption a second time ("Pack confirmed"
+  over "You confirmed the pack of Lesson"). `PackUpdateCard` now has a session card's lines: the event as the
+  caption, the offer's name alone in bold (`PackRef.offerLine`, set through `BookingCardSentence`), then the
+  pack's terms beside the pack's glyph in the words every screen has for them ("5 sessions for €210",
+  `PackRef.termsLine` over `OfferPack.termsLine(sessions:price:)`; `DesignTokens.Symbols.playerPack` in the
+  place of the price's glyph). The card reads the same to whoever posted the row and to the other side and
+  names nobody, so it takes no `isOwn`, and `PackRef.updateSentence(isOwn:person:offer:)`,
+  `updateSentence(isOwn:sender:)` and their ten sentences are gone (`localization.md`, same date); who did
+  what is still said by the inbox's notice, in a sentence of its own (`inbox-people-and-push.md`, same date).
+  Where the tap leads, the unnamed update's line and the mock's rows are as the entry above has them.
+  Tests: `PackUpdateCardTests.theCardSaysWhatHappenedOverTheOffersName`,
+  `aDeletedSendersCardSaysWhatAnyCardSaysAndNeverThePlaceholder` and
+  `theCardSaysThePacksTermsAsEveryScreenDoes` (in the place of `theCardSaysWhatHappenedAsTheReaderSeesIt`,
+  `aDeletedSendersCardNamesThemAsADeletedUser` and `theCardNamesThePacksSizeAndPrice`); the two conversation
+  walks look for "5 sessions for", and the player's
+  (`LilyCoachBookingTests.testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions`) asserts that
+  the card holds no "pack of". The captures were taken before this change; the card as it is now was not
+  captured again when this was written.

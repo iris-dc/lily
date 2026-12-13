@@ -114,7 +114,7 @@ struct MockCoachRepositoryTests {
                                                   from: monday,
                                                   days: 7)
         #expect(!slots.slots.isEmpty && slots.firstFree == nil)
-        #expect(try await coaching.mock.bookings(as: .coach).count == 5, "pausing never touches the bookings")
+        #expect(try await coaching.mock.bookings(as: .coach).count == 6, "pausing never touches the bookings")
     }
 
     /// Each date's effective hours, and the bookings that hold time in the range, as the coach reads them.

@@ -13,6 +13,11 @@ the event invite card, the account-deletion notices and the booking notices. Car
 plain fills on the surface
 colour, never glass, because the list draws many at once. The model is [ViewModels](../ViewModels/EGM.md).
 
+Since 2026-12-12 (Phase 4, session packs) one more file, `InboxItemRow+Packs`, holds the card of the four
+notices about a pack of sessions, `PackNoticeCard`, in the family of the booking notices: the coaches' mark,
+what happened as the caption, who and which offer in one line, and the pack's size and price. Its tap lands on
+a pane of the Coaches root and on no page, since a pack has none.
+
 ## Interface
 
 - `InboxView(viewModel: InboxViewModel)` `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`: `ContentScreen` with a
@@ -41,19 +46,35 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `GroupOwnershipCard(item:payload: GroupOwnershipTransferredPayload, viewModel:)` (an `InboxOpenCard` with the owner's
   mark whose tap opens the group) `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:GroupOwnershipCard]`.
-- `BookingNoticeCard(item:booking: BookingNoticePayload, viewModel:)` (2026-12-07; one card for the five booking
-  kinds): an `InboxOpenCard` with the coaches mark (`DesignTokens.Symbols.coaches`, the stopwatch) whose details
+- `BookingNoticeCard(item:booking: BookingNoticePayload, viewModel:)` (2026-12-07; one card for the booking
+  kinds, five until 2026-12-12 and nine since): an `InboxOpenCard` with the coaches mark
+  (`DesignTokens.Symbols.coaches`, `figure.2` since 2026-12-11,
+  the stopwatch before) whose details
   are the kind's title as a secondary caption (`BookingNoticePayload.title(for:)`), a `BookingNoticeSentence` in
-  the body font, a `Label` of the session's day and hours (`booking.sessionLine(now: viewModel.now())`,
-  `DesignTokens.Symbols.time`) and a `Label` of the place (`booking.locationName`, `DesignTokens.Symbols.location`);
+  the body font, a `Label` of the day and hours the notice is about
+  (`booking.sessionLine(for: item.kind, now: viewModel.now())` since 2026-12-12, Phase 3;
+  `booking.sessionLine(now: viewModel.now())`, always the session's own, until then; `DesignTokens.Symbols.time`),
+  since 2026-12-12 (Phase 3) a secondary `Text` of `booking.replacedTimeLine(for: item.kind)` under it where that
+  answers a line (a new time proposed: "Instead of" and the time it would replace), and a `Label` of the place
+  (`booking.locationName`, `DesignTokens.Symbols.location`);
   `BookingNoticeSentence(kind: InboxItemKind, booking: BookingNoticePayload)`, a view whose `body` is a `Text`: the
   notice's sentence with the person and the offer in bold
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeSentence]`.
+- `PackNoticeCard(item:pack: PackNoticePayload, viewModel:)` (2026-12-12, Phase 4; one card for the four pack
+  kinds): an `InboxOpenCard` with the coaches mark (`DesignTokens.Symbols.coaches`) and the open label
+  `viewModel.openLabel(for: pack)`, whose details are the kind's title as a secondary caption
+  (`PackNoticePayload.title(for: item.kind)`), the notice's sentence in the body font with the person and the
+  offer in bold (a private `sentence(person:offer:)` over `BookingCardSentence.text(person:offer:copy:)`,
+  `lily/Features/Chat/Views/BookingCardSurface.swift`), and a secondary `Label` of the pack's terms
+  (`pack.termsLine` beside `DesignTokens.Symbols.playerPack`, the pack's mark, since 2026-12-13;
+  `DesignTokens.Symbols.price` until then); the action is `Task { await viewModel.openPack(for: item) }`
+  `[lily/Features/Inbox/Views/InboxItemRow+Packs.swift:PackNoticeCard]`.
 - Card parts `[lily/Features/Inbox/Views/InboxCardParts.swift]`: `View.inboxCard()` (padding `lg`, full width, ink
   text, the surface fill in the bubble radius); `InviteSentence(inviter:target:)` and `NoticeSentence(name:copy:)` over the shared `SentenceEmphasis`
   (`enum SentenceEmphasis`, `static replace(_:with:in:)`; internal since 2026-12-07, private to the file before, so
-  `BookingNoticeSentence` in another file shares it);
+  `BookingNoticeSentence` in another file shares it; since 2026-12-12, Phase 3, its caller for a booking is
+  `BookingCardSentence` in `lily/Features/Chat/Views/BookingCardSurface.swift`, which that sentence goes through);
   `InboxInviteCard<Mark, Details>(item:viewModel:inviter:target:status: String?, mark:details:)`;
   `InboxInviteActions(item:viewModel:)` (Accept prominent, Decline glass, both regular size, identifiers
   `AccessibilityIdentifiers.inboxAccept(id)` and `inboxDecline(id)`; side by side or under each other, see
@@ -65,16 +86,47 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
 
 - Kind to card: `.groupInvite` needs `item.invite`, `.eventReminder` `item.reminder`, `.tournamentInvite`
   `item.tournamentInvite`, `.matchReminder` `item.matchReminder`, `.eventCancelled` `item.eventCancelled`,
-  `.groupOwnershipTransferred` `item.groupOwnershipTransferred`, and the five booking kinds (`.bookingRequested`,
-  `.bookingApproved`, `.bookingDeclined`, `.bookingCancelled`, `.bookingReminder`, one `case`, 2026-12-07)
-  `item.booking`, all five drawn by `BookingNoticeCard`; a known kind with its payload missing and `.unknown`
+  `.groupOwnershipTransferred` `item.groupOwnershipTransferred`, and the booking kinds (`.bookingRequested`,
+  `.bookingApproved`, `.bookingDeclined`, `.bookingCancelled`, `.bookingReminder`, one `case`, 2026-12-07; since
+  2026-12-12, Phase 3, `.bookingTimeProposed`, `.bookingTimeAccepted`, `.bookingTimeDeclined` and `.bookingNotes`
+  in that same `case`) `item.booking`, all nine drawn by `BookingNoticeCard`; since 2026-12-12 (Phase 4) the
+  four pack kinds (`.packRequested`, `.packApproved`, `.packDeclined`, `.packClosed`, one `case`) need
+  `item.pack` and are drawn by `PackNoticeCard`; a known kind with its payload
+  missing and `.unknown`
   render nothing (`EmptyView`); the switch is exhaustive, so a new `InboxItemKind` case fails to compile until it has
   a card `[lily/Features/Inbox/Views/InboxItemRow.swift:InboxItemRow]`.
-- A booking notice answers nothing: the card has no Accept or Decline, only the tap. Its accessibility label
-  names the pane it opens by the side the notice was written for: `AppBranding.Coaches.Notice.openCoaching` ("Open
-  Coaching") when `booking.recipientRole == .coach`, else `openSessions` ("Open My sessions"); a role this build
-  does not know reads as My sessions. The card is disabled while `viewModel.isBusy(item)`, like the other open
+- A booking notice answers nothing: the card has no Accept or Decline, only the tap, which opens the session's
+  own page over a pane of the Coaches tab (2026-12-11; the pane alone before): since 2026-12-12 (Phase 3) the
+  pane of the caller's own side of the booking, Coaching for its coach and My sessions for the person who booked;
+  the side the notice was written for until then (the rule is the model's, [ViewModels](../ViewModels/EGM.md)).
+  A notice of a new time proposed is no exception: its card offers no Accept or Decline, the proposal is answered
+  on the session's page the tap opens ([Coaches Views](../../Coaches/Views/EGM.md)). The card's accessibility
+  label says what the tap does, the same for both sides since 2026-12-11: `AppBranding.Coaches.SessionPage.open`
+  ("Open session"; `Notice.openCoaching` and `openSessions`, which named the pane by `booking.recipientRole`, are
+  gone). The card is disabled while `viewModel.isBusy(item)`, like the other open
   cards `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
+- A pack's notice answers nothing either (2026-12-12, Phase 4): a request for a pack has no Approve or Decline
+  on its card, only the tap, and the coach answers it on the Coaching pane the tap lands on
+  ([Coaches Views](../../Coaches/Views/EGM.md)). The tap lands on the pane the pack stands on for the reader,
+  Coaching for the pack's coach and My sessions for the person who asked, at the pane's root: not on a page
+  and not "at the pack" (the rule and the open call about it are the model's and the opener's,
+  [ViewModels](../ViewModels/EGM.md)). Unlike a booking notice's, the card's accessibility label differs by
+  side, because the two sides land on different panes with nothing over them: the chevron reads
+  `viewModel.openLabel(for: pack)`, "Open my coaching" or "Open my sessions", as the opener would land the
+  tap at the moment the card is drawn. The card is disabled while `viewModel.isBusy(item)`
+  `[lily/Features/Inbox/Views/InboxItemRow+Packs.swift:PackNoticeCard]`.
+- What a pack's card draws follows what its notice names (2026-12-12, Phase 4). The caption is drawn for each
+  of the four kinds. The sentence is drawn only when the notice names both the person the kind's sentence is
+  about and the offer, each non-blank after trimming (`pack.personName(for: item.kind)`, `pack.offerName`).
+  `BookingCardSentence` words the line round two stand-ins, which is `pack.sentence(for:person:offer:)` (the
+  offer's stand-in alone should that answer nothing, which it does not for a pack kind), and then sets the two
+  names in bold in their place, wherever the localized line puts them. Since 2026-12-13 the line reads
+  "**Piotr** asks for the **Lesson** pack" (until then "**Piotr** asks for a pack of **Lesson**"). The terms'
+  line ("5 sessions for €210", the words every screen says a pack's terms in; "5 sessions · €210" until
+  2026-12-13) is drawn only when `termsLine` answers one. So a notice that names no person or no offer keeps
+  the caption and that line, and a bare one the caption alone; no clock and no place are drawn, since a pack
+  has neither
+  `[lily/Features/Inbox/Views/InboxItemRow+Packs.swift:PackNoticeCard]`.
 - An invite shows Accept and Decline only while `statusCaption(now:)` is `nil` (open); otherwise the status text
   takes their place `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow.swift:InviteCard]`,
@@ -99,9 +151,23 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InviteSentence]`,
   `[lily/Features/Inbox/Views/InboxCardParts.swift:NoticeSentence]`. `BookingNoticeSentence` does the same with
   two markers over `booking.sentence(for:person:offer:)`: the first becomes `booking.personName(for: kind)`, the
-  second `booking.offerName`; a kind that is no booking notice yields an empty `Text`
+  second `booking.offerName`; a kind that is no booking notice yields an empty `Text`. Since 2026-12-12 (Phase 3)
+  the two markers and the swap are `BookingCardSentence.text(person:offer:copy:)`'s
+  (`lily/Features/Chat/Views/BookingCardSurface.swift:BookingCardSentence`), which a conversation's booking card
+  uses too, so the inbox's notice and that card set their bold runs one way; until then `BookingNoticeSentence`
+  held its own two markers and called `SentenceEmphasis` itself. The four new kinds' sentences come through the
+  same `sentence(for:person:offer:)`, so they are set in bold like the first five
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeSentence]`,
   `[lily/Features/Inbox/Views/InboxCardParts.swift:SentenceEmphasis]`.
+- The card's clock line follows the kind (2026-12-12, Phase 3). The `Label` under the sentence is
+  `booking.sessionLine(for: item.kind, now: viewModel.now())`: the proposed day and hours on a new time proposed
+  or accepted that names them, the session's own on every other notice. Where
+  `booking.replacedTimeLine(for: item.kind)` answers a line, which is a new time proposed that names its time and
+  no other notice, a `Text` in the same subheadline, secondary style stands between the clock line and the place:
+  "Instead of" and the session's present day and hours; it has no glyph of its own. On that card both lines spell
+  their dates, on every other the one line names its day as an agenda does ("Tomorrow"). The rules are the
+  payload's ([Models](../Models/EGM.md)); the card adds none
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
 - "Load earlier" is a button, not a scroll trigger, shown only while `viewModel.hasOlder` and disabled while
   `isLoadingOlder`; the placeholder follows `viewModel.listState` (2026-12-10): nothing over the cards
   (`.content`), a `LoadingSpace` while the first page is awaited (`.loading`: invisible, "Loading" to VoiceOver; a
@@ -150,7 +216,8 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `.onChange(of: viewModel.newestID) { Task { await viewModel.noteNewItems() } }`, and Load earlier's
   `Task { await viewModel.loadOlder() }` `[lily/Features/Inbox/Views/InboxView.swift:InboxView]`.
 - Button actions spawn `Task { await viewModel.accept(item) }`, `decline(item)`, `openEvent(for: item)`,
-  `openGroup(for: item)` and, for a booking notice, `openBooking(for: item)` (2026-12-07);
+  `openGroup(for: item)`, for a booking notice `openBooking(for: item)` (2026-12-07) and, for a pack's notice,
+  `openPack(for: item)` (2026-12-12, Phase 4; `[lily/Features/Inbox/Views/InboxItemRow+Packs.swift:PackNoticeCard]`);
   `viewModel.openTournament(for: item)` runs synchronously
   `[lily/Features/Inbox/Views/InboxCardParts.swift:InboxInviteActions]`,
   `[lily/Features/Inbox/Views/InboxItemRow.swift:ReminderCard]`,
@@ -170,9 +237,28 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   `theSentenceTakesStandInsForItsBoldRuns`, `theSessionsDayAndHoursFollowTheClock`); the tap in
   `BookingNoticeTests.aTapOpensThePaneOfTheSideItWasWrittenFor`. The card on screen, run with
   `./scripts/ci.sh ui` (or `ui-shard 5`): `lilyUITests/LilyCoachReviewTests.swift`,
-  `LilyCoachReviewTests.testARequestsNoticeOpensCoachingAndItsConversationShowsTheRequest` (as the mock coach, the
+  `LilyCoachReviewTests.testARequestsNoticeOpensItsSessionOverCoachingAndItsConversationShowsTheRequest` (renamed
+  2026-12-11; as the mock coach, the
   request's card `inbox-item-01J8MOCKNA0000000000000004` is tapped in the inbox and the Coaches tab shows the
-  Coaching pane with the request). The bold runs of `BookingNoticeSentence` have no test of their own.
+  session's page, titled "Session", with the request's note and the coach's two answers; Back from it shows the
+  Coaching pane with the request). The bold runs of `BookingNoticeSentence` have no test of their own, and no
+  test reads the card's "Open session" label.
+- The four notices about a session's change (2026-12-12, Phase 3). What their card says and which time it shows
+  are the payload's, pinned in `lilyTests/Coaches/BookingSessionChangeNoticeTests.swift`
+  (`BookingSessionChangeNoticeTests.theCardSaysWhoAndWhat`, `eachNoticeShowsTheTimeItIsAbout`) and
+  `lilyTests/Coaches/BookingSessionChangeNoticeTimeTests.swift`
+  (`BookingSessionChangeNoticeTimeTests.aProposalsNoticeNamesBothItsDaysByTheDate`,
+  `aNewTimeAcceptedIsReadOffTheSessionThatMoved`); the tap in
+  `BookingSessionChangeNoticeTests.aTapOpensTheSessionOnTheReadersOwnSide`. The card on screen, run with
+  `./scripts/ci.sh ui` (or `ui-shard 5`): `lilyUITests/LilyCoachBookingTests+NewTimeTold.swift`,
+  `LilyCoachBookingTests.testTheInboxTellsOfANewTimeAndItsNoticeOpensTheSession` (in the mock inbox the card
+  `inbox-item-01J8MOCKNA0000000000000007`, Marta's proposal, is scrolled into view; its label contains "New time
+  proposed", "Private lesson" and "Instead of"; a tap shows the session's page, titled "Session", which names
+  Marta Kowalska; Back shows the Coaches tab's root). Not walked: no UI test draws the card of a new time
+  accepted or declined (the mock inbox holds neither) or reads or taps the notes' card; the UI test does not ask
+  whether the inbox card's two lines spell their dates (the same file's
+  `testANewTimeProposedStandsInTheConversationAndItsCardOpensTheSession` asks that of the conversation's card);
+  the bold runs, now `BookingCardSentence`'s, still have no test of their own.
 - Where the inbox rests (2026-12-07): `lilyUITests/LilyChatTests+Inbox.swift`,
   `LilyChatTests.testTheInboxOpensOnItsNewestCard`, run with `./scripts/ci.sh ui` (at the default type size under
   `-mock-deleted-user`, the mock's longest inbox, and again at `UICTContentSizeCategoryAccessibilityXXXL` on the
@@ -206,3 +292,20 @@ colour, never glass, because the list draws many at once. The model is [ViewMode
   opened at its oldest card, the top, not at its newest, despite `defaultScrollAnchor(.bottom)`, the same with and
   without `standsOnTheWindow()`. Answered 2026-12-07 by `restsOnItsEnd(marker:)` and the test above; the phone
   (iOS 27) has not been checked.
+- The four notices about a pack (2026-12-12, Phase 4). What their card says is the payload's, pinned in
+  `lilyTests/Inbox/PackNoticeTests.swift` (`PackNoticeTests.theCardSaysWhoAndWhat`,
+  `aNoticeThatNamesNobodyReadsAsItsCaption`); the tap and the label in
+  `PackNoticeTests.aTapLandsOnThePaneOfTheReadersSide` and `theCardSaysWhereItsTapLandsAsTheOpenerWouldLandIt`.
+  The card on screen, run with `./scripts/ci.sh ui`: `lilyUITests/LilyCoachBookingTests+PackCards.swift`,
+  `LilyCoachBookingTests.testTheInboxTellsOfAPackConfirmedAndItsNoticeLandsOnMySessions` (in the mock inbox the
+  card `inbox-item-01J8MOCKNA0000000000000009` is scrolled into view; its label contains "Pack confirmed",
+  "Marta Kowalska", "Private lesson", "5 sessions for" (the terms' words since 2026-12-13) and "Open my
+  sessions"; a tap shows the Coaches root on My
+  sessions) and `lilyUITests/LilyCoachingTests+PackCards.swift`,
+  `LilyCoachingTests.testTheInboxTellsOfAPackRequestAndItsNoticeLandsOnTheCoachingPane` (under `-mock-coach`
+  the card `inbox-item-01J8MOCKNA0000000000000010` reads "Pack requested", "Piotr", "Lesson", "5 sessions for" and
+  "Open my coaching", and a tap shows the Coaching pane). Not walked: no UI test draws the card of a pack
+  declined or closed (the mock inbox holds neither), a card that names no person or no offer is drawn by no
+  test, and the bold runs have no test of their own. Nothing here was run after the review's fixes of the
+  evening of 2026-12-12: no simulator could be reached (`docs/notes/build-test-and-simulator.md`, same date);
+  the tree compiles for all three targets and lints, and the unit and UI numbers are owed.

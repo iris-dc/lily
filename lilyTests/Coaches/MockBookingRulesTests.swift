@@ -26,7 +26,7 @@ struct MockBookingRulesTests {
             #expect(try await world.isFreeAtMarta("2026-12-07", time) == true, "\(time) stands beside it")
         }
         await #expect(throws: AppError.slotUnavailable) { try await mock.request(world.martaRequest("2026-12-07", "19:30")) }
-        #expect(try await mock.bookings(as: .booker).count == 4)
+        #expect(try await mock.bookings(as: .booker).count == 6, "the fixtures' five and this one")
         #expect(world.logger.count(in: .coaches, at: .info, mentioning: "requested", booking.id, MockCoachFixtures.martaID) == 1)
     }
 
@@ -81,7 +81,7 @@ struct MockBookingRulesTests {
 
         #expect(again == first)
         #expect(world.logger.count(in: .coaches, at: .info, mentioning: "replayed", request.clientBookingId) == 1)
-        #expect(try await mock.bookings(as: .booker).count == 4, "no second booking")
+        #expect(try await mock.bookings(as: .booker).count == 6, "no second booking")
 
         var edited = request
         edited.note = "Volley"
@@ -166,9 +166,9 @@ struct MockBookingRulesTests {
         let approved = try await mock.approve(id: MockCoachFixtures.piotrRequestID)
 
         #expect(approved.status == .approved && approved.answeredAt == MockCoachWorld.start && approved.sessionsTogether == 2)
-        #expect(try await mock.coach()?.sessionCount == 4)
+        #expect(try await mock.coach()?.sessionCount == 5)
         #expect(try await mock.approve(id: MockCoachFixtures.piotrRequestID) == approved)
-        #expect(try await mock.coach()?.sessionCount == 4, "a repeat counts nothing")
+        #expect(try await mock.coach()?.sessionCount == 5, "a repeat counts nothing")
         await #expect(throws: AppError.bookingNotPending) { try await mock.decline(id: MockCoachFixtures.piotrRequestID) }
 
         let lesson = MockCoachFixtures.callerLessonID
@@ -197,7 +197,7 @@ struct MockBookingRulesTests {
 
         let cancelled = try await mock.cancel(id: MockCoachFixtures.miaSessionID)
         #expect(cancelled.cancelledBy == .coach && cancelled.bookerName == "Mia")
-        #expect(try await mock.coach()?.sessionCount == 2)
+        #expect(try await mock.coach()?.sessionCount == 3)
         await #expect(throws: AppError.notYourBooking) {
             try await mock.review(bookingID: MockCoachFixtures.miaSessionID, ReviewDraft(stars: 5))
         }
@@ -207,7 +207,7 @@ struct MockBookingRulesTests {
     @Test func theCallerIsWhoeverIsSignedIn() async throws {
         world.identity.currentUserID = "someone-else"
         let bookings = try await mock.bookings(as: .booker)
-        #expect(bookings.count == 3 && bookings.allSatisfy { $0.bookerId == "someone-else" })
+        #expect(bookings.count == 5 && bookings.allSatisfy { $0.bookerId == "someone-else" })
         #expect(try await mock.booking(id: pendingID).role(of: "someone-else") == .booker)
     }
 }

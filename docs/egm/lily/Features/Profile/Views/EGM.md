@@ -32,7 +32,14 @@ guest's sign-in were sheets before).
   `InterestsRow(store:action:)` (2026-12-01, the Interests feature's card), the
   history link row (2026-11-25: a `SettingsLinkRow` titled `AppBranding.Activity.title` with `Activity.rowSubtitle`,
   `DesignTokens.Symbols.activity` and identifier `AccessibilityIdentifiers.profileActivity`) appending
-  `ActivityDestination()` to the sheet's `NavigationPath`, and the
+  `ActivityDestination()` to the sheet's `NavigationPath`, the coaching row (2026-12-11: a `SettingsLinkRow`
+  with `DesignTokens.Symbols.coaches` and identifier `AccessibilityIdentifiers.profileCoaching`,
+  `"profile-coaching"`, drawn only while `dependencies.navigation.shows(.coaches)` and
+  `dependencies.myCoach.profileRow` is not `nil`; its title and subtitle are the row's, `CoachProfileRow.become`
+  reading "Coach on iskra" over the door's line and `.coaching` "My coaching" over "Requests, sessions and your
+  hours", `lily/Features/Coaches/Models/CoachProfileRow.swift`; its tap calls `openCoaching(_:)`, which pushes
+  nothing on the sheet's stack) `[lily/Features/Profile/Views/ProfileView.swift:coachingRow]`,
+  `[lily/Features/Profile/Views/ProfileView.swift:openCoaching]`, and the
   Settings link row (a `SettingsLinkRow` titled `AppBranding.Settings.title` with `AppBranding.Settings.rowSubtitle`,
   `DesignTokens.Symbols.settings` and identifier `AccessibilityIdentifiers.profileSettings`) appending
   `SettingsDestination()` (2026-11-26: both rode `navigationDestination(isPresented:)` before, but a value link —
@@ -238,7 +245,8 @@ guest's sign-in were sheets before).
 - Feedback needs an account: a guest tapping the contact card gets the sign-in options pushed instead, logged at
   info under `.auth` `[lily/Features/Profile/Views/ProfileView.swift:openFeedback]`; a signed-in caller reaches the
   form from Settings, whose row pushes the page directly `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`.
-- The signed-in root holds exactly the header, the name, bio and interests cards, the Activity link and the Settings
+- The signed-in root holds exactly the header, the name, bio and interests cards, the Activity link, since
+  2026-12-11 the coaching row while one is offered (the next bullet), and the Settings
   link; language, currency, the
   contact card and Sign out moved into `SettingsScreen`, whose list ends in Sign out then Delete account (2026-11-07,
   the relocation contract's session-state matrix and its pinned summary-rendering and teardown rules: zero-count
@@ -247,6 +255,24 @@ guest's sign-in were sheets before).
   acknowledgment is hosted by `DeleteAccountScreen` itself and only its tap triggers the account-deleted session end),
   and the guest root keeps the three rows inline — guests get no Settings screen. The rows keep their identifiers
   (`profile-language`, `profile-currency`, `profile-feedback`) wherever they sit, so UI tests change navigation only.
+- The coaching row is the way into coaching that is always there, between the Activity link and the Settings
+  link, for a signed-in caller only (2026-12-11; a guest's root has none: Find's card is a guest's way in). Which
+  row, if any, is `CoachProfileStore.profileRow` over the own-coach store: `.coaching` for a caller the device
+  knows to be a coach, `.become` for one the backend answered is none, and nothing while that read is out or
+  failed, since nobody knows then; nor is it drawn in a build whose shell draws no Coaches tab
+  (`navigation.shows(.coaches)`). The sheet starts no read for it: the own coach is read by the shell's sync
+  and the Coaches root, and the row follows the store. Neither row opens a page inside the sheet. `.coaching`
+  calls `navigation.showCoaches(.coaching)`, which lowers the shell's sheets and lands on the Coaching pane.
+  `.become` starts `Task { await navigation.requestCoachWizardFromProfile() }`: the sheet goes down first
+  (`closeProfile()`), and only once it has gone is the flow asked for (`requestCoachWizard()`: Find shown, the
+  intent left for the Coaches tab's door to take), because the tab presents the flow and a presentation begun
+  under a sheet still on its way down is refused; a session that ended while the sheet went down takes the ask
+  with it. Like the Settings and Activity rows, its title and subtitle are plain inputs the language re-render
+  recomputes, so it needs no `.id(language)`
+  `[lily/Features/Profile/Views/ProfileView.swift:coachingRow]`,
+  `[lily/Features/Profile/Views/ProfileView.swift:openCoaching]`,
+  `[lily/Features/Coaches/Models/CoachProfileRow.swift:CoachProfileStore.profileRow]`,
+  `[lily/Core/Navigation/AppNavigation+CoachWizard.swift:AppNavigation.requestCoachWizardFromProfile()]`.
 - `FeedbackRow` (on the guest root and on Settings), `DisplayNameRow`, `AboutRow` and `InterestsRow` (the last three
   also take the store object) are given `.id(language)` because a closure input is not a change SwiftUI counts, so they would keep the old
   copy `[lily/Features/Profile/Views/ProfileView.swift:ProfileView]`; the Settings link row and the legal rows take
@@ -319,6 +345,13 @@ guest's sign-in were sheets before).
   `dependencies.makeFeedbackViewModel()` and `DeleteAccountScreen` from `dependencies.makeDeleteAccountViewModel()`
   on Settings `[lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen]`. Their errors draw in the one
   `.errorPopup` the profile sheet mounts.
+- The coaching row (2026-12-11) leaves the sheet: for a coach `AppNavigation.showCoaches(.coaching)` (the
+  profile and review sheets lowered, the Coaches tab selected, its stack emptied, the Coaching pane shown from
+  its top); for a caller who is none a `Task` running `AppNavigation.requestCoachWizardFromProfile()`
+  (`closeProfile()`, then `showCoaches(.find)` and `pendingCoachWizard = true`, which the Coaches tab's
+  `CoachDoor` takes and answers with the become-a-coach flow). No network of its own, and no log from this view
+  `[lily/Features/Profile/Views/ProfileView.swift:openCoaching]`,
+  `[lily/Core/Navigation/AppNavigation+CoachWizard.swift:AppNavigation.requestCoachWizard()]`.
 - No browser round trips: the privacy and terms rows push `PrivacyPolicyScreen` and `TermsScreen` in place
   (2026-11-08) `[lily/Features/Profile/Views/SettingsScreen.swift:privacyRow]`,
   `[lily/Features/Profile/Views/SettingsScreen.swift:termsRow]`.
@@ -364,3 +397,18 @@ guest's sign-in were sheets before).
   an edge swipe and a drag on the sheet both leave the page up — and
   the deleted sender's tombstone under `-mock-deleted-user`). Not covered: the profile sheet dismissed by the
   app itself while a deletion is in flight (the open point under Invariants).
+- The coaching row (2026-12-11). Unit: which row a caller is offered is pinned in
+  `lilyTests/Coaches/CoachDoorHintsTests.swift`, `theProfilesRowFollowsWhatTheBackendSaidOfTheCaller` (none
+  before the own-coach read answered, `.become` once it answered "no coach", none after a failed read,
+  `.coaching` for a coach the device knows of, and the two titles); what the `.become` tap sets off in
+  `lilyTests/Navigation/AppNavigationCoachesTests.swift`, `anAskMadeOnTheProfileWaitsForTheSheetToHaveGone` (the
+  sheet is lowered at once, and the tab, the pane and the intent move only after `profileDidDismiss()`) and
+  `anAskMadeOnTheProfileIsDroppedWhenTheSessionEndsMeanwhile`, and through the composition root
+  `theAskOpensTheFlowForACallerWhoIsNoCoachAndThePaneForACoach`. `coachingRow` and `openCoaching(_:)` have no
+  unit test: they are view code. UI, on the mock world (`./scripts/ci.sh ui`, or shard 5 with
+  `LilyProfileTests`): `LilyProfileTests.testTheCoachingRowOnProfileStartsTheCoachFlow`
+  (`lilyUITests/LilyProfileTests+Coaching.swift`): a signed-in caller who is no coach finds `profile-coaching`
+  labelled "Coach on iskra" on the sheet; its tap opens the become-a-coach flow on its first page, which asks
+  nothing; cancelled there the flow closes without a question, over the Coaches tab on Find, where the door's
+  card stands, with the profile sheet gone. Not covered by any UI test: the "My coaching" row of a coach
+  (`-mock-coach`), the row's absence while the own-coach read is out or failed, and a build without the tab.

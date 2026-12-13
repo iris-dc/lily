@@ -19,11 +19,12 @@ struct HomeView: View {
     @State private var wizardModel: AppCreationWizardModel?
     @State private var presentedSheet: WizardOnlySheet?
 
-    /// What one run of the loads is for; a new caller or a game changed elsewhere starts another.
+    /// What one run of the loads is for; a new caller, or a game or a booking changed elsewhere, starts another.
     private struct LoadKey: Hashable {
         let userID: String?
         let eventsVersion: Int
         let tournamentsVersion: Int
+        let coachesVersion: Int
     }
 
     private var content: HomeContent { HomeContent(for: dependencies.sessionController.state) }
@@ -31,7 +32,8 @@ struct HomeView: View {
     private var loadKey: LoadKey {
         LoadKey(userID: dependencies.sessionController.state.user?.id,
                 eventsVersion: dependencies.eventChanges.version,
-                tournamentsVersion: dependencies.tournamentChanges.version)
+                tournamentsVersion: dependencies.tournamentChanges.version,
+                coachesVersion: dependencies.coachChanges.version)
     }
 
     var body: some View {
@@ -42,11 +44,16 @@ struct HomeView: View {
                                   message: Copy.guestMessage,
                                   dependencies: dependencies)
             case .overview:
-                HomeOverview(groups: dependencies.myGroups,
-                             events: events,
-                             tournaments: tournaments,
-                             dependencies: dependencies,
-                             onCreate: presentCreate)
+                // The next session's card is drawn against the minute it is: a session that ended gives way,
+                // and at midnight tomorrow's is today's, with nothing read for it.
+                TimelineView(.everyMinute) { timeline in
+                    HomeOverview(groups: dependencies.myGroups,
+                                 events: events,
+                                 tournaments: tournaments,
+                                 dependencies: dependencies,
+                                 moment: timeline.date,
+                                 onCreate: presentCreate)
+                }
             }
         }
         .navigationTitle(AppBranding.homeTitle)
@@ -94,19 +101,22 @@ struct HomeView: View {
     }
 
     /// The caller's games and groups are theirs alone, so a guest asks for nothing, and nothing is asked before the pool
-    /// confirmed the cached user (the requests need the token that check obtains anyway). The three lists load at once,
-    /// so the screen's wait lasts one round trip and not three. The locals keep the child tasks from capturing the
-    /// view: they capture the main-actor collaborators, which are `Sendable`.
+    /// confirmed the cached user (the requests need the token that check obtains anyway). The three lists and the
+    /// bookings behind the next session's card load at once, so the screen's wait lasts one round trip and not four.
+    /// The locals keep the child tasks from capturing the view: they capture the main-actor collaborators, which are
+    /// `Sendable`.
     private func loadIfStale() async {
         await dependencies.sessionController.restore()
         guard !Task.isCancelled, content == .overview else { return }
         let events = events
         let tournaments = tournaments
         let myGroups = dependencies.myGroups
+        let myBookings = dependencies.myBookings
         async let games: Void = events.loadIfStale()
         async let groups: Void = Self.loadGroupsIfStale(myGroups)
         async let mine: Void = Self.loadTournamentsIfStale(tournaments)
-        _ = await (games, groups, mine)
+        async let sessions: Void = Self.loadBookingsIfStale(myBookings)
+        _ = await (games, groups, mine, sessions)
         await events.loadUserLocation()
         if AppConfig.FeatureFlags.tournaments { await tournaments.loadUserLocation() }
     }
@@ -117,6 +127,11 @@ struct HomeView: View {
 
     private static func loadTournamentsIfStale(_ tournaments: TournamentListViewModel) async {
         if AppConfig.FeatureFlags.tournaments { await tournaments.loadIfStale() }
+    }
+
+    /// The store keeps an answer that is fresh, so a return to Home costs no request.
+    private static func loadBookingsIfStale(_ bookings: any BookingsStore) async {
+        if AppConfig.FeatureFlags.coaches { await bookings.loadIfStale() }
     }
 }
 

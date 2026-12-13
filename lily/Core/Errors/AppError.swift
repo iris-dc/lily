@@ -213,7 +213,8 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case offerChanged
     /// A request for a session with oneself (`CANNOT_BOOK_SELF`).
     case cannotBookSelf
-    /// The start is not open, is held by another request, is too soon or too far ahead (`SLOT_UNAVAILABLE`).
+    /// The start is not open, is held by another request, is too soon or too far ahead (`SLOT_UNAVAILABLE`): what a
+    /// request and a proposed new time are both answered.
     case slotUnavailable
     /// The caller has `AppConfig.Coaches.maxPendingPerBooker` requests waiting already (`BOOKING_LIMIT`).
     case bookingLimit
@@ -228,13 +229,24 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case bookingNotFound
     /// An approve or a decline of a request that was answered or cancelled already (`BOOKING_NOT_PENDING`).
     case bookingNotPending
-    /// The session's start has passed: too late to answer or cancel (`BOOKING_STARTED`).
+    /// The session's start has passed: too late to answer or cancel it, or to move it to a new time
+    /// (`BOOKING_STARTED`).
     case bookingStarted
-    /// A cancel of a booking that was declined or expired (`BOOKING_NOT_ACTIVE`).
+    /// A cancel, a new time or the answer to one for a booking that was declined, cancelled or expired, or notes
+    /// for one that is not a confirmed session or whose booker's account is gone (`BOOKING_NOT_ACTIVE`).
     case bookingNotActive
-    /// The other side's action: only the coach answers a request, only the booker reviews (`FORBIDDEN` on a booking).
+    /// A new time for a booking that has one waiting for its answer (`PROPOSAL_EXISTS`).
+    case proposalExists
+    /// An answer to a proposed time that is no longer there: withdrawn, answered, passed, or replaced by another
+    /// than the one the answer names (`PROPOSAL_NOT_FOUND`).
+    case proposalNotFound
+    /// Notes for a session that has not ended yet (`BOOKING_NOT_ENDED`).
+    case bookingNotEnded
+    /// The other side's action: only the coach answers a request and writes the notes, only the booker reviews,
+    /// nobody answers their own proposal (`FORBIDDEN` on a booking).
     case notYourBooking
-    /// An approve, a decline or a cancel failed for a reason without a code of its own; repeating is safe.
+    /// An answer, a cancel, a new time or its answer, or the notes failed for a reason without a code of its own;
+    /// repeating is safe.
     case bookingActionFailed
     /// The session was not approved, has not ended, or its review window passed (`REVIEW_NOT_ALLOWED`).
     case reviewNotAllowed
@@ -251,6 +263,24 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case scheduleUnavailable
     /// Setting or resetting a date's hours failed for a reason without a code of its own; repeating is safe.
     case availabilityUpdateFailed
+    /// A save that removes or re-times an offer a waiting or running pack names (`OFFER_HAS_PACKS`).
+    case offerHasPacks
+    /// The pack is gone, or the caller is neither its coach nor the person who asked (`PACK_NOT_FOUND`).
+    case packNotFound
+    /// An answer to, or a withdrawal of, a pack request that is no longer waiting (`PACK_NOT_PENDING`).
+    case packNotPending
+    /// A close of, or a session from, a pack that is not approved or has ended (`PACK_NOT_ACTIVE`).
+    case packNotActive
+    /// A session from a pack whose sessions are all taken (`PACK_EXHAUSTED`).
+    case packExhausted
+    /// The pack id was sent again with other details (`PACK_ID_REUSED`): the earlier request stands.
+    case packIDReused
+    /// The caller has `AppConfig.Coaches.pendingPacksLimit` pack requests waiting (`TOO_MANY_PACK_REQUESTS`).
+    case tooManyPackRequests
+    /// An answer to a pack request, its withdrawal or a close failed for a reason without a code of its own.
+    case packActionFailed
+    /// The other side's write on a pack: the coach answers a request, its asker takes it back (`FORBIDDEN` there).
+    case notYourPack
     case unknown
 
     /// Normalises any thrown error into an `AppError`. It filters no cancellation itself: the paths into the popup do

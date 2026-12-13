@@ -121,6 +121,33 @@ struct MyCoachStoreTests {
         #expect(harness.logger.count(in: .coaches, at: .error, mentioning: "Saving the coach profile", "failed") == 1)
     }
 
+    /// A save refused because a pack holds an offer leaves the coach as it was and marks everything of coaches
+    /// changed, so the packs asked of the coach are read again: the request or the pack that holds the offer
+    /// is then on the Coaching pane, where it is answered or closed. No other refusal says anything of packs.
+    @Test func aSaveAPackRefusedHasThePacksReadAgain() async {
+        repository.stored = own
+        let store = harness.makeMyCoachStore()
+        await store.loadIfStale()
+        let asked = FakePackRepository()
+        let packs = MyPacksStore(repository: asked,
+                                 identity: harness.identity,
+                                 changes: harness.changes,
+                                 errorCenter: harness.errorCenter,
+                                 logger: harness.logger)
+        await packs.loadIfStale(as: .coach)
+
+        repository.writeError = AppError.offerHasPacks
+        #expect(await store.save(.fixture()) == .notStored)
+        #expect(harness.errorCenter.current?.error == .offerHasPacks && harness.changes.version == 1)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "pack holds an offer", "read again") == 1)
+        await packs.loadIfStale(as: .coach)
+        #expect(asked.listedRoles == [.coach, .coach] && store.coach?.headline == own.headline)
+
+        repository.writeError = AppError.contentRejected
+        #expect(await store.save(.fixture()) == .notStored)
+        #expect(harness.changes.version == 1, "nothing of packs in any other refusal")
+    }
+
     /// The backend commits before it answers: a save whose answer was lost is read back, and one that landed
     /// reports nothing.
     @Test func aSaveWhoseAnswerWasLostIsReadBack() async {

@@ -1,0 +1,118 @@
+import SwiftUI
+
+/// What "Get a pack" turns into once the request went through, in the frame a session request's page has: that
+/// it was sent and that the coach approves each pack, the pack as a card with how the request stands, and Done.
+/// Drawn from the pack as it was answered.
+struct PackRequestSentPage: View {
+    let pack: SessionPack
+    let onDone: () -> Void
+
+    var body: some View {
+        RequestSentFrame(caption: AppBranding.Coaches.PlayerPacks.approval(pack.shownCoachName),
+                         identifier: AccessibilityIdentifiers.packRequestSent,
+                         onDone: onDone) {
+            summary
+        }
+    }
+
+    /// The pack as its card under "My packs" will show it: the coach, the offer, how many sessions for how
+    /// much, and how the request stands.
+    private var summary: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                InitialsBeside(name: pack.shownCoachName) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                        Text(pack.shownCoachName)
+                            .font(LilyTheme.Fonts.itemTitle)
+                        PackFactLines(offerLine: MyPackListing.offerLine(of: pack), countLine: pack.terms.termsLine)
+                    }
+                    .multilineTextAlignment(.leading)
+                }
+                standing
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.packRequestSentStatus)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityIdentifiers.packRequestSentSummary)
+    }
+
+    /// A request waits; one whose answer was lost and found again may have been approved meanwhile. By the
+    /// pack's own rules: what can be closed is approved, what can be taken back still waits.
+    @ViewBuilder private var standing: some View {
+        if pack.canClose(as: .booker) {
+            SessionMark(text: AppBranding.Coaches.statusApproved, isConfirmed: true)
+        } else if pack.canWithdraw(as: .booker) {
+            SessionMark(text: AppBranding.Coaches.statusPending)
+        }
+    }
+}
+
+/// What a pack is of and what it holds, in the quiet lines a session's card has, on either side's card of a
+/// pack: the offer with its length, then the pack's terms or what it has left, each beside its mark, and after
+/// the count of an approved pack the meter of what is left.
+struct PackFactLines: View {
+    let offerLine: String
+    let countLine: String
+    /// The share of the pack's sessions still to book; `nil` draws no meter.
+    var leftShare: Double?
+    /// Names the count's line on a card whose lines are read one by one; `nil` where they are read as one.
+    var countIdentifier: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Label(offerLine, systemImage: DesignTokens.Symbols.coachOffers)
+            countLabel
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .labelStyle(.iconColumn)
+        .multilineTextAlignment(.leading)
+    }
+
+    /// A named line is one element that reads the count's words: the meter says the same and is not read.
+    @ViewBuilder private var countLabel: some View {
+        let label = Label {
+            count
+        } icon: {
+            Image(systemName: DesignTokens.Symbols.playerPack)
+        }
+        if let countIdentifier {
+            label
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(countLine)
+                .accessibilityIdentifier(countIdentifier)
+        } else {
+            label
+        }
+    }
+
+    /// The meter beside the words while both fit on one line, under them otherwise (a longer language, a
+    /// large type size).
+    @ViewBuilder private var count: some View {
+        if let leftShare {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    Text(countLine)
+                    PackLeftMeter(share: leftShare)
+                }
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                    Text(countLine)
+                    PackLeftMeter(share: leftShare)
+                }
+            }
+        } else {
+            Text(countLine)
+        }
+    }
+}
+
+#Preview {
+    let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
+    let packs = MockCoachFixtures.packs(coaches: coaches, now: .now, callerIsCoach: false)
+    ContentScreen {
+        if let pack = packs[MockCoachFixtures.callerPendingPackID] {
+            PackRequestSentPage(pack: pack) {}
+        }
+    }
+}

@@ -16,21 +16,34 @@ struct SystemMessageRow: View {
                 if let destination = await viewModel.destination(for: message) { onOpen(destination) }
             }
         } label: {
-            Label(viewModel.systemText(for: message), systemImage: symbolName)
-                .font(LilyTheme.Fonts.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .tappableLabel()
+            SystemMessageLine(message: message, viewModel: viewModel)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityIdentifiers.message(id: message.id))
         .task { await viewModel.loadLinkedContent(for: message) }
     }
+}
+
+/// The centred line of a system note, its mark and its words, in the room a tappable note takes. A note that
+/// leads nowhere is this line alone: no button, so nothing promises a destination the note does not have.
+struct SystemMessageLine: View {
+    let message: ChatMessage
+    let viewModel: ChatViewModel
+
+    var body: some View {
+        Label(viewModel.systemText(for: message), systemImage: symbolName)
+            .font(LilyTheme.Fonts.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: DesignTokens.Layout.controlHeight)
+    }
 
     private var symbolName: String {
         if message.kind == .matchDisputed { return DesignTokens.Symbols.disputed }
         if message.kind == .messagePinned { return DesignTokens.Symbols.pin }
+        if message.kind.isCoachingNote { return DesignTokens.Symbols.coaches }
         return message.kind.isTournamentNote ? DesignTokens.Symbols.tournament : DesignTokens.Symbols.game
     }
 }

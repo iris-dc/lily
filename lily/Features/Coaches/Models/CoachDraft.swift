@@ -28,6 +28,7 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         /// A typed name beside a spot the user never chose: no tapped suggestion still naming the field and no
         /// spot set on the map.
         case placeNotChosen
+        case meetingPointTooLong
         case hoursInvalid
         case tooManyHoursRules
     }
@@ -46,6 +47,8 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
     var spotPickedOnMap = false
     /// The name whose suggestion produced `coordinate`; never on the wire.
     var suggestedName: String?
+    /// Where exactly the coach meets people at the place ("Clubhouse door, court 3"), as typed; blank is none.
+    var meetingPoint = ""
     /// IANA id of the zone the hours are local to: the device's for a new coach, the stored one on an edit.
     var timeZone: String
     var offers: [CoachOffer] = []
@@ -68,6 +71,7 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         coordinate = coach.coordinate
         // The stored spot is the coach's choice: an edited name alone must not move them on the map.
         spotPickedOnMap = true
+        meetingPoint = coach.meetingPoint ?? ""
         timeZone = coach.timeZone
         offers = coach.offers
         weeklyHours = coach.weeklyHours ?? []
@@ -78,15 +82,23 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
     var trimmedHeadline: String { headline.trimmed }
     /// The typed address alone; the wire carries `composedLocationName`.
     var trimmedLocationName: String { locationName.trimmed }
-    /// The offers with their names as they are stored.
+    /// The meeting point as it is stored; `nil` for a blank one, which the wire leaves out.
+    var trimmedMeetingPoint: String? { meetingPoint.nonBlankTrimmed }
+    /// The offers with their names as they are stored, each with the packs it lists.
     var trimmedOffers: [CoachOffer] {
-        offers.map { CoachOffer(id: $0.id, name: $0.name.trimmed, minutes: $0.minutes, price: $0.price) }
+        offers.map { CoachOffer(id: $0.id, name: $0.name.trimmed, minutes: $0.minutes, price: $0.price, packs: $0.packs) }
     }
 
     /// Every rule of the coach's route the draft breaks, in the order the wizard's pages ask: sports, about, offers,
-    /// place, hours. The name is not this route's: `nameIssues`.
+    /// place with its meeting point, hours. The name is not this route's: `nameIssues`.
     var issues: [Issue] {
-        typeIssues + textIssues + offerIssues + placeIssues + hoursIssues
+        typeIssues + textIssues + offerIssues + placeIssues + meetingPointIssues + hoursIssues
+    }
+
+    /// What the meeting point breaks: its length, counted as the backend counts it. Apart from the place's own
+    /// issues, since its line stands under its own field.
+    var meetingPointIssues: [Issue] {
+        meetingPoint.trimmed.codePointCount > AppConfig.Coaches.meetingPointLimit ? [.meetingPointTooLong] : []
     }
 
     /// What the name breaks: the profile's own rule (`DisplayNameDraft`), and the backend's for a coach, who is
@@ -107,6 +119,7 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         guard let coordinate else { return false }
         return coach.headline == trimmedHeadline && coach.about == about.trimmed && coach.types == types
             && coach.locationName == composedLocationName && coach.coordinate == coordinate && coach.timeZone == timeZone
+            && coach.meetingPoint == trimmedMeetingPoint
             && coach.offers == trimmedOffers && coach.weeklyHours == weeklyHours && coach.listed == listed
     }
 
@@ -134,7 +147,8 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         return found
     }
 
-    private var placeIssues: [Issue] {
+    /// What the place itself breaks: its name and its spot.
+    var placeIssues: [Issue] {
         var found: [Issue] = []
         if trimmedLocationName.isEmpty { found.append(.placeNameMissing) }
         if composedLocationName.wireLength > AppConfig.Coaches.locationNameMaxLength { found.append(.placeNameTooLong) }

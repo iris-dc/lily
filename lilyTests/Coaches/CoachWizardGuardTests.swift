@@ -50,7 +50,8 @@ struct CoachWizardGuardTests {
         #expect(harness.errorCenter.current != nil, "the failed read is the popup's to tell")
     }
 
-    /// The flow ends on the coach the caller already has: the Coaching pane, with nothing sent.
+    /// The flow ends on the coach the caller already has: the Coaching pane, with nothing sent. It closes at
+    /// once, with no end to stand on, since it made no coach.
     @Test func theFlowOfSomeoneWhoTurnsOutToBeACoachLeadsOnToTheirCoach() async {
         repository.stored = own
         let done = Recorded<Coach>()
@@ -61,6 +62,7 @@ struct CoachWizardGuardTests {
         await wizard.submit()
 
         #expect(wizard.isDone && done.values == [own] && repository.savedDrafts.isEmpty)
+        #expect(wizard.isLeaving && wizard.path.isEmpty, "the shell leaves; the end is a new coach's")
         #expect(harness.logger.count(in: .coaches, at: .warning, mentioning: "the caller is a coach already") == 2)
     }
 

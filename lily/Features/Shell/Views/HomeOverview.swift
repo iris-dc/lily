@@ -2,28 +2,51 @@ import SwiftUI
 
 /// The signed-in Home content: a segmented picker (Events | Tournaments | Groups) under the title showing one of the
 /// caller's lists at a time, a prominent full-width create button at the top of every segment seeding the wizard with
-/// the segment's kind, a subtle count line over the list, and pull-to-refresh reloading the visible segment alone. An
-/// empty segment keeps the create button and shows a friendly hint.
+/// the segment's kind, the caller's next session with a coach on every segment while there is one at the minute the
+/// screen names, a subtle count line over the list, and pull-to-refresh reloading the visible segment alone. An empty
+/// segment keeps the create button and shows a friendly hint.
 struct HomeOverview: View {
     let groups: MyGroupsStore
     let events: EventListViewModel
     let tournaments: TournamentListViewModel
     let dependencies: AppDependencies
+    /// The minute the screen's timeline is at: the one clock the next session's card is judged by.
+    let moment: Date
     /// The create button's choice, handed up so the screen decides how the wizard is presented.
     let onCreate: (CreationKind) -> Void
     @State private var segment: HomeSegment = .events
+    @State private var nextSession: HomeNextSessionViewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.motion) private var motion
 
     private typealias Copy = AppBranding.Home
 
+    init(groups: MyGroupsStore,
+         events: EventListViewModel,
+         tournaments: TournamentListViewModel,
+         dependencies: AppDependencies,
+         moment: Date,
+         onCreate: @escaping (CreationKind) -> Void) {
+        self.groups = groups
+        self.events = events
+        self.tournaments = tournaments
+        self.dependencies = dependencies
+        self.moment = moment
+        self.onCreate = onCreate
+        _nextSession = State(initialValue: dependencies.makeHomeNextSessionViewModel())
+    }
+
     var body: some View {
+        let session = nextSession.booking(at: moment)
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                 picker
                 // Clear air under the picker: a tap meant for a segment must never land on the button, nor the reverse.
                 createButton
                     .padding(.top, DesignTokens.Spacing.xl)
+                if let session {
+                    HomeNextSession(booking: session, moment: moment, viewModel: nextSession)
+                }
                 segmentContent
                     .segmentFade(on: segment)
             }
@@ -31,6 +54,8 @@ struct HomeOverview: View {
             .padding(.bottom, DesignTokens.Spacing.xxl)
             // A segment switch is not the user's own drag, so the move is judged by the motion preference.
             .animation(motion.allowsMovement ? .snappy(duration: DesignTokens.Duration.fast) : nil, value: segment)
+            // The next session's card comes, goes or gives way to the one after it, and the list makes room.
+            .animation(motion.allowsMovement ? .arrival : nil, value: session?.id)
         }
         .refreshable { await refreshVisible() }
     }
@@ -154,6 +179,7 @@ struct HomeOverview: View {
                          events: dependencies.lists.homeEvents,
                          tournaments: dependencies.lists.homeTournaments,
                          dependencies: dependencies,
+                         moment: .now,
                          onCreate: { _ in })
         }
     }

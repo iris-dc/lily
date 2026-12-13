@@ -65,6 +65,9 @@ final class RealtimeSessionController: SessionObserver {
     let groupChanges: ChangeTracker
     /// Bumped on a room's `tournament_changed` and `match_updated`; the tournament screens refetch on it.
     let tournamentChanges: ChangeTracker
+    /// Bumped on a session's or a pack's row that arrives for a room that is not open, so the coaches' lists and the
+    /// packs read again without waiting; handed over once the coaches' collaborators exist, which is after this.
+    var coachChanges: ChangeTracker?
     let groupRepository: any GroupRepository
     let errorCenter: ErrorCenter
     let logger: any Logging

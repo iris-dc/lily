@@ -91,3 +91,41 @@ struct CoachPlaceFields<MapRow: View>: View {
         mapRow()
     }
 }
+
+/// Where exactly the coach meets people at their place ("Clubhouse door, court 3"): one line a coach may leave
+/// empty, under its name, marked optional, with the line under it that says where it shows, or, once it is too
+/// long, how long it may be. That line stands right under the field, as the name's does, and the page's own
+/// hint leaves it out. The caller owns the focus, since a wizard step scrolls its focused field into view.
+struct CoachMeetingPointField: View {
+    @Binding var draft: CoachDraft
+    let focus: FocusState<Bool>.Binding
+
+    /// What a page scrolls to while the field has the keyboard.
+    static let scrollID = AccessibilityIdentifiers.coachMeetingPoint
+
+    private typealias Copy = AppBranding.Coaches.MeetingPoint
+
+    var body: some View {
+        CaptionedControl(Copy.title) {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                TextField(Copy.placeholder, text: $draft.meetingPoint)
+                    .textInputAutocapitalization(.sentences)
+                    .focused(focus)
+                    .submitLabel(.done)
+                    .accessibilityLabel(Copy.title)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.coachMeetingPoint)
+                    .lilyField()
+                OptionalMarker()
+                if draft.meetingPointIssues.isEmpty {
+                    Text(Copy.footer)
+                        .font(LilyTheme.Fonts.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    WizardIssueHint(message: Copy.tooLong)
+                }
+            }
+        }
+        .id(Self.scrollID)
+    }
+}

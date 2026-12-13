@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 /// The coach's own schedule page: one week of the device's calendar as a grid of half hours, open or closed, with
-/// the requested and the booked ones over them (`GET /api/me/coach/schedule`). A tap on an open or closed half
+/// the requested and the booked ones over them and the ones a proposed new time holds
+/// (`GET /api/me/coach/schedule`). A tap on an open or closed half
 /// hour toggles it on its date: the date's new hours are computed here and written as that date's override, the
 /// grid showing them at once. A date with hours of its own can be returned to the general ones. Answers are kept
 /// per week and made stale by any change to coaches, as on the booking page; nothing polls.
@@ -137,19 +138,20 @@ final class CoachingScheduleViewModel {
     }
 
     /// Whether a tap on the cell opens or closes it: an open or a closed half hour that has not begun, on a date
-    /// inside the booking horizon, of a week that is current. A requested or booked one is no toggle, and nothing
-    /// of the past is.
+    /// inside the booking horizon, of a week that is current. A requested or booked one is no toggle, nor is one
+    /// a proposed time holds, and nothing of the past is.
     func canToggle(day: Int, row: ClockTime) -> Bool {
         guard isCurrent, let grid, let schedule = answers[week.first]?.schedule else { return false }
         return canToggle(day: day, row: row, on: grid, of: schedule)
     }
 
-    /// A tap on a cell. A requested half hour leads to its request; an open or closed one is toggled on its date,
+    /// A tap on a cell. A requested half hour leads to its request, and one a proposed time holds to the
+    /// booking it is proposed for, both on the Coaching pane; an open or closed one is toggled on its date,
     /// shown at once and written as that date's override. A failed write was reported by the store, and the week
     /// is read again so the grid shows what is stored.
     func tap(day: Int, row: ClockTime) async {
         guard let grid, let schedule = answers[week.first]?.schedule else { return }
-        if case .requested(let booking, _) = grid.cell(day: day, row: row) {
+        if let booking = grid.cell(day: day, row: row).waitingBooking {
             onOpenRequest(booking)
             return
         }

@@ -12,10 +12,11 @@ final class GroupChatInviteLinkViewModel {
     /// The read failed and no link is held; the sheet offers another try.
     private(set) var loadFailed = false
     private(set) var isResetting = false
-    /// True for a moment after a copy, while the button says so.
-    private(set) var justCopied = false
     /// Only the owner ends the link.
     let canReset: Bool
+
+    /// True for a moment after a copy, while the button says so.
+    var justCopied: Bool { copied.isRaised }
 
     /// What the sheet shows, without the link itself, so a reset swaps the link in place: the link once one is
     /// held, the retry after a read that failed, else the wait for the read.
@@ -29,9 +30,7 @@ final class GroupChatInviteLinkViewModel {
     private let pasteboard: any Pasteboard
     private let logger: any Logging
     private let gate: WriteGate
-    private let sleep: Sleep
-    /// Counts the copies, so an earlier copy's timer does not end a later one's confirmation.
-    private var copies = 0
+    private let copied: MomentaryFlag
 
     init(chat: SportGroup,
          repository: any GroupChatRepository,
@@ -45,7 +44,7 @@ final class GroupChatInviteLinkViewModel {
         self.repository = repository
         self.pasteboard = pasteboard
         self.logger = logger
-        self.sleep = sleep
+        copied = MomentaryFlag(lasting: AppConfig.AssociatedLinks.copiedDuration, sleep: sleep)
         gate = WriteGate(category: .groups, logger: logger, tryAgainDelay: tryAgainDelay, report: { errorCenter.report($0) })
     }
 
@@ -85,16 +84,12 @@ final class GroupChatInviteLinkViewModel {
         })
     }
 
-    /// Puts the link on the pasteboard and says so on the button for `AppConfig.InviteLinks.copiedDuration`.
+    /// Puts the link on the pasteboard and says so on the button for `AppConfig.AssociatedLinks.copiedDuration`.
     func copy() async {
         guard let link else { return }
         pasteboard.copy(link.absoluteString)
         logger.debug(.groups, "Invite link of group chat \(chatID) copied")
-        copies += 1
-        let copy = copies
-        justCopied = true
-        try? await sleep(AppConfig.InviteLinks.copiedDuration)
-        if copy == copies { justCopied = false }
+        await copied.raise()
     }
 
     private func landed(_ what: String, replacing old: URL, despite error: any Error) async -> Bool {

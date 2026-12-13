@@ -338,3 +338,52 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   Open: not checked on the phone (iOS 27); the numbers above are the simulator's, and the rule reads them from
   the running sheet, not from constants. Supersedes, above: the stored detent with `formDetent`, and for the
   ordinary type sizes "the sign-up form scrolls in the half sheet" of 2026-12-03.
+- **A load nobody is looking at, and a list route the backend does not have (2026-12-12, Phase 4 of the coaches
+  round: session packs; the feature's record is `coaches.md`, "Phase 4", same date).** Two additions to the shared
+  seams, both made for the packs and neither special to them.
+  (1) A quiet read in `StoreLoader`. `loadIfStale` and `reload` take `quietly: Bool = false`. A quiet load is every
+  other load in what it asks, records and logs (the same freshness rules and cooldown, one request at a time, the
+  failure logged at error under the store's category, `loadFailed` set); the one difference is that its failure
+  is not reported to the popup but kept, with the caller it was made for. The store's next call that is not quiet
+  tells it, once: `loadIfStale` while the cooldown still keeps it from asking, and `reload` after its flight, also
+  when it joined the quiet load in flight. An answer, a `reset()` and a failure that was reported leave nothing to
+  tell; another caller is never told the first one's failure; a task cancelled meanwhile (the screen dismissed)
+  tells nothing and the failure waits. The why: a read made for a title's number, or beside a screen that shows
+  something else, must not raise a popup over a screen that did not ask, and a failure nobody was told of must
+  not be lost either. Who uses it: `MyPacksStore`, which has a loader per side (`packs asked for`, `packs to
+  coach`) and whose protocol takes the flag (`PacksStore.loadIfStale(as:quietly:)`, `reload(as:quietly:)`). Quiet:
+  the Coaches root's read ahead of the Coaching pane, for the title's count (`CoachesView`); the Coaching pane's
+  packs beside its bookings (`CoachingPaneReads`: the bookings' read tells its own failure, the packs' is told
+  only on a look the bookings answered); the booker's packs beside a coach's times on the booking page
+  (`CoachScheduleViewModel.loadPacks`); and the read after a pack request refused as sent twice or as one too
+  many (`PackWriter`: the refusal is on the popup, and a failed read must not take its place). Not quiet: My
+  sessions' packs (`MyPacksViewModel`, `MySessionsRefresh`). Every store that existed before passes nothing and
+  reads as it did.
+  (2) A list route's uncoded 404 read as empty. `APIError.saysTheRouteIsMissing` is true for a 404 whose body is
+  absent or names no code the app knows (Laurel's framework `NOT_FOUND`): the backend does not serve the path at
+  all, where a thing a route looked for and did not find carries a code of its own (`COACH_NOT_FOUND`,
+  `PACK_NOT_FOUND`). `APIClient.sendIfServed(_:failingWith:)` answers `nil` for exactly that failure and maps
+  every other one as `send(_:failingWith:)` does. `RemotePackRepository.packs(as:)` is its one caller: `GET
+  /api/me/packs?role=booker|coach` on a Laurel without packs reads as "no packs", an empty list with one warning
+  under `.network` (`The backend serves no /api/me/packs: no packs as the <role>`), so every screen that reads
+  packs stands as it does without them and no pack control is shown that could fail. Only the list is read that
+  way: one pack, the request and the four writes go through the plain send, and the same 404 there is their
+  route's fallback. The roll-out order is still Laurel first (`coaches.md`, "Phase 4": an older app's coach save
+  is the case that needs it).
+  Also on the seam: seven backend codes with a case and an `AppError` each (`OFFER_HAS_PACKS`, `PACK_NOT_FOUND`,
+  `PACK_NOT_PENDING`, `PACK_NOT_ACTIVE`, `PACK_EXHAUSTED`, `PACK_ID_REUSED`, `TOO_MANY_PACK_REQUESTS`; the enum
+  has 89 cases, Laurel's list 96 as `BackendErrorCodeTests` counts it), the fallback `.packActionFailed` for an
+  answer, a withdrawal and a close, and `FORBIDDEN` on a pack route reworded to `.notYourPack` by the repository,
+  as the bookings' does. `PACK_ID_REUSED` is not `.createIdReused`: a pack has no update to send instead, so the
+  stored request stands. The day's cap on pack requests is a 429 and reads as every throttle does.
+  Known gap: `URLSessionAPIClient` still logs the packs route's 404 of a backend without packs at error (`<endpoint>
+  failed with status 404`), since an uncoded 404 is no refusal by its rule (`isRefusal`), though the repository
+  reads it as "no packs"; against such a backend each read of the list leaves that error line beside the
+  repository's warning.
+  Tests: `StoreLoaderQuietTests` (eight, among them `theNextCallThatIsNotQuietTellsTheFailureOnce`,
+  `aCallThatJoinsAQuietLoadTellsItsFailure`, `anotherCallerIsNotToldTheFirstOnesFailure`);
+  `PackRoutesTests.aBackendWithoutPacksHoldsNone` and `onlyAMissingListRouteReadsAsNoPacks`;
+  `PackRefusalCopyTests.theSevenCodesBecomeTheirErrorsOnAnyRoute`; `BackendErrorCodeTests`. After the review fixes
+  of that evening nothing could be run on a simulator (`build-test-and-simulator.md`, same date): the tree
+  compiles for all three targets and lints, and the unit numbers are owed. Contracts: `docs/egm/lily/Core/Changes`,
+  `Core/Networking`, `Core/Errors`.

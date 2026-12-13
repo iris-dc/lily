@@ -14,4 +14,7 @@ protocol MyCoachRepository {
     func setHours(_ hours: [HoursInterval], on day: CalendarDay) async throws
     /// Returns a date to the general hours; a date without an override is fine.
     func resetHours(on day: CalendarDay) async throws
+    /// Keeps `text` as what the coach usually sends with an approval; a blank text or none clears it. Throws
+    /// `.coachNotFound` for someone who is no coach.
+    func saveInvitation(_ text: String?) async throws
 }

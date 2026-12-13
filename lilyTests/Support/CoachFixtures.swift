@@ -6,8 +6,13 @@ extension CoachOffer {
     static func fixture(id: String = "0c0ac4e5-0000-4000-8000-000000000001",
                         name: String = "Private lesson",
                         minutes: Int = 60,
-                        euros: Decimal? = 45) -> CoachOffer {
-        CoachOffer(id: id, name: name, minutes: minutes, price: euros.map { Price(amount: $0, currencyCode: "EUR") })
+                        euros: Decimal? = 45,
+                        packs: [OfferPack]? = nil) -> CoachOffer {
+        CoachOffer(id: id,
+                   name: name,
+                   minutes: minutes,
+                   price: euros.map { Price(amount: $0, currencyCode: "EUR") },
+                   packs: packs)
     }
 }
 

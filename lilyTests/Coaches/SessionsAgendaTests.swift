@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import lily
 
-/// My sessions' sections: what waits, what is ahead, what was called off and what is over, judged at one moment.
+/// My sessions' sections: what the caller must answer, what waits, what is ahead, what was called off and what is
+/// over, judged at one moment.
 struct SessionsAgendaTests {
     /// The fixture session's start; it runs for an hour.
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -43,6 +44,60 @@ struct SessionsAgendaTests {
 
         let after = SessionsAgenda(bookings: bookings, now: Self.start + .hour)
         #expect(after.upcoming.isEmpty && after.past == [session, request])
+    }
+
+    /// What stands first on My sessions and on Home: the confirmed session that comes first, whatever order the
+    /// bookings are held in. A request is not agreed yet, and one that was called off will not take place.
+    @Test func theNextSessionIsTheEarliestConfirmedOneThatHasNotEnded() {
+        let request = booking("request")
+        let sooner = booking("sooner", startsIn: .hour).approving(at: Self.before)
+        let later = booking("later", startsIn: 2 * .day).approving(at: Self.before)
+        let cancelled = booking("cancelled", startsIn: 30 * .minute).approving(at: Self.before).cancelling(by: .coach)
+        let bookings = [later, cancelled, request, sooner]
+
+        #expect(SessionsAgenda(bookings: bookings, now: Self.before).next == sooner)
+        #expect(SessionsAgenda(bookings: bookings, now: Self.start + 90 * .minute).next == sooner,
+                "a session under way is still the next one")
+        #expect(SessionsAgenda(bookings: bookings, now: Self.start + 2 * .hour).next == later, "once it ended, the one after")
+        #expect(SessionsAgenda(bookings: bookings, now: Self.start + 3 * .day).next == nil)
+        #expect(SessionsAgenda(bookings: [request, cancelled], now: Self.before).next == nil)
+    }
+
+    /// What the caller must answer: a new time their coach proposed that still stands, for a confirmed session
+    /// and for a request alike. The list points at them: each stands in the section of its status too.
+    @Test func aNewTimeTheCoachProposedIsTheCallersToAnswerAndStaysWhereItStood() {
+        let plain = booking("plain").approving(at: Self.before)
+        let sooner = booking("sooner", startsIn: .hour).approving(at: Self.before).proposed(by: .coach)
+        let later = booking("later", startsIn: 2 * .day).approving(at: Self.before).proposed(by: .coach)
+        let request = booking("request", startsIn: 3 * .day).proposed(by: .coach)
+
+        let agenda = SessionsAgenda(bookings: [plain, sooner, later, request], now: Self.before)
+
+        #expect(agenda.toAnswer == [sooner, later, request], "the nearest start first")
+        #expect(agenda.upcoming == [plain, sooner, later] && agenda.waiting == [request], "each still stands where it stood")
+        #expect(agenda.next == plain, "and the next session is the next one, proposal or none")
+        #expect(SessionsAgenda(bookings: [plain], now: Self.before).toAnswer.isEmpty)
+    }
+
+    /// A proposal of the caller's own waits for the coach, and one by a side this build cannot name is nobody's to
+    /// answer here. One that lapsed is none either: its own start passed, or the session's, which goes on
+    /// standing under Upcoming until it ends.
+    @Test func theCallersOwnProposalALapsedOneAndOneByAnUnknownSideAreNotToAnswer() {
+        let own = booking("own").approving(at: Self.before).proposed(by: .booker)
+        let foreign = booking("foreign", startsIn: .hour).approving(at: Self.before).proposed(by: .unknown("operator"))
+        let earlier = booking("earlier", startsIn: 2 * .day).approving(at: Self.before).proposed(by: .coach, movingBy: -1 * .day)
+        let begun = booking("begun", startsIn: 3 * .day).approving(at: Self.before).proposed(by: .coach)
+        let bookings = [own, foreign, earlier, begun]
+
+        #expect(SessionsAgenda(bookings: bookings, now: Self.before).toAnswer == [earlier, begun])
+
+        let proposedStart = Self.start + .day
+        #expect(SessionsAgenda(bookings: bookings, now: proposedStart - 1).toAnswer == [earlier, begun])
+        let lapsed = SessionsAgenda(bookings: bookings, now: proposedStart)
+        #expect(lapsed.toAnswer == [begun] && lapsed.upcoming == [earlier, begun], "the proposed time has passed")
+
+        let underWay = SessionsAgenda(bookings: bookings, now: Self.start + 3 * .day)
+        #expect(underWay.toAnswer.isEmpty && underWay.upcoming == [begun], "a session that began keeps its time")
     }
 
     @Test func whatIsOverSaysHowItStands() {

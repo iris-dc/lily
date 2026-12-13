@@ -4,7 +4,8 @@ import SwiftUI
 /// and the way to add one; a rule saved or deleted is stored at once. Under it "Single days": one week of the
 /// device's calendar as a grid of half hours, open ones glass and closed ones empty, a tap opening or closing
 /// that half hour on its date; a confirmed session is filled with the client's initials over its length, a
-/// request waiting is outlined and leads to the Coaching pane. A date with hours of its own carries a dot, and its
+/// request waiting is outlined and leads to the Coaching pane, and so does a half hour a proposed new time holds,
+/// which is dashed around the mark of a new time. A date with hours of its own carries a dot, and its
 /// date opens the way back to the general hours. The week's header stays in place while the rows scroll; it
 /// names the week's days from the first frame, and the hours fade in under it when the week answers.
 struct CoachingScheduleView: View {
@@ -65,7 +66,8 @@ struct CoachingScheduleView: View {
             heading(Copy.weekTitle, caption: Copy.weekCaption)
             CoachGridLegend(items: [.init(look: .free, title: Copy.open),
                                     .init(look: .booked(.first(span: 1)), title: Copy.booked),
-                                    .init(look: .requested(.first(span: 1)), title: Copy.requested)])
+                                    .init(look: .requested(.first(span: 1)), title: Copy.requested),
+                                    .init(look: .proposed, title: Copy.proposed)])
         }
     }
 
@@ -152,7 +154,8 @@ struct CoachingScheduleView: View {
     }
 
     /// What stands in a cell: an open or a closed half hour that can still change is a button that toggles it; a
-    /// request is a button that leads to it; a confirmed session and anything of the past only show.
+    /// request is a button that leads to it, and a half hour a proposed time holds one that leads to the booking
+    /// it is proposed for; a confirmed session and anything of the past only show.
     @ViewBuilder
     private func cell(_ cell: WeekGrid.Cell, day: Int, row: ClockTime) -> some View {
         switch cell {
@@ -174,6 +177,15 @@ struct CoachingScheduleView: View {
                 .accessibilityElement()
                 .accessibilityLabel(spoken(start, booking.shownBookerName, Copy.booked))
                 .accessibilityIdentifier(identifier("booked", day, row))
+        case .proposed(let booking, let start):
+            Button {
+                Task { await viewModel.tap(day: day, row: row) }
+            } label: {
+                CoachSlotCell(look: .proposed)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(spoken(start, booking.shownBookerName, Copy.proposed))
+            .accessibilityIdentifier(identifier("proposed", day, row))
         case .free, .taken:
             CoachSlotCell(look: .closed)
                 .accessibilityHidden(true)

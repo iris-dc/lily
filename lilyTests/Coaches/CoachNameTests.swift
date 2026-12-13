@@ -147,12 +147,13 @@ struct CoachNameTests {
     @Test func theFlowLeadsBackToTheNameWhenTheBackendAsksForOne() async {
         let wizard = makeWizard(store: harness.makeMyCoachStore())
         wizard.editor.draft = .fixture()
-        wizard.path = [.about, .offers, .place, .hours]
+        wizard.path = [.sports, .about, .offers, .place, .hours, .preview]
         repository.writeError = AppError.displayNameRequired
 
         await wizard.submit()
 
-        #expect(wizard.path == [.about] && !wizard.isDone && done.values.isEmpty && presentedError == .displayNameRequired)
+        #expect(wizard.path == [.sports, .about] && !wizard.isDone && done.values.isEmpty)
+        #expect(presentedError == .displayNameRequired)
         #expect(names.unsetNotes == 1 && names.renames.isEmpty && wizard.editor.draft.displayName.isEmpty)
         #expect(!wizard.allowsNext(from: .about) && wizard.blockingMessage(on: .about) == "Enter your name")
         #expect(harness.logger.count(in: .coaches, at: .warning, mentioning: "sent back to the name") == 1)
@@ -160,7 +161,7 @@ struct CoachNameTests {
 
         repository.writeError = nil
         wizard.editor.draft.displayName = "Ada Lovelace"
-        wizard.path = [.about, .offers, .place, .hours]
+        wizard.path = [.sports, .about, .offers, .place, .hours, .preview]
         await wizard.submit()
         #expect(wizard.isDone && done.values.count == 1 && names.renames == ["Ada Lovelace"])
     }
@@ -254,11 +255,11 @@ struct MockCoachNameTests {
             return draft
         }()
         _ = try await dependencies.profileRepository.updateDisplayName(AppConfig.DisplayName.backendDefault)
-        wizard.path = [.about, .offers, .place, .hours]
+        wizard.path = [.sports, .about, .offers, .place, .hours, .preview]
 
         await wizard.submit()
 
-        #expect(!wizard.isDone && wizard.path == [.about] && !dependencies.myCoach.isCoach)
+        #expect(!wizard.isDone && wizard.path == [.sports, .about] && !dependencies.myCoach.isCoach)
         #expect(dependencies.errorCenter.current?.error == .displayNameRequired)
         #expect(dependencies.profile.isDefaultName && wizard.editor.draft.displayName.isEmpty)
     }

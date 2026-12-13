@@ -1,8 +1,8 @@
 import Foundation
 
-/// One offer as its editor fills it: the name, the length the slider stands on, and the price as typed (empty is
-/// free), in the currency the coach picks beside it. `issues` mirrors the backend's limits, so an offer that passes
-/// never earns a 400.
+/// One offer as its editor fills it: the name, the length the slider stands on, the price as typed (empty is
+/// free), in the currency the coach picks beside it, and the packs it lists. `issues` and `packIssues` mirror the
+/// backend's limits, so an offer that passes never earns a 400.
 nonisolated struct CoachOfferDraft: Hashable, Sendable {
     enum Issue: CaseIterable, Hashable, Sendable {
         case nameMissing
@@ -19,6 +19,8 @@ nonisolated struct CoachOfferDraft: Hashable, Sendable {
     /// What the coach typed into the price field; empty or zero means free.
     var priceText = ""
     var currencyCode: String
+    /// Several sessions at one price, each a row of the editor; judged by `packIssues` (`OfferPackDraft.swift`).
+    var packs: [OfferPackDraft] = []
     /// The locale the price is typed in and seeded in, so the text and its amount always agree.
     let locale: Locale
 
@@ -39,6 +41,7 @@ nonisolated struct CoachOfferDraft: Hashable, Sendable {
         if let price = offer.price, !price.isFree {
             priceText = Price.inputText(price.amount, locale: locale)
         }
+        packs = Self.packDrafts(of: offer, locale: locale)
     }
 
     var trimmedName: String { name.trimmed }
@@ -59,11 +62,11 @@ nonisolated struct CoachOfferDraft: Hashable, Sendable {
         return found
     }
 
-    /// The offer as it is stored; `nil` while something is wrong with it.
+    /// The offer as it is stored, with its packs; `nil` while something is wrong with it or with them.
     var offer: CoachOffer? {
-        guard issues.isEmpty else { return nil }
+        guard issues.isEmpty, packIssues.isEmpty else { return nil }
         let price = isFree ? nil : amount.map { Price(amount: $0, currencyCode: currencyCode) }
-        return CoachOffer(id: id, name: trimmedName, minutes: clampedMinutes, price: price)
+        return CoachOffer(id: id, name: trimmedName, minutes: clampedMinutes, price: price, packs: storedPacks)
     }
 
     /// The slider's value: the length on the slider's own steps, whatever was stored.

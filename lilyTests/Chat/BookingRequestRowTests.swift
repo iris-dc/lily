@@ -45,8 +45,8 @@ struct BookingRequestRowTests {
         #expect(ChatTimeline.rows(ChatTimeline.Input(messages: [message], blockedUserIDs: ["sub-2"])).isEmpty)
     }
 
-    /// The row in one line, for whatever words a message: who asked for which offer.
-    @Test func theRowReadsAsOneLineAndMarksTheCoachesListsStale() throws {
+    /// Arriving live, the row marks the coaches' lists stale, and those alone.
+    @Test func theRowMarksTheCoachesListsStale() {
         let events = ChangeTracker()
         let tournaments = ChangeTracker()
         let coaches = ChangeTracker()
@@ -56,7 +56,6 @@ struct BookingRequestRowTests {
                                    tournamentChanges: tournaments,
                                    coachChanges: coaches)
         let content = SystemRowContent(links: links, groupID: "d1", logger: SpyLogger())
-        #expect(content.text(for: try row()) == "Piotr asks for Private lesson")
 
         content.recordChange(for: .bookingRequested)
         #expect(coaches.version == 1 && events.version == 0 && tournaments.version == 0)

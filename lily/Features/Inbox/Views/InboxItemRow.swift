@@ -4,7 +4,8 @@ import SwiftUI
 /// once): an invite into a group or a tournament with Accept / Decline while it is open and its status once it is not,
 /// or a reminder that opens its game or its match's tournament. The parts are `InboxCardParts.swift`, the tournament
 /// cards `InboxItemRow+Tournaments.swift`, the event invite `InboxItemRow+Events.swift`, the deletion notices
-/// `InboxItemRow+Notices.swift`, the booking notices `InboxItemRow+Bookings.swift`. The body switches on the kind, so a case added to `InboxItemKind` fails to
+/// `InboxItemRow+Notices.swift`, the booking notices `InboxItemRow+Bookings.swift`, the pack notices
+/// `InboxItemRow+Packs.swift`. The body switches on the kind, so a case added to `InboxItemKind` fails to
 /// compile here until it has a card; a kind this build cannot draw renders nothing, as does a known kind whose payload
 /// is missing.
 struct InboxItemRow: View {
@@ -41,9 +42,14 @@ struct InboxItemRow: View {
             if let payload = item.groupOwnershipTransferred {
                 GroupOwnershipCard(item: item, payload: payload, viewModel: viewModel)
             }
-        case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder:
+        case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder,
+             .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes:
             if let booking = item.booking {
                 BookingNoticeCard(item: item, booking: booking, viewModel: viewModel)
+            }
+        case .packRequested, .packApproved, .packDeclined, .packClosed:
+            if let pack = item.pack {
+                PackNoticeCard(item: item, pack: pack, viewModel: viewModel)
             }
         case .unknown:
             EmptyView()

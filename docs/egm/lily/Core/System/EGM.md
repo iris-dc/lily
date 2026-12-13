@@ -7,12 +7,15 @@ Source: `lily/Core/System/`
 Thin wrappers over Foundation and UIKit system services: a seam over the clipboard (`Interfaces/`, `Implementations/`)
 and three `nonisolated` extensions used across features: the next full hour of a calendar, a file removal that treats
 a missing file as nothing to do, and the minute, the hour and the day a fixture, a session's length or a config
-value is built from.
+value is built from. Since 2026-12-11 also a seam over the system's calendar editor (`Interfaces/`,
+`Implementations/`) with the value the editor is filled in from (`Models/`): a session's page offers "Add to
+calendar" through it, and the app asks for no calendar access.
 
 ## Interface
 
-- Children: [Interfaces](./Interfaces/EGM.md) (`Pasteboard`), [Implementations](./Implementations/EGM.md)
-  (`SystemPasteboard`).
+- Children: [Interfaces](./Interfaces/EGM.md) (`Pasteboard`; `CalendarEditing`, 2026-12-11),
+  [Implementations](./Implementations/EGM.md) (`SystemPasteboard`; `SystemCalendarEditor`, 2026-12-11),
+  [Models](./Models/EGM.md) (`CalendarDraft`, 2026-12-11).
 - `nonisolated extension Calendar { func nextFullHour(after date: Date) -> Date }`
   [`lily/Core/System/Calendar+NextFullHour.swift:Calendar.nextFullHour(after:)`].
 - `nonisolated extension FileManager { func removeItemIfPresent(at url: URL) throws }`
@@ -38,3 +41,5 @@ value is built from.
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/System`:
   `CalendarNextFullHourTests`, `FileManagerRemoveIfPresentTests`, `TimeIntervalUnitsTests`)
+- The calendar editor has no suite there (2026-12-11): what is pinned, and what is not, is in the children's
+  contracts.

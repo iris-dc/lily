@@ -2,10 +2,13 @@ import Foundation
 
 /// The coaches of a mock run, the world the plan's fixtures name, around Berlin and relative to now: six coaches at
 /// real places (Marta with three offers, two pages of reviews and some of her coming half hours taken; Daniel new,
-/// with no review yet), the caller's own bookings (`+Bookings`: a request waiting with Marta, a confirmed session
-/// with Aylin, and a session with Marta that ended yesterday and is still to be reviewed) and, when the caller is a
-/// coach (`-mock-coach`), their own coach with two requests waiting and a confirmed session. The caller is
-/// `callerMarker` in every stored row; the repository swaps in whoever is signed in when it answers.
+/// with no review yet; Marta, Aylin and Tomasz with a meeting point; Marta's private lesson and Aylin's running
+/// form check with packs, `+Packs`), the caller's own bookings (`+Bookings`: a
+/// request waiting with Marta, a confirmed session with Aylin, a session with Marta that ended yesterday and is
+/// still to be reviewed, a confirmed one Marta proposed a new time for and an earlier one she wrote notes on) and,
+/// when the caller is a coach (`-mock-coach`), their own coach with two requests waiting, a confirmed session and
+/// one a client proposed a new time for. The caller is `callerMarker` in every stored row; the repository swaps
+/// in whoever is signed in when it answers.
 nonisolated enum MockCoachFixtures {
     /// Stands for the caller wherever a fixture names them, the marker the other mocks use.
     static let callerMarker = MockTournamentFixtures.callerMarker
@@ -27,6 +30,15 @@ nonisolated enum MockCoachFixtures {
     static let callerLessonID = offerID("63616c6c", 1)
     static let martaAbout = "I played on the WTA tour for six years and have coached adults and juniors since 2019. "
         + "Sessions are built around one thing you want to fix, with video of your stroke at the end."
+    static let martaMeetingPoint = "Court 4, behind the clubhouse"
+    static let aylinMeetingPoint = "Märchenbrunnen, by the fountain steps"
+    static let tomaszMeetingPoint = "Reception desk, first floor"
+    /// The caller's own coach: where they meet people, and what they usually send with an approval.
+    static let callerMeetingPoint = "Clubhouse door, court 3"
+    static let callerInvitation = "We meet at the clubhouse door. Bring water and flat shoes."
+    /// What Aylin sent when she approved the caller's session.
+    static let aylinInvitation = "See you there! We meet at the Märchenbrunnen, by the fountain steps. "
+        + "Bring running shoes and a bottle of water."
 
     static var zone: TimeZone { TimeZone(identifier: timeZone) ?? .gmt }
     private static let weekdaysMondayToFriday = Array(1...5)
@@ -45,6 +57,10 @@ nonisolated enum MockCoachFixtures {
         /// How many reviews gave one to five stars.
         let stars: [Int]
         let sessions: Int
+        /// Where exactly the coach meets people at the place; most name none.
+        var meetingPoint: String?
+        /// What the coach usually sends with an approval: the caller's own coach alone has one to read.
+        var invitation: String?
     }
 
     static let templates: [Template] = [
@@ -54,12 +70,13 @@ nonisolated enum MockCoachFixtures {
                  headline: "Former WTA-ranked player, all levels",
                  about: martaAbout,
                  place: place("Tennis Club Tiergarten", 52.5183, 13.3398),
-                 offers: [offer(martaPrivateLessonID, "Private lesson", 60, 45),
+                 offers: [offer(martaPrivateLessonID, "Private lesson", 60, 45, packs: martaPrivateLessonPacks),
                           offer(martaExtendedSessionID, "Extended session", 90, 60),
                           offer(martaJuniorLessonID, "Junior lesson", 45, 30)],
                  hours: [hours([1, 2, 4], 16, 21), hours([6], 9, 14)],
                  stars: [0, 0, 0, 3, 35],
-                 sessions: 214),
+                 sessions: 214,
+                 meetingPoint: martaMeetingPoint),
         Template(id: jonasID,
                  name: "Jonas Weber",
                  types: [.football],
@@ -77,11 +94,12 @@ nonisolated enum MockCoachFixtures {
                  headline: "Mobility and running form",
                  about: "Yoga teacher and marathon runner. I look at how you move before how fast you go.",
                  place: place("Volkspark Friedrichshain", 52.5286, 13.4336),
-                 offers: [offer(aylinRunningFormID, "Running form check", 60, 30),
+                 offers: [offer(aylinRunningFormID, "Running form check", 60, 30, packs: aylinRunningFormPacks),
                           offer(offerID("61796c69", 2), "Mobility session", 45, 25)],
                  hours: [hours([2, 4], 7, 10), hours([6, 7], 8, 12)],
                  stars: [0, 0, 0, 0, 12],
-                 sessions: 41),
+                 sessions: 41,
+                 meetingPoint: aylinMeetingPoint),
         Template(id: tomaszID,
                  name: "Tomasz Nowak",
                  types: [.padel],
@@ -92,7 +110,8 @@ nonisolated enum MockCoachFixtures {
                           offer(offerID("746f6d61", 2), "Intro lesson", 60, 35)],
                  hours: [hours(weekdaysMondayToFriday, 12, 20)],
                  stars: [0, 1, 3, 7, 43],
-                 sessions: 302),
+                 sessions: 302,
+                 meetingPoint: tomaszMeetingPoint),
         Template(id: lenaID,
                  name: "Lena Fischer",
                  types: [.swimming],
@@ -115,8 +134,8 @@ nonisolated enum MockCoachFixtures {
                  sessions: 0),
     ]
 
-    /// The caller's own coach under `-mock-coach`: its three approved fixture sessions are its count, nobody has
-    /// reviewed it yet.
+    /// The caller's own coach under `-mock-coach`: its four approved fixture sessions are its count, nobody has
+    /// reviewed it yet, and it has a meeting point and a usual invitation.
     static var callerTemplate: Template {
         Template(id: callerMarker,
                  name: AppBranding.Groups.Create.mockOwnerName,
@@ -124,13 +143,16 @@ nonisolated enum MockCoachFixtures {
                  headline: "Club coach for adults, beginners welcome",
                  about: "",
                  place: place("Tennisplätze Monbijoupark", 52.5236, 13.3975),
-                 offers: [offer(callerLessonID, "Lesson", 60, 40)],
+                 offers: [offer(callerLessonID, "Lesson", 60, 40, packs: callerLessonPacks)],
                  hours: [hours(weekdaysMondayToFriday, 17, 21), hours([6], 9, 13)],
                  stars: [0, 0, 0, 0, 0],
-                 sessions: 3)
+                 sessions: 4,
+                 meetingPoint: callerMeetingPoint,
+                 invitation: callerInvitation)
     }
 
-    /// The coaches as the mock stores them, by id: general hours included, `nextFreeAt` left to the read.
+    /// The coaches as the mock stores them, by id: general hours and the usual invitation included, which the
+    /// read hands to the owner alone, `nextFreeAt` left to the read.
     static func coaches(now: Date, callerIsCoach: Bool) -> [String: Coach] {
         let all = templates + (callerIsCoach ? [callerTemplate] : [])
         let made = all.enumerated().map { index, template in
@@ -140,23 +162,31 @@ nonisolated enum MockCoachFixtures {
                   about: template.about,
                   types: template.types,
                   place: template.place,
+                  meetingPoint: template.meetingPoint,
                   timeZone: timeZone,
                   offers: template.offers,
                   rating: CoachRating(distribution: template.stars),
                   sessionCount: template.sessions,
                   availableDays: template.hours.availableDays,
                   weeklyHours: template.hours,
+                  invitationText: template.invitation,
                   createdAt: now.addingTimeInterval(-TimeInterval(index + 1) * .day * Double(daysPerWeek)))
         }
         return Dictionary(uniqueKeysWithValues: made.map { ($0.id, $0) })
     }
 
     /// The first date after today, in the coaches' zone, that falls on `weekday` (ISO, Monday 1), at `hour`: the
-    /// plan's "next Tuesday 18:00", never today's.
-    static func next(_ weekday: Int, at hour: Int, after now: Date) -> Date {
+    /// plan's "next Tuesday 18:00", never today's. `weeksLater` moves it on by whole weeks, past the week that
+    /// holds today whatever day that is.
+    static func next(_ weekday: Int, at hour: Int, after now: Date, weeksLater: Int = 0) -> Date {
         let today = CalendarDay(now, in: zone)
         let ahead = (weekday - today.weekday + daysPerWeek - 1) % daysPerWeek + 1
-        return instant(today.adding(days: ahead), hour)
+        return instant(today.adding(days: ahead + weeksLater * daysPerWeek), hour)
+    }
+
+    /// `hour` on the coaches' clock, `days` days after the date `moment` falls on there.
+    static func clockTime(_ hour: Int, daysAfter days: Int, _ moment: Date) -> Date {
+        instant(CalendarDay(moment, in: zone).adding(days: days), hour)
     }
 
     /// `days` days before today, in the coaches' zone, at `hour`.
@@ -186,8 +216,13 @@ nonisolated enum MockCoachFixtures {
         EventLocation(name: name, coordinate: Coordinate(latitude: latitude, longitude: longitude))
     }
 
-    private static func offer(_ id: String, _ name: String, _ minutes: Int, _ euros: Decimal) -> CoachOffer {
-        CoachOffer(id: id, name: name, minutes: minutes, price: Price(amount: euros, currencyCode: currencyCode))
+    /// `packs` are the ones the offer lists (`+Packs`); most list none.
+    private static func offer(_ id: String,
+                              _ name: String,
+                              _ minutes: Int,
+                              _ euros: Decimal,
+                              packs: [OfferPack]? = nil) -> CoachOffer {
+        CoachOffer(id: id, name: name, minutes: minutes, price: Price(amount: euros, currencyCode: currencyCode), packs: packs)
     }
 
     private static func hours(_ days: [Int], _ from: Int, _ to: Int) -> WeeklyHours {

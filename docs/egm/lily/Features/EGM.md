@@ -28,7 +28,9 @@ switches only with the feature on, and since the review-fix pass of the same day
 parameter in Inbox (`InboxItem.isVisible`: a booking notice is hidden), in Chat (`ChatTimeline.Input.showsBookings`:
 a conversation draws no request card) and in `lily/Core/Push` (`PushPayload.tap(from:coaches:)`: a booking
 notification opens nothing), while the Coaches feature's `BookingNoticeOpener` asks `AppNavigation.shows(.coaches)`
-and opens nothing in a build without the tab. The flags are read by the
+and opens nothing in a build without the tab. Since 2026-12-12 (Phase 4 of the coaches round) the same three
+defaults cover a pack of sessions: its four inbox notices are hidden, its `pack_update` row is not drawn and a
+notification about one opens nothing. The flags are read by the
 callers that show or route to a gated
 feature (Shell, Events, Create (`CreationWizardPolicy.Flags.current`), the Landing intro slides, `ShellCommands`
 and `AppNavigation` outside this folder); inside the
@@ -88,11 +90,28 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   `ChatViewModel` both write; a chat coming back on screen reads what its info screen did to the room from Mine
   (`resumeFromMine`, 2026-12-01). Since 2026-12-07 a session asked of a coach shows in the conversation between
   the two as a card (a system row of kind `booking_requested` with its `BookingRef`) that opens the Coaches pane
-  of the reader's side.
+  of the reader's side (since 2026-12-11 the session's own page over that pane). Since 2026-12-11 (Phase 2 of
+  the coaches round) what became of the session is a card too (a row of kind `booking_update`: approved,
+  declined, cancelled), a tap on either card records no change of the coaches' lists, and a screen that is not
+  the room's chat sends into a room by the chat's rules through `RoomMessageSending`. Since 2026-12-12 (Phase 3)
+  a new time proposed, accepted, declined or taken back and the coach's notes are cards as well (five more
+  events of `booking_update`); a row about a new time does not say which side posted it, so the side a tap
+  opens the session for is settled by `BookingSideReader`: the row, the booking's other rows, then what the
+  app holds of the caller's bookings and coach. Since 2026-12-12 (Phase 4) what becomes of a pack of sessions
+  is a card too (a row of the new kind `pack_update` with its `PackRef` and a `PackEvent`: requested, approved,
+  declined, cancelled, closed); the whole card opens the pane of the reader's side through `PackNoticeOpening`,
+  My sessions for the person who asked and Coaching for the coach.
 - Inbox: [`./Inbox/EGM.md`](./Inbox/EGM.md) - the iskra conversation pinned on the Chats tab with group and tournament
   invites and game and match reminders, from `/api/me/inbox` into `InboxStore`, the one source, cleared on sign-out.
   Since 2026-12-07 it also holds a booking's notices (requested, approved, declined, cancelled, reminder), cards
-  that answer nothing and open the Coaches pane of the side they were written for.
+  that answer nothing and open the Coaches pane of the side they were written for (since 2026-12-11 the
+  session's own page over that pane). Since 2026-12-12 (Phase 3) four more: a new time proposed, accepted and
+  declined, and the coach's notes; a card now opens on the caller's own side of the booking, read off the
+  notice's two parties, since a new time is proposed and answered by either side. Since 2026-12-12 (Phase 4)
+  four more, about a pack of sessions (`pack_requested` to the coach, `pack_approved` and `pack_declined` to
+  the person who asked, `pack_closed` to the other side; `PackNoticePayload`), which open the pane of the
+  reader's side through `PackNoticeOpening`, a protocol this feature declares and the Coaches feature's
+  `BookingNoticeOpener` meets.
 - People: [`./People/EGM.md`](./People/EGM.md) - every person named in the app opens a profile with a Message button,
   their bio, and the groups, games and tournaments in common; Message opens a direct conversation, a two-member group of
   kind `direct` derived once per pair.
@@ -138,7 +157,32 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   called off before their time in a section of their own, between the upcoming and the past ones; both week
   grids draw one mark for the hours their rows skip (`CoachGridGap`), which on the coach's own grid is a button
   that draws them as rows; the review sheet goes down with the profile sheet for a screen shown under it
-  (`ReviewPrompt.lower()`); and in a build without the tab a notice opens nothing and nothing is raised.
+  (`ReviewPrompt.lower()`); and in a build without the tab a notice opens nothing and nothing is raised. The
+  second round (2026-12-11). Phase 1, the app alone: a session has a page of its own, which every session card
+  and every notice opens over the pane of the reader's side, and the ways into coaching are a card on Find and
+  a row on Profile. Phase 2, with the backend: a request that went through says so on its sheet, with "Say
+  hello" to the coach; Approve raises an invitation that goes with the approval, and the coach can keep a
+  usual text for it; a coach has a meeting point, which a booking keeps as it stood at the request; and a
+  coach's page has a link (`CoachShareLink`), handed out as text and as a QR code drawn on the device and
+  opened by `CoachLinkRouter` on the Coaches tab, for a guest too. Phase 3 (2026-12-12), with the backend: a
+  session can be moved and has notes. Either side of a confirmed session, and the coach of a request, proposes
+  another start from the session's page, picked on a page of the starts the booking itself could move to; the
+  other side accepts or declines on that page, and the proposer may take it back. What waits for the caller's
+  answer stands under "To answer" on My sessions and on Coaching and counts in the panes' titles, read off
+  lists that are held already. The coach of a finished session writes notes and homework that both sides
+  read on its page, and reaches finished sessions under "Recent sessions" on the Coaching pane. Phase 4
+  (2026-12-12), with the backend: session packs, several sessions of one offer agreed at one price; the app
+  takes no payment and a pack never expires. A coach lists up to three packs on an offer, in the offer's editor
+  and in the become-a-coach flow (`OfferPack`, `OfferPackDraft`, `CoachOfferPacksSection`). A player asks for
+  one from the coach's page (`PackRequestSheet`, which turns into `PackRequestSentPage`), the coach answers the
+  request under "To answer" on the Coaching pane, whose "Packs" section lists the running ones with Close, and
+  the player finds theirs under "My packs" on My sessions and books from one, with a switch to pay for that
+  session by itself. A fourth repository, `PackRepository` over `/api/me/packs` and `/api/coaches/{id}/packs`,
+  has the mock world behind it as the other three; `MyPacksStore` is the one source of the caller's packs on
+  both sides, read quietly where it only feeds a count or stands beside another screen, and `PackWriter` the
+  one place a pack is written from, while a session from a pack is an ordinary booking that names it
+  (`BookingRequest.packID`) and moves the pack's count in the store as it is written. A card, a notice and a
+  notification about a pack land on the pane of the reader's side, behind `PackNoticeOpening`.
 - Profile: [`./Profile/EGM.md`](./Profile/EGM.md) - the profile sheet (presented from the shell's corner button since
   2026-11-07) and the caller's backend profile: the name other players see (chosen on a card and the page it pushes;
   the backend's "Player" until the user picks one) and the "About you" bio (a card and page of its own) with a link

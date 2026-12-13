@@ -12,19 +12,15 @@ nonisolated extension AppConfig {
         static let maxChats = 100
     }
 
-    /// A group chat's invite link, `https://<host>/join#<token>`. The token rides in the fragment, which no browser
-    /// sends, and is a secret: whoever holds it may join, so it goes into request bodies only and into no log line.
+    /// A group chat's invite link, `https://<AssociatedLinks.host>/join#<token>`. The token rides in the fragment,
+    /// which no browser sends, and is a secret: whoever holds it may join, so it goes into request bodies only and
+    /// into no log line.
     enum InviteLinks {
-        static let scheme = "https"
-        /// The one host a link is honoured on, the associated domain of the app's entitlement.
-        static let host = "api.iskra.red"
         static let path = "/join"
         /// 128 random bits as base64url without padding, the backend's pattern.
         static let tokenPattern = "^[A-Za-z0-9_-]{22}$"
         /// What a link or a token prints as, so an interpolation by mistake discloses nothing.
         static let redacted = "<redacted>"
-        /// How long the Copy button reads "Copied".
-        static let copiedDuration: Duration = .seconds(2)
     }
 }
 
