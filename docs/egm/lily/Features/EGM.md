@@ -82,7 +82,8 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   50 people started from the Chats tab's compose button, the people added directly from the caller's invite
   candidates; a chat is a group of kind `group_chat`, so this folder holds only what a chat has of its own —
   `GroupChatRepository` (create, candidates, add, rename and, since 2026-12-02, the invite link's read, reset,
-  preview and join over `/api/group-chats`), the compose, add-people, rename and invite link sheets, the join sheet
+  preview and join over `/api/group-chats`; the link is written on `iskra.red` and opened on that host and on
+  `api.iskra.red` since 2026-12-13), the compose, add-people, rename and invite link sheets, the join sheet
   a link opens from the root and the info screen — while the room itself is Chat's and leaving, removing and deleting stay on
   `GroupRepository`; no feature flag of its own.
 - Chat: [`./Chat/EGM.md`](./Chat/EGM.md) - the Chats tab and one open room: transcript, composer, replies, polls, pins,
@@ -191,7 +192,8 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   `ProfileRepository` (`GET` and `PUT /api/profile`); the profile also holds the caller's interests, shown and edited
   on a card of the Interests feature. Everything the sheet opens is a page pushed on its stack, never a second sheet
   (2026-12-03, one layer of sheets; the editors, the contact form, the delete flow and the guest's sign-in were sheets
-  over it before).
+  over it before). One way leads out of the sheet since 2026-12-13: Activity lists the caller's finished coach
+  sessions (`SessionHistoryReading`), and such a row lowers the sheet for the session's page on the Coaches tab.
 - Interests: [`./Interests/EGM.md`](./Interests/EGM.md) - the sports a user says they are into (2026-12-01): asked
   once, of an account that registers on this device (2026-12-02; an account that existed and signs in is never
   asked), on a page the root draws over the shell, its tabs emptied under it (`InterestsPrompt` decides

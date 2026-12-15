@@ -28,7 +28,7 @@ struct NewTimeRefusalTests {
 
         #expect(!refused && !viewModel.hasLeft && !viewModel.isProposing && harness.left.values.isEmpty)
         #expect(harness.presentedError == .slotUnavailable)
-        #expect(bookings.moveSlotRequests.count == 2, "the starts are read again")
+        #expect(bookings.moveSlotRequests.count == 3, "the starts are read again")
         #expect(viewModel.grid?.cell(day: 1, row: CoachTime.time("18:00")) == .taken(startsAt: Harness.tuesdayAtSix))
         #expect(viewModel.selectedStart == nil, "the choice went with the start")
         #expect(logger.count(in: .ui, at: .info, mentioning: "Presenting error") == 1, "one popup")
@@ -59,7 +59,7 @@ struct NewTimeRefusalTests {
 
         await viewModel.load()
         let again = await viewModel.propose()
-        #expect(!again && bookings.moveSlotRequests.count == 1 && bookings.sessionChanges.count == 1)
+        #expect(!again && bookings.moveSlotRequests.count == 2 && bookings.sessionChanges.count == 1)
     }
 
     /// The session was called off meanwhile, or its start passed while the page stood open: either refusal
@@ -93,7 +93,7 @@ struct NewTimeRefusalTests {
         let refused = await viewModel.propose()
 
         #expect(!refused && viewModel.hasLeft && harness.presentedError == .bookingNotFound)
-        #expect(harness.left.values == [nil] && bookings.moveSlotRequests.count == 1)
+        #expect(harness.left.values == [nil] && bookings.moveSlotRequests.count == 2)
     }
 
     /// The same when the starts themselves answer that the booking is gone: reported, and the page is left;
@@ -120,7 +120,7 @@ struct NewTimeRefusalTests {
         let refused = await viewModel.propose()
 
         #expect(!refused && !viewModel.hasLeft && harness.left.values.isEmpty)
-        #expect(harness.presentedError == .slotUnavailable && bookings.moveSlotRequests.count == 2)
+        #expect(harness.presentedError == .slotUnavailable && bookings.moveSlotRequests.count == 3)
         #expect(logger.count(in: .ui, at: .info, mentioning: "Presenting error") == 1, "the read after a refusal is quiet")
     }
 }

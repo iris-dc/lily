@@ -14,8 +14,8 @@ struct NewTimeViewModelTests {
     private var logger: SpyLogger { harness.coaching.logger }
 
     /// The page opens where the session stands and reads the starts this booking could move to, as the coach's
-    /// dates: the booking's own read, never the one a new request picks from. The session's own hour reads as
-    /// taken.
+    /// dates, the week after in the same request and then the week before, a page in as it is: the booking's
+    /// own read, never the one a new request picks from. The session's own hour reads as taken.
     @Test func thePageOpensOnTheSessionsWeekAndReadsTheStartsTheBookingCouldMoveTo() async throws {
         let session = harness.seedSession()
         let viewModel = harness.makeViewModel(for: session)
@@ -25,8 +25,9 @@ struct NewTimeViewModelTests {
         await viewModel.load()
         await viewModel.load()
 
-        let asked = MoveSlotRequest(bookingID: "session", from: CoachTime.day("2026-12-07"), days: 7)
-        #expect(bookings.moveSlotRequests == [asked], "an answer in hand is kept")
+        let asked = MoveSlotRequest(bookingID: "session", from: CoachTime.day("2026-12-07"), days: 14)
+        let before = MoveSlotRequest(bookingID: "session", from: CoachTime.day("2026-11-30"), days: 7)
+        #expect(bookings.moveSlotRequests == [asked, before], "an answer in hand is kept")
         let grid = try #require(viewModel.grid)
         #expect(grid.cell(day: 1, row: CoachTime.time("16:00")) == .taken(startsAt: Harness.sessionStart))
         #expect(grid.cell(day: 1, row: CoachTime.time("18:00")) == .free(startsAt: Harness.tuesdayAtSix))
@@ -71,8 +72,8 @@ struct NewTimeViewModelTests {
     }
 
     /// A free start is chosen, the chosen one let go by a second tap; a taken start, the session's own hour
-    /// among them, is no choice. The session keeps its length, and another week lets the choice go.
-    @Test func onlyAFreeStartOfTheWeekOnScreenCanBeChosen() async {
+    /// among them, is no choice. The session keeps its length, and the choice stays while its week is off screen.
+    @Test func onlyAFreeStartCanBeChosenAndItStaysWhileItsWeekIsOffScreen() async {
         let viewModel = await harness.makeLoadedViewModel(for: harness.seedSession())
 
         viewModel.tap(Harness.sessionStart, free: false)
@@ -89,7 +90,9 @@ struct NewTimeViewModelTests {
 
         viewModel.tap(Harness.tuesdayAtSix)
         viewModel.showNextWeek()
-        #expect(viewModel.selectedStart == nil && viewModel.week.first == CoachTime.day("2026-12-14"))
+        #expect(viewModel.selectedStart == Harness.tuesdayAtSix && viewModel.week.first == CoachTime.day("2026-12-14"))
+        #expect(viewModel.selectedEnd == Harness.tuesdayAtSix + .hour)
+        #expect(viewModel.isSelected(.free(startsAt: Harness.tuesdayAtSix)))
     }
 
     /// The chosen start is proposed through the booking writer; with the booking in hand the page is left, once,
@@ -110,7 +113,7 @@ struct NewTimeViewModelTests {
 
         await viewModel.load()
         let again = await viewModel.propose()
-        #expect(!again && bookings.moveSlotRequests.count == 1 && bookings.sessionChanges.count == 1)
+        #expect(!again && bookings.moveSlotRequests.count == 2 && bookings.sessionChanges.count == 1)
         #expect(bookings.lookedUpIDs.isEmpty, "a proposal that landed asks nothing more of the booking")
         #expect(logger.count(in: .coaches, at: .info, mentioning: "New time of booking session proposed by the booker") == 1)
     }
@@ -136,7 +139,8 @@ struct NewTimeViewModelTests {
         #expect(!landed && bookings.sessionChanges.isEmpty && harness.left.values.isEmpty)
     }
 
-    /// A second tap while the proposal is out is dropped, and the choice and the week stand meanwhile.
+    /// A second tap while the proposal is out is dropped, and the choice stands meanwhile, whatever week the
+    /// pages turn to.
     @Test func aSecondTapWhileTheProposalIsOutIsDropped() async {
         let viewModel = await harness.makeLoadedViewModel(for: harness.seedSession())
         viewModel.tap(Harness.tuesdayAtSix)
@@ -149,7 +153,7 @@ struct NewTimeViewModelTests {
         viewModel.tap(Harness.saturdayAtNine)
         viewModel.showNextWeek()
         #expect(!second && viewModel.selectedStart == Harness.tuesdayAtSix)
-        #expect(viewModel.week.first == CoachTime.day("2026-12-07"))
+        #expect(viewModel.week.first == CoachTime.day("2026-12-14"), "the pages still turn; the choice is what stands")
 
         harness.writes.proposalHold.release()
         let landed = await first.value
@@ -157,7 +161,7 @@ struct NewTimeViewModelTests {
     }
 
     /// A change to anything of coaches makes the kept answers stale: the week on screen is read again, its old
-    /// grid staying up meanwhile.
+    /// grid staying up meanwhile; the week before, read as the page opened, is not.
     @Test func aChangeAnywhereReadsTheWeekAgainAndKeepsItsGridMeanwhile() async {
         let viewModel = await harness.makeLoadedViewModel(for: harness.seedSession())
         let before = viewModel.loadKey
@@ -167,7 +171,7 @@ struct NewTimeViewModelTests {
         harness.answer([CoachSlot(startsAt: Harness.tuesdayAtSix, free: false)])
         await viewModel.load()
 
-        #expect(bookings.moveSlotRequests.count == 2)
+        #expect(bookings.moveSlotRequests.count == 3)
         #expect(viewModel.grid?.cell(day: 1, row: CoachTime.time("18:00")) == .taken(startsAt: Harness.tuesdayAtSix))
     }
 

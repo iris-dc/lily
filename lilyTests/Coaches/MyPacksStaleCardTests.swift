@@ -85,24 +85,24 @@ struct MyPacksStaleCardTests {
         #expect(harness.presentedError == nil)
     }
 
-    /// The section's arrival is the first answer of the packs' read: a card that leaves afterwards is no
-    /// arrival, and a read that failed with nothing to show is a phase of its own.
-    @Test func theSectionsArrivalFollowsTheReadAndNotTheCards() async {
+    /// The pane moves its cards on which packs are listed: the first answer of the packs' read brings its card
+    /// in, a request taken back leaves the list at once, and a read that failed lists nothing.
+    @Test func theCardsFollowWhichPacksAreListed() async {
         let waiting = harness.waitingPack()
         harness.seed(waiting)
         let viewModel = harness.makeMyPacksViewModel()
-        #expect(viewModel.phase == .waiting)
+        #expect(viewModel.listings.isEmpty, "nothing is listed before the read answers")
 
         await viewModel.load()
-        #expect(viewModel.phase == .arrived && viewModel.listings.count == 1)
+        #expect(viewModel.listings.map(\.id) == [waiting.id])
         await viewModel.confirm(.withdraw(waiting))
-        #expect(viewModel.phase == .arrived && viewModel.listings.isEmpty)
+        #expect(viewModel.listings.isEmpty, "the withdrawn request's card has left")
 
         let offline = PlayerPackHarness()
         offline.packs.listError = AppError.network
         let unread = offline.makeMyPacksViewModel()
         await unread.load()
-        #expect(unread.phase == .failed && offline.presentedError == .network)
+        #expect(unread.listings.isEmpty && offline.presentedError == .network)
     }
 
     /// The meter fills what the pack has left, within its bounds whatever counts the backend sent.

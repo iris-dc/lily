@@ -71,6 +71,23 @@ struct MyCoachStoreTests {
         #expect(store.isCoach && store.loadFailed && harness.errorCenter.current?.error == .coachesUnavailable)
     }
 
+    /// A read made beside a screen that tells its own failures reports nothing, also when it asks again inside
+    /// the wait after a failure; the next reader that is not quiet is told, once.
+    @Test func aQuietReadReportsNothingAndAQuietReloadAsksInsideTheWait() async {
+        repository.loadError = AppError.coachesUnavailable
+        let store = harness.makeMyCoachStore()
+
+        await store.loadIfStale(quietly: true)
+        await store.loadIfStale(quietly: true)
+        #expect(repository.loadCount == 1 && store.loadFailed && !store.hasLoaded, "the wait after a failure")
+        await store.reload(quietly: true)
+        #expect(repository.loadCount == 2 && harness.errorCenter.current == nil, "asked again, and nothing reported")
+
+        await store.loadIfStale()
+        #expect(repository.loadCount == 2 && harness.errorCenter.current?.error == .coachesUnavailable)
+        #expect(harness.logger.count(in: .ui, at: .info, mentioning: "Presenting error") == 1, "told once")
+    }
+
     @Test func aGuestIsClearedWithoutARequestAndTheSessionsEndClears() async {
         repository.stored = own
         let store = harness.makeMyCoachStore()
@@ -163,6 +180,21 @@ struct MyCoachStoreTests {
         other.headline = "Another headline"
         #expect(await store.save(other) == .notStored, "the read-back shows the old headline: it did not land")
         #expect(harness.errorCenter.current?.error == .network && store.coach?.headline == "Club coach for adults")
+    }
+
+    /// A coach without a venue is stored at a coarser spot than the one sent, so the coach read back never
+    /// equals the draft's spot: the save is recognised as landed all the same.
+    @Test func aLostAnswerOfASaveWithoutAVenueIsRecognisedAsLanded() async {
+        let store = harness.makeMyCoachStore()
+        var draft = CoachDraft.fixture(coordinate: Coordinate(latitude: 54.3521, longitude: 18.6466))
+        draft.venueName = ""
+        repository.lostAnswerError = AppError.network
+
+        let saved = await store.save(draft)
+
+        #expect(saved.coach?.coordinate == Coordinate(latitude: 54.35, longitude: 18.65), "coarser than it was sent")
+        #expect(saved.coach?.venueName == nil && store.isCoach && harness.errorCenter.current == nil)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "landed despite") == 1)
     }
 
     /// One date's hours: set, reset, each told to the siblings and logged; a lost answer is read off the schedule.

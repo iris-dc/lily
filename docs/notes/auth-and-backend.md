@@ -387,3 +387,27 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   of that evening nothing could be run on a simulator (`build-test-and-simulator.md`, same date): the tree
   compiles for all three targets and lints, and the unit numbers are owed. Contracts: `docs/egm/lily/Core/Changes`,
   `Core/Networking`, `Core/Errors`.
+- **The backend answers on a second host, the site's, and the round rolls out Laurel, then rose, then the app
+  (2026-12-13, corrections after the coaches round on a phone; the app's side of the links is in
+  `shell-and-navigation.md` and `groups.md`, same date).** Nothing is committed, pushed or deployed by this
+  entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  **The site host.** Laurel answers for `iskra.red` on the same load balancer as `api.iskra.red` and serves
+  only the site's routes there, all `GET` and anonymous: a landing page, `/coach/{id}` (a redirect to the App
+  Store on an iPhone or iPad once a store URL is configured, to the landing page for everything else and for
+  everyone today, the store URL being one empty configuration value), the invite link's page `/join`, the
+  association file and the legal pages; any other path under that host is 404, so the API is not served under
+  the site's name. The API host is unchanged: `api.iskra.red/coach/*` and `/join` keep answering for links
+  already shared, Laurel still writes invite links on `api.iskra.red` (the app re-spells them,
+  `GroupChatInviteLink.handedOut`), and `AppConfig.API.baseURL` does not move.
+  **The roll-out order: Laurel, then rose, then the app.** rose (the certificate, the apex alias and the host
+  rule) before Laurel would serve the whole API under `iskra.red`, since the Laurel that is deployed does not
+  yet tell the two hosts apart. The app comes last: it writes `iskra.red` links, and a link is of use only
+  once the site answers. And the new app must be on every phone before any coach is saved without a venue: a
+  build of `6674ffa` or older cannot decode a coach, a booking or a notice without `locationName`, so one
+  venue-less coach breaks its lists (`coaches.md`, same date).
+  **The push mechanics.** Laurel's push workflow runs rose's `cdk deploy --all` at rose's `main`, and rose's
+  push builds Laurel's `main`. So the two repositories are never pushed together: push Laurel alone, let its
+  run finish, then push rose. Pushes and deploys stay the owner's.
+  **Left.** The App Store link waits for the app to be on the store (one value on the backend). iOS reads the
+  association file when a build is installed, so a Release build installed before `iskra.red` serves it keeps
+  opening Safari until the system reads the file again.

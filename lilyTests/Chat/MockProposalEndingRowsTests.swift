@@ -125,7 +125,7 @@ struct MockProposalEndingRowsTests {
         let after = try await talk.rows(with: Self.marta)
         #expect(names(after) == names(before) + ["time_accepted"])
         #expect(after.last?.senderUserId == Self.caller && after.last?.booking?.startsAt == Self.thursday)
-        #expect(after.last?.booking?.place == confirmed.place, "where the two meet, as an approval's row says it")
+        #expect(after.last?.booking?.place == confirmed.venue, "where the two meet, as an approval's row says it")
         #expect(!after.contains { $0.booking?.bookingId == request && $0.booking?.event == .approved })
         #expect(try await talk.rows(with: Self.marta) == after, "nor on a later read")
     }
@@ -144,7 +144,7 @@ struct MockProposalEndingRowsTests {
         #expect(names(rows) == ["request", "time_proposed", "time_accepted"], "no approval beside the accepted time")
         #expect(rows.map(\.senderUserId) == [Self.caller, Self.marta, Self.caller])
         #expect(rows.map(\.booking?.startsAt) == [asked.startsAt, asked.startsAt, Self.thursday])
-        #expect(rows[1].booking?.proposedStartsAt == Self.thursday && rows[2].booking?.place == asked.place)
+        #expect(rows[1].booking?.proposedStartsAt == Self.thursday && rows[2].booking?.place == asked.venue)
         let later = try await talk.rows(with: Self.marta).filter { $0.booking?.bookingId == request }
         #expect(later == rows, "once")
     }

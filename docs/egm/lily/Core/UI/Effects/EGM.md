@@ -69,7 +69,10 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   `.mask`. Callers: the interests page ([Interests Views](../../../Features/Interests/Views/EGM.md)),
   `WizardStepScaffold` for a step that fades into its bar (`fadesIntoBar`, which the five steps of the
   become-a-coach flow pass; [Create Views](../../../Features/Create/Views/EGM.md)) and the review sheet while its
-  Post button is pinned under the form (`CoachReviewSheet`, `lily/Features/Coaches/Views`).
+  Post button is pinned under the form (`CoachReviewSheet`, `lily/Features/Coaches/Views`). Since 2026-12-13
+  also the three type steps of the creation flows, which pass `fadesIntoBar` now, and the page of a coach's
+  starts ("Pick a time" and "New time"), whose weeks end in the fade above the pinned bar where the bar stood
+  on a black foot (`lily/Features/Coaches/Views/CoachStartsPicker.swift:CoachStartsPicker`).
 - `struct SheetTopFade: View` [`lily/Core/UI/Effects/BottomEdgeFade.swift:SheetTopFade`] (2026-12-08), main-actor
   isolated, no inputs: the top of a mask for a form that scrolls in a sheet, a view of a fixed height that the
   caller stacks over whatever masks the rest. One caller, the review sheet (`CoachReviewSheet`,

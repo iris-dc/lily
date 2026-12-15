@@ -25,6 +25,11 @@ final class GroupChatInviteLinkViewModel {
         return loadFailed ? .failed : .waiting
     }
 
+    /// The link for the system's share once one is held. The log names it by the chat alone: the link is a secret.
+    var shareRequest: ShareRequest? {
+        link.map { ShareRequest(link: $0, subject: "the invite link of group chat \(chatID)") }
+    }
+
     private let chatID: String
     private let repository: any GroupChatRepository
     private let pasteboard: any Pasteboard

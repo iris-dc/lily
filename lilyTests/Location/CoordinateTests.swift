@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import lily
 
@@ -29,6 +30,27 @@ struct CoordinateTests {
         #expect(Coordinate(latitude: 0.125, longitude: -0.125).rounded(toDecimals: 2)
                 == Coordinate(latitude: 0.13, longitude: -0.13))
         #expect(Coordinate(latitude: 52.5, longitude: 13.4).rounded(toDecimals: 2) == Coordinate(latitude: 52.5, longitude: 13.4))
+    }
+
+    /// A spot kept rounded is recognised as the one it was rounded from whichever way a half went: 18.615 is
+    /// 18.61 by this device's arithmetic and 18.62 by the backend's, and both lie within the grain of it.
+    @Test func aRoundedSpotLiesWithinTheGrainOfTheOneItCameFrom() {
+        let sent = Coordinate(latitude: 54.3521, longitude: 18.615)
+        #expect(sent.rounded(toDecimals: 2) == Coordinate(latitude: 54.35, longitude: 18.61))
+        #expect(Coordinate(latitude: 54.35, longitude: 18.61).isWithinGrain(ofDecimals: 2, from: sent))
+        #expect(Coordinate(latitude: 54.35, longitude: 18.62).isWithinGrain(ofDecimals: 2, from: sent))
+        #expect(sent.isWithinGrain(ofDecimals: 2, from: sent))
+        #expect(!Coordinate(latitude: 54.35, longitude: 18.63).isWithinGrain(ofDecimals: 2, from: sent))
+        #expect(!Coordinate(latitude: 54.37, longitude: 18.62).isWithinGrain(ofDecimals: 2, from: sent))
+    }
+
+    /// The cards' one distance rule: meters from the user's position, and nothing while that is unknown.
+    @Test func theDistanceFromAnOriginIsInMetersAndNothingWithoutOne() {
+        let berlin = Coordinate(latitude: 52.5200, longitude: 13.4050)
+        let hamburg = Coordinate(latitude: 53.5511, longitude: 9.9937)
+        #expect(berlin.distance(from: hamburg)?.value == berlin.distance(to: hamburg))
+        #expect(berlin.distance(from: hamburg)?.unit == .meters && berlin.distance(from: nil) == nil)
+        #expect(EventLocation(name: "Mauerpark", coordinate: berlin).distance(from: hamburg) == berlin.distance(from: hamburg))
     }
 
     /// What Explore sends and what its staleness check compares must be one rounding.

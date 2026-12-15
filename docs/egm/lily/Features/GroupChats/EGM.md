@@ -16,7 +16,9 @@ sheets. Roles are the owner (the creator) and members, nothing between. Data flo
 through the four sheet and screen view models to the views; a created chat goes into `MyGroupsStore` and is opened
 on the Chats stack, and a chat the caller left or deleted is ended everywhere through `RoomEnding`
 (`lily/Core/Realtime/Interfaces`). Since 2026-12-02 a chat also has one invite link
-(`https://api.iskra.red/join#<token>`, the token a secret that is never logged): every member reads and shares it
+(`https://api.iskra.red/join#<token>`; written as `https://iskra.red/join#<token>` since 2026-12-13, with a
+link on either host opened and the backend's `api.iskra.red` answer re-spelled by
+`GroupChatInviteLink.handedOut`; the token a secret that is never logged): every member reads and shares it
 from the info screen, the owner resets it, and a link the app is opened with (a universal link, kept by
 `InviteLinkRouter` in `lily/Core/Navigation` and presented from the root) shows the chat and asks before joining,
 behind the sign-in for anyone not signed in. No source files live at this level; the five subdirectories below hold them, and

@@ -47,7 +47,7 @@ struct BookingUpdateRowTests {
         #expect(!MessageKind.unknown("booking_moved").isBookingNote, "a kind this build does not know is no booking's")
 
         let names = ["approved", "declined", "cancelled", "time_proposed", "time_accepted", "time_declined",
-                     "time_withdrawn", "notes"]
+                     "time_withdrawn", "notes", "expired", "withdrawn"]
         #expect(BookingEvent.known.map(\.wireName) == names)
         #expect(BookingEvent(wireName: "approved") == .approved && BookingEvent(wireName: "cancelled") == .cancelled)
         let json = try #require(String(bytes: try JSONEncoder().encode(BookingEvent.known), encoding: .utf8))

@@ -4,10 +4,14 @@ import Observation
 /// The page where another start is picked for a session: the starts this booking could move to
 /// (`BookingRepository.moveSlots`), for its own length, with its own half hours free and whether or not its coach
 /// still takes new requests, a week of the device's calendar at a time, opening on the week the session stands
-/// in. The start the session has is never one to pick, whatever the read says. Answers are kept per week while
-/// the screen lives; a change to anything of coaches makes them stale, and the week on screen is read again
-/// while its old grid stays up. The choice is always a free start of the grid on screen: another week lets it
-/// go, and so does an answer that no longer offers it. The chosen start is proposed through the booking writer.
+/// in. The start the session has is never one to pick, whatever the read says. The weeks lie side by side as
+/// pages (`weeks`), and the week after the one on screen is read with it, or as soon as it is the next, so it is
+/// there before it slides in; so is the week before, once, where the page opens a page in (`+Starts`). The
+/// reads are the page's own, so a move onto a week whose read is out waits for that read and asks for nothing
+/// twice. Answers are kept per week while the screen lives (`KeptWeeks`); a change to
+/// anything of coaches makes them stale, and the week on screen is read again while its old grid stays up. The
+/// choice is a free start and stays while its week is off screen; an answer for its week that no longer offers
+/// it lets it go. The chosen start is proposed through the booking writer.
 /// The page is left for the session's own, with the booking as it then stands, once it has nothing more to
 /// offer: the proposal landed, or the booking can take no new time any more or is gone, which the popup said.
 /// After any other refusal, which the writer reported, the page stays and its starts are read again.
@@ -16,12 +20,6 @@ final class NewTimeViewModel: CoachStartsPicking {
     /// What one load is for: the view's task restarts when either part moves.
     struct LoadKey: Hashable {
         let week: CalendarDay
-        let version: Int
-    }
-
-    private struct Answer {
-        let grid: WeekGrid
-        /// The coach-changes version the answer was asked at.
         let version: Int
     }
 
@@ -47,16 +45,21 @@ final class NewTimeViewModel: CoachStartsPicking {
     private(set) var isProposing = false
     /// The page is being left for the session's own: nothing here is read or sent again.
     private(set) var hasLeft = false
-    private var answers: [CalendarDay: Answer] = [:]
-    private var failed: Set<CalendarDay> = []
+    /// The starts read so far, week by week.
+    var kept = KeptWeeks()
+    /// The reads of the starts that are out: the page's own, so a move takes none of them down (`+Starts`).
+    let reads = StartsFlight()
+    /// The week before the one the page opened on, where it opened a page in, until it is read ahead: the one
+    /// way back that would otherwise slide in empty.
+    var weekBeforeOpening: WeekSpan?
     private var hasLoggedOpen = false
 
-    private let bookings: any BookingRepository
+    let bookings: any BookingRepository
     private let writer: any BookingWriting
-    private let changes: ChangeTracker
-    private let errorCenter: ErrorCenter
-    private let logger: any Logging
-    private let now: () -> Date
+    let changes: ChangeTracker
+    let errorCenter: ErrorCenter
+    let logger: any Logging
+    let now: () -> Date
     /// Where the page leads once it has nothing more to offer: back to the session's page, by the tab's path,
     /// with the booking as it now stands, or `nil` for one that is gone.
     private let onLeave: (Booking?) -> Void
@@ -81,14 +84,20 @@ final class NewTimeViewModel: CoachStartsPicking {
         self.now = now
         self.onLeave = onLeave
         // A session is mostly moved by hours or a day, so the page opens where the session stands.
-        week = WeekSpan(containing: max(destination.booking.startsAt, now()), calendar: calendar)
+        let opened = WeekSpan(containing: max(destination.booking.startsAt, now()), calendar: calendar)
+        week = opened
+        weekBeforeOpening = opened.hasPrevious(at: now(), calendar: calendar) ? opened.previous : nil
     }
 
     var loadKey: LoadKey { LoadKey(week: week.first, version: changes.version) }
 
-    var state: CoachScheduleState {
-        if let answer = answers[week.first] { return answer.grid.isEmpty ? .empty : .grid(answer.grid) }
-        return failed.contains(week.first) ? .failed : .loading
+    var coachZone: TimeZone { booking.zone }
+
+    /// From the week that holds today to the last that begins within the booking horizon.
+    var weeks: [WeekSpan] { week.pageable(at: now(), calendar: calendar) }
+
+    func state(of week: WeekSpan) -> CoachScheduleState {
+        kept.state(of: week)
     }
 
     /// When the session would end at the chosen start: it keeps its length.
@@ -96,15 +105,17 @@ final class NewTimeViewModel: CoachStartsPicking {
         selectedStart?.addingTimeInterval(booking.endsAt.timeIntervalSince(booking.startsAt))
     }
 
-    var showsOwnZone: Bool { week.isOnAnotherClock(than: booking.zone) }
     var canShowPreviousWeek: Bool { week.hasPrevious(at: now(), calendar: calendar) }
     var canShowNextWeek: Bool { week.hasNext(at: now()) }
 
     /// A tap on a cell: a free start is chosen, the chosen one let go again; nothing else is a choice, and the
-    /// start the session has never is. The choice stands while it is being proposed.
+    /// start the session has never is. The choice stands while it is being proposed. The cell is what a page
+    /// draws, and a page draws an answer only once the pages stand: a start the newest answer holds as taken
+    /// is let go at once.
     func select(_ cell: WeekGrid.Cell) {
         guard !isProposing, case .free(let start) = cell, start != booking.startsAt else { return }
         selectedStart = selectedStart == start ? nil : start
+        dropChoiceIfGone()
     }
 
     func showNextWeek() {
@@ -117,42 +128,39 @@ final class NewTimeViewModel: CoachStartsPicking {
         show(week.previous)
     }
 
-    /// Reads the starts of the week on screen unless the screen holds an answer that is still good. An answer
-    /// made stale by a change stays on screen until the new one lands; a failure with nothing to show offers a
-    /// retry, which a booking that is gone could never pass: that one is reported and the page is left.
-    func load() async {
-        logOpenOnce()
-        guard !hasLeft else { return }
-        let (span, version) = (week, changes.version)
-        guard answers[span.first]?.version != version else { return }
-        let query = span.query(in: booking.zone)
-        do {
-            let slots = try await bookings.moveSlots(bookingID: booking.id, from: query.from, days: query.days)
-            let horizon = now().addingTimeInterval(AppConfig.Coaches.bookingHorizon)
-            answers[span.first] = Answer(grid: WeekGrid(slots: newTimes(in: slots), span: span, horizon: horizon),
-                                         version: version)
-            failed.remove(span.first)
-            logger.info(.coaches, "Loaded \(slots.slots.count) starts for a new time of booking \(booking.id), "
-                + "week of \(span.first.wireText)")
-            dropChoiceIfGone()
-        } catch {
-            guard !AppError.isCancellation(error) else { return }
-            logger.error(.coaches, "Loading the starts for a new time of booking \(booking.id), "
-                + "week of \(span.first.wireText) failed: \(error)")
-            errorCenter.report(error)
-            if AppError.wrapping(error) == .bookingNotFound {
-                leave(with: nil)
-            } else if answers[span.first] == nil {
-                failed.insert(span.first)
-            }
-        }
+    /// Another of the page's weeks comes on screen; the choice stays where it was made, also while it is being
+    /// proposed.
+    func show(_ span: WeekSpan) {
+        guard span != week, weeks.contains(span) else { return }
+        week = span
     }
 
-    /// Pull-to-refresh and Try again: every kept answer is stale, and the week on screen is read again.
+    /// Reads the starts of the week on screen unless the screen holds an answer that is still good. An answer
+    /// made stale by a change stays on screen until the new one lands; a failure with nothing to show offers a
+    /// retry, which a booking that is gone could never pass: that one is reported and the page is left. Then,
+    /// quietly and each only where its answer is not good any more, the week that holds the choice, so a start
+    /// chosen a page away is judged by what can be asked for now, the week the pages lead on to and, once,
+    /// the week before the one a page that opened a page in opened on.
+    func load() async {
+        logOpenOnce()
+        await readShownWeek()
+        await readChosenWeek()
+        await readNextWeek()
+        await readWeekBeforeOpening()
+    }
+
+    /// Pull-to-refresh and Try again: every kept answer is stale, and the week on screen is read again, and the
+    /// choice's week. The week the pages lead on to follows, with nobody held until it answers.
     func reload() async {
-        answers = answers.mapValues { Answer(grid: $0.grid, version: Self.staleVersion) }
-        failed.remove(week.first)
-        await load()
+        kept = kept.renewed()
+        await readShownWeek()
+        await readChosenWeek()
+        followWithNextWeek()
+    }
+
+    /// The page left the screen: what it has out is ended, and a page that comes back reads anew.
+    func endReads() {
+        reads.end()
     }
 
     /// Proposes the chosen start as the session's new time and answers whether the proposal landed. With the
@@ -172,8 +180,6 @@ final class NewTimeViewModel: CoachStartsPicking {
         leave(with: proposed)
         return true
     }
-
-    private static let staleVersion = -1
 
     /// After a refusal: a booking that can take no new time any more, or is gone, ends the picking, and the page
     /// is left for the session's own, which shows why. Otherwise the page stays: a refusal the booking earned
@@ -207,27 +213,24 @@ final class NewTimeViewModel: CoachStartsPicking {
         }
     }
 
-    /// Leaves the page, once, handing on the booking as it stands.
-    private func leave(with fresh: Booking?) {
+    /// Leaves the page, once, handing on the booking as it stands; the reads that are out end with it.
+    func leave(with fresh: Booking?) {
         guard !hasLeft else { return }
         hasLeft = true
+        reads.end()
         onLeave(fresh)
     }
 
     /// The answer's starts, the one the session has never free among them: it is no new time.
-    private func newTimes(in slots: CoachSlots) -> [CoachSlot] {
+    func newTimes(in slots: CoachSlots) -> [CoachSlot] {
         slots.slots.map { $0.startsAt == booking.startsAt ? CoachSlot(startsAt: $0.startsAt, free: false) : $0 }
     }
 
-    private func show(_ span: WeekSpan) {
-        guard !isProposing else { return }
-        week = span
-        selectedStart = nil
-    }
-
-    /// A choice the newest answer no longer offers is dropped.
-    private func dropChoiceIfGone() {
-        guard let selectedStart, let answer = answers[week.first], !answer.grid.isFree(selectedStart) else { return }
+    /// A choice the newest answer for its week no longer offers is dropped.
+    func dropChoiceIfGone() {
+        guard let selectedStart,
+              let grid = kept.grid(of: WeekSpan(containing: selectedStart, calendar: calendar)),
+              !grid.isFree(selectedStart) else { return }
         self.selectedStart = nil
         logger.info(.coaches, "The start chosen for a new time of booking \(booking.id) is no longer free; the choice is dropped")
     }

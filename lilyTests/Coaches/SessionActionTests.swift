@@ -143,22 +143,30 @@ struct SessionActionTests {
         #expect(request.startsOnAnotherClock(than: CoachTime.newYork))
     }
 
-    /// One chip says how a booking stands: its status while it is ahead, with the tick on a confirmed session,
-    /// and what became of one that is over.
-    @Test func theChipSaysHowTheBookingStands() {
-        let waiting = SessionMark(booking: request, now: Self.before)
-        #expect(waiting.text == AppBranding.Coaches.statusPending && !waiting.isConfirmed)
-        let confirmed = SessionMark(booking: session, now: Self.before)
-        #expect(confirmed.text == AppBranding.Coaches.statusApproved && confirmed.isConfirmed)
-        let underWay = SessionMark(booking: session, now: Self.start + .hour - 1)
-        #expect(underWay.text == AppBranding.Coaches.statusApproved && underWay.isConfirmed, "to its last second")
-        let finished = SessionMark(booking: session, now: Self.start + .hour)
-        #expect(finished.text == AppBranding.Coaches.Sessions.finished && !finished.isConfirmed)
-        let stillWaiting = SessionMark(booking: request, now: Self.start - 1)
-        #expect(stillWaiting.text == AppBranding.Coaches.statusPending, "until its start")
-        let expired = SessionMark(booking: request, now: Self.start)
-        #expect(expired.text == AppBranding.Coaches.statusExpired && !expired.isConfirmed)
-        let cancelled = SessionMark(booking: session.cancelling(by: .coach), now: Self.before)
-        #expect(cancelled.text == AppBranding.Coaches.statusCancelled && !cancelled.isConfirmed)
+    /// One mark says how a booking stands: its status while it is ahead, with the accent's tick on a confirmed
+    /// session alone, and what became of one that is over, each with the glyph of what it signals.
+    @Test func theMarkSaysHowTheBookingStands() {
+        let waiting = SessionMark(booking: request, now: Self.before).standing
+        #expect(waiting == SessionStanding(text: AppBranding.Coaches.statusPending, signal: .waiting))
+        let confirmed = SessionMark(booking: session, now: Self.before).standing
+        #expect(confirmed == SessionStanding(text: AppBranding.Coaches.statusApproved, signal: .confirmed))
+        let underWay = SessionMark(booking: session, now: Self.start + .hour - 1).standing
+        #expect(underWay == confirmed, "to its last second")
+        let finished = SessionMark(booking: session, now: Self.start + .hour).standing
+        #expect(finished == SessionStanding(text: AppBranding.Coaches.Sessions.finished, signal: .finished))
+        let stillWaiting = SessionMark(booking: request, now: Self.start - 1).standing
+        #expect(stillWaiting == waiting, "until its start")
+        let expired = SessionMark(booking: request, now: Self.start).standing
+        #expect(expired == SessionStanding(text: AppBranding.Coaches.statusExpired, signal: .calledOff))
+        let cancelled = SessionMark(booking: session.cancelling(by: .coach), now: Self.before).standing
+        #expect(cancelled == SessionStanding(text: AppBranding.Coaches.statusCancelled, signal: .calledOff))
+    }
+
+    /// A mark made of words alone carries no glyph unless it is the confirmed one; whose answer something waits
+    /// for is a waiting mark in the words handed in.
+    @Test func aMarkOfWordsAloneSignalsOnlyWhatItIsToldTo() {
+        #expect(SessionMark(text: "Soon").standing == SessionStanding(text: "Soon", signal: .unnamed))
+        #expect(SessionMark(text: "Agreed", isConfirmed: true).standing.signal == .confirmed)
+        #expect(SessionStanding.waiting("Waiting for Aylin") == SessionStanding(text: "Waiting for Aylin", signal: .waiting))
     }
 }

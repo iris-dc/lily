@@ -10,7 +10,7 @@ struct CoachCodingTests {
         #expect(coach.id == "sub-9" && coach.displayName == "Marta Kowalska" && !coach.isDeleted)
         #expect(coach.headline == "Former WTA-ranked player, all levels" && coach.about.hasPrefix("One thing"))
         #expect(coach.types == [.tennis] && coach.locationName == "Tennis Club Tiergarten")
-        #expect(coach.coordinate == Coordinate(latitude: 52.5127, longitude: 13.337) && coach.place.name == coach.locationName)
+        #expect(coach.coordinate == Coordinate(latitude: 52.5127, longitude: 13.337) && coach.venue?.name == coach.locationName)
         #expect(coach.timeZone == "Europe/Berlin" && coach.zone == CoachTime.berlin)
         #expect(coach.offers.map(\.name) == ["Private lesson", "Trial"] && coach.offers.map(\.minutes) == [60, 45])
         #expect(coach.offers[0].price == Price(amount: 45, currencyCode: "EUR") && coach.offers[1].price == nil)
@@ -86,7 +86,7 @@ struct CoachCodingTests {
         #expect(booking.endsAt == APIJSONCoding.parseInstant("2026-12-08T18:00:00Z"))
         #expect(booking.status == .pending && booking.cancelledBy == nil && booking.answeredAt == nil)
         #expect(booking.note == "First session. I would like to work on my backhand." && booking.types == [.tennis])
-        #expect(booking.place.name == "Tennis Club Tiergarten" && booking.zone == CoachTime.berlin)
+        #expect(booking.venue?.name == "Tennis Club Tiergarten" && booking.zone == CoachTime.berlin)
         #expect(!booking.reviewed && !booking.canReview && booking.sessionsTogether == nil && booking.isNewClient)
         #expect(booking.role(of: "sub-1") == .booker && booking.role(of: "sub-9") == .coach && booking.role(of: "sub-2") == nil)
     }
@@ -167,7 +167,8 @@ struct CoachCodingTests {
         #expect(BookingRole.known.map(\.wireName) == ["booker", "coach"])
     }
 
-    /// `PUT /api/me/coach`: the contract's ten keys, the place flat, the hours as `HH:mm`, a blank about omitted.
+    /// `PUT /api/me/coach`: the contract's ten keys for a coach at a venue, the place flat, the hours as `HH:mm`,
+    /// a blank about omitted (a coach without a venue: `CoachMeetingPointTests`, `RemoteCoachVenueTests`).
     @Test func theSavePayloadCarriesTheContractsKeys() throws {
         var draft = CoachDraft.fixture()
         draft.headline = "  Club coach for adults  "

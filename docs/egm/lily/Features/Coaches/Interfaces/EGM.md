@@ -41,7 +41,9 @@ the Coaching pane, a list without a store, draws in place of its older copy
 ([`../State/EGM.md`](../State/EGM.md), `CoachAnswerLedger`). `CoachStartsPicking` is a week of a coach's starts
 to pick one from, as the view that draws it reads it: the schedule behind "Book a session" and the page where
 a session's new time is picked draw the same grid over different questions
-([`../ViewModels/EGM.md`](../ViewModels/EGM.md), [`../Views/EGM.md`](../Views/EGM.md)). No concrete
+([`../ViewModels/EGM.md`](../ViewModels/EGM.md), [`../Views/EGM.md`](../Views/EGM.md)) (since 2026-12-13, the
+corrections round, it is the weeks of a coach's starts, one on screen and the weeks around it a page away, see
+the last paragraph of this section). No concrete
 types, state or I/O live here. All fifteen (ten until 2026-12-11, twelve after Phase 1 of that day, thirteen
 after its Phase 2, until 2026-12-12; nineteen since Phase 4 of 2026-12-12, see the last paragraph of this
 section) are plain
@@ -69,6 +71,24 @@ card in a conversation, and two to `PacksStore`, the reads without `quietly`, wh
 pack's notice is opened through, `PackNoticeOpening`, is not in this directory: it lives under
 `lily/Features/Inbox/Interfaces/` ([`../../Inbox/Interfaces/EGM.md`](../../Inbox/Interfaces/EGM.md)) while its
 one conformer is this feature's `BookingNoticeOpener` ([`../Services/EGM.md`](../Services/EGM.md)).
+
+Since 2026-12-13 (the corrections round; `docs/notes/coaches.md`, same date) no protocol was added and four
+changed. `BookingsStore` and `CoachProfileStore` take `quietly:` on their two reads, as `PacksStore` has since
+Phase 4, so that a screen that shows something else (Profile's Activity, which lists the caller's finished
+sessions) reads them without a popup of theirs. `CoachStartsPicking` is the weeks of a coach's starts, one on
+screen and the weeks around it a page away, since the weeks slide sideways and the next is read ahead (the
+owner: "horizontal scrolling to the coach schedule menu when moving weeks … preload next weeks schedule").
+`CoachCache` keeps, with a coach, what this device calls the surroundings of their spot, for a coach without
+a venue. And one sentence of `PackRepository` turned: a pack request taken back is told to its coach. Three
+more extensions are logic every conformer shares: the aloud `loadIfStale()` and `reload()` of the two stores,
+and `CoachStartsPicking.showsOwnZone(in:)`.
+Since 2026-12-15 (the round's last wave, after the second-look reviews; `docs/notes/coaches.md`, same date)
+no protocol was added and three gained a member. `BookingsStore` and `CoachProfileStore` have
+`takeUntoldFailure()`: a screen that read quietly and tells the failure itself takes the failure the read
+kept, so the store's next aloud read does not tell it a second time (Profile's Activity told a failed read
+and the next loud read of the same store told it again). `BookingNoticeOpening` has
+`openRow(of:as:from:)`: a row that drew a booking hands it on as the session page's first frame, since the
+caller's bookings hold only what they booked and a session they gave has no other copy.
 
 ## Interface
 
@@ -126,6 +146,10 @@ func moveSlots(bookingID: String, from day: CalendarDay, days: Int) async throws
 ```
 
 - `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore]`: `protocol BookingsStore: AnyObject, Observable`.
+  Since 2026-12-13 (the corrections round) the two reads take `quietly:` (`loadIfStale()` and `reload()`
+  until then), and an extension in the same file keeps the two spellings without it, which read aloud
+  [`lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.loadIfStale(quietly:)`,
+  `lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.reload(quietly:)`].
 
 ```swift
 var bookings: [Booking] { get }
@@ -135,9 +159,14 @@ var loadFailed: Bool { get }
 var hasLoaded: Bool { get }
 func booking(id: String) -> Booking?
 func bookingToReview(coachID: String) -> Booking?
-func loadIfStale() async
-func reload() async
+func loadIfStale(quietly: Bool) async
+func reload(quietly: Bool) async
+@discardableResult func takeUntoldFailure() -> (any Error)?   // since 2026-12-15
 func apply(_ booking: Booking)
+
+// extension BookingsStore
+func loadIfStale() async   // loadIfStale(quietly: false)
+func reload() async        // reload(quietly: false)
 ```
 
 - `[lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore]`:
@@ -150,7 +179,11 @@ func apply(_ booking: Booking)
   (`lily/Features/Coaches/Models/CoachSaveOutcome.swift:CoachSaveOutcome`; both answered `Coach?` before)
   [`lily/Features/Coaches/Interfaces/CoachProfileStore.swift:markStale`]. Since 2026-12-11 (Phase 2) it
   requires `saveInvitation(_:)`, the write of the coach's usual invitation
-  [`lily/Features/Coaches/Interfaces/CoachProfileStore.swift:saveInvitation`].
+  [`lily/Features/Coaches/Interfaces/CoachProfileStore.swift:saveInvitation`]. Since 2026-12-13 (the
+  corrections round) the two reads take `quietly:` (`loadIfStale()` and `reload()` until then), and the
+  extension keeps the two spellings without it, which read aloud
+  [`lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.loadIfStale(quietly:)`,
+  `lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.reload(quietly:)`].
 
 ```swift
 var coach: Coach? { get }
@@ -158,8 +191,9 @@ var isCoach: Bool { get }
 var isLoading: Bool { get }
 var loadFailed: Bool { get }
 var hasLoaded: Bool { get }
-func loadIfStale() async
-func reload() async
+func loadIfStale(quietly: Bool) async
+func reload(quietly: Bool) async
+@discardableResult func takeUntoldFailure() -> (any Error)?   // since 2026-12-15
 func markStale()
 func create(_ draft: CoachDraft, after prepare: () async -> Bool) async -> CoachSaveOutcome
 func save(_ draft: CoachDraft) async -> CoachSaveOutcome
@@ -168,6 +202,8 @@ func resetHours(on day: CalendarDay) async -> Bool
 func saveInvitation(_ text: String?) async -> Bool
 
 // extension CoachProfileStore
+func loadIfStale() async   // loadIfStale(quietly: false), since 2026-12-13
+func reload() async        // reload(quietly: false), since 2026-12-13
 func offersBecomingCoach(signedIn: Bool) -> Bool
 ```
 
@@ -209,12 +245,14 @@ func clear()
 ```
 
 - `[lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:BookingNoticeOpening]` (2026-12-07, slice Y5): one
-  `async` requirement, not throwing. Since 2026-12-11 (Phase 2) the requirement takes `tellingTheLists`, and
+  `async` requirement, not throwing (two since 2026-12-15, with `openRow(of:as:from:)`: the item of that date
+  at the end of this section). Since 2026-12-11 (Phase 2) the requirement takes `tellingTheLists`, and
   an extension in the same file gives every conformer the three-argument call, which was the requirement until
   then [`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:open`].
 
 ```swift
 func open(for role: BookingRole, bookingID: String, from source: String, tellingTheLists: Bool) async
+func openRow(of booking: Booking, as role: BookingRole, from source: String) async   // since 2026-12-15
 
 // extension BookingNoticeOpening
 func open(for role: BookingRole, bookingID: String, from source: String) async
@@ -223,12 +261,17 @@ func open(for role: BookingRole, bookingID: String, from source: String) async
 - `[lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache]` (2026-12-10): `protocol CoachCache: AnyObject,
   Observable` (as `BookingsStore` is; observation rides the conforming `@Observable` class),
   and an extension that stores a list
-  [`lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.store(_:)`].
+  [`lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.store(_:)`]. Since 2026-12-13 (the
+  corrections round) two more requirements: what this device calls the surroundings of a kept coach's spot
+  [`lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.areaName(of:)`,
+  `lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.store(areaName:of:)`].
 
 ```swift
 func coach(id: String) -> Coach?
 func store(_ coach: Coach)
 func remove(id: String)
+func areaName(of coach: Coach) -> String?          // since 2026-12-13
+func store(areaName name: String, of coach: Coach)  // since 2026-12-13
 func store(_ coaches: [Coach])   // extension: each coach in turn
 ```
 
@@ -288,22 +331,34 @@ func keep(_ booking: Booking, at version: Int)
   `protocol CoachStartsPicking: AnyObject`. Seven read-only properties, three synchronous calls and one
   `async` one, none throwing, and an extension that says whether a cell is the chosen start
   [`lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:isSelected`]. `WeekSpan`, `WeekGrid.Cell` and
-  `CoachScheduleState` are in [`../Models/EGM.md`](../Models/EGM.md).
+  `CoachScheduleState` are in [`../Models/EGM.md`](../Models/EGM.md). Since 2026-12-13 (the corrections round)
+  the protocol is the weeks of a coach's starts, not one week: it requires `coachZone`, `weeks`, `state(of:)`
+  and `show(_:)`; `state` and `showsOwnZone`, which spoke of the week on screen alone, are no requirements
+  any more (they stand, as `state(of: week)` and `showsOwnZone(in: week)`, in an extension the tests declare,
+  `lilyTests/Support/CoachScheduleHarness.swift`); and the extension gained `showsOwnZone(in:)`. So seven
+  read-only properties, five synchronous calls and one `async` one. The listing is the protocol as it stands
+  [`lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.weeks`,
+  `lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.state(of:)`,
+  `lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.show(_:)`,
+  `lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.showsOwnZone(in:)`].
 
 ```swift
 var calendar: Calendar { get }
+var coachZone: TimeZone { get }
+var weeks: [WeekSpan] { get }
 var week: WeekSpan { get }
-var state: CoachScheduleState { get }
+func state(of week: WeekSpan) -> CoachScheduleState
 var selectedStart: Date? { get }
-var showsOwnZone: Bool { get }
 var canShowPreviousWeek: Bool { get }
 var canShowNextWeek: Bool { get }
 func select(_ cell: WeekGrid.Cell)
+func show(_ week: WeekSpan)
 func showPreviousWeek()
 func showNextWeek()
 func reload() async
 
 // extension CoachStartsPicking
+func showsOwnZone(in week: WeekSpan) -> Bool
 func isSelected(_ cell: WeekGrid.Cell) -> Bool
 ```
 
@@ -460,6 +515,21 @@ func openCard(for role: BookingRole, bookingID: String) async
   answers nothing to the other writes). `PacksStore` and `PackRequestKeeping` have no double: the suites run
   the real `MyPacksStore` and the real ledger over `InMemoryListSnapshotStore` (`PlayerPackHarness`, same
   file as `HeldPackRepository`).
+- `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.takeUntoldFailure]` (2026-12-15, the
+  last wave): `@discardableResult func takeUntoldFailure() -> (any Error)?`, a requirement of `BookingsStore`
+  and, with the same signature, of `CoachProfileStore`
+  [`lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.takeUntoldFailure`]. No
+  extension gives a default: each conformer hands the call to its loader
+  ([`../State/EGM.md`](../State/EGM.md)), and the two doubles in `lilyTests/Support/CoachScreenDoubles.swift`
+  (`SpyBookingsStore`, `SpyCoachProfileStore`) implement it.
+- `[lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:BookingNoticeOpening.openRow]` (2026-12-15,
+  the last wave): `func openRow(of booking: Booking, as role: BookingRole, from source: String) async`, the
+  protocol's second requirement, `async` and not throwing. `role` is the caller's side of the booking and
+  `source` names what asked, for the log. Conformer: `BookingNoticeOpener`
+  ([`../Services/EGM.md`](../Services/EGM.md)); caller: Profile's Activity
+  (`lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.open`); the double
+  `SpyBookingNoticeOpener` (`lilyTests/Support/CoachScreenDoubles.swift`) records it with the booking handed
+  on (`Opened.preview`).
 
 ## Invariants
 
@@ -615,7 +685,9 @@ func openCard(for role: BookingRole, bookingID: String) async
   store did not get the answer (`markStale()`). An answer of "no coach" is held as long as any other. Somebody's
   booking, cancel or review says nothing about the caller's own coach and costs no read (until slice Y7 the
   conformer reloaded on every change to anything of coaches). A guest has no coach: the store is cleared
-  without a request. `reload()` asks whatever the store holds.
+  without a request. `reload()` asks whatever the store holds. Since 2026-12-13 (the corrections round) both
+  are `loadIfStale(quietly:)` and `reload(quietly:)`, with the spellings without the argument kept in the
+  extension as the aloud ones; what a quiet read does is in the items of 2026-12-13 at the end of this section.
 - `[lily/Features/Coaches/Interfaces/CoachProfileStore.swift:markStale]` (2026-12-08, slice Y7): the caller's
   coach changed where this store did not get the answer (the account was renamed, and the coach is listed
   under its name), so the next `loadIfStale` asks. Nothing is read now, since a save that follows a rename
@@ -799,7 +871,10 @@ func openCard(for role: BookingRole, bookingID: String) async
   nothing else is a choice (a taken start and a closed cell are none). `showPreviousWeek()` and
   `showNextWeek()` move the week; `reload()` is pull-to-refresh and Try again, the week on screen read again.
   Nothing here throws; what a conformer reads, and what it reports when a read fails, is its own
-  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). (Superseded in part 2026-12-13, the corrections round: the
+  protocol speaks of weeks, `state` is `state(of:)` and `showsOwnZone` is `showsOwnZone(in:)`, each for any of
+  the page's weeks, and the choice stays while its week is off screen; see the item of 2026-12-13 at the end
+  of this section.)
 - `[lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:isSelected]` (2026-12-12, Phase 3): whether
   `cell` is the chosen start: true only for the cell `.free(startsAt:)` of `selectedStart`, false while
   nothing is chosen and for every other kind of cell at that instant. An extension, not a requirement, so the
@@ -829,7 +904,10 @@ func openCard(for role: BookingRole, bookingID: String) async
   refusal a stale screen earned are settled by.
 - `[lily/Features/Coaches/Interfaces/PackRepository.swift:PackRepository.approve]` (2026-12-12, Phase 4), with
   `decline`, `cancel` and `close`: the coach approves or declines a request that waits; the person who asked
-  takes one back before it is answered, and nobody is told of that; either side ends an approved pack, after
+  takes one back before it is answered, and nobody is told of that (since 2026-12-13, the corrections round,
+  the coach is told: the backend files the inbox notice `pack_cancelled` and sends its push beside the
+  conversation's row, [`../../Inbox/Models/EGM.md`](../../Inbox/Models/EGM.md); a coach who tries the write is
+  refused `.notYourPack`); either side ends an approved pack, after
   which no further session is booked from it and the sessions it has stay as they are. A repeat of a write
   that landed answers the pack again. A request that no longer waits is `.packNotPending`; a pack that is
   not approved is `.packNotActive`; the other side's write is `.notYourPack`; `close` on a pack the backend
@@ -888,10 +966,90 @@ func openCard(for role: BookingRole, bookingID: String) async
   (`lily/Features/Chat/Views/BookingRowView.swift`; the sentence in the bullet of 2026-12-07 above that says
   it "passes `false`" describes the row before Phase 4). A pack's card has the same on its own protocol
   (`PackNoticeOpening.openCard(of:readBy:)`, [`../../Inbox/Interfaces/EGM.md`](../../Inbox/Interfaces/EGM.md)).
+- `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.loadIfStale(quietly:)]` (2026-12-13, the
+  corrections round): `loadIfStale(quietly:)` loads once per `AppConfig.Lists.staleAfter`, or sooner when a
+  booking changed anywhere or the caller changed; a guest has no bookings and the list is cleared without a
+  request. A read made `quietly`, beside a screen that shows something else, reports no failure: the next
+  read that is not quiet tells it, unless one answered first. `reload(quietly:)` always asks the backend, also
+  within the wait after a failed load (pull-to-refresh, a screen's retry). The extension's `loadIfStale()`
+  and `reload()` pass `false`: a screen that shows the bookings reads them aloud, so every earlier caller
+  compiles and reports as before. `CoachProfileStore` has the same pair by the same rule, for a read beside a
+  screen that tells its own failures. The one quiet caller of both is Profile's Activity
+  (`SessionHistoryReader`, [`../../Profile/Implementations/EGM.md`](../../Profile/Implementations/EGM.md)):
+  beside a list that answered before a failed read is not that screen's news, and with none ever loaded the
+  screen tells the failure itself, once, and its retry asks again at once through `reload(quietly: true)`.
+  How a failure is kept and told is the loader's
+  ([`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md), `StoreLoader`), through the conformers
+  ([`../State/EGM.md`](../State/EGM.md))
+  [`lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.reload(quietly:)`,
+  `lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.loadIfStale(quietly:)`,
+  `lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.reload(quietly:)`,
+  `lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.load()`].
+- `[lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.weeks]` (2026-12-13, the
+  corrections round): the weeks of a coach's starts to pick one from, as the view that draws them reads them:
+  one week on screen, the weeks around it a page away. `coachZone` is the zone the coach's hours are local to.
+  `weeks` are the weeks the page pages through, in order, from the week that holds today to the last that
+  begins within the booking horizon; `week`, the one on screen, is always one of them. `state(of:)` is what
+  any of them holds (nothing yet, its grid, no start at all, or why there is nothing), and a week that was
+  read ahead holds its grid before it comes on screen. `selectedStart` stays chosen while its week is off
+  screen. `show(_:)` brings one of `weeks` on screen, the one the pages came to rest on after the user's drag;
+  `showPreviousWeek()` and `showNextWeek()` are the header's arrows. `showsOwnZone(in:)`, an extension, is
+  whether the device's clock differs from the coach's during a week (`WeekSpan.isOnAnotherClock(than:)` over
+  `coachZone`), so that week says whose clock its times are on. `state` and `showsOwnZone`, for the week on
+  screen alone, are read by tests only and are declared in their extension
+  (`lilyTests/Support/CoachScheduleHarness.swift`). What is read, read ahead and reported is the conformers'
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `CoachScheduleViewModel+Starts`,
+  `NewTimeViewModel+Starts`); the pager that calls `show(_:)` is `CoachWeekPager`
+  ([`../Views/EGM.md`](../Views/EGM.md))
+  [`lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.state(of:)`,
+  `lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.show(_:)`,
+  `lily/Features/Coaches/Interfaces/CoachStartsPicking.swift:CoachStartsPicking.showsOwnZone(in:)`].
+- `[lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.areaName(of:)]` (2026-12-13, the corrections
+  round): with a coach goes what this device calls the surroundings of their spot, once a page asked, so the
+  next page of a coach without a venue says roughly where from its first frame and asks nothing.
+  `areaName(of:)` is `nil` until a name was stored for the spot the coach has now, so a coach who moved is
+  asked about again; `store(areaName:of:)` keeps the name for as long as the coach is kept, and a coach the
+  cache does not hold keeps none. A hint like the coach itself: the wire carries no area name, and the name
+  is the reader's device's ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `CoachPageArea`)
+  [`lily/Features/Coaches/Interfaces/CoachCache.swift:CoachCache.store(areaName:of:)`].
+- `[lily/Features/Coaches/Interfaces/PackRepository.swift:PackRepository.cancel]` (2026-12-13, the corrections
+  round): the person who asked takes a request back before it is answered, and the coach is told of it; a
+  coach who tries is refused with `.notYourPack`. The signature did not change. The notice is the backend's
+  (`pack_cancelled`, [`../../Inbox/Models/EGM.md`](../../Inbox/Models/EGM.md)); the mock files it on the
+  inbox's next read ([`../../Inbox/Implementations/EGM.md`](../../Inbox/Implementations/EGM.md),
+  `MockCoachingNotices`).
+- `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.takeUntoldFailure]` (2026-12-15, the
+  last wave): hands over the failure a quiet read kept for the next reader, which is then told by no later
+  read; `nil` where none is kept. It is for a screen that tells what the failure means itself: Activity reads
+  both stores quietly and throws the failure for its own popup, and until this wave the store still held it,
+  so the next read that was not quiet (the Coaches tab's, a pull-to-refresh) told the same failure again (the
+  second-look review's finding on the notices, N2 of `LAST-FIX-BRIEF.md`). The rule of
+  2026-12-13 above ("the next read that is not quiet tells it, unless one answered first") therefore has a
+  third way out: unless the screen that asked took it. `CoachProfileStore.takeUntoldFailure()` is the same
+  rule for the caller's own coach. Whose failure it is and how it is kept are the loader's
+  (`StoreLoader.takeUntoldFailure()`, [`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)): only
+  one kept for the signed-in caller is handed over
+  [`lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.takeUntoldFailure`,
+  `lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.load()`].
+- `[lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:BookingNoticeOpening.openRow]` (2026-12-15,
+  the last wave): a row that drew `booking` leads to the session's page, which opens on what the row showed.
+  The caller's bookings hold only what they booked, so a session they gave has no other copy for the first
+  frame: opened by its id alone, as a notice opens one, the page of a given session stood empty until its own
+  read answered (Q1 of `LAST-FIX-BRIEF.md`). A row is no news, as a conversation's card is none: the coaches'
+  lists are left as they are. Since this wave an Activity row opens through `openRow`, where the entry of
+  2026-12-13 had it go through `open(for:bookingID:from:tellingTheLists:)` with `tellingTheLists: false`; a
+  conversation's card still goes through `openCard(for:bookingID:)`, by the id, since a card carries no
+  booking.
 
 ## Side Effects
 
 - None. This directory declares protocols; all I/O belongs to the conformers.
+- (2026-12-13, the corrections round) Still none. `quietly:` on `BookingsStore` and `CoachProfileStore` names
+  an effect a conformer withholds (the report to the shared popup) and performs nothing here;
+  `CoachCache.store(areaName:of:)` is the conformer's to keep or to drop.
+- (2026-12-15, the last wave) Still none. `takeUntoldFailure()` names something a conformer gives up (a failure
+  it would have told) and `openRow(of:as:from:)` a landing the conformer makes; neither performs anything
+  here.
 
 ## Verification
 
@@ -1118,3 +1276,42 @@ func openCard(for role: BookingRole, bookingID: String) async
   (`xcodebuild` had lost the simulator service system-wide; `docs/notes/build-test-and-simulator.md`, same
   date). The tree compiles for all three targets and lints; the unit and UI numbers of the suites named in the
   bullet above are owed after a reboot.
+- (2026-12-13, the corrections round) Under the same command; this entry names the suites and claims no run
+  (the numbers are the notes' to carry, `docs/notes/coaches.md`, 2026-12-13).
+  - `BookingsStore` and `CoachProfileStore`, the quiet reads, through their conformers:
+    `MyBookingsStoreTests` (`aQuietReadKeepsItsFailureForTheNextReader`,
+    `aReloadAsksInsideTheWaitAfterAFailureQuietlyOrAloud`, `aQuietReadThatAnswersLeavesNothingToTell`) and
+    `MyCoachStoreTests.aQuietReadReportsNothingAndAQuietReloadAsksInsideTheWait`
+    ([`../State/EGM.md`](../State/EGM.md)); the quiet caller in `SessionHistoryReaderTests` and
+    `SessionHistoryUnreadTests` (`lilyTests/Profile`). The two doubles in
+    `lilyTests/Support/CoachScreenDoubles.swift` count the quiet loads and reloads apart
+    (`quietLoadCount`, `quietReloadCount`).
+  - `CoachStartsPicking`: `weeks`, `state(of:)`, `show(_:)` and the choice that stays a page away through
+    each conformer, `CoachScheduleWeeksTests`, `CoachScheduleReadsTests` and `NewTimeWeeksTests`
+    ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)); the suites of Phase 3 keep reading `state` and
+    `showsOwnZone` through the tests' extension in `lilyTests/Support/CoachScheduleHarness.swift`. No test
+    reads `showsOwnZone(in:)` for a week that is not on screen.
+  - `CoachCache`, the area's name: `CoachPageAreaTests.theCacheKeepsANameWithItsCoachAndForItsSpot` (a coach
+    the cache does not hold keeps no name, another spot reads none, the name leaves with the coach and with
+    the session, `NoOpCoachCache` keeps none) and `theAreaIsNamedOncePerPageAndKeptWithTheCachedCoach`.
+  - `PackRepository.cancel`'s notice is not this directory's to pin: the mock's side is
+    `MockCoachingNoticesTests` (`lilyTests/Inbox`,
+    `whatTheCallerTookBackIsTheOtherPersonsToRead`, `whatTheOtherPersonTookBackIsFiledForTheCallerOnce`).
+- (2026-12-15, the last wave) Under the same command; this entry names the suites and claims no run.
+  - `takeUntoldFailure()`: the rule is pinned at the loader, `StoreLoaderQuietTests`
+    (`aFailureTheAskingScreenTookIsToldByNoLaterCall`, `nothingIsTakenThatIsNotKeptForTheCaller`,
+    `lilyTests/Changes`), and through the caller that takes it, `SessionHistoryReaderTests`
+    (`aFailureThrownIsTakenFromTheStoreThatKeptIt`, `theOwnCoachIsReadQuietlyAndAskedAgainAfterAFailedRead`)
+    and, over the real stores, `ActivitySessionsRetryTests`
+    (`tryAgainAsksForTheCallersBookingsInsideTheWaitAfterAFailure`,
+    `aFailedReadOfTheOwnCoachRaisesOnePopupAndTheRetryAsksAgain`: one popup, the screen's, never the store's
+    before it nor after it; `lilyTests/Profile`). No test of `MyBookingsStoreTests` or `MyCoachStoreTests`
+    calls the store's own `takeUntoldFailure()` directly.
+  - `openRow(of:as:from:)`: `BookingNoticeOpenerReadTests.aRowsBookingTravelsWithTheSessionsPage` (the page
+    is pushed with the row's booking, on either side, and the row is no news), the caller's side in
+    `SessionHistoryReaderTests.aRowOpensItsSessionOnTheCallersSideWithItsBookingAndWithoutNewsForTheLists`,
+    and through the composition root
+    `AppDependenciesActivityTests.aGivenSessionsRowShowsItsPageOverCoachingWithTheRowsBooking` and
+    `aTakenSessionsRowShowsItsPageOverMySessionsAndLowersTheProfileSheet` (`lilyTests/App`). UI:
+    `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave`
+    (`lilyUITests/LilyProfileTests+Sessions.swift`).

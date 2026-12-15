@@ -16,7 +16,7 @@ struct CoachShareSheet: View {
                     VStack(spacing: DesignTokens.Spacing.lg) {
                         DetailTitle(title: viewModel.name, caption: viewModel.headline.nonBlankTrimmed)
                         code
-                        LinkShareCard(link: viewModel.link,
+                        LinkShareCard(request: viewModel.shareRequest,
                                       labels: LinkShareLabels(share: Copy.action, copy: Copy.copy, copied: Copy.copied),
                                       identifiers: Self.linkIdentifiers,
                                       isCopied: viewModel.justCopied,

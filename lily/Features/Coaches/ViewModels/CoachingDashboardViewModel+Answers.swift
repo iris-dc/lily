@@ -1,9 +1,16 @@
 import Foundation
 
-/// What a card of the Coaching pane does: the coach's two answers to a request, the cancel of a confirmed session,
-/// and the conversation with whoever booked, or asked for a pack. Each is judged by the clock at the tap, whatever
-/// the card still shows; an approval by the list's own copy of the request as well.
+/// What a card of the Coaching pane does: it opens its session's page, and carries the coach's two answers to a
+/// request, the cancel of a confirmed session, and the conversation with whoever booked, or asked for a pack. A
+/// write is judged by the clock at the tap, whatever the card still shows; an approval by the list's own copy of
+/// the request as well.
 extension CoachingDashboardViewModel {
+    /// A tap on a card: the session's own page, handed the booking as the card shows it for its first frame. The
+    /// way to the person who booked is on that page.
+    func open(_ booking: Booking) {
+        onSession(SessionDestination(booking: booking, role: .coach))
+    }
+
     func canAnswer(_ booking: Booking) -> Bool {
         booking.canAnswer(now: now()) && !busy.contains(booking.id)
     }

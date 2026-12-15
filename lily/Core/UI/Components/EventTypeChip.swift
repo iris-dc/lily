@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Badge naming an event's type on cards and the detail screen: the sport's white glyph in a small filled mark, the name
-/// in ink, on glass tinted maroon so the badge belongs to the app's red.
+/// Badge naming an event's type on cards and the detail screen: the sport's mark (`AvatarCircle` with the sport tint,
+/// the one mark of a type that is shown rather than picked) at the chip's size, the name in ink, on glass tinted
+/// maroon so the badge belongs to the app's red.
 struct EventTypeChip: View {
     let type: EventType
     @ScaledMetric(relativeTo: .footnote) private var markSize = DesignTokens.Layout.chipMarkSize
@@ -11,12 +12,7 @@ struct EventTypeChip: View {
             Text(type.displayName)
                 .foregroundStyle(Color.lilyInk)
         } icon: {
-            Image(systemName: type.symbolName)
-                .font(LilyTheme.Fonts.sportGlyph(size: markSize))
-                .foregroundStyle(.white)
-                .frame(width: markSize, height: markSize)
-                .sportFill(in: .circle)
-                .accessibilityHidden(true)
+            AvatarCircle(systemImage: type.symbolName, size: markSize, tint: .sport)
         }
         .lilyChip(LilyTheme.tintedGlass(Color.lilyAccentDeep.opacity(DesignTokens.Opacity.sportGlassTint)))
     }

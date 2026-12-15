@@ -17,6 +17,12 @@ implementations are in [Implementations](../Implementations/EGM.md), the wire ty
 conformer of `DisplayNaming`; its one consumer is `CoachProfileEditor`
 (`lily/Features/Coaches/ViewModels/CoachProfileEditor.swift`).
 
+Since 2026-12-13 the folder also holds `SessionHistoryReading`: the caller's finished coach sessions as the
+Activity screen needs them (the owner's "We should also see past coach sessions in the Activity menu of the
+user profile"; `docs/notes/profile-and-feedback.md`, same date). Its conformer is `SessionHistoryReader`
+([Implementations](../Implementations/EGM.md)), its one consumer `ActivityViewModel`
+([ViewModels](../ViewModels/EGM.md)), its row type `ActivitySession` ([Models](../Models/EGM.md)).
+
 ## Interface
 
 - `protocol ProfileRepository` `[lily/Features/Profile/Interfaces/ProfileRepository.swift:ProfileRepository]`
@@ -39,6 +45,14 @@ conformer of `DisplayNaming`; its one consumer is `CoachProfileEditor`
   what the backend refused, or a lost answer that could not be settled) and `func noteNameIsUnset()` (the backend
   answered that the account is still under its default name, `DISPLAY_NAME_REQUIRED`, so a name held here was
   stale: the profile says so too from now on, without a read).
+- `protocol SessionHistoryReading: AnyObject, Observable` (2026-12-13)
+  [`lily/Features/Profile/Interfaces/SessionHistoryReading.swift:SessionHistoryReading`], main-actor isolated:
+  - `func sessions(now: Date) -> [ActivitySession]`: the confirmed sessions that have ended by `now` on both
+    sides, the latest start first, as far back as the bookings list reaches
+    (`AppConfig.Coaches.bookingsLookback`).
+  - `func load() async throws`: reads what is stale behind the history.
+  - `func open(_ session: ActivitySession) async`: shows the session's own page on the Coaches tab, over the
+    pane of the side the caller was on.
 
 ## Invariants
 
@@ -51,6 +65,13 @@ conformer of `DisplayNaming`; its one consumer is `CoachProfileEditor`
   `[lily/Features/Profile/Interfaces/DisplayNaming.swift:DisplayNaming]`.
 - No guards beyond the declarations: the repository's four `async throws` requirements, a value protocol and the
   four requirements of `DisplayNaming`.
+- `SessionHistoryReading` (2026-12-13). `sessions(now:)` is a read of what is held, no request: observable,
+  so a section redraws when a list behind it changes. `load()` throws only what the screen must tell and
+  nobody else will: a failed read of the sessions a coach gave, and `AppError.bookingsUnavailable` when a list
+  has never answered for the caller (their bookings, or whether they are a coach), which is unread and no
+  empty history. A failure of the caller's bookings beside a list that answered before is not thrown: it is
+  told where the bookings are shown. The load after a thrown failure is the screen's retry and asks for the
+  unread list again at once [`lily/Features/Profile/Interfaces/SessionHistoryReading.swift:SessionHistoryReading.load()`].
 
 ## Side Effects
 
@@ -61,3 +82,7 @@ conformer of `DisplayNaming`; its one consumer is `CoachProfileEditor`
 - Run: `./scripts/ci.sh unit`. `DisplayNaming`'s consumer is driven through a fake of it
   (`lilyTests/Support/CoachEditorDoubles.swift`) in `lilyTests/Coaches/CoachNameTests.swift` (`CoachNameTests`);
   the conformer's side is in [State](../State/EGM.md).
+- `SessionHistoryReading` (2026-12-13) is pinned through its conformer
+  (`lilyTests/Profile/SessionHistoryReaderTests.swift`, `SessionHistoryUnreadTests.swift`,
+  `ActivitySessionsRetryTests.swift`) and scripted for the view model's suite by `FakeSessionHistory`
+  (`lilyTests/Support/ActivityDoubles.swift`).

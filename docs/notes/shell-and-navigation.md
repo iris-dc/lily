@@ -531,7 +531,8 @@
   (`AppDependencies.coachLinks`, a `CoachLinkRouter` made where it is asked for, since it keeps no state); it
   answers whether either took it. The two kinds of link share what makes a URL one of the app's
   (`Core/Navigation/AssociatedLink`: https, the associated host `AppConfig.AssociatedLinks.host` in whatever
-  letter case, no port, no credentials, the host read as written) and differ in the rest: an invite link is
+  letter case, no port, no credentials, the host read as written; two hosts since 2026-12-13,
+  `acceptedHosts`, see that date) and differ in the rest: an invite link is
   `/join` with its token in the fragment, a coach's link is `/coach/` and one segment made of an id's
   characters (`CoachShareLink`, `AppConfig.CoachLinks`), a query or a fragment let through and never read.
   **Where a coach link lands.** `CoachLinkRouter.receive` is `showCoaches(.find, pushing: CoachDestination(id:))`:
@@ -592,3 +593,114 @@
   `LilyCoachingTests.testTheCoachProposesANewTimeFromASessionsPageAndWaitsForTheAnswer` walk the push, the
   proposal and the return to the session's page. No test pops under a landing that took the stack meanwhile,
   and `popCoaches(from:)` has no suite of its own under `lilyTests/Navigation`.
+- **The app's links are written on `iskra.red` and opened on two hosts; the system's share goes up from the
+  root's one presenter (2026-12-13, corrections after the coaches round on a phone, the owner's point 1: "the
+  share button sometimes opens with only second attemp … Then share link leads to the API it's very wrong, it
+  should lead to the coach profile, or if app it not installed then to the app store of the app, and if it's
+  other device then website iskra.red").** Decided with the owner: links move to `iskra.red`, the backend's
+  site host; the app opens links of both hosts, since `api.iskra.red` links are in people's hands; no custom
+  URL scheme (asked about the phone build signed without Associated Domains, the owner chose to wait for the
+  Apple account). Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  **`AssociatedLink` and the accepted hosts.** `AppConfig.AssociatedLinks` holds `host` = `iskra.red` (the host
+  of every link the app writes: the site's, where a link that did not open the app lands on a page, never the
+  API's base URL), `formerHost` = `api.iskra.red` (the app writes none there and opens each one) and
+  `acceptedHosts` = both, the associated domains of the entitlement (`applinks:iskra.red` and
+  `applinks:api.iskra.red` in `lily.entitlements`, the file Release signs with). `AssociatedLink.parts(of:)`
+  takes a URL whose scheme is `https` and whose host, read as written and lowercased, is one of the accepted
+  hosts compared whole, with no port and no credentials; so plain `http`, a subdomain (`www.iskra.red`), a
+  look-alike (`iskra.red.evil.example`, `evil-iskra.red`), a port, a percent-encoded spelling and another
+  scheme (`iskra://`) are no link of the app's. The path, the query and the fragment are left to the caller
+  and mean the same on either host. `AssociatedLink.url(path:fragment:)` spells a link on `host` alone. Both
+  routers (`InviteLinkRouter`, `CoachLinkRouter`) and the chat's `MessageLinkOpener` go through `parts(of:)`,
+  so each took the second host with no change of its own; the two shapes are unchanged (`/join#<token>`,
+  `/coach/<id>`). This supersedes "the associated host" (one host) in the 2026-12-11 entry above.
+  **Routing on either host.** A coach's link on either host opens that coach's page; the same coach's link on
+  the other host finds the page standing and pushes nothing. An invite link on either host waits for its join
+  sheet; the same token on the other host keeps the sheet that stands (the token is the link's identity). A
+  link tapped in a message is taken on either host. `-open-url <url>` (debug builds) opens a link of either
+  host: `-open-url https://iskra.red/coach/<id>`, `-open-url https://api.iskra.red/join#<token>`. The mocks
+  hand out links on the site's host. `LinkHostsRoutingTests` (`aCoachLinkOnEitherHostOpensTheCoachsPage`,
+  `aCoachsLinkOnTheOtherHostShowsThePageThatStands`, `anInviteLinkOnEitherHostWaitsForItsJoinSheet`,
+  `theSameTokenOnTheOtherHostKeepsTheSheetThatStands`, `aHostThatOnlyLooksLikeTheAppsLandsNowhere` over seven
+  strangers, `aLinkInAMessageIsTakenOnEitherHost`, `aDebugLaunchOpensALinkOfEitherHost`,
+  `theMocksHandOutLinksOnTheSitesHost`), `AssociatedLinkTests` (`aLinkIsSpelledOnTheSitesHostAndTakenBack`,
+  `theAppWritesOnTheSiteAndTakesTheAPIsHostToo`); UI
+  `LilyCoachesTests.testACoachLinkOnTheFormerHostOpensThatCoachsPage` and
+  `LilyGroupChatTests.testAnInviteLinkOnTheFormerHostOpensTheJoinSheet`, beside the older walks, which now
+  launch with `iskra.red` links. What a phone does with a link per build is in `groups.md`, same date.
+  **`SharePresenter` in the composition root and the environment.** `AppDependencies.sharePresenter` is one
+  `SharePresenter(stage: WindowShareStage(), logger:)` for the app's lifetime (lazy, so the value the
+  environment carries never changes from one pass of the root's body to the next), and `AppRootView` writes it
+  once: `.environment(\.sharePresenter, dependencies.sharePresenter)`, applied outside
+  `inviteLinkSheets(dependencies:)`, so the root's sheets read it too (a sheet reads the environment above its
+  modifier). The key (`EnvironmentValues.sharePresenter`, declared beside `ShareButton`)
+  is optional: `nil` where nothing was handed down (a preview), and a `ShareButton` there is SwiftUI's own
+  link. A share control is `ShareButton(request:)`; a bar item, which is no view of the screen's, calls
+  `dependencies.sharePresenter.share(_:from:)` itself (`CoachPageView.share`). Why, and the rule "never the
+  system's `ShareLink` for a link", are in `design-and-ui.md`, same date.
+  **The seams.** `SharePresenting.share(_:from:)` takes a `ShareRequest` (the link and `subject`, the name a
+  log line gives it: ids only; the request's `description` is its subject, so a request interpolated by
+  mistake discloses no link) and a `ShareAnchor` (a weak `UIView`, where the sheet points on a regular width).
+  `SharePresenter` logs "System share asked for <subject>" at info, hands the link to its `ShareStage`, and
+  logs "The system's share sheet could not be presented for <subject>" at error when the stage answers that
+  the system did not take it; it keeps nothing between two asks. `ShareStage.present(_:from:done:)` answers
+  `done` once, at the end.
+  **`WindowShareStage`.** It presents `UIActivityViewController` from the controller on top of what the
+  anchor's window presents (the key window when the anchor's view stands in none), leaving out a controller on
+  its way out, so the sheet goes up over a sheet as over a page. One at a time: an ask that finds the last
+  sheet still up is answered by that one. UIKit drops, without a word, a sheet asked for while another
+  presentation is on its way in or out; so when any controller in what the window presents has a transition
+  coordinator, the ask goes behind that transition: the coordinator's completion re-enters `present` a turn of
+  the main queue later (the controller that left is gone by then), a transition that followed is waited for
+  in its turn, and `done` is told once at the end of that chain. A presentation UIKit refused leaves the
+  presenter as it was and is answered `false` (the error line). On a regular width the sheet is a popover and
+  UIKit refuses one without a source: it points at the anchor's view (`shareAnchor(_:)` marks a control;
+  `barShareAnchor(_:)` marks a 44 x 1 pt place under the bar's trailing item, `DesignTokens.Sharing`), or,
+  with no anchor on screen, stands in the middle of the presenter's view with no arrow.
+  **Tests.** `SharePresenterTests` (six, over `FakeShareStage`: `anAskHandsTheLinkToTheStageAndSaysSoOnce`,
+  `aSheetTheSystemDidNotTakeIsLoggedAsAFault`, `noLineCarriesTheLink`, `aRequestPrintsItsSubjectAndNeverItsLink`,
+  `nothingIsCalledAFaultBeforeTheStageAnswers`, `everyAskGoesToTheStage`). `WindowShareStageTests` (ten, a
+  hosted suite on a real `UIWindow`, see `build-test-and-simulator.md`, same date; among them
+  `anAskMadeWhileASheetRisesGoesUpOverItWithOneAnswer`, `anAskMadeWhileASheetLeavesEndsWithTheSheetUpAndOneAnswer`,
+  `aPresentationThatFollowsTheOneWaitedForIsWaitedForToo`, `aSecondAskWhileOneIsUpPresentsNoSecondSheet`,
+  `anAnchorInNoWindowStillPresentsInTheWindowInFront`, `anAnchorOnScreenIsWhereThePopoverPoints`,
+  `anAskWithNoWindowToStandOnEndsUnshownAndIsTheFault`). `AppDependenciesSharingTests`
+  (`theRootKeepsOneSharePresenter`, `aPageAndItsSheetShareOneLinkUnderOneName`), `CoachPageShareTests`,
+  `InviteLinkShareRequestTests`. UI: `LilyCoachesTests.testTheShareOfACoachsPageRaisesTheSystemsSheetOnTheFirstTap`,
+  `testACoachsOwnPageRaisesItsSheetOnTheFirstTapAndTheSheetSharesTheLink`,
+  `LilyCoachingTests.testTheCoachingChipsSheetHandsTheLinkToTheSystemsShare`,
+  `testTheFlowsEndRowHandsTheNewPageToTheSystemsShare`, and on the iPad
+  `LilyIPadTests.testTheBarsShareAndTheQRSheetsShareRaiseTheSystemsShare`.
+  **Left.** The lost tap was never reproduced: the simulator (iOS 26.5) raised the sheet on the first tap
+  before the change too, so no automated check fails with `ShareLink` put back, and the phone (iOS 27) is the
+  proof still owed. No UI walk taps a share control behind a presentation in flight (XCUITest waits for the
+  app to idle); the hosted suite covers that with plain controllers in place of the system's sheet. The
+  fallback to `ShareLink` where no presenter was handed down is silent. The picture viewer keeps its
+  `ShareLink` (a picture, not a link): the owner's call.
+- **A landing that is no news waits for no read, and one landing still cuts in (2026-12-14, after the judges
+  looked at the round's films).** Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  **What is no news lands at once.** `BookingNoticeOpener.land` settles the pane a booking or a pack is opened
+  on. For a coach's side it read the caller's own coach before landing; a card in a conversation and a row of
+  Activity (`tellingTheLists: false`) were drawn from what the store holds, so with a coach in the store the
+  pane is known: the landing now comes first and the coach is read behind it, when stale (quietly since
+  2026-12-15, see that date). News (a notice, a
+  push) still marks coaches stale and settles the coach before the landing, whose pane follows the answer
+  (`BookingNoticeOpenerReadTests`, `lilyTests/Coaches`). The why is in `profile-and-feedback.md`, same date.
+  **Known, left for the owner.** A session opened from a conversation's card appears with no push, and the tab
+  bar shows until `hidesTabBarOnCompact` fades it: `AppNavigation.showCoaches(_:pushing:)` swaps in a new
+  stack. Older than this round (judge 1, defect 2); not changed.
+- **A row's landing carries its booking, and the read behind a landing is quiet (2026-12-15, the round's last
+  wave; `LAST-FIX-BRIEF.md` Q1 and Q4).** Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  `BookingNoticeOpening` gained `openRow(of:as:from:)` beside `open(for:bookingID:from:tellingTheLists:)`: a
+  row that drew its booking lands the way a card that is no news does (`AppNavigation.showCoaches(_:pushing:)`,
+  the pane and the page one landing) and pushes `SessionDestination(booking:role:)`, so the page opens on what
+  the row showed. A notice still knows the id alone and pushes `SessionDestination(bookingID:role:)`. The
+  reason is a session the caller gave: their bookings store holds only what they booked, so that page had no
+  copy for its first frame (`profile-and-feedback.md`, same date). The coach's read behind a landing that is
+  no news is `loadIfStale(quietly: true)`: the page that just opened tells its own failed read, and a failure
+  of the coach's read is the Coaching pane's to tell, one popup and not two. Nothing under `Core/Navigation`
+  or `App` changed. `BookingNoticeOpenerReadTests` (`lilyTests/Coaches`),
+  `AppDependenciesActivityTests.aTakenSessionsRowShowsItsPageOverMySessionsAndLowersTheProfileSheet` and
+  `aGivenSessionsRowShowsItsPageOverCoachingWithTheRowsBooking`.
+  **Still open.** The landing from a conversation's card that cuts in (2026-12-14 above); the wave's open
+  points are listed once in `coaches.md`, same date.

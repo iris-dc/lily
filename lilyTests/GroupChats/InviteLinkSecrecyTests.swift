@@ -13,7 +13,7 @@ struct InviteLinkSecrecyTests {
     /// What a backend may answer a link route with, the token inside: refusals, a fault, and bodies that do not decode.
     nonisolated private static let unhappyAnswers: [StubURLProtocol.Response] = {
         let token = GroupChatInviteLink.fixtureToken
-        let link = #"https://api.iskra.red/join#\#(token)"#
+        let link = #"https://iskra.red/join#\#(token)"#
         return [
             .init(status: 404, json: #"{"code":"INVITE_LINK_NOT_FOUND","message":"No link \#(token)"}"#),
             .init(status: 409, json: #"{"code":"GROUP_FULL","message":"\#(link) is full"}"#),
@@ -179,7 +179,7 @@ struct InviteLinkSecrecyTests {
         fake.linkResults = [.failure(error)]
         await makeLinkViewModel(fake, chat: .groupChatFixture(id: "c", role: .owner)).load()
 
-        let secrets = ["join#", "#first", "#second", "api.iskra.red"]
+        let secrets = ["join#", "#first", "#second", "iskra.red"]
         #expect(leaks(of: secrets).isEmpty, "\(leaks(of: secrets))")
         #expect(logger.entries.contains { $0.level == .error && $0.message.contains("group chat c") })
     }

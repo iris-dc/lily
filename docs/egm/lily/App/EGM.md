@@ -462,7 +462,9 @@ is declared in [Config](../Config/EGM.md).
   `myGroups`, with `sessionController.restore()` as its session check; `onJoined` opens the chat, which is in Mine
   by then); `openingLaunchURL(from:) -> AppDependencies` hands `-open-url`'s value to `receiveLink(_:)` (to
   `inviteLinks.receive(_:)` alone until 2026-12-11, Phase 2),
-  `makeActivityViewModel` (2026-11-25, the history screen over the events and tournaments repositories),
+  `makeActivityViewModel` (2026-11-25, the history screen over the events and tournaments repositories; since
+  2026-12-13 `makeActivityViewModel(coaches:)`, which also hands it the finished coach sessions, see that date
+  at the end of this section),
   `makeNotificationsViewModel` (`+Push.swift`, 2026-11-26, over the registrar, `push.notificationPreferences` — one
   per-device mutes instance `PushDependencies` builds and hands the coordinator — and the coordinator as both
   `PushOptIn` and `PushSyncing`)
@@ -528,8 +530,36 @@ is declared in [Config](../Config/EGM.md).
 | `-api-base-url <url>` | replaces `AppConfig.API.baseURL` | `apiBaseURL(from:logger:)` |
 | `-realtime-endpoint <url>` | `RemoteRealtimeEndpointProvider(override:)` | `realtimeEndpoint(from:logger:)` |
 | `-hold-popups` | `ErrorCenter(autoDismissDelay: nil)` | `makeErrorCenter` |
-| `-open-url <url>` | `receiveLink(url)`: a group chat invite link waits for its sheet (2026-12-02); since 2026-12-11 (Phase 2) a coach's share link shows that coach's page over Find on the Coaches tab; any other URL is ignored | `openingLaunchURL(from:)` |
+| `-open-url <url>` | `receiveLink(url)`: a group chat invite link waits for its sheet (2026-12-02); since 2026-12-11 (Phase 2) a coach's share link shows that coach's page over Find on the Coaches tab; any other URL is ignored; since 2026-12-13 a link on `iskra.red` or on `api.iskra.red` is taken alike | `openingLaunchURL(from:)` |
 | `-freeze-aurora` | `freezesAurora`, published as `\.auroraFrozen` | `freezesAurora(arguments:logger:)` |
+- **2026-12-13, the owner's corrections after the coaches round on a phone.**
+  - `private(set) lazy var sharePresenter: any SharePresenting` [`lily/App/AppDependencies.swift:AppDependencies.sharePresenter`]:
+    `SharePresenter(stage: WindowShareStage(), logger: logger)`, what puts the system's share sheet up for
+    every share control (`docs/egm/lily/Core/UI/Implementations/EGM.md`). `AppRootView` hands it down once,
+    `.environment(\.sharePresenter, dependencies.sharePresenter)`, applied outside
+    `inviteLinkSheets(dependencies:)` [`lily/App/AppRootView.swift:AppRootView.body`]. A coach page's bar item asks
+    it directly (`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.share`).
+  - `func makeActivityViewModel(coaches: Bool = AppConfig.FeatureFlags.coaches) -> ActivityViewModel`
+    [`lily/App/AppDependencies+Profile.swift:AppDependencies.makeActivityViewModel(coaches:)`]: the events and
+    tournaments repositories as before and, while `coaches`, `sessions: makeSessionHistoryReader()`; `nil`
+    otherwise, and Activity reads and shows no session. `func makeSessionHistoryReader() -> any
+    SessionHistoryReading` [`lily/App/AppDependencies+Profile.swift:AppDependencies.makeSessionHistoryReader()`]:
+    `SessionHistoryReader(bookings: myBookings, coach: myCoach, repository: bookingRepository, opener:
+    bookingNotices, logger:)`: the caller's bookings and own coach off their stores, the sessions they gave
+    over the bookings boundary, and a row's way to the session's page, which is the one a notice about the
+    booking takes.
+  - `makeCoachingDashboardViewModel()` passes `onSession: { [navigation] in navigation.pushOnCoaches($0) }`
+    beside `onConversation`: a card's own tap pushes its session's page on the Coaches path
+    [`lily/App/AppDependencies+CoachingPane.swift:AppDependencies.makeCoachingDashboardViewModel`].
+    `makeCoachProfileEditor()` passes `geocoder: geocoder`, which names the coach's area for the coach's own
+    eyes [`lily/App/AppDependencies+Coaches.swift:AppDependencies.makeCoachProfileEditor`].
+  - The mock wiring hands the inbox mock the coaches world as well as its booking notices
+    (`MockInboxRepository(... bookingNotices: bookingNotices(of: coaching), coaching: coaching)`), so the inbox
+    files what the world earns the caller later (a request that lapsed, a withdrawal, a pack request taken
+    back; `MockCoachingNotices`) [`lily/App/AppDependencies+GroupMocks.swift:GroupRepositories.makeDataMocks`,
+    `GroupRepositories.mock`].
+  - `receiveLink(_:)` and `openingLaunchURL(from:)` are unchanged: both routers ask `AssociatedLink`, which
+    takes a link on either accepted host since this date (`docs/egm/lily/Core/Navigation/EGM.md`).
 
 ## Invariants
 
@@ -788,7 +818,7 @@ is declared in [Config](../Config/EGM.md).
   The root is the one place `motionProvider()` and `layoutModeProvider()` are applied; the layout provider sits inside
   the sheet modifier, the motion provider outside it (`lily/App/AppRootView.swift:AppRootView.body`).
 - The root wears `inviteLinkSheets(dependencies:)` (2026-12-02) directly on its `ZStack`, under the locale, the
-  frozen-aurora flag and the layout provider, so the sign-in and join sheets a group chat invite link asks for read
+  frozen-aurora flag and the layout provider (and, since 2026-12-13, under `\.sharePresenter`), so the sign-in and join sheets a group chat invite link asks for read
   all three; the modifier owns `.onOpenURL`, `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` and both
   sheets, the root only mounts it. Since 2026-12-11 (Phase 2) both handlers hand the URL to
   `dependencies.receiveLink(_:)` (to `inviteLinks.receive(_:)` until then), and the same modifier puts the
@@ -901,6 +931,15 @@ is declared in [Config](../Config/EGM.md).
   (`MockInboxFixtures.bookingNotices(coaches:bookings:packs:now:)`), and none without a world
   (`lily/App/AppDependencies+GroupMocks.swift`; the fixtures are in
   [Inbox Implementations](../Features/Inbox/Implementations/EGM.md)).
+- **2026-12-13.** One share presenter for the app's lifetime: `sharePresenter` is a `lazy var`, so the value
+  the root writes into the environment is the same object on every pass of its body, and no share control is
+  re-created by a changed environment [`lily/App/AppDependencies.swift:AppDependencies.sharePresenter`]. The
+  composition root is still the only place that names `SharePresenter` and `WindowShareStage`. Activity's
+  sessions follow the `coaches` flag at the factory, not in the view model: without the feature no reader is
+  made and nothing of coaches is read [`lily/App/AppDependencies+Profile.swift:AppDependencies.makeActivityViewModel(coaches:)`].
+  A session row on Activity lands as a notice does: the reader's opener is the root's `bookingNotices`, so
+  the profile sheet goes down and the session's page stands over the pane of the side the caller was on
+  [`lily/App/AppDependencies+Profile.swift:AppDependencies.makeSessionHistoryReader()`].
 
 ## Side Effects
 
@@ -1023,6 +1062,10 @@ is declared in [Config](../Config/EGM.md).
   (`lily/App/AppDependencies+Coaches.swift:CoachRepositories.remote`,
   `lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.refreshMySessions`,
   `lily/App/AppDependencies+Coaches.swift:AppDependencies.wireBookingNotices`).
+- **2026-12-13.** Reading `sharePresenter` the first time makes the presenter and its stage; nothing is
+  presented or logged until a share is asked for. `makeSessionHistoryReader()` makes a reader per call and
+  reads nothing by itself [`lily/App/AppDependencies.swift:AppDependencies.sharePresenter`,
+  `lily/App/AppDependencies+Profile.swift:AppDependencies.makeSessionHistoryReader()`].
 
 ## Verification
 
@@ -1336,3 +1379,13 @@ is declared in [Config](../Config/EGM.md).
   (`testThePacksCardInAClientsConversationLandsOnTheCoachingPane`,
   `testTheInboxTellsOfAPackRequestAndItsNoticeLandsOnTheCoachingPane`). No UI test taps a pack's notification
   or pulls either pane to refresh.
+- **2026-12-13.** `lilyTests/App/AppDependenciesSharingTests.swift`: `theRootKeepsOneSharePresenter`,
+  `aPageAndItsSheetShareOneLinkUnderOneName`. `lilyTests/App/AppDependenciesActivityTests.swift` (over the mock
+  world): `theMockCallersFinishedSessionsStandInActivityLatestFirst`, `theMockCoachAlsoSeesTheLessonsTheyGave`,
+  `aBuildWithoutCoachesShowsNoSessions`, `aTakenSessionsRowShowsItsPageOverMySessionsAndLowersTheProfileSheet`,
+  `aGivenSessionsRowShowsItsPageOverCoaching`. `lilyTests/Navigation/LinkHostsRoutingTests.swift`
+  (`aDebugLaunchOpensALinkOfEitherHost(host:)`) for `-open-url` on either host. Changed with the round:
+  `AppDependenciesCoachTests`, `AppDependenciesGroupChatTests` and `AppDependenciesSessionPageTests`. That the
+  root writes `\.sharePresenter` into the environment is seen only through the UI walks that raise the
+  system's share (`lilyUITests/LilyCoachesTests+Share.swift`, `LilyCoachingTests+SystemShare.swift`,
+  `LilyIPadTests+Share.swift`).

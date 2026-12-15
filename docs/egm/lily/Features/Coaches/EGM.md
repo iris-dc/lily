@@ -45,7 +45,7 @@ sessions that were waiting beside the one it just asked about until the next lau
 can be reported from its card's menu, on the coach's page and in the list of all reviews, through the existing
 report flow ([`../Groups/EGM.md`](../Groups/EGM.md), `ReportTarget.review`). A booking's notices reach the user
 three ways, each outside this folder and each opening through `BookingNoticeOpening`: five kinds of inbox card
-([`../Inbox/EGM.md`](../Inbox/EGM.md)), a tapped notification
+(twelve since 2026-12-13, with five more for a pack; [`../Inbox/EGM.md`](../Inbox/EGM.md)), a tapped notification
 ([`../../Core/Push/EGM.md`](../../Core/Push/EGM.md)) and the request's card in the conversation between the two
 ([`../Chat/EGM.md`](../Chat/EGM.md); since 2026-12-11, Phase 2, the cards of an approval, a decline and a
 cancellation too); a coach's notice lands on the Coaching pane, a booker's on My sessions,
@@ -96,7 +96,8 @@ flow opens by itself once the backend has said they are no coach, for a moment a
 intro, a preview and an end (`CoachWizardStep.intro`, `.preview`, `.done`). A session has a page of its own
 (`SessionDestination`, `SessionPageView` over `SessionPageViewModel`), for the person who booked and for the
 coach: who, what, when and the price, the place on a map, Message, Directions and "Add to calendar" (the
-system's editor, `CalendarEditing` in `lily/Core/System/Interfaces/`), where the booking stands
+system's editor, `CalendarEditing` in `lily/Core/System/Interfaces/`; since 2026-12-13 the map and Directions
+only for a session with a venue, see the corrections round below), where the booking stands
 (`SessionTimeline`), the note, and the cancel or the coach's two answers; it draws the opener's copy at once
 and reads `GET /api/bookings/{id}` behind it. Every session card opens that page and carries the conversation
 with the other side (`SessionMessaging`); a booking's notice opens it over its pane. My sessions starts with
@@ -161,6 +162,35 @@ conversation, its inbox notice and its push land on the pane it stands on for th
 (`PackNoticeOpening`, met by `BookingNoticeOpener`; the cards and the notices are
 [`../Chat/EGM.md`](../Chat/EGM.md) and [`../Inbox/EGM.md`](../Inbox/EGM.md)). A backend without packs reads
 as "no packs".
+The corrections round (2026-12-13; the owner's thirteen points after trying the round on a phone,
+`docs/notes/coaches.md`, same date) changed how the feature reads and moves and one thing on the wire. On the
+wire: a coach's place is an area, a spot every coach has and is found by, and a venue the coach may leave out
+(`Coach.locationName`, `Booking.locationName` and the save's `locationName` optional, omitted for none, never
+`null`; `Coach+Venue`, `Booking+Venue`, `CoachAreaDraft`, `CoachDraft+Spot`). A coach without a venue reads
+"Place agreed with the coach" on their page (superseded 2026-12-14: "Place to be agreed", the one wording on
+every screen), under "Around <town>" once the reader's device has named the
+spot (`CoachPageArea`, `GeocodingService.localityName`), a session with one "Place to be agreed", and neither
+has a map, a way there or a calendar place. A build of `6674ffa` or before cannot decode a coach, a booking or
+a notice without `locationName`, so the roll-out is gated: Laurel, then rose, then the app, and the new app on
+every phone before any coach is saved without a venue. On the two pages of starts the weeks lie side by side
+and slide (`CoachWeekPager`), the week after the one on screen is read with it or ahead of it (`KeptWeeks`,
+`StartsFlight`: one request per move at most, the reads the view model's own), the choice stays while its
+week is off screen, and the pinned bar stands bare over the aurora, the grid ending in a fade above it; the
+request's sheet keeps its heights and grows into "Request sent" (`RequestSheetHeight`). Every session card on
+the tab is one tap to the session's page with its buttons apart (`SessionOpenCard` over Core's `OpenableCard`),
+the buttons are one family (`lilyCardButton(_:)`), a status is an outlined mark and no chip
+(`SessionStanding`, `SessionMark`), the person's profile is reached from the session's page (and from a
+pack's card, which has no page), withdrawing a request asks first, on a card and on the page
+(`SessionCancelQuestion`), a card that leaves its section fades while the others close the gap
+(`cardsSettle(on:)` over `cards`), and "Called off" and "Past" stand folded on My sessions
+(`FoldedSessions`). Both sides are told of every change of a session's standing: the backend's four new
+inbox kinds and two new conversation rows are [`../Inbox/EGM.md`](../Inbox/EGM.md) and
+[`../Chat/EGM.md`](../Chat/EGM.md). A coach's link is written on `iskra.red` and opened on that host and on
+`api.iskra.red` (`AppConfig.AssociatedLinks.acceptedHosts`), and the share of a coach's page goes through the
+app's presenter, the bar's item standing, off, before the coach it awaits arrives (`CoachPageShare`). Find's
+filter is told by
+`ActiveFilterSection`, and the caller's finished sessions are listed in Profile's Activity off the stores
+here, read quietly ([`../Profile/EGM.md`](../Profile/EGM.md)).
 The root has the three segments `find`, `mySessions` and `coaching`, the first
 two offered to everyone and the third to a coach; and the screens write a booking request, its answers and a
 cancel, the caller's coach, a date's hours and, since slice Y5, a review. Its seven subdirectories follow
@@ -198,13 +228,47 @@ on a regular width since slice Y6b, `lilyUITests/LilyIPadTests+Coaches.swift`; s
 extensions of those classes in files of their own (`LilyCoachingTests+Becoming.swift`,
 `LilyCoachingTests+Pane.swift`, `LilyCoachBookingTests+Session.swift`; with Phase 2
 `LilyCoachBookingTests+RequestSent.swift`, `+MeetingPoint.swift` and `+ChatCards.swift`,
-`LilyCoachingTests+ApproveInvite.swift`, `+ChatCards.swift` and `+Share.swift`, `LilyCoachesTests+Link.swift`)
-and, outside the feature's classes, by
+`LilyCoachingTests+ApproveInvite.swift`, `+ChatCards.swift` and `+Share.swift`, `LilyCoachesTests+Link.swift`;
+since 2026-12-13, the corrections round, `LilyCoachBookingTests+Cards.swift`, `+Venue.swift`, `+Weeks.swift`
+and `+Withdrawal.swift`, `LilyCoachingTests+Cards.swift`, `+Sports.swift`, `+Venue.swift` and
+`+SystemShare.swift`, `LilyCoachesTests+ActiveFilter.swift`, `+Share.swift` and `+FormerHostLink.swift`, with
+the helpers `LilyUITestCase+SessionFolds.swift` and `+SystemShare.swift`)
+and, outside the feature's classes, by (since 2026-12-13 also `lilyUITests/LilyProfileTests+Sessions.swift`
+and `LilyIPadTests+Share.swift`)
 `lilyUITests/LilyProfileTests+Coaching.swift` and `lilyUITests/LilySmokeTests+NextSession.swift`;
 the wire
 contract is section 2 of `~/.claude/projects/-Users-makshr-lily/groups-plan/coaches-plan.md` and, for the second
 round, `coaches-contact-plan.md` beside it; the dated engineering
 notes are in `docs/notes/coaches.md`.
+After three judges looked at the round's stills and films (2026-12-14; `docs/notes/coaches.md`, same date) four
+fix waves changed how the round's screens draw and move, and nothing on the wire: a card's controls are a
+plain fill inside a hairline and no glass (`CardButtonStyle`, in Core); a column of cards that grows shorter
+never lets its page drop in one frame (since 2026-12-15: where nothing may move nothing is held and the page
+cuts to its new end in one step), and an opened fold brings its first card into view (`FootHold` behind
+`cardsSettle(on:)`, `FoldedSessionsSection`); a week's page of starts is drawn again only for its own starts
+and its own choice, and takes up what was read only while the pages stand (`CoachStartsPage`); a request that
+went through leads on once its sheet has gone from the screen, never under it
+(`CoachScheduleViewModel.requestSheetGone()`); the coach's area field reads the area's name once the area is
+chosen (`CoachProfileEditor+Area`); "Place to be agreed" is the one wording for no venue; and what is no news
+lands before the caller's coach is read (`BookingNoticeOpener`; since 2026-12-15 that read is quiet). The
+subdirectories' contracts carry the items under that date.
+After the reviews' and the judges' second look, one last wave (2026-12-15; `docs/notes/coaches.md`, same
+date) changed, with nothing on the wire: a cancel is sent only while the booking still stands as it stood
+when the question was asked, and is otherwise asked again or dropped (`Booking.standsAs(_:)`,
+`MySessionsViewModel.cancel(_:)`, `SessionPageViewModel.cancelAsked`); a failure the asking screen told is
+taken from the store that kept it, so no later read tells it again (`takeUntoldFailure()` on `BookingsStore`
+and `CoachProfileStore`); a row of Activity is opened by `BookingNoticeOpening.openRow(of:as:from:)`, its
+booking travelling as the page's preview, and the read behind a landing that is no news is quiet; a venue
+tapped among the area's suggestions clears the meeting point of the venue it replaced unless that was typed
+in this draft (`CoachDraft.pickArea(_:)`), the awaited name of an area replaces the one a save put in the
+field (`CoachProfileEditor+Area`), and the area's name is asked in the app's language (`CoreLocationGeocoder`,
+[`../../Core/Location/Implementations/EGM.md`](../../Core/Location/Implementations/EGM.md)); on the booking
+page a tap never keeps a start the newest answer holds as taken, "Request sent" never comes to rest at half
+while its close is held (`RequestSheetHeight.dragged(to:sent:held:)`), a sheet raised again is not forgotten
+and a landing never waits for a sheet that cannot say it has gone (`requestSheetGone()`, `close()`), and a
+slide of the weeks runs its course (`WeekPagerDrive`); and on the panes, whatever makes the column shorter at
+the page's end, the page glides to its new end (`cardsSettle(on:over:)`, in Core). The subdirectories'
+contracts carry the items under that date.
 
 ## Subdirectories & Boundaries
 
@@ -241,7 +305,16 @@ notes are in `docs/notes/coaches.md`.
   side with the quiet reads and `countSession(_:was:recordedAfter:)`; `PackRequestKeeping`, the ids of the pack
   requests this device sent and never saw land; and `BookingNoticeOpening.openCard(for:bookingID:)`, the tap
   on a session's card in a conversation. `PackNoticeOpening`, which `BookingNoticeOpener` also meets, is
-  declared under [`../Inbox/Interfaces/EGM.md`](../Inbox/Interfaces/EGM.md).
+  declared under [`../Inbox/Interfaces/EGM.md`](../Inbox/Interfaces/EGM.md). Since 2026-12-13 (the
+  corrections round): `BookingsStore` and `CoachProfileStore` read `quietly:` where a screen that shows
+  something else asks (`loadIfStale(quietly:)`, `reload(quietly:)`, the spellings without it reading aloud);
+  `CoachStartsPicking` is the weeks of a coach's starts (`weeks`, `state(of:)`, `show(_:)`,
+  `showsOwnZone(in:)`); `CoachCache` keeps what a kept coach's area is called (`areaName(of:)`,
+  `store(areaName:of:)`); and a pack request taken back through `PackRepository.cancel` is told to its coach.
+  Since 2026-12-15 (the last wave): `BookingsStore` and `CoachProfileStore` hand over, once, the failure a
+  quiet read kept, to the screen that asked (`takeUntoldFailure()`); and `BookingNoticeOpening` has a second
+  requirement, `openRow(of:as:from:)`, the tap on a session's row in Profile's Activity, which carries the
+  row's booking.
 - Models: [`./Models/EGM.md`](./Models/EGM.md) - the `nonisolated`, `Sendable` value types: the wire records
   (`Coach`, `CoachOffer`, `CoachRating`, `WeeklyHours`, `CoachSlot`, `CoachSlots`, `ScheduleDay`, `CoachSchedule`,
   `Booking`, `CoachReview`), the tolerant kinds (`BookingStatus`, `BookingRole`, `ReviewTag`), the `Encodable`
@@ -310,7 +383,20 @@ notes are in `docs/notes/coaches.md`.
   terms on every screen of either side, and `CoachOffer.savingNote(percent:)`, the one wording of what a pack
   saves); what the panes list (`MyPackListing` and `PackQuestion` for "My packs",
   `CoachingPacks` with `CoachingPackRow` and `CoachingToAnswer` for the Coaching pane); and
-  `BookingRole.noticePane(callerIsCoach:)`, the pane a notice read from a side lands on.
+  `BookingRole.noticePane(callerIsCoach:)`, the pane a notice read from a side lands on. Since 2026-12-13
+  (the corrections round): the venue read off the flat place (`Coach+Venue.swift`, `Booking+Venue.swift`:
+  `venueName`, `venue`, `Coach.placeLine`, `areaSpot` and `shownDistance(from:)`, `Booking.awaitsPlace(now:)`
+  and `placeLine(now:)`; `Coach.place` and `Booking.place` are gone); the draft's area and venue
+  (`CoachAreaDraft` with `isChosen` and `pinsVenue`, `CoachDraft.area`, `venueName`, `areaIssues`,
+  `venueSpotIssues`, `venueIssues`, `pickArea(_:)`, and `CoachDraft+Spot.swift`, the spot a save stores);
+  `NamedArea`; the weeks a page of starts has read (`KeptWeeks`, `StartsRead`, `WeekSpan.pageable(at:calendar:)`
+  and `query(through:in:)`); `RequestSheetHeight`; `SessionStanding`, how a booking or a pack stands as its
+  mark says it; `SessionCancelQuestion` and `SessionConfirmation.cancelRequest`; `FoldedSessions` and the
+  `cards` of `SessionsAgenda`, `CoachingAgenda` and `CoachingToAnswer`; `CoachPageShare`; and
+  `FindFilterForm`. Since 2026-12-15 (the last wave): `Booking.standsAs(_:)`, whether a booking still stands
+  as it stood when a cancel's question named it; `CoachDraft.storedMeetingPoint` and `meetingPointIsTyped`,
+  by which `pickArea(_:)` clears the meeting point of a venue it replaces; and
+  `RequestSheetHeight.dragged(to:sent:held:)`.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteCoachRepository`,
   `RemoteMyCoachRepository` and `RemoteBookingRepository` over `APIClient` on the `/api/coaches`, `/api/me/coach`,
   `/api/me/bookings` and `/api/bookings` routes; the in-memory `MockCoachRepository` (one instance behind all three
@@ -348,7 +434,12 @@ notes are in `docs/notes/coaches.md`.
   `PacksStore.countSession`; `SnapshotPackRequestLedger`, `PackRequestKeeping` over the session's snapshots;
   and the mock's packs (`MockCoachRepository+Packs`, `+PackRules`, `MockCoachFixtures+Packs`): the backend's
   rules and their order, a count taken from the bookings on every read, a finished pack closed by the read
-  that meets it, an offer held while a pack names it, and the seeded packs on both sides.
+  that meets it, an offer held while a pack names it, and the seeded packs on both sides. Since 2026-12-13
+  (the corrections round): the mock mirrors the place's rule (the area required, the venue not, a meeting
+  point only with a venue, a spot without a venue stored rounded to two decimals; one coach of the world,
+  Jonas, has no venue), and `InMemoryCoachCache` and `NoOpCoachCache` meet the cache's two area calls. The
+  mock inbox and the mock chat read the world for what was told to nobody before (a lapse, a withdrawal, a
+  time or a pack request taken back).
 - State: [`./State/EGM.md`](./State/EGM.md) - `MyBookingsStore` (the one source of the caller's bookings as the
   person who booked) and `MyCoachStore` (the one source of the caller's own coach, with its writes), both loading
   through `StoreLoader` and cleared when the session ends, the bookings judged against the coach-changes counter
@@ -381,7 +472,10 @@ notes are in `docs/notes/coaches.md`.
   list and one `StoreLoader` per side, judged against the coach-changes counter, a write's answer taken in
   place, a pack's count moved with a write on one of its sessions, nothing kept on the device, cleared with
   the session; and `MyCoachStore.save` records a coaches change after `OFFER_HAS_PACKS`, so the Coaching pane
-  reads again the packs that hold the offer.
+  reads again the packs that hold the offer. Since 2026-12-13 (the corrections round): `MyBookingsStore` and
+  `MyCoachStore` take `quietly:` on their two reads and hand it to their loaders, so a quiet read reports
+  nothing and its failure is told by the next read that is not quiet (since 2026-12-15: unless the screen
+  that asked quietly took it; both stores hand it over once, `takeUntoldFailure()`).
 - Services: [`./Services/EGM.md`](./Services/EGM.md) - since slice Y5 (2026-12-07), `BookingNoticeOpener`, the
   `BookingNoticeOpening` behind the inbox's booking cards, a tapped notification and a conversation's request
   card: it marks everything of coaches stale, loads the caller's coach for a coach's notice and lands the shell
@@ -401,7 +495,11 @@ notes are in `docs/notes/coaches.md`.
   2026-12-12 (Phase 4): `BookingNoticeOpener` also meets `PackNoticeOpening` (one way to the pane, two
   landings: a booking's notice pushes its session over the pane, a pack's lands on the pane's root), and
   `MySessionsRefresh`, pull-to-refresh on My sessions: the caller's sessions, then their packs, a failure
-  told once.
+  told once. Since 2026-12-13 (the corrections round): `StartsFlight` (with `StartsAsk`), the reads of starts
+  one page has out, one at a time and the page's own, so a move cancels none of them and a week whose read
+  is out is never asked for twice. Since 2026-12-15 (the last wave): `BookingNoticeOpener.openRow(of:as:from:)`
+  lands a row of Activity with its booking as the page's preview and without news for the lists, and the
+  coach's read behind a landing that is no news is quiet.
 - ViewModels: [`./ViewModels/EGM.md`](./ViewModels/EGM.md) - `CoachListViewModel` (Find: the backend's ranked
   list, the search and the filter judged on the device, the snapshot for the first frame; owned by `ShellLists`),
   `CoachPageViewModel` (a coach's page: the opener's copy, then the read with the first reviews, what the bar
@@ -472,7 +570,21 @@ notes are in `docs/notes/coaches.md`.
   look that tells a failure once); `CoachScheduleViewModel+Pack.swift` (which pack a request is taken from,
   the switch to pay for it by itself, nothing sent while the packs are being read); `CoachPaneCounts` adds
   the pack requests to the Coaching title's number; and `CoachPageViewModel.packs`, whether a pack's row on
-  a coach's page leads on.
+  a coach's page leads on. Since 2026-12-13 (the corrections round): the two pages of starts keep their weeks
+  in `KeptWeeks` and read through `StartsFlight` (`CoachScheduleViewModel+Starts.swift`,
+  `NewTimeViewModel+Starts.swift`: the week on screen, the choice's week, the week ahead, and on the New time
+  page once the week before the one it opened on), with `weeks`, `state(of:)`, `show(_:)` and `endReads()`;
+  `CoachPageArea` and `CoachPageViewModel+Area.swift` ("Around <town>" for a coach without a venue),
+  `CoachProfileEditor+Area.swift` (the area's name on the coach's own row) and `CoachPageViewModel.share`
+  (`CoachPageShare`); `MySessionsViewModel` asks before a request is withdrawn as before a session is
+  cancelled, opens a card's session (`open(_:)`) and keeps the folds of "Called off" and "Past";
+  `SessionPageViewModel.askToCancel()` asks for both; `CoachingDashboardViewModel.open(_:)` hands a card's
+  session to the tab's stack (`onSession`); and `CoachListViewModel` words a coach's distance through
+  `Coach.shownDistance(from:)`. Since 2026-12-15 (the last wave): `MySessionsViewModel.cancel(_:)` and
+  `SessionPageViewModel` (`cancelAsked`) send a cancel only while the booking stands as asked; `select(_:)`
+  on both pages of starts ends with `dropChoiceIfGone()`; `CoachScheduleViewModel.requestSheetGone()` reads
+  again whether a sheet stands, `close()` clears it and `beginRequest()` refuses once booked; and
+  `CoachProfileEditor.nameArea()` replaces the name a save put in the area's field.
 - Views: [`./Views/EGM.md`](./Views/EGM.md) - `CoachesTab` and its root `CoachesView`, `CoachFindView` with
   `CoachCard`, `CoachFilterButton` and `CoachFilterSheet`, `CoachPageView` with its sections, `CoachReviewsView`;
   since slice Y3 (2026-12-07) `CoachScheduleView` with `CoachOfferControl`, the week grid's views
@@ -511,11 +623,13 @@ notes are in `docs/notes/coaches.md`.
   page and whose last row ends with the Message circle; and the Coaching pane in its new order, drawn under a
   minute's timeline: "To answer", "Today" (`CoachingTodaySection`, `CoachingTodayLine`), the chips
   (`CoachingToolChips`), "Your week" (`CoachingWeekCard`), This week and Later, the cards opening the session's
-  page (`CoachingSessionLink`) and carrying the chat circle (`CoachingChatButton`), in the place of the stats
+  page (`CoachingSessionLink`, gone 2026-12-13: the whole card opens it, `SessionOpenCard`) and carrying the
+  chat circle (`CoachingChatButton`), in the place of the stats
   line and the three link rows (removed 2026-12-11, their identifiers kept by the week card and the chips).
   Since 2026-12-11 (Phase 2): `CoachRequestSheet` turns into `RequestSentPage` with `SayHelloSection` once its
   request went through; `ApproveInviteSheet`, presented by `CoachingDashboardView` and by `SessionPageView`; the
-  meeting point's field (`CoachMeetingPointField`, on the flow's `CoachPlacePage` and in `CoachingProfileView`)
+  meeting point's field (`CoachMeetingPointField`, on the flow's `CoachPlacePage` and in `CoachingProfileView`;
+  since 2026-12-13 one of the two fields of `CoachVenueFields`, offered once a venue is named)
   and its line (`MeetingPointLine`, under the place on a coach's page and on a session's page; the flow's
   preview shows the place with it); `CoachShareChip`, the pane's last tool chip, and `CoachShareSheet`, with
   `coachSharing(dependencies:)` (`CoachSharingEnvironment.swift`) handing down what makes the sheet's model; the
@@ -534,7 +648,32 @@ notes are in `docs/notes/coaches.md`.
   session taken from a pack says so where its price would stand, on its card, its page and the approval
   sheet. Since 2026-12-13 a pack's cards on both sides draw one pair of lines, `PackFactLines`; a pack
   request's card on the Coaching pane has the chat circle (`CoachingChatButton(packRequest:viewModel:)`); and
-  a coach's page draws its pack rows and "Paid on the spot" through `CoachPriceNote`.
+  a coach's page draws its pack rows and "Paid on the spot" through `CoachPriceNote`. Since 2026-12-13 (the
+  corrections round): `CoachWeekPager` (with `WeekPaging` and `WeekPagerDrive`), the weeks of a page of
+  starts side by side, which `CoachStartsPicker` draws under the week's header, each week's rows ending in a
+  fade above the pinned bar (`BottomEdgeFade`); `CoachScheduleBar` stands bare, without its black foot;
+  `CoachRequestSheet` keeps its two heights and moves the chosen one (`RequestSheetHeight`);
+  `SessionOpenCard`, `CardActionsRow` and `CardChatButton` (`SessionOpenCard.swift`), which `SessionCard`,
+  `NextSessionCard`, `CoachingRequestCard` and `CoachingSessionCard` are drawn through, their buttons the
+  shared card capsules (`lilyCardButton(_:)`, `lilyCardIconButton()`, `CardButtonsRow`,
+  [`../../Core/UI/Components/EGM.md`](../../Core/UI/Components/EGM.md)); `SessionMark` over `SessionStanding`
+  as an outlined mark (`lilyOutlinedMark()`), and `SessionNotesMark` drawn the same;
+  `FoldedSessionsSection`, "Called off" and "Past" behind a `FoldHeading`; the columns of My sessions and of
+  the Coaching pane settling on `cardsSettle(on:)`; `CoachingToolChips` centred; a pack's card on the
+  Coaching pane leading to the person through `CoachingPackPerson`, a session's card no longer
+  (`CoachingPersonHeader` is plain lines); the place's views in a file of their own (`CoachPlaceViews.swift`:
+  `CoachPlaceSection`, `CoachPlaceCard`, `MeetingPointLine`), with the line of a coach without a venue;
+  `CoachPlaceFields` picking the area, `CoachVenueFields` and `CoachFieldFootnote`
+  (`CoachProfileFields.swift`); the place to be agreed on a session's page (`SessionPageContent`); Find's
+  filter told by `ActiveFilterSection`, which opens the same form as the toolbar's button
+  (`FindFilterForm`, held by `CoachesView`); the coach profile's sports in a `FoldedTypePicker`; and the
+  links handed to the system's share through `ShareButton` and `SharePresenting`
+  ([`../../Core/UI/Interfaces/EGM.md`](../../Core/UI/Interfaces/EGM.md)), a coach page's bar through
+  `CoachPageShare`. Since 2026-12-15 (the last wave): `CoachesView` keeps under the panes the foot their
+  column settles over (`DesignTokens.Layout.paneFoot`); a section that arrives among settling cards comes in
+  by `withCardsSettle`; the weeks' pager lets a slide the model asked for run its course
+  (`WeekPagerDrive.slideEnded(headingTo:)`); and the request's sheet tells `RequestSheetHeight` when its
+  close is held.
 
 ## Invariants
 
@@ -784,7 +923,9 @@ notes are in `docs/notes/coaches.md`.
   session's own page presents one sheet, the system's calendar editor for "Add to calendar"
   (`[lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView]`; `CalendarEditing`, with no calendar
   permission asked), and asks before the cancel of a confirmed session and before a decline through the
-  centred alert; a request is withdrawn at the tap. Since slice Y5
+  centred alert; a request is withdrawn at the tap (until 2026-12-13; since the corrections round a request's
+  withdrawal asks first too, on its card on My sessions and at the foot of its page, in the one question
+  `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion]` words). Since slice Y5
   (2026-12-07) a coach's page and the list of all reviews each present the shared report sheet for one review
   (`ReportSheet`, `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView]`,
   `[lily/Features/Coaches/Views/CoachReviewsView.swift:CoachReviewsView]`), and the review sheet is the shell's,
@@ -885,12 +1026,17 @@ notes are in `docs/notes/coaches.md`.
   (`[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.meetingPointIssues]`, on the place's step). A
   booking carries the coach's meeting point as it stood at the request, so a session's page and a confirmed
   session's chat card do not follow a later edit. Both fields are optional on the wire and draw nothing when
-  absent.
+  absent. Since 2026-12-13 (the corrections round) a meeting point goes only with a venue: beside none it is
+  neither judged, sent nor stored (`[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.trimmedMeetingPoint]`),
+  and its field is offered only once a venue is named.
 - A coach's page is passed on and opened by one shape of link (2026-12-11, Phase 2):
   `[lily/Features/Coaches/Models/CoachShareLink.swift:CoachShareLink]` builds and accepts
   `https://<AppConfig.AssociatedLinks.host>/coach/<id>` and nothing else, the id being one segment that
   matches `AppConfig.CoachLinks.coachIDPattern` whole, so nothing but an id reaches a request path or a log
-  line; a coach whose account is gone, or whose id no link can carry, has no link and no share control.
+  line (since 2026-12-13, the corrections round, it builds on `iskra.red`, the host the app writes every link
+  on, and accepts that shape on either of `AppConfig.AssociatedLinks.acceptedHosts`, `iskra.red` and
+  `api.iskra.red`, whose links are in people's hands); a coach whose account is gone, or whose id no link
+  can carry, has no link and no share control.
   `[lily/Features/Coaches/Services/CoachLinkRouter.swift:CoachLinkRouter.receive]` takes such a link for
   anyone, a guest included, as `AppNavigation.showCoaches(.find, pushing:)` with the coach's page; it takes
   none in a build without the Coaches tab and leaves every other URL alone. The QR code is drawn on the
@@ -1061,6 +1207,243 @@ notes are in `docs/notes/coaches.md`.
   there, so no page offers "Get a pack" and no session is booked from one
   `[lily/Features/Coaches/Implementations/RemotePackRepository.swift:RemotePackRepository.packs(as:)]`,
   `[lily/Core/Networking/APIFailureMapping.swift:APIClient.sendIfServed]`.
+- A coach has an area and may have a venue (2026-12-13, the corrections round; the owner: "Place should be
+  optional for coach", decided as the area needed, the venue optional). The spot is always on the wire and is
+  what a coach is found by; `locationName` is the venue's name and is omitted for a coach without one, never
+  `null`, on the coach, on a booking's snapshot and on the save
+  (`[lily/Features/Coaches/Models/Coach.swift:Coach.locationName]`,
+  `[lily/Features/Coaches/Models/Booking.swift:Booking.locationName]`,
+  `[lily/Features/Coaches/Models/CoachPayloads.swift:SaveCoachPayload]`). The spot must be the coach's own
+  choice, and a named venue needs a spot chosen as a venue's
+  (`[lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.isChosen]`,
+  `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueSpotIssues]`); a save without a venue stores
+  the spot rounded to `AppConfig.Coaches.areaDecimals`, and a lost answer is recognised within that grain
+  (`[lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.storedSpot(_:)]`); a meeting point goes
+  only with a venue. Nothing leads anybody to an area's centre: without a venue there is no map, no
+  Directions and no place in the calendar event, the distance is said in whole kilometres
+  (`[lily/Features/Coaches/Models/Coach+Venue.swift:Coach.shownDistance(from:)]`), a coach's page says "Place
+  agreed with the coach", under "Around <town>" once the reader's device named the spot, asked once per page
+  and spot and kept with the cached coach
+  (`[lily/Features/Coaches/ViewModels/CoachPageArea.swift:CoachPageArea.load(for:)]`), and a session says
+  "Place to be agreed" while it can still take place
+  (`[lily/Features/Coaches/Models/Booking+Venue.swift:Booking.placeLine(now:)]`). Roll-out gate: a build of
+  `6674ffa` or before cannot decode a coach, a booking or a notice without `locationName`, so the order is
+  Laurel, then rose, then the app, and the new app on every phone before any coach is saved without a venue.
+- A page of starts reads one request per move at most, and the reads are its own (2026-12-13, the corrections
+  round; the owner: "horizontal scrolling … when moving weeks … preload next weeks schedule"). The weeks from
+  this one to the booking horizon lie side by side
+  (`[lily/Features/Coaches/Views/CoachWeekPager.swift:CoachWeekPager]`; under Reduce Motion a week stands
+  where it is sent at once, and at the accessibility type sizes the weeks swap in place). What is read is
+  `[lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks]`'s to say: the week on screen with the week after
+  it in one request where the days of both fit one, else the week after as a read of its own once the one on
+  screen is fresh; a week kept fresh is not asked for again, and never in a loop. The New time page also
+  reads, once, the week before the one it opened on
+  (`[lily/Features/Coaches/ViewModels/NewTimeViewModel+Starts.swift:NewTimeViewModel.readWeekBeforeOpening()]`).
+  The reads run one at a time in `[lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight]`, not in
+  the view's task: a move cancels none of them, a week whose read is out is waited for and never asked for
+  twice, and the page that leaves the screen ends what is out (`endReads()`). A failure of the week on screen
+  is reported and logged at error; a read nobody waits for is told to nobody and logged, a fault at error and
+  a refusal the next read on screen will meet at warning
+  (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Starts.swift:CoachScheduleViewModel.readShownWeek()]`).
+  The choice stays while its week is off screen and is dropped when an answer for its week no longer offers
+  it. The pinned bar stands bare, the rows ending in a fade above it
+  (`[lily/Features/Coaches/Views/CoachStartsPicker.swift:CoachStartsPicker]`).
+- The request's sheet keeps its heights and grows where it stands (2026-12-13, the corrections round): the
+  heights on offer are settled when it opens, "Request sent" and the choice of a pack move the chosen one,
+  and a drag that leaves "Request sent" below whole is the close, as Done
+  (`[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight]`,
+  `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet]`).
+- A session's card is one tap to the session, and its buttons are their own (2026-12-13, the corrections
+  round; the owner: "when any place of the session section is clicked - open full session"). Every session
+  card of the tab is `[lily/Features/Coaches/Views/SessionOpenCard.swift:SessionOpenCard]` over Core's
+  `[lily/Core/UI/Components/OpenableCard.swift:OpenableCard]`: one real button that answers the finger, with
+  the controls laid over the room it keeps for them, so a tap on a control is never the card's. The buttons
+  are one family (`[lily/Core/UI/Components/CardButtonStyle.swift:CardButtonStyle]`: at most one accent
+  capsule a card, the rest glass (superseded 2026-12-14: no control of a card is glass, the rest are a plain
+  fill inside a hairline, see the bullet of that date below), a 44 pt tap room that takes no layout room),
+  and a status is an outlined
+  mark that asks for no press (`[lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding]`,
+  `[lily/Features/Coaches/Views/SessionCard.swift:SessionMark]`). Since a card is all tap target, a tap that
+  meant the card must call nothing off: every cancel asks first, a request's withdrawal included, of which
+  the coach is told
+  (`[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.askToCancel(_:)]`,
+  `[lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.askToCancel()]`).
+  The other person's profile is reached from the session's page; a pack's card, which has no page, leads to
+  the person from who it is about (`CoachingPackPerson`).
+- A card that leaves a list fades while the others close the gap, and what asks nothing is folded
+  (2026-12-13, the corrections round). The panes animate on which cards stand where
+  (`[lily/Features/Coaches/Models/SessionsAgenda.swift:SessionsAgenda.cards]`, the Coaching pane's two
+  layouts alike, through `cardsSettle(on:)` of `lily/Core/UI/Layout/CardsSettle.swift`), never on a card's
+  words, and stand at once where nothing may move. "Called off" and "Past" on My sessions stand folded to
+  their headings until opened, then show `AppConfig.Coaches.foldedSessionsBatch` (5) at a time; how each
+  stands is kept by the pane's view model for as long as the pane lives
+  (`[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.fold(of:)]`,
+  `[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection]`), and only the coaches
+  of cards that are drawn are fetched ahead.
+- The stores are read quietly where a screen shows something else (2026-12-13, the corrections round):
+  `BookingsStore` and `CoachProfileStore` take `quietly:` as `PacksStore` does, a quiet read reports nothing
+  and its failure is told by the next read that is not quiet (since 2026-12-15: or is taken by the screen
+  that asked, `takeUntoldFailure()`, and then told by no later read)
+  (`[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.loadIfStale(quietly:)]`). Profile's
+  Activity lists the caller's finished sessions off these stores, as far back as
+  `AppConfig.Coaches.bookingsLookback` (90 days), and a row opens the session's page on this tab
+  (`[lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader]`,
+  [`../Profile/EGM.md`](../Profile/EGM.md)).
+- A coach's page is shared by the app's presenter, and its bar holds one item from before the coach arrives
+  (2026-12-13, the corrections round; the owner: "the share button sometimes opens with only second attemp"):
+  `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.share]` is one value from
+  the opener's copy to the backend's answer (`CoachPageShare`), so the item under a finger is not replaced
+  while the page settles; anyone's page hands its link to `SharePresenting`, the caller's own raises the QR
+  sheet, and the flow's end and the Coaching chip's sheet share through `ShareButton`
+  ([`../../Core/UI/Interfaces/EGM.md`](../../Core/UI/Interfaces/EGM.md),
+  [`../../Core/UI/Components/EGM.md`](../../Core/UI/Components/EGM.md)). Whether the fix holds on a phone is
+  not recorded: the 26.5 simulator cannot show the cause.
+- Open calls of the round, none decided (2026-12-13; `docs/notes/coaches.md`, same date): whether "Called
+  off" and "Past" should stand folded when nothing else stands on My sessions, where "Rate" is then behind
+  "Past"; the buttons of the inbox's cards and of the coach's editors, which are not of the cards' family;
+  the size of the accent "Accept" on a session's page; the coach's own schedule page, whose weeks still swap
+  in place; the system's back swipe on the first week of the pager, untried on a phone; whether "Place to be
+  agreed" should read otherwise once an invitation named a place; and that a session's row in Activity
+  leaves the profile for this tab and that Activity reaches back ninety days.
+- A control on a card reads as a button on every card, and a mark never as one (2026-12-14, after the judges
+  looked; the owner: "'Cancel request' is without a background"). A quiet control was glass, and glass
+  inside a glass card loses its rim, so "Close pack", "Withdraw" and "Decline" read as bare words on the
+  pack cards and on the page's proposal card. No control of a card is glass now: the quiet capsule and the
+  chat circle are black at a tenth under an ink label inside a 1 pt hairline, the primary is the accent
+  fill, and every capsule of one line is one height with a glyph or without, 32 pt at the default type size
+  (`[lily/Core/UI/Components/CardButtonStyle.swift:CardButtonStyle]`,
+  `[lily/Core/UI/Components/LineCapsule.swift:LineCapsule]`,
+  `[lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.cardControlVerticalPadding]`). A status
+  mark stays an outline without a fill, starts at the card's content edge on every card, and at the
+  accessibility type sizes takes a row of its own over the action, where the chat circle joins the stack
+  of what the card offers (`[lily/Features/Coaches/Views/SessionCard.swift:SessionActionRow]`,
+  `[lily/Features/Coaches/Views/SessionOpenCard.swift:CardActionsRow]`); "Waiting for <name>" on the
+  proposal's card is that mark too (`[lily/Features/Coaches/Views/SessionProposalCard.swift:SessionProposalCard]`).
+- A pane that grows shorter does not drop its page (2026-12-14, after the judges looked; the owner: "some
+  animation of session desappearance when I cancel the session"). When a card left, or a fold closed, with
+  the page at its end, the scroll view re-clamped its offset in one frame, before any card moved. The
+  column the panes settle on now keeps the height that keeps the page where it is and gives it up along the
+  cards' settle, or as the page is scrolled back where nothing moves (superseded 2026-12-15: where nothing
+  may move the column keeps nothing and the page cuts to its new end in one step) (`FootHold`, `HeldFootLayout` inside
+  `cardsSettle(on:)`, [`../../Core/UI/Layout/EGM.md`](../../Core/UI/Layout/EGM.md)). A folding section that
+  arrives because a session was just called off takes its room at once and fades in when the cards stand
+  (`afterCardsSettle`; superseded 2026-12-15: the transition is `withCardsSettle`, which waits while the
+  cards are still close and fades in over the rest of their way), and an opened fold brings its first card whole into view by the least the page can
+  move, by `\.motion`'s rule (`[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection]`,
+  `[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FirstFoldedCard]`,
+  `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView]`).
+- A move of the weeks draws nothing anew (2026-12-14, after the judges looked). Building a week's grid takes
+  longer than a frame, and every move used to rebuild every read week's grid. A page of starts is
+  `Equatable` by its model and its week, what it draws by its week's starts and the choice in them
+  (`[lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.choice(_:)]`), and a page takes up what was
+  read for its week only while the pages stand, never while they move
+  (`[lily/Features/Coaches/Views/CoachStartsPage.swift:CoachStartsPage]`,
+  `[lily/Features/Coaches/Views/CoachWeekPager.swift:WeekPagesStand]`). The cost is known: after quick taps
+  onto a week not yet read, the week arrives with the head of its days and its starts fade in once the
+  pages stand. The legend stands outside what slides, and the rows fade under the head of the day columns
+  by as much as has scrolled under it (`[lily/Features/Coaches/Views/CoachStartsPage.swift:CoachStartsRows]`).
+- A request that went through leads on once its sheet has gone (2026-12-14, after the judges looked). The
+  landing builds the tab's root anew, and a stack replaced under a sheet that was still up was drawn by the
+  sheet's closing: a black screen after a swipe on "Request sent". The sheet reports through its `onDismiss`
+  and the view model leads on one turn later (since 2026-12-15 a page that closed leads on without that
+  word, which cannot come)
+  (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone()]`).
+  Under Reduce Motion the sheet grows as it does without it: a transaction without animations does not reach
+  the system's change of a sheet's height, and the branch that claimed to cut it is gone
+  (`[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet]`).
+- The coach's place reads one way on both of the coach's pages and in one wording everywhere (2026-12-14,
+  after the judges looked). The area's search field holds no content of its own: once the area is chosen it
+  reads the area's name, a tapped place's own or the geocoder's, and reads it again once a search in it is
+  over, so it never stands empty over an area that is set
+  (`[lily/Features/Coaches/ViewModels/CoachProfileEditor+Area.swift:CoachProfileEditor.settleAreaSearch()]`).
+  On the coach profile page the area stands under the heading "Area" and the words outside the fields share
+  one leading edge (`[lily/Features/Coaches/Views/CoachProfileFields.swift:CoachFieldsEdge]`); a spot set on
+  the map says so on its row ("Spot set on the map",
+  `[lily/Features/Create/Models/PlaceMapRowText.swift:PlaceMapRowText]`). No venue yet is "Place to be
+  agreed" on a coach's page, on a request before it is sent and after, on a session's card and on its page
+  (`[lily/Features/Coaches/Models/Coach+Venue.swift:Coach.placeLine]`).
+- What is no news lands before the coach is read (2026-12-14, after the judges looked): a row of Activity
+  and a conversation's card, for a caller the store holds a coach of, are landed on the pane the store's
+  word gives and the coach is read behind the landing (since 2026-12-15 quietly; a row of Activity is
+  landed by `openRow(of:as:from:)`, with its booking); news still settles the coach first
+  (`[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]`).
+- Known and left for the owner (2026-12-14): a session opened from a conversation's card appears with no
+  push, and the tab bar shows until the page's `hidesTabBarOnCompact()` fades it:
+  `AppNavigation.showCoaches(_:pushing:)` selects the tab and swaps in a new stack with the page on it
+  ([`../../Core/Navigation/EGM.md`](../../Core/Navigation/EGM.md)); older than the round. The open calls of
+  2026-12-13 above stand, but for the system's change of a sheet's height under Reduce Motion, which is
+  answered.
+- The caller's word on a cancel holds for the booking the question named (2026-12-15, the last wave). A
+  question stands open while the backend goes on: a request the coach approved behind "Cancel this
+  request?" was cancelled as a confirmed session on that yes. A cancel is now sent only while the booking
+  still stands as it stood when asked, by its id, status and start
+  (`[lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:)]`); otherwise nothing is
+  sent, and the question is put again in the words of what the booking now is, or dropped where nothing is
+  left to cancel, on a card and on the session's page alike
+  (`[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.cancel]`,
+  `[lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.cancelAsAsked]`).
+  A confirm past the start of a booking that stands as asked is sent, and the backend's refusal says what
+  happened, where until this wave nothing was sent and nothing said.
+- A failure the asking screen told is told once (2026-12-15, the last wave). A quiet read keeps its failure
+  for the store's next read that is not quiet; Profile's Activity, which reads both stores quietly and
+  raises the failure itself, now takes it from the store, so the pane opened next does not raise the same
+  failure a second time
+  (`[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.takeUntoldFailure()]`,
+  `[lily/Features/Coaches/Interfaces/CoachProfileStore.swift:CoachProfileStore.takeUntoldFailure()]`,
+  `[lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader]`; the loader's
+  side is [`../../Core/Changes/EGM.md`](../../Core/Changes/EGM.md)).
+- A row of Activity carries its booking, and what is read behind a landing is read quietly (2026-12-15, the
+  last wave). A session the caller gave is not in the bookings store, which lists what the caller booked,
+  so its page, opened by an id, had nothing to show until its read answered; the row's booking now travels
+  as the page's preview, on either side, through
+  `[lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:BookingNoticeOpening.openRow(of:as:from:)]`,
+  and the row stays no news for the lists. A conversation's card still opens by its id (`openCard`). The
+  coach's read behind a landing that is no news is the quiet one, so a failure of it raises no second popup
+  over the page (`[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]`).
+- A venue's meeting point goes with its venue, and an area's name follows the area (2026-12-15, the last
+  wave). A venue tapped among the area's suggestions that renames the venue clears the stored meeting
+  point, which described the venue it replaced, unless the meeting point was typed in this draft; a town
+  never clears one (`[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.pickArea(_:)]`,
+  `[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.meetingPointIsTyped]`). After a save
+  that answers before the geocoder, the awaited name replaces the last area's name the save put in the
+  field (`[lily/Features/Coaches/ViewModels/CoachProfileEditor+Area.swift:CoachProfileEditor.nameArea]`).
+  The name of an area's spot is asked in the app's language, not the system's
+  (`[lily/Core/Location/Implementations/CoreLocationGeocoder.swift:CoreLocationGeocoder.reverseRequest(for:in:)]`);
+  a place's name on the event forms and the suggestions of a search still answer in the system's. Unchanged:
+  a coach stored without a venue who types one is held until its spot is set on the map, and a stored venue
+  is renamed freely.
+- On the booking page, nothing stands that the newest answer or the caller's own hand took away (2026-12-15,
+  the last wave). A tap never keeps a start the newest answer for its week holds as taken, on the schedule
+  and on the page of a new time (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.select]`,
+  `[lily/Features/Coaches/ViewModels/NewTimeViewModel.swift:NewTimeViewModel.select]`). "Request sent" never
+  comes to rest at half while its close is held by a first message that is on its way
+  (`[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.dragged(to:sent:held:)]`).
+  Whether the request's sheet stands is what the request is: a sheet raised again before the first had gone
+  is not forgotten, a page that closed leads on without waiting for a sheet's word that cannot come, and a
+  page whose request went through opens no other
+  (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone()]`,
+  `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.beginRequest()]`).
+  A slide of the weeks the model asked for runs its course: a week shown meanwhile is kept and the pages go
+  on from where the slide comes to rest, and a slide's end ends its own heading alone
+  (`[lily/Features/Coaches/Views/CoachWeekPager.swift:WeekPagerDrive.slideEnded(headingTo:)]`).
+- Whatever makes a pane's column shorter, its page glides to its new end (2026-12-15, the last wave; this
+  supersedes "keeps the page where it is" of 2026-12-14 for a fold that closes). A card that leaves, a
+  section folded and a list shown shorter are one case: the column keeps what the page needs and gives it
+  up along the settle, at rest the page never stands on empty room, and where nothing may move nothing is
+  held and the page cuts to its new end (`[lily/Core/UI/Layout/CardsSettle.swift:CardsSettle]`,
+  `[lily/Core/UI/Layout/FootHold.swift:FootHold]`,
+  [`../../Core/UI/Layout/EGM.md`](../../Core/UI/Layout/EGM.md)); the room the page keeps under the column
+  is one token, read by the settle and by `CoachesView`
+  (`[lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.paneFoot]`). What the cards and the
+  folds draw is [`./Views/EGM.md`](./Views/EGM.md) under the same date.
+- Known and left (2026-12-15, the last wave), each open and none decided: two quick taps on a week's arrow
+  are two slides with a stand between them (0.36 s in the round's films), since a slide runs its course;
+  0.5 to 0.8 s pass between "Request sent" closing and My sessions standing, which is the landing's own
+  cost (simulator, debug build); a tap on a row of Activity still waits on a simulator, for the landing's
+  own drawing and for no read; a session opened from a conversation's card cuts in with no push, and the tab
+  bar shows until it fades (the item of 2026-12-14 above, unchanged); and a notice tapped while the
+  request's sheet stands on the schedule page was not filmed. That the weeks land "in jumps" in some films
+  is recorded in `docs/notes/coaches.md` as the recorder's doing, to be confirmed on a phone.
 
 ## Verification
 
@@ -1186,7 +1569,7 @@ notes are in `docs/notes/coaches.md`.
   message too many), `CoachScheduleRequestTests` (`aRequestThatLandsSaysSoOnItsSheetAndDoneLeadsOnOnce`,
   `aSwipeDownOnRequestSentLeadsOnToo`, `doneWaitsForAFirstMessageThatIsOnItsWay`,
   `aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`,
-  `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`), `SessionMessengerTests`
+  `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`), `SessionMessengerTests`
   (`aMessageGoesIntoTheConversationAndTheNextCostsItsSendAlone`, `theCoachsMessageGoesToWhoeverBooked`,
   `wordsThatDidNotGoAreSentAgainUnderTheSameId`, `aMessageThatFailedAnswersWhatFailedIt`,
   `nothingIsSentWhereNoConversationIsOfferedOrOpens`, `aSecondMessageWhileOneIsOnItsWayIsDropped`) and, through
@@ -1324,3 +1707,116 @@ notes are in `docs/notes/coaches.md`.
   the same evening, and the tree was only compiled for the three targets and linted; the unit and UI results
   are owed (`docs/notes/coaches.md`, "Round 2, phase 4", Verification; `docs/notes/build-test-and-simulator.md`,
   same date).
+- The corrections round (2026-12-13), under the same commands. This entry names the suites and the walks and
+  claims no run: the numbers are the notes' to carry (`docs/notes/coaches.md`, 2026-12-13).
+  - Unit, in `lilyTests/Coaches` unless a folder is named. The venue: `CoachVenueCodingTests`,
+    `RemoteCoachVenueTests`, `CoachDraftPlaceTests`, `CoachDraftVenueNameTests`, `CoachStoredSpotTests`,
+    `CoachVenueSpotTests`, `SessionVenueTests`, `MockCoachVenueTests`, `CoachPageAreaTests`,
+    `CoachMeetingPointTests.aMeetingPointGoesOnlyWithAVenue`,
+    `MyCoachStoreTests.aLostAnswerOfASaveWithoutAVenueIsRecognisedAsLanded` and, for the calendar event
+    without a place, `lilyTests/System/CalendarEventEditorTests.swift`. The weeks: `KeptWeeksTests`,
+    `WeekPagerTests`, `CoachScheduleWeeksTests`, `CoachScheduleReadsTests`
+    (`aMoveOntoAWeekWhoseReadAheadIsOutWaitsForItAndAsksForNothingTwice`,
+    `aFingerCrossingTheHalfWayPointBackAndForthMakesOneRequest`, `aMoveTakesDownNoReadThatIsOut`,
+    `thePageThatLeavesTheScreenEndsWhatIsOut`), `NewTimeWeeksTests`. The sheet: `RequestSheetHeightTests`.
+    The cards: `SessionActionTests` (`theMarkSaysHowTheBookingStands`), `SessionsAgendaTests`,
+    `CoachingAgendaTests` and `CoachingToAnswerTests` (the `cards`), `MySessionsFoldTests`,
+    `MySessionsViewModelTests` (`aRequestAsksBeforeItIsWithdrawn`,
+    `theQuestionIsWordedForARequestAndForASession`), `SessionPageWriteTests`
+    (`aRequestAsksBeforeItIsWithdrawnAndTheAnswerTakesThePage`),
+    `CoachingDashboardAnswerTests.aCardOpensItsSessionsPageAsTheCoach`,
+    `CoachPreloaderTests.mySessionsOffersTheCoachesOfTheCardsItDraws`, with
+    `lilyTests/UI/CardControlTokensTests.swift` and `lilyTests/UI/ListFoldTests.swift` for the shared parts.
+    The quiet reads: `MyBookingsStoreTests`, `MyCoachStoreTests`, and the reader in `lilyTests/Profile`
+    (`SessionHistoryReaderTests`, `SessionHistoryUnreadTests`), with
+    `lilyTests/App/AppDependenciesActivityTests.swift`. The share and the links: `CoachPageShareTests`,
+    `CoachShareLinkTests.aLinkOnTheFormerHostIsTheSameCoachsLink`, `CoachShareViewModelTests`,
+    `CoachLinkRouterTests`, `lilyTests/Navigation/LinkHostsRoutingTests.swift`,
+    `lilyTests/App/AppDependenciesSharingTests.swift`, `lilyTests/UI/SharePresenterTests.swift` and
+    `WindowShareStageTests.swift`. The filter form: `FindFilterFormTests`. The mock's lapse:
+    `MockLapseRulesTests`; what is told of it is the inbox's and the chat's
+    (`lilyTests/Inbox/MockCoachingNoticesTests.swift`, `lilyTests/Chat/MockChatRepositoryLapseRowTests.swift`,
+    `MockWithdrawnRequestTests.swift`, `lilyTests/Realtime/RealtimeUnpromptedRowRoutingTests.swift`).
+  - UI, each a file of an existing class. `LilyCoachBookingTests`:
+    `testPastStandsFoldedAndACardsActionsAreOneFamily` and
+    `testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules` (`+Cards`),
+    `testACoachWithoutAVenueIsFoundWithADistanceBookedAndOffersNoWayThere` (`+Venue`),
+    `testADragOnTheGridPagesToTheComingWeekAndBack` and
+    `testAChosenStartStaysTheBarsWhileAnotherWeekIsOnScreen` (`+Weeks`),
+    `testAWithdrawnRequestLeavesItsCardInTheConversationWithTheCoach` and
+    `testARequestsPageAsksBeforeItIsWithdrawn` (`+Withdrawal`). `LilyCoachingTests`:
+    `testACardIsOneTapToItsSessionAndThePageLeadsOnToThePerson`,
+    `testTheGapBetweenTwoAnswersIsTheCardsAndATapBesideOneIsItsOwn` and `testTheToolChipsStandCentred`
+    (`+Cards`), `testTheCoachProfileFoldsTheSportsAndKeepsTheChoiceInSight` (`+Sports`),
+    `testTheFlowIsFinishedWithoutAVenueAndTheLastLookSaysSo` (`+Venue`),
+    `testTheCoachingChipsSheetHandsTheLinkToTheSystemsShare` and
+    `testTheFlowsEndRowHandsTheNewPageToTheSystemsShare` (`+SystemShare`). `LilyCoachesTests`:
+    `testTheFilterSectionOpensFindsFilter` (`+ActiveFilter`),
+    `testTheShareOfACoachsPageRaisesTheSystemsSheetOnTheFirstTap` and
+    `testACoachsOwnPageRaisesItsSheetOnTheFirstTapAndTheSheetSharesTheLink` (`+Share`),
+    `testACoachLinkOnTheFormerHostOpensThatCoachsPage` (`+FormerHostLink`). Outside the feature's classes:
+    `LilyProfileTests.testActivityListsTheFinishedSessionsAndARowOpensTheSessionsPage` and
+    `testACoachsActivityAlsoListsTheSessionsTheyGave` (`+Sessions`),
+    `LilyIPadTests.testTheBarsShareAndTheQRSheetsShareRaiseTheSystemsShare` (`+Share`). The walks that open
+    "Called off" or "Past" go through `openSessionsFold` (`lilyUITests/LilyUITestCase+SessionFolds.swift`).
+  - Not walked by any UI test, or not provable on the simulator: the request's sheet growing into "Request
+    sent" and the weeks sliding as motion (a film's to show), either under Reduce Motion; a request that
+    lapses during a run (the mock world runs no timer, so a lapse is met only by a read after the start); the
+    system's back swipe on the first week of the pager; a venue named over an area's spot being put right on
+    the map; "Around <town>" arriving from the real geocoder (the mock names every spot "Berlin"); the share
+    button's lost tap, whose cause the 26.5 simulator does not show (the phone runs iOS 27); a universal link
+    of either host (tests hand links over with `-open-url`). Nothing of the round is recorded here as seen on
+    a phone.
+- After the judges looked (2026-12-14), under `./scripts/ci.sh unit`: the cards' controls and marks in
+  Core's suites (`CardControlLayoutTests`, `LineCapsuleTests`, `lilyTests/UI`); the held foot
+  (`FootHoldTests`, `HeldFootLayoutTests`, `lilyTests/UI`) with `MySessionsFoldTests` for the folds; the
+  pages of starts (`CoachStartsPageTests`); the landing after a request (`CoachScheduleLandingTests`, with
+  `CoachScheduleRequestTests` and `AppDependenciesRequestSentTests`); the area's field and the one edge
+  (`CoachAreaFieldTests`), the map row's words (`PlaceMapRowTextTests`, `lilyTests/Create`), the one wording
+  (`SessionVenueTests.aRequestsSummaryNamesTheVenueOrSaysThePlaceIsToBeAgreedAsTheSessionDoes`); the
+  opener's order (`BookingNoticeOpenerReadTests`). What these fixes are for is motion and look, which no
+  unit test shows: the films and stills are in the round's folder (`shots/films2`, `shots/stills2` under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`), and their numbers are the
+  notes'. No run and no numbers are recorded here; nothing of it is recorded as seen on a phone.
+- The last wave (2026-12-15), under `./scripts/ci.sh unit`; the suites were read, not run, and no run and
+  no numbers are recorded here.
+  - A cancel's question: `MySessionsCancelQuestionTests` and `SessionPageCancelQuestionTests` (a request
+    approved behind its question is not cancelled on it, one declined drops the question, a session moved
+    is asked about again, a booking that still stands is cancelled on the caller's word), with
+    `MySessionsCancelQuestionTests.aConfirmAfterTheStartIsToldByTheBackendsRefusal` and
+    `SessionPageWriteTests.thePagesQuestionIsTheCardsAndAConfirmPastTheStartIsToldByTheRefusal` (renamed from
+    `…AQuestionLeftOpenPastTheStartSendsNothing`). Not seen on a simulator: the alert put again, since no
+    mock route approves or moves a booking behind a question that stands.
+  - A failure told once: at the loader, `StoreLoaderQuietTests` (`lilyTests/Changes`); through Activity,
+    `ActivitySessionsRetryTests` and `SessionHistoryReaderTests` (`lilyTests/Profile`). Not pinned on
+    `MyBookingsStore` or `MyCoachStore` themselves: `takeUntoldFailure()` has no case in their suites.
+  - A row of Activity and the quiet read behind a landing: `BookingNoticeOpenerReadTests` (three tests),
+    `AppDependenciesActivityTests` (`lilyTests/App`), and the UI walks
+    `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave` and
+    `testActivityListsTheFinishedSessionsAndARowOpensTheSessionsPage`.
+  - The place: `CoachDraftVenueNameTests` (`aTappedVenueClearsTheMeetingPointOfTheVenueItReplaced`,
+    `aMeetingPointTypedInThisDraftStaysWhenATappedVenueRenamesTheVenue`,
+    `aTownNeverClearsAStoredOrATypedVenue`), `CoachVenueSpotTests`, `CoachAreaFieldTests` (seven tests, with
+    `aSaveThatAnswersBeforeTheGeocoderDoesNotLeaveTheLastAreasNameInTheField`; `theFieldsWordsShareOneEdgePerPage`
+    of 2026-12-14 is `aDetailPagesWordsAreInsetAsASectionsTitleAndAFlowStepsAreNot` now),
+    `CoreLocationGeocoderRequestTests` (`lilyTests/Location`), and the UI walk
+    `LilyCoachingTests.testTheCoachProfilesSearchReadsTheAreaThatIsSet`. Not provable on the simulator: an
+    area's name arriving in the app's language from the real geocoder (the mock names every spot "Berlin").
+  - The booking page: `CoachScheduleWeeksTests` and `NewTimeWeeksTests`
+    (`aStartTheNewestAnswerHoldsAsTakenIsNoChoice`), `RequestSheetHeightTests`
+    (`theSentPageNeverRestsAtHalfWhileItsCloseIsHeld`), `CoachScheduleLandingTests` (five tests, with
+    `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten` and
+    `aRequestThatWentThroughAfterItsPageClosedLeadsOnWithoutTheSheetsWord`), `WeekPagerTests`
+    (`aSlidesEndEndsItsOwnHeadingAlone`, `aWeekShownDuringASlideIsFollowedWhereTheSlideComesToRest`), and the
+    UI walk `LilyCoachBookingTests.testAWeekReadWhileThePagesMovedIsDrawnOnceTheyStand`.
+  - The panes: `CardsSettleTests`, `FootHoldTests` and `HeldFootLayoutTests` (`lilyTests/UI`), and the UI
+    walk `LilyCoachBookingTests.testAClosedFoldLeavesThePageAtItsNewEnd`. No UI walk shortens a list of
+    sessions by "Show less": the mock world's lists stand under a batch
+    (`AppConfig.Coaches.foldedSessionsBatch`, `recentSessionsBatch`), as the round's notes record.
+  - What is told of a lapse and of what the caller did: `RealtimeUnpromptedRowRoutingTests`
+    (`lilyTests/Realtime`) has three tests now, under new names
+    ([`../../Core/Realtime/EGM.md`](../../Core/Realtime/EGM.md)); the rule they pin is unchanged.
+  - The films and stills of the wave are in the round's folder (`shots/films3`, `shots/final` under
+    `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`), and their numbers are the
+    notes'. What is known and left is listed once, under Invariants. Nothing of the wave is recorded here
+    as seen on a phone.

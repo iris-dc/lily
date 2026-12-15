@@ -4,16 +4,19 @@ import SwiftUI
 /// that leads to its session's page, where the answer is given; then the next confirmed session, on a card of
 /// its own with the ways to write to the coach and to find the place; then "My packs", the caller's approved
 /// packs and the requests for one that wait (`MyPacksSection`), read with the pane and again whenever anything
-/// of coaches changed (a pack the backend no longer has leaves with that read), fading in where their first
-/// answer lands after the sessions', and asking before a close or a withdrawal in a question this pane hosts,
-/// which stays whatever the packs do; then the caller's bookings as an agenda in four sections. What waits for
-/// the coach comes first, each request with its way to withdraw it; then the confirmed sessions, whose cancel asks first; then what was called off before its time came; then everything
-/// that is over, each with how it stands, the mark of its coach's notes, and "Rate" on a finished session not
-/// reviewed yet, which raises the review sheet. A card opens the session's own page, says when a new time is
-/// proposed for it and carries the way to the conversation with its coach; the coaches are fetched ahead once
-/// the cards are known, so a coach's page, one tap further, opens whole. A caller with packs and no session yet
-/// sees the packs, not the empty state. A guest is asked to sign in instead. The first answer fades in where it
-/// was awaited. Scrolling and pull-to-refresh are the root's.
+/// of coaches changed (a pack the backend no longer has leaves with that read), and asking before a close or a
+/// withdrawal in a question this pane hosts, which stays whatever the packs do; then the caller's bookings as an
+/// agenda in four sections. What waits for the coach comes first, each request with its way to withdraw it; then
+/// the confirmed sessions with their cancel, and either asks first (`SessionCancelQuestion`); then, folded to
+/// their headings until the caller opens one (`FoldedSessions`), what was called off before its time came and
+/// everything that is over, each with how it stands, the mark of its coach's notes, and "Rate" on a finished
+/// session not reviewed yet, which raises the review sheet. A card opens the session's own page wherever it is
+/// tapped (a real button, which answers the finger: `SessionOpenCard`), says when a new time is proposed for
+/// it and carries the way to the conversation with its coach; the coaches of the cards drawn are fetched ahead,
+/// so a coach's page, two taps further, opens whole. A card that leaves its section (a cancel, a withdrawal, an
+/// answer) fades while the ones under it close the gap, and so does a pack's (`cardsSettle(on:)`). A caller with
+/// packs and no session yet sees the packs, not the empty state. A guest is asked to sign in instead. The first
+/// answer fades in where it was awaited. Scrolling and pull-to-refresh are the root's.
 struct MySessionsView: View {
     @State private var viewModel: MySessionsViewModel
     @State private var packs: MyPacksViewModel
@@ -88,8 +91,17 @@ struct MySessionsView: View {
     private static var failure: ErrorMessage { ErrorMessageMapper.message(for: .bookingsUnavailable) }
 
     private var agenda: some View {
-        @Bindable var viewModel = viewModel
         let agenda = viewModel.agenda
+        return ScrollViewReader { page in
+            sections(of: agenda, revealing: { reveal($0, on: page) })
+        }
+    }
+
+    /// The pane's column. A card that leaves its section, or comes into one, moves the ones under it; so do the
+    /// packs, whose answer lands after the sessions'. Where the column grows shorter, the page it stands on is
+    /// not pulled down with it in one frame (`cardsSettle(on:)`).
+    private func sections(of agenda: SessionsAgenda, revealing reveal: @escaping (FoldedSessions) -> Void) -> some View {
+        @Bindable var viewModel = viewModel
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
             SessionsToAnswerSection(bookings: agenda.toAnswer, moment: viewModel.moment)
             if let next = agenda.next {
@@ -99,6 +111,9 @@ struct MySessionsView: View {
                                 onMessage: nextMessageAction(for: next))
                     .padding(.horizontal, DesignTokens.Layout.screenMargin)
                     .readableColumn()
+                    // Another session taking the card is another card: the one that was next fades out of it.
+                    .id(next.id)
+                    .transition(.opacity)
             }
             if hasPacks {
                 MyPacksSection(viewModel: packs)
@@ -106,23 +121,31 @@ struct MySessionsView: View {
             }
             section(Copy.waiting, agenda.waiting, identifier: AccessibilityIdentifiers.sessionsWaiting)
             section(Copy.upcoming, agenda.upcoming, identifier: AccessibilityIdentifiers.sessionsUpcoming)
-            section(Copy.calledOff, agenda.calledOff, identifier: AccessibilityIdentifiers.sessionsCalledOff)
-            section(Copy.past, agenda.past, identifier: AccessibilityIdentifiers.sessionsPast)
+            ForEach(FoldedSessions.allCases, id: \.self) { folded in
+                FoldedSessionsSection(section: folded, agenda: agenda, viewModel: viewModel, reveal: reveal, card: card)
+            }
         }
-        // Packs whose answer lands after the sessions' fade in while the sections under them make room: on the
-        // phase of their load, so a card that comes or goes later moves nothing.
-        .animation(motion.allowsMovement ? .arrival : nil, value: packs.phase)
+        .cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards)
         // Offered again whenever the cards change; only a coach the session does not hold is asked for.
         .onChange(of: agenda, initial: true) { viewModel.preloadCoaches() }
         .alert(item: $viewModel.confirmation,
-               title: { _ in Copy.cancelTitle },
+               title: { SessionCancelQuestion(for: $0).title },
                actions: { booking in
-                   Button(Copy.cancelSession, role: .destructive) {
+                   let question = SessionCancelQuestion(for: booking)
+                   Button(question.confirmTitle, role: .destructive) {
                        Task { await viewModel.cancel(booking) }
                    }
-                   Button(Copy.keepSession, role: .cancel) {}
+                   Button(question.keepTitle, role: .cancel) {}
                },
-               message: { _ in Text(Copy.cancelMessage) })
+               message: { Text(SessionCancelQuestion(for: $0).message) })
+    }
+
+    /// An opened section's first card, brought whole into view by the least the page can move: it moves as
+    /// motion allows, and not at all for a card already in sight.
+    private func reveal(_ section: FoldedSessions, on page: ScrollViewProxy) {
+        withAnimation(motion.allowsMovement ? .cardsSettle : nil) {
+            page.scrollTo(FirstFoldedCard(section: section))
+        }
     }
 
     private var hasPacks: Bool { !packs.listings.isEmpty }
@@ -132,28 +155,41 @@ struct MySessionsView: View {
         if !bookings.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 SectionTitle(text: title)
-                ForEach(bookings) { booking in
-                    SessionCard(booking: booking, moment: viewModel.moment, onMessage: messageAction(for: booking)) {
-                        actions(for: booking)
-                    }
-                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
-                }
+                cards(bookings)
             }
             .readableColumn()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier)
+            .transition(.opacity)
         }
     }
 
+    /// One card per booking, each its own by the booking's id: the one that leaves the list fades out of it.
+    private func cards(_ bookings: [Booking]) -> some View {
+        ForEach(bookings) { card($0) }
+    }
+
+    private func card(_ booking: Booking) -> some View {
+        SessionCard(booking: booking,
+                    moment: viewModel.moment,
+                    onOpen: { viewModel.open(booking) },
+                    onMessage: messageAction(for: booking),
+                    actions: { actions(for: booking) })
+            .padding(.horizontal, DesignTokens.Layout.screenMargin)
+            .transition(.opacity)
+    }
+
     /// What a card offers under its lines: a request its withdrawal, a confirmed session its mark and its cancel,
-    /// one that is over how it stands, the mark of its notes and, when it may be reviewed, the way to rate it.
+    /// one that is over how it stands, the mark of its notes and, when it may be reviewed, the way to rate it,
+    /// which is then the card's one call to action.
     @ViewBuilder
     private func actions(for booking: Booking) -> some View {
         let now = viewModel.moment
         if booking.isOver(now: now) {
             SessionActionRow {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    SessionMark(text: booking.standing(now: now))
+                // Side by side while both fit whole; the second goes under the first before either breaks.
+                FlowLayout(spacing: DesignTokens.Spacing.sm, rowSpacing: DesignTokens.Spacing.sm) {
+                    SessionMark(booking: booking, now: now)
                     if booking.notes != nil { SessionNotesMark(bookingID: booking.id) }
                 }
             } action: {
@@ -163,13 +199,13 @@ struct MySessionsView: View {
                     } label: {
                         Label(Copy.rate, systemImage: DesignTokens.Symbols.starEmpty)
                     }
-                    .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+                    .lilyCardButton(.primary)
                     .accessibilityIdentifier(AccessibilityIdentifiers.sessionRate(booking.id))
                 }
             }
         } else if booking.status == .approved {
             SessionActionRow {
-                SessionMark(text: booking.status.displayName, isConfirmed: true)
+                SessionMark(booking: booking, now: now)
             } action: {
                 if booking.canCancel(now: now) { cancelButton(Copy.cancelSession, booking) }
             }
@@ -182,10 +218,11 @@ struct MySessionsView: View {
         }
     }
 
-    /// The button stays as it is while the cancel is out; the view model drops a second tap.
+    /// Either cancel asks first. The button stays as it is while the cancel is out; the view model drops a
+    /// second tap.
     private func cancelButton(_ title: String, _ booking: Booking) -> some View {
-        AsyncButton(title) { await viewModel.askToCancel(booking) }
-            .lilyTextButton(font: LilyTheme.Fonts.caption)
+        Button(title) { viewModel.askToCancel(booking) }
+            .lilyCardButton()
             .accessibilityIdentifier(AccessibilityIdentifiers.sessionCancel(booking.id))
     }
 

@@ -49,9 +49,9 @@ extension LilyCoachingTests {
         XCTAssertTrue(share.waitForExistence(timeout: 5), "over the coach's page")
     }
 
-    /// In the flow the place page takes a meeting point, which a coach may leave out; the last look draws it
-    /// under the place, as a player will find it, and the end offers the new coach's page to pass on, first
-    /// among its rows.
+    /// In the flow the place page takes a meeting point once a venue is named, which a coach may leave out; the
+    /// last look draws it under the venue, as a player will find it, and the end offers the new coach's page to
+    /// pass on, first among its rows.
     @objc @MainActor
     func testTheFlowTakesAMeetingPointAndItsEndOffersToShareThePage() {
         tapSignInWithApple()
@@ -73,8 +73,10 @@ extension LilyCoachingTests {
 
         waitForWizardStep("Where do you coach?")
         enterPlaceAndPickSuggestion("Mauerpark", into: app.textFields[CoachingIDs.placeName])
+        XCTAssertTrue(waitUntil(app.textFields[CoachVenueIDs.venueField], holds: "value == %@", "Mauerpark"),
+                      "a picked place that is a venue names the venue")
         let field = app.textFields[CoachContactIDs.meetingPointField]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the place page asks where exactly the coach meets people")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "with a venue, the page asks where exactly the coach meets people")
         assertBecomesEnabled(app.buttons["create-next"], "and lets it be left out")
         enter("Gate B, court 2", into: field)
         tapNext()

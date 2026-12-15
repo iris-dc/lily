@@ -12,9 +12,9 @@ nonisolated extension AppConfig {
         static let maxChats = 100
     }
 
-    /// A group chat's invite link, `https://<AssociatedLinks.host>/join#<token>`. The token rides in the fragment,
-    /// which no browser sends, and is a secret: whoever holds it may join, so it goes into request bodies only and
-    /// into no log line.
+    /// A group chat's invite link, `https://<AssociatedLinks.host>/join#<token>`, opened on every host of
+    /// `AssociatedLinks.acceptedHosts`. The token rides in the fragment, which no browser sends, and is a secret:
+    /// whoever holds it may join, so it goes into request bodies only and into no log line.
     enum InviteLinks {
         static let path = "/join"
         /// 128 random bits as base64url without padding, the backend's pattern.
@@ -62,7 +62,7 @@ nonisolated extension AppConfig.API.Paths {
 }
 
 nonisolated extension AppConfig.LaunchArguments {
-    /// Takes the next argument as a link the app was opened with, e.g. `-open-url https://api.iskra.red/join#<token>`:
-    /// a UI test cannot tap a universal link.
+    /// Takes the next argument as a link the app was opened with, e.g. `-open-url https://iskra.red/join#<token>`,
+    /// on any host of `AssociatedLinks.acceptedHosts`: a UI test cannot tap a universal link.
     static let openURL = "-open-url"
 }

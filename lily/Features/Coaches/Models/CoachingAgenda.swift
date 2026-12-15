@@ -53,6 +53,13 @@ nonisolated struct CoachingAgenda: Equatable, Sendable {
     /// How many bookings wait for the coach's answer: with the packs asked of the coach (`CoachingPacks`), the
     /// number beside "To answer".
     var toAnswerCount: Int { requests.count + proposals.count }
+
+    /// Which sessions stand where under what is to answer, by the bookings' ids: with `CoachingToAnswer.cards`,
+    /// what a card's leaving a section, or its arrival in one, is animated on. The same while the same bookings
+    /// stand in the same places, whatever else changed on them.
+    var cards: [[String]] {
+        [today.map(\.id), thisWeek.map(\.id), later.map(\.id), recent.map(\.id)]
+    }
 }
 
 nonisolated extension Booking {

@@ -14,17 +14,30 @@ struct CoachDraftPreviewTests {
         var draft = CoachDraft.fixture()
         draft.displayName = "  Ada Lovelace "
         draft.headline = " Club coach for adults "
-        draft.locationDetail = "Court 3"
+        draft.venueName = " Tennisplätze Monbijoupark "
         draft.offers = [.fixture(name: " Lesson ", euros: 40), .fixture(id: "0c0ac4e5-0000-4000-8000-000000000002", euros: nil)]
 
         let coach = try #require(draft.preview(at: now))
 
         #expect(coach.id == AppConfig.Coaches.draftPreviewID && coach.displayName == "Ada Lovelace")
         #expect(coach.headline == "Club coach for adults" && coach.about == "Beginners welcome." && coach.types == [.tennis])
-        #expect(coach.locationName == "Tennisplätze Monbijoupark, Court 3" && coach.coordinate == AppConfig.Location.mockCenter)
+        #expect(coach.venue == EventLocation(name: "Tennisplätze Monbijoupark", coordinate: AppConfig.Location.mockCenter))
         #expect(coach.offers == draft.trimmedOffers && coach.offers.first?.name == "Lesson")
         #expect(coach.timeZone == "Europe/Berlin" && coach.listed && coach.createdAt == now)
         #expect(coach.weeklyHours == draft.weeklyHours && coach.availableDays == [1, 2, 3, 4, 5])
+    }
+
+    /// A coach who names no venue is drawn without one, at the spot they are found by as a save keeps it.
+    @Test func aDraftWithoutAVenueIsDrawnWithItsAreaAlone() throws {
+        var draft = CoachDraft.fixture()
+        draft.venueName = "  "
+        draft.meetingPoint = "Clubhouse door"
+
+        let coach = try #require(draft.preview(at: now))
+
+        #expect(coach.venue == nil && coach.venueName == nil && coach.locationName == nil && coach.meetingPoint == nil)
+        #expect(coach.coordinate == Coordinate(latitude: 52.52, longitude: 13.41), "the centre of an area")
+        #expect(coach.shownDistance(from: AppConfig.Location.mockCenter)?.value == 1_000, "the distance goes by the area")
     }
 
     /// The card says what Find will say of a coach nobody has booked or reviewed yet.

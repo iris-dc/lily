@@ -5,7 +5,7 @@ import XCTest
 /// `-open-url` (`AppConfig.LaunchArguments.openURL`), which hands the link over the same way. The tokens mirror
 /// `MockGroupChatFixtures`: "Morning runners" is a chat of three the caller is not in.
 extension LilyGroupChatTests {
-    private static let linkPrefix = "https://api.iskra.red/join#"
+    private static let linkPrefix = "https://iskra.red/join#"
     private static let fridayPadelLink = linkPrefix + "MockFridayPadelInvite1"
     private static let runnersLink = linkPrefix + "MockMorningRunnersLink"
     /// Well formed, and held by no chat.
@@ -40,7 +40,8 @@ extension LilyGroupChatTests {
         return link
     }
 
-    /// The owner sees the link in full, copies it and resets it to another; a member sees the link and no reset.
+    /// The owner sees the link in full, hands it to the system's share, copies it and resets it to another; a
+    /// member sees the link and no reset.
     @MainActor
     func testTheOwnerResetsTheInviteLinkAndAMemberOnlySharesIt() {
         createChat(named: "Sunday five")
@@ -48,8 +49,13 @@ extension LilyGroupChatTests {
         let link = openInviteLinkSheet()
         let first = link.label
         XCTAssertTrue(first.hasPrefix(Self.linkPrefix) && first.count == Self.linkPrefix.count + 22, "the whole link: \(first)")
-        XCTAssertTrue(app.buttons["invite-link-share"].exists)
         XCTAssertTrue(labelled("Anyone with the link can join this chat.").exists)
+        let share = app.buttons["invite-link-share"]
+        XCTAssertTrue(share.exists, "the link can be passed on")
+        share.tap()
+        assertTheSystemShareIsUp("one tap on Share raises the system's share")
+        closeTheSystemShare()
+        XCTAssertTrue(link.waitForExistence(timeout: 5), "over the sheet, which stands")
 
         let copy = app.buttons["invite-link-copy"]
         copy.tap()

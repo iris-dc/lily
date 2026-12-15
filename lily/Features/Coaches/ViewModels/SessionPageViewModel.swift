@@ -25,6 +25,8 @@ final class SessionPageViewModel {
     var tookNewTimeFirst = false
     /// The write that waits for the caller's word.
     var confirmation: SessionConfirmation?
+    /// The booking as it stood when the cancel's question was raised: the caller's word is for that one.
+    var cancelAsked: Booking?
     /// The request whose approval waits on the invitation's sheet.
     var inviting: Booking?
     /// A write is out. The buttons stay as they are; a second tap is dropped.

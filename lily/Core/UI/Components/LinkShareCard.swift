@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// A link to hand out: the link in full on a card, a line about it where the sheet has one, and under them Share
-/// as the call to action with Copy as its quiet sibling. Copy says "Copied" in place for a moment, so the copy
-/// needs no popup. The copy itself and its moment are the sheet's model's; the texts and the identifiers are
-/// the sheet's.
+/// as the call to action with Copy as its quiet sibling. Share asks the app's presenter for the system's sheet
+/// (`ShareButton`); Copy says "Copied" in place for a moment, so the copy needs no popup. What is shared, the
+/// copy itself and its moment are the sheet's model's; the texts and the identifiers are the sheet's.
 struct LinkShareCard: View {
-    let link: URL
+    /// The link, with the name the log gives it when it is shared.
+    let request: ShareRequest
     /// What the link does, under the card; none on a sheet that says it elsewhere.
     var note: String?
     let labels: LinkShareLabels
@@ -13,6 +14,8 @@ struct LinkShareCard: View {
     /// True while Copy reads "Copied".
     let isCopied: Bool
     let onCopy: () async -> Void
+
+    private var link: URL { request.link }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
@@ -39,7 +42,7 @@ struct LinkShareCard: View {
     private var actions: some View {
         GlassEffectContainer(spacing: DesignTokens.Spacing.md) {
             VStack(spacing: DesignTokens.Spacing.md) {
-                ShareLink(item: link) {
+                ShareButton(request: request) {
                     Label(labels.share, systemImage: DesignTokens.Symbols.share)
                 }
                 .lilyProminentButton()

@@ -60,7 +60,7 @@ struct SessionPageTimeline: View {
             Label(Copy.rate, systemImage: DesignTokens.Symbols.starEmpty)
         }
         .labelStyle(.titleAndIcon)
-        .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+        .lilyCardButton()
         .accessibilityIdentifier(AccessibilityIdentifiers.sessionPageRate)
     }
 }

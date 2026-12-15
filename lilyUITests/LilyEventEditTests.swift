@@ -96,9 +96,11 @@ final class LilyEventEditTests: LilyUITestCase {
         XCTAssertTrue(app.staticTexts["1 joined"].waitForExistence(timeout: 5), "the count stands alone")
     }
 
-    /// The edit form's type control is compact: the head of the list plus "See all", a search that
-    /// reaches every type, and the current choice never hidden. The walk searches out a type beyond the top three,
-    /// takes it, then expands the full flow and folds it back. Identifiers mirror the draft-type literals by hand.
+    /// The edit form's type control is compact: the head of the list plus "See all" beside the search, a search
+    /// that reaches every type while the toggle keeps its place, off, and the current choice never hidden. The walk
+    /// searches out a type beyond the top three, takes it, then unfolds the whole list, searches it with another
+    /// choice made there, and folds it back.
+    /// Identifiers mirror the draft-type literals by hand.
     @MainActor
     func testEditTypePickerSearchesTheFullListAndExpands() {
         startCreating("Type picker check")
@@ -114,13 +116,16 @@ final class LilyEventEditTests: LilyUITestCase {
         XCTAssertTrue(app.buttons["draft-type-tennis"].exists)
         XCTAssertFalse(app.buttons["draft-type-yoga"].exists, "a type beyond the top three hides until searched")
         let expander = app.buttons["draft-type-expand"]
-        XCTAssertTrue(expander.exists, "the collapsed chips end on See all")
+        assertBecomesEnabled(expander, "See all stands beside the search while the list is folded")
 
         enter("yoga", into: search)
         let yoga = app.buttons["draft-type-yoga"]
         XCTAssertTrue(yoga.waitForExistence(timeout: 5), "the search reaches a type beyond the top three")
-        XCTAssertTrue(app.buttons["draft-type-football"].waitForNonExistence(timeout: 5), "only matches show while searching")
-        XCTAssertFalse(expander.exists, "a search already reaches the whole list, no expander")
+        XCTAssertTrue(app.buttons["draft-type-basketball"].waitForNonExistence(timeout: 5),
+                      "only the matches and the choice show while searching")
+        XCTAssertTrue(app.buttons["draft-type-football"].exists, "the choice stays in sight while a search is typed")
+        XCTAssertTrue(expander.exists, "the toggle keeps its place while a query is typed, so the field keeps its width")
+        XCTAssertFalse(expander.isEnabled, "and is off: a search already reaches the whole list")
         yoga.tap()
         XCTAssertTrue(waitUntil(yoga, holds: "isSelected == true"), "the draft takes the searched type")
         assertBecomesEnabled(app.buttons["create-submit"], "a changed type is something to save")
@@ -128,13 +133,12 @@ final class LilyEventEditTests: LilyUITestCase {
         replaceText(in: search, with: "")
         XCTAssertTrue(yoga.waitForExistence(timeout: 5), "the current choice is never hidden while collapsed")
         XCTAssertTrue(app.buttons["draft-type-football"].waitForExistence(timeout: 5))
-        XCTAssertTrue(expander.waitForExistence(timeout: 5))
+        assertBecomesEnabled(expander, "the toggle is live again once the search is cleared")
         expander.tap()
-        XCTAssertTrue(app.buttons["draft-type-hockey"].waitForExistence(timeout: 5), "See all reveals the full flow")
-        XCTAssertTrue(expander.exists, "the trailing chip turns into Show less")
-        expander.tap()
-        XCTAssertTrue(app.buttons["draft-type-hockey"].waitForNonExistence(timeout: 5), "Show less folds the wall back")
-        XCTAssertTrue(yoga.waitForExistence(timeout: 5), "the current choice is never hidden when folded")
+        XCTAssertTrue(app.buttons["draft-type-hockey"].waitForExistence(timeout: 5), "See all reveals the whole list")
+        XCTAssertTrue(expander.exists, "the toggle beside the search turns into Show less")
+
+        assertTheUnfoldedListsSearchKeepsTheChoiceAsItStands(search: search, expander: expander, unfoldedOn: yoga)
     }
 
     /// Signs in, opens the wizard through the "+" menu's "New event" and walks to its Players step (the spot comes

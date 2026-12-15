@@ -22,9 +22,16 @@ extension LilyUITestCase {
     /// loop of guarded reads. A predicate expectation over `hittable` asks XCTest about the element wherever it is.
     @MainActor
     private func isHittableSoon(_ element: XCUIElement, timeout: TimeInterval = 1) -> Bool {
+        holdsSoon(timeout: timeout) { isOnScreenAndHittable(element) }
+    }
+
+    /// Whether `condition` comes to hold within the wait, asked again every tenth of a second: for what a
+    /// predicate cannot read of an element, its frame for one.
+    @MainActor
+    func holdsSoon(timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            if isOnScreenAndHittable(element) { return true }
+            if condition() { return true }
             usleep(100_000)
         } while Date() < deadline
         return false
@@ -70,24 +77,39 @@ extension LilyUITestCase {
         XCTAssertTrue(isOnScreenAndHittable(element), message)
     }
 
-    /// The map camera animates to frame every pin; tapping before it settles hits a stale frame.
+    /// Whether the element comes to stand within the wait, wherever that is, on screen or below the fold: its
+    /// frame is the same a quarter of a second on, and `holds` by then.
     @MainActor
-    func waitUntilHittableAndStill(_ element: XCUIElement, timeout: TimeInterval = 10) {
+    func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 5, and holds: () -> Bool = { true }) -> Bool {
         var previous = element.frame
         for _ in 0..<Int(timeout * 4) {
             usleep(250_000)
             let current = element.frame
-            if current == previous && isOnScreenAndHittable(element) { return }
+            if current == previous && holds() { return true }
             previous = current
         }
-        XCTFail("element never settled into a hittable position")
+        return false
+    }
+
+    /// The map camera animates to frame every pin; tapping before it settles hits a stale frame.
+    @MainActor
+    func waitUntilHittableAndStill(_ element: XCUIElement, timeout: TimeInterval = 10) {
+        XCTAssertTrue(waitUntilStill(element, timeout: timeout, and: { isOnScreenAndHittable(element) }),
+                      "element never settled into a hittable position")
+    }
+
+    /// A week slides in under an arrow's tap: a cell of it is judged once it has come to stand.
+    @MainActor
+    func waitUntilTheWeekStands(_ cell: XCUIElement) {
+        XCTAssertTrue(waitUntilStill(cell), "the week never came to stand")
     }
 
     /// Brings an element that has content above and below it to the middle of the screen with measured drags that
     /// carry no momentum, judged by its frame alone: a flick sized for a row at the end of a page takes a mid-page
     /// target past the top, and XCTest is never asked whether a control under a bar can be hit. The element must be in
     /// the tree already (a plain stack reports the frames of what is below the fold); content that stops moving is at
-    /// its end, where the element rests clear of the bars or the drags failed.
+    /// its end, where the element rests clear of the bars or the drags failed. A drag starts where the page takes
+    /// it (`dragStart()`).
     @MainActor
     func dragToMiddle(_ element: XCUIElement, maxDrags: Int = 6) {
         let screen = app.frame
@@ -96,7 +118,7 @@ extension LilyUITestCase {
         var drags = 0
         while abs(offset) > screen.height * 0.15 && drags < maxDrags {
             let distance = max(-reach, min(reach, offset))
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let start = dragStart()
             let end = start.withOffset(CGVector(dx: 0, dy: -distance))
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
             drags += 1
@@ -106,5 +128,31 @@ extension LilyUITestCase {
         }
         XCTAssertTrue(abs(element.frame.midY - screen.midY) <= screen.height * 0.35,
                       "element never dragged clear of the bars")
+    }
+
+    /// The heights a measured drag may start at, as parts of the screen's: the middle first, then ever further
+    /// over and under it, each near enough for the longest drag to end on the screen.
+    private static let dragStartHeights: [CGFloat] = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]
+    /// How far over and under a text input a drag keeps clear: the field's own glass round its text.
+    private static let dragStartClearance: CGFloat = 12
+
+    /// Where a measured drag starts: the screen's middle, or the nearest height over or under it where no text
+    /// input stands. A press that rests on a text field is the field's, which UIKit does not take back from a
+    /// control for the scroll view: a slow drag that starts on one moves nothing, where a finger's flick scrolls.
+    @MainActor
+    private func dragStart() -> XCUICoordinate {
+        let screen = app.frame
+        let inputs = textInputFrames().map { $0.insetBy(dx: 0, dy: -Self.dragStartClearance) }
+        let height = Self.dragStartHeights.first { height in
+            let point = CGPoint(x: screen.midX, y: screen.minY + screen.height * height)
+            return !inputs.contains { $0.contains(point) }
+        }
+        return app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height ?? 0.5))
+    }
+
+    @MainActor
+    private func textInputFrames() -> [CGRect] {
+        let types: [XCUIElement.ElementType] = [.textField, .secureTextField, .searchField, .textView]
+        return types.flatMap { app.descendants(matching: $0).allElementsBoundByIndex.map(\.frame) }
     }
 }

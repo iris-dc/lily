@@ -40,4 +40,10 @@ nonisolated struct CoachingToAnswer: Equatable, Sendable {
 
     /// The number beside the heading: every card and row under it, each once.
     var count: Int { requests.count + packRequests.count + proposals.count }
+
+    /// Which cards and rows stand under the heading, by the ids of what they are about: what the leaving of
+    /// one that was answered is animated on.
+    var cards: [[String]] {
+        [requests.map(\.id), packRequests.map(\.id), proposals.map(\.id)]
+    }
 }

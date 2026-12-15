@@ -53,8 +53,8 @@ struct GroupChatInviteLinkSheet: View {
 
     /// Follows `viewModel.phase`, which the fade between the three is keyed by.
     @ViewBuilder private var content: some View {
-        if let link = viewModel.link {
-            loaded(link)
+        if let request = viewModel.shareRequest {
+            loaded(request)
         } else if viewModel.loadFailed {
             let failure = ErrorMessageMapper.message(for: .inviteLinkUnavailable)
             EmptyStateView.loadFailed(title: failure.title,
@@ -69,10 +69,10 @@ struct GroupChatInviteLinkSheet: View {
     }
 
     /// The link with its line, Share and Copy, and the owner's reset as a text action under them.
-    private func loaded(_ link: URL) -> some View {
+    private func loaded(_ request: ShareRequest) -> some View {
         ScrollView {
             VStack(spacing: DesignTokens.Spacing.md) {
-                LinkShareCard(link: link,
+                LinkShareCard(request: request,
                               note: Copy.note,
                               labels: LinkShareLabels(share: Copy.share, copy: Copy.copy, copied: Copy.copied),
                               identifiers: Self.linkIdentifiers,

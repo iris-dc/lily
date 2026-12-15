@@ -15,7 +15,8 @@ extracted from the header 2026-12-06), a rating's stars (`RatingStars`, `RatingL
 2026-12-06, slice Y2 of the coaches plan), the list and empty states, what stands where content is still
 awaited now that nothing spins (`LoadingSpace`, `LoadPhaseRoom`, and `LoaderScreen` for a screen reached by a
 reference alone;
-2026-12-10), the filter dropdowns, what says a filter is on (`FilterButtonLabel`, `FilterLineBar`; 2026-12-10), the
+2026-12-10), the filter dropdowns, what says a filter is on (`FilterButtonLabel`, `FilterLineBar`; 2026-12-10;
+`ActiveFilterSection` in `FilterLineBar`'s place since 2026-12-13), the
 shared error popup (`errorPopup`), the create-or-edit page and the sheet around it (`DraftScreen`, `DraftSheet`),
 a draft's submit as a toolbar text action (`ToolbarSubmitButton`; 2026-12-07),
 the password field with its eye and the one-time code field (`PasswordField`, `CodeBoxesField`;
@@ -32,6 +33,27 @@ field (`GrowingTextView`). The arithmetic behind the aurora is in [Effects](../E
 `DraftScreen`'s model contract in [Interfaces](../Interfaces/EGM.md). Every size, radius, opacity, symbol and string is a `DesignTokens`,
 `AppBranding` or `AccessibilityIdentifiers` constant from `lily/Config`; the views are main-actor isolated because they
 use the generated `Color.lily*` asset symbols.
+
+Since 2026-12-13 (the owner's corrections after the coaches round on a phone) the folder also holds: a card
+that is one button and carries controls of its own (`OpenableCard`), the one family of buttons on a card
+(`CardButtonStyle` behind `lilyCardButton(_:)` and `lilyCardIconButton()`, `CardButtonsRow`), a status as an
+outlined mark (`lilyOutlinedMark()`), the heading a section folds down to (`FoldHeading`), the section that
+says a filter is on (`ActiveFilterSection`, in the place of the deleted `FilterLineBar`), the app's one type
+picker and its parts (`TypeBubblePicker`, `TypeBubble`, `TypeSelection`, `FoldedTypePicker`; the bubble came
+from `Features/Interests`), and the share control that asks the app's presenter instead of presenting by
+itself (`ShareButton`, `shareAnchor(_:)`, `barShareAnchor(_:)`; the presenter is in
+[Interfaces](../Interfaces/EGM.md) and [Implementations](../Implementations/EGM.md)).
+
+Since 2026-12-14 (the fix waves after three judges looked at the round's captures; `docs/notes/design-and-ui.md`,
+same date): a card's controls are a plain fill with a rim, never glass, drawn by `CardButtonStyle` itself
+inside `LineCapsule`, the outline the status mark shares; `GlassModifiers.swift` carries `\.standsOnGlass`, by
+which a bubble or a chip on a glass panel draws its own surface.
+
+Since 2026-12-15 (the last fix wave of that round; `docs/notes/design-and-ui.md`, same date): Reset's moment on
+the active-filter section is the pure rule `ActiveFilterLeave`, which the filter's form coming up calls off
+(`\.filterFormIsUp`), and a section may arrive last on a screen that stood without one; a search over the
+types follows one rule wherever it is typed (`EventTypeChipSubset.selected(matching:chosen:pinned:)` and
+`.whole`); the dropdown panel's title row is its scroll view's bar; a fold's heading is one piece of geometry.
 
 ## Interface
 
@@ -121,7 +143,10 @@ use the generated `Color.lily*` asset symbols.
   before 2026-11-06); `VisibilityChip(visibility: GroupVisibility)`
   [`lily/Core/UI/Components/VisibilityChip.swift:VisibilityChip`];
   `EventTypeChips(anyTitle: String? = nil, anyIdentifier: String? = nil, types: [EventType] = EventType.known, isSelected: (EventType?) -> Bool, onSelect: (EventType?) -> Void, identifier: ((EventType) -> String)? = nil, expandTitle: String? = nil, expandIdentifier: String? = nil, onExpand: (() -> Void)? = nil)`
-  over `types` in a `FlowLayout`, ended by a trailing expander chip while `expandTitle` is set (2026-11-15)
+  over `types` in a `FlowLayout`, ended by a trailing expander chip while `expandTitle` is set (2026-11-15;
+  superseded 2026-12-13: the three `expand…` parameters are one `fold: TypeFold?`, `types`, `chipSize` and
+  `spacing` are required, and the view is how `TypeBubblePicker` draws its choices at the accessibility sizes;
+  the signature is under "2026-12-13" at the end of this section)
   [`lily/Core/UI/Components/EventTypeChips.swift:EventTypeChips`];
   `TypeSearchField(query: Binding<String>, identifier:, prompt: String = AppBranding.Create.typeSearch)`
   [`lily/Core/UI/Components/TypeSearchField.swift:TypeSearchField`],
@@ -150,7 +175,9 @@ use the generated `Color.lily*` asset symbols.
   `EventTypeMultiCompactPicker(anyTitle:anyIdentifier:selected: Set<EventType>, onSelectAny:, onToggle:)`
   [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeMultiCompactPicker`] (2026-11-26), the filter's
   multi-select over the same rule and search (`filter-type-search`, expander `filter-type-expand`), led by the
-  "Any type" chip that clears the selection.
+  "Any type" chip that clears the selection. (Superseded 2026-12-13: both compact pickers are thin callers of
+  `FoldedTypePicker`, which draws bubbles; `EventTypeChipSubset.visible` takes `among:` and has no
+  single-select overload; see "2026-12-13" at the end of this section.)
 - Layout pieces: `FlowLayout: Layout` (`spacing`, `rowSpacing`, both `DesignTokens.Spacing.sm`; `centersRows =
   false`, each row centred on the line instead of starting at its leading edge — the Your team card's actions,
   2026-11-30) [`lily/Core/UI/Components/FlowLayout.swift:FlowLayout`]; `PressFeedbackButtonStyle(motion:
@@ -161,7 +188,8 @@ use the generated `Color.lily*` asset symbols.
   (`targetDiameter`, `gap = DesignTokens.Spacing.sm`, `minimumColumns = 2`; equal circles packed like a honeycomb
   across the width, the interests picker's bubbles, 2026-12-02)
   [`lily/Core/UI/Components/HoneycombLayout.swift:HoneycombLayout`]; `GlassCard<Content>(content:)`
-  [`lily/Core/UI/Components/GlassCard.swift:GlassCard`] (`DesignTokens.Spacing.lg` padding, `lilyGlass(in:)` a rect of
+  [`lily/Core/UI/Components/GlassCard.swift:GlassCard`] (`DesignTokens.Spacing.lg` padding, named
+  `DesignTokens.Layout.cardInset` since 2026-12-13, `lilyGlass(in:)` a rect of
   `DesignTokens.Radius.card`, `.contentShape(.rect)`); `glassTile(fixedWidth: CGFloat, height: CGFloat, fillsWidth: Bool)`
   [`lily/Core/UI/Components/TileCarousel.swift:View.glassTile(fixedWidth:height:fillsWidth:)`];
   `IconColumnLabelStyle` / `.iconColumn` and `TitleThenIconLabelStyle` / `.titleThenIcon`
@@ -397,7 +425,8 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/GrowingTextView.swift:GrowingTextView`, `GrowingTextView.Metrics`, `PlaceholderTextView`, `EventModifiers.init(_:)`].
 - Dropdowns: `FilterDropdownButton<Panel>(title:, isActive:, identifier:, onPresentedChange: ((Bool) -> Void)? = nil, panel: (_ dismiss: @escaping () -> Void) -> Panel)`
   (a popover) and `DropdownPanel<Accessory, Content>(title:, scrolls: Bool = false, accessory:, onDone:, content:)`
-  with an accessory-less `init` [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`];
+  with an accessory-less `init` (until 2026-12-13; since then `DropdownPanel<Content>(title:, onDone:, content:)`,
+  whose criteria always scroll under a title row that stays) [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`];
   `TypeFilterButton(typeFilter: Binding<EventType?>, identifier:)` and `TypeFilterPanel(typeFilter:, onDone:)`
   [`lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterButton`, `TypeFilterPanel`].
 - A filter that narrows says so (2026-12-10, the owner's "show it somehow that the filter is on"; the rule is
@@ -407,7 +436,8 @@ use the generated `Color.lily*` asset symbols.
   are on beside it while something is. Callers: `EventFilterButton` (Explore) and `CoachFilterButton` (Find)
   with their filter's `activeCount`, and `FilterDropdownButton` here with `showsCount: false`. And
   `FilterLineBar(text: String, onReset: () -> Void, floats: Bool = false)`
-  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar`], the line that says a filter is on: the
+  [`lily/Core/UI/Components/FilterLineBar.swift:FilterLineBar`] (deleted 2026-12-13; `ActiveFilterSection` took
+  its place, see "2026-12-13" at the end of this section), the line that says a filter is on: the
   filter's glyph in the accent, the criteria in words on one line, and Reset, the way back to the defaults, a
   glass capsule button of its own since 2026-12-11. Plain at a page's margin (Explore's list, above its header;
   Find's list); with `floats` the words stand on a glass capsule beside the button and take only the width they
@@ -474,7 +504,116 @@ use the generated `Color.lily*` asset symbols.
   Coaching pane's "Recent sessions"
   (`lily/Features/Coaches/Views/CoachingRecentSection.swift:CoachingRecentSection`). The Activity screen draws
   the same pair with a private view of its own, which has the same body and was left where it is
-  (`lily/Features/Profile/Views/ActivityScreen.swift:FoldControls`).
+  (`lily/Features/Profile/Views/ActivityScreen.swift:FoldControls`). (No longer so as of 2026-12-13: the private
+  view is gone, and `ShowMoreControls` is drawn by Activity's three sections
+  (`lily/Features/Profile/Views/ActivityScreen.swift`, `ActivitySessionsSection.swift`) and by My sessions'
+  two folded sections (`lily/Features/Coaches/Views/FoldedSessionsSection.swift`) as well.)
+- **2026-12-13, cards.** (Since 2026-12-14 `CardButtonStyle.Look` is `{ primary, quiet, icon }` and the style
+  draws its own face; see that date at the end of this section.) `OpenableCard<Card: View, Controls: View>(identifier: String, inset: CGFloat, onOpen:
+  () -> Void, card: (_ room: CardControlsRoom<Controls>) -> Card, controls: () -> Controls)`
+  [`lily/Core/UI/Components/OpenableCard.swift:OpenableCard`] and `CardControlsRoom<Controls: View>(controls:)`
+  [`lily/Core/UI/Components/OpenableCard.swift:CardControlsRoom`]: a card that opens something wherever it is tapped and carries
+  controls of its own. `enum CardButtonEmphasis { primary, quiet }`
+  [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonEmphasis`]; `func lilyCardButton(_ emphasis: CardButtonEmphasis = .quiet)
+  -> some View` and `func lilyCardIconButton() -> some View`
+  [`lily/Core/UI/Components/CardButtonStyle.swift:View.lilyCardButton(_:)`, `View.lilyCardIconButton()`], both
+  `CardButtonStyle(look:)`, a `PrimitiveButtonStyle` with `Look { prominent, glass, icon }`
+  [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonStyle`]. `CardButtonsRow<Buttons: View>(buttons:)`
+  [`lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow`]. `func lilyOutlinedMark() -> some View`
+  [`lily/Core/UI/Components/OutlinedMark.swift:View.lilyOutlinedMark()`]. `FoldHeading(title: String, count: Int, isOpen: Bool,
+  identifier: String, onToggle: () -> Void)` [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading`]. `func
+  pressFeedback(isPressed: Bool, motion: MotionPreference) -> some View`, the look of `PressFeedbackButtonStyle`
+  on whatever is held [`lily/Core/UI/Components/PressFeedbackButtonStyle.swift:View.pressFeedback(isPressed:motion:)`].
+- **2026-12-13, the filter's section.** `ActiveFilterSection(text: String, onOpen: () -> Void, onReset: () ->
+  Void, floats: Bool = false)` [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection`]. Callers: Explore's list
+  and map (`lily/Features/Events/Views`) and Find (`lily/Features/Coaches/Views/CoachFindView.swift`).
+- **2026-12-13, the type picker.** (Since 2026-12-14 `TypeSearch` has `matchesNothing`, `HoneycombLayout` has
+  `maximumColumns`, and `TypeFilterButton` and `FilterDropdownButton` take `footInset`; see that date at the end
+  of this section.) `TypeBubble(title: String, systemImage: String, isSelected: Bool, action: ()
+  -> Void)` and `init(type: EventType, isSelected:, action:)` [`lily/Core/UI/Components/TypeBubble.swift:TypeBubble`].
+  `TypeBubblePicker(anyTitle: String? = nil, anyIdentifier: String? = nil, types: [EventType] = EventType.known,
+  isSelected: (EventType?) -> Bool, onSelect: (EventType?) -> Void, identifier: ((EventType) -> String)? = nil,
+  size: TypePickerSize = .page, search: TypeSearch? = nil)` [`lily/Core/UI/Components/TypeBubblePicker.swift:TypeBubblePicker`];
+  `nonisolated enum TypePickerSize { page, form }` with `var shortRow: HoneycombArrangement.ShortRow`
+  (`.centred` for a page, `.leading` for a form) [`lily/Core/UI/Components/TypeBubblePicker.swift:TypePickerSize`,
+  `TypePickerSize.shortRow`]; `TypeSearch(query: Binding<String>, identifier: String, fold: TypeFold? = nil)` and
+  `TypeFold(title:, symbol:, identifier:, isEnabled: Bool = true, action:)`
+  [`lily/Core/UI/Components/TypeBubblePicker.swift:TypeSearch`, `TypeFold`]. `nonisolated enum TypeSelection: Equatable, Sendable
+  { one(EventType), oneOrAny(EventType?), many(Set<EventType>) }` with `var types: Set<EventType>` and `func
+  isSelected(_ entry: EventType?) -> Bool` [`lily/Core/UI/Components/TypeSelection.swift:TypeSelection`]. `FoldedTypePicker(caption:
+  String? = nil, anyTitle: String? = nil, offered: [EventType] = EventType.known, selection: TypeSelection,
+  onSelect: (EventType?) -> Void, identifiers: FoldedTypePicker.Identifiers)` with `Identifiers(any: String? =
+  nil, type: (EventType) -> String, search: String, fold: String)` [`lily/Core/UI/Components/FoldedTypePicker.swift:FoldedTypePicker`,
+  `FoldedTypePicker.Identifiers`]. Changed with them: `EventTypeChips(anyTitle: String? = nil, anyIdentifier:
+  String? = nil, types: [EventType], isSelected:, onSelect:, identifier: ((EventType) -> String)? = nil, chipSize:
+  ChoiceChip.Size, spacing: CGFloat, fold: TypeFold? = nil)` [`lily/Core/UI/Components/EventTypeChips.swift:EventTypeChips`];
+  `EventTypeChipSubset.visible(matching:expanded:selected: Set<EventType>, among offered: [EventType] =
+  EventType.known)`, the one overload left [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeChipSubset.visible(matching:expanded:selected:among:)`];
+  `EventTypeCompactPicker` and `EventTypeMultiCompactPicker` keep their signatures and are `FoldedTypePicker`
+  with `.one(selected)` and `.many(selected)` [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeCompactPicker`,
+  `EventTypeMultiCompactPicker`]; `DropdownPanel<Content: View>(title: String, onDone: () -> Void, content: () ->
+  Content)` [`lily/Core/UI/Components/FilterDropdown.swift:DropdownPanel`]; `HoneycombLayout` gains `shortRow:
+  HoneycombArrangement.ShortRow = .centred` [`lily/Core/UI/Components/HoneycombLayout.swift:HoneycombLayout`]; `func
+  sportSelection<S: InsettableShape>(isSelected: Bool, in shape: S) -> some View`
+  [`lily/Core/UI/Components/SportFill.swift:View.sportSelection(isSelected:in:)`]; `EventTypeChip` draws its mark through
+  `AvatarCircle(systemImage:size:tint: .sport)` [`lily/Core/UI/Components/EventTypeChip.swift:EventTypeChip`]. Gone:
+  `TypeSearchNoMatch` (the picker draws the line), `DropdownPanel`'s `accessory` and `scrolls`.
+- **2026-12-13, sharing.** `extension EnvironmentValues { @Entry var sharePresenter: (any SharePresenting)? }`
+  [`lily/Core/UI/Components/ShareButton.swift:EnvironmentValues.sharePresenter`]; `ShareButton<Label: View>(request: ShareRequest,
+  label: () -> Label)` [`lily/Core/UI/Components/ShareButton.swift:ShareButton`]; `func shareAnchor(_ anchor: ShareAnchor) -> some
+  View` and `func barShareAnchor(_ anchor: ShareAnchor) -> some View`
+  [`lily/Core/UI/Components/ShareAnchorMark.swift:View.shareAnchor(_:)`, `View.barShareAnchor(_:)`]; `LinkShareCard(request:
+  ShareRequest, note: String? = nil, labels:, identifiers:, isCopied:, onCopy:)`
+  [`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`].
+- **2026-12-14, cards.** `CardButtonStyle.Look { primary, quiet, icon }` [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonStyle.Look`].
+  `nonisolated struct LineCapsule: InsettableShape` [`lily/Core/UI/Components/LineCapsule.swift:LineCapsule`]: `init(lineRadius:
+  CGFloat, inset: CGFloat = 0)`; `static func holdsOneLine(height: CGFloat, lineRadius: CGFloat) -> Bool`;
+  `static func cornerRadius(height: CGFloat, lineRadius: CGFloat) -> CGFloat`; `path(in:)`; `inset(by:)`.
+  `struct LineHighLabelStyle: LabelStyle` and `static var lineHigh` on `LabelStyle`
+  [`lily/Core/UI/Components/CardButtonStyle.swift:LineHighLabelStyle`]: a label as high as its words, the glyph taking its width
+  beside them and no height. `nonisolated extension DynamicTypeSize { var cardControlLine: CGFloat }`, the
+  height of a line of a card control's words at that type size
+  [`lily/Core/UI/Components/CardButtonStyle.swift:DynamicTypeSize.cardControlLine`]. `lilyCardButton(_:)`, `lilyCardIconButton()`,
+  `CardButtonEmphasis`, `CardButtonsRow` and `OpenableCard` keep their signatures.
+- **2026-12-14, glass on glass.** `extension EnvironmentValues { @Entry var standsOnGlass = false }`
+  [`lily/Core/UI/Components/GlassModifiers.swift:EnvironmentValues.standsOnGlass`]: whether what is drawn stands on a glass
+  surface already (a dropdown panel). `func lilyChipMetrics() -> some View` and `func lilyLargeChipMetrics() ->
+  some View` [`lily/Core/UI/Components/ChipModifiers.swift:View.lilyChipMetrics()`, `View.lilyLargeChipMetrics()`]: a chip's font
+  and padding without a surface, which `lilyChip(_:)` and `lilyLargeChip(_:)` now build on.
+- **2026-12-14, the type picker and the dropdown.** `TypeSearch(query:identifier:fold: TypeFold? = nil,
+  matchesNothing: Bool = false)` [`lily/Core/UI/Components/TypeBubblePicker.swift:TypeSearch`]. `TypePickerSize.maximumColumns(in
+  layoutMode: LayoutMode) -> Int?` [`lily/Core/UI/Components/TypeBubblePicker.swift:TypePickerSize.maximumColumns(in:)`].
+  `HoneycombLayout(targetDiameter:gap:minimumColumns:maximumColumns: Int? = nil, shortRow:)`
+  [`lily/Core/UI/Components/HoneycombLayout.swift:HoneycombLayout`]. `EventTypeChipSubset.Visible` gains `var matchesNothing =
+  false` [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeChipSubset.Visible`]. `FilterDropdownButton(title:isActive:
+  identifier:footInset: CGFloat = 0, onPresentedChange:panel:)` [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`]
+  and `TypeFilterButton(typeFilter: Binding<EventType?>, identifier: String, footInset: CGFloat)`
+  [`lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterButton`]: `footInset` is the screen's bottom safe area, which the
+  panel ends above; the callers are Discover's groups and tournaments. `ActiveFilterSection`, `TypeBubble`,
+  `TypeBubblePicker`, `FoldedTypePicker`, `DropdownPanel` and `sportSelection(isSelected:in:)` keep their
+  signatures (since 2026-12-15 `ActiveFilterSection` takes `arrivesLast:` and `EventTypeChipSubset.visible`
+  takes `anyTitle:`; see that date below).
+- **2026-12-15, the filter's section.** `ActiveFilterSection(text: String, onOpen: @escaping () -> Void,
+  onReset: @escaping () -> Void, floats: Bool = false, arrivesLast: Bool = false)`
+  [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.init(text:onOpen:onReset:floats:arrivesLast:)`].
+  `nonisolated struct ActiveFilterLeave: Equatable` [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterLeave`]:
+  `private(set) var isLeaving: Bool`, `var lifts: Bool`, `mutating func ask() -> Bool`, `mutating func
+  callOff()`. `extension EnvironmentValues { @Entry var filterFormIsUp = false }`
+  [`lily/Core/UI/Components/ActiveFilterSection.swift:EnvironmentValues.filterFormIsUp`]: whether the form of the filter a section
+  speaks for is up over the screen; the screen that presents the form writes it (Explore's list and map,
+  [Events Views](../../../Features/Events/Views/EGM.md); Find a coach,
+  [Coaches Views](../../../Features/Coaches/Views/EGM.md)).
+- **2026-12-15, the types under a search.** `EventTypeChipSubset.visible(matching: String, expanded: Bool,
+  selected: Set<EventType>, among offered: [EventType] = EventType.known, anyTitle: String? = nil) -> Visible`;
+  `Visible.offersAny: Bool`; `static func selected(matching query: String, chosen: Set<EventType>, pinned:
+  Set<EventType>?) -> Set<EventType>`; `static func whole(matching query: String, selected: Set<EventType>,
+  among offered: [EventType] = EventType.known, anyTitle: String? = nil) -> Visible`
+  [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeChipSubset.visible(matching:expanded:selected:among:anyTitle:)`,
+  `EventTypeChipSubset.Visible.offersAny`, `EventTypeChipSubset.selected(matching:chosen:pinned:)`,
+  `EventTypeChipSubset.whole(matching:selected:among:anyTitle:)`]. Readers: `FoldedTypePicker` (`visible` and
+  `selected`) and the wizard's `WizardTypePicker` (`whole`;
+  [Create Views](../../../Features/Create/Views/EGM.md)). `FoldHeading`, `DropdownPanel`, `LineCapsule`,
+  `lilyCardButton(_:)` and `lilyCardIconButton()` keep their signatures.
 
 ## Invariants
 
@@ -543,6 +682,7 @@ use the generated `Color.lily*` asset symbols.
   at either size (`size` changes the capsule's font and padding alone) [`lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip`];
   `EventTypeChips` shows the "any" chip only `if let anyTitle`, iterates exactly `types` (`EventType.known` unless a
   caller narrows it; only the compact picker does) and shows the fold toggle only `if let expandTitle`
+  (`if let fold` since 2026-12-13)
   [`lily/Core/UI/Components/EventTypeChips.swift:EventTypeChips`, `TypeFoldToggle`]; `EventTypeChipSubset.visible`
   never offers an unknown type and appends a known selection so the choice is never hidden; expanded, `types` equals
   the collapsed head and `rest` is every other known type in the known order, `Visible.showsCollapser` offering the
@@ -806,7 +946,8 @@ use the generated `Color.lily*` asset symbols.
   no count, and its state reaches VoiceOver as the button's accessibility value
   (`AppBranding.Events.Filter.activeValue` / `inactiveValue`), the accent being for the eye alone;
   `DropdownPanel`
-  is fixed at `DesignTokens.Layout.filterPanelWidth` and scrolls only `if scrolls`
+  is fixed at `DesignTokens.Layout.filterPanelWidth` and scrolls only `if scrolls` (always, under its title
+  row, since 2026-12-13)
   [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `DropdownPanel`]. `EmptyStateView` shows its
   button only when both `actionTitle` and `action` are set [`lily/Core/UI/Components/EmptyStateView.swift:EmptyStateView`];
   `ListSegment` evaluates `content()` only for `.content`, keeps a full-width `LoadingSpace` for `.loading` (a
@@ -848,7 +989,9 @@ use the generated `Color.lily*` asset symbols.
   `Symbols.filter` in ink and no count is drawn. The label is one accessibility element that ignores its
   children and is labelled `title`, so the count is not read; whether the filter is on is the button's
   accessibility value, which each caller sets
-  [`lily/Core/UI/Components/FilterButtonLabel.swift:FilterButtonLabel.body`]. `FilterLineBar` draws one row in
+  [`lily/Core/UI/Components/FilterButtonLabel.swift:FilterButtonLabel.body`]. (What follows describes
+  `FilterLineBar`, deleted 2026-12-13; `ActiveFilterSection`'s rules are under that date at the end of this
+  section.) `FilterLineBar` draws one row in
   `LilyTheme.Fonts.caption`: the `Symbols.filterActive` glyph in the accent, hidden from accessibility; `text`
   in ink on one line, truncated where it does not fit, labelled for VoiceOver
   `AppBranding.Groups.caption([AppBranding.Events.Filter.lineLabel, text])` ("Filtered by", then the criteria)
@@ -890,7 +1033,8 @@ use the generated `Color.lily*` asset symbols.
   Share carry the link itself, its accessibility label is the plain URL and its identifier `identifiers.link`.
   Under it `note`, only where one is given, in `LilyTheme.Fonts.caption` and `.secondary`, padded
   `Spacing.xs` at the sides. Then, `Spacing.sm` lower, the two actions in a
-  `GlassEffectContainer(spacing: Spacing.md)`: a `ShareLink(item: link)` labelled `labels.share` with
+  `GlassEffectContainer(spacing: Spacing.md)`: a `ShareLink(item: link)` (a `ShareButton(request:)` since
+  2026-12-13, when the card's `link` became `request: ShareRequest`) labelled `labels.share` with
   `DesignTokens.Symbols.share`, a `lilyProminentButton()` under `identifiers.share`, and an `AsyncButton` on
   `onCopy`, a `lilyGlassButton(labelColor: .lilyInk)` under `identifiers.copy`, whose label reads `labels.copied`
   with `Symbols.copied` while `isCopied` and `labels.copy` with `Symbols.copy` otherwise: Copy says so in place,
@@ -931,6 +1075,233 @@ use the generated `Color.lily*` asset symbols.
   `PasswordFieldIdentifiers` (also `Sendable`) and, since 2026-12-11 (Phase 2), `LinkShareLabels` and
   `LinkShareIdentifiers` (both `Sendable`) are `nonisolated`; every other
   type is main-actor isolated, `QRCodeImage` among them.
+- **2026-12-13, `OpenableCard`.** The card is one `Button(action: onOpen)` whose label is `card(room)`, under
+  `identifier`; the controls are not in that label. `CardControlsRoom` draws the controls `hidden()` and
+  `accessibilityHidden(true)`, so it takes their room, no tap and no reader; the real `controls()` are an
+  overlay at `.bottomLeading`, padded by `inset`, outside the button. So a tap on a control is never the
+  card's, every other point of the card opens (its padding and the room between two controls included), and
+  assistive technology finds the card and each control apart. The button's style draws nothing of a press and
+  reports it (`PressReportingButtonStyle`); `pressFeedback(isPressed:motion:)` is applied after the overlay, so
+  the card and its controls dim (`DesignTokens.Opacity.pressedCard`) and, where `motion.allowsMovement`, shrink
+  (`DesignTokens.Layout.pressedCardScale`) as one surface. The caller's `card` must put `room` last in its
+  content, at the leading edge and `inset` from the card's own edges, or the controls do not stand over it
+  [`lily/Core/UI/Components/OpenableCard.swift:OpenableCard.body`, `CardControlsRoom.body`, `PressReportingButtonStyle`].
+- **2026-12-13, card buttons.** (Superseded 2026-12-14 in what a control is drawn with: no control of a card
+  is glass or one of the screen's capsule styles any more; the tap room, the gaps and `CardButtonsRow` stand.
+  See that date at the end of this section.) `.primary` is `lilyProminentButton(sizing: .fitted, controlSize: .regular)`,
+  `.quiet` `lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)`, the icon
+  `lilyGlassIconButton(controlSize: .regular)` round a label that stands on a hidden line of text, so the
+  circle is as tall as the capsules; all three set `LilyTheme.Fonts.cardButton` nearest the label. Behind the
+  capsule lies a clear rectangle of at least `DesignTokens.Layout.controlHeight` (44 pt) each way, centred on
+  it, with a tap gesture that calls `configuration.trigger()` only while the button is enabled and is hidden
+  from accessibility. It is a `background`, so it takes no room in the layout: a capsule is laid out as it is
+  drawn. `CardButtonsRow` is `ViewThatFits(in: .horizontal)` over an `HStack` spaced
+  `DesignTokens.Layout.cardControlGap` and a leading `VStack` spaced `cardControlStackGap`
+  [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonBody.body`, `CardButtonBody.capsule`, `lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow.body`].
+- **2026-12-13, the outlined mark.** (Since 2026-12-14 the outline is the shared `LineCapsule`, the private
+  `MarkOutline` is gone, and both paddings are scaled with the footnote from `markPadding` and
+  `markVerticalPadding`.) The content in `LilyTheme.Fonts.caption`, padded `Spacing.sm` at the sides
+  and `DesignTokens.Layout.markVerticalPadding` over and under, with a stroke of `Color.lilyInk` at
+  `DesignTokens.Opacity.markRim`, `DesignTokens.Layout.markRim` wide, and no fill or glass;
+  `fixedSize(horizontal: false, vertical: true)`, so the words wrap inside the width given and nothing runs
+  past it. The outline is a capsule while the mark is no taller than twice `markLineRadius` (scaled with the
+  footnote) and a continuous rounded rectangle of that radius otherwise
+  [`lily/Core/UI/Components/OutlinedMark.swift:OutlinedMark.body`, `MarkOutline.path(in:)`].
+- **2026-12-13, `FoldHeading`.** (Since 2026-12-15 the heading is one geometry group; see that date at the
+  end of this section.) The line (title, " · count" in `.secondary` formatted in `AppLocale.locale`,
+  a `.secondary` chevron down while closed and up while open) is drawn twice: hidden, as the room the heading
+  takes (its words alone, as `SectionTitle`), and as the label of a `lilyTextButton(font:
+  LilyTheme.Fonts.sectionTitle)` laid over that room, which keeps the 44 pt height. The button calls
+  `onToggle` inside `withoutAnimation`, carries `identifier` and says `AppBranding.Fold.expanded` or
+  `collapsed` as its accessibility value. It holds no state: whether the section is open is the caller's
+  [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading.body`, `FoldHeading.line`].
+- **2026-12-13, `ActiveFilterSection`.** (Superseded 2026-12-14 for Reset: it is `lilyCardButton(.quiet)`, its
+  room is a hidden layer behind it, and it fades the section before it calls `onReset`; see that date at the
+  end of this section.) One glass card (`lilyGlass(in: .rect(cornerRadius:
+  DesignTokens.Radius.card))`), a container under `AccessibilityIdentifiers.activeFilter`, as tall as its
+  words (`fixedSize(horizontal: false, vertical: true)`). The words are a plain `Button(action: onOpen)` under
+  `activeFilterOpen`, labelled for VoiceOver `AppBranding.Groups.caption([sectionHeading, text])` with the hint
+  `opensFilters`: the `Symbols.filterActive` glyph in the accent beside the heading in `.secondary` on one
+  line, and under them `AppBranding.Events.Filter.wrapping(text)` in ink on at most
+  `DesignTokens.Layout.activeFilterLines` lines, all in `LilyTheme.Fonts.caption`; the card's padding is
+  inside the button, so its rim opens the filter too. Reset is `Button(AppBranding.Events.Filter.reset)` as
+  `lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)` under `activeFilterReset`
+  with `layoutPriority(1)`, so the words give way first; the room round the capsule (the gap before it, the
+  card's trailing padding, the card's whole height, at least `controlHeight`) has a tap gesture that calls
+  `onReset` too. At `dynamicTypeSize.isAccessibilitySize` the layout is a leading `VStack`: the words over
+  Reset, neither line limited. Plain, the words fill the width; with `floats` they take only what they need.
+  The section decides nothing: whether it shows, its margins and its greatest width are the caller's
+  [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.body`, `ActiveFilterSection.words`, `ActiveFilterSection.reset`].
+- **2026-12-13, the type picker.** (Superseded 2026-12-14 in three points: a form's bubbles are held to four
+  across on a phone, the no-match line is drawn over whatever the caller keeps in sight, and a bubble on a
+  glass panel draws its own surface; see that date at the end of this section.) `TypeBubblePicker` draws, under an optional search line, a `HoneycombLayout`
+  of `TypeBubble`s aimed at `DesignTokens.Layout.typeBubbleDiameter` (`.page`) or `typeBubbleFormDiameter`
+  (`.form`), both scaled with `.caption2`, with at least `typeBubbleMinimumColumns` columns and the size's
+  `shortRow`; the "any" bubble leads while `anyTitle` is set and is `nil` in both closures. At
+  `isAccessibilitySize` the same choices are `EventTypeChips` (large chips on a page, regular in a form, a
+  gap of `Spacing.sm` between lines) under the same identifiers. With neither an "any" entry nor a type and a
+  search, it draws `AppBranding.Create.typeSearchNoMatch`. A fold toggle (`TypeSearch.fold`) stands beside the
+  search field and is disabled, not removed, while `isEnabled` is false, so the field never changes width;
+  among chips an enabled toggle ends the flow and a disabled one is not drawn. The picker holds no choice:
+  `isSelected` and `onSelect` are the caller's. `TypeBubble` fills the square it is proposed: the glyph at
+  `typeBubbleGlyphSize` over the name in `.caption2` medium (one line for a one-word name, two otherwise,
+  shrinking to `typeBubbleLabelMinimumScale`), on `sportSelection(isSelected:in: .circle)`, scaled by
+  `typeBubbleSelectedScale` while chosen and motion is allowed, in `PressFeedbackButtonStyle`, with the
+  `.isSelected` trait. `sportSelection` is the plain `lilyGlass(in:)` with `SportFill` faded in over it while
+  chosen, never the interactive glass [`lily/Core/UI/Components/TypeBubblePicker.swift:TypeBubblePicker.body`,
+  `TypeBubblePicker.searchLine(_:)`, `TypeBubblePicker.choices`, `lily/Core/UI/Components/TypeBubble.swift:TypeBubble.body`,
+  `lily/Core/UI/Components/SportFill.swift:View.sportSelection(isSelected:in:)`].
+- **2026-12-13, `TypeSelection` and `FoldedTypePicker`.** (Superseded 2026-12-14 for a search: what is chosen
+  stays in sight after the matches, and the "any" entry is offered unless the search matches nothing; see that
+  date at the end of this section.) `TypeSelection.isSelected(nil)` is true only while no
+  type is held; `.one` never draws the "any" entry chosen. `FoldedTypePicker` offers, through
+  `EventTypeChipSubset.visible(matching:expanded:selected:among:)`, the head of `offered`
+  (`DesignTokens.Layout.collapsedTypeChipCount`) plus every chosen type of it, then the rest once unfolded;
+  while the list is unfolded the head is built from the choice as it stood at the unfold (`pinned`), so a pick
+  in the rest moves no bubble until a fold. The "any" entry is offered only while a type is visible. The
+  toggle reads "See all" or "Show less" and is enabled only while the subset shows an expander or a
+  collapser (a non-empty search shows every match and neither). The whole picker, its caption included, is one
+  view whose identity is `expanded` (`typeFold`), toggled inside `withoutAnimation`, so a `Form` replaces the
+  cell at its new height in one update and nothing slides
+  [`lily/Core/UI/Components/TypeSelection.swift:TypeSelection.isSelected(_:)`, `lily/Core/UI/Components/FoldedTypePicker.swift:FoldedTypePicker.body`,
+  `FoldedTypePicker.fold(over:)`, `FoldedTypePicker.toggleFold()`].
+- **2026-12-13, Discover's panel.** (Since 2026-12-14 the panel ends above the tab bar, tells its content it
+  stands on glass and is a container under `filter-panel`; since 2026-12-15 the title row is the scroll
+  view's bar, not a row over it; see those dates at the end of this section.) `TypeFilterPanel` is `TypeBubblePicker` at `.form` size with every known
+  type and "Any type" (`filter-type-any`, `filter-type-<wire name>`) inside a `DropdownPanel`, in a
+  `ScrollViewReader` that scrolls to the chosen type, centred, when the panel appears: a choice is never out
+  of sight. `DropdownPanel` is a title row with Done that stays, over a `ScrollView` of the criteria
+  (`scrollBounceBehavior(.basedOnSize)`) whose margins are inside the scrolling, so a chosen bubble's glow is
+  not cut [`lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterPanel.body`, `lily/Core/UI/Components/FilterDropdown.swift:DropdownPanel.body`].
+- **2026-12-13, sharing.** `ShareButton` is a plain `Button` whose action is `presenter.share(request, from:
+  anchor)` on the presenter read from `\.sharePresenter`; it keeps one `ShareAnchor` in `@State` and marks its
+  own place with it (`shareAnchor(_:)`). It holds no presentation state, so a screen that redraws under the
+  finger loses nothing. Where the environment holds no presenter it is `ShareLink(item: request.link, label:)`,
+  silently. The style and the identifier are the caller's. `shareAnchor(_:)` lays a `UIViewRepresentable`
+  behind the view (an empty `UIView` with user interaction off, hit testing off, hidden from accessibility)
+  whose `updateUIView` writes itself into `anchor.view`; `barShareAnchor(_:)` lays such a mark, sized
+  `DesignTokens.Sharing.barAnchorSize` and inset `barAnchorInset` from the trailing edge, at the screen's top
+  trailing corner, for a share asked in the top bar, whose item is no view of the screen's. `LinkShareCard`'s
+  Share is `ShareButton(request:)` in `lilyProminentButton()` under `identifiers.share`; everything else of
+  the card is as it was [`lily/Core/UI/Components/ShareButton.swift:ShareButton.body`, `lily/Core/UI/Components/ShareAnchorMark.swift:ShareAnchorMark`,
+  `View.barShareAnchor(_:)`, `lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard.actions`].
+- **2026-12-14, a card's control is drawn, not dressed.** (Since 2026-12-15 the circle's tap room reaches a
+  gap further at each side; see that date at the end of this section.) `CardButtonBody` is the button in a private
+  `ButtonStyle` (`CardControlFace`) over the same clear 44 pt tap room behind it. The face: the label in
+  `LilyTheme.Fonts.cardButton`; for `.primary` white on `Color.lilyAccent`, with no rim; for `.quiet` and
+  `.icon` ink on black at `DesignTokens.Opacity.cardControlFill` inside a `strokeBorder` of ink at
+  `Opacity.cardControlRim`, `DesignTokens.Layout.cardControlRim` wide. No look is glass: glass inside a glass
+  card loses its rim, and a control must read as one on every card it stands on. The outline, the fill's
+  shape and the content shape are one `LineCapsule` whose line radius is half of `typeSize.cardControlLine`
+  plus `cardControlVerticalPadding`: a capsule round one line, corners of one line's rounding round a label
+  that wraps (centred). A capsule is padded `cardControlPadding` at the sides and `cardControlVerticalPadding`
+  over and under a hidden line of text the label lies over, and its label wears `LineHighLabelStyle`, so every
+  capsule of one line is one height with a glyph or without (32 pt at the default size). The circle is that
+  hidden line with the same vertical padding inside the private layout `AsWideAsTall`, which makes it as wide
+  as it is tall, with the glyph laid over it: it is laid out as the circle it draws, exactly a capsule's
+  height. A disabled control stands at `Opacity.cardControlDisabled`; a pressed one answers through
+  `pressFeedback(isPressed:motion:)` [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonBody.body`, `CardControlLabel.body`,
+  `CardControlLabel.content`, `AsWideAsTall`, `LineHighLabelStyle.makeBody(configuration:)`].
+- **2026-12-14, `LineCapsule`.** (Since 2026-12-15 the one point is the token
+  `DesignTokens.Layout.lineCapsuleSlack`.) `holdsOneLine` is `height <= 2 * lineRadius + 1` (a text's measured line may
+  run a point past the size it was grown from); the corner radius is half the height for one line and
+  `lineRadius` for more; the path is a rounded rectangle inset by `inset`, circular for one line and
+  continuous for more, and never leaves its bounds. `lilyOutlinedMark()` strokes it with `strokeBorder`
+  [`lily/Core/UI/Components/LineCapsule.swift:LineCapsule.path(in:)`, `lily/Core/UI/Components/OutlinedMark.swift:OutlinedMark.body`].
+- **2026-12-14, `ActiveFilterSection`'s Reset.** (Superseded 2026-12-15 in how the leave is kept and ended:
+  the state is `ActiveFilterLeave`, the faded section keeps its place's taps, the reset is called only if
+  the leave was not called off, and the filter's form coming up calls it off as a change of `text` does; see
+  that date at the end of this section.) The button is `lilyCardButton(.quiet)` and its action is
+  `leaveThenReset()`: unless the section is already leaving, `isLeaving` is set inside
+  `withAnimation(.easeOut(duration: DesignTokens.Duration.activeFilterFade))`, the section's opacity goes to
+  zero where it stands (under either motion preference), and `onReset()` is called in the animation's
+  completion. So whatever the reset then moves on the screen moves over an empty place, and a second tap
+  meanwhile asks for nothing. A change of `text` while the section is leaving brings it back (`isLeaving =
+  false`). The room round the capsule (the gap before it, the card's trailing padding and whole height) is a
+  clear layer behind the padded button with the same action, hidden from accessibility, not the button's own
+  container, so assistive technology finds Reset where the capsule is drawn
+  [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.leaveThenReset()`, `ActiveFilterSection.reset`].
+- **2026-12-14, one glyph size.** `TypeBubble` sets `.imageScale(.medium)` on its glyph beside the scaled font
+  size, and `TypeSearchField` on its magnifier: a sheet or a panel raised from a toolbar button hands its
+  content the bar's larger image scale, and a bubble must be one size wherever it stands. A `ChoiceChip`'s
+  glyph does the same and takes a line's room in the chip's height (`chipGlyphLine` or `largeChipGlyphLine`,
+  scaled), so the chips of one flow are one height, a tall glyph or a low one
+  [`lily/Core/UI/Components/TypeBubble.swift:TypeBubble.label`, `lily/Core/UI/Components/TypeSearchField.swift:TypeSearchField.body`,
+  `lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip.label`].
+- **2026-12-14, on glass.** `DropdownPanel` writes `\.standsOnGlass = true` for its content. There
+  `sportSelection(isSelected:in:)` draws no glass: behind the sport fill it lays a well, black at
+  `DesignTokens.Opacity.typeBubbleWell` inside a white rim at `Opacity.typeBubbleRim`,
+  `DesignTokens.Layout.typeBubbleRimWidth` wide, the look a form's bubble has, from the first frame; elsewhere
+  it is the plain `lilyGlass(in:)` as before. A `ChoiceChip` on glass draws `lilyChipMetrics()` (or the large
+  ones) on `sportSelection(isSelected:in: .capsule)` in place of its interactive selection glass
+  [`lily/Core/UI/Components/SportFill.swift:SportSelection.body`, `lily/Core/UI/Components/ChoiceChip.swift:ChoiceChip.chip`,
+  `lily/Core/UI/Components/FilterDropdown.swift:DropdownPanel.body`].
+- **2026-12-14, the picker's columns and its no-match line.** A `.form` picker passes `maximumColumns:
+  DesignTokens.Layout.typeBubbleFormColumns` (4) to the honeycomb on a layout that is not regular, wherever the
+  form stands (a card's row, a page of fields, a panel), and `nil` on a regular width, which holds what fits;
+  a `.page` picker passes `nil`. The line `AppBranding.Create.typeSearchNoMatch` is drawn under the search
+  when `search.matchesNothing`, or when the picker is left with nothing to offer, and the choices are still
+  drawn under it when there are any (what the caller keeps in sight). `EventTypeChips` gives the "any" chip
+  the `Symbols.anyType` glyph [`lily/Core/UI/Components/TypeBubblePicker.swift:TypeBubblePicker.bubbles`,
+  `TypeBubblePicker.saysNothingMatches`, `TypePickerSize.maximumColumns(in:)`, `lily/Core/UI/Components/EventTypeChips.swift:EventTypeChips.body`].
+- **2026-12-14, a choice is never hidden by a search.** (Superseded 2026-12-15 in three points:
+  `matchesNothing` also asks whether the query finds the "any" entry by its title, the "any" entry is offered
+  through `Visible.offersAny`, and an unfolded list's search reads the choice as it stands, not the one the
+  list unfolded on; see that date at the end of this section.) `EventTypeChipSubset.visible`: with a query, `types`
+  is every match followed by every chosen type of the offer that is no match, in the offer's order, and
+  `matchesNothing` is true when no offered type matches (`types` is then the choice alone); without one, the
+  head and then every chosen type beyond it, as before. `FoldedTypePicker` offers the "any" entry unless
+  `matchesNothing` and hands the flag to the picker's search
+  [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeChipSubset.visible(matching:expanded:selected:among:)`,
+  `lily/Core/UI/Components/FoldedTypePicker.swift:FoldedTypePicker.body`].
+- **2026-12-14, the dropdown panel's room.** `FilterDropdownButton` measures its own top in the window and
+  caps the panel's height at `DropdownPanelRoom.height(windowHeight:footInset:sourceTop:)`
+  ([Layout](../Layout/EGM.md)), so the panel ends a gap above the tab bar; what it presents wears
+  `presentedFromToolbar()`. `DropdownPanel` is a container under `AccessibilityIdentifiers.filterPanel`; at
+  the accessibility text sizes its heading is a trailing `VStack`, Done under the title
+  [`lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton.body`, `DropdownPanel.heading`, `DropdownPanel.headingLayout`].
+- **2026-12-15, `ActiveFilterLeave`.** Reset's moment as a value: `ask()` answers `true` and sets `isLeaving`
+  unless the section is already on its way (a second tap asks for nothing more); `callOff()` does nothing
+  while the section stands and otherwise brings it back and marks the leave called off; `lifts` is true
+  unless it was called off, also for a section that left the screen meanwhile (the reset belongs to the
+  tap) [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterLeave.ask()`, `ActiveFilterLeave.callOff()`, `ActiveFilterLeave.lifts`].
+- **2026-12-15, the section's leave and its arrival.** `leaveThenReset()` asks a copy of `leave`, writes it
+  inside `withAnimation(.easeOut(duration: DesignTokens.Duration.activeFilterFade))`, and in the completion
+  calls `onReset()` only if `leave.lifts`. While `leave.isLeaving` the section draws at opacity 0 under a
+  clear overlay that takes the taps of its place and is hidden from accessibility: a tap there is the
+  section's and asks for nothing, never one for the map or the list under it. The leave is called off, with
+  the same fade back, when `text` changes or when `\.filterFormIsUp` turns true: nothing is lifted under the
+  form. A section made with `arrivesLast: true` starts at opacity 0 (`awaitsItsPlace`, taken once, when the
+  section is made) and fades in on appear after `DesignTokens.Duration.arrival`, so it shows once what stood
+  in its place has gone or moved away; one made without it is drawn at once
+  [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.leaveThenReset()`, `ActiveFilterSection.callOff()`,
+  `ActiveFilterSection.placeKeeper`, `ActiveFilterSection.arrive()`, `ActiveFilterSection.body`].
+- **2026-12-15, one rule for a choice under a search.** `visible`: with a query, `matchesNothing` is true only
+  when no offered type matches and the query does not find `anyTitle` either (`String.matchesSearch`), and
+  `offersAny` is its opposite, so the "any" entry leads the list while anything answers the query, its own
+  title included, and the picker's line stands in its place where nothing does. `selected(matching:chosen:
+  pinned:)`: with no query the head stays the one the list unfolded on (`pinned`, or the choice where none
+  is pinned), so a pick in the rest moves no bubble until a fold; a query is answered with the choice as it
+  stands, so what was picked since the unfold stays in sight after the matches and what was dropped for it
+  does not. `whole`: with no query the offer whole in its own order, with no fold control; with one, what
+  `visible` shows, so a page of choices and a folded list are searched alike. `FoldedTypePicker` reads
+  `selected` then `visible` and passes `visible.offersAny ? anyTitle : nil` to the picker
+  [`lily/Core/UI/Components/EventTypeCompactPicker.swift:EventTypeChipSubset.visible(matching:expanded:selected:among:anyTitle:)`,
+  `EventTypeChipSubset.selected(matching:chosen:pinned:)`, `EventTypeChipSubset.whole(matching:selected:among:anyTitle:)`,
+  `lily/Core/UI/Components/FoldedTypePicker.swift:FoldedTypePicker.body`].
+- **2026-12-15, the dropdown panel's bar.** `DropdownPanel.body` is the `ScrollView` of the criteria with the
+  heading as its `safeAreaBar(edge: .top, spacing: 0)`: the title row stays where Done can be reached and the
+  criteria scrolling under it dissolve there as rows do under a screen's bar, never cut in a line. The
+  width, `\.standsOnGlass`, the container identifier, the clear presentation background and the heading's
+  two layouts are as they were [`lily/Core/UI/Components/FilterDropdown.swift:DropdownPanel.body`, `DropdownPanel.heading`].
+- **2026-12-15, smaller facts of a card's controls and a fold's heading.** `LineCapsule.holdsOneLine` is
+  `height <= 2 * lineRadius + DesignTokens.Layout.lineCapsuleSlack` (1 pt). The clear tap room behind a card's
+  control is padded by `-DesignTokens.Layout.cardControlGap` at each side for the `.icon` look: the circle's
+  room reaches the control beside it, a gap away, so no strip of the card that would open it is left
+  between the two; a capsule's room is as it was. `FoldHeading.body` ends in `.geometryGroup()`: moved by a
+  list that settles, its words and its chevron travel as one piece, not each on the clock of its own place
+  in the button [`lily/Core/UI/Components/LineCapsule.swift:LineCapsule.holdsOneLine(height:lineRadius:)`,
+  `lily/Core/UI/Components/CardButtonStyle.swift:CardButtonBody.body`, `lily/Core/UI/Components/FoldHeading.swift:FoldHeading.body`].
 
 ## Side Effects
 
@@ -969,7 +1340,8 @@ use the generated `Color.lily*` asset symbols.
   its sheet sessions itself); `TypeFilterPanel` writes the
   `EventType?` binding [`lily/Core/UI/Components/TileCarousel.swift:TileLink`,
   `lily/Core/UI/Components/FilterDropdown.swift:FilterDropdownButton`, `lily/Core/UI/Components/TypeFilterButton.swift:TypeFilterPanel`];
-  `FilterLineBar`'s Reset calls the caller's `onReset` and nothing else (2026-12-10); `FilterButtonLabel` and
+  `FilterLineBar`'s Reset calls the caller's `onReset` and nothing else (2026-12-10; `ActiveFilterSection`'s
+  since 2026-12-13, whose words call `onOpen`); `FilterButtonLabel` and
   `LoadingSpace` call nothing and write nothing; `LoaderScreen` wears `hidesTabBarOnCompact()`, so it registers
   its hide with the stack's `TabBarHiding` as a detail does ([Layout](../Layout/EGM.md)), and starts no task
   of its own: the load is the caller's
@@ -989,7 +1361,8 @@ use the generated `Color.lily*` asset symbols.
   [`lily/Core/UI/Components/ButtonModifiers.swift:LilyTextButtonLabel`].
 - The link card and the QR code (2026-12-11, Phase 2): `LinkShareCard`'s Copy is an `AsyncButton`, so a tap
   spawns a `Task` that runs the caller's `onCopy` (the pasteboard write and its log line are the caller's
-  model's), and its `ShareLink` hands the link to the system's share sheet, which leaves the app's own screens;
+  model's), and its `ShareLink` (its `ShareButton` since 2026-12-13, which asks the app's presenter) hands the
+  link to the system's share sheet, which leaves the app's own screens;
   the card writes nothing else. `QRCodeImage.make(encoding:)` makes a `CIContext` and draws the image on the
   caller's actor at each call, keeps nothing, and asks nothing of the network; `QRCodeView` only draws
   [`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard.actions`,
@@ -998,6 +1371,25 @@ use the generated `Color.lily*` asset symbols.
   animations off for that change, and writes nothing of its own
   [`lily/Core/UI/Components/ShowMoreControls.swift:ShowMoreControls.body`].
 - Randomness: the per-mount `UUID()` presenter token of `ErrorPopupModifier`. No logging, no I/O, no network, no haptics.
+- **2026-12-13.** `ShareButton`'s tap calls `SharePresenting.share(_:from:)`, which logs and puts the system's
+  share sheet up ([Implementations](../Implementations/EGM.md)); the button itself logs nothing and presents
+  nothing. `ShareAnchorMark.updateUIView` writes the mark's `UIView` into the caller's `ShareAnchor` (held
+  weakly there) [`lily/Core/UI/Components/ShareButton.swift:ShareButton.body`, `lily/Core/UI/Components/ShareAnchorMark.swift:ShareAnchorMark.updateUIView(_:context:)`].
+  `OpenableCard`, the card buttons, `FoldHeading` and `ActiveFilterSection` call the closures they were given
+  and nothing else; `FoldHeading` runs `onToggle` with animations off. `TypeFilterPanel` scrolls its panel to
+  the chosen type once, on appear. No new component logs, reads the network or keeps state beyond a press, a
+  search query, a fold and a share anchor.
+- **2026-12-14.** (Since 2026-12-15 the completion calls `onReset` only if the leave was not called off; see
+  the next item.) `ActiveFilterSection`'s Reset calls `onReset` once, in the completion of its own fade, not
+  at the tap [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.leaveThenReset()`]. `FilterDropdownButton`
+  reads its frame in the window on every layout change of the button (`onGeometryChange`) and
+  `\.windowHeight`. `DynamicTypeSize.cardControlLine` asks UIKit for the subheadline's line height at that
+  size. Nothing new logs or reads the network.
+- **2026-12-15.** `ActiveFilterSection` keeps `leave` (`ActiveFilterLeave`) and `awaitsItsPlace` in `@State`
+  and reads `\.filterFormIsUp`; it calls `onReset` at most once per leave, in the fade's completion, and not
+  at all for a leave called off. It starts one delayed fade on appear when made with `arrivesLast: true`.
+  `ActiveFilterLeave` and the three `EventTypeChipSubset` functions are pure. Nothing new logs or reads the
+  network [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.leaveThenReset()`, `ActiveFilterSection.arrive()`].
 
 ## Verification
 
@@ -1042,7 +1434,8 @@ use the generated `Color.lily*` asset symbols.
   `aReloadOfALoadedEventNeverLeavesTheArrivedPhase`; `lilyTests/Groups/GroupLoaderViewModelTests.swift`:
   `thePhaseAndTheGroupFollowTheState`, `aReloadKeepsThePhaseAndTheGroupWhileItsRequestIsOut`). The filter's
   label and line are walked on a simulator by `lilyUITests/LilySmokeTests+Filter.swift` (`./scripts/ci.sh ui`):
-  `testTheFilterLineSaysWhatIsOnAndResets` (no `filter-line-text` at the defaults and the button's value "Off";
+  `testTheFilterLineSaysWhatIsOnAndResets` (the identifiers are `active-filter-open` and `active-filter-reset`
+  since 2026-12-13; no `filter-line-text` at the defaults and the button's value "Off";
   with football chosen the line is there above the list and over the map, naming "Football", the value "On";
   `filter-line-reset` lifts the filter and takes the line away) and `testTheFilterSurvivesARelaunch` (the line
   and the value "On" after a relaunch that keeps the stores); the count beside the glyph is asserted by no
@@ -1074,9 +1467,70 @@ use the generated `Color.lily*` asset symbols.
   (`lilyTests/GroupChats/GroupChatInviteLinkViewModelTests.swift`,
   `lilyTests/Coaches/CoachShareViewModelTests.swift`: `copyPutsTheLinkOnThePasteboardAndConfirmsInPlace` in
   both). Not pinned by a test: that a scanner reads the drawn code, the tile's size and margin, and the
-  system's share sheet itself (the UI tests find the `ShareLink` and do not tap it).
+  system's share sheet itself (the UI tests find the `ShareLink` and do not tap it; since 2026-12-13 the
+  control is a `ShareButton` and walks tap it, see that date below).
 - `ShowMoreControls` (2026-12-12, Phase 3) has no unit test: the fold's arithmetic is `ListFoldTests`
   (`lilyTests/UI/ListFoldTests.swift`, [Layout](../Layout/EGM.md)). No UI test taps either button on the
   Coaching pane: `LilyCoachingTests.testTheCoachOpensAFinishedSessionFromRecentSessions`
   (`lilyUITests/LilyCoachingTests+Recent.swift`) walks "Recent sessions" with two rows, fewer than a batch, so
   the controls draw nothing there.
+- **2026-12-13.** Unit: `lilyTests/UI/CardControlTokensTests.swift` (`twoControlsOfACardAreKeptApartBothWays`,
+  `aGapIsNarrowerThanATapRoom`, `theControlsStandWhereTheCardsContentDoes`,
+  `oneLineOfAMarkIsACapsuleAndTwoAreNot`); `lilyTests/UI/TypeSelectionTests.swift` (seven);
+  `lilyTests/UI/TypeBubbleSizeTests.swift` (seven, among them `aPageOfBubblesIsFourAcrossAPhone`,
+  `aFormsRowHoldsTheFoldedHeadInOneLine`, `aFormKeepsItsShortRowLeadingAndAPageCentresIt`);
+  `lilyTests/Events/EventTypeChipSubsetTests.swift` (`aNarrowerOfferFoldsItsOwnList`);
+  `lilyTests/Events/EventFilterLineTests.swift` (`theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt`). The share
+  control is pinned through its presenter (`lilyTests/UI/SharePresenterTests.swift`,
+  `WindowShareStageTests.swift`). UI: `LilySmokeTests.testTheFilterSectionOpensTheFilterAndItsResetTakesANearMiss`
+  and `testTheFilterSectionStandsItsWordsOverResetAtTheLargestTextSize`,
+  `LilyCoachesTests.testTheFilterSectionOpensFindsFilter`,
+  `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport`,
+  `LilyEventEditTests.testEditTypePickerSearchesTheFullListAndExpands`,
+  `LilyCoachingTests.testTheCoachProfileFoldsTheSportsAndKeepsTheChoiceInSight`,
+  `testACardIsOneTapToItsSessionAndThePageLeadsOnToThePerson`,
+  `testTheGapBetweenTwoAnswersIsTheCardsAndATapBesideOneIsItsOwn`,
+  `LilyCoachBookingTests.testPastStandsFoldedAndACardsActionsAreOneFamily`,
+  `testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules`,
+  `LilyCoachesTests.testTheShareOfACoachsPageRaisesTheSystemsSheetOnTheFirstTap` and
+  `LilyIPadTests.testTheBarsShareAndTheQRSheetsShareRaiseTheSystemsShare`. Not covered by a test: the look of
+  the outlined mark and of a pressed card (screenshots and a film), `FoldHeading` outside My sessions, the
+  silent `ShareLink` fallback of `ShareButton`, and no walk opens the folded picker on the group form.
+- **2026-12-14.** Unit, under `lilyTests/UI`: `CardControlLayoutTests.swift` (real controls measured through
+  `UIHostingController`: `aCapsulesTapRoomTakesNoRoomInTheLayout`, `everyCapsuleIsOneHeightWithAGlyphOrWithout`,
+  `theCircleIsLaidOutAsTheCircleItDraws`, `theToolChipsAreOneHeight`, `atTheLargestSizeAMarkHasARowOfItsOwn`,
+  `atTheLargestSizeTheCircleJoinsTheStack`, `atTheDefaultSizeTheMarkAndTheActionShareALine`);
+  `LineCapsuleTests.swift` (`oneLineIsACapsule`, `moreLinesKeepOneLinesRounding`,
+  `theOutlineStaysInsideItsBounds`); `CardControlTokensTests.swift` gained
+  `oneLineOfAControlIsACapsuleAndTwoAreNot(size:)` and `aQuietControlIsNoMark`; `TypeBubbleNameFitTests.swift`
+  (`theSmallestBubbleIsFourAcrossTheNarrowestRow`, `everySportsNameFitsTheSmallestBubble(language:)`,
+  `theLongestNamesAreAmongThoseMeasured`); `TypeBubbleSizeTests.swift` gained
+  `aFormOnAPageOfFieldsIsFourAcrossAPhone` and `onlyAFormOnAPhoneIsHeldToFour`.
+  `lilyTests/Events/EventTypeChipSubsetTests.swift` gained `aSearchKeepsWhatIsChosenInSightAfterTheMatches` and
+  `aSearchNoNameContainsShowsTheChoiceAloneAndSaysSo`. On a simulator:
+  `LilySmokeTests.testTheSportChipsAreOneHeightAtTheLargestTextSize` (`lilyUITests/LilySmokeTests+TypeChips.swift`),
+  `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` (the panel ends above the tab bar),
+  `LilySmokeTests.testTheFilterLineSaysWhatIsOnAndResets` (the section over the map, and its words there), and
+  the card walks, which read a control's drawn frame through `lilyUITests/LilyUITestCase+CardControls.swift`
+  (a control's accessibility frame is its tap room). Not covered by a test: the section's fade before its
+  reset (a film, `shots/films2/filter-section` in the round's folder), the image scale a toolbar hands down
+  (seen in captures only), the well's look on a panel.
+- **2026-12-15.** Unit: `lilyTests/UI/ActiveFilterLeaveTests.swift` (suite `ActiveFilterLeaveTests`):
+  `aTapStartsTheLeaveAndItsEndLiftsTheFilter`, `aSecondTapMeanwhileAsksForNothingMore`,
+  `aResetCalledOffBringsTheSectionBackAndLiftsNothing`, `thereIsNothingToCallOffWhileTheSectionStands`.
+  `lilyTests/Events/EventTypeChipSubsetTests.swift` gained `aSearchInAnUnfoldedListReadsTheChoiceAsItStands`,
+  `aListDrawnWholeIsSearchedByTheSameRule` and `theAnyEntryStandsWhileAnythingAnswersTheQuery`.
+  `LineCapsuleTests` gained `aCapsuleRunsPastOneLineByItsSlackAndNoMore`; `CardControlLayoutTests` gained
+  `atTheLargestSizeAStackedMarkHugsItsWords` (the row it measures, `SessionActionRow`, belongs to
+  [Coaches Views](../../../Features/Coaches/Views/EGM.md)). On a simulator:
+  `LilyEventEditTests.testTheWizardsTypeSearchKeepsTheChosenTypeInSight` and the helper
+  `assertTheUnfoldedListsSearchKeepsTheChoiceAsItStands` the edit form's walk calls
+  (`lilyUITests/LilyEventEditTests+TypeSearch.swift`). Films, in the round's folder
+  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/shots/films3/`): `filter-section`
+  (the section fades where it stands, then the list closes over its place), `filter-section-arrives` (the
+  section comes in last), `discover-panel` (the rows under the panel's bar). Not pinned by a test: that the
+  faded section takes its place's taps, that a form coming up calls the reset off on a drawn screen (the
+  rule is pinned, the wiring is not), the arrival's delay, the panel's bar, the circle's wider tap room and
+  the heading's geometry group. The late 4 pt step seen in earlier films of the panel was the opening
+  spring's settle on a display that had stopped updating (in three films before a simulator reboot, in none
+  after): no app change answers it (`shots/films3/discover-panel/README.txt`).

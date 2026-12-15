@@ -83,6 +83,23 @@ struct CoachingAgendaTests {
         #expect(agenda.sessionsThisWeek == 3, "the finished one of this week counts, last week's does not")
     }
 
+    /// The sessions' cards are keyed by which booking stands in which section: a cancel takes one out of its
+    /// week, which is a change; an approval brings one in.
+    @Test func theCardsChangeWhenASessionLeavesOrJoinsASection() {
+        let finished = booking("finished", "2026-12-07", "10:00", approved: true)
+        let today = booking("today", "2026-12-08", "18:00", approved: true)
+        let wednesday = booking("wednesday", "2026-12-09", "11:30", approved: true)
+        let nextMonday = booking("next-monday", "2026-12-14", "09:00", approved: true)
+        let request = booking("request", "2026-12-10", "17:00")
+        let agenda = layOut([finished, today, wednesday, request, nextMonday])
+        #expect(agenda.cards == [["today"], ["wednesday"], ["next-monday"], ["finished"]])
+
+        let cancelled = layOut([finished, today, wednesday.cancelling(by: .coach), request, nextMonday])
+        #expect(cancelled.cards == [["today"], [], ["next-monday"], ["finished"]])
+        let approved = layOut([finished, today, wednesday, request.approving(at: Self.now), nextMonday])
+        #expect(approved.cards == [["today"], ["wednesday", "request"], ["next-monday"], ["finished"]])
+    }
+
     /// Today is a line of hours: the day's confirmed sessions by start, the ones that are over marked, and none
     /// of them once more under "This week". A session that began yesterday and one that begins at midnight are
     /// not today's, and a request is no session.

@@ -103,7 +103,13 @@ lily/
                  AppBranding+Loading (what VoiceOver reads where content is still awaited), AppBranding+FilterLine
                  (the words of the line that says Explore's filter is on) and AppBranding+LineHolder (the space that
                  keeps one line's height where the words are not known yet; all three 2026-12-10) and one `+Area` file per feature beyond these
-                 (`ls lily/Config` is the list; 2026-11-02) extension files so SwiftLint's type_body_length never trips on the four main types
+                 (`ls lily/Config` is the list; 2026-11-02; since 2026-12-13 also AppConfig+CoachArea (how coarse a
+                 venue-less coach's spot and distance are) and +SessionCards (the folded sections' batch),
+                 AppBranding+Fold and +SessionCards, DesignTokens+ActiveFilter, +SessionCards (the card controls'
+                 gaps, the status mark, the settle), +Sharing (the bar's share anchor) and +TypeBubbles (the type
+                 bubbles' sizes and the "any" glyph, out of +Interests and +Create), AccessibilityIdentifiers+FoldedTypes
+                 and +SessionCards; AppBranding+FilterLine now holds the words of the filter's section; since
+                 2026-12-14 also AppBranding+PlaceRow, the title of a pick-on-map row whose spot was set on the map) extension files so SwiftLint's type_body_length never trips on the four main types
   Core/
     Auth/        Models (AuthUser, AuthSession + StoredSession (guest, signed in, or signing out: a sign-out the pool has not confirmed yet),
                  EmailAuthResult, ConfirmOutcome, SignUpOutcome, SessionState, AuthProvider), Interfaces (AuthService, SessionStore,
@@ -161,7 +167,8 @@ lily/
                  stood on top of; 2026-12-12), InviteLinkRouter (the group chat invite link the
                  app was opened with, kept behind the sign-in until its join sheet is done; 2026-12-02), AssociatedLink
                  (what makes a URL one of the app's own links and how one is spelled, shared by the invite link and
-                 a coach's share link; 2026-12-11)
+                 a coach's share link; 2026-12-11; a link is written on iskra.red and taken on that host and on
+                 api.iskra.red since 2026-12-13)
     System/      Interfaces (Pasteboard; CalendarEditing, the system's calendar editor behind a seam, 2026-12-11),
                  Implementations (SystemPasteboard over UIPasteboard, so copying is testable; SystemCalendarEditor over
                  EventKitUI's EKEventEditViewController, which needs no calendar permission, 2026-12-11), Models
@@ -252,14 +259,34 @@ lily/
                  reached by a reference alone: the name on the bar at once, the detail fading in under a waiting
                  screen that fades away; the group's and the event's loaders), FilterButtonLabel (a filter's toolbar
                  glyph, filled in the accent beside the count of criteria while it narrows) and FilterLineBar (the
-                 line that names the criteria, with Reset; all five 2026-12-10), LinkShareCard (a link to hand out:
+                 line that names the criteria, with Reset; all five 2026-12-10; FilterLineBar deleted 2026-12-13 for
+                 ActiveFilterSection, the small glass section that says a filter is on: its words open the filter, Reset
+                 is a button of its own), LinkShareCard (a link to hand out:
                  the link in full, a line about it, Share and Copy; with LinkShareLabels and LinkShareIdentifiers) and
                  QRCodeView (with QRCodeImage: a QR code made on the device, on a light tile of its own; both
                  2026-12-11), ShowMoreControls ("Show more" and "Show less" under a folded section, over
-                 Layout's ListFold, how much of a long list such a section shows; both 2026-12-12), ...), Interfaces
+                 Layout's ListFold, how much of a long list such a section shows; both 2026-12-12; ListFold can start
+                 closed since 2026-12-13), and since 2026-12-13: OpenableCard (a card that is one button and carries
+                 controls of its own over it, with CardControlsRoom), CardButtonStyle (lilyCardButton(_:) and
+                 lilyCardIconButton(), the one family of buttons on a card, with a tap room that takes no layout
+                 room), CardButtonsRow (a card's buttons side by side while they fit), OutlinedMark
+                 (lilyOutlinedMark(), a status as a hairline outline that can wrap) and LineCapsule (the outline
+                 both draw: a capsule round one line, one line's rounding round more; 2026-12-14, since when a
+                 card's quiet controls are a plain fill inside that outline, never glass), FoldHeading (the heading a
+                 section folds down to), ShareButton (a button that asks the app's presenter for the system's
+                 share, and the \.sharePresenter environment key) and ShareAnchorMark (shareAnchor(_:) and
+                 barShareAnchor(_:), where the sheet points on a regular width), TypeBubble (one choice of a type
+                 picker; was Features/Interests/Views/InterestBubble), TypeBubblePicker (the app's one type picker:
+                 a honeycomb of bubbles with an optional "any" entry and search, chips at the accessibility sizes;
+                 with TypePickerSize, TypeSearch and TypeFold), TypeSelection (what each kind of choice draws
+                 chosen) and FoldedTypePicker (the picker among a form's fields, folded to the head of the list
+                 and the choice), ...), Interfaces
                  (DraftSubmitting: what DraftSheet (through DraftScreen since 2026-12-03) reads from a form's view model;
                  PresentationProbing: whether anything is presented over the app's root, for whoever must not present
-                 on top of it; 2026-12-07), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
+                 on top of it; 2026-12-07; SharePresenting with ShareRequest and ShareAnchor, and ShareStage, what the
+                 system's share sheet goes up on; 2026-12-13), Implementations (SharePresenter, which logs an ask and a
+                 sheet the system did not take, over WindowShareStage, the sheet presented from the top of what the
+                 window presents, behind any presentation in flight; 2026-12-13), Layout (LayoutMode, MotionPreference (full or reduced, resolved once from Reduce Motion and read as `\.motion`; 2026-11-01), ReadableColumn, AdaptiveCardGrid,
                  TileGrid, FormSheet, UsableWidth, FlowArrangement (the pure wrapping arithmetic behind FlowLayout), HoneycombArrangement (the pure circle packing behind HoneycombLayout; 2026-12-02), PullUpPanelDrag (how PullUpPanel reads a drag: what a finished one asks for, where a flick was headed and how far the panel follows the finger; 2026-12-04), FloatingButtonLift (how far a floating button rises to stand above a panel that came up under it and how it gets there, and ridesAbovePanel, which rests the button over its container's bottom edge and carries it up and back down; the "+" on the Explore map; 2026-12-05), Binding+IsPresent
                  (confirmationDialog(item:)), HidesTabBarOnCompact + TabBarHiding (the stack root's animated tab-bar
                  visibility, by the hiding screen's depth), TabBarFade (the bar's opacity, set through UIKit, and TabBarUnderlay, the dark band the bar floats over; 2026-12-04; removed 2026-12-10),
@@ -276,7 +303,13 @@ lily/
                  SegmentFade, whose segmentFade(on:) goes through it), ArrivalFade (arrivalFade(on:), the same
                  swap on a load's phase, and Animation.arrival, its curve) and DragAxis (DragAxis and DragAxisLock:
                  which way a drag set off, one answer for the gestures that share it; the map panel's pages and
-                 its pull; all three 2026-12-10))
+                 its pull; all three 2026-12-10) and CardsSettle (cardsSettle(on:): a card leaves a column while the
+                 ones under it close the gap; 2026-12-13); HoneycombArrangement places a short row centred or leading
+                 (ShortRow) since 2026-12-13; since 2026-12-14 FootHold (with HeldFootLayout: a column that grows
+                 shorter keeps the height that keeps its scrolling page where it is, which cardsSettle(on:) lays its
+                 column out through; since 2026-12-15 with HeldFoot and FootReleases, and the kept height is given
+                 up along the settle, so a page never rests on empty room), DropdownPanelRoom (how tall a dropdown panel may stand above the tab bar) and
+                 PresentedFromToolbar (presentedFromToolbar(), the image scale reset for what a bar's button presents))
   Features/
     Landing/     First screen: the intro pager (IntroPager, IntroSlideView, IntroPageIndicator, IntroScreenFrame, IntroScreens),
                  the slides and their content (Models/IntroSlide, IntroContent, IntroFixtures, TapPulseCurve), LandingViewModel and the two
@@ -351,7 +384,10 @@ lily/
                  spot, 2026-11-05)), Services (EventOpener: fetch a game by id and push its detail, shared
                  by the inbox's reminder card and a tapped notification; PlaceResolver: fills the missing half of a draft's
                  place through the geocoder on submit, 2026-11-05; EventLocation+Maps: openInMaps(), the place handed to Apple
-                 Maps, shared by the map's panel and EventLocationMap, 2026-12-04)
+                 Maps, shared by the map's panel and EventLocationMap, 2026-12-04); since 2026-12-13 Models also holds
+                 ExploreListTop (where the list's part starts and what stood on screen when that was measured, so the
+                 move the filter's section makes is animated and every other cuts), and the list and the map draw
+                 Core's ActiveFilterSection where FilterLineBar stood
     Create/      The paged creation wizard over the existing create view models, the one create flow for every kind (slices 2-3
                  of the creation-wizard plan, 2026-11-10/11): Models (CreationKind, CreationSeed + CreationWizardPolicy (the
                  flags-by-context opening matrix), CreationStep (+ the per-kind map path elements, the place steps' map picker) +
@@ -373,7 +409,11 @@ lily/
                  holds wizardPresenter (the cover-or-sheet host over any wizard view, with WizardPresentable;
                  creationWizardPresenter calls it), and WizardStepScaffold is generic over the step and takes
                  fadesIntoBar (a page that ends above the bottom bar and fades out into it); Cancel stands at the
-                 leading edge as before; the become-a-coach flow in Features/Coaches is the second user
+                 leading edge as before; the become-a-coach flow in Features/Coaches is the second user; since
+                 2026-12-13 WizardTypePicker is Core's TypeBubblePicker with a search (the two-column type cards are
+                 gone), the three type pages fade into the bar, and PlaceMapRowLabel can name its spot under the title;
+                 since 2026-12-14 the row's words are a value in Models, PlaceMapRowText ("Spot set on the map"
+                 once a named spot was set there)
     Profile/     Guest and signed-in profile; Interfaces (ProfileRepository: GET and PUT /api/profile, the name, the bio or
                  the interests (2026-12-01); ProfileFieldDraft, what the two text editors' drafts share), remote and mock
                  implementations, Models (Profile with its bio and interests, ProfileUpdateRequest with one field per request,
@@ -391,13 +431,17 @@ lily/
                  page pushed from Settings, since 2026-12-03), DisplayNameRow
                  and DisplayNameSheet, AboutRow and AboutSheet (DisplayNameScreen and AboutScreen, pages pushed from their cards,
                  since 2026-12-03), the Language and Currency rows, SettingsChoiceRow (the popover
-                 card the Language and Currency rows share)) (updated 2026-11-07)
+                 card the Language and Currency rows share)) (updated 2026-11-07); since 2026-12-13, for the finished
+                 coach sessions on Activity: Interfaces/SessionHistoryReading, Implementations/SessionHistoryReader (the
+                 sessions taken off the bookings store, the ones given read with each load, a row's way to the session's
+                 page), Models/ActivitySession (one finished session and the side the caller was on) and
+                 Views/ActivitySessionsSection (with ActivitySessionRow)
     Interests/   The sports a user says they are into, kept in the profile and written through ProfileStore (2026-12-01):
                  State (InterestsPrompt: whether the page is due, once, for an account that registers on this device and has no interests
                  (never one that existed and signs in; 2026-12-02), and only while the shell is not in use: after the registration
                  on the landing, held while the profile is read, or on the first frame of a later launch on what the device kept), ViewModels (InterestsViewModel: the ticked sports, Save for a changed choice,
                  Continue for a non-empty one, Skip closing at once and storing the answer none), Views (InterestsPicker
-                 (the one picker the page and the editor share: a honeycomb of InterestBubbles, chips at the accessibility text sizes; 2026-12-02), InterestsOnboardingScreen (the page the root draws over
+                 (the one picker the page and the editor share: a honeycomb of InterestBubbles, chips at the accessibility text sizes; 2026-12-02; a thin caller of Core's TypeBubblePicker since 2026-12-13, when InterestBubble.swift was deleted for Core/UI/Components/TypeBubble), InterestsOnboardingScreen (the page the root draws over
                  the shell), InterestsSheet (the editor Profile opens; InterestsScreen, a page pushed from the card, since 2026-12-03), InterestsRow (the card on Profile))
     Feedback/    The contact form: Models (FeedbackKind, FeedbackDraft with its issues and the one payload builder,
                  FeedbackEnvironment: app version, OS version, device model, language), FeedbackRepository interface, remote
@@ -427,7 +471,8 @@ lily/
                  section content is the standalone GroupPermissionToggles (2026-11-10; the visibility section and
                  GroupVisibilityChoice deleted 2026-11-11 — the wizard's cards own the create pick), InvitePeopleSheet over
                  InviteCandidateRow and CandidateListView (the search field and the list's states, shared with a group chat's
-                 people picker; 2026-12-01), ReportSheet (a reason, a comment, Send, thanks; a group, a tournament or a message), GroupDestinations)
+                 people picker; 2026-12-01), ReportSheet (a reason, a comment, Send, thanks; a group, a tournament or a message), GroupDestinations);
+                 GroupDraftForm's type is Core's FoldedTypePicker since 2026-12-13
     Chat/        Interfaces (ChatRepository, ChatHistoryCache, AttachmentUploader, AttachmentCache, MediaPreparer, GalleryItem, FrameClock), Models (ChatMessage,
                  MessageKind (text, event_created, the four tournament notes; an unknown kind decodes as `unknown(name)` and the
                  transcript hides it), MessagePage/SentMessage/ReadMarker/ClearedHistory, MessageDraft, PendingMessage, ReplyQuote (the quote a
@@ -522,7 +567,9 @@ lily/
                  InviteLinkPresenter (the root's onOpenURL and its two sheets)); since 2026-12-11 the link's
                  ground, its "Copied" moment and its card are shared with a coach's share link (Core's
                  AssociatedLink, MomentaryFlag and LinkShareCard, String.matchesWhole), and InviteLinkPresenter
-                 hands every link to AppDependencies.receiveLink(_:) and hands down what makes a coach's share sheet
+                 hands every link to AppDependencies.receiveLink(_:) and hands down what makes a coach's share sheet;
+                 since 2026-12-13 the link is written on iskra.red (GroupChatInviteLink.handedOut re-spells what the
+                 backend answers on api.iskra.red) and the sheet's Share is Core's ShareButton
     People/      Profiles and direct conversations: Models (UserProfile with its bio and shared lists, GroupSummary, EventSummary,
                  TournamentSummary, UserProfileDestination, StartConversationPayload, Tombstone (the deleted-account name and
                  mark, 2026-11-07)), Interfaces (UserRepository; ConversationStarting, the one way a direct
@@ -720,7 +767,23 @@ lily/
                  PackRequestSheet and PackRequestSentPage (with PackFactLines, the two lines of a pack's
                  card on either side since 2026-12-13), MyPacksSection, CoachingPackViews (the request's
                  card and the packs' rows on the Coaching pane), PackLeftMeter and CoachPageBar (the pinned
-                 bar of a coach's page)
+                 bar of a coach's page); the corrections of 2026-12-13 added, in Models: Coach+Venue and Booking+Venue
+                 (the optional venue read off the flat place), CoachAreaDraft (the area a coach is found by, and
+                 whether its spot may pin a venue), CoachDraft+Spot (the spot a save stores: a venue's as it came, an
+                 area's coarse), NamedArea, CoachPageShare (what the share in a coach page's bar does), FindFilterForm
+                 (Find's filter form is Find's alone), KeptWeeks (with StartsRead: the weeks of starts a page has read
+                 and what it reads next), RequestSheetHeight, SessionCancelQuestion and SessionStanding (how a booking
+                 or a pack stands, as its mark says it); Services/StartsFlight (one read of starts at a time, the
+                 page's own); in ViewModels: CoachPageArea and CoachPageViewModel+Area ("Around …" for a coach
+                 without a venue), CoachProfileEditor+Area, CoachScheduleViewModel+Starts and NewTimeViewModel+Starts
+                 (the reads of the week on screen and the one read ahead); in Views: CoachPlaceViews (CoachPlaceSection
+                 and CoachPlaceCard), CoachWeekPager (the weeks side by side, with WeekPaging and WeekPagerDrive),
+                 FoldedSessionsSection ("Called off" and "Past" folded to their headings) and SessionOpenCard (a
+                 session's card as one tap target over Core's OpenableCard, with CardActionsRow and CardChatButton);
+                 since 2026-12-14 a week of starts is drawn by Views/CoachStartsPage (one week as one of the pager's
+                 pages, Equatable, taking up what was read only while the pages stand), CoachStartsGrid (the
+                 starts to pick from, drawn again only when its grid or the choice changed) and CoachWeekStarts
+                 (what a week holds, one state fading into the next, with CoachStartsLegend)
     Inbox/       Models (InboxItem with InboxItemKind, InviteStatus, InvitePayload, TournamentInvitePayload and EventInvitePayload (all over the shared
                  InviteAnswer), ReminderPayload, MatchReminderPayload, DeletionNoticePayloads (EventCancelledPayload,
                  GroupOwnershipTransferredPayload), BookingNoticePayload (what the five booking kinds carry, with the
@@ -738,7 +801,8 @@ lily/
                  2026-12-12, the round's fourth phase, with Models PackNoticePayload, what those kinds carry,
                  and Interfaces PackNoticeOpening, where a notice about a pack leads) over InboxCardParts, InboxRow (the pinned
                  row on Chats)); InboxView's cards stand in a plain stack that rests on its end since 2026-12-07
-                 (Core/UI/Layout/RestsOnItsEnd)
+                 (Core/UI/Layout/RestsOnItsEnd); Implementations/MockCoachingNotices (the notices of a change that used
+                 to be told to nobody, read off the mock coaches world; 2026-12-13)
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
@@ -849,7 +913,10 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  JSON for a coach, the slots, the schedule, the bookings and the reviews, and CoachNoticeSamples with Laurel's JSON
                  for the request's body, the five booking inbox items, the conversation's request row and the booking pushes
                  (2026-12-06 and 2026-12-07, the same way);
-                 Fixtures/pairings holds the shared pairing fixtures TournamentScheduleTests reproduces)
+                 Fixtures/pairings holds the shared pairing fixtures TournamentScheduleTests reproduces; the suites and
+                 support files of the corrections of 2026-12-13 are listed under that date below, among them the first
+                 suite that presents on a real window, UI/WindowShareStageTests over Support/ShareDoubles; eleven
+                 more suites of 2026-12-14 and five of 2026-12-15 are listed under those dates)
 lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Screens (the screen-reaching helpers)
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
@@ -898,7 +965,11 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  PackCards (the pack's card in a client's conversation and the request's notice);
                  LilyIPadTests
                  (+ Coaches, the tab, the filter and the session request on a regular width; the close-out's iPad
-                 pass of the coaches feature; + Map, a stacked pin's panel as a column on a wide map, 2026-12-10):
+                 pass of the coaches feature; + Map, a stacked pin's panel as a column on a wide map, 2026-12-10;
+                 + Share, the system's share as a popover, 2026-12-13); the sixteen walk files and three helper files
+                 (LilyUITestCase+Filter, +SessionFolds, +SystemShare) of the corrections of 2026-12-13 are listed
+                 under that date below, LilySmokeTests+TypeChips and LilyUITestCase+CardControls under 2026-12-14,
+                 LilyEventEditTests+TypeSearch under 2026-12-15:
                  end-to-end walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer
@@ -1609,3 +1680,116 @@ not change. Tests changed: in `lilyTests/Coaches/` `SessionPackLineTests`, `Coac
 `lilyUITests/LilyCoachingTests+Packs.swift` (one walk more), `LilyCoachingTests+PackCards.swift`,
 `LilyCoachBookingTests+Packs.swift` and `+PackCards.swift`, `LilyCoachesTests+Packs.swift`. No file was renamed
 or deleted.
+
+**The owner's corrections of 2026-12-13 after the coaches round on a phone (the why in `design-and-ui.md`,
+`events.md`, `groups.md`, `profile-and-feedback.md`, `shell-and-navigation.md`, `auth-and-backend.md`,
+`coaches.md`, `chat.md`, `inbox-people-and-push.md`, `localization.md` and `build-test-and-simulator.md`, same
+date), each added to its line above.** Uncommitted when this was written, over `6674ffa`. A new folder:
+`lily/Core/UI/Implementations/` (`SharePresenter.swift`, `WindowShareStage.swift`), beside
+`Core/UI/Interfaces/SharePresenting.swift` and `ShareStage.swift`. New in `Core/UI/Components`:
+`ActiveFilterSection.swift`, `CardButtonStyle.swift`, `CardButtonsRow.swift`, `FoldHeading.swift`,
+`FoldedTypePicker.swift`, `OpenableCard.swift`, `OutlinedMark.swift`, `ShareAnchorMark.swift`,
+`ShareButton.swift`, `TypeBubble.swift`, `TypeBubblePicker.swift` and `TypeSelection.swift`; in
+`Core/UI/Layout`: `CardsSettle.swift`. New in `Config`: `AccessibilityIdentifiers+FoldedTypes.swift` and
+`+SessionCards.swift`, `AppBranding+Fold.swift` and `+SessionCards.swift`, `AppConfig+CoachArea.swift` and
+`+SessionCards.swift`, `DesignTokens+ActiveFilter.swift`, `+SessionCards.swift`, `+Sharing.swift` and
+`+TypeBubbles.swift`. New in `Features/Coaches`: `Models/Booking+Venue.swift`, `Coach+Venue.swift`,
+`CoachAreaDraft.swift`, `CoachDraft+Spot.swift`, `CoachPageShare.swift`, `FindFilterForm.swift`,
+`KeptWeeks.swift`, `NamedArea.swift`, `RequestSheetHeight.swift`, `SessionCancelQuestion.swift` and
+`SessionStanding.swift`; `Services/StartsFlight.swift`; `ViewModels/CoachPageArea.swift`,
+`CoachPageViewModel+Area.swift`, `CoachProfileEditor+Area.swift`, `CoachScheduleViewModel+Starts.swift` and
+`NewTimeViewModel+Starts.swift`; `Views/CoachPlaceViews.swift`, `CoachWeekPager.swift`,
+`FoldedSessionsSection.swift` and `SessionOpenCard.swift`. New elsewhere under `lily/`:
+`Features/Events/Models/ExploreListTop.swift`, `Features/Inbox/Implementations/MockCoachingNotices.swift`,
+`Features/Profile/Interfaces/SessionHistoryReading.swift`, `Implementations/SessionHistoryReader.swift`,
+`Models/ActivitySession.swift` and `Views/ActivitySessionsSection.swift`.
+Deleted, each with a successor in another place: `Core/UI/Components/FilterLineBar.swift` (its job is
+`ActiveFilterSection.swift`'s) and `Features/Interests/Views/InterestBubble.swift` (the bubble moved to
+`Core/UI/Components/TypeBubble.swift` under a new name, its tokens from `DesignTokens+Interests.swift` to
+`DesignTokens+TypeBubbles.swift` as `typeBubble…`, with `Symbols.anyType` out of `DesignTokens+Create.swift`).
+Gone without a file: `WizardTypeCard` and the tokens `wizardTypeColumns` and `wizardTypeCardHeight`,
+`TypeSearchNoMatch`, `DropdownPanel`'s `accessory` and `scrolls`, `EventTypeChipSubset`'s single-choice
+overload, `InterestsPicker.prefersChips`, `DesignTokens.Layout.slotBarFade`, and the identifiers `filter-line`,
+`filter-line-text`, `filter-line-reset` (now `active-filter`, `active-filter-open`, `active-filter-reset`),
+`coach-place-detail` and `coaching-person-<id>`. Changed outside `lily/`: `lily.entitlements`
+(`applinks:iskra.red` before `applinks:api.iskra.red`). `scripts/ci.sh` did not change: no UI test class was
+added.
+Unit tests, new: in `lilyTests/App` `AppDependenciesActivityTests` and `AppDependenciesSharingTests`; in
+`Chat` `BookingExpiredRowTests`, `BookingWithdrawnRowTests`, `MockChatRepositoryLapseRowTests` and
+`MockWithdrawnRequestTests`; in `Coaches` `CoachDraftPlaceTests`, `CoachDraftVenueNameTests`,
+`CoachPageAreaTests`, `CoachPageShareTests`, `CoachScheduleReadsTests`, `CoachScheduleWeeksTests`,
+`CoachStoredSpotTests`, `CoachVenueCodingTests`, `CoachVenueSpotTests`, `FindFilterFormTests`, `KeptWeeksTests`,
+`MockCoachVenueTests`, `MockLapseRulesTests`, `MySessionsFoldTests`, `NewTimeWeeksTests`,
+`RemoteCoachVenueTests`, `RequestSheetHeightTests`, `SessionVenueTests` and `WeekPagerTests`; in `Events`
+`ExploreListTopTests`; in `GroupChats` `InviteLinkShareRequestTests`; in `Inbox` `BookingWithdrawnNoticeTests`,
+`MockCoachingNoticesTests`, `UntoldChangeNoticeOpeningTests` and `UntoldChangeNoticeTests`; in `Navigation`
+`LinkHostsRoutingTests`; in `Profile` `ActivitySessionTests`, `ActivitySessionsRetryTests`,
+`ActivityViewModelSessionsTests`, `SessionHistoryReaderTests` and `SessionHistoryUnreadTests`; in `Realtime`
+`RealtimeUnpromptedRowRoutingTests`; in `System` `CalendarEventEditorTests`; in `UI` `CardControlTokensTests`,
+`SharePresenterTests`, `TypeBubbleSizeTests`, `TypeSelectionTests` and `WindowShareStageTests` (hosted, on a
+window of its own); in `Support` `ActivityDoubles`, `CoachVenueSamples`, `HeldCoachRepository`, `ShareDoubles`
+(`FakeShareStage`, `ShareStageStand`, `settleOnScreen`), `UntoldChangeSamples` and `WithdrawnRequestSamples`.
+UI test files, new, every one an extension of an existing class: `LilyCoachBookingTests+Cards.swift`,
+`+Venue.swift`, `+Weeks.swift` and `+Withdrawal.swift`; `LilyCoachesTests+ActiveFilter.swift`,
+`+FormerHostLink.swift` and `+Share.swift`; `LilyCoachingTests+Cards.swift`, `+Sports.swift`,
+`+SystemShare.swift` and `+Venue.swift`; `LilyDiscoverTests+TypePanel.swift`;
+`LilyGroupChatTests+FormerHostLink.swift`; `LilyIPadTests+Share.swift`; `LilyProfileTests+Sessions.swift`;
+`LilySmokeTests+ActiveFilter.swift`; and the helpers `LilyUITestCase+Filter.swift` (`chooseSport`),
+`+SessionFolds.swift` (`openSessionsFold`) and `+SystemShare.swift` (`systemShare`,
+`assertTheSystemShareIsUp`, `closeTheSystemShare`). No file was renamed in place. The files that only changed
+are `git status --short` of that tree, kept as
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/files.txt`. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+**The same round after the judges' fix waves (2026-12-14; the why in `design-and-ui.md`, `events.md`, `groups.md`,
+`profile-and-feedback.md`, `shell-and-navigation.md`, `coaches.md`, `localization.md` and
+`build-test-and-simulator.md`, same date), each added to its line above.** Compared with the list of 2026-12-13
+by `git status --short`: twenty-two new files (nine under `lily/`, eleven unit suites, two UI test files),
+none renamed, moved or deleted. New under `lily/`: `Core/UI/Components/LineCapsule.swift`
+(the outline of a mark or a card's control: a capsule round one line, one line's rounding round more);
+`Core/UI/Layout/FootHold.swift` (`FootHold` and `HeldFootLayout`: a column that grows shorter keeps the height
+that keeps its page where it is), `DropdownPanelRoom.swift` (how tall a dropdown panel may stand above the
+screen's foot) and `PresentedFromToolbar.swift` (`presentedFromToolbar()`, which resets the image scale a bar
+hands to what it presents); `Config/AppBranding+PlaceRow.swift` (`spotSetOnMap`);
+`Features/Create/Models/PlaceMapRowText.swift` (what a pick-on-map row says, as a value);
+`Features/Coaches/Views/CoachStartsGrid.swift` (the starts of one week to pick from, drawn again only when its
+grid or the choice changed), `CoachStartsPage.swift` (one week as one of the pager's pages, with
+`CoachStartsPageContent`) and `CoachWeekStarts.swift` (what a week holds, one state fading into the next, with
+`CoachStartsLegend`). Types that joined existing files: `LineHighLabelStyle` and the private `AsWideAsTall`
+(`CardButtonStyle.swift`), `AnyTransition.afterCardsSettle` (`CardsSettle.swift`; renamed `withCardsSettle`
+2026-12-15),
+`HoneycombArrangement.Columns` (`HoneycombArrangement.swift`), `EnvironmentValues.standsOnGlass`
+(`GlassModifiers.swift`), `lilyChipMetrics()` and `lilyLargeChipMetrics()` (`ChipModifiers.swift`),
+`FirstFoldedCard` (`FoldedSessionsSection.swift`). Existing files changed that the list of 2026-12-13 did not
+hold: `Core/UI/Components/ChipModifiers.swift`, `ChoiceChip.swift`, `GlassModifiers.swift` and
+`TypeSearchField.swift`, `Features/Coaches/Services/BookingNoticeOpener.swift`,
+`Features/Groups/Views/DiscoverGroupsView.swift` and `Features/Tournaments/Views/DiscoverTournamentsView.swift`
+(both hand their bottom safe area to the type filter's button). Gone without a file: the catalog key "Place
+agreed with the coach" with `AppBranding.Coaches.Place.agreedWithCoach`. Unit suites, new: in `lilyTests/Coaches`
+`BookingNoticeOpenerReadTests`, `CoachAreaFieldTests`, `CoachScheduleLandingTests` and `CoachStartsPageTests`; in
+`Create` `PlaceMapRowTextTests`; in `UI` `CardControlLayoutTests`, `DropdownPanelRoomTests`, `FootHoldTests`,
+`HeldFootLayoutTests`, `LineCapsuleTests` and `TypeBubbleNameFitTests`. Test files changed that the list did not
+hold: `lilyTests/App/AppDependenciesRequestSentTests.swift`, `lilyTests/Coaches/CoachRequestCountTests.swift`,
+`CoachScheduleRequestTests.swift` and `OfferChangedTests.swift`,
+`lilyUITests/LilyCoachBookingTests+NewTime.swift`. UI test files, new: `LilySmokeTests+TypeChips.swift` (the
+sport chips are one height at the largest text size) and the helper `LilyUITestCase+CardControls.swift`
+(`drawnFrame(ofCardControl:)`, `tapJustOver(cardControl:by:)`). `scripts/ci.sh` did not change.
+Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+**The same round after its last fix wave (2026-12-15; the why in `design-and-ui.md`, `events.md`, `groups.md`,
+`profile-and-feedback.md`, `build-test-and-simulator.md` and `coaches.md`, same date).** Compared again with
+`git status --short`: six files are new since the list of 2026-12-14, all of them tests, and nothing was
+moved or deleted. No file was added under `lily/`. Unit suites, new: in `lilyTests/Coaches`
+`MySessionsCancelQuestionTests` and `SessionPageCancelQuestionTests` (a cancel is sent only while the booking
+still stands as it stood when asked); in `lilyTests/Location` `CoreLocationGeocoderRequestTests` (the area's
+name is asked in the app's language); in `lilyTests/UI` `ActiveFilterLeaveTests` (Reset's moment on the
+filter's section, and what calls it off) and `CardsSettleTests` (hosted: `cardsSettle(on:over:)` on a drawn
+scrolling page). UI test file, new: `lilyUITests/LilyEventEditTests+TypeSearch.swift` (an extension of
+`LilyEventEditTests`, so it needs no shard of its own: the wizard's type search, and the helper the edit
+form's walk calls). Types that joined existing files: `HeldFoot` and `FootReleases` (`FootHold.swift`),
+`ActiveFilterLeave` and `EnvironmentValues.filterFormIsUp` (`ActiveFilterSection.swift`);
+`AnyTransition.afterCardsSettle` is now `withCardsSettle` (`CardsSettle.swift`). Existing files changed that
+the two lists above did not hold: `lily/Core/Changes/StoreLoader.swift` (`takeUntoldFailure()`),
+`lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift` (`openRow(of:as:from:)`),
+`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift` and `lilyTests/Changes/StoreLoaderQuietTests.swift`.
+Neither catalog nor `scripts/ci.sh` changed since that list.
+Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`

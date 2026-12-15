@@ -16,7 +16,9 @@ field identifier is byte-identical to the edit form's.
 - `TournamentNamePage<Model>` (`lily/Features/Create/Views/Tournament/TournamentNamePage.swift:TournamentNamePage`):
   the name capsule (`tournament-name`) with the keyboard up on entry; owns `nameTooShort`/`nameTooLong`.
 - `TournamentTypePage<Model>` (`TournamentTypePage.swift:TournamentTypePage`): the shared `WizardTypePicker` (the
-  third design round, 2026-11-11) — a search field (`create-type-search`) over the compact grid, one card per
+  third design round, 2026-11-11) — a search field (`create-type-search`) over the compact grid (a honeycomb of type bubbles since 2026-12-13,
+  Core's `TypeBubblePicker`, the page passing `fadesIntoBar: true`; since 2026-12-15 a search keeps the
+  chosen type in sight after its matches, see [the picker's contract](../EGM.md)), one card per
   `EventType.known` (reusing `createEventType(_:)`), auto-advancing; a tournament's type is non-optional and fixed
   once created. No issues.
 - `TournamentFormatPage<Model>` (`TournamentFormatPage.swift:TournamentFormatPage`): one card per

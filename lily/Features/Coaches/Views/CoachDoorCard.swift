@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The way into coaching as the card that stands first on Find: the coaches mark, what coaching on iskra is in a
 /// line, the start of the flow and "Not now", which puts the card away for the quiet row under the list. The two
-/// buttons stand side by side while they fit, one under the other at the largest type sizes.
+/// buttons are a card's (`CardButtonsRow`): side by side while they fit, one under the other at the largest
+/// type sizes.
 struct CoachDoorCard: View {
     let onStart: () -> Void
     let onNotNow: () -> Void
@@ -27,10 +28,7 @@ struct CoachDoorCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: DesignTokens.Spacing.sm) { buttons }
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) { buttons }
-                }
+                CardButtonsRow { buttons }
             }
         }
         .accessibilityElement(children: .contain)
@@ -40,10 +38,10 @@ struct CoachDoorCard: View {
     /// The start keeps the door's own identifier, the one the quiet row carries once the card is put away.
     @ViewBuilder private var buttons: some View {
         Button(Copy.start, action: onStart)
-            .lilyProminentButton(sizing: .fitted, controlSize: .regular)
+            .lilyCardButton(.primary)
             .accessibilityIdentifier(AccessibilityIdentifiers.coachBecome)
         Button(Copy.notNow, action: onNotNow)
-            .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+            .lilyCardButton()
             .accessibilityIdentifier(AccessibilityIdentifiers.coachDoorNotNow)
     }
 }

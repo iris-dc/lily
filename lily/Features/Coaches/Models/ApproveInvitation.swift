@@ -1,8 +1,8 @@
 import Foundation
 
 /// The text a coach sends with an approval, as the sheet's field holds it: one generated first line, which
-/// greets the person by their first name and names the day, the time and the place, then the coach's usual text
-/// when one is stored. What is sent is the field's text, trimmed. What would be kept as the usual text never
+/// greets the person by their first name and names the day, the time and the venue, where the session has one,
+/// then the coach's usual text when one is stored. What is sent is the field's text, trimmed. What would be kept as the usual text never
 /// holds the line for this person: it is what follows the generated line while the text starts with it; the
 /// stored usual text while the text still ends with it, whatever stands before; and what follows the first line
 /// while that line still says whom or when as the generated one did. Only a text with none of that is the
@@ -80,7 +80,7 @@ nonisolated extension ApproveInvitation {
         let name = booking.bookerFirstName
         let day = format.spelledDay(booking.startsAt)
         let time = format.time(booking.startsAt)
-        self.init(greeting: Copy.greeting(name: name, day: day, time: time, place: booking.locationName),
+        self.init(greeting: Copy.greeting(name: name, day: day, time: time, place: booking.venueName),
                   particulars: [name, day, time],
                   usualText: usualText)
     }

@@ -70,12 +70,14 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
 - `GroupChatInviteLinkSheet(viewModel: GroupChatInviteLinkViewModel, errorCenter: ErrorCenter)`
   `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:GroupChatInviteLinkSheet]` (2026-12-02): a
   `NavigationStack` titled `InviteLink.title` with Done (`inviteLinkDone`, `invite-link-done`); the link in a
-  `GlassCard` (`inviteLinkValue`, `invite-link-value`), the note, a `ShareLink` (`inviteLinkShare`,
+  `GlassCard` (`inviteLinkValue`, `invite-link-value`), the note, a `ShareLink` (a `ShareButton` since
+  2026-12-13) (`inviteLinkShare`,
   `invite-link-share`), Copy (`inviteLinkCopy`, `invite-link-copy`) and, for the owner, Reset link
   (`inviteLinkReset`, `invite-link-reset`); private `ResetRequest`, `content`, `loaded(_:)` and, since
   2026-12-11 (Phase 2), `linkIdentifiers` (a `LinkShareIdentifiers` of the link's, Share's and Copy's
   identifiers, unchanged). Since then the card, the note, Share and Copy are one
   `LinkShareCard(link:note:labels:identifiers:isCopied:onCopy:)`
+  (`LinkShareCard(request:note:labels:identifiers:isCopied:onCopy:)` since 2026-12-13)
   (`lily/Core/UI/Components/LinkShareCard.swift:LinkShareCard`); until then the sheet drew them itself in
   `loaded(_:)`, `actions(for:)` and `copyLabel`, the last two of which are gone.
 - `JoinGroupChatSheet(viewModel: JoinGroupChatViewModel, errorCenter: ErrorCenter)`
@@ -162,7 +164,7 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   drawn through `String.breakingAnywhere` with no line limit (it wraps wherever the line ends and is never
   truncated or hyphenated inside its token), not selectable (Copy and Share carry the link itself) and with the
   plain URL as its accessibility label; the note,
-  the prominent `ShareLink(item: link)`, the glass Copy whose label reads `copied` with a checkmark while
+  the prominent `ShareLink(item: link)` (the app's `ShareButton` since 2026-12-13), the glass Copy whose label reads `copied` with a checkmark while
   `viewModel.justCopied` (no popup), and Reset link only while `viewModel.canReset`
   `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:loaded]`. Since 2026-12-11 (Phase 2) the link,
   the note, Share and Copy are drawn by the shared `LinkShareCard`, which the sheet gives the link, `Copy.note`,
@@ -210,6 +212,11 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   it presents nothing and has no part in an invite link
   `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:View.inviteLinkSheets(dependencies:)]`,
   `[lily/Features/Coaches/Views/CoachSharingEnvironment.swift:View.coachSharing(dependencies:)]`.
+- **2026-12-13.** `GroupChatInviteLinkSheet.content` shows the loaded state while `viewModel.shareRequest`
+  is set and hands that request to `LinkShareCard(request:…)`: the card draws the link from it, and its Share
+  is `ShareButton`, which asks the app's presenter (`\.sharePresenter`) for the system's sheet instead of
+  presenting through a `ShareLink`. The sheet's texts, identifiers, Copy and the owner's Reset are unchanged
+  [`lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:GroupChatInviteLinkSheet.content`, `GroupChatInviteLinkSheet.loaded(_:)`].
 
 ## Side Effects
 
@@ -234,17 +241,22 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   fixture chat `MockGroupChatFixtures.fridayPadel(now:)`.
 - Invite links (2026-12-02): the info screen presents `GroupChatInviteLinkSheet`
   (`makeGroupChatInviteLinkViewModel(for:)`); the link sheet calls `viewModel.load()`, `copy()` and `reset()`, each
-  in a `Task`, and the system share sheet through `ShareLink`; the join sheet calls `viewModel.load()` and `join()`;
+  in a `Task`, and the system share sheet through `ShareLink` (through the app's share presenter since
+  2026-12-13); the join sheet calls `viewModel.load()` and `join()`;
   the presenter writes `InviteLinkRouter` and builds `makeJoinGroupChatViewModel(for:onJoined:)`
   `[lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:loaded]`,
   `[lily/Features/GroupChats/Views/InviteLinkPresenter.swift:InviteLinkPresenter]`. Since 2026-12-11 (Phase 2)
   the link sheet's `copy()` runs from the `AsyncButton` of the `LinkShareCard` and the system share sheet comes up
-  from the card's `ShareLink` (the sheet's own `actions(for:)` until then); the presenter receives a link through
+  from the card's `ShareLink` (the sheet's own `actions(for:)` until then; the card's `ShareButton` since
+  2026-12-13); the presenter receives a link through
   `AppDependencies.receiveLink(_:)`, so a URL the invite links' router does not take may land the shell on a
   coach's page (`CoachLinkRouter`, through `AppNavigation.showCoaches(_:pushing:)`), while its two sheets'
   bindings still write the router directly (`signInDismissed(in:)`, `drop()`); and `coachSharing(dependencies:)`
   writes `\.coachSharing` into the environment
   `[lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)]`.
+- **2026-12-13.** Share calls `SharePresenting.share(_:from:)` (one info line naming the chat, the system's
+  sheet presented over this sheet; `docs/egm/lily/Core/UI/Implementations/EGM.md`)
+  [`lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:GroupChatInviteLinkSheet.loaded(_:)`].
 
 ## Verification
 
@@ -264,3 +276,7 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   `LilyCoachesTests.testACoachLinkOpensThatCoachsPageForAGuestAndBackLeadsToFind`
   (`lilyUITests/LilyCoachesTests+Link.swift`, launched with `-open-url`). The `onOpenURL` and user-activity
   wiring itself is reached by no test: a UI test cannot tap a universal link.
+- **2026-12-13.** `LilyGroupChatTests.testAnInviteLinkOnTheFormerHostOpensTheJoinSheet`
+  (`lilyUITests/LilyGroupChatTests+FormerHostLink.swift`); the walks of `LilyGroupChatTests+Invites.swift` read
+  and open `https://iskra.red/join#…` links. The sheet's Share is asserted to exist and is not tapped by a
+  walk; the presenter behind it is walked on the coach screens.

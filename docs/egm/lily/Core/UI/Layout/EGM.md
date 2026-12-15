@@ -42,6 +42,21 @@ for the Coaching pane's "Recent sessions"; the two buttons under such a section 
 [Components](../Components/EGM.md)). Nothing here looks at the
 device; the mode is the only switch. Widths, counts and durations come from `DesignTokens` in `lily/Config`.
 
+Since 2026-12-14 (the fix waves after the judges looked at the round's films and stills;
+`docs/notes/design-and-ui.md`, same date) the folder also holds `FootHold` with `HeldFootLayout` (a column of a
+scrolling page that grows shorter keeps the height that keeps the page where it is; `cardsSettle(on:)` lays
+its column out through it; how long it keeps it is superseded 2026-12-15, see the next paragraph), `DropdownPanelRoom` (how tall a dropdown panel may stand above the screen's foot)
+and `presentedFromToolbar()` (the image scale reset for what a toolbar's button presents); and
+`HoneycombArrangement` takes a cap on its columns and centres a short row exactly.
+
+Since 2026-12-15 (the last fix wave of that round; `docs/notes/design-and-ui.md`, same date) a held height is
+never kept at rest: whatever makes the column shorter (a card that leaves, a section folded, a list shown
+shorter), `cardsSettle(on:over:)` keeps what the page needs for that layout and gives it up along the settle,
+so the page glides to its new end and never rests on empty room; where nothing may move the column keeps
+nothing and the page cuts there. `FootHold.swift` gained `HeldFoot` (what a held column remembers) and
+`FootReleases` (the releases under way), and the transition of a section that arrives among settling cards is
+`withCardsSettle`.
+
 ## Interface
 
 - `nonisolated enum LayoutMode: Equatable, Sendable { case compact, regular, wide }`
@@ -80,7 +95,9 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `static func width(of metrics: Metrics, gap: CGFloat) -> CGFloat`;
   `static func rowLengths(count: Int, columns: Int) -> [Int]`;
   `static func height(count: Int, metrics: Metrics, gap: CGFloat) -> CGFloat`;
-  `static func origins(count: Int, metrics: Metrics, gap: CGFloat) -> [CGPoint]`.
+  `static func origins(count: Int, metrics: Metrics, gap: CGFloat) -> [CGPoint]` (since 2026-12-13
+  `origins(count:metrics:gap:shortRow: ShortRow = .centred)`, with `enum ShortRow: Sendable { centred, leading }`
+  [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.ShortRow`]).
 - `nonisolated enum PullUpPanelDrag` [`lily/Core/UI/Layout/PullUpPanelDrag.swift:PullUpPanelDrag`] (2026-12-04,
   importing CoreGraphics only; how `PullUpPanel` reads a drag, `travel` being the finger's vertical travel, down
   positive):
@@ -284,12 +301,65 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   [Coaches Views](../../../Features/Coaches/Views/EGM.md)), which hand over the destination as `AnyHashable` and
   answer `path` from `AppNavigation.coachesPagePath` ([Navigation](../../Navigation/EGM.md)).
 - `nonisolated struct ListFold: Equatable, Sendable` [`lily/Core/UI/Layout/ListFold.swift:ListFold`] (2026-12-12,
-  Phase 3): `init(batch: Int)`; `let batch: Int` (how many rows the section shows at first, and how many each
+  Phase 3): `init(batch: Int)` (`init(batch: Int, startsClosed: Bool = false)` since 2026-12-13, with `var
+  isOpen: Bool` and `mutating func toggle()`; see that date at the end of this section); `let batch: Int` (how
+  many rows the section shows at first, and how many each
   "Show more" reveals); `private(set) var visibleCount: Int`; `func visible<Row>(of all: [Row]) -> [Row]`;
   `func hasMore(of total: Int) -> Bool`; `var canShowLess: Bool`; `mutating func showMore()`;
   `mutating func showLess()`. A value a view keeps in `@State`; it holds no rows. One caller:
   `CoachingRecentSection` ([Coaches Views](../../../Features/Coaches/Views/EGM.md)), with
   `AppConfig.Coaches.recentSessionsBatch` as the batch.
+- **2026-12-13.** (Since 2026-12-15 the modifier is `cardsSettle(on:over:)`; see that date below.)
+  `extension Animation { static var cardsSettle: Animation }` and `func cardsSettle(on cards:
+  some Equatable) -> some View` [`lily/Core/UI/Layout/CardsSettle.swift:Animation.cardsSettle`,
+  `View.cardsSettle(on:)`]: on a column of cards, the animation of a card leaving or arriving. Callers: My
+  sessions and the Coaching pane ([Coaches Views](../../../Features/Coaches/Views/EGM.md)). `ListFold` gains
+  `init(batch: Int, startsClosed: Bool = false)`, `var isOpen: Bool` and `mutating func toggle()`
+  [`lily/Core/UI/Layout/ListFold.swift:ListFold.init(batch:startsClosed:)`, `ListFold.isOpen`,
+  `ListFold.toggle()`]; its callers are now `CoachingRecentSection`, My sessions' two folded sections
+  (`MySessionsViewModel`, `startsClosed: true`) and Activity's three sections
+  (`lily/Features/Profile/ViewModels/ActivityViewModel.swift:ActivityViewModel`). `HoneycombArrangement.ShortRow`
+  and the `shortRow` parameter of `origins` (above).
+- **2026-12-14, `FootHold`.** (Superseded 2026-12-15 in three signatures: the first `height` takes `under:`,
+  the layout's cache is the value `HeldFoot`, the transition is `withCardsSettle`, and `cardsSettle` takes
+  `over:`; see that date below.) `nonisolated enum FootHold` [`lily/Core/UI/Layout/FootHold.swift:FootHold`]: `static func
+  height(natural: CGFloat, stood: CGFloat, reach: CGFloat?) -> CGFloat` (the height a column stands at while it
+  gives nothing up) and `static func height(natural: CGFloat, held: CGFloat, given: CGFloat) -> CGFloat` (the
+  height while it gives a held height up, `given` from 0 to 1). `struct HeldFootLayout: Layout`
+  [`lily/Core/UI/Layout/FootHold.swift:HeldFootLayout`]: `let reach: CGFloat?`, `var given: CGFloat = 0` (its
+  `animatableData`), a `Cache` of `stood` and `rested`; it lays out its one view. `extension AnyTransition
+  { static var afterCardsSettle: AnyTransition }` [`lily/Core/UI/Layout/CardsSettle.swift:AnyTransition.afterCardsSettle`].
+  `cardsSettle(on:)` keeps its signature.
+- **2026-12-14, `DropdownPanelRoom`.** `nonisolated enum DropdownPanelRoom` with `static func
+  height(windowHeight: CGFloat?, footInset: CGFloat, sourceTop: CGFloat) -> CGFloat?`
+  [`lily/Core/UI/Layout/DropdownPanelRoom.swift:DropdownPanelRoom.height(windowHeight:footInset:sourceTop:)`]. One caller,
+  `FilterDropdownButton` ([Components](../Components/EGM.md)).
+- **2026-12-14, `presentedFromToolbar()`.** `func presentedFromToolbar() -> some View`
+  [`lily/Core/UI/Layout/PresentedFromToolbar.swift:View.presentedFromToolbar()`]. Callers: Explore's filter sheet
+  (`lily/Features/Events/Views/EventFilterButton.swift`), Find's (`lily/Features/Coaches/Views/CoachFilterButton.swift`)
+  and every dropdown panel (`FilterDropdownButton`).
+- **2026-12-14, the honeycomb.** `struct HoneycombArrangement.Columns: Equatable, Sendable { var fewest: Int;
+  var most: Int? }` with `func clamped(_ fitting: Int) -> Int`; `static func metrics(width:targetDiameter:gap:
+  columns: Columns) -> Metrics` beside the older `metrics(width:targetDiameter:gap:minimumColumns:)`, which
+  calls it; `static func height(count:metrics:gap:shortRow: ShortRow = .centred) -> CGFloat`
+  [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.Columns`,
+  `HoneycombArrangement.metrics(width:targetDiameter:gap:columns:)`,
+  `HoneycombArrangement.height(count:metrics:gap:shortRow:)`].
+- **2026-12-15, the settle and the hold.** `func cardsSettle(on cards: some Equatable, over foot: CGFloat =
+  DesignTokens.Layout.paneFoot) -> some View` [`lily/Core/UI/Layout/CardsSettle.swift:View.cardsSettle(on:over:)`]: `foot` is what the page
+  keeps under the column; both callers (My sessions, the Coaching pane) pass none, and the pane's page pads
+  its foot by the same token (`lily/Features/Coaches/Views/CoachesView.swift:CoachesView`). `extension
+  AnyTransition { static var withCardsSettle: AnyTransition }` [`lily/Core/UI/Layout/CardsSettle.swift:AnyTransition.withCardsSettle`] replaces
+  `afterCardsSettle`; one caller, `FoldedSessionsSection`
+  ([Coaches Views](../../../Features/Coaches/Views/EGM.md)). `FootHold.height(natural: CGFloat, stood: CGFloat,
+  reach: CGFloat?, under: CGFloat) -> CGFloat` [`lily/Core/UI/Layout/FootHold.swift:FootHold.height(natural:stood:reach:under:)`];
+  `FootHold.height(natural:held:given:)` is as it was. `nonisolated struct HeldFoot: Equatable, Sendable`
+  [`lily/Core/UI/Layout/FootHold.swift:HeldFoot`]: `private(set) var stood: CGFloat`, `private(set) var rested: CGFloat`, `func
+  height(natural: CGFloat, reach: CGFloat?, under: CGFloat, given: CGFloat) -> CGFloat`, `mutating func
+  placed(at height: CGFloat, given: CGFloat)`. `nonisolated struct FootReleases: Equatable, Sendable`
+  [`lily/Core/UI/Layout/FootHold.swift:FootReleases`]: `private(set) var underWay: Int`, `mutating func begin()`, `mutating func end() ->
+  Bool`. `struct HeldFootLayout: Layout` is now `let reach: CGFloat?`, `var under: CGFloat = 0`, `var given:
+  CGFloat = 0` (its `animatableData`), with `HeldFoot` as its cache [`lily/Core/UI/Layout/FootHold.swift:HeldFootLayout`].
 
 ## Invariants
 
@@ -332,7 +402,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   loop always ends and no row is empty
   [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.rowLengths`]. `origins`: a row is
   `(diameter + gap) * sin 60°` under the one above, a narrow row half a step in; a short last row moves in by whole
-  steps only (`(capacity - length) / 2` of them), as near the centre as that allows, because half a step more would
+  steps only (`(capacity - length) / 2` of them; superseded 2026-12-14: a centred row stands in the middle
+  exactly and one that would stand straight under the row above drops a full step, see that date at the end of
+  this section; this is `ShortRow.centred` since 2026-12-13, when a row that
+  stands alone became centred exactly and `ShortRow.leading` moves a short row in by nothing), as near the
+  centre as that allows, because half a step more would
   put its circles straight under the row above, closer than a diameter: for a diameter above zero no two circles
   are nearer than `diameter + gap` centre to centre and none leaves the width
   [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.origins`]. `height` is one diameter plus a
@@ -601,9 +675,11 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   that is gone a moment later. It judges by what the caller says of its whole path and, since 2026-12-11, by
   its own `destination` against the landed page; it never reads the path's entries, which a `NavigationPath`
   does not give back [`lily/Core/UI/Layout/StackPage.swift:StackPage.body`].
-- `ListFold` (2026-12-12, Phase 3) starts with `visibleCount == batch`. `visible(of:)` is the first
+- `ListFold` (2026-12-12, Phase 3) starts with `visibleCount == batch` (`0` when it `startsClosed`, since
+  2026-12-13). `visible(of:)` is the first
   `visibleCount` rows of the list it is handed, all of them when the list is shorter, so the last batch may be
-  a short one. `hasMore(of:)` is `total > visibleCount` and `canShowLess` is `visibleCount > batch`: a list no
+  a short one. `hasMore(of:)` is `total > visibleCount` (and `isOpen`, since 2026-12-13: a closed section
+  offers its heading alone) and `canShowLess` is `visibleCount > batch`: a list no
   longer than a batch offers neither, a section grown past its first batch offers the way back, and both can
   be true at once. `showMore()` adds one batch whatever the list's length (the caller offers it only while
   `hasMore`), and `showLess()` returns to the first batch in one step, not a batch at a time. The fold knows
@@ -616,6 +692,130 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `TileGrid.shown(of:)` are `nonisolated` (testable without a view); the views, modifiers, `TabBarHiding`,
   `TabBarFadeAnchor`, `KeyboardDismissal`, `WindowPresentationProbe` and `DragAxisLock` (a plain class with no
   annotation, so the target's default) are main-actor isolated.
+- **2026-12-13, `cardsSettle(on:)`.** (Since 2026-12-14 the animated content stands inside `HeldFootLayout`,
+  which keeps the page from dropping; see that date at the end of this section, and 2026-12-15 after it for
+  how the kept height is given up.)
+  `content.animation(motion.allowsMovement ? .cardsSettle : nil, value:
+  cards)`: `.easeInOut` over `DesignTokens.Duration.cardsSettle`, and no animation at all under a reduced
+  `\.motion`, where the column stands as it will at once. The value names which cards stand where, by their
+  identity, so a card whose words change animates nothing; what a leaving card does (fades) is the
+  transition its caller's stack gives it [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.body`].
+- **2026-12-13, `ListFold` closed.** A fold made with `startsClosed: true` shows no row (`visibleCount == 0`,
+  `isOpen == false`) and `hasMore(of:)` is false whatever the total. `toggle()` opens a closed fold on its
+  first batch and folds an open one to none, whatever it had grown to; `showLess()` still returns to the
+  first batch, never to closed. A fold made without the flag is open from the start and behaves as before
+  [`lily/Core/UI/Layout/ListFold.swift:ListFold.toggle()`, `ListFold.hasMore(of:)`].
+- **2026-12-13, a honeycomb's short row.** (Superseded 2026-12-14 for `.centred`, and `stepsIn` lost its
+  `standsAlone` parameter; see that date at the end of this section.) A row with `free` places left moves in from where a full row
+  starts by `stepsIn` steps: `.leading` by none, so the next circles would follow where the list unfolds and
+  no circle moves when it does; `.centred` by `free / 2` whole steps under a row above (half a step more would
+  put its circles straight under that row's) and by exactly `free / 2` steps, halves included, when the row
+  stands alone [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.origins`,
+  `HoneycombArrangement.stepsIn(free:standsAlone:shortRow:)`].
+- **2026-12-14, `FootHold`.** (Superseded 2026-12-15: the height kept is `max(natural, min(stood, reach -
+  under))`, nothing is kept where `reach` is `nil`, and under `cardsSettle` a kept height is no longer left
+  for the page to give up as it is scrolled back: it is given up along the settle. See that date at the end
+  of this section.) A
+  page that stands at its end and loses a card, or folds a section, would be
+  pulled down by the scroll view in one frame, whatever moves the cards. While it gives nothing up the column
+  stands `max(natural, min(stood, reach ?? 0))` high: never lower than what it holds, and otherwise no taller
+  than it stood and than its foot needs to reach the foot of the screen as the page is scrolled now. So at
+  the page's end it keeps its height, mid-page it keeps its foot at the screen's foot, a column that still
+  reaches the foot is as tall as what it holds, and the held height is given up as the page is scrolled back
+  and never taken again (`reach` only falls then, and `stood` follows). While a held height is given up along
+  a motion the height is `natural + (held - natural) * (1 - given)` with `given` clamped to `0...1`, and where
+  the page is scrolled is not asked: the page moves as the column shortens, and a height that followed the
+  page would run ahead of the cards. A column that grows, or one not yet placed, holds nothing
+  [`lily/Core/UI/Layout/FootHold.swift:FootHold.height(natural:stood:reach:)`, `FootHold.height(natural:held:given:)`].
+- **2026-12-14, `HeldFootLayout`.** (Since 2026-12-15 what it remembers is the value `HeldFoot`, which also
+  answers the height, and the layout takes `under`; what is said here of measuring and placing holds.) It
+  measures its view with the proposal it is given and places it from
+  its top at the bounds' width with no height proposed, as a scrolling page places the column itself, so a
+  list is measured no more often under the layout than without it. `placeSubviews` remembers how tall the
+  column stood (`stood`) and, while `given <= 0`, how tall it rested (`rested`), which is what a height is
+  given up from; the cache is kept through a change of what the column holds (`updateCache` does nothing),
+  since that change is what the height is held against [`lily/Core/UI/Layout/FootHold.swift:HeldFootLayout.sizeThatFits(proposal:subviews:cache:)`,
+  `HeldFootLayout.placeSubviews(in:proposal:subviews:cache:)`].
+- **2026-12-14, `cardsSettle(on:)` over it.** (Superseded 2026-12-15: the release starts when the content's
+  height falls, not when `cards` changes, so a folded section and a list shown shorter glide too and nothing
+  waits for the page to be scrolled back; under a reduced `\.motion` nothing is kept; `afterCardsSettle` is
+  `withCardsSettle`, which fades in before the cards stand. See that date at the end of this section.) The
+  modifier wraps its animated content in `HeldFootLayout(reach:
+  given:)`. `reach` is the scroll view's foot seen from the column's top (`proxy.bounds(of: .scrollView)?.maxY`,
+  rounded up to whole points, so the column is laid out again only when the page has moved by one). When
+  `cards` changes and motion is allowed, `given` is animated to 1 on `Animation.cardsSettle` and set back to 0
+  in the completion: the page follows the settling cards on their curve. Where nothing may move (a reduced
+  `\.motion`), or the column shortens while `cards` stays what it was (a section folded), the page stays
+  where it is and the height is given up as the page is scrolled back. `afterCardsSettle` is, for an
+  insertion, an opacity fade of `DesignTokens.Duration.fast` delayed by `Duration.cardsSettle`, and a plain
+  opacity for a removal: a section that arrives where cards are still on their way takes its room at once and
+  fades in when they stand [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.body`, `AnyTransition.afterCardsSettle`].
+- **2026-12-14, `DropdownPanelRoom`.** The system lays a dropdown panel `DesignTokens.Layout.filterPanelDrop`
+  under its button's top and would let it reach the window's own inset, under the tab bar's top. The room is
+  `windowHeight - footInset - filterPanelFootGap - (sourceTop + filterPanelDrop)`; `nil` before the window is
+  measured or where nothing is left, in which case the panel is not capped
+  [`lily/Core/UI/Layout/DropdownPanelRoom.swift:DropdownPanelRoom.height(windowHeight:footInset:sourceTop:)`].
+- **2026-12-14, `presentedFromToolbar()`.** `environment(\.imageScale, .medium)`: a bar draws its glyphs a
+  size up and hands that scale to whatever is presented from inside it, where every glyph would come out
+  larger than on the same screen raised from a page. It goes on the presented content, not on the bar
+  [`lily/Core/UI/Layout/PresentedFromToolbar.swift:View.presentedFromToolbar()`].
+- **2026-12-14, the honeycomb's columns and its short row.** `Columns.clamped` is `max(max(fewest, 2),
+  min(fitting, most ?? 1_000))`: the floor wins over the cap. With a cap, a width that would hold another
+  circle of the target diameter takes larger circles instead. A short row moves in by `free / 2` steps when
+  `.centred`, halves included, so it stands in the middle exactly, and by none when `.leading`. A centred last
+  row with an odd number of free places would stand half a step off the honeycomb, straight under the circles
+  of the row above: it stands `step * (1 - sin 60°)` lower than a row pitch, a full step under them, which
+  keeps the gap a row pitch would not; a row that stands alone has none above and drops by nothing. `height`
+  adds that drop [`lily/Core/UI/Layout/HoneycombArrangement.swift:HoneycombArrangement.Columns.clamped(_:)`,
+  `HoneycombArrangement.origins`, `HoneycombArrangement.lastRowDrop(lengths:columns:step:shortRow:)`,
+  `HoneycombArrangement.stepsIn(free:shortRow:)`].
+- Isolation (2026-12-14): `FootHold`, `DropdownPanelRoom` and `HoneycombArrangement.Columns` are
+  `nonisolated`; `HeldFootLayout` and the two view modifiers are main-actor isolated. Since 2026-12-15
+  `HeldFoot` and `FootReleases` are `nonisolated` and `Sendable` too.
+- **2026-12-15, why the rule changed.** The rule of 2026-12-14 gave a kept height up along the settle only
+  when `cards` changed; a column that shortened with `cards` as it was (a section folded, "Show less") and a
+  page under a reduced `\.motion` kept the height until the page was scrolled back. The final capture of the
+  round showed what that cost: the cards gone in one frame and their room left empty under the page's last
+  element. The rule now: the hold is released along the settle whatever shortened the column, and at rest the
+  column is as tall as what it holds [`lily/Core/UI/Layout/FootHold.swift:FootHold`, `lily/Core/UI/Layout/CardsSettle.swift:CardsSettle`].
+- **2026-12-15, `FootHold.height(natural:stood:reach:under:)`.** `reach == nil` answers `natural`: the
+  column's place on the page is not known yet, or nothing is to be kept. Otherwise `max(natural, min(stood,
+  reach - under))`: never lower than what it holds, no taller than it stood, and no taller than the page
+  needs, which is its foot at the foot of the scroll view less the room the page keeps under the column. So
+  the room under the column is never kept twice: a column that fits the screen once a section is folded
+  leaves the page ending where the screen does. `height(natural:held:given:)` is unchanged: `natural + (held
+  - natural) * (1 - given)`, `given` clamped to `0...1`, nothing where `held <= natural`
+  [`lily/Core/UI/Layout/FootHold.swift:FootHold.height(natural:stood:reach:under:)`, `FootHold.height(natural:held:given:)`].
+- **2026-12-15, `HeldFoot`.** While `given > 0` the height is given up from `rested`, the height the column
+  was last laid out at with nothing given up, and where the page is scrolled is not asked; while `given <= 0`
+  it is the kept height by `stood`, `reach` and `under`. `placed(at:given:)` records `stood` every time and
+  `rested` only while `given <= 0`, so a release runs from the height the column rested at however it was
+  laid out on the way. `HeldFootLayout.sizeThatFits` asks it, `placeSubviews` tells it; `updateCache` still
+  does nothing, so it is kept through a change of what the column holds
+  [`lily/Core/UI/Layout/FootHold.swift:HeldFoot.height(natural:reach:under:given:)`, `HeldFoot.placed(at:given:)`,
+  `HeldFootLayout.sizeThatFits(proposal:subviews:cache:)`, `HeldFootLayout.placeSubviews(in:proposal:subviews:cache:)`].
+- **2026-12-15, `FootReleases`.** `begin()` counts a release under way; `end()` takes one off (never under
+  none) and answers whether none is left. A change that comes while a release runs starts another, whose
+  animation ends at once because the height is already on its way: only the end of the last one under way
+  hands the column back to what it holds, or the first run would be cut short where it had got to
+  [`lily/Core/UI/Layout/FootHold.swift:FootReleases.begin()`, `FootReleases.end()`].
+- **2026-12-15, `cardsSettle(on:over:)`.** The content keeps its animation on `cards` (`.cardsSettle`, none
+  under a reduced `\.motion`) and stands in `HeldFootLayout(reach: motion.allowsMovement ? reach : nil, under:
+  foot, given: given)`. The modifier reads the content's own height (`onGeometryChange` inside the layout):
+  when it falls, `release()` begins a release, animates `given` to 1 on `Animation.cardsSettle` and, in the
+  completion, sets `given` back to 0 only if `FootReleases.end()` says it was the last. What triggers the
+  release is the shortening itself, not `cards`: a card that leaves, a section folded and a list shown
+  shorter all glide to the page's new end in the settle's time, and the next change finds nothing kept. Where
+  nothing may move, `reach` is passed as `nil` and `release()` does nothing: the column is as tall as what it
+  holds in one step and the page cuts to its new end with it. `reach` is still the scroll view's foot seen
+  from the column's top, rounded up to whole points [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.body`, `CardsSettle.release()`].
+- **2026-12-15, `withCardsSettle`.** An insertion is an opacity fade of `DesignTokens.Duration.cardsSettleArrival`
+  delayed by `Duration.cardsSettleArrivalDelay` (0.1 s after 0.2 s; together they are `Duration.cardsSettle`),
+  a removal a plain opacity: the section takes its room at once, waits while the cards are still close to
+  its place and is whole when they stand, so nothing of it shows through a card that passes over where it
+  will be and its room is not left empty once they rest. `afterCardsSettle` began its fade only when the
+  cards stood. Its one caller passes it only while motion is allowed and a plain opacity otherwise
+  [`lily/Core/UI/Layout/CardsSettle.swift:AnyTransition.withCardsSettle`, `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.body`].
 
 ## Side Effects
 
@@ -678,6 +878,20 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
 - No logging, no I/O, no network, no `DispatchQueue` hops; the suspensions are `KeyboardDismissal`'s wait and the
   one `Task` of `AnimatesTabBar.fadeOutThenHide`, which sleeps `Duration.tabBarFade` before the hide and is
   cancelled by the next change (2026-12-04).
+- **2026-12-13.** (Since 2026-12-14 `cardsSettle(on:)` also keeps two values of state and reads the scroll
+  view's bounds; see that date below.) `cardsSettle(on:)` attaches an animation to its value and nothing else; `ListFold.toggle()`
+  changes the copy it is called on.
+- **2026-12-14.** (Superseded 2026-12-15 in what starts the animation; see the next item.) `cardsSettle(on:)`
+  keeps `reach` and `given` in `@State`, writes `reach` from
+  `onGeometryChange` whenever the scroll view's foot moves by a whole point against the column, and starts
+  one animation per change of `cards` while motion is allowed. `HeldFootLayout` writes its cache in
+  `placeSubviews`. `FootHold`, `DropdownPanelRoom` and `presentedFromToolbar()` hold nothing
+  [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.body`, `lily/Core/UI/Layout/FootHold.swift:HeldFootLayout.placeSubviews(in:proposal:subviews:cache:)`].
+- **2026-12-15.** `cardsSettle(on:over:)` keeps three values of `@State`: `reach`, `given` and `releases`
+  (`FootReleases`). It starts one `withAnimation(.cardsSettle)` with a completion each time its content's
+  height falls while motion is allowed, and none under a reduced `\.motion`. `HeldFootLayout` writes its
+  `HeldFoot` in `placeSubviews`. `FootHold`, `HeldFoot` and `FootReleases` log nothing and read nothing but
+  their arguments [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.release()`, `lily/Core/UI/Layout/FootHold.swift:HeldFootLayout.placeSubviews(in:proposal:subviews:cache:)`].
 
 ## Verification
 
@@ -832,3 +1046,52 @@ device; the mode is the only switch. Widths, counts and durations come from `Des
   `LilyCoachingTests.testTheCoachOpensAFinishedSessionFromRecentSessions`
   (`lilyUITests/LilyCoachingTests+Recent.swift`) walks the one section that folds, with the mock coach's two
   finished sessions, fewer than its batch of three: no UI test taps "Show more" or "Show less".
+- **2026-12-13.** `lilyTests/UI/ListFoldTests.swift`: `aSectionThatStartsClosedShowsNothingUntilItIsOpened`
+  and `aSectionThatNeverClosesIsOpenFromTheStart`. `lilyTests/UI/HoneycombArrangementTests.swift`:
+  `aRowThatStandsAloneIsCentredExactly`, `aLeadingShortRowStandsWhereAFullOneStarts` and
+  `unfoldingALeadingListMovesNoCircle`; `lilyTests/UI/TypeBubbleSizeTests.swift`
+  (`aFormKeepsItsShortRowLeadingAndAPageCentresIt`, `aFormsFoldedHeadStandsWhereTheWholeListPutsIt`) pins which
+  picker asks for which. `cardsSettle(on:)` has no unit test (since 2026-12-15 the hosted `CardsSettleTests`
+  run the modifier; see that date below): the keys it is given are pinned in
+  `lilyTests/Coaches` (`SessionsAgendaTests`, `CoachingAgendaTests`, `CoachingToAnswerTests`,
+  `MySessionsFoldTests`) and the motion is a film's to show, with its still variant under Reduce Motion. The
+  folded sections are walked by `LilyCoachBookingTests.testPastStandsFoldedAndACardsActionsAreOneFamily`.
+- **2026-12-14.** (The `FootHoldTests` named here are superseded 2026-12-15, as are the films of
+  `shots/films2` for the page's hold; see the next item.) `lilyTests/UI/FootHoldTests.swift` (suite `FootHoldTests`):
+  `atThePagesEndTheColumnKeepsItsHeight`, `midPageTheColumnKeepsItsFootAtTheFootOfTheScreen`,
+  `aColumnThatStillReachesTheScreensFootIsAsTallAsWhatItHolds`,
+  `theHeldHeightIsGivenUpAsThePageIsScrolledBackAndNeverTakenAgain`,
+  `whileCardsSettleTheHeldHeightIsGivenUpAlongTheMotion`, `aGrowingColumnAndAnUnplacedOneHoldNothing`.
+  `lilyTests/UI/HeldFootLayoutTests.swift` (on a drawn page): `theListIsMeasuredAsThePageAloneWouldMeasureIt`,
+  `aPageScrolledBackGivesTheHeldHeightUpAndMeasuresNothingAgain`. `lilyTests/UI/DropdownPanelRoomTests.swift`:
+  `thePanelEndsAGapAboveTheTabBar`, `aTallerFootLeavesLessRoom`,
+  `nothingIsSaidBeforeTheWindowIsMeasuredOrWhereNoRoomIsLeft`. `lilyTests/UI/HoneycombArrangementTests.swift`:
+  `aShortLastRowWithAnEvenNumberOfFreePlacesIsCentredOnTheHoneycomb`,
+  `aShortLastRowWithAnOddNumberOfFreePlacesIsCentredAFullStepLower`,
+  `aCapOnTheColumnsGivesLargerCirclesOnAWiderRow`, beside `aRowThatStandsAloneIsCentredExactly`,
+  `aLeadingShortRowStandsWhereAFullOneStarts` and `unfoldingALeadingListMovesNoCircle`. The page that no
+  longer drops is a film's to show: `shots/films2/{card-leaves,fold,fold-scrolled}/README.txt` in
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/` hold the step sizes, and
+  `shots/films2/landing-layout-profile/README.txt` what the layout costs the landing after "Request sent".
+  `presentedFromToolbar()` has no test: the size it corrects was seen in captures.
+- **2026-12-15.** `lilyTests/UI/FootHoldTests.swift`, eight tests: `atThePagesEndTheColumnKeepsItsHeight`,
+  `midPageTheColumnKeepsNoMoreThanThePageNeeds`, `theRoomUnderTheColumnIsNeverKeptTwice`,
+  `aColumnThatStillReachesIsAsTallAsWhatItHolds`, `aGrowingColumnAndOneThatKeepsNothingHoldNothing`,
+  `whileCardsSettleTheHeldHeightIsGivenUpAlongTheMotion`, `aShorterListIsKeptThenGivenUpFromWhereTheColumnRested`
+  (over `HeldFoot`) and `aSecondChangeWithinTheSettleDoesNotEndTheReleaseEarly` (over `FootReleases`).
+  `lilyTests/UI/CardsSettleTests.swift` (suite `CardsSettleTests`, hosted: a scrolling page drawn in a window
+  with the modifier on its column, recording each height the column stood at and each reach):
+  `aShorterListAtThePagesEndLetsThePageGlideToItsNewEnd` (at least two heights and two reaches between the old
+  end and the new, never taller again on the way, at rest the column as tall as its list),
+  `midPageTheColumnKeepsWhatThePageNeedsAndNoMore`, `aSecondChangeWithinTheSettleStillEndsAtTheList`,
+  `whereNothingMayMoveThePageCutsToItsNewEnd` (two heights, two reaches: one step). `HeldFootLayoutTests`
+  keeps its two tests. `CardControlTokensTests.anArrivingSectionIsWholeWhenTheCardsStand` pins that the wait
+  and the fade of `withCardsSettle` add up to the settle and that the wait is the longer. On a simulator:
+  `LilyCoachBookingTests.testAClosedFoldLeavesThePageAtItsNewEnd`
+  (`lilyUITests/LilyCoachBookingTests+Cards.swift`): "Past" opened and folded at the page's end, then opened,
+  the page dragged on, and folded; both times the closed heading rests where it stood when the page was first
+  at its end, to a point. No UI walk taps "Show less": the mock world holds two sessions per list, under a
+  batch, so the films of it were made from a copy of the tree with batches of one. The films' step sizes:
+  `shots/films3/{fold-close,fold-close-scrolled,show-less-past,show-less-recent,card-leaves,card-leaves-reduce-motion}/README.txt`
+  in `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`. Not pinned by a test: the
+  `.geometryGroup()` of a fold's heading ([Components](../Components/EGM.md)) and the look of the arrival.

@@ -21,6 +21,13 @@ kinds: it reads the side first and then the booking or, failing that, the pack. 
 `AppConfig.Push.Payload.packID` (`lily/Config/AppConfig+PackNotices.swift`). The record is
 `docs/notes/inbox-people-and-push.md`, 2026-12-12.
 
+The corrections of 2026-12-13 added no push kind and no payload key either. The backend now tells both sides of
+four changes it told nobody of before (a request that reached its start unanswered, a request taken back while
+it waited, a proposed time taken back, a pack request taken back), and their pushes go out under
+`booking_update` with the keys a booking's or a pack's push already has. In this directory only the doc comment
+of `NotificationKind.bookingUpdate` changed, to name them. The record is `docs/notes/inbox-people-and-push.md`,
+2026-12-13.
+
 ## Interface
 
 - `nonisolated struct DeviceRegistrationPayload: Encodable, Equatable, Sendable`: `token`, `platform`,
@@ -40,7 +47,9 @@ kinds: it reads the side first and then the booking or, failing that, the pack. 
   session was asked for, confirmed, declined or cancelled; since 2026-12-12, Phase 3, anything that happens to a
   session but its reminder, so also a new time proposed or answered and notes written: the case and its raw
   value are as they were, its doc comment names the new events; since Phase 4 of the same day what becomes of
-  a pack of sessions goes out under it too, again a change of the doc comment alone) and `.bookingReminder`
+  a pack of sessions goes out under it too, again a change of the doc comment alone; since 2026-12-13 the doc
+  comment also names a request taken back or left unanswered at its start, a new time taken back and a pack
+  request taken back) and `.bookingReminder`
   (`booking_reminder`: an hour
   before a confirmed session, to the coach and to the person who booked); `wireName` = the raw value, Laurel's
   payload kinds; `static var offered: [NotificationKind]` (the kinds Settings offers a switch for) and
@@ -133,6 +142,14 @@ kinds: it reads the side first and then the booking or, failing that, the pack. 
   cancellations, new times and notes", `lily/Config/AppBranding+Notifications.swift:caption`; the title,
   "Coaching updates", was left, and its six translations still speak of sessions only: a recorded gap)
   [`NotificationKind.swift:NotificationKind`, `PushPayload.swift:PushPayload.tap(from:coaches:)`].
+- The pushes of the corrections of 2026-12-13 are coaching updates: a request that lapsed, a request taken back
+  and a proposed time taken back arrive with the kind `booking_update`, a `bookingId` and a `recipientRole`
+  beside `aps`, a pack request taken back with a `packId` and a `recipientRole`, so `tap(from:coaches:)`,
+  unchanged, answers `.booking(id:role:)` or `.pack(id:role:)` for them and `nil` in a build without the coaches
+  feature; the one switch of `.bookingUpdate` mutes them, and `NotificationKind` keeps its five cases. The
+  switch's caption in Settings was not reworded for them (`lily/Config/AppBranding+Notifications.swift:caption`
+  is unchanged by this round)
+  [`NotificationKind.swift:NotificationKind`, `PushPayload.swift:PushPayload.tap(from:coaches:)`].
 - `PushRegistrationError.refused` is `didFailToRegisterForRemoteNotifications`; `.timedOut` means neither callback came
   within `AppConfig.Push.tokenTimeout` [`PushAuthorization.swift:PushRegistrationError`].
 
@@ -176,3 +193,13 @@ kinds: it reads the side first and then the booking or, failing that, the pack. 
 - The reader without the feature: `CoachesFlagTests.aBookingNotificationAsksForNothing`
   (`lilyTests/Coaches/CoachesFlagTests.swift`: both booking kinds answer `.booking` with `coaches: true` and `nil`
   with `coaches: false`, and a game reminder is still an `.event` tap).
+- The pushes of the corrections of 2026-12-13, under the same command:
+  `UntoldChangeNoticeOpeningTests.theirPushesRouteAsEveryCoachingUpdate`
+  (`lilyTests/Inbox/UntoldChangeNoticeOpeningTests.swift`, over the samples `pushBookingExpired`,
+  `pushBookingTimeWithdrawn` and `pushPackCancelled` of `lilyTests/Support/UntoldChangeSamples.swift`: the first
+  becomes `.booking` as the coach, the second `.booking` as the booker, the third `.pack` as the coach; each
+  sample's `kind` is `NotificationKind.bookingUpdate.wireName`; each opens nothing with `coaches: false`) and,
+  for a request taken back, `BookingWithdrawnNoticeTests.aTapOpensTheSessionForTheCoachAndThePushRoutesAsEveryCoachingUpdate`
+  (`lilyTests/Inbox/BookingWithdrawnNoticeTests.swift`, the sample `pushBookingWithdrawn` of
+  `lilyTests/Support/WithdrawnRequestSamples.swift`). The samples are hand-written to the wire the backend's
+  brief fixes; no run of either suite is recorded here, and no push is ever tapped on a simulator.

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The filter in words: what the line on Explore says while the filter narrows it.
+/// The filter in words: what the section on Explore says while the filter narrows it.
 struct EventFilterLineTests {
     /// English words, kilometres and a decimal point, whatever the machine's region.
     private let locale = Locale(identifier: "en_IE")
@@ -48,6 +48,19 @@ struct EventFilterLineTests {
         #expect(all.parts[5].contains("5") && all.parts[5].contains("9"), "the first and the last day")
         #expect(all.parts[6] == "Open spots only")
         #expect(all.text.hasPrefix("Football · 50 km · 10+ going"))
+    }
+
+    /// Where the section's words wrap, the dot between two criteria ends a line and never starts one: the space
+    /// before it does not break, the one after it does.
+    @Test func theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt() {
+        let text = line {
+            $0.types = [.football]
+            $0.minAttendees = 10
+            $0.openSpotsOnly = true
+        }.text
+
+        #expect(AppBranding.Events.Filter.wrapping(text) == "Football\u{00A0}· 10+ going\u{00A0}· Open spots only")
+        #expect(AppBranding.Events.Filter.wrapping("Football") == "Football", "one criterion has no dot")
     }
 
     /// The button counts the criteria and the line names them: each one alone is one of both.

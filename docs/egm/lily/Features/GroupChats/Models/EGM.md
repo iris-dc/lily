@@ -39,7 +39,9 @@ token's pattern stay its own.
   `PUT /api/group-chats/{id}`.
 - `GroupChatInviteLink: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible`
   `[lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink]` (2026-12-02): `let token: String`;
-  `init?(url: URL)`; `static func url(carrying token: String) -> URL?` (the link as the backend spells one);
+  `init?(url: URL)`; `static func url(carrying token: String) -> URL?` (the link as the backend spells one; on
+  `AppConfig.AssociatedLinks.host`, the site's, since 2026-12-13, when `static func handedOut(_ url: URL) -> URL`
+  joined it);
   `static func isToken(_ text: String) -> Bool`; `description` and `debugDescription` without the token.
 - `GroupChatInvitePreview: Decodable, Equatable, Sendable`
   `[lily/Features/GroupChats/Models/GroupChatInvitePreview.swift:GroupChatInvitePreview]` (2026-12-02): `chatId`,
@@ -50,6 +52,9 @@ token's pattern stay its own.
 - `GroupChatInviteLinkAnswer: Decodable, Equatable, Sendable`
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:GroupChatInviteLinkAnswer]`: `url: URL`; the answer of
   `POST /api/group-chats/{id}/invite-link` and of its `/reset`.
+- **2026-12-13.** `static func handedOut(_ url: URL) -> URL`
+  [`lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.handedOut(_:)`]: `url` as the app hands it out,
+  the same token on `AppConfig.AssociatedLinks.host` whichever accepted host the backend spelled it on.
 
 ## Invariants
 
@@ -72,7 +77,8 @@ token's pattern stay its own.
 - Every type is `nonisolated`; the three bodies are encode-only and `let`-only
   `[lily/Features/GroupChats/Models/GroupChatPayloads.swift:CreateGroupChatPayload]`.
 - A URL is an invite link only as `https://<AppConfig.AssociatedLinks.host>/join#<token>`: the scheme and the host
-  compared without case (`https`, `api.iskra.red`), the host as written (`encodedHost`, so `api%2Eiskra.red` is
+  compared without case (`https`, `api.iskra.red`; since 2026-12-13 either host of
+  `AppConfig.AssociatedLinks.acceptedHosts`, `iskra.red` or `api.iskra.red`), the host as written (`encodedHost`, so `api%2Eiskra.red` is
   refused), no port, user or password, the path exactly `AppConfig.InviteLinks.path` as written
   (`percentEncodedPath`, so `/%6Aoin`, `/Join` and `/join/` are refused), and the fragment as written
   (`percentEncodedFragment`) a token; anything else is `nil`. A query is let through and never read: the
@@ -87,7 +93,9 @@ token's pattern stay its own.
   `[lily/Core/Navigation/AssociatedLink.swift:AssociatedLink.parts(of:)]`,
   `[lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks]`,
   `[lily/Config/AppConfig+GroupChats.swift:AppConfig.InviteLinks]`.
-- `url(carrying:)` spells the link of a token as the backend does, `https://api.iskra.red/join#<token>`: since
+- `url(carrying:)` spells the link of a token as the backend does, `https://api.iskra.red/join#<token>`
+  (`https://iskra.red/join#<token>` since 2026-12-13, which the backend does not yet spell: see `handedOut`
+  under that date at the end of this section): since
   2026-12-11 (Phase 2) it is `AssociatedLink.url(path: AppConfig.InviteLinks.path, fragment: token)`, the same
   link as before from the shared speller. It does not judge what it is given; the link it spells from a token
   (`isToken`), `init(url:)` reads back
@@ -105,6 +113,18 @@ token's pattern stay its own.
 - `GroupChatInvitePreview.isFull` is `memberCount >= maxMembers`; `isClosedToCaller` is `isFull && !isMember` (a
   member opens a full chat all the same); `caption` is "Group chat · N members", the Chats row's
   `[lily/Features/GroupChats/Models/GroupChatInvitePreview.swift:GroupChatInvitePreview.isClosedToCaller]`.
+- **2026-12-13, one token is one link.** A link is taken on any host of
+  `AppConfig.AssociatedLinks.acceptedHosts` (`AssociatedLink.parts(of:)`), with the same path and fragment
+  rules, and only the token is kept: two links that carry one token are equal and hash alike whichever host
+  each came on, so the router keeps the join sheet that stands when the same link arrives on the other host
+  [`lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.init(url:)`].
+- **2026-12-13, `handedOut`.** `GroupChatInviteLink(url: url).flatMap { Self.url(carrying: $0.token) } ?? url`:
+  an invite link on either accepted host becomes the link of the same token on the site's host; a URL that is
+  no invite link is returned as it came, never dropped or rewritten. The backend still answers invite links
+  on `api.iskra.red` this round, and what the app shows, copies and shares is the `iskra.red` spelling, so a
+  link that does not open the app lands on the site's page. A link already on the site's host is handed out
+  unchanged. The token never leaves the URL: nothing here logs or prints it
+  [`lily/Features/GroupChats/Models/GroupChatInviteLink.swift:GroupChatInviteLink.handedOut(_:)`].
 
 ## Side Effects
 
@@ -124,3 +144,10 @@ token's pattern stay its own.
   `theHostIsTheProductionAPIs`, which since 2026-12-11 (Phase 2) reads the host from
   `AppConfig.AssociatedLinks` and the path from `AppConfig.InviteLinks`). The shared halves have suites of
   their own: `lilyTests/Navigation/AssociatedLinkTests.swift` and `lilyTests/Validation/WholeMatchTests.swift`.
+- **2026-12-13.** `lilyTests/GroupChats/GroupChatInviteLinkTests.swift`:
+  `theOneShapeIsALinkAndItsFragmentIsTheToken(host:)` and `aQueryIsLetThroughAndNeverRead(host:)` over both
+  hosts, `theAppSpellsALinkOnTheSitesHostAndOneTokenIsOneLink`,
+  `theLinksAreWrittenOnTheSiteAndTheAPIsHostIsStillOpened` (was `theHostIsTheProductionAPIs`) and
+  `thePreviewAndTheLinkDecodeLaurelsSamples`, which hands out Laurel's sample (`ContractSamples.groupChatInviteLink`,
+  byte for byte on the API's host) on the site's host and the moved sample (`groupChatInviteLinkOnTheSite`) as
+  it came. `lilyTests/Navigation/LinkHostsRoutingTests.swift` for the router on both hosts.

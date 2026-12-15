@@ -18,9 +18,16 @@ protocol CoachProfileStore: AnyObject, Observable {
     /// Loads once per `AppConfig.Lists.staleAfter`, or sooner when the caller changed or the caller's coach
     /// changed where the store did not get the answer (`markStale()`). An answer of "no coach" is held as long as
     /// any other; somebody's booking, cancel or review says nothing about the caller's own coach and costs no
-    /// read. A guest has no coach: the store is cleared without a request.
-    func loadIfStale() async
-    func reload() async
+    /// read. A guest has no coach: the store is cleared without a request. A read made `quietly`, beside a
+    /// screen that tells its own failures, reports none: the next read that is not quiet tells it, unless one
+    /// answered first.
+    func loadIfStale(quietly: Bool) async
+    /// Always asks the backend, also within the wait after a failed load; `quietly` as for `loadIfStale`.
+    func reload(quietly: Bool) async
+    /// Hands over the failure a quiet read kept for the next reader, which is then told by no later read: for a
+    /// screen that tells what the failure means itself. `nil` where none is kept.
+    @discardableResult
+    func takeUntoldFailure() -> (any Error)?
     /// The caller's coach changed where this store did not get the answer (the account was renamed, and the
     /// coach is listed under its name): the next `loadIfStale` asks. Nothing is read now, since a save that
     /// follows a rename brings the answer itself. Nothing for someone who is no coach.
@@ -49,6 +56,15 @@ protocol CoachProfileStore: AnyObject, Observable {
 }
 
 extension CoachProfileStore {
+    /// A screen that shows the caller's coach reads it aloud: a failure is reported.
+    func loadIfStale() async {
+        await loadIfStale(quietly: false)
+    }
+
+    func reload() async {
+        await reload(quietly: false)
+    }
+
     /// Whether the way into coaching is offered: to a guest, who signs in first, and to a caller the backend has
     /// answered is no coach. Not while that read is out or failed: the caller may be a coach this device has not
     /// heard of.

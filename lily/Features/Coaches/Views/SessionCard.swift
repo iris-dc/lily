@@ -1,50 +1,31 @@
 import SwiftUI
 
 /// One booking in My sessions: the coach's initials beside their name, what was booked, when and where
-/// (`SessionFacts`), a new time while one stands for it, and under them whatever the section offers. The lines
-/// open the session's own page, handing over the booking for its first frame; the circle beside them opens the
-/// conversation with the coach.
+/// (`SessionFacts`), a new time while one stands for it, and under them whatever the section offers. A tap
+/// anywhere on the card opens the session's own page (`SessionOpenCard`), where the way to the coach is; the
+/// circle that ends its last row opens the conversation with the coach.
 struct SessionCard<Actions: View>: View {
     let booking: Booking
     /// The moment the day is worded against ("Tomorrow").
     let moment: Date
+    /// Opens the session's own page.
+    let onOpen: () -> Void
     /// Opens the conversation with the coach; `nil` where none can be offered.
     var onMessage: (() async -> Void)?
     @ViewBuilder let actions: () -> Actions
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                NavigationLink(value: SessionDestination(booking: booking, role: .booker)) {
-                    InitialsBeside(name: booking.shownCoachName) { lines }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(AccessibilityIdentifiers.sessionOpen(booking.id))
-                // The circle ends the last row, as on the coach's cards, so the lines keep the card's width.
-                HStack(alignment: .center, spacing: DesignTokens.Spacing.sm) {
-                    actions()
-                        .environment(\.sessionActionsInset, typeSize.sessionActionsInset)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let onMessage {
-                        message(onMessage)
-                    }
-                }
+        SessionOpenCard(identifier: AccessibilityIdentifiers.sessionRow(booking.id),
+                        openIdentifier: AccessibilityIdentifiers.sessionOpen(booking.id),
+                        onOpen: onOpen) {
+            InitialsBeside(name: booking.shownCoachName) { lines }
+        } actions: {
+            actions()
+        } chat: {
+            if let onMessage {
+                CardChatButton(identifier: AccessibilityIdentifiers.sessionMessage(booking.id), open: onMessage)
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityIdentifiers.sessionRow(booking.id))
-    }
-
-    /// The circle keeps its look while the conversation opens; a second tap is dropped by whoever opens it.
-    private func message(_ open: @escaping () async -> Void) -> some View {
-        AsyncButton(action: open, label: { Image(systemName: DesignTokens.Symbols.chat) })
-            .lilyGlassIconButton(controlSize: .regular)
-            .accessibilityLabel(AppBranding.People.message)
-            .accessibilityIdentifier(AccessibilityIdentifiers.sessionMessage(booking.id))
     }
 
     private var lines: some View {
@@ -62,9 +43,10 @@ struct SessionCard<Actions: View>: View {
 }
 
 /// What a booking is about, on either side's card: the offer with its length and price, so two sessions with one
-/// coach on one day are told apart, the day with the hours, the place where the card has room for it, and on a
-/// card of the lists the line about a new time that stands for the session. A session taken from a pack says so
-/// where its price would stand, in the words of the side that reads it.
+/// coach on one day are told apart, the day with the hours, the place where the card has room for it (the venue,
+/// or that the place is to be agreed while a session without one can still take place), and on a card of the
+/// lists the line about a new time that stands for the session. A session taken from a pack says so where its
+/// price would stand, in the words of the side that reads it.
 struct SessionFacts: View {
     let booking: Booking
     let moment: Date
@@ -85,8 +67,8 @@ struct SessionFacts: View {
             }
             Label(format.session(from: booking.startsAt, to: booking.endsAt, relativeTo: moment),
                   systemImage: DesignTokens.Symbols.time)
-            if showsPlace {
-                Label(booking.locationName, systemImage: DesignTokens.Symbols.location)
+            if showsPlace, let place = booking.placeLine(now: moment) {
+                Label(place, systemImage: DesignTokens.Symbols.location)
             }
             if let proposalReader {
                 SessionProposalLine(booking: booking, role: proposalReader, moment: moment, format: format)
@@ -99,77 +81,94 @@ struct SessionFacts: View {
     }
 }
 
-/// A card's last row: how the booking stands at its leading edge and the one thing to do at its trailing edge.
-/// It stands under the card's lines, inset past the initials; where the two do not fit side by side there (a
-/// longer language), the row takes the card's whole width before the two go under each other.
+/// A card's last row: how the booking stands at its leading edge, which is the card's content edge on every
+/// card, and the one thing to do at its trailing edge. Where the two do not fit side by side (a longer
+/// language), and always at the accessibility type sizes, the mark takes a row of its own over the action, a
+/// gap of the row's own between them (`cardControlStackGap`: either may be a button, which brings no room with
+/// it), so a mark has the card's whole width before it goes on to a second line and never breaks in a word for
+/// want of room.
 struct SessionActionRow<Mark: View, Action: View>: View {
     @ViewBuilder let mark: () -> Mark
     @ViewBuilder let action: () -> Action
-    @Environment(\.sessionActionsInset) private var inset
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row.padding(.leading, inset)
-            row
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                mark()
-                action()
+        if typeSize.isAccessibilitySize {
+            stack
+        } else {
+            ViewThatFits(in: .horizontal) {
+                row
+                stack
             }
-            .padding(.leading, inset)
         }
     }
 
+    /// Side by side the leading part keeps its own width, so the row is taken only where it fits whole.
     private var row: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             mark()
+                .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: DesignTokens.Spacing.sm)
+            action()
+        }
+    }
+
+    private var stack: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Layout.cardControlStackGap) {
+            mark()
             action()
         }
     }
 }
 
-extension EnvironmentValues {
-    /// How far a session card's last row stands in from the card's edge: past the initials, under the lines.
-    @Entry var sessionActionsInset: CGFloat = 0
-}
-
-extension DynamicTypeSize {
-    /// The inset of a card's last row whose lines have the initials beside them: under the lines, not under
-    /// the initials, which stand over the lines at the accessibility type sizes.
-    var sessionActionsInset: CGFloat {
-        isAccessibilitySize ? 0 : DesignTokens.Layout.avatarMedium + DesignTokens.Spacing.md
-    }
-}
-
-/// How a booking stands, as a quiet chip: the word in the secondary colour, with the accent on a tick for a
-/// confirmed session.
+/// How a booking or a pack stands, as a mark: its glyph and its word in the caption font inside a hairline
+/// capsule (`lilyOutlinedMark()`), lower than any button of a card, so nothing about it asks to be pressed. The
+/// accent is on the tick of what is confirmed; every other glyph is as quiet as the word. One element to
+/// assistive technology, which reads the word and finds the mark where its outline is drawn.
 struct SessionMark: View {
-    let text: String
-    var isConfirmed = false
+    let standing: SessionStanding
 
     var body: some View {
-        Label {
-            Text(text)
-                .foregroundStyle(.secondary)
-        } icon: {
-            if isConfirmed {
-                Image(systemName: DesignTokens.Symbols.chosen)
+        HStack(spacing: DesignTokens.Spacing.xs) {
+            if let symbolName = standing.signal.symbolName {
+                Image(systemName: symbolName)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color.lilyAccent)
+                    .foregroundStyle(glyphStyle)
                     .accessibilityHidden(true)
             }
+            Text(standing.text)
+                .foregroundStyle(.secondary)
         }
-        .lilyChip()
-        .fixedSize()
+        .lilyOutlinedMark()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var glyphStyle: AnyShapeStyle {
+        standing.signal == .confirmed ? AnyShapeStyle(Color.lilyAccent) : AnyShapeStyle(.secondary)
     }
 }
 
 extension SessionMark {
-    /// How `booking` stands at `now`, in one chip: what became of one that is over, else its status, with the tick
-    /// on a confirmed session still ahead.
+    /// A status in words alone, or with the tick of what is confirmed.
+    init(text: String, isConfirmed: Bool = false) {
+        self.init(standing: SessionStanding(text: text, signal: isConfirmed ? .confirmed : .unnamed))
+    }
+
+    /// How `booking` stands at `now`.
     init(booking: Booking, now: Date) {
-        let isOver = booking.isOver(now: now)
-        self.init(text: isOver ? booking.standing(now: now) : booking.status.displayName,
-                  isConfirmed: !isOver && booking.status == .approved)
+        self.init(standing: SessionStanding(booking: booking, now: now))
+    }
+}
+
+private extension SessionStanding.Signal {
+    /// The glyph before the word; none for a status this build cannot name.
+    var symbolName: String? {
+        switch self {
+        case .confirmed: DesignTokens.Symbols.chosen
+        case .waiting: DesignTokens.Symbols.markWaiting
+        case .finished: DesignTokens.Symbols.markFinished
+        case .calledOff: DesignTokens.Symbols.markCalledOff
+        case .unnamed: nil
+        }
     }
 }

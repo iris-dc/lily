@@ -15,7 +15,8 @@ struct CoachScheduleViewModelTests {
         FakeCoachRepository.SlotRequest(coachID: "coach-1", offerID: offer.id, from: CoachTime.day(day), days: days)
     }
 
-    /// The first offer and the week that holds today, asked for as the coach's dates.
+    /// The first offer and the week that holds today, asked for as the coach's dates with the week after it in
+    /// the same request.
     @Test func thePageOpensOnTheFirstOfferAndThisWeek() async {
         let viewModel = harness.makeViewModel()
         #expect(viewModel.offer == Harness.lesson)
@@ -24,7 +25,7 @@ struct CoachScheduleViewModelTests {
         await viewModel.load()
         await viewModel.load()
 
-        #expect(repository.slotRequests == [request(Harness.lesson, from: "2026-11-30")], "an answer in hand is kept")
+        #expect(repository.slotRequests == [request(Harness.lesson, from: "2026-11-30", days: 14)], "an answer in hand is kept")
         #expect(viewModel.state == .empty, "none of the answer's starts falls in this week")
         #expect(harness.coaching.logger.count(in: .coaches, at: .info, mentioning: "Schedule of coach coach-1 opened") == 1)
     }
@@ -41,7 +42,8 @@ struct CoachScheduleViewModelTests {
         #expect(grid.cell(day: 0, row: CoachTime.time("16:00")) == .closed && !grid.hasCells(onDay: 0))
     }
 
-    /// Going back to a week or an offer the screen has seen costs no request.
+    /// Going back to a week or an offer the screen has seen costs no request; going on to the week that was read
+    /// ahead costs the read of the one after it.
     @Test func answersAreKeptPerOfferAndWeek() async {
         let viewModel = harness.makeViewModel()
         await viewModel.load()
@@ -55,9 +57,9 @@ struct CoachScheduleViewModelTests {
         viewModel.showNextWeek()
         await viewModel.load()
 
-        #expect(repository.slotRequests == [request(Harness.lesson, from: "2026-11-30"),
-                                            request(Harness.lesson, from: "2026-12-07"),
-                                            request(Harness.extended, from: "2026-11-30")])
+        #expect(repository.slotRequests == [request(Harness.lesson, from: "2026-11-30", days: 14),
+                                            request(Harness.lesson, from: "2026-12-14"),
+                                            request(Harness.extended, from: "2026-11-30", days: 14)])
     }
 
     /// A change to anything of coaches makes every kept answer stale: the pair on screen is read again, its old
@@ -119,8 +121,8 @@ struct CoachScheduleViewModelTests {
         #expect(viewModel.selectedStart == nil)
     }
 
-    /// The choice is always a start of the grid on screen.
-    @Test func anotherOfferOrWeekLetsTheChoiceGo() async {
+    /// The choice is a start of the offer on screen: another offer lets it go, another week keeps it.
+    @Test func anotherOfferLetsTheChoiceGoAndAnotherWeekKeepsIt() async {
         let viewModel = await harness.makeLoadedViewModel()
         viewModel.tap(Harness.tuesdayAtFour)
         viewModel.chooseOffer(id: Harness.extended.id)
@@ -132,18 +134,23 @@ struct CoachScheduleViewModelTests {
         viewModel.chooseOffer(id: "no-such-offer")
         #expect(viewModel.selectedStart == Harness.tuesdayAtFour, "the same offer, or one the coach has not, changes nothing")
         viewModel.showNextWeek()
+        #expect(viewModel.selectedStart == Harness.tuesdayAtFour && viewModel.week.first == CoachTime.day("2026-12-14"))
+        #expect(viewModel.isSelected(.free(startsAt: Harness.tuesdayAtFour)), "it stays chosen while its week is off screen")
+        viewModel.chooseOffer(id: Harness.lesson.id)
         #expect(viewModel.selectedStart == nil)
     }
 
     /// A device in New York draws its own week, Sunday first, asks for the eight dates of the coach it touches,
-    /// places a Berlin afternoon in its morning and says whose clock the times are on.
+    /// places a Berlin afternoon in its morning and says whose clock the times are on. Two of its weeks touch
+    /// fifteen of the coach's dates, one more than a request may ask for: the week after is read by itself.
     @Test func aDeviceInAnotherZoneDrawsItsOwnWeekAndSaysSo() async throws {
         let viewModel = harness.makeViewModel(in: CoachTime.newYork, firstWeekday: 1)
         #expect(viewModel.week.first == CoachTime.day("2026-12-06") && viewModel.showsOwnZone)
 
         await viewModel.load()
 
-        #expect(repository.slotRequests == [request(Harness.lesson, from: "2026-12-06", days: 8)])
+        #expect(repository.slotRequests == [request(Harness.lesson, from: "2026-12-06", days: 8),
+                                            request(Harness.lesson, from: "2026-12-13", days: 8)])
         let grid = try #require(viewModel.grid)
         #expect(grid.cell(day: 2, row: CoachTime.time("10:00")) == .free(startsAt: Harness.tuesdayAtFour))
         viewModel.tap(Harness.tuesdayAtFour)
@@ -176,14 +183,15 @@ struct CoachScheduleViewModelTests {
         #expect(viewModel.grid != nil && harness.presentedError == .coachesUnavailable)
     }
 
-    /// A cancelled read (the week was flipped under it) is nobody's failure.
-    @Test func aCancelledReadIsNotAFailure() async {
+    /// A caller cancelled before it asked (the week was flipped under it) asks for nothing, and nothing failed.
+    /// What a move does to a read that is out is in `CoachScheduleReadsTests`.
+    @Test func aCancelledCallerAsksForNothing() async {
         repository.error = .network
         let viewModel = harness.makeViewModel()
         let read = Task { await viewModel.load() }
         read.cancel()
         await read.value
-        #expect(viewModel.state != .failed && harness.presentedError == nil)
+        #expect(viewModel.state != .failed && harness.presentedError == nil && repository.slotRequests.isEmpty)
     }
 
     @Test func aCoachWithoutAnOfferShowsNothingAndAsksForNothing() async {

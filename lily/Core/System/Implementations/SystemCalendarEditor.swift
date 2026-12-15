@@ -19,7 +19,7 @@ struct SystemCalendarEditor: CalendarEditing {
 }
 
 /// `EKEventEditViewController` for a new event filled in from a draft; it lowers its sheet when the user is done.
-private struct CalendarEventEditor: UIViewControllerRepresentable {
+struct CalendarEventEditor: UIViewControllerRepresentable {
     let draft: CalendarDraft
     let logger: any Logging
     @Environment(\.dismiss) private var dismiss
@@ -39,17 +39,20 @@ private struct CalendarEventEditor: UIViewControllerRepresentable {
         Coordinator(logger: logger) { dismiss() }
     }
 
-    /// The place goes in by name and as a structured location, whose spot gives the calendar its map.
-    private static func event(from draft: CalendarDraft, in store: EKEventStore) -> EKEvent {
+    /// The place goes in by name and as a structured location, whose spot gives the calendar its map; a draft
+    /// without a place makes an event without one.
+    static func event(from draft: CalendarDraft, in store: EKEventStore) -> EKEvent {
         let event = EKEvent(eventStore: store)
         event.title = draft.title
         event.startDate = draft.start
         event.endDate = draft.end
         event.timeZone = draft.timeZone
-        event.location = draft.locationName
-        let place = EKStructuredLocation(title: draft.locationName)
-        place.geoLocation = CLLocation(latitude: draft.coordinate.latitude, longitude: draft.coordinate.longitude)
-        event.structuredLocation = place
+        if let name = draft.locationName, let coordinate = draft.coordinate {
+            event.location = name
+            let place = EKStructuredLocation(title: name)
+            place.geoLocation = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            event.structuredLocation = place
+        }
         return event
     }
 

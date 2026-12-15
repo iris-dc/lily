@@ -85,6 +85,21 @@ packs ([`../State/EGM.md`](../State/EGM.md), `MyPacksStore`), a failure told onc
 by the composition root (`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.refreshMySessions`), used
 as the concrete type, over the two stores behind their protocols (`BookingsStore`, `PacksStore`).
 
+Since 2026-12-13 (the corrections round, the owner's point 2: weeks that slide and are read ahead) a sixth
+type lives here, `StartsFlight`, with the value it is keyed by, `StartsAsk`: the reads of a coach's starts
+that one page has out, one at a time. The booking page and the page of a session's new time each hold one
+(`CoachScheduleViewModel.reads`, `NewTimeViewModel.reads`, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)),
+so a read belongs to the page and not to the view's task that asked for it: a move between weeks cancels
+none, a week whose read is out is never asked for twice, and the page that closes ends what is out. It is no
+service of the composition root's: a view model makes its own, it is used as the concrete type, and it
+knows neither the repository nor what a read keeps, only when a read may run. The same round changed what a
+coach's link is read on (both of the app's hosts, under `CoachLinkRouter.receive` below) and nothing else in
+this directory.
+The round's last wave (2026-12-15) gave `BookingNoticeOpener` the protocol's second requirement,
+`openRow(of:as:from:)`: a row that drew a booking hands it on, so the session's page opens on what the row
+showed (a session the caller gave is in no store). And the read of the caller's coach behind a landing that
+is no news is quiet.
+
 ## Interface
 
 - `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener]`: `final class
@@ -130,6 +145,33 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
 - `[lily/Features/Coaches/Services/MySessionsRefresh.swift:MySessionsRefresh]` (2026-12-12, Phase 4): `struct
   MySessionsRefresh` with the memberwise `init(bookings: any BookingsStore, packs: any PacksStore)` over its two
   stored properties; `func run() async`.
+- `[lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight]` (2026-12-13, the corrections round; a new
+  file): `final class StartsFlight`, main-actor isolated under the target's default, with the implicit
+  `init()`. `func run(ask: @escaping () -> StartsAsk?, read: @escaping (StartsAsk) async -> Void) async`
+  (makes the read `ask` names and what `ask` names after it), `func follow(ask:read:)` with the same two
+  parameters, not `async` (the same behind a caller that does not wait), and `func end()`. Private: the
+  nested `Run: Hashable, Sendable { ask: StartsAsk; asOf: Int }`, `flight` (a `SingleFlight`,
+  `lily/Core/Concurrency/SingleFlight.swift:SingleFlight`), `request: Task<Void, Never>?` and `ended: Int`
+  [`lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.run`,
+  `lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.follow`,
+  `lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.end`].
+- `[lily/Features/Coaches/Services/StartsFlight.swift:StartsAsk]` (2026-12-13, the corrections round):
+  `nonisolated struct StartsAsk: Hashable, Sendable` with `let read: StartsRead`
+  (`lily/Features/Coaches/Models/KeptWeeks.swift:StartsRead`, [`../Models/EGM.md`](../Models/EGM.md)), `var
+  offerID: String?` (the offer whose starts they are where a page shows those of several; `nil` on the page
+  of a new time) and `let version: Int`, the coach-changes version the read is asked at.
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]` (2026-12-14, after the
+  judges looked): no public signature changed (since 2026-12-15 one was added, `openRow(of:as:from:)`, which
+  goes the same way: the item of that date below). The two `open` functions, a booking's and a pack's, go
+  through one private `land(_ subject: String, for role: BookingRole, from source: String, tellingTheLists:
+  Bool, landing: (CoachesSegment) -> Void) async`, which settles the pane and hands it to the landing; the
+  private `settleCoach()` is what it calls where the coach must be read first.
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.openRow]` (2026-12-15, the
+  last wave): `func openRow(of booking: Booking, as role: BookingRole, from source: String) async`, the
+  conformance to the protocol's new requirement ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)). It goes
+  through the private `land(…)` with `tellingTheLists: false`, as the two `open` functions do, and its
+  landing pushes `SessionDestination(booking: booking, role: role)` where a booking's `open` pushes
+  `SessionDestination(bookingID:role:)`. `land` itself keeps its signature.
 
 ## Invariants
 
@@ -145,12 +187,15 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
   three-parameter `open`, which passes `true`. A session's card that stands in a conversation is not: it
   passes `false`, the counter stays where it was however often the card is tapped, no list, page or bookings
   store of coaches reads again for it, and the session's page reads its booking as it opens. Everything else
-  of the call is the same for both: the coach is settled, the landing made and the line written. The opener
+  of the call is the same for both: the coach is settled, the landing made and the line written (superseded
+  2026-12-14 in the order: what is no news, for a caller the store holds a coach of, lands before the coach
+  is read, see the bullet of that date at the end of this section). The opener
   fetches no booking itself: `bookingID` is logged and, since 2026-12-11,
   names the session's page, which reads the booking (it was used for the log alone until then).
 - `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.open]`: the pane is
   `CoachesSegment.mySessions` unless the role is `.coach` and the caller is a coach. For `.coach` the caller's own
-  coach is settled first, awaited, because the Coaching pane is offered only once that coach is known. Since
+  coach is settled first, awaited, because the Coaching pane is offered only once that coach is known (since
+  2026-12-14 only for news, and for what is no news where the store holds no coach). Since
   2026-12-08 (slice Y7) how depends on what the store holds. A coach it holds (`isCoach`) is read only when
   stale (`CoachProfileStore.loadIfStale()`), never asked for anew: the notice's own bump is no reason any more,
   so a coach's notice usually costs no read of the coach. Anything else is asked for again
@@ -231,7 +276,10 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
 - `[lily/Features/Coaches/Services/CoachLinkRouter.swift:CoachLinkRouter.receive]` (2026-12-11, Phase 2): takes
   a coach's share link and nothing else. The URL is read by `CoachShareLink(url:)`
   (`lily/Features/Coaches/Models/CoachShareLink.swift:CoachShareLink`, [`../Models/EGM.md`](../Models/EGM.md)):
-  `https` on `AppConfig.AssociatedLinks.host` with no port and no credentials, the path `/coach/`
+  `https` on `AppConfig.AssociatedLinks.host` with no port and no credentials (since 2026-12-13 on any of
+  `AppConfig.AssociatedLinks.acceptedHosts`: `iskra.red`, the host the app now writes its links on, and
+  `api.iskra.red`, the former one, whose links are in people's hands; the router's code did not change, the
+  rule is `AssociatedLink`'s, `lily/Core/Navigation/AssociatedLink.swift:AssociatedLink`), the path `/coach/`
   (`AppConfig.CoachLinks.pathPrefix`) and one segment made of an id's characters
   (`AppConfig.CoachLinks.coachIDPattern`). Any other URL (an invite link, another host, a longer path) answers
   `false`: nothing moves and nothing is logged, so whoever asked keeps the URL. In a build without the Coaches
@@ -278,7 +326,11 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
   on the tab popped and the pane shown from its root; no page is pushed, because a pack has none, and the
   opener fetches no pack: `packID` is logged and nothing else. So a pack that ended (declined, withdrawn,
   closed), which neither pane lists, lands on a pane that does not show it; that is the owner's open call
-  (`docs/notes/coaches.md`, Phase 4).
+  (`docs/notes/coaches.md`, Phase 4). Since 2026-12-13 the coach is told of a pack request taken back by an
+  inbox notice of its own (`pack_cancelled`, [`../../Inbox/Models/EGM.md`](../../Inbox/Models/EGM.md)), and
+  of a session request taken back or left unanswered at its start by `booking_withdrawn` and
+  `booking_expired`; all of them are opened through this opener with no code of their own here: a pack's
+  lands on the pane as above, a booking's on the session's page over its reader's pane.
 - `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.open]` (2026-12-12, Phase 4):
   what the bump means for a pack. A notice (an inbox row, a tapped notification) passes `tellingTheLists: true`
   through the protocol's three-parameter `open`: the coach-changes counter moves once, and the packs store and
@@ -296,6 +348,61 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
   there fails the sessions, which speak for the pane as its failed state does, and earns one popup and not one
   per list; sessions that answer beside packs that do not earn the packs' one. The value holds no state and
   judges nothing else: it does not look at who the caller is (the stores do).
+- `[lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.run]` (2026-12-13, the corrections round):
+  one read at a time, keyed by what it is for. A turn of `run` asks `ask()` what the page needs read; `nil`
+  ends it. The read goes through the flight's `SingleFlight` under the ask and the count of `end()`s so far:
+  a caller that asks for the very read that is out joins it and shares its outcome, and one that asks for
+  another waits it out. Once the flight is this read's, `ask()` is asked again and the read is made only
+  where it still names the same one: the answer waited for may have brought the week, or the page may have
+  moved on, and then nothing is sent. The read itself runs in a task of its own (`request`), which the
+  caller awaits; so a caller that is cancelled (a view's task, restarted by every move) takes no request
+  down with it, and a cancelled caller starts no further turn (`Task.isCancelled` ends the loop). After a
+  read `ask()` is asked once more, and the loop goes on while it names another read than the one just made:
+  a read that failed is not repeated here (the same ask twice ends the loop), and a read another need
+  replaced while it waited gives way to that one. There is no retry, no timer and no back-off in it.
+- `[lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.end]` (2026-12-13, the corrections round):
+  the page closing, or having nothing more to read. `ended` is counted up and the request that is out is
+  cancelled; a turn that waited behind it finds the count moved and makes no read, and a read asked for
+  after an `end()` never joins one from before, which was cancelled (the count is part of the flight's key).
+  The flight can be used again after `end()`: a page that comes back on screen reads anew. `follow(ask:read:)`
+  takes the count as it stands at the call and runs the same turns in an unstructured task, so a read
+  nobody waits for follows whatever is out and is dropped by an `end()` that comes before its turn
+  [`lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.follow`].
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]` (2026-12-14, after the
+  judges looked): what is no news lands before the coach is read. A conversation's card and a row of
+  Activity (`tellingTheLists: false`) were drawn from what the app already holds, so where the store holds a
+  coach (`coach.isCoach`) its word is the pane: for the coach's side the landing is made at once, with no
+  read awaited before it, and the store is read behind it by its own rules (`coach.loadIfStale()`, after the
+  landing and its log line; since 2026-12-15 quietly, `coach.loadIfStale(quietly: true)`, and a row of
+  Activity comes in through `openRow(of:as:from:)`: the items of that date below). Until this date every opening for the coach's side awaited the coach first, so
+  a tap on a session a coach gave, in Activity, waited for a round trip before the profile sheet lowered
+  (the second judge's D12, the row that waited about a second). News is unchanged: a notice and a tapped
+  notification record the change first, which makes the store stale, and settle the coach before the landing
+  (`settleCoach()`: `loadIfStale()` for a coach the store holds, `reload()` for an answer of "no coach"),
+  since the pane follows the answer. What is no news still asks first where the store holds no coach: the
+  pane cannot be told without the answer, and someone who then still is none lands on My sessions with the
+  warning. A booker's side reads nothing either way. The refusal in a build without the tab still comes
+  first, and a pack's landing goes the same way through the same function
+  [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.open`,
+  `lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.settleCoach`].
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.openRow]` (2026-12-15, the
+  last wave): a row's booking travels with the session's page. The page opened by an id alone draws nothing
+  of the session until its own read answers, unless the caller's bookings hold a copy, and they hold only
+  what the caller booked: a row of Activity for a session the caller gave opened an empty page (Q1 of
+  `LAST-FIX-BRIEF.md`). `openRow` lands as what is no news lands (the rule of 2026-12-14 above: at once on
+  the store's word where it holds a coach, the coach asked first where it holds none, no change recorded)
+  and pushes the destination made from the booking itself, so the page's first frame is what the row showed,
+  on either side; the page still reads its booking as it opens. A conversation's card carries no booking and
+  keeps opening by the id (`openCard(for:bookingID:)`)
+  [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land`].
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]` (2026-12-15, the last
+  wave): the read behind a landing that is no news is quiet, `coach.loadIfStale(quietly: true)`. The page
+  that just opened tells its own failed read, and the coach's is the Coaching pane's to tell: a connection
+  that is not there earned two popups for one tap before (Q4 of `LAST-FIX-BRIEF.md`). A failure of that
+  read is kept by the store and told by its next read aloud, as any quiet read's is
+  ([`../State/EGM.md`](../State/EGM.md)). The reads before a landing (`settleCoach()`, for news and where
+  the store holds no coach) are aloud, as before
+  [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.settleCoach`].
 
 ## Side Effects
 
@@ -350,6 +457,25 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
 - `MySessionsRefresh` (2026-12-12, Phase 4): network only through the two injected stores, one bookings read
   and, when that answered, one packs read of the booker's side; no navigation, no change recorded, no log line
   and nothing to `ErrorCenter` of its own (the stores log and report their reads).
+- `StartsFlight` (2026-12-13, the corrections round): no request, log line, report or storage of its own;
+  what a read asks, logs and reports is its caller's closure
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). It spawns tasks: one per read that is made (`request`,
+  inside the `SingleFlight`'s own task), cancelled by `end()`, and one unstructured task per `follow`, which
+  holds the flight and its two closures until its turns end. No timer and no notification
+  [`lily/Features/Coaches/Services/StartsFlight.swift:StartsFlight.run`].
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]` (2026-12-14, after the
+  judges looked): for the coach's side of what is no news, with a coach in the store, the effects come in
+  another order: the landing (`AppNavigation.showCoaches(_:pushing:)` or `showCoaches(_:)`, which lowers the
+  shell's sheets), the info line "<subject> opened from <source> on <pane>", then one
+  `CoachProfileStore.loadIfStale()` (since 2026-12-15 `loadIfStale(quietly: true)`, which reports no
+  failure), which costs a request only where the store is stale. No change is
+  recorded for it, as before. For news the order is the one it was: the change, the coach, the landing, the
+  line.
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.openRow]` (2026-12-15, the
+  last wave): the effects of a landing that is no news, in that order (the landing through
+  `AppNavigation.showCoaches(_:pushing:)`, the info line "Booking <id> opened from <source> on <pane>", then
+  for the coach's side with a coach in the store one `CoachProfileStore.loadIfStale(quietly: true)`); no
+  change is recorded. The quiet read reports nothing to the shared popup.
 
 ## Verification
 
@@ -519,3 +645,49 @@ as the concrete type, over the two stores behind their protocols (`BookingsStore
   (`xcodebuild` had lost the simulator service system-wide; `docs/notes/build-test-and-simulator.md`, same
   date). The tree compiles for all three targets and lints; the unit and UI numbers of the suites named in the
   two bullets above are owed after a reboot.
+- The corrections round (2026-12-13), under `./scripts/ci.sh unit`; this entry names what pins each fact
+  and claims no run. `StartsFlight` has no suite of its own: it is pinned through the two pages that hold
+  one, with the repository's reads held and released by the tests. `CoachScheduleReadsTests`
+  (`lilyTests/Coaches/CoachScheduleReadsTests.swift`):
+  `aMoveOntoAWeekWhoseReadAheadIsOutWaitsForItAndAsksForNothingTwice` (the read asked for behind one that
+  is out decides anew), `aFingerCrossingTheHalfWayPointBackAndForthMakesOneRequest`,
+  `aMoveTakesDownNoReadThatIsOut` (a cancelled caller takes no request down),
+  `aReadThatFailsAfterThePageMovedOnIsToldToNobody`, `thePageThatLeavesTheScreenEndsWhatIsOut` (`end()`)
+  and `aReloadWaitsForTheWeekOnScreenAndTheReadAheadFollows` (`follow`); `NewTimeWeeksTests`
+  (`lilyTests/Coaches/NewTimeWeeksTests.swift`):
+  `aMoveOntoAWeekWhoseReadAheadIsOutWaitsForItAndAsksForNothingTwice`,
+  `aRefusedProposalIsNotHeldByTheReadAhead` and `thePageThatLeavesTheScreenEndsWhatIsOut`;
+  `CoachScheduleViewModelTests.aCancelledCallerAsksForNothing`. No suite drives `StartsFlight` by itself,
+  so its rules are pinned only as far as these pages exercise them. A coach's link on either host:
+  `CoachShareLinkTests` (the link's shape on both hosts) and `LinkHostsRoutingTests`
+  (`lilyTests/Navigation/LinkHostsRoutingTests.swift`,
+  `aCoachsLinkOnTheOtherHostShowsThePageThatStands`), beside `CoachLinkRouterTests`, with
+  `lilyUITests/LilyCoachesTests+FormerHostLink.swift`
+  (`testACoachLinkOnTheFormerHostOpensThatCoachsPage`) on screen. The four notices the round added are
+  opened through `BookingNoticeOpener` as every notice is: `UntoldChangeNoticeOpeningTests` and
+  `BookingWithdrawnNoticeTests` under `lilyTests/Inbox`
+  ([`../../Inbox/Models/EGM.md`](../../Inbox/Models/EGM.md)).
+- (2026-12-14, after the judges looked) Under `./scripts/ci.sh unit`: `BookingNoticeOpenerReadTests`
+  (`lilyTests/Coaches/BookingNoticeOpenerReadTests.swift`, a real opener over a fake own-coach store):
+  `whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter` (a row of Activity for a coach the store holds: at the
+  moment of the store's one `loadIfStale()` (since 2026-12-15 one quiet load, counted apart on the double)
+  the session already stands on the path and the profile sheet is
+  down, no `reload()`, no change recorded, one "Booking b9 opened from Activity" line; a notification for
+  the same caller is read first and then landed, with the change recorded) and
+  `aRowOfSomeoneTheStoreKnowsNoCoachOfIsAskedAboutFirst` (one `reload()`, then the Coaching pane). The older
+  suites of the opener stand (`BookingNoticeOpenerTests`, `PackNoticeOpenerTests`). Not pinned: the same
+  order for a pack's card, and the wait a tap on an Activity row still has on a simulator, which is the
+  landing drawing the Coaches root and the session's page and no read
+  ([`../../Profile/EGM.md`](../../Profile/EGM.md)). No run and no numbers are recorded here.
+- (2026-12-15, the last wave) Under `./scripts/ci.sh unit`; no run and no numbers are recorded here.
+  `BookingNoticeOpenerReadTests` has three tests now: `whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter`
+  goes through `openRow` for the row and pins that the read behind the landing is the quiet one (one quiet
+  load on `SpyCoachProfileStore`, "one popup is enough") while news is read as before;
+  `aRowsBookingTravelsWithTheSessionsPage` (the page is pushed with the row's booking, on either side, and
+  the row is no news); `aRowOfSomeoneTheStoreKnowsNoCoachOfIsAskedAboutFirst`. Through the composition root:
+  `AppDependenciesActivityTests.aGivenSessionsRowShowsItsPageOverCoachingWithTheRowsBooking` and
+  `aTakenSessionsRowShowsItsPageOverMySessionsAndLowersTheProfileSheet` (`lilyTests/App`). UI:
+  `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave` (the page over Coaching with what the
+  row showed on it). Not pinned: a failed quiet read behind a landing and who then tells it. Known and left:
+  the wait a tap on an Activity row still has on a simulator (the landing's own drawing), and a notice
+  tapped while the request's sheet stands on the schedule page, which was not filmed.

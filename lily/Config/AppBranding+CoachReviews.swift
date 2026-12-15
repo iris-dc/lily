@@ -19,7 +19,9 @@ nonisolated extension AppBranding.Coaches {
         static var report: String { localized("Report review") }
     }
 
-    /// A notice about a booking: the inbox's five cards, the Chats row's caption and the chat's request card.
+    /// A notice about a booking's own course (asked, answered, called off, a reminder): the inbox's cards, the
+    /// Chats row's caption and the chat's request card. What changes a session, and a request that lapsed, are
+    /// `BookingUpdate`'s.
     enum Notice {
         static var requestedTitle: String { localized("Session request") }
         static var approvedTitle: String { localized("Session confirmed") }

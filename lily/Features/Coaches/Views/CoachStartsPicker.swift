@@ -1,18 +1,21 @@
 import SwiftUI
 
-/// A week of a coach's starts to pick one from: what the page stands over the grid (the offer being booked, the
-/// session being moved), the week of the device's calendar between the ways to the weeks around it, and the grid
-/// of starts, free ones to choose from and taken ones dim, with its legend and, where the device's clock is not
-/// the coach's, whose clock the times are on. What stands over the grid, the week's header and its days stand
-/// from the first frame; the starts fade in under them when they answer. The schedule behind "Book a session"
-/// and the page where a session's new time is picked both draw it; the model decides what is on screen.
+/// The weeks of a coach's starts to pick one from: what the page stands over the grid (the offer being booked,
+/// the session being moved), the week of the device's calendar between the ways to the weeks around it, and the
+/// grid of starts, free ones to choose from and taken ones dim, with its legend and, where the device's clock is
+/// not the coach's, whose clock the times are on. The weeks lie side by side as pages (`CoachWeekPager`): an
+/// arrow slides the next one in, a sideways drag on the grid carries it, and the header's dates follow the week
+/// on screen. What stands over the grid, the week's header and the legend stand still: only a week's days and
+/// starts slide (`CoachStartsPage`), and its starts fade in under its days when they answer. The rows end in a
+/// fade above the legend and under the head of the day columns, so no start is cut by an edge. A move rebuilds
+/// no page: each page reads its own week and is drawn again only when that week's starts or the choice in it
+/// change. The schedule behind "Book a session" and the page where a session's new time is picked both draw
+/// it; the model decides what is on screen.
 struct CoachStartsPicker<Top: View>: View {
     let model: any CoachStartsPicking
     /// What the page stands over the week's header.
     @ViewBuilder let top: () -> Top
     @Environment(\.dynamicTypeSize) private var typeSize
-
-    private typealias Copy = AppBranding.Coaches.Schedule
 
     private var format: SessionTimeFormat { SessionTimeFormat(calendar: model.calendar) }
 
@@ -20,39 +23,45 @@ struct CoachStartsPicker<Top: View>: View {
         layout
     }
 
-    /// The page's top, the week's header and the day columns' head stay in place and only the rows scroll, so a
-    /// start far down the day still stands under its date. At the accessibility type sizes the head alone would
-    /// fill the screen, so there everything scrolls and each day carries its own date.
+    /// The page's top, the week's header and the legend stay in place; between them the weeks page sideways,
+    /// each with the head of its day columns in place over rows that scroll, so a start far down the day still
+    /// stands under its date. At the accessibility type sizes the head alone would fill the screen, so there
+    /// everything scrolls as one page, each day carries its own date, the legend ends the page, and another
+    /// week takes the place of the one on screen where it stands: a page that scrolls whole has no room of its
+    /// own for weeks to slide through.
     @ViewBuilder private var layout: some View {
         if typeSize.isAccessibilitySize {
-            scrolling {
+            ScrollView {
                 VStack(spacing: DesignTokens.Spacing.lg) {
                     head
-                    week
+                    CoachWeekStarts(model: model,
+                                    week: model.week,
+                                    state: model.state(of: model.week),
+                                    chosen: model.week.choice(model.selectedStart),
+                                    carriesLegend: true)
                 }
                 .padding(.top, DesignTokens.Spacing.sm)
+                .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                // Clear of the fade the page ends in above the bar, so the last line is read at full strength.
+                .padding(.bottom, DesignTokens.Spacing.lg + DesignTokens.Layout.pinnedBarFadeHeight)
             }
+            .refreshable { await model.reload() }
+            // The mask reaches under the navigation bar, where the page scrolls on; only its bottom edge fades.
+            .mask { BottomEdgeFade().ignoresSafeArea(edges: .top) }
         } else {
-            VStack(spacing: DesignTokens.Spacing.md) {
-                VStack(spacing: DesignTokens.Spacing.lg) {
-                    head
-                    dayHeader
-                }
-                .padding(.horizontal, DesignTokens.Layout.screenMargin)
-                .padding(.top, DesignTokens.Spacing.sm)
-                scrolling { week }
+            VStack(spacing: DesignTokens.Spacing.lg) {
+                head
+                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                CoachWeekPager(weeks: model.weeks, shown: model.week, onShow: { model.show($0) }, page: { week in
+                    CoachStartsPage(model: model, week: week)
+                        .equatable()
+                })
+                legend
+                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
             }
+            .padding(.top, DesignTokens.Spacing.sm)
+            .padding(.bottom, DesignTokens.Spacing.sm)
         }
-    }
-
-    private func scrolling(@ViewBuilder _ content: () -> some View) -> some View {
-        ScrollView {
-            content()
-                .padding(.horizontal, DesignTokens.Layout.screenMargin)
-                // Clear of the fade the bar's foot begins with, so the last line is read at full strength.
-                .padding(.bottom, DesignTokens.Spacing.lg + DesignTokens.Layout.slotBarFade)
-        }
-        .refreshable { await model.reload() }
     }
 
     /// The page's top and the week's header.
@@ -63,16 +72,14 @@ struct CoachStartsPicker<Top: View>: View {
         }
     }
 
-    /// The day columns' head. The week's days are known before its starts are, so it stands through every state
-    /// and nothing under it moves; a day turns on when the answer holds a start on it.
-    private var dayHeader: some View {
-        CoachWeekDayHeader(grid: headGrid, format: format)
-            .animation(.arrival, value: model.state.phase)
-    }
-
-    private var headGrid: WeekGrid {
-        if case .grid(let grid) = model.state { return grid }
-        return WeekGrid(span: model.week)
+    /// What a cell's look means, for the week on screen and only while it holds starts. It keeps its room
+    /// through every state, so the pages over it never change height as the weeks turn.
+    private var legend: some View {
+        let shows = model.state(of: model.week).phase == .grid
+        return CoachStartsLegend(model: model, week: model.week)
+            .opacity(shows ? 1 : 0)
+            .animation(.arrival, value: shows)
+            .accessibilityHidden(!shows)
     }
 
     /// `nil` where there is no such week to show, which turns the arrow off.
@@ -84,85 +91,5 @@ struct CoachStartsPicker<Top: View>: View {
     private var nextWeek: (() -> Void)? {
         guard model.canShowNextWeek else { return nil }
         return { model.showNextWeek() }
-    }
-
-    /// What the week holds, one state fading into the next where it stands.
-    private var week: some View {
-        weekContent
-            .arrivalFade(on: model.state.phase)
-    }
-
-    @ViewBuilder private var weekContent: some View {
-        switch model.state {
-        case .loading:
-            LoadingSpace()
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DesignTokens.Spacing.xxl)
-        case .grid(let grid):
-            VStack(spacing: DesignTokens.Spacing.md) {
-                starts(of: grid)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AccessibilityIdentifiers.coachWeekGrid)
-                CoachGridLegend(items: [.init(look: .free, title: Copy.free),
-                                        .init(look: .taken, title: Copy.taken),
-                                        .init(look: .chosen, title: Copy.yourPick)])
-                    .padding(.top, DesignTokens.Spacing.xs)
-                if model.showsOwnZone {
-                    Text(Copy.zoneNote(format.zoneName))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-            }
-        case .empty:
-            EmptyStateView(symbolName: DesignTokens.Symbols.game, title: Copy.emptyTitle, message: Copy.emptyMessage)
-        case .failed:
-            EmptyStateView.loadFailed(title: Copy.loadFailedTitle,
-                                      message: AppBranding.Groups.loadFailedMessage,
-                                      actionTitle: AppBranding.Groups.tryAgain) {
-                Task { await model.reload() }
-            }
-        }
-    }
-
-    /// Seven columns while a time fits a column; day by day at the accessibility type sizes.
-    @ViewBuilder
-    private func starts(of grid: WeekGrid) -> some View {
-        if typeSize.isAccessibilitySize {
-            CoachWeekDaysView(grid: grid, format: format) { slot($0, day: $1, row: $2) }
-        } else {
-            CoachWeekGridView(grid: grid, format: format) { slot($0, day: $1, row: $2) }
-        }
-    }
-
-    /// A free start is a button that chooses it; a taken one says so and does nothing; the rest is a closed cell.
-    @ViewBuilder
-    private func slot(_ cell: WeekGrid.Cell, day: Int, row: ClockTime) -> some View {
-        switch cell {
-        case .free(let start):
-            let isChosen = model.isSelected(cell)
-            Button {
-                model.select(cell)
-            } label: {
-                CoachSlotCell(look: isChosen ? .chosen : .free, label: format.cellTime(start))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(spoken(start))
-            .accessibilityAddTraits(isChosen ? .isSelected : [])
-            .accessibilityIdentifier(AccessibilityIdentifiers.coachSlot(day: day, time: row.wireText, isFree: true))
-        case .taken(let start):
-            CoachSlotCell(look: .taken, label: format.cellTime(start))
-                .accessibilityElement()
-                .accessibilityLabel(AppBranding.Groups.caption([spoken(start), Copy.taken]))
-                .accessibilityIdentifier(AccessibilityIdentifiers.coachSlot(day: day, time: row.wireText, isFree: false))
-        case .closed, .open, .requested, .booked, .proposed:
-            CoachSlotCell(look: .closed)
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// A start as VoiceOver reads its cell: the day and the full time.
-    private func spoken(_ start: Date) -> String {
-        [format.day(start), format.time(start)].joined(separator: Copy.dayTimeSeparator)
     }
 }

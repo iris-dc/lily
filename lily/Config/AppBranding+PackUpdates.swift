@@ -27,6 +27,10 @@ nonisolated extension AppBranding.Coaches {
         static func declined(by coach: String, offer: String) -> String {
             localized("\(coach) declines the \(offer) pack")
         }
+        /// "Piotr withdraws the request for the Lesson pack": to the coach, the request taken back unanswered.
+        static func withdrawn(by person: String, offer: String) -> String {
+            localized("\(person) withdraws the request for the \(offer) pack")
+        }
         /// "Marta closes the Lesson pack": to the other side, whichever closed it.
         static func closed(by person: String, offer: String) -> String {
             localized("\(person) closes the \(offer) pack")

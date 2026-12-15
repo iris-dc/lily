@@ -112,6 +112,8 @@ extension LilyCoachBookingTests {
         let waiting = app.staticTexts[NewTimeIDs.waiting]
         XCTAssertTrue(waiting.waitForExistence(timeout: 10), "whose page says that the new time waits")
         XCTAssertEqual(waiting.label, "Waiting for Aylin")
+        let words = app.staticTexts[NewTimeIDs.title].frame.height
+        XCTAssertGreaterThan(waiting.frame.height, words, "in the outline a waiting pack's mark has, not as a bare line")
         XCTAssertEqual(app.staticTexts[NewTimeIDs.title].label, "You proposed a new time")
         XCTAssertFalse(app.buttons[NewTimeIDs.action].exists, "nobody proposes beside a proposal that stands")
     }

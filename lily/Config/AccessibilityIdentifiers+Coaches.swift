@@ -47,13 +47,12 @@ nonisolated extension AccessibilityIdentifiers {
     static let sessionsCalledOff = "sessions-called-off"
     static let sessionsPast = "sessions-past"
 
-    /// Becoming a coach: the final step's button, the about fields, the place fields.
+    /// Becoming a coach: the final step's button, the about fields, the area's search field and its map row.
     static let coachWizardSubmit = "coach-wizard-submit"
     static let coachName = "coach-name"
     static let coachHeadline = "coach-headline"
     static let coachAbout = "coach-about"
     static let coachPlaceName = "coach-place-name"
-    static let coachPlaceDetail = "coach-place-detail"
     static let coachPlaceMap = "coach-place-map"
     /// The offers list and the offer's editor.
     static let coachOfferAdd = "coach-offer-add"
@@ -106,10 +105,6 @@ nonisolated extension AccessibilityIdentifiers {
     /// One card per request on the Coaching pane, with its actions.
     static func coachingRequest(_ id: String) -> String {
         "coaching-request-\(id)"
-    }
-
-    static func coachingPerson(_ id: String) -> String {
-        "coaching-person-\(id)"
     }
 
     static func coachingApprove(_ id: String) -> String {

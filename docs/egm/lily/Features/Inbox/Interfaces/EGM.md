@@ -67,7 +67,10 @@ That the protocol stands here while its implementer and its sibling stand under 
   What a card says of its tap is where the tap would land now: `openLabel(for:)` is
   `AppBranding.Coaches.PackUpdate.open(pane(for: role))`, "Open my coaching" for the Coaching pane and "Open my
   sessions" for any other (`lily/Config/AppBranding+PackUpdates.swift`), read off the same `pane(for:)` the
-  landing asks once it has settled the caller's coach
+  landing asks once it has settled the caller's coach (since 2026-12-14 a card's landing, which is no news,
+  asks it without reading the coach first where the store holds one, and reads the coach behind the landing;
+  a notice's still settles the coach first:
+  `lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land`)
   `[lily/Features/Inbox/Interfaces/PackNoticeOpening.swift:PackNoticeOpening.openLabel]`.
 - What the one implementation makes of the two requirements (2026-12-12, Phase 4;
   `lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener`): `pane(for:)` is

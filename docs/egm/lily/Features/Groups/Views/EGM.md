@@ -134,6 +134,13 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `GroupInfoDestination`, `EventGroupRef`, `ChatDestination`, `DiscoverGroupsDestination`, `UserProfileDestination`,
   `TournamentDestination`, `DiscoverTournamentsDestination`, `EventDestination` (2026-11-15)
   [`lily/Features/Groups/Views/GroupDestinations.swift`:`groupDestinations`].
+- **2026-12-13.** `GroupDraftForm`'s type row is Core's `FoldedTypePicker(caption: Copy.eventType, anyTitle:
+  Copy.anyType, selection: .oneOrAny(draft.type), onSelect: { draft.type = $0 }, identifiers:)` with the
+  identifiers `create-group-type-any`, `create-group-type-search`, `create-group-type-expand` and
+  `create-group-type-<wire name>` (`AccessibilityIdentifiers+FoldedTypes.swift`); it was every sport at once as
+  `EventTypeChips` under a `CaptionedControl` [`lily/Features/Groups/Views/GroupDraftForm.swift:GroupDraftForm.typeChoice`]. Discover's
+  type filter (`TypeFilterButton`, Core) draws its panel as type bubbles and opens on the chosen sport
+  (`docs/egm/lily/Core/UI/Components/EGM.md`).
 
 ## Invariants
 
@@ -286,6 +293,16 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   [`lily/Features/Groups/Views/GroupRow.swift`:`GroupRow`] [`lily/Features/Groups/Views/HostedInLine.swift`:`HostedInLine`].
 - No file branches on `LayoutMode`; adaptive layout is delegated to `AdaptiveCardGrid`, `TileCarousel` and `TileGrid`
   [`lily/Features/Groups/Views/GroupCarousel.swift`:`GroupCarousel`].
+- **2026-12-13.** The group form folds its sports as the event's edit form folds its type: "Any type", the
+  head of the list and whatever is chosen, a search, and "See all" for the rest, so a choice is never hidden
+  and the form does not grow by a screen of circles. The picker draws its own caption, so the fold stays one
+  `Form` row whose identity changes with it and nothing slides. One sport or none: `nil` (the "any" entry) is
+  written to `draft.type` like a type [`lily/Features/Groups/Views/GroupDraftForm.swift:GroupDraftForm.typeChoice`].
+- **2026-12-14.** `DiscoverGroupsView` keeps its bottom safe area in `@State footInset` (`onGeometryChange` of
+  `safeAreaInsets.bottom`) and hands it to `TypeFilterButton(typeFilter:identifier:footInset:)`, so the type
+  panel ends above the tab bar (`DropdownPanelRoom`, `docs/egm/lily/Core/UI/Layout/EGM.md`)
+  [`lily/Features/Groups/Views/DiscoverGroupsView.swift:DiscoverGroupsView`]. The group form's folded picker is four across on a
+  phone and keeps the chosen sport in sight while a search is typed; nothing in `GroupDraftForm` changed for it.
 
 ## Side Effects
 
@@ -335,3 +352,9 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `LilyGroupsTests.testTheHostedInCardOpensTheGroupsDetail`, 2026-12-10; a group chat's row on Chats and its info
   screen by `LilyGroupChatTests`) and checked by screenshot on a simulator per `AGENTS.md`; the
   cross-fades and the arrival fades have no test of their own.
+- **2026-12-13.** No walk opens the folded picker on the group form; its rule is pinned in Core
+  (`TypeSelectionTests.aFoldedListOfAChoiceLeftOpenIsTheHeadAlone`,
+  `EventTypeChipSubsetTests`). Discover's panel: `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport`
+  (`lilyUITests/LilyDiscoverTests+TypePanel.swift`).
+- **2026-12-14.** `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` asserts that the panel
+  (`filter-panel`) ends above the tab bar; `lilyTests/UI/DropdownPanelRoomTests.swift` pins the rule.

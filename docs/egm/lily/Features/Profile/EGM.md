@@ -30,19 +30,26 @@ level; the six subdirectories below hold them.
   `updateDisplayName(_:)`, `updateBio(_:)` and `updateInterests(_:)` (`PUT /api/profile`, one field each);
   `ProfileFieldDraft`, what the two text editors' drafts share; `DisplayNaming` (2026-12-08), the caller's
   display name as a screen outside Profile needs it (`chosenName`, `loadIfNeeded()`, `rename(to:)`,
-  `noteNameIsUnset()`), for the coach screens.
+  `noteNameIsUnset()`), for the coach screens; `SessionHistoryReading` (2026-12-13), the caller's finished
+  coach sessions as Activity needs them (`sessions(now:)`, `load()`, `open(_:)`).
 - Models: [./Models/EGM.md](./Models/EGM.md) - `Profile` (`userId`, `displayName`, `createdAt`, `bio?`, `interests?`:
   absent until the account answered, empty for the answer none), `ProfileUpdateRequest` (`displayName?`, `bio?` or
   `interests?`, the absent ones left out), `DisplayNameDraft` and `AboutDraft` (the
   typed text and its issues against `AppConfig.DisplayName` / `AppConfig.About`), the profile sheet's push values
   (`SettingsDestination`, `ActivityDestination`, `ProfileEditor`, `SignInDestination`) and `LegalDocument` (terms
-  or privacy, mapped back from the sign-up footnote's link tokens; 2026-12-03).
+  or privacy, mapped back from the sign-up footnote's link tokens; 2026-12-03); `ActivitySession` (2026-12-13),
+  one finished coach session and the side the caller was on, with the rule of which bookings are history.
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteProfileRepository` (the four calls)
   and `MockProfileRepository` (Laurel's rules in memory: the default name on the first read, or the
   `startingName` the mock was built with (2026-12-08, for the mock caller who is a coach already), a rename
   trimmed and cut, a
   bio trimmed and cut and cleared by a blank, interests stored each once in the backend's order; a mock account starts
-  with the answer none, or unanswered under `asksInterests`, `-mock-interests`).
+  with the answer none, or unanswered under `asksInterests`, `-mock-interests`); `SessionHistoryReader`
+  (2026-12-13), Activity's finished coach sessions over the coaches' stores: the sessions taken read off the
+  bookings store, the ones given read with each load, a list that never answered thrown as unread, a row led
+  to its session's page the way a notice is. Since 2026-12-15 a failure it throws is taken from the store
+  that kept it, so no later read of that store tells it again, and a row hands its booking on, so the page
+  of a session the caller gave opens whole.
 - State: [./State/EGM.md](./State/EGM.md) - `ProfileStore`, the one source of the caller's profile: loaded once per
   signed-in session (when Profile opens, or by the interests prompt for an account that registered on this device:
   after a registration on the landing, or beside the shell's sync under a first-frame interests page),
@@ -53,7 +60,9 @@ level; the six subdirectories below hold them.
   read) and `onRenamed`, called after a rename landed while the caller who renamed is still the caller, which
   the composition root points at the caller's own coach.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `ProfileFieldViewModel<Draft>`, the editors' shared
-  `DraftSubmitting` model over the store, as `DisplayNameViewModel` and `AboutViewModel`.
+  `DraftSubmitting` model over the store, as `DisplayNameViewModel` and `AboutViewModel`; `ActivityViewModel`,
+  the caller's history, which since 2026-12-13 reads the finished coach sessions beside the games and the
+  tournaments (one wait, one retry) and folds its three sections with `ListFold`.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `ProfileView` (the profile's name or the guest prompt, Sign in, a guest's
   feedback gated behind an account), `SettingsScreen` (pushed from the signed-in root: language, currency, contact,
   the privacy policy and the terms of use each pushed in place (owner correction and decision 2026-11-08), Sign out,
@@ -68,4 +77,6 @@ level; the six subdirectories below hold them.
   `CurrencyRow` over the shared `SettingsChoiceRow` popover card. `ProfileView` also shows `InterestsRow` and
   pushes `InterestsScreen`, both from `lily/Features/Interests/Views`. Since 2026-12-03 the editors, the delete
   flow and the guest's sign-in are pages pushed on the profile sheet's stack (`…Sheet` types presented over it
-  before): a sheet never presents another sheet.
+  before): a sheet never presents another sheet. Since 2026-12-13 `ActivityScreen` draws a third section,
+  `ActivitySessionsSection` ("Past sessions", only while there are any), whose rows leave the sheet for the
+  session's page on the Coaches tab.

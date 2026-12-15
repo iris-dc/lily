@@ -4,9 +4,10 @@ import Foundation
 /// it; `PUT /api/me/coach` takes all of it at once, but for the name the coach is listed under, which is the
 /// account's display name and is saved through the profile. `issues` mirrors the backend's limits
 /// (`AppConfig.Coaches`), so a draft that passes never earns a 400; `nameIssues` judges the name by the profile's
-/// own limits. The place is kept as every create draft keeps one (`PlacePickingDraft`): a typed name counts only
-/// once it was chosen, from a suggestion or on the map.
-nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
+/// own limits. Where the coach works is an area, which every coach has and is found by: a spot picked as every
+/// create draft's is (`CoachAreaDraft`). A venue is theirs to name or to leave out, a named one needs a spot
+/// that was chosen as a venue's, and a meeting point goes only with a venue.
+nonisolated struct CoachDraft: Hashable, Sendable {
     enum Issue: CaseIterable, Hashable, Sendable {
         case nameMissing
         /// The name every account starts under until its owner picks one: no name of one's own.
@@ -22,12 +23,15 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         case offerNameMissing
         case offerNameTooLong
         case offerLengthInvalid
-        case placeNameMissing
+        /// The venue's name is longer than the backend takes.
         case placeNameTooLong
+        /// No area: the draft has no spot at all.
         case coordinateMissing
-        /// A typed name beside a spot the user never chose: no tapped suggestion still naming the field and no
-        /// spot set on the map.
+        /// A spot the coach never chose: no tapped suggestion still standing for it and none set on the map.
         case placeNotChosen
+        /// A venue is named over a spot that is an area's alone: a town's centre, or a spot stored without a
+        /// venue, which the backend keeps coarse.
+        case venueSpotNotSet
         case meetingPointTooLong
         case hoursInvalid
         case tooManyHoursRules
@@ -39,16 +43,22 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
     var headline = ""
     var about = ""
     var types: [EventType] = []
-    var locationName = ""
-    /// The optional line under the address (the court, the entrance), appended to the stored name on the wire.
-    var locationDetail = ""
-    var coordinate: Coordinate?
-    /// Whether the user chose `coordinate` on the map (or edits a stored coach); never on the wire.
-    var spotPickedOnMap = false
-    /// The name whose suggestion produced `coordinate`; never on the wire.
-    var suggestedName: String?
-    /// Where exactly the coach meets people at the place ("Clubhouse door, court 3"), as typed; blank is none.
+    /// The area the coach works in, as the picker holds it; its spot alone is stored.
+    var area = CoachAreaDraft()
+    /// The venue's name as typed; blank is none, which the wire leaves out.
+    var venueName = ""
+    /// The venue's name as the stored coach has it, for an edit: a field that still reads so was not typed in
+    /// this draft. Never on the wire.
+    var storedVenueName: String?
+    /// The name the last tapped venue gave the field: one that still reads so goes with the next suggestion.
+    /// Never on the wire.
+    var suggestedVenueName: String?
+    /// Where exactly the coach meets people at the venue ("Clubhouse door, court 3"), as typed; blank is none,
+    /// and without a venue it is not sent whatever it holds.
     var meetingPoint = ""
+    /// The meeting point as the stored coach has it, for an edit: words that still read so describe the stored
+    /// venue and were not typed in this draft. Never on the wire.
+    var storedMeetingPoint: String?
     /// IANA id of the zone the hours are local to: the device's for a new coach, the stored one on an edit.
     var timeZone: String
     var offers: [CoachOffer] = []
@@ -66,12 +76,11 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         headline = coach.headline
         about = coach.about
         types = coach.types
-        // A stored name that carries a detail suffix stays the address whole; the detail line starts empty.
-        locationName = coach.locationName
-        coordinate = coach.coordinate
-        // The stored spot is the coach's choice: an edited name alone must not move them on the map.
-        spotPickedOnMap = true
+        area = CoachAreaDraft(stored: coach.coordinate, hasVenue: coach.venueName != nil)
+        venueName = coach.venueName ?? ""
+        storedVenueName = coach.venueName
         meetingPoint = coach.meetingPoint ?? ""
+        storedMeetingPoint = coach.meetingPoint
         timeZone = coach.timeZone
         offers = coach.offers
         weeklyHours = coach.weeklyHours ?? []
@@ -80,25 +89,48 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
 
     var trimmedDisplayName: String { displayName.trimmed }
     var trimmedHeadline: String { headline.trimmed }
-    /// The typed address alone; the wire carries `composedLocationName`.
-    var trimmedLocationName: String { locationName.trimmed }
-    /// The meeting point as it is stored; `nil` for a blank one, which the wire leaves out.
-    var trimmedMeetingPoint: String? { meetingPoint.nonBlankTrimmed }
+    /// The area's spot: where the coach is found from, and the venue's own spot when one is named.
+    var coordinate: Coordinate? { area.coordinate }
+    /// The venue's name as it is stored; `nil` for a blank one, which the wire leaves out.
+    var trimmedVenueName: String? { venueName.nonBlankTrimmed }
+    /// The meeting point as it is stored; `nil` for a blank one and for any without a venue, which the wire
+    /// leaves out.
+    var trimmedMeetingPoint: String? { trimmedVenueName == nil ? nil : meetingPoint.nonBlankTrimmed }
     /// The offers with their names as they are stored, each with the packs it lists.
     var trimmedOffers: [CoachOffer] {
         offers.map { CoachOffer(id: $0.id, name: $0.name.trimmed, minutes: $0.minutes, price: $0.price, packs: $0.packs) }
     }
 
     /// Every rule of the coach's route the draft breaks, in the order the wizard's pages ask: sports, about, offers,
-    /// place with its meeting point, hours. The name is not this route's: `nameIssues`.
+    /// the area, the venue with its spot and its meeting point, hours. The name is not this route's: `nameIssues`.
     var issues: [Issue] {
-        typeIssues + textIssues + offerIssues + placeIssues + meetingPointIssues + hoursIssues
+        typeIssues + textIssues + offerIssues + areaIssues + venueSpotIssues + venueIssues + meetingPointIssues
+            + hoursIssues
     }
 
-    /// What the meeting point breaks: its length, counted as the backend counts it. Apart from the place's own
-    /// issues, since its line stands under its own field.
+    /// What the area breaks: there is no spot, or the one there is was only proposed.
+    var areaIssues: [Issue] {
+        if area.coordinate == nil { return [.coordinateMissing] }
+        return area.isChosen ? [] : [.placeNotChosen]
+    }
+
+    /// What a named venue breaks about its spot: the area is chosen, but its spot was never chosen as a venue's,
+    /// so the pin, the directions and the calendar would lead to the middle of an area. Its line stands under
+    /// the map's row, which is where it is put right.
+    var venueSpotIssues: [Issue] {
+        trimmedVenueName != nil && area.isChosen && !area.pinsVenue ? [.venueSpotNotSet] : []
+    }
+
+    /// What the venue breaks: the length of its name. Apart from the area's issues, since its line stands under
+    /// its own field.
+    var venueIssues: [Issue] {
+        venueName.trimmed.wireLength > AppConfig.Coaches.locationNameMaxLength ? [.placeNameTooLong] : []
+    }
+
+    /// What the meeting point breaks: its length, counted as the backend counts it, and only where it is sent,
+    /// with a venue. Its line stands under its own field too.
     var meetingPointIssues: [Issue] {
-        meetingPoint.trimmed.codePointCount > AppConfig.Coaches.meetingPointLimit ? [.meetingPointTooLong] : []
+        (trimmedMeetingPoint?.codePointCount ?? 0) > AppConfig.Coaches.meetingPointLimit ? [.meetingPointTooLong] : []
     }
 
     /// What the name breaks: the profile's own rule (`DisplayNameDraft`), and the backend's for a coach, who is
@@ -113,13 +145,13 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         }
     }
 
-    /// Whether what `payload` would send equals what `coach` holds: how a save whose answer was lost is recognised
-    /// as landed.
+    /// Whether `coach` holds what a save of this draft stores: how a save whose answer was lost is recognised as
+    /// landed. The spot is judged by the rule of what a save keeps of it (`isStored(_:as:)`).
     func matches(_ coach: Coach) -> Bool {
-        guard let coordinate else { return false }
+        guard let coordinate = area.coordinate else { return false }
         return coach.headline == trimmedHeadline && coach.about == about.trimmed && coach.types == types
-            && coach.locationName == composedLocationName && coach.coordinate == coordinate && coach.timeZone == timeZone
-            && coach.meetingPoint == trimmedMeetingPoint
+            && coach.venueName == trimmedVenueName && isStored(coordinate, as: coach.coordinate)
+            && coach.timeZone == timeZone && coach.meetingPoint == trimmedMeetingPoint
             && coach.offers == trimmedOffers && coach.weeklyHours == weeklyHours && coach.listed == listed
     }
 
@@ -144,19 +176,6 @@ nonisolated struct CoachDraft: Hashable, Sendable, PlacePickingDraft {
         let longestName = AppConfig.Coaches.offerNameLength.upperBound
         if offers.contains(where: { $0.name.trimmed.wireLength > longestName }) { found.append(.offerNameTooLong) }
         if offers.contains(where: { !$0.hasValidLength }) { found.append(.offerLengthInvalid) }
-        return found
-    }
-
-    /// What the place itself breaks: its name and its spot.
-    var placeIssues: [Issue] {
-        var found: [Issue] = []
-        if trimmedLocationName.isEmpty { found.append(.placeNameMissing) }
-        if composedLocationName.wireLength > AppConfig.Coaches.locationNameMaxLength { found.append(.placeNameTooLong) }
-        if coordinate == nil {
-            found.append(.coordinateMissing)
-        } else if !trimmedLocationName.isEmpty, !placeChosen {
-            found.append(.placeNotChosen)
-        }
         return found
     }
 

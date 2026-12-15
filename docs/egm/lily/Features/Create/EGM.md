@@ -18,7 +18,7 @@ so each page stays generic over its own kind's view model alone. `State/` holds 
 observable model (generic over the three kind view-model types; only the composition root names them), `Views/` the
 chrome — the `NavigationStack` shell (`WizardShell`, which `CreationWizardView` fills), the shared step scaffold
 with its progress mark, the caption under every step
-title and entrance motion, the searchable type grid and the per-step copy map — and `Views/Event|Group|Tournament`
+title and entrance motion, the searchable type grid (type bubbles since 2026-12-13) and the per-step copy map — and `Views/Event|Group|Tournament`
 the kinds' one-idea glass pages
 (7, 6 and 9). Since 2026-12-07 the chrome is generic over a flow's step, and the become-a-coach flow of the Coaches
 feature is the second flow that wears it (`CoachWizardStep`, `CoachWizardModel`, `CoachWizardView`;
@@ -56,7 +56,10 @@ reads auth — the guest substitution stays with `CreateIntentPolicy` in Events 
   form-sheet-otherwise split and the real-dismissal guard every presenting screen shares; `wizardPresenter` for
   any flow since 2026-12-07, `creationWizardPresenter` over it),
   `WizardStepScaffold` (generic over the flow's step since 2026-12-07) with its shared pieces, `WizardPlaceMapRow`
-  with `PlaceMapRowLabel`, the searchable `WizardTypePicker` grid and the per-step copy map
+  with `PlaceMapRowLabel` (which draws the words of Models' `PlaceMapRowText` since 2026-12-14), the
+  searchable `WizardTypePicker` (Core's `TypeBubblePicker` since 2026-12-13, a
+  grid of cards before; searched by the type pickers' one rule since 2026-12-15, so a chosen type is never
+  hidden by a search) and the per-step copy map
   (`WizardStepCopy.swift`, where `CreationStep` conforms to `WizardStep`);
   the step pages under [./Views/Event/EGM.md](./Views/Event/EGM.md), [./Views/Group/EGM.md](./Views/Group/EGM.md)
   and [./Views/Tournament/EGM.md](./Views/Tournament/EGM.md).

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every filter criterion as a full-screen form, like the create forms: type chips, a distance slider, attendee and
+/// Every filter criterion as a full-screen form, like the create forms: type bubbles, a distance slider, attendee and
 /// time-of-day chips, level, dates and open spots, with Reset in the bar while anything is active and Done closing the
 /// sheet. Every change applies at once; Done only closes.
 struct EventFilterSheet: View {
@@ -48,7 +48,8 @@ struct EventFilterSheet: View {
         .readableColumn()
     }
 
-    /// Multi-select behind the compact head-of-list flow; "Any type" is on while nothing is chosen.
+    /// Multi-select in the app's type picker, folded to the head of the list: the bubbles of the interests page at a
+    /// form's size; "Any type" is on while nothing is chosen.
     private var typeChips: some View {
         EventTypeMultiCompactPicker(anyTitle: Copy.anyType,
                                     anyIdentifier: AccessibilityIdentifiers.filterTypeAny,

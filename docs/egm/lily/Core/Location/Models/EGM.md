@@ -54,3 +54,26 @@ road-style distance text.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the suites live under `lilyTests/Location`).
+
+### Corrections of 2026-12-13
+
+- Interface: `Coordinate` gained `distance(from origin: Coordinate?) -> Measurement<UnitLength>?` (metres, `nil`
+  while the user's position is unknown) and `isWithinGrain(ofDecimals decimals: Int, from other: Coordinate) -> Bool`
+  `[lily/Core/Location/Models/Coordinate.swift:Coordinate.distance(from:)]`,
+  `[lily/Core/Location/Models/Coordinate.swift:Coordinate.isWithinGrain]`. `PlaceSuggestion` gained
+  `var isVenue = false` `[lily/Core/Location/Models/PlaceSuggestion.swift:PlaceSuggestion.isVenue]`: the place is
+  one people go to by its name (a club, a hall, a park), not an address or a town.
+- Invariants: `distance(from:)` is the one distance rule every card shares, whatever stands at the spot: it wraps
+  `distance(to:)` and answers nothing without an origin; `Coach.distance(from:)` reads it directly since this date
+  (`Coordinate.swift:distance(from:)`, `CoordinateTests.theDistanceFromAnOriginIsInMetersAndNothingWithoutOne`,
+  which also pins that `EventLocation.distance(from:)` answers the same). `isWithinGrain` is true when both
+  components lie less than one step of `decimals` places (`pow(10, -decimals)`) from the other's: how a spot kept
+  rounded is recognised as the one it was rounded from, whichever way a half went, since this device and the
+  backend part ways on a next decimal of exactly five (`Coordinate.swift:isWithinGrain`,
+  `CoordinateTests.aRoundedSpotLiesWithinTheGrainOfTheOneItCameFrom`; its one caller is
+  `CoachDraft.isStored(_:as:)`). `isVenue` is not part of `PlaceSuggestion.id`, and a suggestion says nothing of
+  the kind unless its maker sets it (`PlaceSuggestion.swift:id`, `isVenue`); a form that keeps a venue's name apart
+  from the spot (`CoachDraft.pickArea`) may take the title of a venue for it.
+- Side Effects: none.
+- Verification: `./scripts/ci.sh unit`; `lilyTests/Location/CoordinateTests.swift` (the two tests named above) and
+  `lilyTests/Location/PlaceSuggestionTests.swift` (`theMockTellsAVenueFromATown`).

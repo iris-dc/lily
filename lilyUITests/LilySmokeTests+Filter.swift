@@ -12,15 +12,6 @@ extension LilySmokeTests {
         XCTAssertTrue(app.navigationBars["Explore"].waitForExistence(timeout: 10), "the guest session is kept too")
     }
 
-    @MainActor
-    private func chooseSport(_ type: String) {
-        app.buttons["events-filter"].tap()
-        let chip = app.buttons["filter-type-\(type)"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "the filter sheet opens on the common sports")
-        chip.tap()
-        app.buttons["Done"].tap()
-    }
-
     /// The sport chosen in the filter narrows the list again after the app was closed and opened, and the screen
     /// says so from the first frame.
     @MainActor
@@ -34,16 +25,16 @@ extension LilySmokeTests {
 
         XCTAssertTrue(app.staticTexts["Sunset 5-a-side"].waitForExistence(timeout: 10), "football stays")
         XCTAssertFalse(app.staticTexts["Pickup at the Cage"].exists, "the basketball game is still filtered out")
-        XCTAssertTrue(app.staticTexts["filter-line-text"].label.contains("Football"), "the line names what is on")
+        XCTAssertTrue(app.buttons["active-filter-open"].label.contains("Football"), "the section names what is on")
         XCTAssertEqual(app.buttons["events-filter"].value as? String, "On")
     }
 
-    /// While the filter narrows Explore the screen says so, above the list and over the map, and the line's Reset
-    /// lifts it.
+    /// While the filter narrows Explore the screen says so, above the list and over the map, where its words open
+    /// the filter's form as they do on the list, and the line's Reset lifts it.
     @MainActor
     func testTheFilterLineSaysWhatIsOnAndResets() {
         relaunchAsGuest()
-        let line = app.staticTexts["filter-line-text"]
+        let line = app.buttons["active-filter-open"]
         XCTAssertTrue(app.staticTexts["Pickup at the Cage"].waitForExistence(timeout: 5))
         XCTAssertFalse(line.exists, "nothing is said at the defaults")
         XCTAssertEqual(app.buttons["events-filter"].value as? String, "Off")
@@ -57,8 +48,15 @@ extension LilySmokeTests {
         showMap()
         XCTAssertTrue(app.staticTexts["Sunset 5-a-side"].waitForNonExistence(timeout: 5), "the list has gone")
         XCTAssertTrue(line.waitForExistence(timeout: 5), "the map says it too")
+        XCTAssertEqual(line.frame.minX, 16, accuracy: 0.5, "from the screen's margin, like the bar's controls over it")
         attachScreenshot(named: "filter-line-map")
-        app.buttons["filter-line-reset"].tap()
+        line.tap()
+        let form = app.navigationBars["Filters"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5), "over the map the section's words open the filter too")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "nothing was changed in the form")
+        app.buttons["active-filter-reset"].tap()
         XCTAssertTrue(line.waitForNonExistence(timeout: 5), "Reset lifts the filter")
         XCTAssertTrue(app.descendants(matching: .any)["Pickup at the Cage"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["events-filter"].value as? String, "Off")

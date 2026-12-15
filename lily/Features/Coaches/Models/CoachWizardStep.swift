@@ -31,7 +31,7 @@ nonisolated enum CoachWizardStep: Hashable, Sendable {
         case .typesMissing, .tooManyTypes: .sports
         case .nameMissing, .nameIsPlaceholder, .nameTooLong, .headlineMissing, .headlineTooLong, .aboutTooLong: .about
         case .offersMissing, .tooManyOffers, .offerNameMissing, .offerNameTooLong, .offerLengthInvalid: .offers
-        case .placeNameMissing, .placeNameTooLong, .coordinateMissing, .placeNotChosen, .meetingPointTooLong: .place
+        case .placeNameTooLong, .coordinateMissing, .placeNotChosen, .venueSpotNotSet, .meetingPointTooLong: .place
         case .hoursInvalid, .tooManyHoursRules: .hours
         }
     }

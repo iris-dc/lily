@@ -34,7 +34,8 @@ is one more entry on the same path, pushed by the session's page it stands over.
 Beside it (2026-12-02) `InviteLinkRouter` keeps the group chat invite link the
 app was opened with until its sheet is done with it; the root presents the sign-in and join sheets from its state
 (`lily/Features/GroupChats/Views/InviteLinkPresenter.swift`). Since 2026-12-11 (Phase 2) the directory also holds
-`AssociatedLink`, the one shape of a link on the app's associated domain (`https://api.iskra.red/...`): what makes
+`AssociatedLink`, the one shape of a link on the app's associated domain (`https://api.iskra.red/...`; two
+domains since 2026-12-13: links are written on `https://iskra.red/...` and taken on both): what makes
 a URL one of the app's own and how one is spelled, shared by the group chat invite link (`GroupChatInviteLink`) and
 the link to a coach's page (`CoachShareLink`), each of which judges the path and the fragment itself. A coach's
 link is not kept and has no router here: `CoachLinkRouter` (`lily/Features/Coaches/Services/CoachLinkRouter.swift`)
@@ -134,9 +135,15 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   (the parts of a URL that is one of the app's own links, `nil` for any other) and
   `static func url(path: String, fragment: String? = nil) -> URL?` (the link at `path` on the app's host)
   [`AssociatedLink.swift:AssociatedLink.parts(of:)`, `AssociatedLink.swift:AssociatedLink.url(path:fragment:)`].
-  Its constants are `AppConfig.AssociatedLinks`: `scheme` (`"https"`), `host` (`"api.iskra.red"`) and
+  Its constants are `AppConfig.AssociatedLinks`: `scheme` (`"https"`), `host` (`"api.iskra.red"`; since
+  2026-12-13 `"iskra.red"`, with `formerHost` `"api.iskra.red"` and `acceptedHosts`, both) and
   `copiedDuration` (2 s, how long Copy reads "Copied" on a sheet that hands a link out)
   [`lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks`].
+- **2026-12-13.** `AssociatedLink`'s two functions keep their signatures. Its constants are now
+  `AppConfig.AssociatedLinks.scheme` (`"https"`), `host` (`"iskra.red"`, the host of every link the app writes),
+  `formerHost` (`"api.iskra.red"`, the API's host, on which links are in people's hands: the app writes none
+  there and opens each one), `acceptedHosts` (`[host, formerHost]`, the associated domains of the app's
+  entitlement) and `copiedDuration` [`lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks`].
 
 ## Invariants
 
@@ -467,7 +474,8 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter.signInDismissed(in:)`].
 - `AssociatedLink.parts(of:)` (2026-12-11, Phase 2) answers the `URLComponents` of a URL that stands on the app's
   own ground and `nil` for any other: the scheme, lower-cased, is `AppConfig.AssociatedLinks.scheme` (`https`); the
-  host as written (`encodedHost`), lower-cased, is `AppConfig.AssociatedLinks.host` (`api.iskra.red`), so a
+  host as written (`encodedHost`), lower-cased, is `AppConfig.AssociatedLinks.host` (`api.iskra.red`; one of
+  `acceptedHosts` since 2026-12-13, see that date at the end of this section), so a
   percent-encoded spelling (`api%2Eiskra.red`) and a trailing dot are refused; and there is no port (the scheme's
   own, `:443`, included), no user and no password. The path, the query and the fragment are not judged: they are
   handed over as written (`percentEncodedPath`, `percentEncodedQuery`, `percentEncodedFragment`), and what they
@@ -483,9 +491,24 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `redacted` (`lily/Config/AppConfig+GroupChats.swift:AppConfig.InviteLinks`)
   (`AssociatedLinkTests.anHttpsURLOnTheAssociatedHostIsOneOfTheAppsLinks(text:)`,
   `anythingElseIsNoLinkOfTheApps(text:)`, `whatFollowsTheHostIsHandedOverAsWritten`,
-  `aLinkIsSpelledOnTheAssociatedHostAndTakenBack`)
+  `aLinkIsSpelledOnTheAssociatedHostAndTakenBack`; renamed 2026-12-13, see Verification)
   [`AssociatedLink.swift:AssociatedLink.parts(of:)`, `AssociatedLink.swift:AssociatedLink.url(path:fragment:)`,
   `lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks`].
+- **2026-12-13, two hosts.** `AssociatedLink.parts(of:)` takes a URL whose host as written, lower-cased, is
+  contained in `AppConfig.AssociatedLinks.acceptedHosts`, compared whole: `iskra.red` or `api.iskra.red` in
+  whatever letter case, and nothing else, so a subdomain (`www.iskra.red`, `api.api.iskra.red`), a look-alike
+  (`evil-iskra.red`, `iskra.red.co`, `iskra.re`), a host that only appears in the path or as credentials, a
+  percent-encoded spelling, a trailing dot and a port are refused as before. The path, the query and the
+  fragment are handed over as written and mean the same on either host, so each kind of link judges them
+  without knowing which host it came on. `url(path:fragment:)` spells a link on `host` alone, the site's: what
+  it spells `parts(of:)` takes back, and what `parts(of:)` takes on the former host is never spelled. The
+  callers are unchanged (`GroupChatInviteLink`, `CoachShareLink`), so the routers and the chat's message
+  opener took the second host through them. A link's identity is what its kind keeps (an invite link's token,
+  a coach's id), not its host: the same token or coach on the other host is the same link to the routers
+  [`lily/Core/Navigation/AssociatedLink.swift:AssociatedLink.parts(of:)`, `lily/Core/Navigation/AssociatedLink.swift:AssociatedLink.url(path:fragment:)`,
+  `lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks.acceptedHosts`]. Why the links moved,
+  and what a phone does with one per build: `docs/notes/shell-and-navigation.md` and `docs/notes/groups.md`,
+  2026-12-13.
 
 ## Side Effects
 
@@ -620,8 +643,10 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `whatFollowsTheHostIsHandedOverAsWritten`
   (the path, the query and the fragment keep their percent-encoding) and
   `aLinkIsSpelledOnTheAssociatedHostAndTakenBack` (with and without a fragment, and the two constants' values).
+  (As of 2026-12-13 the suite's cases are the ones under that date at the end of this section.)
   The two kinds of link pin their own shape over it: `lilyTests/GroupChats/GroupChatInviteLinkTests.swift`
-  (`theOneShapeIsALinkAndItsFragmentIsTheToken`, `anythingElseIsNoLink(text:)`, `theHostIsTheProductionAPIs`) and
+  (`theOneShapeIsALinkAndItsFragmentIsTheToken`, `anythingElseIsNoLink(text:)`, `theHostIsTheProductionAPIs`, which is
+  `theLinksAreWrittenOnTheSiteAndTheAPIsHostIsStillOpened` since 2026-12-13) and
   `lilyTests/Coaches/CoachShareLinkTests.swift` (`theLinkOfACoachIsTheHostsCoachPathAndTheirId`,
   `theOneShapeIsAcceptedAndGivesItsId(text:coachID:)`, `anythingElseIsNoCoachLink(text:)`). Where a link the app
   is opened with goes is `lilyTests/Coaches/CoachLinkRouterTests.swift` (the router over this navigation:
@@ -630,3 +655,20 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `aGuestIsShownTheCoachByTheLink`, `aSignedInCallerIsShownTheCoachAndAnInviteLinkKeepsItsRouter`,
   `aDebugLaunchOpensTheCoachsPage`, `aLinkToNobodyOpensAPageThatFindsNoCoach`) and, for a link tapped in a chat
   message, `lilyTests/Chat/MessageLinkOpenerTests.swift`.
+- **2026-12-13.** `lilyTests/Navigation/AssociatedLinkTests.swift`:
+  `anHttpsURLOnAnAssociatedHostIsOneOfTheAppsLinks(text:)` (URLs on both hosts, one in capitals and one with
+  no path each), `anythingElseIsNoLinkOfTheApps(text:)` (for each host: plain http, the host as a prefix of
+  another, in the path, as credentials, with a trailing dot, with a port, the scheme's own included, and with
+  credentials; and the look-alikes: another scheme, subdomains, near spellings and percent-encoded spellings
+  of either host), `whatFollowsTheHostIsHandedOverAsWritten(host:)`, `aLinkIsSpelledOnTheSitesHostAndTakenBack`
+  and `theAppWritesOnTheSiteAndTakesTheAPIsHostToo` (the constants' values).
+  `lilyTests/Navigation/LinkHostsRoutingTests.swift` (suite `LinkHostsRoutingTests`): where a link lands is the
+  same on either host, over the real routers and this navigation: `aCoachLinkOnEitherHostOpensTheCoachsPage(host:)`,
+  `aCoachsLinkOnTheOtherHostShowsThePageThatStands`, `anInviteLinkOnEitherHostWaitsForItsJoinSheet(host:)`,
+  `theSameTokenOnTheOtherHostKeepsTheSheetThatStands`, `aHostThatOnlyLooksLikeTheAppsLandsNowhere(origin:)`
+  (seven strangers, a custom scheme among them), `aLinkInAMessageIsTakenOnEitherHost(host:)`,
+  `aDebugLaunchOpensALinkOfEitherHost(host:)` and `theMocksHandOutLinksOnTheSitesHost`. On a simulator:
+  `LilyCoachesTests.testACoachLinkOnTheFormerHostOpensThatCoachsPage`
+  (`lilyUITests/LilyCoachesTests+FormerHostLink.swift`) and
+  `LilyGroupChatTests.testAnInviteLinkOnTheFormerHostOpensTheJoinSheet`
+  (`lilyUITests/LilyGroupChatTests+FormerHostLink.swift`); the older link walks launch with `iskra.red` links.

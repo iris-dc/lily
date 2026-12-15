@@ -39,7 +39,7 @@ struct QRCodeView: View {
 
 #Preview {
     ContentScreen {
-        if let image = QRCodeImage.make(encoding: "https://api.iskra.red/coach/preview") {
+        if let image = QRCodeImage.make(encoding: "https://iskra.red/coach/preview") {
             QRCodeView(image: image, label: "QR code")
         }
     }

@@ -45,6 +45,8 @@ final class CoachPageViewModel {
     private let onChange: @MainActor (Coach) -> Void
     /// Where the conversation with the coach goes: a page on the tab's path, so the path says what covers this one.
     private let onConversation: (SportGroup) -> Void
+    /// Roughly where a coach without a venue works, in words, as the reader's device names it (`+Area`).
+    let area: CoachPageArea
 
     init(destination: CoachDestination,
          repository: any CoachRepository,
@@ -57,6 +59,7 @@ final class CoachPageViewModel {
          logger: any Logging,
          now: @escaping () -> Date = { .now },
          cache: any CoachCache = NoOpCoachCache(),
+         geocoder: any GeocodingService = MockGeocodingService(),
          onChange: @escaping @MainActor (Coach) -> Void = { _ in },
          onConversation: @escaping (SportGroup) -> Void = { _ in }) {
         self.onConversation = onConversation
@@ -71,6 +74,7 @@ final class CoachPageViewModel {
         self.logger = logger
         self.now = now
         self.cache = cache
+        area = CoachPageArea(geocoder: geocoder, cache: cache, logger: logger)
         self.onChange = onChange
     }
 
@@ -101,6 +105,15 @@ final class CoachPageViewModel {
     var shareLink: URL? {
         guard let coach, !coach.isDeleted else { return nil }
         return CoachShareLink(coachID: coach.id).url
+    }
+
+    /// What the bar's share does. With a coach on screen it follows who the page is of and whose it is, never how
+    /// far the load has come: from the opener's copy to the backend's answer it is one value, so the bar's item
+    /// stands unchanged under a finger while the page settles. Until a coach is on screen it is awaited, and a
+    /// page that will have nobody to pass on (a first read that failed, a coach who is gone) offers none.
+    var share: CoachPageShare {
+        if let link = shareLink { return isOwnPage ? .sheet : .link(.coachPage(link, coachID: coachID)) }
+        return coach == nil && !readFailed && !isGone ? .awaited : .none
     }
 
     /// Anyone may write to a coach but the coach themselves; a guest is asked to sign in first. Without the chat

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Find's filter in words, for the line that says it is on: one part per criterion that is set, in the sheet's
-/// order. Nothing at the defaults.
+/// Find's filter in words, for the section that says it is on: one part per criterion that is set, in the
+/// sheet's order. Nothing at the defaults.
 nonisolated struct CoachFilterLine: Equatable, Sendable {
     let parts: [String]
 
@@ -20,6 +20,6 @@ nonisolated struct CoachFilterLine: Equatable, Sendable {
         self.parts = parts
     }
 
-    /// One line; the screen truncates what does not fit.
+    /// One line of words; the section wraps it and cuts what does not fit.
     var text: String { parts.joined(separator: AppBranding.Events.captionSeparator) }
 }

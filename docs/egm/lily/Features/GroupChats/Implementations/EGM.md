@@ -151,6 +151,14 @@ backend.
   and "City league" (`mock-chat-league`, Dev's, 50 of 50, 40 days old) carry no membership, so Mine, Discover and
   the candidate pool never show them; `chats(now:)` shapes them through `chat(...)` and drops the caller's row
   `[lily/Features/GroupChats/Implementations/MockGroupChatFixtures.swift:chats]`.
+- **2026-12-13.** `RemoteGroupChatRepository.inviteLink(chatID:)` and `resetInviteLink(chatID:)` return
+  `GroupChatInviteLink.handedOut(answer.url)`: the backend's answer re-spelled on the site's host
+  (`AppConfig.AssociatedLinks.host`) with the same token, so no caller ever holds the `api.iskra.red` spelling
+  Laurel still writes. The requests, their fallback (`.inviteLinkUnavailable`) and the token's place in the
+  body of the preview and the join are unchanged. The mock spells its links through
+  `GroupChatInviteLink.url(carrying:)` and therefore on the site's host too
+  [`lily/Features/GroupChats/Implementations/RemoteGroupChatRepository.swift:RemoteGroupChatRepository.inviteLink(chatID:)`,
+  `RemoteGroupChatRepository.resetInviteLink(chatID:)`].
 
 ## Side Effects
 
@@ -200,3 +208,7 @@ backend.
   (`aResetIssuesANewLinkAndEndsTheOldOne`, `joiningPutsTheCallerInOnce`, `aFullChatRefusesANewcomer`,
   `someoneWhoLeftComesBackByTheLink`, `theChatsTheCallerIsNotInStayOutOfSight`) and `InviteLinkSecrecyTests.swift`
   (the real `URLSessionAPIClient` over a stub backend: the token in the body alone, no log line with it).
+- **2026-12-13.** `lilyTests/GroupChats/RemoteGroupChatInviteLinkTests.swift`:
+  `aLinkAnsweredOnTheFormerHostIsHandedOutOnTheSites`; `theLinkAndItsResetArePostsWithoutABody` reads the
+  handed-out link. `lilyTests/Navigation/LinkHostsRoutingTests.swift`: `theMocksHandOutLinksOnTheSitesHost`.
+  `MockGroupChatInviteLinkTests` and `InviteLinkSecrecyTests` changed with the host only.

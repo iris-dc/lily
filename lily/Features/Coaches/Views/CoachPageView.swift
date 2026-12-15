@@ -15,6 +15,8 @@ struct CoachPageView: View {
     @State private var sharing: CoachShareViewModel?
     /// "Get a pack" while it is up for one of the coach's packs.
     @State private var packRequest: PackRequestViewModel?
+    /// Where the bar's share stands, for the system's sheet to point at.
+    @State private var shareAnchor = ShareAnchor()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.motion) private var motion
     private let dependencies: AppDependencies
@@ -30,17 +32,16 @@ struct CoachPageView: View {
             content
                 .arrivalFade(on: screenPhase)
         }
+        .barShareAnchor(shareAnchor)
         .navigationTitle(viewModel.title)
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
         .pinnedBottomBar { CoachPageBar(viewModel: viewModel, onGuestAsk: askToSignIn(for:)) }
-        .toolbar {
-            if let link = viewModel.shareLink {
-                ToolbarItem(placement: .topBarTrailing) { shareAction(link) }
-            }
-        }
+        .toolbar { shareItem }
         // Every appearance and every change to anything of coaches reads the page again.
         .task(id: dependencies.coachChanges.version) { await viewModel.load() }
+        // Roughly where a coach without a venue works, asked of this device once a coach is on screen.
+        .task(id: viewModel.areaSpot) { await viewModel.nameArea() }
         // Deleted or suspended: there is nothing left to show here.
         .onChange(of: viewModel.isGone) {
             if viewModel.isGone { dismiss() }
@@ -58,20 +59,30 @@ struct CoachPageView: View {
         .packRequestSheet($packRequest, following: viewModel.coach, errorCenter: dependencies.errorCenter)
     }
 
-    /// The page's link to pass on. Anyone's page hands it to the system's share; the caller's own raises the
-    /// sheet with the QR code, which this page may present: it stands on a tab's stack, never in a sheet.
-    @ViewBuilder
-    private func shareAction(_ link: URL) -> some View {
-        if viewModel.isOwnPage {
-            Button(AppBranding.Coaches.Share.action, systemImage: DesignTokens.Symbols.share) {
-                sharing = viewModel.coach.flatMap { dependencies.makeCoachShareViewModel(for: $0) }
+    /// The bar's share: one item and one button whoever the page is of, off while the coach is awaited, so the
+    /// item a finger finds is the one that stood there before the page settled. A page that will have nobody to
+    /// pass on holds none.
+    @ToolbarContentBuilder private var shareItem: some ToolbarContent {
+        if viewModel.share.isOffered {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(AppBranding.Coaches.Share.action, systemImage: DesignTokens.Symbols.share, action: share)
+                    .disabled(!viewModel.share.isReady)
+                    .accessibilityIdentifier(AccessibilityIdentifiers.coachPageShare)
             }
-            .accessibilityIdentifier(AccessibilityIdentifiers.coachPageShare)
-        } else {
-            ShareLink(item: link) {
-                Label(AppBranding.Coaches.Share.action, systemImage: DesignTokens.Symbols.share)
-            }
-            .accessibilityIdentifier(AccessibilityIdentifiers.coachPageShare)
+        }
+    }
+
+    /// The page's link to pass on, as the view model says for this page (`CoachPageShare`). Anyone's page hands
+    /// it to the system's share, which the app's presenter puts up; the caller's own raises the sheet with the
+    /// QR code, which this page may present: it stands on a tab's stack, never in a sheet.
+    private func share() {
+        switch viewModel.share {
+        case .awaited, .none:
+            break
+        case .link(let request):
+            dependencies.sharePresenter.share(request, from: shareAnchor)
+        case .sheet:
+            sharing = viewModel.coach.flatMap { dependencies.makeCoachShareViewModel(for: $0) }
         }
     }
 
@@ -124,7 +135,7 @@ struct CoachPageView: View {
                 CoachPricesSection(offers: coach.offers, packs: viewModel.packs) { offer, pack in
                     askForPack(pack, of: offer, from: coach)
                 }
-                CoachPlaceSection(coach: coach, distance: distance(to: coach))
+                CoachPlaceSection(coach: coach, area: viewModel.areaLine, distance: distance(to: coach))
                 CoachReviewsSection(rating: coach.rating,
                                     reviews: viewModel.shownReviews,
                                     hasLoaded: viewModel.hasLoadedReviews,

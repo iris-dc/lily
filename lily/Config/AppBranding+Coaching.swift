@@ -20,7 +20,9 @@ nonisolated extension AppBranding.Coaches {
             localized("Each offer is a session people can book: a name, a length and a price.")
         }
         static var placeTitle: String { localized("Where do you coach?") }
-        static var placeCaption: String { localized("The court, hall or park people come to.") }
+        static var placeCaption: String {
+            localized("People nearby find you by your area. A venue can be agreed with each client.")
+        }
         static var hoursTitle: String { localized("When do you coach?") }
         static var hoursCaption: String {
             localized("Your general hours repeat every week. Single days are changed in your schedule later.")
@@ -58,7 +60,7 @@ nonisolated extension AppBranding.Coaches {
             }
         }
 
-        /// The sports, the texts and the place.
+        /// The sports, the texts, the area and the venue.
         private static func fieldMessage(for issue: CoachDraft.Issue) -> String {
             let limits = AppConfig.Coaches.self
             return switch issue {
@@ -67,10 +69,9 @@ nonisolated extension AppBranding.Coaches {
             case .headlineMissing: localized("Write a headline for your card")
             case .headlineTooLong: AppBranding.Forms.tooLong(limit: limits.headlineLength.upperBound)
             case .aboutTooLong: AppBranding.Forms.descriptionTooLong(limit: limits.aboutMaxLength)
-            case .placeNameMissing: AppBranding.Forms.placeNameMissing
-            case .placeNameTooLong: AppBranding.Forms.placeNameTooLong(limit: limits.locationNameMaxLength)
-            case .coordinateMissing: AppBranding.Events.Create.pickOnMap
-            case .placeNotChosen: AppBranding.Events.Create.placeNotChosen
+            case .placeNameTooLong: AppBranding.Coaches.Place.venueTooLong
+            case .coordinateMissing, .placeNotChosen: AppBranding.Events.Create.placeNotChosen
+            case .venueSpotNotSet: AppBranding.Coaches.Place.venueSpotNotSet
             default: ""
             }
         }
@@ -179,7 +180,6 @@ nonisolated extension AppBranding.Coaches {
     /// The coach profile page: what people read about the coach, and whether they are listed.
     enum Profile {
         static var sports: String { localized("Sports") }
-        static var place: String { AppBranding.Create.eventPlace }
         static var listed: String { localized("Show me in the coaches list") }
         static var listedFootnote: String {
             localized("While this is off nobody new can find or book you. Sessions already agreed stay.")

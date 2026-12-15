@@ -21,7 +21,9 @@ struct SessionPageHeader: View {
                     HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
                         person
                         Spacer(minLength: DesignTokens.Spacing.sm)
+                        // Beside the person the mark keeps its own width; under them it may take two lines.
                         status
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                         person

@@ -38,7 +38,7 @@ pulled from a build in one line. The Staging configuration (`STAGING`, its schem
 ```sh
 ./scripts/ci.sh lint            # SwiftLint (strict), the l10n check, the UI-shard check, the test-gate self-check
 ./scripts/ci.sh build           # xcodebuild build, the app alone; build-and-unit and all build for testing
-./scripts/ci.sh unit            # lilyTests (Swift Testing; about 3,850 tests in about a minute)
+./scripts/ci.sh unit            # lilyTests (Swift Testing; about 5,200 tests in about a minute)
 ./scripts/ci.sh release-build   # the Release configuration for the simulator platform, unsigned (release paths compile)
 ./scripts/ci.sh ui              # lilyUITests on an iPhone simulator (about 90 minutes on a Mac)
 ./scripts/ci.sh ui-ipad         # LilyIPadTests on an iPad simulator
@@ -128,7 +128,7 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `String.codePointCount`, `String.matchesWhole`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
   `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `CalendarEditing`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
   how every typed field is read; `String.unbroken`, a fact kept on one line), `UI` (`Components`, `Layout`, `Effects`,
-  `Theme`, `Interfaces`).
+  `Theme`, `Interfaces`, `Implementations`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
   `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Coaches`, `Profile`, `Interests`, `Feedback`.
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
@@ -201,8 +201,8 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   `-mock-shared-venue`,
   `-hold-popups`, `-freeze-aurora`, `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`,
   `-mock-user-id <sub>`, `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal
-  link would be: a group chat invite link, `https://api.iskra.red/join#<token>`, or a coach's share link,
-  `https://api.iskra.red/coach/<id>`). UI tests launch with `-reset-session
+  link would be: a group chat invite link, `https://iskra.red/join#<token>`, or a coach's share link,
+  `https://iskra.red/coach/<id>`; links on `api.iskra.red` are opened too). UI tests launch with `-reset-session
   -mock-location -mock-auth -mock-events -freeze-aurora -app-language en` and must keep passing without a backend.
 - **Code comments** carry a short "why" only: no dates, review references or "until then" narrative; history: `docs/notes/`.
 - **Mocks mirror the backend's rules** (`MockEventRepository`, `MockGroupRepository`, `MockChatRepository`,
@@ -228,13 +228,14 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   see, read by VoiceOver), and what arrives fades in (`arrivalFade(on:)`, keyed by the load's phase, never the content).
 - Buttons go through `lilyProminentButton(sizing:)` / `lilyGlassButton(sizing:labelColor:)`, text-only buttons through
   `lilyTextButton(font:color:minHeight:)` (ink, the 44 pt hit area built in), toolbar text actions through
-  `lilyToolbarTextButton()`, chips through `lilyChip(_:)`; nothing puts a `frame` on a capsule label. The accent never
-  colours text below the headline size (it reads at about 3:1 over the aurora): it goes on a mark (glyph, stripe,
-  chevron, fill) beside ink or `.secondary` text (`ValidationHint`, `ChevronLink`). Explore's events filter is a
-  full-screen form sheet like the create forms; Discover's type filters stay dropdown panels; filter criteria are never
-  a chip row on a screen. A filter that narrows says so: its button turns accent and counts the criteria
-  (`FilterButtonLabel`), and the screen names them on one line with Reset (`FilterLineBar`). Explore's filter is the
-  screen's: its sports and radius narrow the groups and tournaments too, in the carousels and on the map.
+  `lilyToolbarTextButton()`, a card's actions through `lilyCardButton(_:)` / `lilyCardIconButton()`, chips through
+  `lilyChip(_:)`; nothing puts a `frame` on a capsule label. A link is shared through `ShareButton`, never the system's
+  `ShareLink`. The accent never colours text below the headline size (it reads at about 3:1 over the aurora): it goes on a mark
+  (glyph, stripe, chevron, fill) beside ink or `.secondary` text (`ValidationHint`, `ChevronLink`). Explore's events filter is a
+  full-screen form sheet like the create forms; Discover's type filters stay dropdown panels; filter criteria are never a chip
+  row on a screen. A filter that narrows says so: its button turns accent and counts the criteria (`FilterButtonLabel`), and the
+  screen names them in a small section with Reset (`ActiveFilterSection`). Explore's filter is the screen's: its sports and
+  radius narrow the groups and tournaments too, in the carousels and on the map.
 - iOS 26 layering: a toolbar item draws its own glass capsule, so a segmented `Picker` in one needs
   `.sharedBackgroundVisibility(.hidden)`; the tab bar floats, so only a full-bleed `Map` ignores the bottom safe
   area, with overlays as siblings in a `ZStack`.

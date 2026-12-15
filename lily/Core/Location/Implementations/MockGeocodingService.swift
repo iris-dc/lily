@@ -11,11 +11,18 @@ final class MockGeocodingService: GeocodingService {
     }
 
     func placeName(for coordinate: Coordinate) async -> String? {
-        "Berlin"
+        Self.demoCity
     }
 
-    /// The demo cities whose names start with the query, else the query itself as a place of its own, so any typed
-    /// name can be picked and always lands on its deterministic spot.
+    /// Every spot of the mock world lies in the demo city.
+    func localityName(for coordinate: Coordinate) async -> String? {
+        Self.demoCity
+    }
+
+    private static let demoCity = "Berlin"
+
+    /// The demo cities whose names start with the query, else the query itself as a place of its own, a venue, so
+    /// any typed name can be picked and always lands on its deterministic spot.
     func suggestions(for query: String, near bias: Coordinate?) async -> [PlaceSuggestion] {
         guard let trimmed = query.nonBlankTrimmed else { return [] }
         let cities = ["Warsaw", "Gdansk", "Berlin", "Hamburg", "Munich", "Prague", "Paris", "Madrid"]
@@ -24,7 +31,7 @@ final class MockGeocodingService: GeocodingService {
         var suggestions: [PlaceSuggestion] = []
         for title in titles.prefix(AppConfig.Events.placeSuggestionCount) {
             guard let coordinate = await coordinate(for: title, near: bias) else { continue }
-            suggestions.append(PlaceSuggestion(title: title, subtitle: nil, coordinate: coordinate))
+            suggestions.append(PlaceSuggestion(title: title, subtitle: nil, coordinate: coordinate, isVenue: matches.isEmpty))
         }
         return suggestions
     }

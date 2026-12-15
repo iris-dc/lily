@@ -1,14 +1,15 @@
 import Foundation
 
-/// Body of `PUT /api/me/coach`: creates or replaces the caller's coach, which keeps its rating and counts. A blank
-/// `about` and a blank `meetingPoint` are omitted, never sent as `null`; a save without a meeting point leaves
-/// the coach with none. Each offer carries the packs it lists and no key for them when it lists none, so an
-/// offer saved without packs loses the ones it had.
+/// Body of `PUT /api/me/coach`: creates or replaces the caller's coach, which keeps its rating and counts. The
+/// spot is always sent: it is the area the coach is found by. A blank `about`, a blank venue (`locationName`)
+/// and a blank `meetingPoint` are omitted, never sent as `null` or empty; a save without a venue leaves the
+/// coach with none, and with no meeting point either, which goes only with a venue. Each offer carries the
+/// packs it lists and no key for them when it lists none, so an offer saved without packs loses the ones it had.
 nonisolated struct SaveCoachPayload: Encodable, Equatable, Sendable {
     let headline: String
     let about: String?
     let types: [EventType]
-    let locationName: String
+    let locationName: String?
     let latitude: Double
     let longitude: Double
     let meetingPoint: String?
@@ -23,7 +24,7 @@ nonisolated struct SaveCoachPayload: Encodable, Equatable, Sendable {
         headline = draft.trimmedHeadline
         about = draft.about.nonBlankTrimmed
         types = draft.types
-        locationName = draft.composedLocationName
+        locationName = draft.trimmedVenueName
         latitude = coordinate.latitude
         longitude = coordinate.longitude
         meetingPoint = draft.trimmedMeetingPoint

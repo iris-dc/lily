@@ -6,6 +6,9 @@ nonisolated struct PlaceSuggestion: Identifiable, Equatable, Sendable {
     let title: String
     let subtitle: String?
     let coordinate: Coordinate
+    /// The place is one people go to by its name (a club, a hall, a park), not an address or a town: a form that
+    /// keeps a venue's name apart from the spot may take the title for it.
+    var isVenue = false
 
     /// The coordinate is part of it: two branches of one chain can share a name and a short address, and the form's
     /// rows need distinct ids.

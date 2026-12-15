@@ -977,7 +977,8 @@ fields in `auth-and-backend.md`, the profile's pushed pages in `profile-and-feed
   Every `.glassEffect(.regular, in:)` passes `LilyTheme.glass` (superseded 2026-12-04: each is `.lilyGlass(in:)`)
   (`GlassCard`, `glassTile`, `lilyField` and
   `lilyMultilineField`, the chat's `PinnedBar` and `ReplyPreviewBar`, the wizard's type cards, the map's selected
-  cards, the location picker's pin, `InterestBubble`, the new code boxes). `lilyChip(_:)` takes it as its
+  cards, the location picker's pin, `InterestBubble` (`TypeBubble` since 2026-12-13), the new code boxes).
+  `lilyChip(_:)` takes it as its
   default (2026-12-04: as a `LilyTheme.GlassSurface`, a `Glass` until then), so the twelve plain chips write
   `lilyChip()` (`DetailHeader`'s status chip, `VisibilityChip`,
   `GroupBadge`, the chat's `DaySeparator`, the event card's price chip, the detail map's "Open in Maps" chip, the
@@ -1059,7 +1060,8 @@ simulator by screenshot, kept under `~/.claude/projects/-Users-makshr-lily/revie
   the system draws itself). Every former `.glassEffect(LilyTheme.glass, in:)` is `.lilyGlass(in:)`: `GlassCard`,
   `glassTile`, `lilyField` and `lilyMultilineField`, `PinnedBar`, `ReplyPreviewBar`, the wizard's type cards,
   `EventPreviewCard`'s glass surface, the map's selected card (both replaced later the same day by `PullUpPanel`,
-  which is `lilyGlass(in:)` too), the location picker's pin, `InterestBubble` and the code boxes. `lilyChip(_:)`
+  which is `lilyGlass(in:)` too), the location picker's pin, `InterestBubble` (`TypeBubble` since 2026-12-13;
+  the wizard's type cards went the same day) and the code boxes. `lilyChip(_:)`
   and `lilyLargeChip(_:)` take a `GlassSurface` (`lilyChip()` is still the plain one).
   Glass that carries a colour is `LilyTheme.tintedGlass(_:)`, tinted and with no underlay to dull it: `ErrorPopup` and
   `AvatarCircle` (through `lilyGlass(LilyTheme.tintedGlass(...), in:)`), `EventTypeChip`, and the selected half of
@@ -1336,13 +1338,15 @@ slice, the iPhone 17 Pro class simulator on iOS 26.5).
 - **A filter that narrows says so (2026-12-10).** `FilterButtonLabel` (the toolbar glyph filled in the accent
   with the count of criteria in ink beside it; Discover's one-criterion dropdowns take the accent alone) and
   `FilterLineBar` (the glyph, the criteria in words on one line, Reset; plain at a page's margin, on a glass
-  capsule over a map). The owner chose "badge + summary line" over either alone. The line is words, not chips:
+  capsule over a map; superseded 2026-12-13 by `ActiveFilterSection`, a small glass section, see that date).
+  The owner chose "badge + summary line" over either alone. The line is words, not chips:
   "filter criteria are never a chip row on a screen" stands. Details in `events.md`, same date.
 
 ## 2026-12-11: Reset is a button beside the filter's words, and the "+" stands clear of the tab bar
 
 - **Reset stands out (the owner: "make filter Reset stand out a bit, now it blends with the filter text,
-  especially on the map view").** In `FilterLineBar` Reset was a text button in the caption font and in ink, the
+  especially on the map view").** (`FilterLineBar` was replaced by `ActiveFilterSection` on 2026-12-13; Reset
+  is still this capsule.) In `FilterLineBar` Reset was a text button in the caption font and in ink, the
   same ink as the criteria beside it; over the map both stood in one glass capsule and read as one phrase
   ("Football Reset"). It is now the app's secondary capsule (`lilyGlassButton(sizing: .fitted, controlSize:
   .regular, labelColor: .lilyInk)`, the look of every in-row action). At a page's margin it ends the line;
@@ -1418,3 +1422,318 @@ are in `coaches.md`, same date; the mock-ups the owner chose from are
 - **A count in a segment's title.** The Coaches root's picker reads "Coaching · 2" while requests wait. A
   segmented `Picker` takes text alone, so the number rides after the dot every caption uses and is no badge; the
   mock-ups drew a small count beside the segment's name. The owner was told.
+
+## 2026-12-13 (corrections after the coaches round on a phone): card buttons, the outlined mark, the filter's section, type bubbles everywhere, the app's own share
+
+The owner tried the coaches round on a phone and sent thirteen corrections; this entry holds what they change
+in the shared look. The screens themselves are in `coaches.md`, `events.md`, `groups.md` and
+`profile-and-feedback.md`, same date; the round's briefs, review reports and state are in
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`. Nothing is committed by this entry.
+Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+- **One family of buttons on a card: `lilyCardButton(_:)` and `lilyCardIconButton()`.** The owner: "so many
+  different types of buttons … 'Cancel request' is without a background, then font of the 'Rate' button is tooo
+  big, also small message button it kinda off … Fix it and standarize buttons". A labelled action on a card is
+  the app's fitted capsule at the regular control size with its label in `LilyTheme.Fonts.cardButton`
+  (subheadline, medium: a size under a screen's own buttons); `.primary` is the accent capsule, at most one on
+  a card, `.quiet` (the default) the glass capsule with an ink label, the ones that cancel or decline included.
+  A glyph-only action (the way to a conversation, `CardChatButton`) is `lilyCardIconButton()`: a glass circle
+  as tall as the capsules beside it, because its glyph stands on a line of their text. Both are
+  `CardButtonStyle`, a primitive style that dresses the button in the existing capsule styles and adds a tap
+  room (superseded 2026-12-14: the quiet capsule and the circle are a plain fill with a rim, never glass, and
+  the style draws its own face; see that date): a clear rectangle of at least 44 x 44 pt behind the capsule, centred on it, which presses the button
+  and takes no room in the layout, so a capsule lower than a finger is still hit by one and two capsules stand
+  flush with what is beside them. What keeps two apart is the row's own gap: `CardButtonsRow` lays the buttons
+  side by side while they fit (`DesignTokens.Layout.cardControlGap`, 8 pt) and under each other otherwise
+  (`cardControlStackGap`, 12 pt, at every type size); `CardActionsRow` ends a card's last row with the chat
+  circle at the card's content edge. The family stands on My sessions, the next session's card, the Coaching
+  pane's request and pack cards, the door card, the session page's proposal card and notes, and the
+  conversation's session card (Directions, Calendar). Pinned by `CardControlTokensTests`
+  (`twoControlsOfACardAreKeptApartBothWays`, `aGapIsNarrowerThanATapRoom`,
+  `theControlsStandWhereTheCardsContentDoes`) and the walks
+  `LilyCoachingTests.testTheGapBetweenTwoAnswersIsTheCardsAndATapBesideOneIsItsOwn` and
+  `LilyCoachBookingTests.testPastStandsFoldedAndACardsActionsAreOneFamily`. Still the owner's to judge by eye:
+  the capsules' size against the card's lines, the 12 pt between two stacked capsules, and whether "standardize"
+  reaches the buttons left as they were: the inbox cards' Accept and Decline (`InboxCardParts`), the coach's
+  editors (`CoachOfferPacksSection`, `CoachOfferViews`, `CoachHoursViews`), and the small accent "Accept" that
+  is now the one accent button on a session's page with a new time to answer.
+- **A card that opens something and carries controls is one mechanism: `OpenableCard`.** The owner: "when any
+  place of the session section is clicked - open full session". The card is one real `Button` whose label is the
+  card; the controls are not in that label: the card keeps their room as the last of its content
+  (`CardControlsRoom`, the controls drawn hidden and hidden from assistive technology) and the real controls are
+  laid over that room at the card's bottom leading corner, `inset` from its edges
+  (`DesignTokens.Layout.cardInset`, which `GlassCard` now pads by too). So a tap on a control is never the
+  card's, a tap anywhere else opens (the padding and the room between two controls included), and VoiceOver
+  finds the card and each control apart. The card answers the finger: `PressFeedbackButtonStyle`'s look became
+  the view modifier `pressFeedback(isPressed:motion:)`, the card's button reports its press through a private
+  style and the modifier is applied to the card and its controls together, so they dim and shrink as one
+  surface. A tap gesture on the card would open it as well but gives no sign of the finger, and the owner
+  corrected press feedback on cards twice (2026-11-05, 2026-11-06), so the card is a button. Two callers:
+  `SessionOpenCard` (My sessions, the Coaching pane, the next session's card) and the conversation's
+  `BookingCardSurface`. Walks: `LilyCoachingTests.testACardIsOneTapToItsSessionAndThePageLeadsOnToThePerson`,
+  `LilyCoachBookingTests.testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules`. Not judged
+  yet: how the press reads on the phone.
+- **A status is an outlined mark, not a chip: `lilyOutlinedMark()`.** The owner: "'Finished' sessions mark also
+  looks like a disabled button, maybe use to outline". The mark is the caption font inside a hairline
+  (`DesignTokens.Layout.markRim`, 1 pt, ink at 28 %, `DesignTokens.Opacity.markRim`) with no fill and no glass,
+  3 pt over and under its words (`markVerticalPadding`), so it is lower than any card button and nothing about
+  it asks to be pressed. One line stands in a capsule; words too long for the width go on to a second line and
+  the outline becomes a rounded rectangle whose corners keep one line's rounding (`markLineRadius`, 14 pt at the
+  default size, scaled with the footnote), so nothing runs past the card: a mark held to one line is wider than
+  a narrow card at the accessibility sizes ("Waiting for Marta" on a proposal's card). `SessionMark` draws a
+  `SessionStanding` with it: a glyph and the word, both `.secondary`, the accent on the tick of a confirmed
+  session alone (`DesignTokens.Symbols.markWaiting`, `markFinished`, `markCalledOff`, and `chosen` for
+  confirmed). The filled `lilyChip` stays what it was for everything that is not a booking's or a pack's
+  standing. `CardControlTokensTests.oneLineOfAMarkIsACapsuleAndTwoAreNot` pins the radius rule; the look itself
+  is a screenshot's to show.
+- **Cards leave and arrive on one curve: `cardsSettle(on:)`.** The owner: "some animation of session
+  desappearance when I cancel the session". On a column of cards the modifier animates a change of which cards
+  stand where (`.easeInOut`, `DesignTokens.Duration.cardsSettle`, 0.3 s): the card that leaves fades while the
+  ones under it close the gap. Its value is the cards' identities, so a card whose words change moves nothing,
+  and under Reduce Motion (`\.motion`) the column stands as it will at once. My sessions and the Coaching pane
+  wear it. It must be filmed; no test sees motion.
+- **A section that folds to its heading: `FoldHeading` over `ListFold(startsClosed:)`.** The owner: "hide
+  'Called off' And 'Past' sessions by default with an ability to open and show them". The heading is the
+  section title's font, the name, " · 6" in `.secondary` and a chevron that points the way a tap goes; the
+  whole line is the button and says "Expanded" or "Collapsed" as its accessibility value (`AppBranding.Fold`).
+  It takes the room of its words alone, as `SectionTitle` does, with the 44 pt button laid over that room, so
+  a folded heading stands as far from its neighbours as any section title. Rows land and leave in one frame
+  (`withoutAnimation`), as under `ShowMoreControls`. `ListFold` gained `startsClosed`, `isOpen` and `toggle()`
+  (`ListFoldTests.aSectionThatStartsClosedShowsNothingUntilItIsOpened`,
+  `aSectionThatNeverClosesIsOpenFromTheStart`). Open call for the owner: a pane whose only sessions are over
+  is one folded heading on an otherwise empty screen, and a finished session's "Rate" is behind "Past".
+- **The Coaching pane's tool chips are centred** (the owner: "allign by center options like Hours, Offers,
+  Profile, Share"): `CoachingToolChips` is a `FlowLayout` with `centersRows`, each line of chips centred where
+  they wrap, inside the readable column. The walk asserts symmetry (`build-test-and-simulator.md`, same date).
+- **A filter that is on is a small section, not a line: `ActiveFilterSection` (supersedes `FilterLineBar`,
+  deleted).** The owner: "I don't quite like the design of the filter and Reset button on the Explore page.
+  This line that shows saved filters. How about making it as a small section with stylish button?". A small
+  glass card (the card radius, a card's side padding, less above and under): the filled filter glyph in the
+  accent beside the heading "Filtered by" in `.secondary`, the criteria in ink under it on two lines at most
+  (`activeFilterLines`), and at the trailing edge Reset, the app's fitted glass capsule with an ink label (the
+  cards' quiet capsule since 2026-12-14). The
+  accent is on the glyph alone; the words are caption-sized ink. The words are a button that opens the filter's
+  form, as the toolbar's button does; the room around Reset's capsule up to the card's edges and to where the
+  words end is Reset's, so a finger that lands beside the capsule never opens the form instead. The dot between
+  two criteria stays with the one before it (`AppBranding.Events.Filter.wrapping`), so a wrapped line never
+  starts with a dot. At the accessibility text sizes one row cannot hold the words beside Reset: the words
+  stand over it, whole, with no line limit. In a column the card takes the width it is given, up to the
+  readable width; over the map (`floats`) only the width it needs, up to the map panel's. Explore's list and
+  map and Find wear it (`events.md` and `coaches.md`, same date). The rule "filter criteria are never a chip
+  row on a screen" stands: the section is words. The owner's to judge: the card's size over the first
+  carousel, and the capsule against the card.
+- **One look for a sport that is picked: the type bubble (`TypeBubblePicker`, `TypeBubble`).** The owner:
+  "change the sports icons all around the app … in the filtering menu there is still on design of the Event
+  types we need to make it the same with the event type design wich we have while selecting what user likes
+  during the registration". The interests page's bubble (`InterestBubble`, deleted) is now `TypeBubble` in
+  `Core/UI/Components`: a glass circle with the glyph over the name, the sport fill faded in when chosen
+  (`sportSelection(isSelected:in:)`, not the interactive glass, which swells a pressed circle into its
+  neighbours), grown by 4 % when chosen unless motion is reduced. `TypeBubblePicker` is the one picker: a
+  honeycomb of bubbles, optionally led by an "any" bubble (the asterisk) and headed by a search; at the
+  accessibility sizes, where a name no longer fits a circle, the same choices are wrapping chips
+  (`EventTypeChips`, with a gap between lines) under the same identifiers. Two sizes (`TypePickerSize`):
+  `.page`, aiming at 80 pt, for a screen that is all choices, its short row centred; `.form`, aiming at 66 pt
+  so a form's row still holds four across on a phone (held to four across on a phone wherever the form stands
+  since 2026-12-14), its short row at the leading edge so no bubble moves when
+  a folded list unfolds (`HoneycombArrangement.ShortRow`). `TypeSelection` (`.one`, `.oneOrAny`, `.many`) is the
+  pure rule of what draws chosen. `FoldedTypePicker` is the picker among other fields: the head of the offered
+  list (three, `collapsedTypeChipCount`) plus whatever is chosen, a search, and beside the search the toggle
+  "See all" / "Show less", which keeps its place and goes quiet while a search already shows every match.
+  Where each stands: the interests page, Profile's interests editor and the coach flow's sports step
+  (`InterestsPicker`, page size); the three creation flows' type steps (`WizardTypePicker`, page size, which
+  now fade into the bar like every honeycomb page); Explore's and Find's filter forms, the event's edit form,
+  the group's form and the coach's profile page (folded, form size); Discover's type panel (`TypeFilterPanel`,
+  form size, every type at once in a panel that scrolls and opens with the chosen type in sight). A sport that
+  is shown, not picked, keeps the filled sport mark: `EventTypeChip` now draws it through `AvatarCircle` with
+  the sport tint, and a map pin (`EventMapPin`) is sized as that mark and takes the sport fill when selected,
+  as a chosen bubble does. The wizard's two-column type cards are gone with their tokens. Pinned by
+  `TypeBubbleSizeTests`, `TypeSelectionTests`, `HoneycombArrangementTests` (`aRowThatStandsAloneIsCentredExactly`,
+  `aLeadingShortRowStandsWhereAFullOneStarts`, `unfoldingALeadingListMovesNoCircle`),
+  `EventTypeChipSubsetTests.aNarrowerOfferFoldsItsOwnList` and the walks
+  `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` and
+  `LilyCoachingTests.testTheCoachProfileFoldsTheSportsAndKeepsTheChoiceInSight`. The owner's to judge: long
+  one-word sport names at the form's size in ru, uk and pl, the height of Discover's panel on an iPad, and the
+  bubbles where a compact flow of chips stood (the filter forms, the edit form).
+- **A link is shared through `ShareButton`, never the system's `ShareLink`.** The owner: "the share button
+  sometimes opens with only second attemp". The control they meant, asked: the share in the bar of another
+  coach's page. There the bar's item was a SwiftUI `ShareLink` inside a toolbar whose content was replaced when
+  the coach arrived (the item existed only once the page had a link); a `ShareLink` keeps its presentation in
+  the view's own state, so a tap on an item that is being replaced presents nothing. The cause was found by
+  reading; the simulator (iOS 26.5) raises the sheet on the first tap either way, the phone runs iOS 27. The
+  rule now: a share control is a plain button that asks the app's presenter (`\.sharePresenter`, a
+  `SharePresenting` handed down once from the root), which puts `UIActivityViewController` up itself from the
+  top of what the window presents, so nothing hangs on a view's state or identity. `ShareButton(request:)` is
+  that button (the caller applies the style and the identifier); a bar item, which is no view of the screen's,
+  calls the presenter itself and marks its place with `barShareAnchor(_:)`. A `ShareRequest` is the link and
+  the name the log gives it (ids only: an invite link is a secret, and the request prints as its subject).
+  `LinkShareCard` takes a request; the coach page's bar item is one plain button in every state, off while the
+  coach is awaited (`CoachPageShare`). Where the environment holds no presenter (a preview) `ShareButton` falls
+  back to `ShareLink`. One `ShareLink` is left on purpose and is the owner's call: the picture viewer's
+  (`AttachmentViewerSheet`), which shares a picture, not a link, and swaps a hidden link for the real one when
+  the picture loads. The mechanism, its log lines and its tests are in `shell-and-navigation.md`, same date; the
+  fix cannot be proven on the simulator and waits for the phone.
+
+## 2026-12-14 (after three judges looked at the round's stills and films): card controls are no glass, a page that never drops, one bubble everywhere
+
+Three judges looked at 183 stills and 19 films of the 2026-12-13 screens and four fix waves followed; this entry
+holds what they changed in the shared look and supersedes the sentences marked above. The decisions are in
+`VISUAL-FIX-BRIEF.md` (Cards C1 to C7, Filters F1 to F9), the judges' reports in `judge-report-{1,2,3}.md`, the
+captures under `shots/`, all in `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`. Nothing
+is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+- **A card's controls are a plain fill with a rim, never glass.** Glass inside a glass card loses its rim, so
+  "Close pack", "Withdraw" and "Decline" read as bare words on the pack cards and the proposal card while the
+  session cards' controls, laid over the card, kept theirs (judge 1, defect 3; the owner's "'Cancel request' is
+  without a background"). `CardButtonStyle` now draws its own face: `.quiet` and the icon circle are black at
+  10 % under the words (`DesignTokens.Opacity.cardControlFill`) inside a 1 pt hairline of ink at 14 %
+  (`cardControlRim`), with an ink label; `.primary` is the flat accent with a white label and no rim. The
+  outline is `LineCapsule`, the shape the status mark uses too: a capsule round one line, a rectangle with one
+  line's rounding round more, so a label that wraps keeps its corners. Every capsule of one line is one height,
+  32 pt at the default type size (a line of the subheadline plus 7 pt over and under,
+  `cardControlVerticalPadding`), with a glyph or without: `LineHighLabelStyle` gives a glyph its width and no
+  height. The circle is a line of the capsules' words made as wide as it is tall, so it is exactly a capsule's
+  height and is laid out as the circle it draws: the system's glyph button was padded to 44.3 pt, which drew
+  the chat circle 6 pt short of the card's content edge. A disabled control stands at half strength. The 44 pt
+  tap room behind the control is unchanged and still takes no room in the layout (since 2026-12-15 the
+  circle's room also reaches the control beside it). A quiet control and a status
+  mark cannot be confused: the control has a fill and stands taller, the mark is an outline alone. The filter
+  section's Reset is the same quiet capsule. Pinned by `CardControlLayoutTests`
+  (`aCapsulesTapRoomTakesNoRoomInTheLayout`, `everyCapsuleIsOneHeightWithAGlyphOrWithout`,
+  `theCircleIsLaidOutAsTheCircleItDraws`), `LineCapsuleTests` and `CardControlTokensTests`
+  (`oneLineOfAControlIsACapsuleAndTwoAreNot`, `aQuietControlIsNoMark`). The owner's to judge: the fill and rim
+  against the card's glass, on the phone.
+- **Where a status mark stands.** It starts at the card's content edge on every card, as "Confirmed" does. At
+  the accessibility sizes a mark takes a row of its own above the controls and the chat circle joins the
+  controls' stack as its last (`CardActionsRow`), so no mark breaks inside a word. "Waiting for <name>" on the
+  proposal card is the outlined mark with the hourglass too. The mark's padding grows with the type
+  (`markPadding`, `markVerticalPadding`, scaled with the footnote), so it keeps the same air inside its outline.
+  The four tool chips of the Coaching pane are one height whatever their glyphs
+  (`CardControlLayoutTests.theToolChipsAreOneHeight`, `atTheLargestSizeAMarkHasARowOfItsOwn`,
+  `atTheLargestSizeTheCircleJoinsTheStack`, `atTheDefaultSizeTheMarkAndTheActionShareALine`).
+- **A column that grows shorter never lets its page drop: `FootHold` under `cardsSettle(on:)`.** (Superseded
+  2026-12-15 in two points: where nothing moved, a section folded or Reduce Motion, the page was held and
+  rested on empty room, and now the hold is released along the settle or, under Reduce Motion, never taken;
+  and `afterCardsSettle` is `withCardsSettle`, which fades in before the cards stand. See that date.) When a pane
+  shortens while the page stands at its end, the scroll view re-clamps its offset in one frame, whatever
+  animates the cards: the films showed the list jump 84 pt as a cancelled session's card left and drop 330 pt
+  as a fold closed. `cardsSettle(on:)` now lays its column out through `HeldFootLayout`: the column keeps the
+  height that keeps the page where it is, gives it up along the settle's curve where its cards move (the page
+  follows the cards instead of running ahead of them), and where nothing moves (a section folded, Reduce
+  Motion) keeps the page where it is and gives the height up only as the page is scrolled back. Opening a fold
+  scrolls its first card into view with the heading still in sight; a section that arrives because a session
+  was just called off takes its room at once and fades in after the cards have settled
+  (`AnyTransition.afterCardsSettle`), so nothing of it shows through the card still passing. The films and
+  their step sizes are `shots/films2/{card-leaves,fold,fold-scrolled}/README.txt`; the cost on the landing after
+  "Request sent" was profiled (`shots/films2/landing-layout-profile/README.txt`: the 0.39 s under
+  `HeldFootLayout.sizeThatFits` is the list's own first layout, measured under the layout).
+  `FootHoldTests` (six) and `HeldFootLayoutTests` (two, on a drawn page: the list is measured as the page alone
+  would measure it).
+- **`OpenableCard` stays the one mechanism** for a card that opens something and carries controls, and
+  withdrawing a request asks first on its card and on its page (`SessionCancelQuestion`). Nothing of either
+  changed after the judges looked.
+- **The filter's section after the judges.** (Since 2026-12-15 the fading section keeps its place's taps, the
+  filter's form coming up calls the reset off, and a section that comes to a screen which stood without one
+  arrives last; see that date.) Reset is the cards' quiet capsule (`lilyCardButton(.quiet)`),
+  where it was a glass capsule that lost its rim on the section's glass. The room round it is a hidden layer
+  behind the button, not the button's container, so VoiceOver finds Reset where the capsule is drawn. Reset
+  first fades the section where it stands (0.15 s, `DesignTokens.Duration.activeFilterFade`, under either motion
+  preference) and lifts the filter only then, so the header and the list close over an empty place and nothing
+  passes over the section's words; a second tap meanwhile asks for nothing. Over the map the section starts at
+  the screen's 16 pt margin, like the controls around it (8 pt before).
+- **One bubble wherever it stands.** A sheet or a popover opened from a toolbar button inherits the toolbar's
+  larger image scale, so a bubble's glyph and the search field's magnifier were drawn 27 % larger in the filter
+  forms and in Discover's panel than on the interests page. `TypeBubble` and `TypeSearchField` now set their own
+  scale, and what a toolbar button presents wears `presentedFromToolbar()`, which resets it for everything
+  inside (Explore's and Find's filter forms, every dropdown panel). On a glass panel glass of its own is lost,
+  faint and late: `DropdownPanel` says so (`\.standsOnGlass`) and a bubble or a chip there draws a dark well
+  with a light rim itself (`sportSelection`), the look a form's bubble has, from the first frame. Discover's
+  panel ends a gap above the tab bar (`DropdownPanelRoom`) and its Done stands under the title at the
+  accessibility sizes. A form's bubbles are four across on a phone everywhere, the coach's profile page
+  included (`typeBubbleFormColumns`; a regular width holds what fits), and a name is never cut at the default
+  text size: the label may shrink to 0.6 (`typeBubbleLabelMinimumScale`, 0.7 before), which fits every sport's
+  name in the seven languages in the smallest bubble a phone draws (`TypeBubbleNameFitTests`). A chosen sport
+  stays in sight while a search is typed (since 2026-12-15 by one rule for every picker, the wizard's type
+  step included, and in an unfolded list the choice as it stands; see that date): it follows the matches, and a search no name contains shows the
+  choice alone under the line that says so (`EventTypeChipSubsetTests.aSearchKeepsWhatIsChosenInSightAfterTheMatches`,
+  `aSearchNoNameContainsShowsTheChoiceAloneAndSaysSo`). At the accessibility sizes the chips of one flow are
+  one height whatever glyph each carries, and "Any type" / "Any sport" carries the asterisk
+  (`LilySmokeTests.testTheSportChipsAreOneHeightAtTheLargestTextSize`). A page-sized picker's short last row
+  stands in the middle exactly; where that puts its circles straight under those of the row above (an odd
+  number of free places) the row stands a full step lower, so they keep their gap
+  (`HoneycombArrangementTests.aShortLastRowWithAnEvenNumberOfFreePlacesIsCentredOnTheHoneycomb`,
+  `aShortLastRowWithAnOddNumberOfFreePlacesIsCentredAFullStepLower`); a form's short row stays at the leading
+  edge. `TypeBubbleSizeTests` (`aFormOnAPageOfFieldsIsFourAcrossAPhone`, `onlyAFormOnAPhoneIsHeldToFour`),
+  `DropdownPanelRoomTests`.
+- **Known, left for the owner.** (Still open on 2026-12-15; the wave's open points are listed once in
+  `coaches.md`, that date.) A session opened from a conversation's card appears with no push and the tab
+  bar shows until `hidesTabBarOnCompact` fades it: `AppNavigation.showCoaches(_:pushing:)` swaps in a new
+  stack. Older than this round.
+
+## 2026-12-15 (the last wave of that round): a page never rests on empty room, a reset the form calls off, one search rule
+
+After the entry above a full UI gate ran on that tree, the screens were captured a last time (`shots/final/`),
+three second-look reviews and the judges' second look followed (`review2-lily-cards-filters.md`,
+`judge2-report-{1,2,3}.md`), and one last fix wave (`LAST-FIX-BRIEF.md`: Cards K1 to K7, Filters L1 to L6). This
+entry holds what that wave changed in the shared look and supersedes the sentences marked above; the coaches'
+side of it, and the list of what is known and left, are in `coaches.md`, same date. All of it is in
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`. Nothing is committed by this entry.
+Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+- **At rest a page never stands on empty room.** The rule of 2026-12-14 kept a shortened column's height
+  wherever its cards did not animate, so that a tapped heading stayed under the finger; the final capture
+  showed the cost ("closing removes the cards in one frame and leaves their room empty"). That rule is
+  superseded. Whatever shortens a column at its page's end (a card that leaves, a fold that closes, "Show
+  less"), `cardsSettle(on:over:)` keeps what the page needs for that one layout and gives it up along the
+  settle (0.3 s), so the page glides to its new end; the modifier watches the height of what the column holds,
+  not the cards' identity, so any shortening starts the release. Under Reduce Motion nothing is kept: the
+  column is as tall as what it holds in one step and the page cuts to its new end, a cut and never a blank
+  foot. The column keeps no more than the page needs: the rule takes off what the page keeps under the column
+  (`over:`, the token `DesignTokens.Layout.paneFoot`, which the Coaches page's bottom padding reads too), so
+  that room is never kept twice. A second change within the settle does not end the release early
+  (`FootReleases`). `FootHoldTests` (eight), the hosted `CardsSettleTests` (four, they run the modifier on a
+  drawn page: `aShorterListAtThePagesEndLetsThePageGlideToItsNewEnd`,
+  `midPageTheColumnKeepsWhatThePageNeedsAndNoMore`, `aSecondChangeWithinTheSettleStillEndsAtTheList`,
+  `whereNothingMayMoveThePageCutsToItsNewEnd`), `HeldFootLayoutTests`; UI
+  `LilyCoachBookingTests.testAClosedFoldLeavesThePageAtItsNewEnd`. No UI walk taps "Show less": the mock world
+  holds two sessions per list, under a batch, and its films were made from a copy of the tree with batches of
+  one. The films' step sizes are in `shots/films3/{fold-close,fold-close-scrolled,show-less-past,
+  show-less-recent,card-leaves,card-leaves-reduce-motion}/README.txt`. The owner's to judge on a phone: the
+  glide of a closing fold against the heading that no longer stays under the finger.
+- **Smaller facts of the cards.** A fold's heading moves as one piece when a list settles (`.geometryGroup()`
+  in `FoldHeading`): its words and its chevron travelled each on the clock of its own place. A section that
+  arrives because a session was just called off takes its room at once, waits 0.2 s while the cards are still
+  close and fades in over the last 0.1 s of their way, whole when they stand (`AnyTransition.withCardsSettle`,
+  `Duration.cardsSettleArrivalDelay` and `cardsSettleArrival`;
+  `CardControlTokensTests.anArrivingSectionIsWholeWhenTheCardsStand`); `afterCardsSettle` began its fade only
+  once they stood, so its room stood empty after they had come to rest. `LineCapsule`'s tolerance for one line is the
+  token `lineCapsuleSlack` (`LineCapsuleTests.aCapsuleRunsPastOneLineByItsSlackAndNoMore`). The chat circle's
+  tap room reaches the capsule beside it, a gap away, so no strip that would open the card is left between
+  two controls. At the largest type size a mark that stands over its action is as wide as its own words
+  (`CardControlLayoutTests.atTheLargestSizeAStackedMarkHugsItsWords`).
+- **Reset's moment on the filter's section.** The 0.15 s in which the section fades before the filter is
+  lifted was a window: a tap on the faded section fell through to the map or the list under it, and a filter
+  form opened in it was reset under the person. Now the faded section keeps its place's taps (a clear layer,
+  hidden from VoiceOver, that asks for nothing), and the form coming up calls the reset off: the section is
+  back and nothing is lifted (`ActiveFilterLeave`, a pure rule; `\.filterFormIsUp`, which Explore's list and
+  map and Find a coach each set from the flag that presents their form). The same the other way: a section
+  that comes to a screen which stood without one ("Show all events" on a filtered-out screen) shows once what
+  stood in its place has faded, where the old header's words showed through "Filtered by" and "Reset" for the
+  length of the fade (`arrivesLast:`, `ExploreListTop.stoodWithoutFilterSection`). `ActiveFilterLeaveTests`
+  (four), `ExploreListTopTests.aSectionArrivesInTheOpenOnlyWhereTheScreenStoodWithoutOne`; films
+  `shots/films3/filter-section` and `filter-section-arrives`. Not pinned by a test: the wiring of the flag on
+  a drawn screen and the taps the faded section takes.
+- **One rule for a choice under a search.** Two gaps were left after 2026-12-14: in a list unfolded by "See
+  all", a sport chosen since the unfold dropped out of sight while a search was typed (the search read the
+  choice the list unfolded on), and the wizard's type step filtered by itself and hid its choice behind a
+  search. Both now read `EventTypeChipSubset`: `selected(matching:chosen:pinned:)` answers a query with the
+  choice as it stands, and `whole(matching:selected:among:anyTitle:)` gives a page of choices the folded
+  list's search. The "any" entry leads the list while anything answers the query, its own title included, so
+  a search for "any" finds it. `EventTypeChipSubsetTests` (`aSearchInAnUnfoldedListReadsTheChoiceAsItStands`,
+  `aListDrawnWholeIsSearchedByTheSameRule`, `theAnyEntryStandsWhileAnythingAnswersTheQuery`); UI
+  `LilyEventEditTests.testEditTypePickerSearchesTheFullListAndExpands` and
+  `testTheWizardsTypeSearchKeepsTheChosenTypeInSight`.
+- **The dropdown panel's title row is its bar.** `DropdownPanel` hands its heading to the scroll view as a
+  `safeAreaBar`: the criteria scrolling under the title dissolve there as rows do under a screen's bar, where
+  they were cut in a line. The late 4 pt step some films showed after the panel opened was the opening
+  spring's own settle on a display that had stopped updating (in three films before a simulator reboot, in
+  none after): no app change answers it (`shots/films3/discover-panel/README.txt`).

@@ -17,12 +17,14 @@ extension CoachOffer {
 }
 
 extension Coach {
-    /// A listed tennis coach in Berlin with one offer and no reviews, every optional absent unless given.
+    /// A listed tennis coach in Berlin with one offer and no reviews, every optional absent unless given; at the
+    /// Tennis Club Tiergarten unless another venue, or none, is given.
     static func fixture(id: String = "coach-1",
                         displayName: String = "Marta Kowalska",
                         deleted: Bool? = nil,
                         headline: String = "Former WTA-ranked player, all levels",
                         types: [EventType] = [.tennis],
+                        venueName: String? = "Tennis Club Tiergarten",
                         coordinate: Coordinate = AppConfig.Location.mockCenter,
                         timeZone: String = "Europe/Berlin",
                         offers: [CoachOffer] = [.fixture()],
@@ -38,7 +40,8 @@ extension Coach {
               headline: headline,
               about: "Sessions are built around one thing you want to fix.",
               types: types,
-              place: EventLocation(name: "Tennis Club Tiergarten", coordinate: coordinate),
+              venueName: venueName,
+              coordinate: coordinate,
               timeZone: timeZone,
               offers: offers,
               rating: rating,
@@ -116,15 +119,16 @@ extension CoachReview {
 
 extension CoachDraft {
     /// A draft that passes validation: a tennis coach at the demo centre under the test caller's name, the spot
-    /// set on the map, with one offer and weekday evenings. Without a coordinate the draft has no spot at all.
+    /// set on the map and the venue named, with one offer and weekday evenings. Without a coordinate the draft
+    /// has no spot at all.
     static func fixture(coordinate: Coordinate? = AppConfig.Location.mockCenter) -> CoachDraft {
         var draft = CoachDraft(timeZone: TimeZone(identifier: "Europe/Berlin") ?? .gmt)
         draft.displayName = TestFixtures.displayName
         draft.headline = "Club coach for adults"
         draft.about = "Beginners welcome."
         draft.types = [.tennis]
-        draft.locationName = "Tennisplätze Monbijoupark"
-        draft.pickSpot(coordinate)
+        draft.venueName = "Tennisplätze Monbijoupark"
+        draft.area.pickSpot(coordinate)
         draft.offers = [.fixture(name: "Lesson", euros: 40)]
         draft.weeklyHours = [.fixture()]
         return draft

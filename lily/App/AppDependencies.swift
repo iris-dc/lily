@@ -61,6 +61,9 @@ final class AppDependencies {
     /// The Home and Explore lists, kept for the app's lifetime (`ShellLists`); lazy because the factories read the
     /// stores above, built at the end of `init`, where it registers as a session observer.
     private(set) lazy var lists: ShellLists = makeShellLists()
+    /// What puts the system's share sheet up for every share control: one for the app's lifetime, so the
+    /// environment it is handed down in never changes.
+    private(set) lazy var sharePresenter: any SharePresenting = SharePresenter(stage: WindowShareStage(), logger: logger)
 
     init(logger: any Logging,
          sessionStore: any SessionStore,

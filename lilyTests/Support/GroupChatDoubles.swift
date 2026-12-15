@@ -44,9 +44,13 @@ extension ContractSamples {
     {"userId":"sub-3","displayName":"Tom","via":"event","viaName":"Padel after work","isInvited":false}]}
     """
     /// `200` of `POST /api/group-chats/{chatId}/invite-link` and of its `/reset`, Laurel's `GroupChatLinkControllerIt`
-    /// sample: the chat's link, the token in the fragment.
+    /// sample byte for byte: the chat's link on the API's host, where Laurel writes it, the token in the fragment.
     static let groupChatInviteLink = """
     {"url":"https://api.iskra.red/join#Zm9yLXRlc3RzLW9ubHktMQ"}
+    """
+    /// The same answer from a backend whose base URL for invite links has moved to the site's host.
+    static let groupChatInviteLinkOnTheSite = """
+    {"url":"https://iskra.red/join#Zm9yLXRlc3RzLW9ubHktMQ"}
     """
     /// `200` of `POST /api/group-chats/invite-links/preview`, Laurel's sample: the chat's id, name and size and
     /// whether the caller is in it.
@@ -127,7 +131,7 @@ final class FakeGroupChatRepository: GroupChatRepository, HoldsRequests {
 
     /// A link whose fragment tells the answers apart; no test parses it.
     static func link(_ name: String) -> URL {
-        URL(string: "https://api.iskra.red/join#\(name)")!
+        URL(string: "https://iskra.red/join#\(name)")!
     }
 
     func create(_ draft: GroupChatDraft) async throws -> SportGroup {

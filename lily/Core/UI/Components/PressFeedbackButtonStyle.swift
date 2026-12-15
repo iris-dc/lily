@@ -8,8 +8,16 @@ struct PressFeedbackButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? DesignTokens.Opacity.pressedCard : 1)
-            .scaleEffect(configuration.isPressed && motion.allowsMovement ? DesignTokens.Layout.pressedCardScale : 1)
-            .animation(.easeOut(duration: DesignTokens.Duration.fast), value: configuration.isPressed)
+            .pressFeedback(isPressed: configuration.isPressed, motion: motion)
+    }
+}
+
+extension View {
+    /// The look of `PressFeedbackButtonStyle` on whatever is held: the button's own label, or a card together
+    /// with what stands over it (`OpenableCard`).
+    func pressFeedback(isPressed: Bool, motion: MotionPreference) -> some View {
+        opacity(isPressed ? DesignTokens.Opacity.pressedCard : 1)
+            .scaleEffect(isPressed && motion.allowsMovement ? DesignTokens.Layout.pressedCardScale : 1)
+            .animation(.easeOut(duration: DesignTokens.Duration.fast), value: isPressed)
     }
 }

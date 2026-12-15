@@ -25,7 +25,7 @@ struct AppDependenciesSessionPageTests {
         #expect(page.cancel == .session && !page.offersAnswer)
         #expect(page.calendarDraft == held.calendarDraft(for: .booker))
 
-        await page.askToCancel()
+        page.askToCancel()
         #expect(page.confirmation == .cancelSession && page.booking?.status == .approved, "a session asks first")
         await page.confirm(.cancelSession)
 
@@ -37,7 +37,8 @@ struct AppDependenciesSessionPageTests {
         #expect(dependencies.errorCenter.current == nil)
     }
 
-    /// A request waits for its coach, opens the one conversation the two have, and is withdrawn at the tap.
+    /// A request waits for its coach, opens the one conversation the two have, and is withdrawn after its
+    /// question, which leaves its card in that conversation.
     @Test func aRequestOpensTheConversationWithItsCoachAndIsWithdrawnFromItsPage() async throws {
         let dependencies = await makeSignedInMockDependencies()
         await dependencies.myBookings.loadIfStale()
@@ -54,8 +55,10 @@ struct AppDependenciesSessionPageTests {
         #expect(messenger.offersChat(for: request, as: .booker))
         #expect(await messenger.conversation(for: request, as: .booker)?.id == conversation.id, "as a card's circle opens it")
 
-        await page.askToCancel()
-        #expect(page.confirmation == nil && page.booking?.status == .cancelled)
+        page.askToCancel()
+        #expect(page.confirmation == .cancelRequest && page.booking?.status == .pending, "a request asks first too")
+        await page.confirm(.cancelRequest)
+        #expect(page.booking?.status == .cancelled)
         #expect(page.steps.last?.kind == .ended(.cancelled(by: .booker)) && dependencies.errorCenter.current == nil)
     }
 

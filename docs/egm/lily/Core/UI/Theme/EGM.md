@@ -85,6 +85,12 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   scaled by the cell's intensity. The core has its own colorset so retuning the interactive accent leaves the background
   alone. (The `.ember` role, mapped to `.lilySecondary` at `DesignTokens.Aurora.emberOpacity`, was removed
   2026-12-03 with its token: the aurora is the maroon mass and the raspberry core on near-black, no amber.)
+- **2026-12-13.** `LilyTheme.Fonts.cardButton` (`.subheadline`, medium): the label of a button on a card
+  (`lilyCardButton(_:)`, [Components](../Components/EGM.md)), a size under a screen's own buttons, which would
+  crowd a card's lines [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.Fonts.cardButton`]. `selectionGlass(isSelected:)`
+  is `ChoiceChip`'s alone now: a sport's mark that can be chosen (a type bubble, a map pin) takes
+  `sportSelection(isSelected:in:)` instead, the plain glass with the sport fill over it
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionGlass(isSelected:)`].
 
 ## Invariants
 

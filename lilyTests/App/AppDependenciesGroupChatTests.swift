@@ -71,7 +71,7 @@ struct AppDependenciesGroupChatTests {
 @MainActor
 struct AppDependenciesInviteLinkTests {
     private let flags = AppConfig.LaunchArguments.self
-    private let runnersLink = "https://api.iskra.red/join#\(MockGroupChatFixtures.morningRunnersToken)"
+    private let runnersLink = "https://iskra.red/join#\(MockGroupChatFixtures.morningRunnersToken)"
 
     /// `-open-url` hands the link over as a universal link would; anything that is no invite link is ignored.
     @Test func openURLKeepsAnInviteLinkAndIgnoresAnythingElse() {
@@ -142,7 +142,7 @@ struct AppDependenciesInviteLinkTests {
 
     /// Someone already in the link's chat is handed it from Mine: no join is sent, so the chat's count stays.
     @Test func aLinkToAChatTheCallerIsInOpensItFromMine() async throws {
-        let friday = "https://api.iskra.red/join#\(MockGroupChatFixtures.fridayPadelToken)"
+        let friday = "https://iskra.red/join#\(MockGroupChatFixtures.fridayPadelToken)"
         let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, friday])
         await dependencies.myGroups.reload()
         let before = dependencies.myGroups.groups

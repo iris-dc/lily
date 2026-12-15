@@ -32,7 +32,7 @@ struct GroupDraftForm: View {
                     .accessibilityIdentifier(AccessibilityIdentifiers.createGroupDescription)
                 OptionalMarker()
             }
-            typeChips
+            typeChoice
         } header: {
             Text(Copy.groupSection)
         } footer: {
@@ -40,10 +40,17 @@ struct GroupDraftForm: View {
         }
     }
 
-    private var typeChips: some View {
-        CaptionedControl(Copy.eventType) {
-            EventTypeChips(anyTitle: Copy.anyType, isSelected: { $0 == draft.type }, onSelect: { draft.type = $0 })
-        }
+    /// One sport or any, folded as the event's edit form folds its type: the head of the list and the choice, a
+    /// search, and "See all" for the rest. The picker draws its own caption, so the fold stays one row.
+    private var typeChoice: some View {
+        FoldedTypePicker(caption: Copy.eventType,
+                         anyTitle: Copy.anyType,
+                         selection: .oneOrAny(draft.type),
+                         onSelect: { draft.type = $0 },
+                         identifiers: .init(any: AccessibilityIdentifiers.createGroupTypeAny,
+                                            type: AccessibilityIdentifiers.createGroupType(_:),
+                                            search: AccessibilityIdentifiers.createGroupTypeSearch,
+                                            fold: AccessibilityIdentifiers.createGroupTypeExpand))
     }
 
     /// The place the group plays at: Discover orders public groups by it and shows the distance to it.

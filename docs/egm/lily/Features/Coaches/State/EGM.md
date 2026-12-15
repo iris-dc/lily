@@ -87,15 +87,29 @@ Nothing of it is kept on the device, as the bookings are not. The same phase gav
 consequence of a save: a save refused because a pack holds an offer (`.offerHasPacks`) is an answer the store
 expects, and it marks everything of coaches changed so that the packs asked of the coach are read again.
 
+The corrections round (2026-12-13) gave `MyBookingsStore` and `MyCoachStore` the quiet reads the packs store
+has: `loadIfStale(quietly:)` and `reload(quietly:)`, for a reader that stands beside a screen showing
+something else and tells its own failures. Profile's Activity is that reader (past coach sessions, the
+owner's point 13); every other caller reads aloud, as before.
+The last wave of that round (2026-12-15) gave both stores `takeUntoldFailure()`: the reader that told a
+failure itself takes it from the store, so the store's next aloud read does not tell it again.
+
 ## Interface
 
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore]`: `final class MyBookingsStore: BookingsStore,
   SessionObserver`. `init(repository:identity:changes:errorCenter:logger:now:)`. `private(set) var bookings`;
   `isLoading`, `loadFailed`, `hasLoaded`, `listState`; `booking(id:)`, `bookingToReview(coachID:)`,
-  `loadIfStale()`, `reload()`, `apply(_:)`, `sessionDidEnd()`.
+  `loadIfStale()`, `reload()`, `apply(_:)`, `sessionDidEnd()`. Since 2026-12-13 the two reads the class
+  implements are `loadIfStale(quietly: Bool) async` and `reload(quietly: Bool) async`; the parameterless
+  pair is the protocol's extension, a read aloud ([`../Interfaces/EGM.md`](../Interfaces/EGM.md))
+  [`lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.loadIfStale(quietly:)`,
+  `lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.reload(quietly:)`].
 - `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore]`: `final class MyCoachStore: CoachProfileStore,
   SessionObserver`. `init(repository:identity:changes:errorCenter:logger:snapshots:tryAgainDelay:now:)`.
-  `private(set) var coach`; `isCoach`, `isLoading`, `loadFailed`, `hasLoaded`; `loadIfStale()`, `reload()`,
+  `private(set) var coach`; `isCoach`, `isLoading`, `loadFailed`, `hasLoaded`; `loadIfStale()`, `reload()`
+  (since 2026-12-13 the class implements `loadIfStale(quietly: Bool) async` and `reload(quietly: Bool)
+  async`, and the parameterless pair is the protocol's extension, a read aloud:
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.loadIfStale(quietly:)`),
   `markStale()` (2026-12-08, slice Y7), `create(_:after:) -> CoachSaveOutcome` (2026-12-07, slice Y6a, as
   `create(_:)`; since 2026-12-08, slice Y7, it takes `after prepare: () async -> Bool`),
   `save(_:) -> CoachSaveOutcome` (both answered `Coach?` until slice Y7;
@@ -150,13 +164,30 @@ expects, and it marks everything of coaches changed so that the packs asked of t
   change on the coach-changes counter (the private `showWhatHoldsTheOffer()`); the gate's default `isExpected`
   is now `{ $0 == .displayNameRequired || $0 == .offerHasPacks }`
   (`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.writeGate`).
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.loadIfStale(quietly:)]` (2026-12-13,
+  the corrections round): the two stores' reads take `quietly: Bool`, as `MyPacksStore`'s do since Phase 4:
+  `MyBookingsStore.loadIfStale(quietly:)` and `reload(quietly:)`, `MyCoachStore.loadIfStale(quietly:)` and
+  `reload(quietly:)`. Each hands `quietly` to its `StoreLoader`
+  (`lily/Core/Changes/StoreLoader.swift:StoreLoader.loadIfStale`) and does nothing else with it; the guest's
+  clearing and `MyCoachStore`'s snapshot for a caller who signed in later are as they were. No other member
+  of either store changed in this round
+  [`lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.reload(quietly:)`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.loadIfStale(quietly:)`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.reload(quietly:)`].
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.takeUntoldFailure]` (2026-12-15, the
+  last wave): `@discardableResult func takeUntoldFailure() -> (any Error)?` on `MyBookingsStore` and, with
+  the same signature, on `MyCoachStore`, each the protocol's new requirement
+  ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) and each one line over the store's loader,
+  `loader.takeUntoldFailure()`
+  [`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.takeUntoldFailure`].
 
 ## Invariants
 
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.loadIfStale]`: a guest is cleared and asked
   nothing. Otherwise the list is fetched when it was never loaded, is older than the lists' TTL, belongs to another
   caller, or the change counter moved since the last load; one request at a time; a failure is reported to the
-  shared popup and keeps what is shown; an answer for a caller who is no longer signed in is dropped (`StoreLoader`).
+  shared popup and keeps what is shown (since 2026-12-13 only where the read is not quiet: the last bullet
+  of this section); an answer for a caller who is no longer signed in is dropped (`StoreLoader`).
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.apply]`: a booking the caller did not make is
   left out. One they made replaces the row of its id or is inserted where its start belongs (by start, the id
   settling a tie: the backend's order); the change counter is bumped for the sibling screens and acknowledged, so
@@ -173,7 +204,8 @@ expects, and it marks everything of coaches changed so that the packs asked of t
   snapshot is a first-frame hint under `ListSnapshotKey(list: AppConfig.Lists.myCoachSnapshot, userID:)`: one
   caller never sees another's, and the load still runs and decides.
 - `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.loadIfStale]`: "no coach" is an answer: `coach`
-  becomes `nil`, `hasLoaded` true, nothing is reported. A failed load is reported and keeps the coach shown.
+  becomes `nil`, `hasLoaded` true, nothing is reported. A failed load is reported and keeps the coach shown
+  (since 2026-12-13 only where the read is not quiet: the last bullet of this section).
   Since 2026-12-08 (slice Y7) the store reads on what can change the caller's coach and on nothing else. A guest
   is cleared and asked nothing. Otherwise the coach is fetched when it was never loaded, is older than the
   lists' TTL (`AppConfig.Lists.staleAfter`), belongs to another caller, or the store's own `ownChanges` counter
@@ -197,7 +229,12 @@ expects, and it marks everything of coaches changed so that the packs asked of t
   repeat), built for each write by `writeGate(_:expecting:)` (since 2026-12-11, Phase 2; the private
   `writeGate(_:)` from 2026-12-08, slice Y7, until then). When the outcome is
   unknown (`.network`, `.coachUpdateFailed`) the coach is read back and the save counts as landed when
-  `CoachDraft.matches` it. Landed: the coach is kept, the snapshot written and `.stored(coach)` answered. Since
+  `CoachDraft.matches` it (since 2026-12-13 `matches` judges the spot by what a save keeps of it,
+  `CoachDraft.isStored(_:as:)`: a venue's very spot, and without a venue any spot within the grain the
+  backend rounds an area's spot to, so a save without a venue whose answer was lost is recognised though
+  the coach read back carries the spot coarser; the store's code did not change,
+  [`../Models/EGM.md`](../Models/EGM.md)). Landed: the coach is kept, the snapshot written and
+  `.stored(coach)` answered. Since
   2026-12-11 (Phase 2) the coach carries the usual invitation, which a save neither sends nor judges (it has a
   route of its own, and `CoachDraft.matches` does not look at it): what is kept is the answer's
   `invitationText`, not the one the store held, so a text changed on another device arrives with the answer and
@@ -481,6 +518,49 @@ expects, and it marks everything of coaches changed so that the packs asked of t
   the coach to answer or close it (`lily/Core/Errors/ErrorMessageMapper+Coaches.swift`, "This offer has
   packs"), which is done on that pane, so the packs asked of the coach are stale and read again. No other
   refusal records a change. The store does not read the packs itself and holds no reference to their store.
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.loadIfStale(quietly:)]` (2026-12-13,
+  the corrections round): which reads of the caller's bookings and of the caller's own coach are quiet. A
+  read made `quietly`, beside a screen that shows something else or tells its own failures, is logged as any
+  read is (a failure at error) and reports nothing: the store reads as failed (`loadFailed`), the failure
+  is kept by the loader, and the next read that is not quiet tells it, once, also while the loader still
+  waits to ask again, unless a read answered first, which leaves nothing to tell (since 2026-12-15 also
+  unless the screen that read quietly took it, `takeUntoldFailure()`: the item of that date at the end of
+  this section). `reload(quietly:)` always
+  asks the backend, also inside the loader's wait after a failed load (`AppConfig.Lists.retryAfterFailure`),
+  quiet or aloud; aloud it tells its own failure once and no older one beside it. A read aloud is what
+  every caller that shows the content makes (the protocols' `loadIfStale()` and `reload()`), so nothing
+  those callers see changed. The one quiet reader of these two stores is Profile's
+  Activity (`lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.load`,
+  [`../../Profile/Implementations/EGM.md`](../../Profile/Implementations/EGM.md)): it reads the bookings by
+  the store's rules and quietly, and the own coach quietly while the store has no answer of this session;
+  where a list has never answered for the caller it asks again at once with `reload(quietly: true)` and
+  tells the failure itself, so one failure is one popup (until 2026-12-15 only until the store's next aloud
+  read, which told the kept failure a second time; since then the reader takes it). A guest is still cleared and asked nothing by
+  either read, and `MyCoachStore`'s "no coach" is still an answer
+  [`lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.reload(quietly:)`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.loadIfStale(quietly:)`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.reload(quietly:)`].
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.takeUntoldFailure]` (2026-12-15, the
+  last wave): a failure a quiet read kept is told at most once, by whoever tells it first. The screen that
+  read quietly and tells what the failure means itself takes it from the store; no later read, quiet or
+  aloud, then tells it. Before this wave Activity told a failed read of the caller's bookings, or of
+  whether they are a coach, in its own popup, and the store still held the failure, so the next read aloud
+  (the Coaches tab's, a pull-to-refresh) raised a second popup for the one failure (N2 of
+  `LAST-FIX-BRIEF.md`). What is handed over is the loader's to decide: only a failure kept for the signed-in
+  caller, once, and `nil` where none is kept or where a read aloud has told it already
+  (`StoreLoader.takeUntoldFailure()`, [`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)).
+  Taking the failure changes nothing else: the store still reads as failed (`loadFailed`) until a read
+  answers, and the loader's wait after a failure stands. The one caller is `SessionHistoryReader`, which
+  takes the bookings' failure where it throws for an unread list and the own coach's where it cannot tell
+  whether the caller is a coach or cannot read the sessions given behind it
+  ([`../../Profile/Implementations/EGM.md`](../../Profile/Implementations/EGM.md))
+  [`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.takeUntoldFailure`,
+  `lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.load()`].
+- (2026-12-15, the last wave) A second quiet reader of `MyCoachStore`: the read the notice opener makes
+  behind a landing that is no news is `loadIfStale(quietly: true)` now, since the page that just opened
+  tells its own failed read and the coach's is the Coaching pane's to tell (one popup, not two;
+  [`../Services/EGM.md`](../Services/EGM.md), same date)
+  [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land`].
 
 ## Side Effects
 
@@ -571,6 +651,18 @@ expects, and it marks everything of coaches changed so that the packs asked of t
   `.coaches`: `A pack holds an offer of the caller's coach; the packs asked of them are read again`; the
   gate's own `Saving the coach profile ... failed` line is at warning for it. No request of the store's own
   follows.
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.loadIfStale(quietly:)]` (2026-12-13,
+  the corrections round): a quiet read makes the same request as a read aloud (`BookingRepository.bookings(as:
+  .booker)`, `MyCoachRepository.coach()`) and writes the same log lines, a failure at error under `.coaches`;
+  what it leaves out is `ErrorCenter.report`, which the next read aloud makes for it, once, without a
+  request of its own while the loader waits. `reload(quietly:)` costs one request whenever it is called
+  for a signed-in caller, the wait after a failure notwithstanding. Nothing new is stored, no change is
+  recorded and no line is added by either store.
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.takeUntoldFailure]` (2026-12-15, the
+  last wave): no request, no report and no change recorded by either store; the loader writes one debug
+  line under the store's category when it hands a failure over ("The failure a quiet load of … kept was
+  taken by the screen that tells it", `lily/Core/Changes/StoreLoader.swift:StoreLoader.takeUntoldFailure`),
+  and none when there is nothing to hand over.
 
 ## Verification
 
@@ -766,3 +858,32 @@ expects, and it marks everything of coaches changed so that the packs asked of t
   `lilyUITests/LilyCoachBookingTests+Packs.swift`, `+PackCards.swift`, `LilyCoachesTests+Packs.swift` and
   `LilyCoachingTests+Packs.swift`, `+PackCards.swift` ([`../Views/EGM.md`](../Views/EGM.md)), over the real
   store and the mock repository.
+- The corrections round (2026-12-13), under `./scripts/ci.sh unit`; this entry names what pins each fact
+  and claims no run. `MyBookingsStoreTests` (`lilyTests/Coaches/MyBookingsStoreTests.swift`):
+  `aQuietReadKeepsItsFailureForTheNextReader` (two quiet reads across a change: two requests, two error
+  lines mentioning `bookings` and `failed`, no popup; the next read aloud tells it once and asks nothing
+  while the loader waits), `aReloadAsksInsideTheWaitAfterAFailureQuietlyOrAloud` and
+  `aQuietReadThatAnswersLeavesNothingToTell`. `MyCoachStoreTests`
+  (`lilyTests/Coaches/MyCoachStoreTests.swift`): `aQuietReadReportsNothingAndAQuietReloadAsksInsideTheWait`
+  (told once by the next read aloud, counted by the popup's `Presenting error` line) and
+  `aLostAnswerOfASaveWithoutAVenueIsRecognisedAsLanded` (the read-back's spot within the grain). The quiet
+  reader as wired: `SessionHistoryReaderTests`, `SessionHistoryUnreadTests` and
+  `ActivitySessionsRetryTests` under `lilyTests/Profile`, and `AppDependenciesActivityTests`
+  ([`../../Profile/Implementations/EGM.md`](../../Profile/Implementations/EGM.md)). The loader's own rule is
+  `StoreLoaderQuietTests`' ([`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)). Not pinned
+  on these stores: a read aloud that joins a quiet read while it is out (the loader's suite has it,
+  `aCallThatJoinsAQuietLoadTellsItsFailure`). On screen: `lilyUITests/LilyProfileTests+Sessions.swift`
+  (`testActivityListsTheFinishedSessionsAndARowOpensTheSessionsPage`,
+  `testACoachsActivityAlsoListsTheSessionsTheyGave`), which walk no failed read.
+- The last wave (2026-12-15), under `./scripts/ci.sh unit`; this entry names what pins each fact and claims
+  no run. `takeUntoldFailure()` is pinned at the loader, `StoreLoaderQuietTests`
+  (`aFailureTheAskingScreenTookIsToldByNoLaterCall`: handed over once, and a failure a read aloud told is
+  spent; `nothingIsTakenThatIsNotKeptForTheCaller`; `lilyTests/Changes/StoreLoaderQuietTests.swift`), and
+  through its one caller over these two stores, `ActivitySessionsRetryTests`
+  (`tryAgainAsksForTheCallersBookingsInsideTheWaitAfterAFailure`,
+  `aFailedReadOfTheOwnCoachRaisesOnePopupAndTheRetryAsksAgain`: one popup, the screen's, never the store's
+  before it nor the store's after it) and `SessionHistoryReaderTests.aFailureThrownIsTakenFromTheStoreThatKeptIt`
+  (over `SpyBookingsStore` and `SpyCoachProfileStore`). The opener's quiet read behind a landing:
+  `BookingNoticeOpenerReadTests.whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter` (one quiet load counted
+  on the double). Not pinned on these stores: neither `MyBookingsStoreTests` nor `MyCoachStoreTests` calls
+  the store's own `takeUntoldFailure()`.

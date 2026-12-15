@@ -37,6 +37,12 @@ feature's record is `docs/notes/coaches.md` ("Phase 4") and `docs/notes/chat.md`
 terms beside the pack's mark) and has no sentence about who did what, so it no longer takes `isOwn`
 (`docs/notes/coaches.md`, "Phase 4, the look after the screenshots", and `docs/notes/chat.md`, same date).
 
+Since 2026-12-13 (the corrections after the owner tried the round on a phone) `BookingCardSurface` stands on the
+shared `OpenableCard` and answers the finger, a confirmed card's Directions and Calendar are a card's quiet
+capsules (`lilyCardButton()` in a `CardButtonsRow`), and `BookingUpdateCard` draws two more captions, "Request
+expired" and "Request withdrawn". No file was added; `BookingCardSurface.swift` and `BookingUpdateCard.swift`
+changed. The record is `docs/notes/chat.md`, 2026-12-13.
+
 ## Interface
 
 Every symbol is `internal` unless marked private; paths are under `lily/Features/Chat/Views/`.
@@ -171,7 +177,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `identifier: String`, `onOpen: () -> Void`; `init(identifier:onOpen:lines:controls:)` (two `@ViewBuilder`
   closures) and, where `Controls == EmptyView`, `init(identifier:onOpen:lines:)` for a card that is its lines
   alone (since 2026-12-12, Phase 4, also `openLabel: String`, what the chevron says the tap opens: both inits
-  take `openLabel:` after `identifier:`, default `AppBranding.Coaches.SessionPage.open`). Same file: `[BookingCardSurface.swift:BookingCardHead]` `title: String`, `sentence: Text`, `booking`,
+  take `openLabel:` after `identifier:`, default `AppBranding.Coaches.SessionPage.open`; since 2026-12-13 the
+  stored `controls` closure is no longer optional, and the lines-only init hands the full one an `EmptyView`). Same file: `[BookingCardSurface.swift:BookingCardHead]` `title: String`, `sentence: Text`, `booking`,
   `now` (the lines every booking card begins with: the caption, the sentence, and the day and hours the card is
   about, since 2026-12-12 (Phase 3) the proposed ones on a proposal and the session's on every other card; they
   join the card's column one by one, so a card adds its own lines after them) and
@@ -437,7 +444,9 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   as those two are.
 - `[BookingCardSurface.swift:BookingCardSurface]` (2026-12-11, Phase 2) The surface both booking cards stand on,
   so the two read as one family. The whole surface is one plain `Button` whose action is `onOpen`: no "Open"
-  button stands on a card, and VoiceOver reads the card as one element. Its label is the coaches mark
+  button stands on a card, and VoiceOver reads the card as one element (since 2026-12-13 that button is the
+  shared `OpenableCard`'s, which also answers the finger; see the bullet of that date below, which is the
+  truth where it differs from this one). Its label is the coaches mark
   (`AvatarCircle`, `DesignTokens.Symbols.coaches`, `DesignTokens.Layout.avatarMedium`), the card's lines in a
   leading column and a chevron, on the inbox's card fill (`inboxCard()`, with `lilyHoverable()`): a plain
   fill, never glass, like every row of a transcript. The chevron's accessibility label says what the tap opens,
@@ -452,6 +461,18 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   2026-12-07): in a transcript wider than `DesignTokens.Layout.readableWidth` (a conversation pushed on the Coaches stack of a
   regular width, which is as wide as the window) it is a centred column of that width, and everywhere else,
   every compact width and the split view's detail column included, it spans the transcript as before.
+- `[BookingCardSurface.swift:BookingCardSurface]` (2026-12-13) The surface is drawn through `OpenableCard`
+  (`lily/Core/UI/Components/OpenableCard.swift`, the one mechanism of a card that opens something and carries
+  controls, which the Coaches lists' session cards use too): `OpenableCard(identifier:inset:
+  DesignTokens.Layout.bookingCardInset, onOpen:)` whose card closure draws the mark, the lines and the chevron
+  on `inboxCard()` and, as the last of the column, the `CardControlsRoom` it is handed (the controls drawn
+  hidden and hidden from accessibility), and whose `controls` closure is the card's own. What that changed for
+  a reader: the card answers the finger as a card of the lists does (`pressFeedback(isPressed:motion:)`, the
+  controls dimming and shrinking with it as one surface; the modifier is handed the environment's `\.motion`),
+  where until then it was a `.plain` button that gave no sign of a press. What it kept: the
+  identifier on the button, `lilyHoverable()` (now `OpenableCard`'s), the controls laid over their room at the
+  bottom leading corner and outside the button, `readableColumn()` on the whole. A card without controls keeps
+  no room: its `Controls` is `EmptyView`, drawn hidden and overlaid as nothing.
 - `[BookingCardSurface.swift:BookingCardHead]`, `[BookingCardSurface.swift:BookingCardSentence]` (2026-12-11,
   Phase 2) The head is the caption in `LilyTheme.Fonts.caption` and `.secondary`, the sentence in `.body`, and a
   `Label` under `DesignTokens.Symbols.time`, in `.subheadline` and `.secondary`, of `booking.timeLine(now: now)`
@@ -514,10 +535,38 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   for accepting, declining or withdrawing a proposal or for reading the notes, which are the session's page's
   (`docs/egm/lily/Features/Coaches/Views/EGM.md`)
   `[BookingUpdateCard.swift:BookingUpdateCard.lines]`, `[BookingUpdateCard.swift:BookingUpdateCard.sentence]`.
+- `[BookingUpdateCard.swift:BookingUpdateCard]` (2026-12-13) Two more cards are the same card: "Request
+  expired", a request that reached its start unanswered, and "Request withdrawn", one the person who asked took
+  back while it waited (`../Models/EGM.md`). The sentence, the person and the offer in bold: on a lapse "Your
+  request for **Lesson** was not answered in time" for the person the row is named for and "**Piotr**'s request
+  for **Lesson** was not answered in time" for the coach; on a withdrawal "You withdrew your request for
+  **Lesson**" and "**Piotr** withdraws the request for **Lesson**". `isOwn` is "whoever the row was posted as":
+  on a lapse that is the person who asked, though nobody posted the row. Both are said in the card's own voice
+  (neither is `keepsTheSessionAsItWas`), show one clock line, the time that was asked for, name no place and
+  never carry controls; the whole card opens the session's page. A confirmed card of a session whose coach
+  named no venue carries no controls either and names no place: its row brings no `locationName`, so
+  `placeLine` and `wayThere(at:)` answer nothing (the rule is the row's, unchanged; the mock's rows follow it
+  since this date, `../Implementations/EGM.md`). The file's preview draws a lapse and a withdrawal beside the
+  three it had.
 - `[BookingUpdateCard.swift:BookingUpdateControls]` (2026-12-11, Phase 2) Two buttons through
   `lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)`, side by side while both fit
   on one line and under each other otherwise (`ViewThatFits(in: .horizontal)`: a longer language, a large type
-  size). Directions (`AppBranding.Coaches.SessionPage.directions`, `DesignTokens.Symbols.directions`,
+  size). Since 2026-12-13 the two are a card's quiet capsules, `lilyCardButton()`
+  (`lily/Core/UI/Components/CardButtonStyle.swift`), in a `CardButtonsRow`
+  (`lily/Core/UI/Components/CardButtonsRow.swift`: side by side while they fit, under each other otherwise, kept
+  apart by the row's own gap, `DesignTokens.Layout.cardControlGap` and `cardControlStackGap`), as the same
+  session's card on My sessions has for its way there: the owner's point 4 of that date ("standarize buttons";
+  the body-size regular capsule was what "Rate" had been when it was called too big). A capsule takes a 44 pt
+  tap room round it that takes no room in the layout, so a tap just beside one presses it and is not the
+  card's. (2026-12-14, after the judges looked: the quiet capsule is not glass. `CardButtonStyle` draws it
+  itself, black at `DesignTokens.Opacity.cardControlFill` under an ink label inside a 1 pt hairline
+  (`cardControlRim`), outlined by `LineCapsule`, 32 pt high at the default type size with a glyph or without
+  (`cardControlVerticalPadding` over and under a line of `LilyTheme.Fonts.cardButton`); glass inside a glass
+  card lost its rim on the lists, and the fill and the hairline say "button" on this card's plain fill as on
+  glass. Nothing of this file changed for it:
+  `[lily/Core/UI/Components/CardButtonStyle.swift:CardButtonStyle]`,
+  `[lily/Core/UI/Components/LineCapsule.swift:LineCapsule]`,
+  `[lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Opacity.cardControlFill]`.) Directions (`AppBranding.Coaches.SessionPage.directions`, `DesignTokens.Symbols.directions`,
   `AccessibilityIdentifiers.bookingUpdateDirections(_:)`, `booking-directions-<message id>`) hands the place to
   Maps under its name (`EventLocation.openInMaps()`, `lily/Features/Events/Services/EventLocation+Maps.swift`).
   Calendar (`AppBranding.Coaches.BookingUpdate.calendar`, "Calendar", `DesignTokens.Symbols.addEvent`, read
@@ -767,7 +816,9 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   the card spawns a `Task` into `dependencies.packNotices.openCard(of:readBy:)`: the tab, the pane's root and
   the log line ("Pack <id> opened from a conversation on <pane>", `.coaches`, info) are the opener's
   (`docs/egm/lily/Features/Coaches/Services/EGM.md`); it may read the caller's own coach first, for a reader
-  on the coach's side, and it records no change of the coaches' lists. The plain line of an unnamed update
+  on the coach's side (since 2026-12-14 first only where the own-coach store holds no coach; where it holds
+  one the card lands at once and the coach is read behind the landing, when stale; a session's card goes the
+  same way), and it records no change of the coaches' lists. The plain line of an unnamed update
   does nothing: no task, no tap, no log. `[PackUpdateCard.swift:PackUpdateCard]` has no effect of its own.
 - `[MessageComposer.swift:MessageComposer]` A `.task(id: cooldownUntil)` ticking every `AppConfig.Chat.cooldownTick`
   while cooling down; `send()`, `sendPoll(_:)`, `cancelReply()`; keyboard focus; the poll sheet; writes to the
@@ -959,3 +1010,29 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   scratch history of 14 rows: the insets' change starts a glide, the room stays following and the keyboard
   carries the rows). The rules `standsOnTheWindow()` applies are pinned by `lilyTests/UI/WindowFootTests.swift`.
   The phone (iOS 27) has not been checked.
+- The corrections of 2026-12-13 (the surface on `OpenableCard`, the card capsules, the two new captions). Run:
+  `./scripts/ci.sh unit` for what the cards say (`BookingExpiredRowTests.theCardIsWordedForEachSideAndBlamesNobody`,
+  `BookingWithdrawnRowTests.theCardSaysAWithdrawalToEachSideAndNoCancellation`, `lilyTests/Chat/`; the views
+  themselves hold no logic a unit test reaches). On a simulator (`./scripts/ci.sh ui`):
+  `LilyCoachBookingTests.testAWithdrawnRequestLeavesItsCardInTheConversationWithTheCoach`
+  (`lilyUITests/LilyCoachBookingTests+Withdrawal.swift`: a request withdrawn after the question on My sessions,
+  then its "Request withdrawn" card in the conversation with the coach), and the walks of 2026-12-11 that open a
+  session from its confirmed card still stand for the surface's tap
+  (`testAConfirmedSessionsCardInTheConversationOpensTheSession`,
+  `testTheCoachsConfirmedSessionCardInTheConversationOpensTheSession`). Not walked by any test: a "Request
+  expired" card (the mock world's clock is not advanced past a request's start in a UI run), the press feedback
+  of a card, a tap beside a capsule on a chat card (the lists' cards have that walk,
+  `LilyCoachBookingTests.testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules`), the two
+  capsules under each other, and a confirmed card of a session without a venue. No run and no screenshot of
+  these is recorded here; check them as rendered.
+- (2026-12-14, after the judges looked) The look of a card's controls is Core's and is pinned there, under
+  `./scripts/ci.sh unit`: `CardControlLayoutTests` (`aCapsulesTapRoomTakesNoRoomInTheLayout`,
+  `everyCapsuleIsOneHeightWithAGlyphOrWithout`, `lilyTests/UI/CardControlLayoutTests.swift`) and
+  `LineCapsuleTests` (`lilyTests/UI/LineCapsuleTests.swift`); no test of this directory draws Directions and
+  Calendar as they now look, and no screenshot of the conversation's card after the change is recorded here.
+  Known and left for the owner: a session opened from a conversation's card appears with no push, and the tab
+  bar shows until the page's `hidesTabBarOnCompact()` fades it. The tap goes through
+  `BookingNoticeOpening.openCard(for:bookingID:)` to `AppNavigation.showCoaches(_:pushing:)`, which selects the
+  Coaches tab and swaps in a new stack with the session's page on it
+  (`[lily/Core/Navigation/AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:pushing:)]`); the behaviour is the
+  landing's own and older than the round.

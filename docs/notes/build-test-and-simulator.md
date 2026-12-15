@@ -704,3 +704,193 @@ Verification line of `coaches.md`'s Phase 4 section keeps them.
   `lilyUITests/LilyCoachBookingTests+Packs.swift`). A decorative shape, such as the circle behind a person's
   initials, is not in a combined accessibility element's frame, so an edge is measured against an element
   that has that edge, or asserted as an inequality.
+
+## 2026-12-13 (corrections after the coaches round on a phone): new walk helpers, a hosted window suite, and three lessons from the walks
+
+The owner's thirteen corrections (`design-and-ui.md`, `coaches.md`, same date) came with nineteen new UI test
+files and no new UI test class: every walk is an `@objc` test in an extension file of an existing class, so
+`UI_SHARDS` in `scripts/ci.sh` and the workflow's matrix are unchanged. Nothing is committed by this entry.
+Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+- **New extension files of `LilyUITestCase`** (the base file is at its length limit):
+  `LilyUITestCase+SessionFolds.swift`: `SessionFoldIDs` and `openSessionsFold(_:)`. "Called off" and "Past" on
+  My sessions stand folded, and a folded section draws no card, so a walk that looks for a card there opens
+  the section first. The heading is a button whose accessibility value says "Collapsed" or "Expanded"; the
+  helper scrolls to it, taps only while it reads "Collapsed" and waits for "Expanded".
+  `LilyUITestCase+SystemShare.swift`: `SystemShareMarks`, `systemShare`, `assertTheSystemShareIsUp(_:)` and
+  `closeTheSystemShare(tappingAt:)` (below).
+  `LilyUITestCase+Filter.swift`: `chooseSport(_:)`, the walk into Explore's filter form that picks one sport's
+  bubble and closes the form, shared by the filter walks (it was private to `LilySmokeTests+Filter`).
+- **`waitUntilStill(_:timeout:and:)` and `holdsSoon(timeout:_:)` (`LilyUITestCase+Hittability`).**
+  `waitUntilStill` answers whether an element's frame is the same a quarter of a second on, wherever it
+  stands (on screen or below the fold), with an optional condition that must hold by then;
+  `waitUntilHittableAndStill` is now that with the hittability condition and the assertion, and
+  `waitUntilTheWeekStands(_:)` is that for a cell of a week that slides in under an arrow's tap. `holdsSoon`
+  asks a closure every tenth of a second, for what a predicate cannot read of an element, its frame for one:
+  `passRequestSent` uses it to assert that the "Request sent" sheet has grown past half the window
+  (`RequestSentIDs.page`; a phone only, a regular width's form sheet has one height).
+- **Lesson: a card control's tap room reaches 44 pt around its capsule, so a test that taps "the card" aims
+  clear of every control.** A card's button takes a tap room of at least 44 x 44 pt centred on its capsule
+  (`CardButtonStyle`, by design: a capsule on a card is lower than a finger). A walk that tapped the card's
+  bottom padding to prove "the padding opens the session" pressed the button above it instead and failed. The
+  walks now tap the card's top trailing corner, 8 pt in from each edge
+  (`card.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0)).withOffset(CGVector(dx: -8, dy: 8))`), which
+  is the card's padding and clear of its lines and of every button's room; where the tap room itself is the
+  subject, the walk taps just over a capsule on purpose
+  (`LilyCoachingTests.testTheGapBetweenTwoAnswersIsTheCardsAndATapBesideOneIsItsOwn`,
+  `LilyCoachBookingTests.testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules`).
+- **Lesson: four chips can fill a line, so "centred" is asserted by symmetry, not by an inset.** The first
+  walk for the Coaching pane's centred tool chips asserted that the first chip stood further in than the
+  screen margin (`> 17`); on this simulator the four chips fill the line and stand at both margins, which is
+  centred too. `LilyCoachingTests.testTheToolChipsStandCentred` groups the chips' frames by line and asserts,
+  per line, that the room before the first equals the room after the last within 2 pt. It scrolls the row to
+  the middle and waits for it to stand still first: the share chip arrives with the own coach.
+- **Lesson: the system's share sheet is recognised by several marks, none of them public.** The sheet's
+  elements carry no public identifier, and the one a first walk leaned on (`ActivityListView`) is a private
+  name another runtime may not carry. `systemShare` matches any of: the identifiers `ActivityListView` and
+  `UIActivityContentView`, or a cell labelled "Copy" or "Add to Reading List" (what the system offers for a
+  link whatever is installed; in the sheet each is a cell, which no control of the app's that says the same
+  is). The sheet has no Close on every runtime, so `closeTheSystemShare` taps outside it: above the sheet on a
+  phone, and at a point the caller names where the sheet is a popover (`LilyIPadTests+Share` taps a bottom
+  leading corner clear of both popovers). What these walks cannot show: on the simulator (iOS 26.5) the
+  system's `ShareLink` raised the sheet on the first tap too, so they pass with the old control put back; they
+  pin that the app's presenter raises the sheet, over a page and over a sheet, on a phone and on an iPad.
+- **A hosted suite on a real `UIWindow`: `WindowShareStageTests`.** The unit tests run inside the app
+  (hosted), so a suite can stand a window of its own in the host app's scene. `ShareStageStand`
+  (`lilyTests/Support/ShareDoubles.swift`) is that window with a root controller, and makes a
+  `WindowShareStage` whose sheets are plain controllers (the stage takes `makeSheet` and `frontWindow` for
+  this), keeping the sheets asked for and the answers given. The transitions are UIKit's own and run in real
+  time, so the suite is `.serialized` and waits on the wall clock: `settleOnScreen(until:)` polls a condition
+  every 20 ms for up to ten seconds and fails at the call site, since no number of yields ends a transition.
+  Two traps it steps round: the app holds UIKit's animations off until its first frame is out
+  (`LaunchAnimations`), and a presentation asked for before that is not on its way, it is there at once, so
+  each test waits for `UIView.areAnimationsEnabled` and never switches it; and each test closes its window in
+  a `defer` (`stand.close()`), or the next suite's key window is this one. Where there is no scene the stand
+  falls back to a bare 390 x 844 window. It is the first suite that presents on screen; a suite that needs a
+  real presentation can reuse the stand.
+- **Other new support files** (`lilyTests/Support`): `ActivityDoubles`, `CoachVenueSamples`,
+  `HeldCoachRepository`, `ShareDoubles` (`FakeShareStage`, `ShareStageStand`, `settleOnScreen`),
+  `UntoldChangeSamples`, `WithdrawnRequestSamples`.
+
+## 2026-12-14 (after the judges looked at the captures): what a walk measures of a card's control, a drag that starts clear of text, and a toolbar's image scale
+
+The fix waves after the judges' reports (`VISUAL-FIX-BRIEF.md` in the round's folder) added two UI test files
+and eleven unit suites; no UI test class was added, so `UI_SHARDS` is unchanged. Nothing is committed by this
+entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+- **Lesson: a control's accessibility frame is its tap room, not what is drawn.** A card's button is one
+  element in the whole of its 44 pt room (`CardButtonStyle`), while its capsule is 32 pt high. A walk that
+  compares two capsules' heights, their gap or their distance from the card's edge by `element.frame` measures
+  the rooms, not what is drawn. `LilyUITestCase+CardControls.swift` reads the drawn
+  control from the label element inside it: `drawnFrame(ofCardControl:)` (the child whose label is the
+  control's, which has the capsule's or the circle's frame) and `tapJustOver(cardControl:by:)` (a tap a given
+  distance over the drawn capsule, at its middle: beside the capsule and inside its room). The card walks
+  (`LilyCoachingTests+Cards`, `LilyCoachBookingTests+Cards`) measure gaps, one height and the circle's edge
+  through the first and press "beside a capsule" through the second.
+- **Lesson: a measured drag starts clear of text inputs.** `dragToMiddle` pressed at the screen's middle and
+  dragged slowly; on a page of fields the press could rest on a text field, and a rested press on a text field
+  is the field's, which UIKit does not hand back to the scroll view: the page never moved, where a finger's
+  flick scrolls. The drag now starts at the screen's middle or at the nearest height over or under it where no
+  text input stands (`dragStart()`: the frames of every text field, secure field, search field and text view,
+  each grown by 12 pt for the field's glass round its text).
+- **Lesson: a sheet or popover opened from a toolbar button inherits the toolbar's image scale.** A bar draws
+  its glyphs a size up and hands that scale to whatever is presented from inside it, so the same view came out
+  with glyphs 27 % larger in a filter form raised from the bar than on a page (the judges measured the sport
+  bubbles and the search's magnifier). It is invisible to an identifier-based walk and to a unit test of the
+  view alone; a capture of the same component on two screens side by side shows it. The app's answer is
+  `presentedFromToolbar()` on what a bar's button presents, and a glyph that must have one size sets its own
+  (`design-and-ui.md`, same date). A capture of a component is taken where it is presented from, not only
+  where it is easiest to reach.
+- **Layout pinned without a simulator walk.** `CardControlLayoutTests` measures real controls through
+  `UIHostingController.sizeThatFits` (a capsule is 32 pt, the circle is a square of a capsule's height, at
+  `.accessibility5` a mark has a row of its own); `HeldFootLayoutTests` (and, since 2026-12-15, `CardsSettleTests`,
+  which runs the whole modifier; see that date) draws a page and records each proposal
+  the list under the held column is measured with; `TypeBubbleNameFitTests` measures every sport's name in each
+  of the seven languages against the smallest bubble a phone draws. They run with the unit tests, hosted.
+- **New walk and helper files.** `lilyUITests/LilySmokeTests+TypeChips.swift`
+  (`testTheSportChipsAreOneHeightAtTheLargestTextSize`; it first asserts that the largest text size was
+  applied, or the walk proves nothing) and `lilyUITests/LilyUITestCase+CardControls.swift`. Walks that changed
+  with the fixes: `LilySmokeTests.testTheFilterLineSaysWhatIsOnAndResets` (the section over the map starts
+  16 pt in, and its words open the form there), `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport`
+  (the panel `filter-panel` ends above the tab bar), the card walks above.
+
+## 2026-12-15 (the last wave of that round): a film merges frames, a settle run by a hosted test, and what the mock world cannot walk
+
+The round's last fix wave (`LAST-FIX-BRIEF.md` in
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`) was filmed into `shots/films3/`, each
+film with a README of its frames. What it taught about filming and testing is here; what changed in the app is
+in `design-and-ui.md`, `events.md`, `profile-and-feedback.md` and `coaches.md`, same date. Nothing is committed
+by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+- **Lesson: a `simctl` film taken under load and under a test's input merges frames; judge a settle by the
+  app's own offsets logged beside the film.** `simctl io recordVideo` stores a frame only when the screen
+  changed, and it can store fewer than the display drew: several display frames' travel arrive as one stored
+  frame, and a smooth settle reads as a landing "in jumps". The week pager's drags were the case: the
+  film landed in jumps on two of four drags (stored frames 110 to 112 ms apart) while the scroll view's own
+  offsets through the same settles, logged by the app, came 13 to 21 ms apart. The same gesture on the
+  landing's intro pager, another scroll view, showed the same in the film. The Mac's load alone did not say
+  which settles jumped (takes at a one-minute load of 7.9 and of 176 both jumped on two of four drags), nor
+  did a first arrival at a week; what it went with was input the test synthesizes (a film of slides the app started
+  itself stored every frame; the same build driven by XCTest a minute later had holes of 113 to 172 ms where
+  XCTest's log says "Wait for iris.lily to idle"). So: before a jump in a film is called the app's, log the
+  moving view's offsets with their times from inside the app for the same take (a probe, removed after) and
+  compare; a step that is in the film and not in the offsets is the recorder's. The takes and their numbers
+  are in `shots/films3/T6-weeks-README.txt` and `shots/films3/_experiments-weeks/`. What a hand on a phone
+  sees after a lift only a phone can show: to be confirmed there.
+- **The same lesson from the other side: a stalled display.** Three films of Discover's type panel, taken
+  before the simulator was rebooted, showed a late step of 3 to 4 pt after the panel had opened; a probe in
+  the app logged nothing of the app's landing late, and neither opening filmed after the reboot had the step.
+  It was the opening spring's own settle, cut by a display that stopped updating in the middle of it, with
+  the rest of the travel arriving in one frame (`shots/films3/discover-panel/README.txt`). No app change
+  followed. A step seen in one film is filmed again after a reboot before anything is changed for it.
+- **A settle run by a hosted test.** `lilyTests/UI/CardsSettleTests.swift` puts a scroll view with
+  `cardsSettle(on:over:)` on its column into a `UIWindow` of the test host, changes the list, and records
+  every height the column stood at and every reach of the page (`onGeometryChange`): at the page's end at
+  least two heights and two reaches lie between the old end and the new (the page glides), mid-page the first
+  height is exactly what the page needs, and under `\.motion` reduced there are two heights and two reaches
+  (one step). It waits on the screen's clock, three seconds at most per condition, in steps of 10 ms. Until
+  now the modifier had no test: deleting its trigger or reading another rectangle failed nothing. It runs
+  with the unit tests and needs the hosted app, as `WindowShareStageTests` and `HeldFootLayoutTests` do.
+- **What the mock world cannot walk is filmed from a copy of the tree, and said so.** No UI walk taps "Show
+  less" on My sessions or on Coaching's "Recent sessions": the mock world holds two sessions per list, fewer
+  than a batch (five and three), so the tree never shows "Show more". The films `show-less-past` and
+  `show-less-recent` were made from a copy of the tree in which the two batches are 1 and nothing else
+  differs; their READMEs say so in the first line. The rule those films show is pinned by `CardsSettleTests`
+  and `FootHoldTests`, not by a walk. The Reduce Motion variants (`*-reduce-motion`) were filmed with the
+  device's own setting switched on in the Settings app by a walk and read back, then switched off again and
+  read back, as their READMEs say.
+- **New walks.** `LilyCoachBookingTests.testAClosedFoldLeavesThePageAtItsNewEnd`
+  (`lilyUITests/LilyCoachBookingTests+Cards.swift`): the page swiped until its last element moves no further,
+  the fold opened and closed where it stands, then opened, dragged on and closed; each time the closed
+  heading rests where it stood when the page was first at its end, to a point (`waitUntilStill` before each
+  frame is read). `lilyUITests/LilyEventEditTests+TypeSearch.swift` (new file, an extension of
+  `LilyEventEditTests`, so it joins that class's shard): `testTheWizardsTypeSearchKeepsTheChosenTypeInSight`
+  and the helper `assertTheUnfoldedListsSearchKeepsTheChoiceAsItStands`, which
+  `testEditTypePickerSearchesTheFullListAndExpands` calls. `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave`
+  now reads the page a given lesson's row opens. New unit suites of the wave: `ActiveFilterLeaveTests`,
+  `CardsSettleTests`, `MySessionsCancelQuestionTests`, `SessionPageCancelQuestionTests`,
+  `CoreLocationGeocoderRequestTests` (`folder-layout.md`, same date).
+
+- **The gate of the corrections of 2026-12-13 to 15 (the owner's thirteen points after the coaches round), run
+  2026-12-15 on the final tree, nothing committed yet.** `./scripts/ci.sh lint` OK; build for testing with no
+  warning of the app's own; **5,242 unit tests in 724 suites**; `./scripts/ci.sh release-build` OK. UI, from the
+  products of that build, on three phone simulators and the iPad at once: shard 5 (profile, coaching, coaches,
+  booking, review) 89/89; shard 4 (smoke, groups, settings) 50/50; shard 1 (chat, discover, people) 32/32;
+  shard 2 (tournaments, sign-in, state) 36/37 and shard 3 (event edit, roster, language, group chat) 25/26, each
+  one `Timed out while synthesizing event` on a tap of a text field (the simulator's keyboard bring-up, the
+  2026-11-02 entry): `LilyTournamentTests` 15/15 and `LilyRosterTests` 4/4 alone right after; `LilyIPadTests`
+  13/15 ("the window never turned to landscape": the device, used for unit tests just before, did not rotate),
+  15/15 after `simctl shutdown` and `boot` of that device. Laurel on its final tree: `./gradlew cleanTest build`
+  3,365 tests; rose: `npm run build`, `npm test` 439 tests in 34 suites, 23 snapshots. Looked at: three captures
+  (`shots/`, `shots/final/`, the waves' `stills2`, `films2`, `films3`) judged by separate agents
+  (`judge-report-{1,2,3}.md`, `judge2-report-{1,2,3}.md` with their "Last wave" sections), all under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`. Simulator only (iOS 26.5): nothing of
+  this round has been seen on a phone, and the share button's lost tap never showed on a simulator at all.
+- **Lessons of that gate (2026-12-15).** Four simulators running UI tests while agents build raise the load
+  average past 30: a typed letter is dropped (`"…RunnersLnk"`), a tap on a text field stalls in the keyboard's
+  bring-up, a film merges frames. Each such failure passed alone; none repeated in the same test. An expired
+  credential and a network drop each ended every running agent at once: all were resumed by message with "look
+  at the tree first", and none had left a scratch file or a recorder behind. Agents that share one working tree
+  need their own derived data and simulator each, and the rule "a compile error in a file that is not yours is
+  another agent's edit in flight" held up; a mutation run (a guard removed for four minutes to prove a test
+  fails) showed up as 20 failures in another agent's whole-target run, so such runs belong in a copy of the tree.

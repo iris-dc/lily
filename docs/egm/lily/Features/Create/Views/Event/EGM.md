@@ -21,7 +21,9 @@ page conditional on the opening (`CreationSteps.eventSteps(opening:)`).
   (`create-title`) with the keyboard up on entry (`.onAppear` focuses the field; the scaffold's `scrollTarget`
   keeps it visible) and `WizardIssueHint` under it; the partition gives it `titleMissing`/`titleTooLong`.
 - `EventTypePage<Model>` (`EventTypePage.swift:EventTypePage`): the shared `WizardTypePicker` — a search field
-  (`create-type-search`) over the compact two-column grid, one card per `EventType.known`
+  (`create-type-search`) over the compact two-column grid (a honeycomb of type bubbles since 2026-12-13,
+  Core's `TypeBubblePicker`, the page passing `fadesIntoBar: true`; since 2026-12-15 a search keeps the
+  chosen type in sight after its matches, see [the picker's contract](../EGM.md)), one card per `EventType.known`
   (`create-type-<wireName>`, `AccessibilityIdentifiers.createEventType(_:)`), the accent check on the draft's
   current type (the third design round, 2026-11-11: the full-width cards outgrew the longer type list); picking
   writes `draft.type` and auto-advances through `wizard.advance(from:)` — the push animation

@@ -209,7 +209,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   hold the same load-and-search state twice.
 - 2026-12-02 — **Group chat invite links** (on the owner's "let's add an invite to the chat. So that anyone can join
   by link invite"; the contract with Laurel is `groups-plan/group-chat-invite-links-plan.md`, rose needs nothing).
-  A chat has at most one link, `https://api.iskra.red/join#<token>`: 128 random bits as 22 base64url characters in
+  A chat has at most one link, `https://api.iskra.red/join#<token>` (written on `iskra.red` since 2026-12-13,
+  both hosts opened; see that date): 128 random bits as 22 base64url characters in
   the **fragment**, which no browser sends, so the token reaches no server log, proxy or referrer. Any member reads
   and shares it, the owner resets it (the old link is dead at once, also for people who were removed, which the
   confirmation says), anyone signed in who holds it joins while the chat has room, and nothing joins on a tap of a
@@ -239,7 +240,7 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   (beside Open chat when the screen was not reached from the chat; alone as the primary once the chat is full),
   opening `GroupChatInviteLinkSheet` ("Invite link"): the link in full in a card (wrapping wherever the line ends
   through `String.breakingAnywhere`, never truncated or hyphenated inside its token, and not selectable since Copy and
-  Share carry the link itself), "Anyone with the link can join this chat.", a prominent `ShareLink`, a glass Copy that
+  Share carry the link itself), "Anyone with the link can join this chat.", a prominent `ShareLink` (the app's `ShareButton` since 2026-12-13), a glass Copy that
   reads "Copied" with a checkmark for two seconds instead of raising a popup, and for the owner "Reset link" behind
   the centered alert "Reset the invite link?". `GroupChatInviteLinkViewModel` reads the link once through a
   `WriteGate` (the read makes the link when the chat has none, so `TRY_AGAIN` is repeated), and a reset whose answer
@@ -266,7 +267,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   cannot be delivered to a simulator before the association file is live). (superseded 2026-12-03: walked with a
   late delivery, the root's sheet comes up at once and the other presentation is taken down; see that date.)
   **Opening.** Universal links only, and no custom URL scheme, since any app can claim one and take the token.
-  `com.apple.developer.associated-domains` = `applinks:api.iskra.red` is in `lily.entitlements` alone, the file
+  `com.apple.developer.associated-domains` = `applinks:api.iskra.red` (and `applinks:iskra.red` before it since
+  2026-12-13) is in `lily.entitlements` alone, the file
   Release signs with (it already carries `aps-environment` and waits for the paid account).
   `lily.debug.entitlements` stays empty, as it has been since 2026-10-17: Debug and Staging phone builds are signed
   with a personal team, which cannot provision a capability (the first draft of this change put the key there too
@@ -283,7 +285,8 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   (`MockFridayPadelInvite1`, the caller is in it), and two chats the caller is **not** in, which carry no
   membership and so appear in no list (Mine stays at 14 rooms): "Morning runners" (`mock-chat-runners`, Aiko's,
   3 members, `MockMorningRunnersLink`) and the full "City league" (`mock-chat-league`, 50 of 50,
-  `MockFullChatInviteLink`). `-open-url https://api.iskra.red/join#MockMorningRunnersLink` walks the join.
+  `MockFullChatInviteLink`). `-open-url https://api.iskra.red/join#MockMorningRunnersLink` walks the join
+  (the walks use `https://iskra.red/join#…` since 2026-12-13; the former host has a walk of its own).
   **Tests.** Unit: `GroupChatInviteLinkTests`, `RemoteGroupChatInviteLinkTests`, `MockGroupChatInviteLinkTests`,
   `GroupChatInviteLinkViewModelTests`, `JoinGroupChatViewModelTests`, `InviteLinkSecrecyTests`,
   `InviteLinkRouterTests`, `AppDependenciesInviteLinkTests`; `BackendErrorCodeTests` counts 64 cases (Laurel's 71
@@ -432,3 +435,87 @@ Groups are communities around a sport (or "Any type"): a chat room, a member lis
   Tests: `AssociatedLinkTests`, `WholeMatchTests`, `MomentaryFlagTests`; `GroupChatInviteLinkTests` and
   `GroupChatInviteLinkViewModelTests` read the host and the moment from `AppConfig.AssociatedLinks` and are
   otherwise as they were. The invite link's UI walks were not changed by this.
+- 2026-12-13 — **Invite links are written on `iskra.red`; both hosts are opened; the group form folds its
+  sports** (corrections after the coaches round on a phone; the owner on the share link: it "leads to the API
+  it's very wrong, it should lead to the coach profile, or if app it not installed then to the app store of
+  the app, and if it's other device then website iskra.red". Decided with them: every link the app writes
+  moves to `iskra.red`, the backend's site host, and no custom URL scheme is added. The link rule itself is in
+  `shell-and-navigation.md`, the backend's side in `auth-and-backend.md`, same date). Nothing is committed by
+  this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  **The shape is unchanged, the host is not.** A chat's link is `https://iskra.red/join#<token>`
+  (`AppConfig.AssociatedLinks.host`), where it was `https://api.iskra.red/join#<token>`; the token, the
+  fragment, the secrecy rules and the join flow are as they were. `GroupChatInviteLink.init?(url:)` still asks
+  `AssociatedLink.parts(of:)`, which now takes a URL on either accepted host (`acceptedHosts`: `iskra.red` and
+  the former host `api.iskra.red`), so a link already in someone's hands keeps opening the join sheet. Only
+  the token is kept, so one token is one link whichever host it came on: the same token handed over on the
+  other host keeps the sheet that stands (`LinkHostsRoutingTests.theSameTokenOnTheOtherHostKeepsTheSheetThatStands`,
+  `anInviteLinkOnEitherHostWaitsForItsJoinSheet`; `GroupChatInviteLinkTests.theAppSpellsALinkOnTheSitesHostAndOneTokenIsOneLink`,
+  `theLinksAreWrittenOnTheSiteAndTheAPIsHostIsStillOpened`).
+  **`handedOut`: the backend still spells invite links on the former host.** Laurel's
+  `POST /api/group-chats/{chatId}/invite-link` and its `/reset` answer `{"url":"https://api.iskra.red/join#…"}`
+  this round (its base URL for invite links moves only once every installed app opens the site's host).
+  `GroupChatInviteLink.handedOut(_:)` re-spells an answered invite link on `AppConfig.AssociatedLinks.host`
+  with the same token and leaves anything that is no invite link as it came; `RemoteGroupChatRepository`
+  passes both answers through it, so the sheet shows, copies and shares the `iskra.red` spelling and a link
+  that does not open the app lands on the site's page, not on the API. A backend that already answers on the
+  site's host is handed out as it came (`RemoteGroupChatInviteLinkTests.aLinkAnsweredOnTheFormerHostIsHandedOutOnTheSites`,
+  `GroupChatInviteLinkTests.thePreviewAndTheLinkDecodeLaurelsSamples`). The contract samples say which is
+  which: `ContractSamples.groupChatInviteLink` is Laurel's byte for byte, on the API's host;
+  `groupChatInviteLinkOnTheSite` is the named variant for a backend whose base URL has moved. The mock answers
+  on the site's host (`url(carrying:)`; `LinkHostsRoutingTests.theMocksHandOutLinksOnTheSitesHost`).
+  **What a phone does with a link, per build.** The entitlement Release signs with lists both domains
+  (`applinks:iskra.red`, `applinks:api.iskra.red` in `lily.entitlements`); `lily.debug.entitlements` stays
+  empty. So: a Release build signed with Associated Domains opens the app on a link of either host, once the
+  host serves `/.well-known/apple-app-site-association` (iOS reads that file when a build is installed: a
+  build installed before `iskra.red` answers keeps opening Safari until the system reads it again). A Debug or
+  Staging build on a personal team opens Safari, now on the site's page for the link (`iskra.red/join`), and
+  never the app; this is the owner's phone today, and the owner chose to wait for the paid account
+  rather than add a custom scheme. A build of `6674ffa` or older takes `api.iskra.red` alone: an `iskra.red`
+  link, as a universal link or tapped in a chat message, opens the browser there. Tests hand a link over with
+  `-open-url` on either host.
+  **Sharing.** The sheet's Share is the app's `ShareButton` now (`LinkShareCard` takes a `ShareRequest`), where
+  it was a `ShareLink`; `GroupChatInviteLinkViewModel.shareRequest` is the link with the name the log gives
+  it, "the invite link of group chat <id>", never the link (`InviteLinkShareRequestTests`:
+  `theSheetSharesTheLinkItHolds`, `sharingTheLinkLogsTheChatAndNeverTheLink`; `InviteLinkSecrecyTests` still
+  searches every logged line).
+  **The group form folds its sports.** `GroupDraftForm`'s type was every sport at once as a flow of chips;
+  with the type bubbles (`design-and-ui.md`, same date) that list would be about ten rows of circles in a form. It is
+  a `FoldedTypePicker` now (`.oneOrAny`: "Any type", the head of three, the choice, a search and "See all"),
+  as the event's edit form folds its type; the picker draws its own caption so the fold stays one `Form` row.
+  New identifiers: `create-group-type-any`, `create-group-type-search`, `create-group-type-expand`,
+  `create-group-type-<wire name>`. The creation flow's group type step is the page-sized picker
+  (`GroupTypePage`).
+  **Walks.** `LilyGroupChatTests.testAnInviteLinkOnTheFormerHostOpensTheJoinSheet` (new, `-open-url` on
+  `api.iskra.red`); the walks of `LilyGroupChatTests+Invites` and `LilyChatTests+Links` now use `iskra.red`.
+  The invite sheet's Share is asserted to exist and is not tapped by a walk.
+  **Left.** Laurel keeps answering invite links on `api.iskra.red`, and the legal pages' URLs stay there too.
+  No walk opens the folded picker on the group form.
+- 2026-12-14 — **The group form's and Discover's type bubbles after the judges looked** (judge 3; the look and
+  the reasons are in `design-and-ui.md`, same date). Nothing is committed by this entry.
+  Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  The group form's folded picker draws its bubbles four across on a phone, like every form
+  (`DesignTokens.Layout.typeBubbleFormColumns`), and keeps the chosen sport in sight while a search is typed,
+  after the matches. Discover's type panel (`TypeFilterButton`, groups and tournaments): `DiscoverGroupsView`
+  and `DiscoverTournamentsView` read their bottom safe area and hand it to the button as `footInset`, and the
+  panel ends a gap above the tab bar (`DropdownPanelRoom`), where it ran under it; an unchosen bubble on the
+  panel's glass has the rim and fill a form's bubble has, from the first frame (`\.standsOnGlass`); the glyphs
+  are the size they are on the interests page (`presentedFromToolbar()`); Done stands under the title at the
+  accessibility sizes. The panel as a whole is `filter-panel`.
+  `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` asserts that the panel ends above the tab bar,
+  scrolls to its last sports and opens again on the chosen one; `DropdownPanelRoomTests`. Still no walk opens the
+  folded picker on the group form.
+- 2026-12-15 — **Discover's panel and the group's type search after the last wave** (`LAST-FIX-BRIEF.md` L1,
+  L2, L5, L6; the look and the reasons are in `design-and-ui.md`, same date). Nothing is committed by this
+  entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  Discover's type panel (groups and tournaments): the title row with Done is the panel's bar
+  (`DropdownPanel`, a `safeAreaBar` over the scroll view), so the sports scrolling under it dissolve there,
+  where they were cut in a line. The late 4 pt step seen after the panel opened was the opening spring's
+  settle on a display that had stopped updating, in three films before a simulator reboot and in none after:
+  no app change (`shots/films3/discover-panel/README.txt` in the round's folder). The group form's folded
+  picker and the wizard's group type step search by the type pickers' one rule (`EventTypeChipSubset`): in a
+  list unfolded by "See all" a sport chosen since stays in sight under a search, the wizard's step keeps its
+  chosen sport after the matches, and "Any type" leads the list while anything answers the query, its own
+  title included (`EventTypeChipSubsetTests.theAnyEntryStandsWhileAnythingAnswersTheQuery`,
+  `aListDrawnWholeIsSearchedByTheSameRule`). No walk searches the group's type step or opens the folded
+  picker on the group form; `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` still walks the
+  panel.

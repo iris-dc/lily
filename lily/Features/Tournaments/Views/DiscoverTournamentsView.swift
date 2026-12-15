@@ -6,6 +6,8 @@ import SwiftUI
 /// guests; a card opens the tournament's detail.
 struct DiscoverTournamentsView: View {
     @State private var viewModel: TournamentListViewModel
+    /// The screen's bottom safe area: the type panel ends above it.
+    @State private var footInset: CGFloat = 0
     private let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.Tournaments
@@ -23,11 +25,14 @@ struct DiscoverTournamentsView: View {
             content
                 .animation(.easeInOut(duration: DesignTokens.Duration.normal), value: viewModel.listState)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { footInset = $0 }
         .navigationTitle(Copy.discoverTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                TypeFilterButton(typeFilter: $viewModel.typeFilter, identifier: AccessibilityIdentifiers.tournamentsTypeFilter)
+                TypeFilterButton(typeFilter: $viewModel.typeFilter,
+                                 identifier: AccessibilityIdentifiers.tournamentsTypeFilter,
+                                 footInset: footInset)
             }
         }
         // Re-runs on a change made elsewhere; the position first, so the one request is ranked by distance.

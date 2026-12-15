@@ -76,18 +76,17 @@ struct SessionPageView: View {
     }
 
     /// The centred question before a write that cannot be taken back, in the words the cards ask it with: the
-    /// coach is told when the person who booked cancels, that person when the coach cancels or declines. A
-    /// proposed time's decline says who is told, and with its withdrawal that the session keeps its time.
+    /// coach is told when the person who booked cancels a session or withdraws a request, that person when the
+    /// coach cancels or declines. A proposed time's decline says who is told, and with its withdrawal that the
+    /// session keeps its time.
     private func question(for confirmation: SessionConfirmation) -> Question {
-        typealias Sessions = AppBranding.Coaches.Sessions
         typealias Dashboard = AppBranding.Coaches.Dashboard
         typealias NewTime = AppBranding.Coaches.NewTime
         switch confirmation {
         case .cancelSession:
-            return Question(title: Sessions.cancelTitle,
-                            confirm: Sessions.cancelSession,
-                            keep: Sessions.keepSession,
-                            message: viewModel.role == .coach ? Dashboard.answerMessage : Sessions.cancelMessage)
+            return cancelQuestion(.session)
+        case .cancelRequest:
+            return cancelQuestion(.request)
         case .declineRequest:
             return Question(title: Dashboard.declineTitle,
                             confirm: Dashboard.decline,
@@ -104,6 +103,12 @@ struct SessionPageView: View {
                             keep: NewTime.notNow,
                             message: NewTime.withdrawMessage)
         }
+    }
+
+    /// A cancel's question is the cards' own, built where theirs is.
+    private func cancelQuestion(_ cancel: SessionCancel) -> Question {
+        let asked = SessionCancelQuestion(for: cancel, as: viewModel.role)
+        return Question(title: asked.title, confirm: asked.confirmTitle, keep: asked.keepTitle, message: asked.message)
     }
 
     private struct Question {

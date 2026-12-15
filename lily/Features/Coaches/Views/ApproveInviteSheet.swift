@@ -92,7 +92,7 @@ struct ApproveInviteSheet: View {
                     .font(.footnote)
                     .padding(.horizontal, DesignTokens.Spacing.xs)
             }
-            Text(Copy.confirmationNote)
+            Text(Copy.confirmationNote(hasVenue: booking.venue != nil))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, DesignTokens.Spacing.xs)

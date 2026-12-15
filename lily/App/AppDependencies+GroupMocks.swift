@@ -29,7 +29,8 @@ extension GroupRepositories {
                                         identity: identity,
                                         logger: logger,
                                         deletedUser: deletedFixtures,
-                                        bookingNotices: bookingNotices(of: coaching))
+                                        bookingNotices: bookingNotices(of: coaching),
+                                        coaching: coaching)
         let invites = MockTournamentInviteRepository(groups: groups, tournaments: tournaments, identity: identity, logger: logger)
         let eventInvites = MockEventInviteRepository(groups: groups, events: events, identity: identity, logger: logger)
         return DataMocks(groups: groups,
@@ -59,8 +60,9 @@ extension GroupRepositories {
     /// attachment store. `mockPicker` swaps the system pickers for the bundled photo, clip and document
     /// (`-mock-attachment-picker`); `deletedFixtures` makes the chat, tournament, inbox (and, built by the
     /// caller, event) mocks serve the deleted-flagged fixtures (`-mock-deleted-user`). `coaching` is the coaches
-    /// world, when the run has one: the inbox carries its booking notices, a conversation with a coach or a client
-    /// the request's card, and a report of a review is judged against its reviews.
+    /// world, when the run has one: the inbox carries its booking notices and files what the world earns the
+    /// caller later, a conversation with a coach or a client the request's card, and a report of a review is
+    /// judged against its reviews.
     static func mock(identity: any IdentityProvider,
                      logger: any Logging,
                      events: MockEventRepository,

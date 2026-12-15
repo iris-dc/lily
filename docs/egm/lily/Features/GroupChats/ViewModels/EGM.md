@@ -81,6 +81,9 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:JoinGroupChatViewModel.State]`.
 - `GroupChatInfoViewModel.canShareInviteLink` (2026-12-02): `access.canAddPeople`, every member of the chat
   `[lily/Features/GroupChats/ViewModels/GroupChatInfoViewModel.swift:canShareInviteLink]`.
+- **2026-12-13.** `GroupChatInviteLinkViewModel.shareRequest: ShareRequest?`
+  [`lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel.shareRequest`]: the link for
+  the system's share once one is held, `nil` before.
 
 ## Invariants
 
@@ -240,6 +243,10 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:catchUp]`.
 - Neither model logs the link, the token or a chat's name: the lines name the chat id, and a dead link's line names
   nothing `[lily/Features/GroupChats/ViewModels/JoinGroupChatViewModel.swift:markDead]`.
+- **2026-12-13.** `shareRequest` is `link.map { ShareRequest(link: $0, subject: "the invite link of group
+  chat \(chatID)") }`: the subject names the chat by its id and never the link, which is a secret, so the
+  line the share presenter logs discloses no token. The link it carries is the one the sheet shows and
+  copies, on the site's host [`lily/Features/GroupChats/ViewModels/GroupChatInviteLinkViewModel.swift:GroupChatInviteLinkViewModel.shareRequest`].
 
 ## Side Effects
 
@@ -308,3 +315,5 @@ Since 2026-12-11 (Phase 2) the link sheet's model keeps the moment its Copy butt
   `JoinGroupChatViewModelTests+Members.swift` (`someoneAlreadyInOpensTheChatFromMineWithoutARequest`,
   `someoneAlreadyInWhoseChatMineDoesNotHoldFetchesIt`, `aFailedFetchForSomeoneAlreadyInReachesThePopup`) and
   `InviteLinkSecrecyTests.swift` (no log line of either model carries a token or a link).
+- **2026-12-13.** `lilyTests/GroupChats/InviteLinkShareRequestTests.swift`: `theSheetSharesTheLinkItHolds`,
+  `sharingTheLinkLogsTheChatAndNeverTheLink`.

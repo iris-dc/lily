@@ -14,9 +14,9 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
     let eventInvite: EventInvitePayload?
     let eventCancelled: EventCancelledPayload?
     let groupOwnershipTransferred: GroupOwnershipTransferredPayload?
-    /// What the nine booking kinds carry: the session the notice is about and which side it was written for.
+    /// What the twelve booking kinds carry: the session the notice is about and which side it was written for.
     let booking: BookingNoticePayload?
-    /// What the four pack kinds carry: the pack of sessions the notice is about.
+    /// What the five pack kinds carry: the pack of sessions the notice is about.
     let pack: PackNoticePayload?
 
     init(id: String,
@@ -62,7 +62,8 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
         case .groupOwnershipTransferred: groupOwnershipTransferred != nil
         case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder,
              .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes,
-             .packRequested, .packApproved, .packDeclined, .packClosed:
+             .packRequested, .packApproved, .packDeclined, .packClosed,
+             .bookingExpired, .bookingTimeWithdrawn, .packCancelled, .bookingWithdrawn:
             coaches && carriesItsCoachingPayload
         case .unknown: false
         }
@@ -98,11 +99,12 @@ nonisolated struct InboxItem: Identifiable, Hashable, Codable, Sendable {
 }
 
 /// `group_invite`, `event_reminder`, `tournament_invite`, `match_reminder`, `event_invite`, `event_cancelled`,
-/// `group_ownership_transferred`, one of the nine notices about a booking (`booking_requested`,
-/// `booking_approved`, `booking_declined`, `booking_cancelled`, `booking_reminder`, the three about a new time
-/// `booking_time_proposed`, `booking_time_accepted` and `booking_time_declined`, and `booking_notes`) or one of
-/// the four about a pack of sessions (`pack_requested`, `pack_approved`, `pack_declined`, `pack_closed`);
-/// anything else keeps its name, so a page or a stream from a newer backend still decodes.
+/// `group_ownership_transferred`, one of the twelve notices about a booking (`booking_requested`,
+/// `booking_approved`, `booking_declined`, `booking_cancelled`, `booking_reminder`, the four about a new time
+/// `booking_time_proposed`, `booking_time_accepted`, `booking_time_declined` and `booking_time_withdrawn`,
+/// `booking_notes`, `booking_expired` and `booking_withdrawn`) or one of the five about a pack of sessions
+/// (`pack_requested`, `pack_approved`, `pack_declined`, `pack_closed`, `pack_cancelled`); anything else keeps
+/// its name, so a page or a stream from a newer backend still decodes.
 nonisolated enum InboxItemKind: WireNamedKind {
     case groupInvite
     case eventReminder
@@ -130,6 +132,14 @@ nonisolated enum InboxItemKind: WireNamedKind {
     case packDeclined
     /// One side closed a pack that ran; to the other.
     case packClosed
+    /// A request reached its start unanswered; to both sides, since neither acted.
+    case bookingExpired
+    /// The proposer took a new time back; to the side that was asked.
+    case bookingTimeWithdrawn
+    /// The person who asked took a pack request back; to the coach.
+    case packCancelled
+    /// The person who asked took a request back while it still waited; to the coach. No session was called off.
+    case bookingWithdrawn
     case unknown(String)
 
     static let known: [InboxItemKind] = [.groupInvite, .eventReminder, .tournamentInvite, .matchReminder,
@@ -137,7 +147,9 @@ nonisolated enum InboxItemKind: WireNamedKind {
                                          .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled,
                                          .bookingReminder, .bookingTimeProposed, .bookingTimeAccepted,
                                          .bookingTimeDeclined, .bookingNotes,
-                                         .packRequested, .packApproved, .packDeclined, .packClosed]
+                                         .packRequested, .packApproved, .packDeclined, .packClosed,
+                                         .bookingExpired, .bookingTimeWithdrawn, .packCancelled,
+                                         .bookingWithdrawn]
 
     private static let groupInviteName = "group_invite"
     private static let eventReminderName = "event_reminder"
@@ -159,6 +171,10 @@ nonisolated enum InboxItemKind: WireNamedKind {
     private static let packApprovedName = "pack_approved"
     private static let packDeclinedName = "pack_declined"
     private static let packClosedName = "pack_closed"
+    private static let bookingExpiredName = "booking_expired"
+    private static let bookingTimeWithdrawnName = "booking_time_withdrawn"
+    private static let packCancelledName = "pack_cancelled"
+    private static let bookingWithdrawnName = "booking_withdrawn"
 
     var wireName: String {
         switch self {
@@ -182,6 +198,10 @@ nonisolated enum InboxItemKind: WireNamedKind {
         case .packApproved: Self.packApprovedName
         case .packDeclined: Self.packDeclinedName
         case .packClosed: Self.packClosedName
+        case .bookingExpired: Self.bookingExpiredName
+        case .bookingTimeWithdrawn: Self.bookingTimeWithdrawnName
+        case .packCancelled: Self.packCancelledName
+        case .bookingWithdrawn: Self.bookingWithdrawnName
         case .unknown(let name): name
         }
     }

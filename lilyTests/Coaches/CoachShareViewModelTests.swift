@@ -25,8 +25,15 @@ struct CoachShareViewModelTests {
 
         #expect(viewModel.coachID == "coach-1" && viewModel.name == "Marta Kowalska")
         #expect(viewModel.headline == coach.headline && !viewModel.justCopied)
-        #expect(viewModel.link.absoluteString == "https://api.iskra.red/coach/coach-1")
+        #expect(viewModel.link.absoluteString == "https://iskra.red/coach/coach-1")
         #expect(logger.count(in: .coaches, at: .info, mentioning: "coach-1", "opened") == 1)
+    }
+
+    /// The sheet's Share hands the system the sheet's own link, named in the log by the coach.
+    @Test func theSheetsShareHandsOnItsLinkNamedByTheCoach() throws {
+        let viewModel = try #require(makeViewModel())
+
+        #expect(viewModel.shareRequest.link == viewModel.link && viewModel.shareRequest.subject.contains("coach-1"))
     }
 
     /// The code is the link's and nothing else's, drawn by the device: square, with room for every module.
@@ -37,13 +44,13 @@ struct CoachShareViewModelTests {
             drawn.append(text)
             return stub
         })
-        #expect(drawn == ["https://api.iskra.red/coach/coach-1"] && viewModel.code === stub)
+        #expect(drawn == ["https://iskra.red/coach/coach-1"] && viewModel.code === stub)
 
         let realModel = try #require(makeViewModel())
         let real = try #require(realModel.code)
         let step = AppConfig.QRCodes.pixelsPerModule
         #expect(real.width == real.height && real.width.isMultiple(of: step) && real.width >= 21 * step)
-        let other = try #require(QRCodeImage.make(encoding: "https://api.iskra.red/coach/another-coach-with-a-longer-id"))
+        let other = try #require(QRCodeImage.make(encoding: "https://iskra.red/coach/another-coach-with-a-longer-id"))
         #expect(other.width >= real.width, "more text never takes fewer modules")
     }
 
@@ -69,7 +76,7 @@ struct CoachShareViewModelTests {
 
         let early = Task { await viewModel.copy() }
         await settle(until: { sleep.held.count == 1 })
-        #expect(viewModel.justCopied && pasteboard.copied == ["https://api.iskra.red/coach/coach-1"])
+        #expect(viewModel.justCopied && pasteboard.copied == ["https://iskra.red/coach/coach-1"])
         #expect(sleep.requested == [AppConfig.AssociatedLinks.copiedDuration])
 
         let late = Task { await viewModel.copy() }

@@ -37,12 +37,12 @@ final class RemoteGroupChatRepository: GroupChatRepository {
 
     func inviteLink(chatID: String) async throws -> URL {
         let request = APIRequest<GroupChatInviteLinkAnswer>.post(AppConfig.API.Paths.groupChatInviteLink(id: chatID))
-        return try await send(request, failingWith: .inviteLinkUnavailable).url
+        return try await GroupChatInviteLink.handedOut(send(request, failingWith: .inviteLinkUnavailable).url)
     }
 
     func resetInviteLink(chatID: String) async throws -> URL {
         let request = APIRequest<GroupChatInviteLinkAnswer>.post(AppConfig.API.Paths.groupChatInviteLinkReset(id: chatID))
-        return try await send(request, failingWith: .inviteLinkUnavailable).url
+        return try await GroupChatInviteLink.handedOut(send(request, failingWith: .inviteLinkUnavailable).url)
     }
 
     /// The token rides in the body, never in the path the client logs.

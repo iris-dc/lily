@@ -69,10 +69,10 @@ extension LilyCoachBookingTests {
         XCTAssertFalse(app.descendants(matching: .any)[SessionPageIDs.reminderStep].exists, "and so does its reminder")
 
         goBackToTheTabBar()
-        XCTAssertTrue(session(with: "Aylin Demir", in: CoachBookingIDs.calledOff).waitForExistence(timeout: 10),
-                      "My sessions follows: the session stands with the ones called off")
         XCTAssertTrue(waitUntil(next, holds: "label CONTAINS %@", "Marta Kowalska"),
-                      "and the confirmed session after it is the next one")
+                      "My sessions follows: the confirmed session after it is the next one")
+        XCTAssertTrue(calledOffSession(with: "Aylin Demir").waitForExistence(timeout: 10),
+                      "and the session stands with the ones called off, behind their heading")
         XCTAssertTrue(next.label.contains("New time proposed: "), "whose card says Marta proposed another time: \(next.label)")
     }
 

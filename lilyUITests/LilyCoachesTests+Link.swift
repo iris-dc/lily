@@ -14,7 +14,7 @@ enum CoachContactIDs {
     static let shareSend = "coach-share-send"
     static let shareCopy = "coach-share-copy"
     static let shareDone = "coach-share-done"
-    static let linkPrefix = "https://api.iskra.red/coach/"
+    static let linkPrefix = "https://iskra.red/coach/"
     static let martaLink = linkPrefix + "mock-coach-marta"
     static let martaMeetingPoint = "Court 4, behind the clubhouse"
     static let aylinMeetingPoint = "Märchenbrunnen, by the fountain steps"

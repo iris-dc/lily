@@ -503,3 +503,64 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   switch in Settings still speak of sessions only (the entry above).
   `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh lint` runs
   both.
+- 2026-12-13 — **Corrections after the coaches round on a phone: 26 keys added, 1 removed (1,291 → 1,316).**
+  (Superseded 2026-12-14: 27 added, 1 removed, 1,291 → 1,317; see the entry of that date.)
+  Counted by diffing `lily/Localizable.xcstrings` against `git show HEAD:lily/Localizable.xcstrings` (HEAD
+  `6674ffa`) with Python's `json`; no key changed its translations, and `InfoPlist.xcstrings` is untouched.
+  Every added key carries the six translations (ru, es, fr, uk, pl, pt). Nothing is committed by this entry.
+  Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  **Added (26), by where they are read.**
+  A folding section's heading, for assistive technology (`AppBranding.Fold`): "Expanded", "Collapsed".
+  The filter's section (`AppBranding.Events.Filter.opensFilters`): "Opens the filters".
+  Activity (`AppBranding.Activity`): "Past games, tournaments and sessions", "Past sessions", "Your coach",
+  "Your client".
+  Where a coach works (`AppBranding.Coaches.Place` and the flow's caption): "People nearby find you by your
+  area. A venue can be agreed with each client.", "City, district or place", "Venue", "Club, hall or court",
+  "Directions lead to the venue's spot on the map.", "Set the venue's spot on the map", "Place agreed with the
+  coach", "Place to be agreed", "Around %@".
+  The invitation of a session without a venue (`AppBranding.Coaches.ApproveInvite`): "Hi %@, see you on %@ at
+  %@.", "The confirmation in your chat carries the day and the time. Say here where you meet.".
+  Withdrawing a request (`AppBranding.Coaches.Sessions.cancelRequestTitle`): "Cancel this request?".
+  A request that lapsed or was taken back, on the conversation's card and the notice
+  (`AppBranding.Coaches.BookingUpdate`, `PackUpdate`): "Request expired", "Your request for %@ was not answered
+  in time", "Your request to %@ for %@ was not answered in time", "%@'s request for %@ was not answered in
+  time", "You withdrew your request for %@", "%@ withdraws the request for %@", "%@ withdraws the request for
+  the %@ pack".
+  **Removed (1).** "The court, hall or park people come to.", the coach flow's caption over the place step,
+  replaced by the area's sentence above.
+  **Reused, not added.** The section's heading is "Filtered by", which was VoiceOver's lead-in before
+  (`sectionHeading`, was `lineLabel`); a withdrawn request's caption is the pack's `withdrawnTitle`; the
+  question's "keep" answer is the Coaching pane's `keepRequest`; the folded pickers' "See all" and "Show less"
+  and the section's Reset are the keys they were.
+  **How it was written.** As before: JSON files for the round (`l10n/*.json` in the round's folder under
+  `reviews/2026-12-13-corrections/`) and the one merge step. All machine-written, in the register the catalog
+  has (ru, uk, fr, pt formal; es and pl informal).
+  **Owed.** A native read of the 26, with what the four phases of the coaches round and the packs pass owe.
+  For that read: "Around %@" is a label and a colon in every language, not a preposition («Район: %@»,
+  «Okolica: %@», «Zona: %@», «Secteur : %@»), so no town's name is declined; "Your coach" and "Your client"
+  are masculine nouns where the language has gender («Ваш тренер», «Tu entrenador», «O seu treinador», «Ваш
+  клиент») whoever the person is; the invitation without a venue lists the day and the time after a colon in
+  ru, uk, pl and pt («Жду вас: %2$@, %3$@.») and as a sentence in es and fr; "Venue" is "the place of
+  training" («Место занятий», «Miejsce treningów», «Lieu d’entraînement»); the lapse sentences say "was left
+  without an answer" in ru, uk and pl and "did not receive an answer in time" in es, fr and pt.
+  `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh lint` runs
+  both.
+- 2026-12-14 — **The same round after the judges' fix waves: 27 keys added, 1 removed against HEAD (1,291 →
+  1,317).** Counted again the same way (`git show HEAD:lily/Localizable.xcstrings`, HEAD `6674ffa`, against the
+  tree, with Python's `json`); no key changed its translations. This replaces the count of the entry above:
+  since it was written two keys came and one went. Nothing is committed by this entry.
+  Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  **Added since (2).** "Area" (`AppBranding.Coaches.Place.areaTitle`, the heading over the area on the coach
+  profile page: «Район», «Район», «Okolica», «Zona», «Secteur», «Zona») and "Spot set on the map"
+  (`AppBranding.Events.Create.spotSetOnMap`, the title of a pick-on-map row that names its spot, once the spot
+  was set on the map: «Место указано на карте», «Місце вказано на карті», «Miejsce wskazane na mapie», «Lugar
+  marcado en el mapa», «Lieu placé sur la carte», «Local marcado no mapa»). Each carries the six translations.
+  **Gone since (1).** "Place agreed with the coach", which the entry above lists as added: there is one wording
+  for "no venue yet" on every screen now, "Place to be agreed" (`AppBranding.Coaches.Place.toBeAgreed`), so the
+  key never reaches a commit.
+  **The 27 against HEAD** are therefore the 26 of the entry above less that one, plus these two; the one
+  removed key is still "The court, hall or park people come to.".
+  **Owed.** A native read of the 27. For that read: "Area" is the noun the label "Around %@" already uses in
+  each language («Район: %@», «Okolica: %@», «Zona: %@», «Secteur : %@»).
+  `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh lint` runs
+  both.

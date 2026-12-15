@@ -41,6 +41,19 @@ struct AppNavigationCoachesTests {
         #expect(dependencies.navigation.coachesSegment == .coaching)
     }
 
+    /// A tap on a card of the pane goes through the composition root onto the path too: the session's page,
+    /// on the coach's side, with the booking the card showed.
+    @Test func theCoachingPanesCardPushesItsSessionsPageOnThePath() async throws {
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [AppConfig.LaunchArguments.mockCoach])
+        let pane = dependencies.makeCoachingDashboardViewModel()
+        await pane.loadIfStale()
+        let request = try #require(pane.agenda.requests.first)
+
+        pane.open(request)
+
+        #expect(dependencies.navigation.coachesPath == NavigationPath([SessionDestination(booking: request, role: .coach)]))
+    }
+
     // MARK: A landing with a page
 
     /// The pane from its root and one page over it, in one call: whatever was pushed gives way, the shell's
@@ -248,8 +261,8 @@ struct AppNavigationCoachesTests {
         wizard.editor.draft.displayName = "Ada Lovelace"
         wizard.editor.draft.headline = "Club coach for adults"
         wizard.editor.draft.put(CoachOffer(name: "Lesson", minutes: 60))
-        wizard.editor.draft.locationName = "Tennisplätze Monbijoupark"
-        wizard.editor.draft.pickSpot(AppConfig.Location.mockCenter)
+        wizard.editor.draft.venueName = "Tennisplätze Monbijoupark"
+        wizard.editor.draft.area.pickSpot(AppConfig.Location.mockCenter)
 
         await wizard.submit()
         #expect(wizard.isDone && !wizard.isLeaving && wizard.path.last == .done)

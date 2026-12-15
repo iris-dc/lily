@@ -26,11 +26,12 @@ enum CoachBookingIDs {
 
 /// Booking a session against the mock world: the schedule page with its week grid, the request sheet and the page
 /// it turns into once the request was sent, My sessions with its next session, its sections and the two ways a
-/// booking is cancelled, and a session's own page.
+/// booking is cancelled, and a session's own page. "Called off" and "Past" stand folded to their headings: a walk
+/// opens one (`openSessionsFold`) before it looks for a card there.
 final class LilyCoachBookingTests: LilyUITestCase {
     /// A free start is chosen on the grid and asked for with a note; the sheet says the request was sent, and
-    /// after Done it stands under "Waiting for approval" on the tab's root; withdrawing the request moves it to
-    /// the ones called off: its date is still ahead.
+    /// after Done it stands under "Waiting for approval" on the tab's root; withdrawing the request, which asks
+    /// first, moves it to the ones called off, behind their heading: its date is still ahead.
     @MainActor
     func testARequestedSessionWaitsForApprovalAndCanBeWithdrawn() {
         tapSignInWithApple()
@@ -64,12 +65,8 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(request.waitForExistence(timeout: 10), "the request waits for the coach's approval")
         XCTAssertTrue(request.label.contains("Shooting session"), "its card says what was booked: \(request.label)")
 
-        let cancel = cancelButton(of: request)
-        scrollUntilHittable(cancel, maxSwipes: 4)
-        XCTAssertEqual(cancel.label, "Cancel request")
-        cancel.tap()
-        XCTAssertTrue(request.waitForNonExistence(timeout: 10), "a withdrawn request no longer waits")
-        XCTAssertTrue(session(with: "Daniel Okafor", in: CoachBookingIDs.calledOff).waitForExistence(timeout: 5),
+        withdrawAfterTheQuestion(request)
+        XCTAssertTrue(calledOffSession(with: "Daniel Okafor").waitForExistence(timeout: 5),
                       "it stands with the ones called off, not with the past ones: its date is still ahead")
     }
 
@@ -85,6 +82,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
         let taken = slots(CoachBookingIDs.takenSlotPrefix, of: .any).firstMatch
         if !taken.waitForExistence(timeout: 5) { app.buttons[CoachBookingIDs.nextWeek].tap() }
         XCTAssertTrue(taken.waitForExistence(timeout: 10), "a held start shows as taken")
+        waitUntilTheWeekStands(taken)
         scrollUntilHittable(taken, maxSwipes: 6)
         XCTAssertTrue(taken.label.contains("Taken"), "a taken start says so: \(taken.label)")
         taken.tap()
@@ -133,8 +131,9 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(confirmed.waitForNonExistence(timeout: 10), "a cancelled session is no longer ahead")
         XCTAssertTrue(waitUntil(next, holds: "label CONTAINS %@", "Marta Kowalska"),
                       "nor the next one: the confirmed session after it takes its card")
-        let cancelled = session(with: "Aylin Demir", in: CoachBookingIDs.calledOff)
+        let cancelled = calledOffSession(with: "Aylin Demir")
         scrollUntilHittable(cancelled, maxSwipes: 6)
+        openSessionsFold(SessionFoldIDs.past)
         XCTAssertFalse(session(with: "Aylin Demir", in: CoachBookingIDs.past).exists, "next Saturday is not past")
 
         let rate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", CoachBookingIDs.ratePrefix)).firstMatch
@@ -146,7 +145,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(star.waitForNonExistence(timeout: 5), "Not now closes it")
 
         XCTAssertTrue(cancelled.waitForExistence(timeout: 5))
-        scrollUntilHittable(cancelled, maxSwipes: 6)
+        scrollUntilHittable(cancelled, direction: .down, maxSwipes: 6)
         cancelled.tap()
         assertTheSessionsPageLeadsOnToItsCoach(named: "Aylin Demir", standing: "Cancelled")
     }
@@ -185,6 +184,7 @@ final class LilyCoachBookingTests: LilyUITestCase {
         app.buttons[CoachBookingIDs.nextWeek].tap()
         let free = slots(CoachBookingIDs.freeSlotPrefix, of: .button).firstMatch
         XCTAssertTrue(free.waitForExistence(timeout: 10), "the coming week has free starts")
+        waitUntilTheWeekStands(free)
         scrollUntilHittable(free, maxSwipes: 4)
         free.tap()
         XCTAssertTrue(waitUntil(free, holds: "isSelected == true"), "the tapped start is the choice")
@@ -225,6 +225,31 @@ final class LilyCoachBookingTests: LilyUITestCase {
     func session(with coach: String, in section: String) -> XCUIElement {
         let cards = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", CoachBookingIDs.openPrefix, coach)
         return app.descendants(matching: .any)[section].buttons.matching(cards).firstMatch
+    }
+
+    /// The card of the session with `coach` among the ones called off, whose section is opened by its heading
+    /// first: it stands folded until then.
+    @MainActor
+    func calledOffSession(with coach: String) -> XCUIElement {
+        openSessionsFold(SessionFoldIDs.calledOff)
+        return session(with: coach, in: CoachBookingIDs.calledOff)
+    }
+
+    /// The card of a request withdraws it only after the question, which names the request: kept, the request
+    /// still waits; cancelled, it waits no longer.
+    @MainActor
+    private func withdrawAfterTheQuestion(_ request: XCUIElement) {
+        let cancel = cancelButton(of: request)
+        scrollUntilHittable(cancel, maxSwipes: 4)
+        XCTAssertEqual(cancel.label, "Cancel request")
+        cancel.tap()
+        XCTAssertTrue(app.alerts.firstMatch.staticTexts["Cancel this request?"].waitForExistence(timeout: 5),
+                      "a withdrawal asks first, by the request's name")
+        confirm("Keep request")
+        XCTAssertTrue(request.waitForExistence(timeout: 5), "kept: the request still waits")
+        cancel.tap()
+        confirm("Cancel request")
+        XCTAssertTrue(request.waitForNonExistence(timeout: 10), "a withdrawn request no longer waits")
     }
 
     /// The cancel of the booking whose card `session` is: the two carry the booking's id.

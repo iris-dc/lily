@@ -7,9 +7,13 @@ Source: `lily/Features/Interests/Views/`
 Five views over `InterestsViewModel` ([ViewModels](../ViewModels/EGM.md)). `InterestsPicker` is the one picker the
 page and the editor share, a honeycomb of `InterestBubble`s (2026-12-02, the owner's choice of four rendered designs)
 with wrapping chips in its place at the accessibility text sizes and, since 2026-12-07, wherever a caller asks for
-them (`prefersChips`). Since the same day the picker has two callers outside this feature, both in Coaches
+them (`prefersChips`). (Superseded 2026-12-13: the bubble is Core's `TypeBubble`, the picker a thin caller of
+Core's `TypeBubblePicker`, `InterestBubble.swift` is deleted and `prefersChips` is gone; four views are left
+here. See that date at the end of each section.) Since 2026-12-07 the picker has two callers outside this
+feature, both in Coaches
 ([Coaches Views](../../Coaches/Views/EGM.md)): the first step of the become-a-coach flow (`CoachSportsPage`, the
-honeycomb) and the coach's profile editor (`lily/Features/Coaches/Views/CoachingEditorViews.swift`, the chips),
+honeycomb) and the coach's profile editor (`lily/Features/Coaches/Views/CoachingEditorViews.swift`, the chips;
+one caller since 2026-12-13, when the profile editor took Core's `FoldedTypePicker`),
 each over a coach's draft instead of `InterestsViewModel`. `InterestsOnboardingScreen` is the page an account
 that registers on this device sees once (2026-12-02; an account that existed is never shown it): the question, the
 picker, Skip in the bar and Continue pinned under the picker; the app root draws it over the shell while
@@ -22,7 +26,7 @@ the `+Interests` files of `lily/Config`.
 ## Interface
 
 - `InterestsPicker(offered: [EventType], isSelected: (EventType) -> Bool, toggle: (EventType) -> Void,
-  prefersChips: Bool = false)` (`prefersChips` since 2026-12-07)
+  prefersChips: Bool = false)` (`prefersChips` since 2026-12-07, removed 2026-12-13)
   `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker]`: every `offered` type at once, each a control
   that calls `toggle(type)`, reads `isSelected(type)` for its selected state and carries
   `AccessibilityIdentifiers.interest(type.wireName)` (`interest-<wireName>`). Its callers depend on these three
@@ -33,7 +37,9 @@ the `+Interests` files of `lily/Config`.
   `FlowLayout` (`lily/Core/UI/Components`), at `size: .large` for the text size's sake and at `size: .regular`
   where the caller asked for chips.
 - `InterestBubble(type: EventType, isSelected: Bool, action: () -> Void)`
-  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02): one sport as a plain `Button`
+  `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble]` (2026-12-02; deleted 2026-12-13, when the
+  view moved to `lily/Core/UI/Components/TypeBubble.swift` as `TypeBubble` with tokens named `typeBubble…`; what
+  follows describes it as it stood and holds for `TypeBubble`): one sport as a plain `Button`
   filling the square its layout proposes: the type's `symbolName` glyph (`interestBubbleGlyphSize`, scaled with
   `.caption2`, hidden from accessibility) over its `displayName` (`.caption2`, medium), on the app's plain glass
   (`lilyGlass(in: .circle)`) in a circle, in
@@ -70,6 +76,13 @@ the `+Interests` files of `lily/Config`.
   the picker offers (`AppConfig.Interests.offered`) by name, when `store.interests` holds any of them, else
   `AppBranding.Interests.emptySubtitle` ("Pick the sports you are into"); a stored type the picker does not offer
   has no name of its own and is left out of the line.
+- **2026-12-13.** `InterestsPicker(offered: [EventType], isSelected: (EventType) -> Bool, toggle: (EventType) ->
+  Void)` [`lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker`]: one picker for the interests page, Profile's interests
+  editor and the coach flow's sports step, any number of types chosen. Its body is `TypeBubblePicker(types:
+  offered, isSelected:, onSelect:, identifier:)` at the default page size, with no "any" entry and no search
+  (`docs/egm/lily/Core/UI/Components/EGM.md`). The bubble, the honeycomb and the chips at the accessibility
+  sizes are Core's now; this folder holds `InterestsPicker`, `InterestsOnboardingScreen`, `InterestsSheet` with
+  `InterestsScreen`, and `InterestsRow`.
 
 ## Invariants
 
@@ -106,13 +119,18 @@ the `+Interests` files of `lily/Config`.
   `prefersChips` change
   the drawing only `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
 - The bubbles grow with the text size (the target diameter and the glyph are scaled metrics), and the honeycomb keeps
-  at least `interestBubbleMinimumColumns` (3) columns, so the largest plain size draws three wide bubbles on an
+  at least `interestBubbleMinimumColumns` (3; `typeBubbleMinimumColumns` since 2026-12-13, the rule now
+  `TypeBubblePicker`'s) columns, so the largest plain size draws three wide bubbles on an
   iPhone; from the first accessibility size a name no longer fits a circle and the chips take over
   `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body]`.
-- `prefersChips` (2026-12-07) is for a page of fields, where the honeycomb would take the screen: the chips are
+- (Removed 2026-12-13: the coach's profile page, its one caller, draws Core's `FoldedTypePicker` instead.)
+  `prefersChips` (2026-12-07) is for a page of fields, where the honeycomb would take the screen: the chips are
   drawn at every text size, a size smaller than the ones the accessibility sizes get. It defaults to `false`, and
   neither the page nor the editor of this feature sets it, so both draw as before
   `[lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.prefersChips]`.
+- (The three items that follow cite `InterestBubble.swift`, deleted 2026-12-13: the same rules now stand in
+  `lily/Core/UI/Components/TypeBubble.swift:TypeBubble`, with tokens named `typeBubble…`, and are contracted in
+  `docs/egm/lily/Core/UI/Components/EGM.md`.)
 - A chosen bubble: Core's `SportFill(shape: .circle)` at full opacity over the glass, the label white
   (`LilyTheme.selectionLabelColor`), and the bubble grown to `interestBubbleSelectedScale` (1.04, inside the gap to
   its neighbours) only while `\.motion` allows movement; the change animates as
@@ -133,6 +151,13 @@ the `+Interests` files of `lily/Config`.
   are the circle `[lily/Features/Interests/Views/InterestBubble.swift:InterestBubble.body]`.
 - `InterestsRow` reads the observable store, so the card names a saved choice at once; an empty or absent choice,
   or one of types the picker does not offer alone, shows the nudge `[lily/Features/Interests/Views/InterestsRow.swift:subtitle]`.
+- **2026-12-13.** The picker adapts its caller's three inputs to the shared picker's optional-typed
+  closures: `isChosen(nil)` is false and `select(nil)` does nothing, since no "any" entry is offered and `nil`
+  never arrives; the identifier is still `AccessibilityIdentifiers.interest(type.wireName)`
+  (`interest-<wireName>`), on a bubble as on a chip. The caller owns the choice and with it any limit on how
+  many. What a chosen bubble looks like, how the bubbles grow with the text and when chips take their place
+  are `TypeBubblePicker`'s rules, the same for every type picker in the app
+  [`lily/Features/Interests/Views/InterestsPicker.swift:InterestsPicker.body`, `InterestsPicker.isChosen(_:)`, `InterestsPicker.select(_:)`].
 
 ## Side Effects
 
@@ -161,3 +186,7 @@ the `+Interests` files of `lily/Config`.
   card are checked by
   screenshot on a simulator per `AGENTS.md`, the bubbles' tap by a recording
   (`docs/notes/profile-and-feedback.md`, 2026-12-02).
+- **2026-12-13.** The interests walks are unchanged (the identifiers are). The shared picker is pinned in
+  `lilyTests/UI/TypeSelectionTests.swift` and `TypeBubbleSizeTests.swift`
+  (`aPageOfBubblesIsFourAcrossAPhone`); the coach's profile page, which drew this picker as chips, is walked by
+  `LilyCoachingTests.testTheCoachProfileFoldsTheSportsAndKeepsTheChoiceInSight`.

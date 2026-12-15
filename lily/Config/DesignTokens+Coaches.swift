@@ -55,8 +55,8 @@ nonisolated extension DesignTokens.Layout {
     /// chart, and past the standard sizes a column no longer holds a weekday or a time. Everything around the
     /// grid follows the user's size.
     static let slotGridLargestType = DynamicTypeSize.xxxLarge
-    /// How far above the schedule's bar its dark foot begins to come in.
-    static let slotBarFade: CGFloat = 24
+    /// How far from a week's page the pager of weeks may rest and still count as standing on it.
+    static let weekPageRestTolerance: CGFloat = 1
     /// The lines a request's note may grow to before it scrolls.
     static let requestNoteLines = 1...3
     /// The review sheet: the lines its text may grow to, the height it rests at before its content was measured,

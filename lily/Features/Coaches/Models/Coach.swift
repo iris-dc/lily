@@ -1,7 +1,8 @@
 import Foundation
 
 /// Decodes the backend's `Coach` directly: same keys, same optionality. A coach is a user who offers sessions; the id
-/// is the user's. The place travels flat (`locationName`, `latitude`, `longitude`), unlike an event's nested location.
+/// is the user's. The place travels flat (`locationName`, `latitude`, `longitude`), unlike an event's nested location:
+/// the spot is always there and is what a coach is found by, the venue's name only when the coach works at one.
 /// The mutating copies are what the mock repository stores and answers; the backend builds the same shapes.
 nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     private(set) var id: String
@@ -13,10 +14,13 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     /// A coach who wrote nothing has an empty about; a missing key reads the same.
     let about: String
     let types: [EventType]
-    let locationName: String
+    /// The venue the coach works at, by name; absent for a coach who agrees a place with each client, whose spot
+    /// is then the centre of the area they work in.
+    let locationName: String?
     let latitude: Double
     let longitude: Double
-    /// Where exactly the coach meets people at their place ("Clubhouse door, court 3"); absent when none is set.
+    /// Where exactly the coach meets people at their venue ("Clubhouse door, court 3"); absent when none is set,
+    /// and never there without a venue.
     let meetingPoint: String?
     /// IANA id of the zone the coach's hours are local to, such as `Europe/Berlin`.
     let timeZone: String
@@ -43,7 +47,8 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
          headline: String,
          about: String = "",
          types: [EventType],
-         place: EventLocation,
+         venueName: String? = nil,
+         coordinate: Coordinate,
          meetingPoint: String? = nil,
          timeZone: String,
          offers: [CoachOffer],
@@ -61,9 +66,9 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         self.headline = headline
         self.about = about
         self.types = types
-        locationName = place.name
-        latitude = place.coordinate.latitude
-        longitude = place.coordinate.longitude
+        locationName = venueName
+        latitude = coordinate.latitude
+        longitude = coordinate.longitude
         self.meetingPoint = meetingPoint
         self.timeZone = timeZone
         self.offers = offers
@@ -83,7 +88,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// Hand-written only to read a missing `about` as empty: the save may leave it out, and a coach who wrote nothing
-    /// about themselves must not fail the whole list.
+    /// about themselves must not fail the whole list. A coach without a venue carries no `locationName`.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
@@ -92,7 +97,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         headline = try container.decode(String.self, forKey: .headline)
         about = try container.decodeIfPresent(String.self, forKey: .about) ?? ""
         types = try container.decode([EventType].self, forKey: .types)
-        locationName = try container.decode(String.self, forKey: .locationName)
+        locationName = try container.decodeIfPresent(String.self, forKey: .locationName)
         latitude = try container.decode(Double.self, forKey: .latitude)
         longitude = try container.decode(Double.self, forKey: .longitude)
         meetingPoint = try container.decodeIfPresent(String.self, forKey: .meetingPoint)
@@ -110,8 +115,6 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
 
     var isDeleted: Bool { deleted ?? false }
     var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
-    /// The place in the shape the cards' distance rule and the map take.
-    var place: EventLocation { EventLocation(name: locationName, coordinate: coordinate) }
     /// The zone the hours are local to; a name this device does not know reads as GMT, and the instants still hold.
     var zone: TimeZone { TimeZone(identifier: timeZone) ?? .gmt }
     /// Nobody reviewed the coach yet: the card says "New" where the stars would be.
@@ -125,9 +128,10 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         offers.first { $0.id == id }
     }
 
-    /// Meters from `origin`, or `nil` while the user's position is unknown.
+    /// Meters from `origin` to the coach's spot, the venue's or the centre of their area, by the cards' one
+    /// distance rule; `nil` while the user's position is unknown.
     func distance(from origin: Coordinate?) -> Measurement<UnitLength>? {
-        place.distance(from: origin)
+        coordinate.distance(from: origin)
     }
 
     func isCoached(by userID: String?) -> Bool {
@@ -171,9 +175,10 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         return copy
     }
 
-    /// The owner's save: everything a coach may set is the draft's, a blank meeting point being none; the
-    /// rating, the count, the creation and the usual invitation stay, and the name is the account's as it
-    /// stands at the save (`name`), or stays where none is given.
+    /// The owner's save: everything a coach may set is the draft's, a blank venue being none, a meeting point
+    /// kept only with a venue and the spot as a save keeps it (`CoachDraft.storedSpot`); the rating, the count,
+    /// the creation and the usual invitation stay, and the name is the account's as it stands at the save
+    /// (`name`), or stays where none is given.
     func saving(_ draft: CoachDraft, at coordinate: Coordinate, named name: String? = nil) -> Coach {
         Coach(id: id,
               displayName: name ?? displayName,
@@ -181,7 +186,8 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
               headline: draft.trimmedHeadline,
               about: draft.about.trimmed,
               types: draft.types,
-              place: EventLocation(name: draft.composedLocationName, coordinate: coordinate),
+              venueName: draft.trimmedVenueName,
+              coordinate: draft.storedSpot(coordinate),
               meetingPoint: draft.trimmedMeetingPoint,
               timeZone: draft.timeZone,
               offers: draft.trimmedOffers,

@@ -15,8 +15,9 @@ struct MockCoachFixtureTests {
         #expect(coaches.map(\.displayName) == ["Marta Kowalska", "Jonas Weber", "Aylin Demir", "Tomasz Nowak", "Lena Fischer",
                                                "Daniel Okafor"])
         #expect(coaches.map(\.types) == [[.tennis], [.football], [.yoga, .running], [.padel], [.swimming], [.basketball]])
-        #expect(coaches.map(\.locationName) == ["Tennis Club Tiergarten", "Jahn-Sportpark", "Volkspark Friedrichshain",
-                                                "Padel Berlin Mitte", "Stadtbad Mitte", "Mauerpark Courts"])
+        #expect(coaches.map(\.venueName) == ["Tennis Club Tiergarten", nil, "Volkspark Friedrichshain",
+                                             "Padel Berlin Mitte", "Stadtbad Mitte", "Mauerpark Courts"])
+        #expect(coaches[1].coordinate == Coordinate(latitude: 52.54, longitude: 13.41), "Jonas has an area and no venue")
         #expect(coaches.map(\.rating.count) == [38, 21, 12, 54, 9, 0])
         #expect(coaches.map(\.rating.average) == [4.9, 4.8, 5.0, 4.7, 4.6, nil])
         #expect(coaches.map(\.sessionCount) == [214, 96, 41, 302, 27, 0])

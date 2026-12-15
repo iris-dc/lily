@@ -2,93 +2,10 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The edits the coach's screens make to a draft: the place as chosen or merely proposed, the sports' bubbles, the
-/// offers list and the weekly rules.
+/// The edits the coach's screens make to a draft: the sports' bubbles, the offers list and the weekly rules. The
+/// area and the venue have `CoachDraftPlaceTests`.
 @MainActor
 struct CoachDraftEditingTests {
-    private static let spot = Coordinate(latitude: 54.352, longitude: 18.6466)
-
-    /// A draft that is valid but for its spot, which is only a proposal under a typed name: how the wizard's
-    /// prepare leaves one.
-    private static func proposed() -> CoachDraft {
-        var draft = CoachDraft.fixture(coordinate: nil)
-        draft.coordinate = AppConfig.Location.mockCenter
-        return draft
-    }
-
-    /// Typed text alone never names a place: the spot must be the coach's own choice.
-    @Test func aTypedNameBesideAProposedSpotIsNotAChosenPlace() {
-        var draft = Self.proposed()
-        #expect(draft.issues == [.placeNotChosen] && !draft.placeChosen)
-
-        draft.locationName = "  "
-        #expect(draft.issues == [.placeNameMissing], "without a name there is nothing to have chosen")
-
-        draft = .fixture(coordinate: nil)
-        #expect(draft.issues == [.coordinateMissing], "no spot at all is its own issue")
-    }
-
-    @Test func aTappedSuggestionChoosesThePlaceUntilItsNameIsReworded() {
-        var draft = Self.proposed()
-
-        draft.apply(PlaceSuggestion(title: "Tennis Club Tiergarten", subtitle: "Berlin", coordinate: Self.spot))
-        #expect(draft.issues.isEmpty && draft.locationName == "Tennis Club Tiergarten" && draft.coordinate == Self.spot)
-        #expect(draft.placeChosen && !draft.spotPickedOnMap)
-
-        draft.locationName = "Tennis Club Tiergarten, the far courts"
-        #expect(draft.issues == [.placeNotChosen], "the suggestion no longer names the field")
-    }
-
-    @Test func aSpotSetOnTheMapChoosesThePlaceWhateverTheNameSays() {
-        var draft = Self.proposed()
-
-        draft.pickSpot(Self.spot)
-        draft.locationName = "Behind the clubhouse"
-        #expect(draft.issues.isEmpty && draft.spotPickedOnMap && draft.coordinate == Self.spot)
-
-        draft.pickSpot(nil)
-        #expect(draft.issues == [.coordinateMissing] && !draft.spotPickedOnMap, "nothing cannot be a chosen spot")
-    }
-
-    /// A stored coach's spot is their own choice, so an edit starts valid and a reworded name keeps the spot.
-    @Test func aStoredCoachsPlaceReadsAsChosen() {
-        var draft = CoachDraft(coach: .fixture(weeklyHours: [.fixture()]))
-        #expect(draft.issues.isEmpty && draft.spotPickedOnMap && draft.suggestedName == nil)
-
-        draft.locationName = "Tiergarten, the far courts"
-        #expect(draft.issues.isEmpty && draft.coordinate == AppConfig.Location.mockCenter)
-    }
-
-    /// A flow that proposes the device's position has not been edited by it; a choice of the user's has.
-    @Test func aProposedSpotAloneIsNoEditOfTheUsers() {
-        let pristine = CoachDraft(timeZone: CoachTime.berlin)
-        var draft = pristine
-
-        draft.coordinate = AppConfig.Location.mockCenter
-        #expect(!draft.isUserEdit(since: pristine))
-        draft.apply(PlaceSuggestion(title: "Tennis Club Tiergarten", subtitle: nil, coordinate: Self.spot))
-        #expect(draft.isUserEdit(since: pristine))
-
-        var typed = pristine
-        typed.coordinate = AppConfig.Location.mockCenter
-        typed.headline = "Club coach"
-        #expect(typed.isUserEdit(since: pristine))
-    }
-
-    /// The line under the address travels after a comma, and counts against the length the backend takes.
-    @Test func theDetailLineJoinsTheNameOnTheWire() {
-        var draft = CoachDraft.fixture()
-        draft.locationDetail = " Court 3 "
-        #expect(draft.composedLocationName == "Tennisplätze Monbijoupark, Court 3" && draft.issues.isEmpty)
-        #expect(draft.trimmedLocationName == "Tennisplätze Monbijoupark")
-        #expect(SaveCoachPayload(draft: draft)?.locationName == "Tennisplätze Monbijoupark, Court 3")
-
-        draft.locationName = String(repeating: "c", count: 115)
-        #expect(draft.issues == [.placeNameTooLong], "115 units and the detail's nine pass the 120 a name may have")
-        draft.locationDetail = ""
-        #expect(draft.issues.isEmpty)
-    }
-
     @Test func upToThreeSportsAreChosenAndAChosenOneIsLetGo() {
         var draft = CoachDraft()
         let sports: [EventType] = [.tennis, .padel, .squash, .golf]
@@ -159,21 +76,6 @@ struct CoachDraftEditingTests {
 
         draft.weeklyHours = Array(repeating: .fixture(), count: AppConfig.Coaches.maxWeeklyRules)
         #expect(!draft.canAddRule)
-    }
-
-    /// The place bookkeeping never reaches the wire, so it alone is nothing to save.
-    @Test func aDraftBroughtBackToTheStoredCoachHasTheSameContent() {
-        let stored = CoachDraft(coach: .fixture(weeklyHours: [.fixture()]))
-        var edited = stored
-
-        edited.apply(PlaceSuggestion(title: stored.locationName, subtitle: nil, coordinate: AppConfig.Location.mockCenter))
-        #expect(edited != stored && edited.hasSameContent(as: stored))
-
-        edited.locationDetail = "Court 3"
-        #expect(!edited.hasSameContent(as: stored))
-        edited.locationDetail = ""
-        edited.listed = false
-        #expect(!edited.hasSameContent(as: stored))
     }
 }
 

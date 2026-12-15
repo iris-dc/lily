@@ -66,6 +66,24 @@ struct CoachingToAnswerTests {
         #expect(block.count == read.toAnswerCount + 2, "the bookings' count and the packs', nothing twice")
     }
 
+    /// The cards under the heading are keyed by what they are about: a request that is answered leaves the
+    /// key, which is what its card's leaving is animated on, and the same things in the same places are the
+    /// same key.
+    @Test func theCardsChangeWhenSomethingIsAnsweredAndNotOtherwise() {
+        let request = booking("piotr", "2026-12-09")
+        let moved = booking("felix", "2026-12-10", approved: true).proposed(by: .booker)
+        let asked = packs("pack-sara")
+        let block = CoachingToAnswer(agenda: agenda([request, moved]), packs: asked, bookings: .content, packsAnswered: true)
+        #expect(block.cards == [["piotr"], ["pack-sara"], ["felix"]])
+
+        let declined = agenda([request.declining(at: Self.now), moved])
+        let answered = CoachingToAnswer(agenda: declined, packs: asked, bookings: .content, packsAnswered: true)
+        #expect(answered.cards == [[], ["pack-sara"], ["felix"]] && answered.cards != block.cards)
+
+        let again = CoachingToAnswer(agenda: agenda([request, moved]), packs: asked, bookings: .loading, packsAnswered: false)
+        #expect(again.cards == block.cards, "how the reads stand moves no card")
+    }
+
     /// That nothing waits is one quiet line, said once both lists answered and neither holds anything: not
     /// while the packs are still out, and never beside a card.
     @Test func nothingToAnswerIsSaidOnlyOnceBothListsAnswered() {

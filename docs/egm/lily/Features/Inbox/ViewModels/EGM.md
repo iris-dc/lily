@@ -105,7 +105,8 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   asks `InboxItem.isVisible`), and the opener itself opens nothing when the Coaches tab is not shown (a warning,
   `lily/Features/Coaches/Services/BookingNoticeOpener.swift:open`).
 - Where a booking notice lands, by kind (2026-12-12, Phase 3). The side is never read off the kind: all nine
-  kinds take the same line, and the role is `.coach` when the caller is the booking's `coachId`, `.booker` when
+  kinds (twelve since 2026-12-13, with a request that lapsed, a new time taken back and a request taken back;
+  this model's code did not change for them) take the same line, and the role is `.coach` when the caller is the booking's `coachId`, `.booker` when
   they are its `bookerId`, and the payload's `recipientRole` when they are neither (a mock's notice names the
   caller by a marker) or when `identity.currentUserID` is `nil`. So `booking_time_proposed`, which goes to the
   side that answers, and `booking_time_accepted` and `booking_time_declined`, which go to the side that proposed,
@@ -247,3 +248,10 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   simulator, the notes' notice and the mock coach's notice of Felix's proposal (no UI test taps
   `inbox-item-01J8MOCKNA0000000000000006` or `inbox-item-01J8MOCKNA0000000000000008`), and which pane shows
   after Back from a notice of a new time (the UI test asks only for the panes' picker).
+- The kinds of 2026-12-13 through this model, which did not change for them:
+  `UntoldChangeNoticeOpeningTests.aTapLeadsToTheSessionOrThePaneOnTheReadersSide`
+  (`lilyTests/Inbox/UntoldChangeNoticeOpeningTests.swift`: a lapse and a time taken back open the session as the
+  coach or as the booker by the notice's two parties, each from `notice <id>` and as news of its booking; a pack
+  request taken back lands on the Coaching pane), `aLiveNoticeIsUnreadAndIsHandedOn` in the same suite, and
+  `BookingWithdrawnNoticeTests.aTapOpensTheSessionForTheCoachAndThePushRoutesAsEveryCoachingUpdate`
+  (`lilyTests/Inbox/BookingWithdrawnNoticeTests.swift`). No run of these is recorded here.

@@ -64,12 +64,12 @@ struct CoachOffersPage: View {
     }
 }
 
-/// Where the coach works, picked as an event's place is, and under it where exactly they meet people there,
-/// which a coach may leave out.
+/// Where the coach works: the area, which every coach picks as an event's place is picked, and under it the
+/// venue and where exactly they meet people there, both of which a coach may leave out.
 struct CoachPlacePage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void
-    @FocusState private var isMeetingPointFocused: Bool
+    @FocusState private var focusedField: CoachVenueFields.Field?
 
     private static var step: CoachWizardStep { .place }
 
@@ -77,21 +77,21 @@ struct CoachPlacePage: View {
         @Bindable var editor = wizard.editor
         WizardStepScaffold(wizard: wizard,
                            step: Self.step,
-                           scrollTarget: isMeetingPointFocused ? AnyHashable(CoachMeetingPointField.scrollID) : nil,
+                           scrollTarget: focusedField.map { AnyHashable($0) },
                            fadesIntoBar: true,
                            onCancel: onCancel) {
             CoachPlaceFields(editor: editor) {
-                WizardPlaceMapRow(mapStep: CoachWizardStep.map,
-                                  identifier: AccessibilityIdentifiers.coachPlaceMap,
-                                  placeChosen: editor.draft.placeChosen,
-                                  hasSpot: editor.draft.coordinate != nil)
+                GlassNavigationRow(value: CoachWizardStep.map, identifier: AccessibilityIdentifiers.coachPlaceMap) {
+                    PlaceMapRowLabel(editor: editor)
+                }
             }
-            // The meeting point's own line stands under its field; here, what the place itself still needs.
-            WizardIssueHint(message: editor.draft.placeIssues.first.map(AppBranding.Coaches.Become.message(for:)))
-            CoachMeetingPointField(draft: $editor.draft, focus: $isMeetingPointFocused)
+            // The venue's and the meeting point's own lines stand under their fields, the venue's spot's under
+            // the map's row; here, what the area needs.
+            WizardIssueHint(message: editor.draft.areaIssues.first.map(AppBranding.Coaches.Become.message(for:)))
+            CoachVenueFields(draft: $editor.draft, focus: $focusedField)
         }
         // Focus drops the moment the stack moves, so a pop-return never re-presents the keyboard over the bar.
-        .onChange(of: wizard.path) { isMeetingPointFocused = false }
+        .onChange(of: wizard.path) { focusedField = nil }
     }
 }
 

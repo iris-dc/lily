@@ -35,8 +35,10 @@ struct NewTimeView: View {
                 Task { await viewModel.propose() }
             }
         }
-        // Another week and every change to anything of coaches ask for the starts on screen.
+        // Another week and every change to anything of coaches ask for the starts on screen. The reads are the
+        // view model's: a move cancels none of them, and the page leaving the screen ends them.
         .task(id: viewModel.loadKey) { await viewModel.load() }
+        .onDisappear { viewModel.endReads() }
     }
 
     /// What is being moved, with whom, and the time it has now: the grid shows that start as taken, since it is

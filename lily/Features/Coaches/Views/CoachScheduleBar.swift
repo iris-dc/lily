@@ -3,9 +3,10 @@ import SwiftUI
 /// The pinned bar of a page of starts: the chosen session, its day over its hours, beside the page's one button,
 /// which is off until a start is chosen: "Continue" on the schedule behind "Book a session", and what another
 /// page names it. Under the hours stands one quiet line where the page has something to say of the session (that
-/// it is taken from a pack). The grid scrolls under the bar, so the bar stands on a dark foot that the rows fade
-/// into; bare over the cells, its words and its button could not be read. At the accessibility type sizes the
-/// session stands over the button, where the two would squeeze each other side by side.
+/// it is taken from a pack). The bar stands bare over the screen's aurora, as a detail screen's pinned bar does:
+/// the grid ends in a fade above it (`CoachStartsPicker`), so no cell passes under its words. At the
+/// accessibility type sizes the session stands over the button, where the two would squeeze each other side by
+/// side.
 struct CoachScheduleBar: View {
     /// The chosen session; `nil` while nothing is chosen.
     let start: Date?
@@ -21,16 +22,7 @@ struct CoachScheduleBar: View {
     let onContinue: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
-        bar
-            .background {
-                foot
-                    .padding(.top, -DesignTokens.Layout.slotBarFade)
-                    .ignoresSafeArea(edges: .bottom)
-            }
-    }
-
-    @ViewBuilder private var bar: some View {
+    @ViewBuilder var body: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 selection
@@ -73,18 +65,6 @@ struct CoachScheduleBar: View {
             .lilyProminentButton()
             .disabled(start == nil)
             .accessibilityIdentifier(buttonIdentifier)
-    }
-
-    /// Clear where the rows arrive, black from the bar's own edge down to the screen's: the black every screen's
-    /// aurora ends in, and whole, because a bright cell shows through anything less.
-    private var foot: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: DesignTokens.Layout.slotBarFade)
-            Color.black
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 

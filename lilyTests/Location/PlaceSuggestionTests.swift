@@ -38,4 +38,13 @@ struct PlaceSuggestionTests {
         #expect(await mock.suggestions(for: "  ", near: nil).isEmpty)
         #expect(await mock.suggestions(for: "M", near: nil).count <= AppConfig.Events.placeSuggestionCount)
     }
+
+    /// A demo city is a town, not a venue; a place the query names itself is one, so a form that keeps a venue's
+    /// name apart from the spot may take the title for it. A suggestion says nothing of the kind unless told.
+    @Test func theMockTellsAVenueFromATown() async {
+        let town = await mock.suggestions(for: "Gdansk", near: nil)
+        let venue = await mock.suggestions(for: "Mauerpark", near: nil)
+        #expect(town.first?.isVenue == false && venue.first?.isVenue == true)
+        #expect(!PlaceSuggestion(title: "Anywhere", subtitle: nil, coordinate: AppConfig.Location.mockCenter).isVenue)
+    }
 }

@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The flow's last step, a look before going live: the coach as a player will find them, drawn by the views that
-/// will draw them (Find's card, a coach page's prices with the packs each offer lists, and its place in words,
-/// the meeting point with it) from the coach the draft would make, then the general hours in words, and chips
-/// that lead back to the page each part was set on. Its button sends the draft.
+/// will draw them (Find's card, a coach page's prices with the packs each offer lists, and its place in words:
+/// the venue with its meeting point, or that the place is to be agreed) from the coach the draft would
+/// make, then the general hours in words, and chips that lead back to the page each part was set on. Its button
+/// sends the draft.
 struct CoachPreviewPage: View {
     let wizard: CoachWizardModel
     let onCancel: () -> Void
@@ -26,7 +27,8 @@ struct CoachPreviewPage: View {
         }
     }
 
-    /// The place in words, with the meeting point when one was typed, as a coach's page has it over its map.
+    /// The place in words, as a coach's page has it: the venue, with the meeting point when one was typed, or
+    /// the line that stands for a venue where the coach named none.
     private func place(of coach: Coach) -> some View {
         DetailSection(title: AppBranding.Events.Create.whereSection) {
             CoachPlaceCard(coach: coach)

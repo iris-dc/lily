@@ -10,16 +10,21 @@ struct SessionPageWriteTests {
     private let harness = SessionPageHarness()
     private var repository: FakeBookingRepository { harness.repository }
 
-    /// A request the coach has not answered is withdrawn at the tap; the answer is the booking, and the view's
-    /// task, started again by the write's own change, reads nothing.
-    @Test func aRequestIsWithdrawnAtTheTapAndTheAnswerTakesThePage() async {
+    /// A request the coach has not answered asks first, as on its card: the tap sends nothing. On the caller's
+    /// word it is withdrawn; the answer is the booking, and the view's task, started again by the write's own
+    /// change, reads nothing.
+    @Test func aRequestAsksBeforeItIsWithdrawnAndTheAnswerTakesThePage() async {
         let viewModel = harness.makeViewModel(for: harness.seed())
         await viewModel.loadIfStale()
         #expect(viewModel.cancel == .request && !viewModel.offersAnswer)
 
-        await viewModel.askToCancel()
+        viewModel.askToCancel()
+        #expect(viewModel.confirmation == .cancelRequest && repository.cancelledIDs.isEmpty, "nothing is sent at the tap")
+        #expect(viewModel.booking?.status == .pending && viewModel.cancel == .request)
 
-        #expect(viewModel.confirmation == nil && repository.cancelledIDs == ["session"])
+        await viewModel.confirm(.cancelRequest)
+
+        #expect(repository.cancelledIDs == ["session"])
         #expect(viewModel.booking?.status == .cancelled && viewModel.booking?.cancelledBy == .booker)
         #expect(viewModel.cancel == nil && !viewModel.isWriting && harness.presentedError == nil)
         #expect(harness.coaches.myBookings.booking(id: "session")?.status == .cancelled, "My sessions follows")
@@ -34,7 +39,7 @@ struct SessionPageWriteTests {
         await viewModel.loadIfStale()
         #expect(viewModel.cancel == .session)
 
-        await viewModel.askToCancel()
+        viewModel.askToCancel()
         #expect(viewModel.confirmation == .cancelSession && repository.cancelledIDs.isEmpty)
         #expect(viewModel.booking?.status == .approved)
 
@@ -51,9 +56,34 @@ struct SessionPageWriteTests {
         harness.clock.advance(by: .day + .minute)
 
         #expect(viewModel.cancel == nil)
-        await viewModel.askToCancel()
+        viewModel.askToCancel()
         await viewModel.confirm(.cancelSession)
         #expect(viewModel.confirmation == nil && repository.cancelledIDs.isEmpty, "nothing is asked and nothing is sent")
+    }
+
+    /// The page asks in the words the cards ask with, built where theirs are: a request by its own name, a
+    /// session by its own, and each side told who hears of it. A question that stood open past the request's
+    /// start is still answered to the backend, whose refusal says what happened.
+    @Test func thePagesQuestionIsTheCardsAndAConfirmPastTheStartIsToldByTheRefusal() async {
+        let request = harness.seed()
+        #expect(SessionCancel.request.confirmation == .cancelRequest && SessionCancel.session.confirmation == .cancelSession)
+        let asked = SessionCancelQuestion(for: .request, as: .booker)
+        #expect(asked == SessionCancelQuestion(for: request), "one wording, on the card and on the page")
+        #expect(asked.title.contains("request") && asked.confirmTitle.contains("request") && asked.keepTitle.contains("request"))
+        #expect(SessionCancelQuestion(for: .session, as: .booker) == SessionCancelQuestion(for: request.approving(at: .now)))
+        let coachs = SessionCancelQuestion(for: .session, as: .coach)
+        #expect(coachs.message != asked.message && coachs.message.contains("person") && asked.message.contains("coach"))
+        #expect(coachs.title == SessionCancelQuestion(for: .session, as: .booker).title)
+
+        let viewModel = harness.makeViewModel(for: request)
+        await viewModel.loadIfStale()
+        viewModel.askToCancel()
+        harness.clock.advance(by: .day + .minute)
+        repository.writeError = AppError.bookingNotActive
+        await viewModel.confirm(.cancelRequest)
+        #expect(repository.cancelledIDs == ["session"], "the caller's word is sent: the backend says whether it is too late")
+        #expect(harness.presentedError == .bookingNotActive && viewModel.cancel == nil && !viewModel.isWriting)
+        #expect(viewModel.booking?.status(now: harness.clock.now) == .expired, "and the page shows the request as it stands")
     }
 
     /// The coach answered meanwhile: the refusal is reported, and the page shows what the backend now holds. The
@@ -67,7 +97,8 @@ struct SessionPageWriteTests {
         repository.writeError = AppError.bookingNotActive
         harness.reads.holdsRequests = true
 
-        let cancel = Task { await viewModel.askToCancel() }
+        viewModel.askToCancel()
+        let cancel = Task { await viewModel.confirm(.cancelRequest) }
         await settle { harness.reads.isHolding }
         let restarted = Task { await viewModel.loadIfStale() }
         await drain()
@@ -93,7 +124,8 @@ struct SessionPageWriteTests {
         repository.writeError = AppError.bookingActionFailed
         repository.lookupError = AppError.network
 
-        await viewModel.askToCancel()
+        viewModel.askToCancel()
+        await viewModel.confirm(.cancelRequest)
 
         #expect(harness.presentedError == .bookingActionFailed && viewModel.booking == request)
         #expect(viewModel.phase == .arrived && viewModel.cancel == .request && !viewModel.isWriting)
@@ -108,7 +140,8 @@ struct SessionPageWriteTests {
         let load = Task { await viewModel.loadIfStale() }
         await settle { harness.reads.isHolding }
 
-        await viewModel.askToCancel()
+        viewModel.askToCancel()
+        await viewModel.confirm(.cancelRequest)
         #expect(viewModel.booking?.status == .cancelled)
 
         harness.reads.releaseRequests()
@@ -132,7 +165,8 @@ struct SessionPageWriteTests {
         await viewModel.loadIfStale()
         #expect(repository.lookedUpIDs == ["request"], "the answer is the booking; no second read follows it")
 
-        await viewModel.askToCancel()
+        viewModel.askToCancel()
+        #expect(viewModel.confirmation == .cancelSession)
         await viewModel.confirm(.cancelSession)
         #expect(viewModel.booking?.cancelledBy == .coach && viewModel.cancel == nil)
     }

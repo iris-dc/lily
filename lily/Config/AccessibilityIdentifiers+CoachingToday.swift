@@ -17,7 +17,8 @@ nonisolated extension AccessibilityIdentifiers {
         "coaching-today-\(id)"
     }
 
-    /// The part of a request's or a confirmed session's card that opens the session's page.
+    /// The lines of a request's or a confirmed session's card, the person's among them: the element that opens
+    /// the session's page, as a tap anywhere on the card does.
     static func coachingOpen(_ id: String) -> String {
         "coaching-open-\(id)"
     }

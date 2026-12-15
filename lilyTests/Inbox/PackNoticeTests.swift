@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import lily
 
-/// The four notices about a pack of sessions in the inbox: Laurel's JSON decoded key for key, with and without
-/// the side a notice was written for, what each card says, where a tap leads (the pane the pack stands on for
-/// the reader), and a kind this build cannot name still tolerated.
+/// The four notices about a pack of sessions in the inbox that a pack's course tells: Laurel's JSON decoded key
+/// for key, with and without the side a notice was written for, what each card says, where a tap leads (the
+/// pane the pack stands on for the reader), and a kind this build cannot name still tolerated. The fifth, a
+/// request taken back, is `UntoldChangeNoticeTests`.
 @MainActor
 struct PackNoticeTests {
     private typealias Samples = ContractSamples
@@ -43,7 +44,8 @@ struct PackNoticeTests {
             #expect(sent == wire["pack"] as? [String: AnyHashable], "\(sample.kind.wireName)")
         }
         let wireNames = ["pack_requested", "pack_approved", "pack_declined", "pack_closed"]
-        #expect(InboxItemKind.known.suffix(4).map { $0.wireName } == wireNames && InboxItemKind.known.count == 20)
+        #expect(InboxItemKind.known.dropLast(4).suffix(4).map { $0.wireName } == wireNames, "the four before the last four")
+        #expect(InboxItemKind.known.count == 24)
         #expect(wireNames.map(InboxItemKind.init(wireName:)) == Self.samples.map { $0.kind })
     }
 
@@ -100,9 +102,9 @@ struct PackNoticeTests {
             #expect(item.caption == sentence && pack.termsLine == "5 sessions for \(Self.price.text.unbroken)")
         }
         let withdrawn = try pack(Samples.inboxPackRequested)
-        #expect(PackEvent.cancelled.title != nil && InboxItemKind.known.allSatisfy { $0.packEvent != .cancelled },
-                "a request taken back has a card in the conversation and no notice")
-        #expect(withdrawn.sentence(for: .unknown("pack_cancelled")) == nil)
+        #expect(PackEvent.cancelled.title != nil && InboxItemKind.packCancelled.packEvent == .cancelled,
+                "a request taken back has a card in the conversation and a notice to the coach")
+        #expect(withdrawn.sentence(for: .unknown("pack_expired")) == nil)
 
         let byCoach = Samples.inboxPackClosed
             .replacingOccurrences(of: #""recipientRole":"coach","closedBy":"booker""#, with: #""recipientRole":"booker""#)
@@ -130,10 +132,11 @@ struct PackNoticeTests {
     }
 
     /// Each pack kind is named by the event its conversation's row tells; no other kind is a pack's, and none
-    /// of the four is a booking's.
+    /// of the five is a booking's.
     @Test func aNoticeIsNamedByTheEventItsRowTells() {
         let events: [InboxItemKind: PackEvent] = [
             .packRequested: .requested, .packApproved: .approved, .packDeclined: .declined, .packClosed: .closed,
+            .packCancelled: .cancelled,
         ]
         for kind in InboxItemKind.known + [.unknown("pack_expired")] {
             #expect(kind.packEvent == events[kind], "\(kind.wireName)")

@@ -140,7 +140,7 @@ final class LilyCoachesTests: LilyUITestCase {
         XCTAssertTrue(lena.waitForNonExistence(timeout: 5), "the swimming coach is filtered out")
         XCTAssertTrue(app.buttons[CoachIDs.martaRow].waitForExistence(timeout: 5), "the tennis coach stays")
         XCTAssertEqual(filter.value as? String, "On", "the button says the list is narrowed")
-        XCTAssertTrue(app.staticTexts["filter-line-text"].label.contains("Tennis"), "and a line names what narrows it")
+        XCTAssertTrue(app.buttons["active-filter-open"].label.contains("Tennis"), "and a section names what narrows it")
 
         filter.tap()
         // The line under the sheet has a Reset of its own; this is the sheet's.

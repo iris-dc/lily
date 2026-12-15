@@ -10,6 +10,10 @@ protocol GeocodingService {
     func coordinate(for name: String, near bias: Coordinate?) async throws -> Coordinate?
     /// What the place around the spot is called, or `nil` when nothing is known there.
     func placeName(for coordinate: Coordinate) async -> String?
+    /// What the spot's surroundings are called at an area's grain, the town or city it lies in ("Gdańsk"), where
+    /// `placeName` answers an address; `nil` when the spot lies in none. Throws as `coordinate(for:near:)` does:
+    /// `AppError.network` when the geocoder could not be asked, `CancellationError` for a cancelled caller.
+    func localityName(for coordinate: Coordinate) async throws -> String?
     /// Places answering to a partial query, nearest the bias first, distinct by id, at most
     /// `AppConfig.Events.placeSuggestionCount`; empty when nothing does or the geocoder could not be asked.
     func suggestions(for query: String, near bias: Coordinate?) async -> [PlaceSuggestion]

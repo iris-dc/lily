@@ -37,6 +37,11 @@ extension EventListView {
         presentedSheet = sheet
     }
 
+    /// The filter's form, from the section that says the filter is on: the sheet the toolbar's button presents.
+    func openFilter() {
+        isFilterPresented = true
+    }
+
     /// A real dismissal is where the flow's close is booked: the abandoned log, once and never after a create.
     func wizardDismissed() {
         wizardModel?.noteClosed()
@@ -106,6 +111,7 @@ extension EventListView {
     var content: some View {
         if showsMapAlone {
             EventsMapView(viewModel: viewModel, panelReach: $mapPanelReach, host: mapHost)
+                .environment(\.filterFormIsUp, isFilterPresented)
         } else {
             listContent
         }
@@ -159,33 +165,58 @@ extension EventListView {
                        message: AppBranding.exploreEmptyMessage)
     }
 
-    /// The wait or an empty state centred in what the screen leaves under the filter's line and the header, so it
+    /// The wait or an empty state centred in what the screen leaves under the filter's section and the header, so it
     /// reads as the screen's state with them in view and clear of the tab bar at rest (a fixed share of the screen
     /// runs under the bar once the header is tall). The clear colour is the floor: a state taller than the room left
     /// (a tall header on a short phone) keeps its own height and scrolls into view.
     func stateSlot(@ViewBuilder _ state: () -> some View) -> some View {
         ZStack {
-            Color.clear.containerRelativeFrame(.vertical) { length, _ in max(0, length - stateTop) }
+            Color.clear.containerRelativeFrame(.vertical) { length, _ in max(0, length - listTop.minY) }
             state().readableColumn()
         }
     }
 
-    /// The filter's line while it narrows anything, then the header, then whatever the list shows, each a child of
-    /// the one stack, so what draws nothing leaves no gap; pull-to-refresh reloads the header and the list. Where
-    /// the list's part starts is measured in the stack's own space, which scrolling does not move.
+    /// How the column makes room for the filter's section and closes over its place; under Reduce Motion it cuts.
+    private var filterSectionAnimation: Animation? {
+        motion.allowsMovement ? .arrival : nil
+    }
+
+    /// The filter's section while it narrows anything, then the header, then whatever the list shows, each a child
+    /// of the one stack, so what draws nothing leaves no gap; pull-to-refresh reloads the header and the list.
+    /// Where the list's part starts is measured in the stack's own space, which scrolling does not move.
     func refreshableScroll(@ViewBuilder _ content: @escaping () -> some View) -> some View {
-        ScrollView {
+        let standing = ExploreListTop.Standing(state: viewModel.screenState,
+                                               showsFilterSection: viewModel.filterLine != nil)
+        return ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                 if let line = viewModel.filterLine {
-                    FilterLineBar(text: line, onReset: viewModel.resetFilter)
+                    ActiveFilterSection(text: line,
+                                        onOpen: openFilter,
+                                        onReset: viewModel.resetFilter,
+                                        arrivesLast: listTop.stoodWithoutFilterSection)
+                        // No wider than a readable column, from the margin the titles and the grids start at.
+                        .frame(maxWidth: DesignTokens.Layout.readableWidth, alignment: .leading)
+                        .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .transition(.opacity)
+                        .environment(\.filterFormIsUp, isFilterPresented)
                 }
                 header()
                 content()
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(ExploreColumn.space)).minY } action: {
-                        stateTop = $0
+                    .onGeometryChange(for: ExploreListTop.self) { proxy in
+                        ExploreListTop(minY: proxy.frame(in: .named(ExploreColumn.space)).minY, standing: standing)
+                    } action: { top in
+                        // The measure arrives an update after the move it measures: one the section made takes
+                        // the section's animation, so a state centred under the header moves with the header.
+                        withAnimation(listTop.movedForFilterSection(to: top) ? filterSectionAnimation : nil) {
+                            listTop = top
+                        }
                     }
             }
             .coordinateSpace(.named(ExploreColumn.space))
+            // The header and the list make room for the section and close over its place: it shows after they
+            // have made room and its Reset has taken it away before they close (`ActiveFilterSection`), so
+            // nothing passes over it.
+            .animation(filterSectionAnimation, value: viewModel.filterLine != nil)
         }
         .refreshable {
             await refreshHeader()

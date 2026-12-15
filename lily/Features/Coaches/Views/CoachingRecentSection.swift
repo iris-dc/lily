@@ -19,6 +19,7 @@ struct CoachingRecentSection: View {
                 ForEach(fold.visible(of: rows)) { row in
                     CoachingRecentRowView(row: row, moment: moment, format: format)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .transition(.opacity)
                 }
                 ShowMoreControls(hasMore: fold.hasMore(of: rows.count),
                                  canShowLess: fold.canShowLess,

@@ -74,7 +74,7 @@ struct MockChatRepositoryBookingRowsTests {
         #expect(payload.bookingId == session.id && payload.offerName == session.offer.name)
         #expect(payload.minutes == session.offer.minutes && payload.startsAt == session.startsAt)
         #expect(payload.endsAt == session.endsAt)
-        #expect(payload.event == .approved && payload.cancelledBy == nil && payload.place == session.place)
+        #expect(payload.event == .approved && payload.cancelledBy == nil && payload.place == session.venue)
         #expect(payload.meetingPoint == session.meetingPoint)
         #expect(approved.bookingSide(of: Self.caller) == .booker, "the caller reads it as the one who booked")
 
@@ -85,8 +85,9 @@ struct MockChatRepositoryBookingRowsTests {
         #expect(try await thread(with: MockCoachFixtures.aylinID, in: chat).rows == rows, "each row once, however often read")
     }
 
-    /// A request withdrawn and a confirmed session called off each leave a row from the caller, who cancelled;
-    /// the session's approval stays where it was. The rows of the caller's four bookings with Marta stand in
+    /// A request withdrawn and a confirmed session called off each leave a row from the caller, who acted: a
+    /// withdrawal for the request, which names no side, and a cancellation for the session, whose approval
+    /// stays where it was. The rows of the caller's four bookings with Marta stand in
     /// the order they happened, whichever booking each is about.
     @Test func aCancellationIsARowFromWhoeverCancelled() async throws {
         let world = makeWorld()
@@ -99,12 +100,13 @@ struct MockChatRepositoryBookingRowsTests {
         _ = try await world.cancel(id: MockCoachFixtures.callerPendingBookingID)
         _ = try await world.cancel(id: MockCoachFixtures.callerUpcomingBookingID)
         let withMarta = try await thread(with: MockCoachFixtures.martaID, in: chat).rows
-        #expect(names(withMarta) == earlier + ["request", "cancelled"])
+        #expect(names(withMarta) == earlier + ["request", "withdrawn"], "no session was called off")
         #expect(Array(withMarta.prefix(before.count)) == before, "the rows that stood are not written again")
         let withdrawn = try #require(withMarta.last)
         #expect(withdrawn.kind == .bookingUpdate && withdrawn.senderUserId == Self.caller)
         #expect(withdrawn.booking?.bookingId == MockCoachFixtures.callerPendingBookingID)
-        #expect(withdrawn.booking?.cancelledBy == .booker && withdrawn.booking?.place == nil)
+        #expect(withdrawn.booking?.event == .withdrawn && withdrawn.booking?.cancelledBy == nil)
+        #expect(withdrawn.booking?.place == nil && !withdrawn.isUnprompted)
         #expect(withdrawn.booking?.meetingPoint == nil, "only an approval says where the two meet")
         #expect(withdrawn.bookingSide(of: Self.caller) == .booker)
 
@@ -131,7 +133,8 @@ struct MockChatRepositoryBookingRowsTests {
         #expect(Array(after.prefix(before.count)) == before)
         let (approved, invitation) = (after[after.count - 2], after[after.count - 1])
         #expect(approved.booking?.bookingId == MockCoachFixtures.piotrRequestID && approved.senderUserId == Self.caller)
-        #expect(approved.booking?.place == world.storedBookings[MockCoachFixtures.piotrRequestID]?.place)
+        let venue = try #require(world.storedBookings[MockCoachFixtures.piotrRequestID]?.venue)
+        #expect(approved.booking?.place == venue)
         #expect(approved.bookingSide(of: Self.caller) == .coach, "the caller reads it as the coach")
         #expect(invitation.kind == .text && invitation.text == "See you at the door" && invitation.senderUserId == Self.caller)
         #expect(approved.id < invitation.id && approved.sentAt <= invitation.sentAt, "the words follow the confirmation")

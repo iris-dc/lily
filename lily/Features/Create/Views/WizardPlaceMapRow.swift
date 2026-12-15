@@ -18,16 +18,44 @@ struct WizardPlaceMapRow<MapStep: Hashable>: View {
     }
 }
 
-/// What a pick-on-map row says, wherever it stands: the way to the map, and whether a spot is set.
+/// A pick-on-map row's words (`PlaceMapRowText`), drawn: the value beside the title, or, on a row that names its
+/// spot (a coach's area), under it and with room to wrap, since a name can be long.
 struct PlaceMapRowLabel: View {
     let placeChosen: Bool
     let hasSpot: Bool
+    /// Whether the row names its spot: the value then stands under the title instead of beside it.
+    var namesSpot = false
+    /// What the chosen spot is called, on a row that names it; `nil` while that is not known.
+    var spotName: String?
+    /// Whether the chosen spot was set on the map, on a row that names it.
+    var isSetOnMap = false
 
-    private typealias Copy = AppBranding.Events.Create
+    private var words: PlaceMapRowText {
+        PlaceMapRowText(placeChosen: placeChosen,
+                        hasSpot: hasSpot,
+                        namesSpot: namesSpot,
+                        spotName: spotName,
+                        isSetOnMap: isSetOnMap)
+    }
 
     var body: some View {
-        LabeledContent(placeChosen ? Copy.pickOnMap : Copy.orPickOnMap) {
-            Text(placeChosen && hasSpot ? Copy.spotSet : Copy.spotNotSet)
+        if namesSpot {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                Text(words.title)
+                if let value = words.value {
+                    Text(value)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent(words.title) {
+                // A row that names no spot always has a value: the fallback keeps the content one plain text.
+                Text(words.value ?? AppBranding.Events.Create.spotSet)
+            }
         }
     }
 }

@@ -1133,13 +1133,16 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   (`FilterButtonLabel`, `EventFilter.activeCount`; Discover's dropdown buttons take the accent without a count),
   and one line names them with Reset: above the list's header (`FilterLineBar` in `refreshableScroll`) and
   floating over the map's top leading corner, clear of the location button (`EventsMapView.filterLine`, under the
-  panel; not on the wide layout's map pane, where the list beside says it). The words are `EventFilterLine`: one
+  panel; not on the wide layout's map pane, where the list beside says it). (Superseded 2026-12-13: the line is
+  a small glass section, `ActiveFilterSection`, in the same two places; `FilterLineBar` is deleted and the map's
+  property is `activeFilter`. See that date.) The words are `EventFilterLine`: one
   part per criterion in the sheet's order, the first two sports by name and the rest as "+N", "Anywhere" for no
   radius, "10+ going", the parts of the day, the level, the days as an interval, "Open spots only". Reset from
   the line reports itself (`resetFilter`), being no panel session. Coaches' Find got the same button and line
   (`CoachFilter.activeCount`, `CoachFilterLine`: "Tennis · 20 km · up to €80 · 4.5+ rating · Mon, Wed").
   The list's part is now placed by where it starts in the scroll content (`stateTop`, measured in the stack's own
-  space), not by a measured header height: the line and the header are plain children of the one stack, so what
+  space; since 2026-12-13 `listTop`, an `ExploreListTop` that also knows what it was measured under), not by a
+  measured header height: the line and the header are plain children of the one stack, so what
   draws nothing leaves no gap, and the old measure, which took each carousel's height separately, is gone.
   *Explore's, not the games' alone.* The sports and the radius narrow the tournaments (the carousel and the map's
   pins) and the Groups carousel too (`EventFilter+Explore.swift`: `matches(_: Tournament, from:)`,
@@ -1215,4 +1218,123 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   being an invisible `LoadingSpace`. `EventLoaderView` is `LoaderScreen` (the name on the bar at once, the detail
   fading in under a waiting screen that fades away); `EventPeopleView` draws the host from the event on the first
   frame and fades the Going section in.
-
+- **The filter that is on is a section with a way in, and the type picker is bubbles (2026-12-13, the owner's
+  points 11 and 12 after the coaches round on a phone; the look and the owner's words are in `design-and-ui.md`,
+  same date).** Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  *The section.* The owner: "I don't quite like the design of the filter and Reset button on the Explore page.
+  This line that shows saved filters. How about making it as a small section with stylish button?". Where
+  `FilterLineBar` stood, Explore draws `ActiveFilterSection` (`Core/UI/Components`): first in the list's stack
+  (`refreshableScroll`), no wider than the readable width and at the screen margin the titles start at, and
+  floating in the map's top leading corner (`EventsMapView.activeFilter`, `floats: true`, no wider than the map
+  panel, clear of the location button, under a panel that reaches the top; still not on the wide layout's map
+  pane, `showsActiveFilter: false`, which was `showsFilterLine`). The words are unchanged (`EventFilterLine`,
+  `EventListViewModel.filterLine`); the section wraps them to two lines and, at the accessibility sizes, stands
+  them whole over Reset.
+  *A second way into the form.* The section's words are a button that opens the filter's form. The flag that
+  presents the sheet moved from `EventFilterButton`'s own state to the screen (`EventListView.isFilterPresented`,
+  bound into the button, which still owns the `.sheet`), `EventListView.openFilter()` sets it, and the map gets
+  the same closure through `EventsMapHost.openFilter`. The button books a sheet session where the flag changes
+  (`filterPanelOpened` / `filterPanelClosed` in its `onChange`), so a session is one interaction whoever opened
+  it. The toolbar item is always in Explore's bar, so the flag cannot outlive its presenter (Find's can; its
+  rule is `FindFilterForm`, `coaches.md`).
+  *Reset with nothing on.* `resetFilter()` now returns before clearing or recording when no filter is on: the
+  section stays on screen for its fade and takes a second tap, which booked `filter_applied` twice (since
+  2026-12-14 the section also drops that tap itself and resets only after its own fade; see that date)
+  (`EventListNarrowingTests.resetWithNoFilterOnReportsNothing`).
+  *The list's part moves with the section.* The section fades in and out (`.transition(.opacity)`) while the
+  header and the list make room for it or close over it on the arrival curve; under Reduce Motion (`\.motion`)
+  it cuts. Over the map nothing moves for it, so it fades in place under either preference (`FadingPresence`).
+  The wait or an empty state is centred in what the screen leaves under the section and the header, from a
+  measure of where the list's part starts; that measure arrives one update after the move it measures, so a
+  state that keeps its place snapped by half the section's height while the header slid. `ExploreListTop`
+  (`Features/Events/Models`) is that measure with what stood on screen when it was taken (`Standing`: the
+  screen's state and whether the section showed); `movedForFilterSection(to:)` is true when the state is the
+  same and only the section came or went, and that one measure takes the section's animation, every other one
+  cuts, as the first does (`ExploreListTopTests`: `theSectionLeavingUnderAStateThatStaysMovesWithIt`,
+  `aMeasureUnderTheSameSectionCuts`, `aMeasureUnderAnotherStateCuts`, `theFirstMeasureCuts`). Whether the
+  centred state now moves with the header is a film's to show.
+  *The words wrap cleanly.* `AppBranding.Events.Filter.wrapping(_:)` joins each dot to the criterion before it
+  with a no-break space, for display only (`EventFilterLineTests.theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt`).
+  The heading is the key "Filtered by" (`sectionHeading`, was `lineLabel`, VoiceOver's lead-in before);
+  VoiceOver reads the heading and the criteria as one button with the hint "Opens the filters".
+  *The type picker in the filter and edit forms.* The owner: "in the filtering menu there is still on design
+  of the Event types we need to make it the same with the event type design wich we have while selecting what
+  user likes during the registration". The filter form's types (`EventTypeMultiCompactPicker`) and the event
+  edit form's type (`EventTypeCompactPicker`) are thin callers of `FoldedTypePicker` now: the same head of
+  three plus whatever is chosen, the same search and the same pin of the head while the list is unfolded, drawn
+  as bubbles at a form's size instead of a flow of chips, with "See all" / "Show less" beside the search field
+  instead of at the end of the flow (it keeps its place and goes quiet while a search already shows every
+  match, so the field never changes width under the caret). The identifiers are unchanged (`filter-type-*`,
+  `filter-type-any`, `draft-type-*` and the search and expand ones). `EventTypeChipSubset.visible` takes the
+  offered list (`among:`, every known type by default) and lost its single-choice overload; a narrower offer
+  folds its own list (`EventTypeChipSubsetTests.aNarrowerOfferFoldsItsOwnList`). At the accessibility sizes the
+  picker draws the chips it drew before, with a gap between lines. On the map a pin is sized as a sport's mark
+  and takes the sport fill when selected (`EventMapPin`, `sportSelection`), where it was accent glass.
+  *Walks.* `LilySmokeTests.testTheFilterSectionOpensTheFilterAndItsResetTakesANearMiss` (the words open the
+  form; a tap just above and just before Reset's capsule resets and leaves the form closed),
+  `testTheFilterSectionStandsItsWordsOverResetAtTheLargestTextSize`, `testTheFilterLineSaysWhatIsOnAndResets`
+  (re-pinned on the section's identifiers `active-filter`, `active-filter-open`, `active-filter-reset`),
+  `LilyEventEditTests.testEditTypePickerSearchesTheFullListAndExpands`.
+  *Left.* No walk taps the section's words over the map (`EventsMapHost.openFilter` is run by no test; one
+  does since 2026-12-14). The
+  event's edit form and both filter forms are taller by the bubbles' rows than the chips were; the owner sees
+  them before they are called done.
+- **The filter's section and the type picker after the judges looked (2026-12-14; judge 3's defects and the
+  decisions F1 to F9 of `VISUAL-FIX-BRIEF.md`; the look is in `design-and-ui.md`, same date).** Nothing is
+  committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  *Reset leaves first.* `ActiveFilterSection`'s Reset no longer calls `resetFilter()` at the tap: the section
+  fades out where it stands (0.15 s, under either motion preference) and calls it when the fade has ended, so
+  the header and the list close over an empty place and nothing passes over the section's words (the film
+  showed the list reach them). A second tap during the fade is dropped by the section itself (`isLeaving`;
+  since 2026-12-15 the rule is `ActiveFilterLeave`, and the filter's form coming up calls the reset off, see
+  that date);
+  the view model's guard against a reset with nothing on stays. Criteria named anew while the section is on its
+  way out bring it back. Reset is drawn as the cards' quiet capsule (`lilyCardButton(.quiet)`) and its room is
+  a hidden layer behind the button, so VoiceOver finds Reset where the capsule is drawn.
+  *Over the map* the section starts at the screen's margin (`Layout.screenMargin`, 16 pt; `mapPanelMargin`
+  before), like the controls around it.
+  *The filter form.* The sheet wears `presentedFromToolbar()` (`EventFilterButton`): a sheet raised from a
+  toolbar button inherits the bar's larger image scale, which drew the bubbles' glyphs and the search's
+  magnifier 27 % larger than on the interests page. The form's bubbles are four across on a phone. A chosen
+  sport stays in sight while a search is typed: `EventTypeChipSubset.visible` appends what is chosen after the
+  matches, and when no name matches it shows the choice alone with `matchesNothing` set, under the picker's
+  line that says so and without the "any" entry (since 2026-12-15 the "any" entry stays where the query finds
+  it by its title, and an unfolded list's search reads the choice as it stands; see that date) (`EventTypeChipSubsetTests.aSearchKeepsWhatIsChosenInSightAfterTheMatches`,
+  `aSearchNoNameContainsShowsTheChoiceAloneAndSaysSo`). At the accessibility sizes the chips are one height
+  whatever glyph each carries and "Any type" carries the asterisk
+  (`LilySmokeTests.testTheSportChipsAreOneHeightAtTheLargestTextSize`, `lilyUITests/LilySmokeTests+TypeChips.swift`).
+  *Walks.* `LilySmokeTests.testTheFilterLineSaysWhatIsOnAndResets` now also asserts that the section over the
+  map starts 16 pt from the screen's edge and taps its words there, which opens the form
+  (`EventsMapHost.openFilter`, run by no test before), then resets from the map.
+  *Left.* The carousel cards at the largest type size (judge 3, defect 9) are older than the round and were
+  left.
+- **The filter's section and the type search after the last wave (2026-12-15; `LAST-FIX-BRIEF.md` L1 to L4
+  after the second-look review `review2-lily-cards-filters.md`; the look is in `design-and-ui.md`, same
+  date).** Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  *Reset's window is closed.* For the 0.15 s of the section's fade a tap on it fell through to the map or the
+  list, and a filter form opened in that moment was reset under the person. The faded section now keeps its
+  place's taps, and `EventListView` tells its sections whether the filter's form is up (`\.filterFormIsUp`,
+  from `isFilterPresented`, on the list's section and on the map): the form coming up calls the reset off, the
+  section is back and `resetFilter()` is not called. The rule is `ActiveFilterLeave`
+  (`ActiveFilterLeaveTests`: `aTapStartsTheLeaveAndItsEndLiftsTheFilter`,
+  `aSecondTapMeanwhileAsksForNothingMore`, `aResetCalledOffBringsTheSectionBackAndLiftsNothing`,
+  `thereIsNothingToCallOffWhileTheSectionStands`). No walk taps Reset and opens the form within the fade.
+  *A section that arrives comes in last.* "Show all events" on a filtered-out screen puts a filter on, and the
+  section then arrived while the old header was still fading: its words showed through "Filtered by" and
+  "Reset". The list's section is made with `arrivesLast: listTop.stoodWithoutFilterSection`
+  (`ExploreListTop`): where the screen was last measured without a section, the section fades in after the
+  screen's own fade (`DesignTokens.Duration.arrival`); a screen built with its filter on, or measured with its
+  section, draws it at once (`ExploreListTopTests.aSectionArrivesInTheOpenOnlyWhereTheScreenStoodWithoutOne`;
+  film `shots/films3/filter-section-arrives` in the round's folder).
+  *The type search.* In the edit form's list unfolded by "See all", a type chosen since the unfold now stays
+  in sight while a search is typed, and what it replaced does not (`EventTypeChipSubset.selected(matching:
+  chosen:pinned:)`; with no query the head still stands as the list unfolded, so a pick moves no bubble). The
+  wizard's Type step searches by the same rule (`EventTypeChipSubset.whole`): its matches, then the chosen
+  type, and "No types match your search" over the choice where nothing answers
+  (`EventTypeChipSubsetTests.aSearchInAnUnfoldedListReadsTheChoiceAsItStands`,
+  `aListDrawnWholeIsSearchedByTheSameRule`, `theAnyEntryStandsWhileAnythingAnswersTheQuery`; UI
+  `LilyEventEditTests.testEditTypePickerSearchesTheFullListAndExpands`, which now picks in the unfolded list
+  and searches it, and `testTheWizardsTypeSearchKeepsTheChosenTypeInSight`, both with their helper in
+  `lilyUITests/LilyEventEditTests+TypeSearch.swift`).
+  *Still left.* The carousel cards at the largest type size, as above; the wave's open points are listed once
+  in `coaches.md`, same date.

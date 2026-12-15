@@ -1,13 +1,47 @@
 import Foundation
 
-/// The edits the coach's screens make to a draft, one rule each: the sports' bubbles, the offers list and the weekly
-/// rules. The wizard and the editors behind the dashboard share them.
+/// The edits the coach's screens make to a draft, one rule each: the area's suggestions, the sports' bubbles, the
+/// offers list and the weekly rules. The wizard and the editors behind the dashboard share them.
 nonisolated extension CoachDraft {
     var canAddSport: Bool { types.count < AppConfig.Coaches.typesRange.upperBound }
     var canAddOffer: Bool { offers.hasRoom }
     var canAddRule: Bool { weeklyHours.hasRoom }
     /// A coach keeps at least one offer, so the last one cannot be deleted.
     var canRemoveOffer: Bool { offers.count > AppConfig.Coaches.offersRange.lowerBound }
+
+    /// Whether the venue's name is the coach's own words, typed in this draft: neither the stored coach's nor
+    /// the one a tapped venue gave.
+    var venueNameIsTyped: Bool {
+        guard let name = trimmedVenueName else { return false }
+        return name != storedVenueName && name != suggestedVenueName
+    }
+
+    /// Whether the meeting point is the coach's own words, typed in this draft, and not the stored coach's,
+    /// which say where to meet at the stored venue.
+    var meetingPointIsTyped: Bool {
+        guard let words = meetingPoint.nonBlankTrimmed else { return false }
+        return words != storedMeetingPoint
+    }
+
+    /// A tapped suggestion is the area. A place that is a venue also names the venue, unless the coach typed
+    /// its name in this draft, and a venue it renames loses the stored meeting point, which described the one
+    /// it replaced; a meeting point typed in this draft stays. A place that is no venue takes back the name an
+    /// earlier suggestion gave and never a stored or a typed one, which then waits for a spot of its own
+    /// (`venueSpotIssues`).
+    mutating func pickArea(_ suggestion: PlaceSuggestion) {
+        let isTyped = venueNameIsTyped
+        let cameWithASuggestion = trimmedVenueName != nil && trimmedVenueName == suggestedVenueName
+        area.pick(suggestion)
+        if suggestion.isVenue {
+            guard !isTyped else { return }
+            let replaced = trimmedVenueName
+            suggestedVenueName = suggestion.title.nonBlankTrimmed
+            venueName = suggestedVenueName ?? ""
+            if trimmedVenueName != replaced, !meetingPointIsTyped { meetingPoint = "" }
+        } else if cameWithASuggestion {
+            (venueName, suggestedVenueName) = ("", nil)
+        }
+    }
 
     /// A tap on a sport: a chosen one is let go, another joins while there is room; a tap past the limit does
     /// nothing.
@@ -52,12 +86,25 @@ nonisolated extension CoachDraft {
         weeklyHours.remove(at: index)
     }
 
-    /// Equal but for the place bookkeeping (`spotPickedOnMap`, `suggestedName`), which never reaches the wire: an
-    /// edit brought back to the stored coach has nothing to save.
+    /// Equal but for what never reaches the wire: of the area all but its spot (the words that found it, how it
+    /// was chosen), who gave the venue its name and the meeting point its words, and a meeting point typed
+    /// beside no venue. An edit brought back to the stored coach has nothing to save.
     func hasSameContent(as other: CoachDraft) -> Bool {
         var mine = self
-        (mine.spotPickedOnMap, mine.suggestedName) = (other.spotPickedOnMap, other.suggestedName)
+        mine.area = other.area
+        mine.area.coordinate = area.coordinate
+        (mine.storedVenueName, mine.suggestedVenueName) = (other.storedVenueName, other.suggestedVenueName)
+        mine.storedMeetingPoint = other.storedMeetingPoint
+        if trimmedVenueName == nil, other.trimmedVenueName == nil { mine.meetingPoint = other.meetingPoint }
         return mine == other
+    }
+
+    /// Whether the draft differs from `pristine` by the user's doing: a spot the flow only proposed is none of
+    /// theirs (`PlacePickingDraft.isUserEdit`), anything else is.
+    func isUserEdit(since pristine: CoachDraft) -> Bool {
+        var judged = self
+        if !area.isUserEdit(since: pristine.area) { judged.area = pristine.area }
+        return judged != pristine
     }
 }
 

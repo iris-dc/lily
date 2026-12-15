@@ -1,17 +1,18 @@
 import SwiftUI
 
 /// Toolbar button that presents Find's filter as a form sheet, full screen on the iPhone, like Explore's. While any
-/// criterion is active the glyph fills in the accent and counts them (`FilterButtonLabel`).
+/// criterion is active the glyph fills in the accent and counts them (`FilterButtonLabel`), and the view model is
+/// told of every sheet about to show, whoever opened it.
 struct CoachFilterButton: View {
     let viewModel: CoachListViewModel
     let errorCenter: ErrorCenter
-    @State private var isPresented = false
+    /// Whether the sheet is up. The root's, so the section that says the filter is on opens the same sheet.
+    @Binding var isPresented: Bool
 
     private typealias Copy = AppBranding.Events.Filter
 
     var body: some View {
         Button {
-            viewModel.filterPanelOpened()
             isPresented = true
         } label: {
             FilterButtonLabel(title: Copy.title, activeCount: viewModel.filter.activeCount)
@@ -22,8 +23,12 @@ struct CoachFilterButton: View {
         .sheet(isPresented: $isPresented) {
             CoachFilterSheet(viewModel: viewModel) { isPresented = false }
                 .lilyFormSheet()
+                .presentedFromToolbar()
                 // A sport picked here reloads the list, and the root's popup would sit behind the sheet.
                 .errorPopup(errorCenter)
+        }
+        .onChange(of: isPresented) {
+            if isPresented { viewModel.filterPanelOpened() }
         }
     }
 }

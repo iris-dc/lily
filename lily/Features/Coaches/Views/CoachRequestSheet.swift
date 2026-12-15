@@ -7,8 +7,13 @@ import SwiftUI
 /// the caller's packs are still being read, neither is known: the price's place is the space the line is awaited
 /// in, the button is off, and what the read answers fades in. The switch is off while the request is out. The
 /// schedule's view model sends it; a refusal shows in the popup mounted here. Once the request went through, the
-/// sheet turns into "Request sent" (`RequestSentPage`) in one fade and takes its whole height; Done there, or a
-/// swipe down, closes it, and the view model leads on.
+/// sheet turns into "Request sent" (`RequestSentPage`) as one change: the form fades into the sent page where it
+/// stands while the sheet grows to its whole height. The fade is the sheet's own, keyed on the request having
+/// gone through, a fade in place under either motion preference; the growth is the system's, of the height
+/// chosen among the two the sheet always offers (`RequestSheetHeight`), under Reduce Motion too, and nothing
+/// of the page under the sheet moves with either. Done there, or one swipe down, closes it, and the view
+/// model leads on once the sheet has gone: a drag that leaves the sent page below its whole height is the
+/// close. A sheet that holds the choice of a pack is not lowered to half, where its card has no room.
 /// On a regular width it is a form sheet at its whole height: half of that one cut the line under the button.
 struct CoachRequestSheet: View {
     @Bindable var viewModel: CoachScheduleViewModel
@@ -19,9 +24,10 @@ struct CoachRequestSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutMode) private var layoutMode
-    /// The sheet has offered the choice between a pack and the price: it holds a card more than half its
-    /// height has room for, and keeps its whole height whatever becomes of the pack while it is up.
-    @State private var hasOfferedPack: Bool
+    /// How tall the sheet stands: whole once it has offered the choice between a pack and the price, a card
+    /// more than half has room for, whatever becomes of the pack while it is up, and once it says the request
+    /// was sent.
+    @State private var height: RequestSheetHeight
 
     private typealias Copy = AppBranding.Coaches.Request
 
@@ -31,7 +37,7 @@ struct CoachRequestSheet: View {
         self.request = request
         self.format = format
         self.errorCenter = errorCenter
-        _hasOfferedPack = State(initialValue: viewModel.offersPackChoice)
+        _height = State(initialValue: RequestSheetHeight(offersPackChoice: viewModel.offersPackChoice))
     }
 
     private var coach: Coach { viewModel.coach }
@@ -58,19 +64,43 @@ struct CoachRequestSheet: View {
             }
             .tint(Color.lilyAccent)
         }
-        .presentationDetents(detents)
+        .presentationDetents(detents, selection: detent)
         .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isRequesting || viewModel.isSayingHello)
-        .onChange(of: viewModel.offersPackChoice) { _, offered in
-            if offered { hasOfferedPack = true }
-        }
+        .onChange(of: viewModel.offersPackChoice) { raise() }
+        .onChange(of: isSent) { raise() }
     }
 
     /// Half is room enough for the request's summary and its button; the accessibility type sizes need the whole
-    /// sheet, and so do a regular width's form sheet, which is shorter than a phone's, and a request with the
-    /// choice of a pack. "Request sent" takes the whole sheet on every width: it holds more, and a field the
-    /// keyboard must leave in sight.
+    /// sheet, and so does a regular width's form sheet, which is shorter than a phone's.
+    private var halfHoldsTheForm: Bool { !typeSize.isAccessibilitySize && !layoutMode.isRegular }
+
+    /// The same heights whatever the sheet comes to hold: a request that comes to offer the choice of a pack,
+    /// and "Request sent", which holds more and a field the keyboard must leave in sight, move the chosen one.
     private var detents: Set<PresentationDetent> {
-        isSent || typeSize.isAccessibilitySize || layoutMode.isRegular || hasOfferedPack ? [.large] : [.medium, .large]
+        Set(height.offered(halfHoldsTheForm: halfHoldsTheForm).map { Self.detent(of: $0) })
+    }
+
+    private static func detent(of stand: RequestSheetHeight.Stand) -> PresentationDetent {
+        stand == .whole ? .large : .medium
+    }
+
+    /// Read from where the sheet stands, so the heights on offer and the one chosen never disagree.
+    private var detent: Binding<PresentationDetent> {
+        Binding(get: { Self.detent(of: height.stand(halfHoldsTheForm: halfHoldsTheForm)) },
+                set: { dragged(to: $0 == .large ? .whole : .half) })
+    }
+
+    /// The user's drag came to rest. One that ends "Request sent" closes the sheet as Done does; while a
+    /// first message is on its way the close is not taken, and the drag is not followed.
+    private func dragged(to stand: RequestSheetHeight.Stand) {
+        if height.dragged(to: stand, sent: isSent, held: viewModel.isSayingHello) { viewModel.finishRequest() }
+    }
+
+    /// The sheet holds more than half has room for: it grows to its whole height. The growth is the system's
+    /// change of a sheet's height and runs under either motion preference, as a sheet's rise does: a
+    /// transaction without animations does not reach it.
+    private func raise() {
+        height.holds(packChoice: viewModel.offersPackChoice, sent: isSent)
     }
 
     @ViewBuilder private var page: some View {
@@ -102,7 +132,7 @@ struct CoachRequestSheet: View {
                 Label(AppBranding.Groups.caption([coach.shownName] + (offer.map { [$0.name] } ?? [])),
                       systemImage: DesignTokens.Symbols.profile)
                 Label(format.session(from: request.startsAt, to: end), systemImage: DesignTokens.Symbols.time)
-                Label(coach.locationName, systemImage: DesignTokens.Symbols.location)
+                Label(coach.placeLine, systemImage: DesignTokens.Symbols.location)
                 payment
                     .arrivalFade(on: awaitsPayment)
             }

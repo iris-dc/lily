@@ -60,6 +60,8 @@ final class CoachingDashboardViewModel {
     let now: () -> Date
     /// Where the conversation a card's chat circle opened goes: onto the tab's stack.
     let onConversation: @MainActor (SportGroup) -> Void
+    /// Where the page of the session a card was tapped on goes: onto the tab's stack.
+    let onSession: @MainActor (SessionDestination) -> Void
 
     /// `calendar` is the device's; the pane reads it on the coach's clock.
     init(repository: any BookingRepository,
@@ -73,7 +75,8 @@ final class CoachingDashboardViewModel {
          logger: any Logging,
          calendar: Calendar = .current,
          now: @escaping () -> Date = { .now },
-         onConversation: @escaping @MainActor (SportGroup) -> Void = { _ in }) {
+         onConversation: @escaping @MainActor (SportGroup) -> Void = { _ in },
+         onSession: @escaping @MainActor (SessionDestination) -> Void = { _ in }) {
         self.repository = repository
         self.identity = identity
         self.writer = writer
@@ -86,6 +89,7 @@ final class CoachingDashboardViewModel {
         deviceCalendar = calendar
         self.now = now
         self.onConversation = onConversation
+        self.onSession = onSession
     }
 
     /// The coach's bookings, by start: the list, with a booking a write answered since the list was read in

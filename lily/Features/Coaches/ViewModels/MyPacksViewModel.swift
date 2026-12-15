@@ -51,17 +51,11 @@ final class MyPacksViewModel {
     }
 
     /// The cards of the section: the approved packs first, then the requests that wait, each group newest
-    /// first as the store holds it. A pack that ended is not among them.
+    /// first as the store holds it. A pack that ended is not among them. Which packs are listed is what the
+    /// pane moves its cards on: the first answer brings them in, and one that is closed or taken back leaves.
     var listings: [MyPackListing] {
         let listed = store.packs(as: .booker).compactMap(MyPackListing.init)
         return listed.filter { !$0.isWaiting } + listed.filter(\.isWaiting)
-    }
-
-    /// How far the first read of the caller's packs has come, whatever it answered: what the section's arrival
-    /// is animated on, so a card that comes or goes afterwards is no arrival.
-    var phase: LoadPhase {
-        if store.hasLoaded(as: .booker) { return .arrived }
-        return store.loadFailed(as: .booker) ? .failed : .waiting
     }
 
     /// What My sessions shows, the caller's sessions and packs together. The sessions speak first; where there

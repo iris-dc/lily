@@ -68,7 +68,7 @@ struct CoachWizardView: View {
             CoachRuleEditorPage(editor: editor, index: index, standsInWizard: true, typed: model.typedRule(on: step)) {
                 model.keep($0, on: step)
             }
-        case .map: WizardMapPage(draft: $editor.draft)
+        case .map: WizardMapPage(draft: $editor.draft.area)
         case .intro, .sports, .about, .offers, .place, .hours, .preview, .done: EmptyView()
         }
     }

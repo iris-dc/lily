@@ -1,8 +1,9 @@
 import Foundation
 
-/// A group chat's invite link as the app was opened with it: `https://<AppConfig.AssociatedLinks.host>/join#<token>`,
-/// with or without a query. The token is all that is kept, and it is a secret (whoever holds it may join): it goes
-/// into a request body, never into a log line, an error or an identifier.
+/// A group chat's invite link as the app was opened with it: `https://<host>/join#<token>` on any host of
+/// `AppConfig.AssociatedLinks.acceptedHosts`, with or without a query. The token is all that is kept, so one token
+/// is one link whichever host it came on, and it is a secret (whoever holds it may join): it goes into a request
+/// body, never into a log line, an error or an identifier.
 nonisolated struct GroupChatInviteLink: Hashable, Sendable {
     let token: String
 
@@ -18,9 +19,17 @@ nonisolated struct GroupChatInviteLink: Hashable, Sendable {
         self.token = token
     }
 
-    /// The link carrying `token`, as the backend spells one: what the mock answers and a preview opens.
+    /// The link carrying `token`, as the backend spells one, on `AppConfig.AssociatedLinks.host`: what the mock
+    /// answers and a preview opens.
     static func url(carrying token: String) -> URL? {
         AssociatedLink.url(path: AppConfig.InviteLinks.path, fragment: token)
+    }
+
+    /// `url` as the app hands it out: the same token on `AppConfig.AssociatedLinks.host` whichever accepted host
+    /// the backend spelled it on, so a link that does not open the app lands on the site's page. What is no
+    /// invite link is left as it came.
+    static func handedOut(_ url: URL) -> URL {
+        GroupChatInviteLink(url: url).flatMap { Self.url(carrying: $0.token) } ?? url
     }
 
     /// Whether `text` is a token and nothing more.

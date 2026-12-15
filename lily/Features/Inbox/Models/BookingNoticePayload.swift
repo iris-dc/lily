@@ -1,11 +1,12 @@
 import Foundation
 
-/// The `booking` payload of the nine booking kinds (`booking_requested`, `booking_approved`, `booking_declined`,
+/// The `booking` payload of the twelve booking kinds (`booking_requested`, `booking_approved`, `booking_declined`,
 /// `booking_cancelled`, `booking_reminder`, `booking_time_proposed`, `booking_time_accepted`,
-/// `booking_time_declined`, `booking_notes`): a snapshot of the session and of both sides' names, written for one
-/// side. A notice, not an invite: nothing is answered here, the card opens the session's own page, over the
-/// Coaching pane for the booking's coach and over My sessions for the person who booked. What the four kinds
-/// about a new time and the notes say is in `BookingNoticePayload+SessionChanges.swift`.
+/// `booking_time_declined`, `booking_time_withdrawn`, `booking_notes`, `booking_expired`, `booking_withdrawn`):
+/// a snapshot of the session and of both sides' names, written for one side. A notice, not an invite: nothing
+/// is answered here, the card opens the session's own page, over the Coaching pane for the booking's coach and
+/// over My sessions for the person who booked. What the kinds about a new time, the notes, a request that
+/// lapsed and one taken back say is in `BookingNoticePayload+SessionChanges.swift`.
 nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
     let bookingId: String
     let coachId: String
@@ -16,12 +17,13 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
     let minutes: Int
     /// The session's start as what happened left it: the new one once a proposed time was accepted.
     let startsAt: Date
-    let locationName: String
+    /// The venue by name; absent for a session whose coach named none.
+    let locationName: String?
     /// The side this notice was written for.
     let recipientRole: BookingRole
-    /// Only on a cancellation: which side called the session off.
+    /// Only on a cancellation and on a request taken back: which side called it off.
     let cancelledBy: BookingRole?
-    /// Only on the three notices about a new time: the start that was proposed.
+    /// Only on the four notices about a new time: the start that was proposed.
     let proposedStartsAt: Date?
 
     init(bookingId: String,
@@ -32,7 +34,7 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
          offerName: String,
          minutes: Int,
          startsAt: Date,
-         locationName: String,
+         locationName: String? = nil,
          recipientRole: BookingRole,
          cancelledBy: BookingRole? = nil,
          proposedStartsAt: Date? = nil) {
@@ -51,6 +53,8 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
     }
 
     var length: TimeInterval { TimeInterval(minutes) * .minute }
+    /// The venue's name; `nil` without one, a blank name reading as none.
+    var venueName: String? { locationName.nonBlankTrimmed }
     var endsAt: Date { startsAt.addingTimeInterval(length) }
 
     /// The side of the booking `userID` is on, by the two parties the notice names: where the session's page
@@ -84,10 +88,11 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
         case .bookingReminder:
             return AppBranding.Coaches.Notice.reminderTitle
         case .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingTimeProposed, .bookingTimeAccepted,
-             .bookingTimeDeclined, .bookingNotes:
+             .bookingTimeDeclined, .bookingNotes, .bookingExpired, .bookingTimeWithdrawn, .bookingWithdrawn:
             return kind.bookingEvent?.title
         case .groupInvite, .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
-             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .unknown:
+             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .packCancelled,
+             .unknown:
             return nil
         }
     }
@@ -109,23 +114,27 @@ nonisolated struct BookingNoticePayload: Hashable, Codable, Sendable {
         case .bookingDeclined: return copy.declined(by: person ?? coachName, offer: offer)
         case .bookingCancelled: return copy.cancelled(by: person ?? cancellerName, offer: offer)
         case .bookingReminder: return copy.session(offer: offer, with: person ?? counterpartName)
-        case .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes:
+        case .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes, .bookingExpired,
+             .bookingTimeWithdrawn, .bookingWithdrawn:
             return changeSentence(for: kind, person: person ?? personName(for: kind), offer: offer)
         case .groupInvite, .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
-             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .unknown:
+             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .packCancelled,
+             .unknown:
             return nil
         }
     }
 
-    /// The name `sentence(for:)` puts in the person's place: whoever acted, or the other side of the session.
+    /// The name `sentence(for:)` puts in the person's place: whoever acted, or the other side of the session,
+    /// which is whom a notice of something nobody did (a request that lapsed) names.
     func personName(for kind: InboxItemKind) -> String {
         switch kind {
-        case .bookingRequested: bookerName
+        case .bookingRequested, .bookingWithdrawn: bookerName
         case .bookingApproved, .bookingDeclined, .bookingNotes: coachName
         case .bookingCancelled: cancellerName
         case .bookingReminder, .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .groupInvite,
              .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
-             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .unknown:
+             .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined, .packClosed, .bookingExpired,
+             .bookingTimeWithdrawn, .packCancelled, .unknown:
             counterpartName
         }
     }

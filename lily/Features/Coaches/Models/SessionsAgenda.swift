@@ -36,6 +36,27 @@ nonisolated struct SessionsAgenda: Equatable, Sendable {
     var next: Booking? {
         upcoming.min { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
     }
+
+    /// The bookings of a section that folds to its heading.
+    func bookings(in section: FoldedSessions) -> [Booking] {
+        switch section {
+        case .calledOff: calledOff
+        case .past: past
+        }
+    }
+
+    /// Which cards stand where, by the bookings' ids: what a card's leaving a section, or its arrival in one, is
+    /// animated on. The same while the same bookings stand in the same places, whatever else changed on them.
+    var cards: [[String]] {
+        [toAnswer, next.map { [$0] } ?? [], waiting, upcoming, calledOff, past].map { $0.map(\.id) }
+    }
+}
+
+/// The sections of My sessions that stand folded to their heading until it is opened: what will not take place
+/// and what is over, neither of which asks anything of the caller.
+nonisolated enum FoldedSessions: Hashable, CaseIterable, Sendable {
+    case calledOff
+    case past
 }
 
 nonisolated extension Booking {

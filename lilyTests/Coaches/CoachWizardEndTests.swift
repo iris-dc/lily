@@ -26,7 +26,7 @@ struct CoachWizardEndTests {
         #expect(coach == CoachDraft.fixture().preview(at: now))
         #expect(coach.displayName == TestFixtures.displayName && coach.offers.map(\.name) == ["Lesson"])
 
-        model.editor.draft.coordinate = nil
+        model.editor.draft.area.coordinate = nil
         #expect(model.preview(at: now) == nil)
     }
 

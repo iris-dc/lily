@@ -4,10 +4,12 @@ import Observation
 /// My sessions: the caller's bookings from the bookings store, laid out as an agenda, the cancel of one, and
 /// where its cards lead. The store is the truth and reloads on its own rules; a cancel goes through the booking
 /// writer, which puts the answer back into the store, so the row moves to the past ones without a reload. A
-/// request is withdrawn at a tap; a confirmed session asks first. A card opens the session's own page and the
-/// conversation with its coach, both on the tab's stack; a conversation that answers after the caller left
-/// opens nothing. The cards' coaches are fetched ahead, so a coach's page, reached from a card's session, opens
-/// whole.
+/// cancel asks first, a request's withdrawal as a confirmed session's: a card is one tap target, and a tap that
+/// meant the card must call nothing off. The answer holds for the booking as it stood when asked. A card opens the session's own page and the conversation with its
+/// coach, both on the tab's stack; a conversation that answers after the caller left opens nothing. The cards'
+/// coaches are fetched ahead, so a coach's page, reached from a card's session, opens whole. What was called
+/// off and what is over stand folded to their headings until the caller opens one; how each stands is kept
+/// here, so a section stays as it was left for as long as the pane does.
 @Observable
 final class MySessionsViewModel {
     /// What the cards' ways out run on: who opens the conversation with a coach, whose it is, and the stack the
@@ -18,10 +20,12 @@ final class MySessionsViewModel {
         let navigation: AppNavigation
     }
 
-    /// The confirmed session whose cancel waits for the caller's word.
+    /// The booking whose cancel waits for the caller's word: a confirmed session, or a request to withdraw.
     var confirmation: Booking?
     /// The bookings a cancel is out for. Their buttons stay as they are; a second tap is dropped.
     private(set) var cancelling: Set<String> = []
+    /// How the folding sections stand; one that was never touched is folded.
+    private var folds: [FoldedSessions: ListFold] = [:]
 
     private let store: any BookingsStore
     private let writer: any BookingWriting
@@ -54,20 +58,30 @@ final class MySessionsViewModel {
         booking.canCancel(now: now()) && !cancelling.contains(booking.id)
     }
 
-    /// The row's cancel: a request the coach has not answered is withdrawn at once, a confirmed session only after
-    /// the confirmation.
-    func askToCancel(_ booking: Booking) async {
+    /// The row's cancel: nothing is sent before the caller's word, for a request the coach has not answered as
+    /// for a confirmed session (`SessionCancelQuestion` words the two). Nothing is asked of a booking that can
+    /// no longer be cancelled, nor while its cancel is out.
+    func askToCancel(_ booking: Booking) {
         guard canCancel(booking) else { return }
-        if booking.status == .approved {
-            confirmation = booking
-        } else {
-            await cancel(booking)
-        }
+        confirmation = booking
     }
 
-    /// Cancels through the writer, which reports a failure and keeps the store right either way.
-    func cancel(_ booking: Booking) async {
-        guard canCancel(booking) else { return }
+    /// The caller's word on the question, which holds for the booking the question named: `asked`, as it stood
+    /// then. One the store holds otherwise by now (approved, called off or moved behind the question) is not
+    /// called off on it: the question is put again in the words of what the booking now is, or dropped where
+    /// nothing is left to cancel, which the list already shows. One that still stands as asked is cancelled
+    /// through the writer, also past its start: the backend's refusal says what happened, and the writer
+    /// reports a failure and keeps the store right either way.
+    func cancel(_ asked: Booking) async {
+        guard !cancelling.contains(asked.id) else { return }
+        let booking = store.booking(id: asked.id) ?? asked
+        guard booking.standsAs(asked) else {
+            confirmation = nil
+            askToCancel(booking)
+            let outcome = confirmation == nil ? "nothing is left to cancel" : "the question is put again"
+            logger.warning(.coaches, "Booking \(booking.id) changed behind its cancel's question: \(outcome)")
+            return
+        }
         cancelling.insert(booking.id)
         defer { cancelling.remove(booking.id) }
         if await writer.cancel(booking) == nil {
@@ -104,10 +118,52 @@ final class MySessionsViewModel {
         routes.navigation.pushOnCoaches(ChatDestination(group: conversation))
     }
 
-    /// Offers the cards' coaches to the fetch-ahead, in the order the cards stand; it asks only for the ones the
-    /// session does not hold, none twice at a time.
+    /// Offers the coaches of the cards that are drawn to the fetch-ahead, in the order the cards stand; it asks
+    /// only for the ones the session does not hold, none twice at a time. A folded section draws no card.
     func preloadCoaches() {
         let agenda = agenda
-        preloader.preload(coachesOf: agenda.waiting + agenda.upcoming + agenda.calledOff + agenda.past)
+        let folded = FoldedSessions.allCases.flatMap { shown($0, in: agenda) }
+        preloader.preload(coachesOf: agenda.waiting + agenda.upcoming + folded)
+    }
+}
+
+/// "Called off" and "Past": folded to their headings at first, then a batch of their sessions at a time.
+extension MySessionsViewModel {
+    private static var folded: ListFold {
+        ListFold(batch: AppConfig.Coaches.foldedSessionsBatch, startsClosed: true)
+    }
+
+    /// How a folding section stands: closed, or open on so many of its sessions.
+    func fold(of section: FoldedSessions) -> ListFold {
+        folds[section] ?? Self.folded
+    }
+
+    /// The sessions of a folding section whose cards are drawn: none while it is folded.
+    func shown(_ section: FoldedSessions) -> [Booking] {
+        shown(section, in: agenda)
+    }
+
+    /// The same of an agenda already in hand: a render lays the bookings out once and asks every section of it.
+    func shown(_ section: FoldedSessions, in agenda: SessionsAgenda) -> [Booking] {
+        fold(of: section).visible(of: agenda.bookings(in: section))
+    }
+
+    /// The heading's tap: opens the section on its first sessions, or folds it again.
+    func toggle(_ section: FoldedSessions) {
+        change(section) { $0.toggle() }
+    }
+
+    func showMore(of section: FoldedSessions) {
+        change(section) { $0.showMore() }
+    }
+
+    func showLess(of section: FoldedSessions) {
+        change(section) { $0.showLess() }
+    }
+
+    /// Cards that come into view have their coaches fetched ahead, as the ones drawn from the start have.
+    private func change(_ section: FoldedSessions, _ apply: (inout ListFold) -> Void) {
+        apply(&folds[section, default: Self.folded])
+        preloadCoaches()
     }
 }

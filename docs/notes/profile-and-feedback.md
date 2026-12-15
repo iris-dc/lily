@@ -432,3 +432,113 @@
   (`review/r5-groups.md` there) and left one thing for a film: for the quarter second of the delete page's
   cross the first count row is drawn over the leaving messages sentence. If that reads as ghosting, the two
   sentences go outside the fade and only the count rows and the "approximate" line fade.
+- **Past coach sessions on Activity (2026-12-13, the owner's point 13 after the coaches round on a phone: "We
+  should also see past coach sessions in the Activity menu of the user profile").** Nothing is committed by this
+  entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  *What shows.* Activity gains a third section, "Past sessions" (`ActivitySessionsSection`), under the games and
+  the tournaments: the caller's confirmed coach sessions that have ended, on both sides, the latest start first
+  (`ActivitySession.history(taken:given:now:)`: status approved and `hasEnded(now:)`; a request that was
+  declined, cancelled or left unanswered took no place and is no history; two sessions of one instant are
+  ordered by id). A row is the game and tournament rows' `GroupRowContent` with the coaches mark: "Private
+  lesson · Marta Kowalska" over "Your coach · 12 Dec 2026 · Tennis Club Mitte" ("Your client" for a session the
+  caller gave; a session without a venue leaves the place out; the day is read on the device's clock, as the
+  session's page reads its times). It folds like the other two (`ListFold` with `AppConfig.Activity.visibleBatch`,
+  which the games and tournaments now use too in place of two hand-kept counts). Unlike them the section is
+  not drawn at all while there is nothing to show: most people never book a coach. The profile's link row
+  reads "Past games, tournaments and sessions" in a build with coaches (`AppBranding.Activity.rowSubtitle(coaches:)`).
+  A build without the `coaches` flag reads and shows no sessions (`AppDependencies.makeActivityViewModel(coaches:)`
+  passes no reader).
+  *Where the sessions come from.* `SessionHistoryReading` (`Features/Profile/Interfaces`) is what
+  `ActivityViewModel` asks; `SessionHistoryReader` (`Implementations`) answers from what the coaches feature
+  already keeps. The sessions the caller took are the bookings store's (`MyBookingsStore`, the one source of
+  them): the reader asks it to load by its own staleness rule and reads the list as it stands, so Activity
+  costs no second request for it and a booking that changes elsewhere shows here as it stands. The sessions
+  the caller gave have no store, so they are read with each load (`bookings(as: .coach)`), and only for a
+  caller the own-coach store says is a coach; that store is asked only while it has no answer of this session.
+  *Ninety days.* `GET /api/me/bookings` reaches back `AppConfig.Coaches.bookingsLookback` (90 days,
+  Laurel's `bookings-lookback`), so a session drops out of "Past sessions" three months on with nothing saying
+  so, while past games have no such edge.
+  Open call for the owner.
+  *A row leaves the profile.* The game and tournament rows push on the profile sheet's stack and Back returns
+  to Activity. A session's page stands on the Coaches tab's stack, so a session row is a button, not a link:
+  `SessionHistoryReader.open` goes the way a notice about the booking goes (`BookingNoticeOpening.open(for:bookingID:from:tellingTheLists:)`
+  with `tellingTheLists: false`, a row being no news about its booking): the profile sheet goes down, the
+  Coaches tab shows the pane of the side the caller was on (My sessions or Coaching) with the session's page
+  over it, and Back leads to that pane. Written so on purpose and pinned
+  (`AppDependenciesActivityTests.aTakenSessionsRowShowsItsPageOverMySessionsAndLowersTheProfileSheet`,
+  `aGivenSessionsRowShowsItsPageOverCoaching`, renamed 2026-12-15
+  `aGivenSessionsRowShowsItsPageOverCoachingWithTheRowsBooking`); open call for the owner, who has not seen it.
+  *An unread list is told, not drawn as an empty history.* The stores are read quietly
+  (`BookingsStore.loadIfStale(quietly:)` / `reload(quietly:)`, the same pair on `CoachProfileStore`), so a
+  failure raises one popup, the screen's (until 2026-12-15 the store's next loud read told it a second time;
+  see that date). A failed read beside a list that answered before is not this screen's
+  news (the store tells it where the bookings are shown). A list that has never answered for the caller is
+  unread: `load()` throws `AppError.bookingsUnavailable` when the bookings' read failed and none ever loaded,
+  and when the own-coach read failed and never answered ("cannot tell whether the caller is a coach" is not "no
+  coach"; "no coach" as the backend's answer is an empty history). A failed read of the sessions given is
+  thrown too. The load after such a failure is the screen's retry and asks again at once, whatever the store's
+  wait after a failure says. `ActivityViewModel.load()` reads the sessions beside the two lists: a first load
+  shows nothing until all of it is read, so its one retry reads everything; on a reload the lists that answered
+  are applied before the sessions' failure is told, and a failure is logged under the category of what was
+  read (`.events` for the lists, `.coaches` for the sessions) and told once. A coach the store says is one and
+  the backend does not know (`coachNotFound`) gave nothing, and the store is read again.
+  *Log lines* (all `.coaches`, fragments): info "Activity loaded N bookings of the caller as a coach"; warning
+  "Activity has no bookings of the caller to show", "Activity cannot tell whether the caller is a coach",
+  "Activity found no coach behind the caller"; debug "Activity asks for the caller's bookings again" and
+  "… the caller's coach again".
+  *Tests.* `ActivitySessionTests` (six), `SessionHistoryReaderTests` (seven, among them
+  `theSessionsTakenAreTheStoresAndCostNoRequestOfTheirOwn`, `aFailedReadOfTheSessionsGivenIsThrownAndKeepsWhatWasRead`,
+  `aRowOpensItsSessionOnTheCallersSideWithoutNewsForTheLists`; eight since 2026-12-15, the row's test
+  renamed, see that date), `SessionHistoryUnreadTests` (five:
+  `bookingsThatNeverLoadedAndFailToAreThrownAsUnread`, `aFailedReadBesideBookingsThatAnsweredBeforeIsNotThisScreensNews`,
+  `aCoachTheStoreCouldNotReadIsThrownAsUnreadNotTakenForNoCoach`, `noCoachAsTheBackendsAnswerIsAnEmptyHistory`,
+  `aCoachKnownFromTheLastRunIsStillReadWhenTheirCoachCouldNotBe`), `ActivitySessionsRetryTests` (two),
+  `ActivityViewModelSessionsTests` (nine, among them `aReloadThatFailsOnTheSessionsKeepsTheListsThatAnswered`
+  and `theLinkRowNamesTheSessionsOnlyInABuildWithCoaches`), `AppDependenciesActivityTests` (five, over the mock
+  world). UI: `LilyProfileTests.testActivityListsTheFinishedSessionsAndARowOpensTheSessionsPage` and
+  `testACoachsActivityAlsoListsTheSessionsTheyGave` (`-mock-coach`).
+  *Left.* The 90 days and the row that leaves the profile are the owner's calls (above). Four catalog keys
+  owe a native read (`localization.md`, same date).
+- **An Activity session row lands at the tap (2026-12-14; judge 2's D12: a tap on a session row waited about a
+  second before anything moved).** Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  A row of a session the caller gave (`role == .coach`) goes through `BookingNoticeOpener`, which needs the
+  Coaching pane and used to settle whether the caller is a coach before it landed: a read of the own coach,
+  awaited under the profile sheet. A row is no news (`tellingTheLists: false`) and was drawn from what the
+  store holds, so its word that the caller is a coach is the pane: `BookingNoticeOpener.land` now lands first
+  (the sheet lowers at the tap, never after a round trip) and reads the coach behind the landing, when stale
+  (and quietly, since 2026-12-15). A
+  notice, which is news, still settles the coach before it lands, since its pane follows the answer; and a row
+  of someone the store knows no coach of is still asked about first
+  (`BookingNoticeOpenerReadTests.whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter`,
+  `aRowOfSomeoneTheStoreKnowsNoCoachOfIsAskedAboutFirst`). Nothing under `Features/Profile` changed for this.
+  *Not changed.* What is left of the wait on the simulator, about a second, is the landing itself: drawing the
+  Coaches root and the session's page with the process's first `MKMapView`. The films are
+  `shots/films2/activity-row-before` and `activity-row` in the round's folder.
+- **Activity after the last wave: a failure told once, and a row that hands its booking on (2026-12-15;
+  `LAST-FIX-BRIEF.md` N2, Q1 and Q4 after the second-look reviews `review2-lily-notices.md` and
+  `review2-lily-schedule-place.md`).** Nothing is committed by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+  *A failure Activity told is not told again.* Activity reads the caller's bookings and own coach quietly and
+  raises its own popup when a list is unread. The stores kept the failure of that quiet read for their next
+  call that is not quiet (`StoreLoader`), so Home, the Coaches root or the shell's sync told it a second time
+  a moment later. `StoreLoader` gained `takeUntoldFailure()` (`Core/Changes`), handed through `BookingsStore`
+  and `CoachProfileStore`: where `SessionHistoryReader` throws, it takes the kept failure from the store whose
+  read failed (the bookings' when they are unread; the own coach's when whether the caller is a coach cannot
+  be told, and also when the read of the sessions given fails behind it). Nothing is taken where nothing is
+  thrown or for a load the screen left; the store still says its last read failed and keeps its wait.
+  `StoreLoaderQuietTests` (`aFailureTheAskingScreenTookIsToldByNoLaterCall`,
+  `nothingIsTakenThatIsNotKeptForTheCaller`), `SessionHistoryReaderTests.aFailureThrownIsTakenFromTheStoreThatKeptIt`,
+  and over the real stores `ActivitySessionsRetryTests` (`tryAgainAsksForTheCallersBookingsInsideTheWaitAfterAFailure`,
+  `aFailedReadOfTheOwnCoachRaisesOnePopupAndTheRetryAsksAgain`: a loud read of the store after Activity's
+  popup raises no second one). One log line, debug, under the store's category: "The failure a quiet load of
+  <noun> kept was taken by the screen that tells it".
+  *A row's booking travels with the page.* The caller's bookings store holds only what they booked, so the
+  page of a session they gave, opened by its id, had no copy for its first frame. `open(_:)` now calls
+  `BookingNoticeOpening.openRow(of:as:from:)`, which pushes `SessionDestination(booking:role:)`: the page
+  opens on what the row showed, for a session taken and one given alike. A row is still no news, and the
+  opener's read of the coach behind the landing is quiet, so a failure there is not a second popup over the
+  page that just opened. `SessionHistoryReaderTests.aRowOpensItsSessionOnTheCallersSideWithItsBookingAndWithoutNewsForTheLists`,
+  `AppDependenciesActivityTests.aGivenSessionsRowShowsItsPageOverCoachingWithTheRowsBooking`; UI
+  `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave`, which now reads the given lesson's page
+  ("Finished", its offer).
+  *Still open.* The wait between a row's tap and the session's page (2026-12-14 above); it is listed with the
+  wave's other open points in `coaches.md`, same date.

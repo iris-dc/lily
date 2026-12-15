@@ -64,16 +64,24 @@ nonisolated extension AppBranding {
     }
 
     /// Copy of the caller's own history: the link row on the profile root and the screen it pushes, with the games
-    /// they joined that have started and their finished tournaments.
+    /// they joined that have started, their finished tournaments and their finished coach sessions.
     enum Activity {
         /// The screen's title and the link row that opens it.
         static var title: String { localized("Activity") }
-        /// Under the link row's title: what the screen holds.
-        static var rowSubtitle: String { localized("Past games and tournaments") }
+
+        /// Under the link row's title: what the screen holds, the sessions only in a build with coaches.
+        static func rowSubtitle(coaches: Bool = AppConfig.FeatureFlags.coaches) -> String {
+            coaches ? localized("Past games, tournaments and sessions") : localized("Past games and tournaments")
+        }
+
         static var pastGamesTitle: String { localized("Past games") }
         static var noPastGames: String { localized("No past games yet") }
         static var pastTournamentsTitle: String { localized("Past tournaments") }
         static var noPastTournaments: String { localized("No past tournaments yet") }
+        static var pastSessionsTitle: String { localized("Past sessions") }
+        /// Leads a session row's caption: who the person the row names was to the caller.
+        static var yourCoach: String { localized("Your coach") }
+        static var yourClient: String { localized("Your client") }
         /// Under a section still holding hidden rows: reveals the next batch.
         static var showMore: String { localized("Show more") }
         /// The quiet line when the load failed; the popup said why, the screen offers the retry.

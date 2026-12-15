@@ -221,6 +221,7 @@ extension AppDependencies {
                            recorder: interactionRecorder,
                            logger: logger,
                            cache: coachCache,
+                           geocoder: geocoder,
                            onChange: lists.coaches.replace,
                            onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) })
     }

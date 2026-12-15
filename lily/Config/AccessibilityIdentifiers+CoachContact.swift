@@ -1,10 +1,15 @@
 import Foundation
 
-/// Identifiers of a coach's meeting point and of the ways a coach's page is passed on; a UI test that reads one
-/// mirrors the literal by hand.
+/// Identifiers of a coach's venue and meeting point and of the ways a coach's page is passed on; a UI test that
+/// reads one mirrors the literal by hand.
 nonisolated extension AccessibilityIdentifiers {
-    /// The meeting point: its field on the coach's own screens, its line under the place on a coach's page
-    /// (and on the flow's last look, which draws the same card), and its line on a session's page.
+    /// The venue: its field on the coach's own screens, and the line that stands for it where there is none,
+    /// on a coach's page (and on the flow's last look, which draws the same card) and on a session's page.
+    static let coachVenueName = "coach-venue-name"
+    static let coachPagePlaceAgreed = "coach-page-place-agreed"
+    static let sessionPagePlaceToAgree = "session-page-place-to-agree"
+    /// The meeting point: its field on the coach's own screens, its line under the venue on a coach's page
+    /// (and on the flow's last look), and its line on a session's page.
     static let coachMeetingPoint = "coach-meeting-point"
     static let coachPageMeetingPoint = "coach-page-meeting-point"
     static let sessionPageMeetingPoint = "session-page-meeting-point"

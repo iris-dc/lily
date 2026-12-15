@@ -10,8 +10,12 @@ nonisolated extension BookingRef {
     /// The line under the caption, as the reader sees it. An approval, a decline and a new time accepted say the
     /// offer alone. A cancellation says who called the session off, a proposal who proposes and the notes who
     /// left them: "You cancelled Lesson" for whoever acted, "Marta cancels Lesson" for the other side. A proposed
-    /// time that was declined or taken back says that the session keeps its time, to both. `person` and `offer`
-    /// may be stand-ins, so a card can set the two in bold wherever a language puts them.
+    /// time that was declined or taken back says that the session keeps its time, to both. A request that
+    /// reached its start unanswered is nobody's doing: its row stands in the name of the person who asked, who
+    /// reads "Your request for Lesson was not answered in time", and the coach "Piotr's request for Lesson was
+    /// not answered in time". A request taken back while it waited reads "You withdrew your request for
+    /// Lesson" to the person who asked and "Piotr withdraws the request for Lesson" to the coach. `person` and
+    /// `offer` may be stand-ins, so a card can set the two in bold wherever a language puts them.
     func updateSentence(isOwn: Bool, person: String, offer: String) -> String {
         switch event {
         case .cancelled:
@@ -22,12 +26,16 @@ nonisolated extension BookingRef {
             return Copy.keepsItsTime(offer: offer)
         case .notes:
             return isOwn ? Copy.youLeftNotes(offer: offer) : Copy.notesLeft(by: person, offer: offer)
+        case .expired:
+            return isOwn ? Copy.yourRequestExpired(offer: offer) : Copy.requestExpired(of: person, offer: offer)
+        case .withdrawn:
+            return isOwn ? Copy.youWithdrewRequest(offer: offer) : Copy.requestWithdrawn(by: person, offer: offer)
         case .approved, .declined, .timeAccepted, .unknown, nil:
             return offer
         }
     }
 
-    /// The same line with the names in it; `sender` is whoever posted the row.
+    /// The same line with the names in it; `sender` is whoever the row was posted as.
     func updateSentence(isOwn: Bool, sender: String) -> String {
         updateSentence(isOwn: isOwn, person: sender, offer: offerName)
     }

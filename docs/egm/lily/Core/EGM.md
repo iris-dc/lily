@@ -78,7 +78,8 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   `InviteLinkRouter`
   (2026-12-02): the group chat invite link the app was opened with, kept behind the sign-in until its join sheet is
   done with it; a link it keeps lowers the shell's sheets. Since 2026-12-11 (Phase 2): `AssociatedLink`, what
-  makes a URL one of the app's own links (`https` on the associated host, no port, no credentials) and how one
+  makes a URL one of the app's own links (`https` on the associated host, no port, no credentials; two hosts
+  since 2026-12-13: a link is written on `iskra.red` and taken on `iskra.red` and `api.iskra.red`) and how one
   is spelled, shared by the group chat invite link and the link to a coach's page; and the conversation a
   session's page or a coach's page opens is pushed on the Coaches path (`pushOnCoaches(_:)`; in place by an
   item binding until then), so a landing on a page its conversation covers finds a path that moved on and lands
@@ -115,7 +116,9 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   device everywhere at once (2026-12-01). Since 2026-12-12 (Phase 4) someone else's row about a session or a
   pack of sessions (`MessageKind.isCoachingNote`) that arrives for a room that is not open also records a change
   on the coach-changes counter the root hands it (`coachChanges`), so the coaches' lists and the packs read
-  again; of a pack request taken back that row is the only word that arrives.
+  again; of a pack request taken back that row was the only word that arrived until 2026-12-13, since when the
+  backend files a `pack_cancelled` notice too, and since when a row nobody posted (a request that lapsed,
+  `ChatMessage.isUnprompted`) is unread and records the change in the caller's own name as well.
 - Statistics: [`./Statistics/EGM.md`](./Statistics/EGM.md) - usage statistics buffered on the device and posted in
   batches (`InteractionRecorder`, `RemoteInteractionRecorder`, `NoOpInteractionRecorder`); ids, types and flags only,
   never a guest.
@@ -134,7 +137,12 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   a finger heard as it lands, behind the text buttons' press; 2026-12-04, and `BottomEdgeFade`, the mask a list
   fades into its pinned bar with; 2026-12-07), Theme (`LilyTheme`)
   and Interfaces (`DraftSubmitting` and, since 2026-12-07, `PresentationProbing`: whether something is presented
-  over the app's root).
+  over the app's root; since 2026-12-13 `SharePresenting` and `ShareStage`, the system's share sheet put up by
+  the app itself) and, since 2026-12-13, Implementations (`SharePresenter` over `WindowShareStage`). The same
+  day Components gained a card that is one button with controls of its own (`OpenableCard`), the card buttons
+  (`lilyCardButton(_:)`, `lilyCardIconButton()`), the outlined status mark, `FoldHeading`,
+  `ActiveFilterSection` (in the place of `FilterLineBar`), the one type picker (`TypeBubblePicker`,
+  `FoldedTypePicker`) and `ShareButton`, and Layout `cardsSettle(on:)`.
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and
   `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`, and, since 2026-12-11 (Phase 2),

@@ -15,13 +15,17 @@ directly in this directory.
   that never throws, plus `forgetMissingFix()`), `LocationUpdateSource` (the stream seam over CoreLocation) and
   `GeocodingService` (`coordinate(for:near:)`, `placeName(for coordinate:)` and `suggestions(for:near:)`, biased to a
   spot; "nothing answers" is `nil` or empty, a geocoder that could not be asked throws `AppError.network` from the
-  forward lookup).
-- Models: [./Models/EGM.md](./Models/EGM.md) - `Coordinate` (haversine distance, the backend's `coarse` rounding),
-  `LocationFix`, `PlaceSuggestion`, the CoreLocation bridge, the mock-fixture offset and road-style distance text.
+  forward lookup; since 2026-12-13 also `localityName(for:)`, the town a spot lies in, which throws as the forward
+  lookup does).
+- Models: [./Models/EGM.md](./Models/EGM.md) - `Coordinate` (haversine distance, the backend's `coarse` rounding;
+  since 2026-12-13 `distance(from:)`, the cards' one distance rule, and `isWithinGrain(ofDecimals:from:)`),
+  `LocationFix`, `PlaceSuggestion` (since 2026-12-13 with `isVenue`), the CoreLocation bridge, the mock-fixture
+  offset and road-style distance text.
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `CoreLocationService` (first fix or timeout in
   one structured race), `CachedLocationService` (one shared upstream request, a TTL per outcome),
   `CoreLocationUpdateSource` (`CLLocationUpdate.liveUpdates()`), `MockLocationService`, `CoreLocationGeocoder`
   (MapKit's `MKGeocodingRequest`/`MKReverseGeocodingRequest`, type-ahead through `MKLocalSearchCompleter`; the
   `CLGeocoder` routes are deprecated on iOS 26; logs
   outcomes only, never the text) and `MockGeocodingService` (a non-blank name lands deterministically in the fixtures'
-  neighbourhood through `Coordinate.aroundMockCenter`, every spot is called "Berlin").
+  neighbourhood through `Coordinate.aroundMockCenter`, every spot is called "Berlin", as a place and, since
+  2026-12-13, as a locality; a typed name that matches no demo city is offered as a venue).

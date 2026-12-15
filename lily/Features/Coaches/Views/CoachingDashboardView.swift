@@ -7,10 +7,11 @@ import SwiftUI
 /// bookings' came to); then "Today" as a line of hours; the chips that lead to the hours, the offers and the
 /// coach profile; the week in one line; the confirmed sessions of the rest of this week and of the weeks after,
 /// each with its cancel; "Packs", the approved packs clients hold, each with what it has left and its close;
-/// and last "Recent sessions", the ones that are over, each a row that leads to its page and its notes. A card
-/// and a row of today open the session's page and say when a new time is proposed for the session.
-/// Approving a session goes through the invitation's sheet, which this view presents; declining, cancelling and
-/// closing a pack ask first.
+/// and last "Recent sessions", the ones that are over, each a row that leads to its page and its notes. A card,
+/// wherever it is tapped, and a row of today open the session's page and say when a new time is proposed for
+/// the session; a pack's card opens nothing. Approving a session goes through the invitation's sheet, which this
+/// view presents; declining, cancelling and closing a pack ask first. What was answered, cancelled or closed
+/// fades out of its section while what stands under it closes the gap (`cardsSettle(on:)`).
 /// The pane is drawn against the minute it is, the one clock it has: a session that ended dims, a request whose
 /// start passed and a proposed time that has passed leave "To answer", and at midnight today is another day,
 /// with nothing read for any of it. The list itself, and with it the packs asked of the coach, is read on every
@@ -101,6 +102,8 @@ private struct CoachingDashboardSections: View {
         // nothing may move it stands lower at once. The packs make room for themselves the same way.
         .animation(motion.allowsMovement ? .arrival : nil, value: phase)
         .animation(motion.allowsMovement ? .arrival : nil, value: packs.hasAnswered)
+        // A card that leaves its section, or comes into one, moves the ones under it.
+        .cardsSettle(on: waiting.cards + agenda.cards + [asked.held.map(\.id)])
         .coachingPackConfirmations(packs)
         .alert(item: $viewModel.cancelling,
                title: { _ in AppBranding.Coaches.Sessions.cancelTitle },
@@ -139,10 +142,12 @@ private struct CoachingDashboardSections: View {
                 // The chat circle goes the bookings' way to a conversation: one at a time for the whole pane.
                 CoachingPackRequestCard(row: row, moment: moment, format: format, viewModel: packs, coaching: viewModel)
                     .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                    .transition(.opacity)
             }
             ForEach(waiting.proposals) { booking in
                 ProposalToAnswerRow(booking: booking, role: .coach, moment: moment, format: format)
                     .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                    .transition(.opacity)
             }
         }
         .readableColumn()
@@ -182,6 +187,7 @@ private struct CoachingDashboardSections: View {
                 ForEach(waiting.requests) { booking in
                     CoachingRequestCard(booking: booking, moment: moment, format: format, viewModel: viewModel)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .transition(.opacity)
                 }
             }
         }
@@ -198,11 +204,13 @@ private struct CoachingDashboardSections: View {
                 ForEach(bookings) { booking in
                     CoachingSessionCard(booking: booking, moment: moment, format: format, viewModel: viewModel)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .transition(.opacity)
                 }
             }
             .readableColumn()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier)
+            .transition(.opacity)
         }
     }
 }

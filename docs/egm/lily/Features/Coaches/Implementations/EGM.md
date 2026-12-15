@@ -111,6 +111,20 @@ a pack and what holds an offer. The fixtures (`MockCoachFixtures+Packs`) put pac
 packs on the booker's side and two on the coach's, with four seeded bookings taken from them. The values and
 their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`../Models/EGM.md`](../Models/EGM.md).
 
+Since 2026-12-13 (the corrections round; `docs/notes/coaches.md`, same date) no file was added here and four
+changed. The mock world mirrors the backend's rule of a coach's place, decided with the owner ("Place should
+be optional for coach": the area needed, the venue optional): one coach of the world, Jonas, has no venue and
+a spot as coarse as the backend keeps one, the save takes a draft without a venue and stores its spot
+rounded, and a meeting point is taken only together with a venue (`MockCoachFixtures`,
+`MockCoachRepository+MyCoach`). The session's coach cache keeps, with a coach, what this device calls their
+area (`InMemoryCoachCache`, `NoOpCoachCache`). The remote repositories did not change: a coach, a booking and
+the save's body carry `locationName` or leave it out as the models read and write them
+([`../Models/EGM.md`](../Models/EGM.md)). Two things the mock world was said not to mirror are now read off
+it by the other mocks, on its own clock: the notices of a request that lapsed and of what the other person
+took back (`MockCoachingNotices`, [`../../Inbox/Implementations/EGM.md`](../../Inbox/Implementations/EGM.md))
+and the conversation's `expired` and `withdrawn` rows
+([`../../Chat/Implementations/EGM.md`](../../Chat/Implementations/EGM.md)).
+
 ## Interface
 
 - `[lily/Features/Coaches/Implementations/RemoteCoachRepository.swift:RemoteCoachRepository]`,
@@ -203,10 +217,15 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   `CoachListViewModel.init` and of `FilterStores` (`lily/App/AppDependencies+Events.swift`).
 - `[lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache]` (2026-12-10): `@Observable
   final class InMemoryCoachCache: CoachCache, SessionObserver`. `init(logger: any Logging, limit: Int =
-  AppConfig.Coaches.pageCacheLimit)`; `coach(id:)`, `store(_:)`, `remove(id:)`, `sessionDidEnd()`.
+  AppConfig.Coaches.pageCacheLimit)`; `coach(id:)`, `store(_:)`, `remove(id:)`, `sessionDidEnd()` and, since
+  2026-12-13 (the corrections round), `areaName(of coach: Coach) -> String?` and `store(areaName name: String,
+  of coach: Coach)`
+  [`lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache.areaName(of:)`,
+  `lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache.store(areaName:of:)`].
 - `[lily/Features/Coaches/Implementations/NoOpCoachCache.swift:NoOpCoachCache]` (2026-12-10): `final class
   NoOpCoachCache: CoachCache` with no stored state, the default `cache` of `CoachPageViewModel.init` and
-  `CoachListViewModel.init`.
+  `CoachListViewModel.init`; since 2026-12-13 (the corrections round) it meets the two area calls too,
+  answering `nil` and keeping nothing.
 - `[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader]` (2026-12-10): `final class
   CoachPreloader: CoachPreloading, SessionObserver`. `init(repository: any CoachRepository, cache: any CoachCache,
   identity: any IdentityProvider, changes: ChangeTracker, logger: any Logging)`; `preload(coachesOf:)`,
@@ -265,6 +284,12 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   each pack a seeded booking was taken from, by pack id); and `packs(coaches: [String: Coach], now: Date,
   callerIsCoach: Bool) -> [String: SessionPack]`. In `MockCoachFixtures.swift` the private `offer` helper
   takes `packs: [OfferPack]? = nil`, and in `+Bookings` a private `Seed` has `packID: String?`.
+- `[lily/Features/Coaches/Implementations/MockCoachFixtures.swift:MockCoachFixtures.Template]` (2026-12-13, the
+  corrections round): a template states its place as `let venueName: String?` and `let coordinate:
+  Coordinate` (`let place: EventLocation` until then), and the private helper that made a place is `spot(_
+  latitude: Double, _ longitude: Double) -> Coordinate`. No signature of `MockCoachRepository` changed; its
+  `storedBookings`, `storedPacks`, `endedProposals`, `withdrawnAt` and `now` are what the mock inbox reads
+  the world by since this round (`lily/Features/Inbox/Implementations/MockInboxRepository.swift`).
 
 ## Invariants
 
@@ -380,6 +405,12 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   booking made before the save keeps the meeting point it took at its request. A meeting point over
   `AppConfig.Coaches.meetingPointLimit` (120, in code points) is one of the draft's issues since then
   (`CoachDraft.issues`), so the mock refuses such a draft as `.coachUpdateFailed` like any other.
+  Since 2026-12-13 (the corrections round) the area is required and the venue is not: a draft without a spot,
+  with one that was only proposed, or with a venue named over a spot that is an area's alone is refused by
+  its issues, and a draft with a chosen spot and no venue is stored without one. What is stored is
+  `Coach.saving(_:at:named:)`'s: the venue's name or none, the meeting point only with a venue, and the spot
+  as a save keeps it (`CoachDraft.storedSpot`: a venue's as it came, an area's rounded to two decimals of a
+  degree), which is the backend's rule (the item of 2026-12-13 at the end of this section).
   Since 2026-12-08 (slice Y7) the name is judged next,
   after the guest and the draft and before anything is stored (the private `callerName()`): with `profiles`
   the caller's profile is read (`ProfileRepository.profile()`, whose failure is the save's), a name that is
@@ -606,7 +637,9 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   the earlier approved and finished sessions with that booker.
 - `[lily/Features/Coaches/Implementations/MockCoachFixtures.swift:MockCoachFixtures]`: the plan's section 5 world,
   around Berlin, hours local to `Europe/Berlin`, relative to the `now` the repository was made at: six coaches
-  (`mock-coach-marta`, `-jonas`, `-aylin`, `-tomasz`, `-lena`, `-daniel`) whose ratings are their star counts and
+  (`mock-coach-marta`, `-jonas`, `-aylin`, `-tomasz`, `-lena`, `-daniel`; since 2026-12-13, the corrections
+  round, five of them at a venue and Jonas at none, see the item of that date at the end of this section)
+  whose ratings are their star counts and
   whose review lists have exactly that many reviews; the caller's three bookings (a request with Marta next Tuesday
   18:00, a confirmed session with Aylin next Saturday 09:00, a session with Marta yesterday 18:00 that can be
   reviewed; five since 2026-12-12, Phase 3, with the two below); three other people's bookings in Marta's
@@ -819,7 +852,9 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   guest's reads are kept too: a coach is anyone's to read. The coaches it holds are its one observed property
   (the order of the ids is not observed): whoever read `coach(id:)` inside an observation is told of every
   store, removal and sweep, whichever id it was for. `NoOpCoachCache` answers `nil`, keeps nothing and so has
-  nothing to observe [`lily/Features/Coaches/Implementations/NoOpCoachCache.swift:NoOpCoachCache`].
+  nothing to observe [`lily/Features/Coaches/Implementations/NoOpCoachCache.swift:NoOpCoachCache`]. Since
+  2026-12-13 (the corrections round) the cache also keeps what a kept coach's area is called, and the names
+  are observed with the coaches (the item of that date at the end of this section).
 - `[lily/Features/Coaches/Implementations/CoachPreloader.swift:CoachPreloader.preload(coachesOf:)]` (2026-12-10):
   returns at once. A guest asks for nothing. Of the bookings, in the order given, it takes the coaches that
   need a read (`needsCoach(of:)`: the coach's account is not gone, no read of the id is out, none failed this
@@ -1045,6 +1080,65 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   without such a pack seeds nothing. What a pack has used is not seeded: the four bookings carry `packId` and
   `packSessions` (`Seed.packID`, `seededPackSizes`) and the mock counts
   [`lily/Features/Coaches/Implementations/MockCoachFixtures+Bookings.swift:MockCoachFixtures.dressed`].
+- `[lily/Features/Coaches/Implementations/MockCoachFixtures.swift:MockCoachFixtures.coaches]` (2026-12-13, the
+  corrections round): five of the world's six coaches work at a venue, by its name and its own spot (Marta at
+  Tennis Club Tiergarten, Aylin at Volkspark Friedrichshain, Tomasz at Padel Berlin Mitte, Lena at Stadtbad
+  Mitte, Daniel at Mauerpark Courts), and Jonas Weber (`mock-coach-jonas`, football) at none: he was at the
+  Jahn-Sportpark, 52.5431 / 13.4053, until this round, and is now stored with no `locationName` and the spot
+  52.54 / 13.41, the centre of the area he works in, as coarse as the backend keeps a spot without a venue
+  (two decimals, `AppConfig.Coaches.areaDecimals`). He has no meeting point, is listed, is found by his spot
+  like anyone (a list asked around it puts him where his area lies) and is booked like anyone: a request to
+  him takes his spot and no venue, and its card says the place is to be agreed. None of the caller's seeded
+  bookings is with him, so every walk that reads a place still finds one. The caller's own coach under
+  `-mock-coach` keeps a venue (Tennisplätze Monbijoupark). Laurel's local seed is the same world: by the
+  round's review of Laurel (`review-laurel-3.md` in the round's folder) its coach without a venue is Jonas
+  Weber too, sent at 52.5431 / 13.4053 and stored at 52.54 / 13.41 through the real save, and Daniel Okafor
+  keeps Mauerpark Courts
+  [`lily/Features/Coaches/Implementations/MockCoachFixtures.swift:MockCoachFixtures.Template`,
+  `lily/Config/AppConfig+CoachArea.swift:areaDecimals`].
+- `[lily/Features/Coaches/Implementations/MockCoachRepository+MyCoach.swift:MockCoachRepository.save]`
+  (2026-12-13, the corrections round): the backend's rule of a coach's place, as the mock applies it. The
+  area is required: a draft without a spot is a bare `400`, which reads as the route's fallback
+  (`.coachUpdateFailed`), as is every draft whose own `issues` stand. The venue is not: a draft with a chosen
+  spot and no venue is stored with no `locationName`, with its spot rounded to two decimals of a degree and
+  with no meeting point, whatever the meeting point's field holds (`Coach.saving(_:at:named:)` over
+  `CoachDraft.storedSpot(_:)` and `trimmedMeetingPoint`); with a venue the name, the meeting point and the
+  spot as it came are stored. Laurel answers `400 VALIDATION_FAILED` to a meeting point sent without a venue;
+  the mock cannot be handed one, since neither the draft nor `SaveCoachPayload` carries a meeting point
+  beside no venue, so it drops the field where Laurel would refuse: the same for every save this app can
+  send. A coach read back after a save without a venue stands at the rounded spot, which is why a lost
+  answer is recognised within the grain and not by an equal spot (`CoachDraft.isStored(_:as:)`,
+  [`../State/EGM.md`](../State/EGM.md)), and why a venue named later over that spot waits for a spot of its
+  own (`CoachDraft.venueSpotIssues`, [`../Models/EGM.md`](../Models/EGM.md)). A new coach begins at the
+  draft's spot (the private `newCoach(in:at:)`)
+  [`lily/Features/Coaches/Models/Coach.swift:Coach.saving(_:at:named:)`,
+  `lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.storedSpot(_:)`].
+- `[lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache.areaName(of:)]`
+  (2026-12-13, the corrections round): what the surroundings of a kept coach's spot are called, by the
+  coach's id, with the spot that was asked about (`NamedArea`). `store(areaName:of:)` keeps a name only for a
+  coach the cache holds, under the spot that coach has now; `areaName(of:)` answers it only while the coach
+  handed in still stands at that spot, so a coach who moved reads none. A name goes with its coach: when the
+  coach is evicted over the limit, removed as gone, and when the session ends. Storing the coach again leaves
+  the name, which then answers or not by the spot. The names are observed as the coaches are, so a page that
+  read none inside an observation is told when one is stored. `NoOpCoachCache` answers `nil` and keeps
+  nothing [`lily/Features/Coaches/Implementations/InMemoryCoachCache.swift:InMemoryCoachCache.store(areaName:of:)`,
+  `lily/Features/Coaches/Implementations/NoOpCoachCache.swift:NoOpCoachCache`].
+- `[lily/Features/Coaches/Implementations/MockCoachRepository+Bookings.swift:MockCoachRepository.read(_:as:)]`
+  (2026-12-13, the corrections round; the rule is older, its telling is new): a request reads `expired` to
+  both of its sides from the second its start passes, on every read; the coach can then no longer answer it
+  (`.bookingStarted`) and neither side can call it off (`.bookingNotActive`). The world stores nothing of a
+  lapse and runs no timer: the request stays as it was asked, and the lapse is met by the first read after
+  it. Since this round the other mocks tell it off the world as it stands: the mock inbox files the two
+  notices (`booking_expired`, one to each side, the caller's alone into the caller's inbox) on its next read
+  of a page, and the mock conversation posts the `expired` row, in the booker's name, when it is next read.
+  The same two read a request the person who asked took back while it waited as a withdrawal, not a
+  cancelled session (`Booking.isWithdrawnRequest`: cancelled by the booker and never answered, stamped in
+  `withdrawnAt`), a proposed time its proposer took back (`endedProposals`) and a pack request taken back
+  (`storedPacks`, `cancelled`). The rules of who is told are those mocks'
+  ([`../../Inbox/Implementations/EGM.md`](../../Inbox/Implementations/EGM.md), `MockCoachingNotices`;
+  [`../../Chat/Implementations/EGM.md`](../../Chat/Implementations/EGM.md), `MockBookingRows`). Still not
+  mirrored: a notice or a row arriving live at the moment something moves, and the other person's inbox,
+  which no run shows.
 
 ## Side Effects
 
@@ -1235,7 +1329,24 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   before an answer`, `Mock pack <id> closed by the <role>` and `Mock pack <id> closed: every session of it
   took place`. A read that meets a finished pack writes (it stores the pack closed); no other read does. The
   mock tells nobody: no notice, no push and no conversation row is made here (the mock conversation reads the
-  packs through `packs(with:)` when it is read).
+  packs through `packs(with:)` when it is read; since 2026-12-13, the corrections round, the mock inbox reads
+  the world too and files the notice of a pack request the other person took back, see the item of that date
+  below).
+- (2026-12-13, the corrections round) `InMemoryCoachCache` keeps the area names in memory with the coaches,
+  writes nothing to disk and logs nothing of a name; its two log lines are the ones it had (`.cache` at debug,
+  a coach evicted over the limit, the cache cleared with the session), and a name leaves with either. Who
+  asks the geocoder and what is logged of that is the view models' (`CoachPageArea`,
+  `CoachProfileEditor+Area`, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `MockCoachRepository.save`
+  logs as before (`.coaches` at info, `Mock coach of user <id> saved (N offers)`; at debug the refusal for an
+  account without a display name) and says nothing of the venue or the spot. The mock world itself still
+  tells nobody: it makes no notice and no row. What is new is that two other mocks read it on their own
+  reads, on the world's clock: `MockInboxRepository` files the notices `MockCoachingNotices` reads off
+  `storedBookings`, `storedPacks`, `endedProposals` and `withdrawnAt` (one info line each, under `.inbox`),
+  and `MockChatRepository` posts the `expired` and `withdrawn` rows when a conversation is read. Neither
+  arrives live, and nothing is filed for the other person. The remote repositories make the requests they
+  made; a save without a venue is one `PUT /api/me/coach` whose body has no `locationName` key
+  [`lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository.fileCoachingNotices`,
+  `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift:MockChatRepository.addBookingRows(to:)`].
 
 ## Verification
 
@@ -1677,3 +1788,33 @@ their rules (`SessionPack`, `OfferPack`, `PackRequest`, `PackStatus`) are in [`.
   test walks Close on the player's side, a spent pack, a refused pack write's popup, the day's cap or two
   sessions racing for the last one: the mock run has no second actor. The remote repository's seven routes
   are not rendered.
+- (2026-12-13, the corrections round) Under the same command, in `lilyTests/Coaches` unless a folder is named;
+  this entry names the suites and claims no run (the numbers are the notes' to carry,
+  `docs/notes/coaches.md`, 2026-12-13).
+  - The mock's place rule: `MockCoachVenueTests` (`theWorldsCoachWithoutAVenueIsFoundByHisAreaAndBooked`: no
+    `locationName`, the spot 52.54 / 13.41 equal to itself rounded, found around it, a request that takes
+    the spot and no venue and says "Place to be agreed"; `everyOtherCoachOfTheWorldHasAVenue`, no seeded
+    session of the caller being with Jonas; `aSaveNeedsTheAreaAndTakesTheVenueOrNone`: a save without a venue
+    stored coarse and without the meeting point typed beside it, a venue named later over that spot waiting
+    for its own, a save with a venue keeping the name, the meeting point and the spot as it came, a draft
+    without a spot refused). `MockCoachFixtureTests.theListIsThePlansSixCoaches` reads the six venues, `nil`
+    for Jonas, and his spot; `MockCoachRepositoryTests.theListIsNearestFirstAndNarrowsBySport` finds him by
+    his area, second from a spot beside it.
+  - The remote side: `RemoteCoachVenueTests` (`aSaveWithoutAVenueSendsTheSpotAndNoPlaceName`,
+    `aSaveWithAVenueSendsItsNameAndItsMeetingPoint`, `theListKeepsACoachWithoutAVenue`), over the samples in
+    `lilyTests/Support/CoachVenueSamples.swift`; `MyCoachStoreTests.aLostAnswerOfASaveWithoutAVenueIsRecognisedAsLanded`
+    for the answer read back at the coarser spot ([`../State/EGM.md`](../State/EGM.md)).
+  - The cache's area names: `CoachPageAreaTests.theCacheKeepsANameWithItsCoachAndForItsSpot` (a coach the
+    cache does not hold keeps no name, another spot reads none, the name leaves with the coach,
+    `NoOpCoachCache` keeps none) and `theAreaIsNamedOncePerPageAndKeptWithTheCachedCoach`. The names'
+    eviction over the limit is not pinned apart from the coach's.
+  - The lapse and what the other mocks read: `MockLapseRulesTests`
+    (`aRequestReadsExpiredToBothSidesFromTheSecondItsStartPasses`, `aLapsedRequestIsNeitherAnsweredNorCalledOff`,
+    `theLapseHoldsHoweverLateItIsRead`); the notices in `MockCoachingNoticesTests` (`lilyTests/Inbox`), the
+    rows in `MockChatRepositoryLapseRowTests` and `MockWithdrawnRequestTests` (`lilyTests/Chat`).
+  - UI, each a file of an existing class: `LilyCoachBookingTests.testACoachWithoutAVenueIsFoundWithADistanceBookedAndOffersNoWayThere`
+    (`lilyUITests/LilyCoachBookingTests+Venue.swift`, Jonas from Find to a request) and
+    `LilyCoachingTests.testTheFlowIsFinishedWithoutAVenueAndTheLastLookSaysSo`
+    (`lilyUITests/LilyCoachingTests+Venue.swift`, the mock's save without a venue). No UI test walks a save
+    refused for a venue without a spot of its own against the mock, and the remote repositories are not
+    rendered. The suites were read, not executed, in this documentation pass.

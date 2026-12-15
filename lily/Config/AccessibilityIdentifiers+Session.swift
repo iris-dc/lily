@@ -38,7 +38,8 @@ nonisolated extension AccessibilityIdentifiers {
         "session-message-\(id)"
     }
 
-    /// The card of the next confirmed session: the card, the part that opens the session, and its two buttons.
+    /// The card of the next confirmed session: the card, its lines, which open the session as a tap anywhere on
+    /// the card does, and its two buttons.
     static let nextSession = "next-session"
     static let nextSessionOpen = "next-session-open"
     static let nextSessionMessage = "next-session-message"

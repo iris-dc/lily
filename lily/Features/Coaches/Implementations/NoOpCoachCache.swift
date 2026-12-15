@@ -7,4 +7,8 @@ final class NoOpCoachCache: CoachCache {
     func store(_ coach: Coach) {}
 
     func remove(id: String) {}
+
+    func areaName(of coach: Coach) -> String? { nil }
+
+    func store(areaName name: String, of coach: Coach) {}
 }

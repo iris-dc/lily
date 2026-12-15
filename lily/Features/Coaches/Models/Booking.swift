@@ -1,10 +1,10 @@
 import Foundation
 
 /// Decodes the backend's `Booking` directly: same keys, same optionality. One session a person asked a coach for; the
-/// id is the `clientBookingId` the booker's device chose. The offer, the sports, the place with its meeting point
-/// and the zone are the coach's as they were at the request; the time is the request's until a proposed one is
-/// accepted. The mutating copies are what the mock repository stores and answers; the backend builds the same
-/// shapes.
+/// id is the `clientBookingId` the booker's device chose. The offer, the sports, the spot, the venue with its
+/// meeting point where the coach had one, and the zone are the coach's as they were at the request; the time is
+/// the request's until a proposed one is accepted. The mutating copies are what the mock repository stores and
+/// answers; the backend builds the same shapes.
 nonisolated struct Booking: Identifiable, Hashable, Codable, Sendable {
     let id: String
     private(set) var coachId: String
@@ -20,10 +20,12 @@ nonisolated struct Booking: Identifiable, Hashable, Codable, Sendable {
     private(set) var cancelledBy: BookingRole?
     let note: String?
     let types: [EventType]
-    let locationName: String
+    /// The coach's venue by name, as it was at the request; absent when the coach had none, and the two agree
+    /// where they meet.
+    let locationName: String?
     let latitude: Double
     let longitude: Double
-    /// Where exactly the two meet at the place, as the coach had it at the request; absent when there was none.
+    /// Where exactly the two meet at the venue, as the coach had it at the request; absent when there was none.
     let meetingPoint: String?
     let timeZone: String
     let createdAt: Date
@@ -78,7 +80,6 @@ nonisolated struct Booking: Identifiable, Hashable, Codable, Sendable {
     }
 
     var coordinate: Coordinate { Coordinate(latitude: latitude, longitude: longitude) }
-    var place: EventLocation { EventLocation(name: locationName, coordinate: coordinate) }
     /// The coach's zone at the request; a name this device does not know reads as GMT, and the instants still hold.
     var zone: TimeZone { TimeZone(identifier: timeZone) ?? .gmt }
     var isCoachDeleted: Bool { coachDeleted ?? false }

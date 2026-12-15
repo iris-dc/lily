@@ -1,11 +1,11 @@
 import Foundation
 @testable import lily
 
-/// The schedule page's view model over fakes: the slots boundary scripted, the booking writer and the bookings store
-/// real over a fake bookings boundary whose request can be parked, the messenger real over a fake starter and a fake
-/// sender, the clock held at the Sunday the coaches suites stand at. The caller's packs stand by on the same change
-/// counter, over a fake boundary of their own, for a page that is made to read them; the writer moves their counts
-/// with the sessions it writes, as the composition root's does.
+/// The schedule page's view model over fakes: the slots boundary scripted, with a read a test can park, the booking
+/// writer and the bookings store real over a fake bookings boundary whose request can be parked, the messenger
+/// real over a fake starter and a fake sender, the clock held at the Sunday the coaches suites stand at. The
+/// caller's packs stand by on the same change counter, over a fake boundary of their own, for a page that is
+/// made to read them; the writer moves their counts with the sessions it writes, as the composition root's does.
 @MainActor
 struct CoachScheduleHarness {
     static let lesson = CoachOffer.fixture()
@@ -19,6 +19,8 @@ struct CoachScheduleHarness {
     static let saturdayAtNine = CoachTime.instant("2026-12-12", "09:00")
 
     let repository = FakeCoachRepository()
+    /// What the page reads through: the fake, with a read of the starts a test can park.
+    let reads: HeldCoachRepository
     let coaching = CoachHarness()
     /// What the page's writer writes through: the fake bookings boundary, with a request a test can park.
     let writes: HeldBookingRepository
@@ -35,6 +37,7 @@ struct CoachScheduleHarness {
     let coach = Coach.fixture(offers: [lesson, extended])
 
     init() {
+        reads = HeldCoachRepository(repository)
         writes = HeldBookingRepository(coaching.bookings)
         myPacks = MyPacksStore(repository: packs,
                                identity: coaching.identity,
@@ -82,7 +85,7 @@ struct CoachScheduleHarness {
         let messenger = SessionMessenger(conversations: conversations, sender: sender, logger: coaching.logger, chatIsOn: true)
         return CoachScheduleViewModel(coach: coach ?? self.coach,
                                       offerID: offerID,
-                                      repository: repository,
+                                      repository: reads,
                                       writer: writer,
                                       bookings: coaching.myBookings,
                                       packs: withPacks ? myPacks : nil,
@@ -107,6 +110,12 @@ struct CoachScheduleHarness {
 /// What a test reads of, and does to, a page of starts: the schedule behind "Book a session" and the page where a
 /// session's new time is picked.
 extension CoachStartsPicking {
+    /// What the week on screen holds.
+    var state: CoachScheduleState { state(of: week) }
+
+    /// Whether the week on screen says whose clock its times are on.
+    var showsOwnZone: Bool { showsOwnZone(in: week) }
+
     /// The grid on screen; `nil` while the page shows anything else.
     var grid: WeekGrid? {
         if case .grid(let grid) = state { return grid }

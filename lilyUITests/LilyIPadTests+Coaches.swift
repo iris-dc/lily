@@ -74,6 +74,7 @@ extension LilyIPadTests {
         let free = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", CoachBookingIDs.freeSlotPrefix))
             .firstMatch
         XCTAssertTrue(free.waitForExistence(timeout: 10), "the coming week has free starts")
+        waitUntilTheWeekStands(free)
         scrollUntilHittable(free, maxSwipes: 4)
         free.tap()
         let proceed = app.buttons[CoachBookingIDs.proceed]

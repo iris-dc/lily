@@ -1,10 +1,11 @@
 import Foundation
 
-/// The `pack` payload of the four pack kinds (`pack_requested`, `pack_approved`, `pack_declined`, `pack_closed`):
-/// a snapshot of a pack of sessions and of both sides' names, written for one side. Only the three ids are
-/// counted on; everything else is read where the notice brings it and draws what it has. A notice, not an
-/// invite: nothing is answered here, and a pack has no page of its own, so the card lands on the pane the pack
-/// stands on for its reader, the Coaching pane for the pack's coach and My sessions for the person who asked.
+/// The `pack` payload of the five pack kinds (`pack_requested`, `pack_approved`, `pack_declined`, `pack_closed`,
+/// `pack_cancelled`): a snapshot of a pack of sessions and of both sides' names, written for one side. Only the
+/// three ids are counted on; everything else is read where the notice brings it and draws what it has. A
+/// notice, not an invite: nothing is answered here, and a pack has no page of its own, so the card lands on the
+/// pane the pack stands on for its reader, the Coaching pane for the pack's coach and My sessions for the
+/// person who asked.
 nonisolated struct PackNoticePayload: Hashable, Codable, Sendable {
     let packId: String
     let coachId: String
@@ -76,33 +77,36 @@ nonisolated struct PackNoticePayload: Hashable, Codable, Sendable {
         kind.packEvent?.title
     }
 
-    /// The name the sentence puts in the person's place, whoever acted: the person who asked on a request, the
-    /// coach on an answer, whoever closed on a close; `nil` where the notice does not name them.
+    /// The name the sentence puts in the person's place, whoever acted: the person who asked on a request and
+    /// on one taken back, the coach on an answer, whoever closed on a close; `nil` where the notice does not
+    /// name them.
     func personName(for kind: InboxItemKind) -> String? {
         switch kind.packEvent {
-        case .requested: bookerName
+        case .requested, .cancelled: bookerName
         case .approved, .declined: coachName
         case .closed: closerName
-        case .cancelled, .unknown, nil: nil
+        case .unknown, nil: nil
         }
     }
 
     /// Who and what in one line, with stand-ins for the person and the offer, so a card can set the two in bold
     /// wherever a language puts them: whoever acted, as the side that did not act is told, which is the side a
-    /// notice is written for. `nil` for a kind that is no pack's notice; a request taken back has none.
+    /// notice is written for. `nil` for a kind that is no pack's notice.
     func sentence(for kind: InboxItemKind, person: String, offer: String) -> String? {
         let copy = AppBranding.Coaches.PackUpdate.self
         switch kind.packEvent {
         case .requested: return copy.requested(by: person, offer: offer)
         case .approved: return copy.approved(by: person, offer: offer)
         case .declined: return copy.declined(by: person, offer: offer)
+        case .cancelled: return copy.withdrawn(by: person, offer: offer)
         case .closed: return copy.closed(by: person, offer: offer)
-        case .cancelled, .unknown, nil: return nil
+        case .unknown, nil: return nil
         }
     }
 
     /// The same line with the names in it: "Piotr asks for the Lesson pack", "Marta Kowalska confirms the
-    /// Private lesson pack"; `nil` also where the notice names no person or no offer.
+    /// Private lesson pack", "Piotr withdraws the request for the Lesson pack"; `nil` also where the notice
+    /// names no person or no offer.
     func sentence(for kind: InboxItemKind) -> String? {
         guard let person = personName(for: kind).nonBlankTrimmed, let offer = offerName.nonBlankTrimmed else { return nil }
         return sentence(for: kind, person: person, offer: offer)
@@ -115,17 +119,18 @@ nonisolated struct PackNoticePayload: Hashable, Codable, Sendable {
 
 nonisolated extension InboxItemKind {
     /// What a pack's notice says happened, in the word a conversation's row has for the same thing; `nil` for
-    /// every kind that is no pack's. A request taken back has a row and no notice: it tells nobody here.
+    /// every kind that is no pack's.
     var packEvent: PackEvent? {
         switch self {
         case .packRequested: .requested
         case .packApproved: .approved
         case .packDeclined: .declined
         case .packClosed: .closed
+        case .packCancelled: .cancelled
         case .groupInvite, .eventReminder, .tournamentInvite, .matchReminder, .eventInvite, .eventCancelled,
              .groupOwnershipTransferred, .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled,
              .bookingReminder, .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes,
-             .unknown:
+             .bookingExpired, .bookingTimeWithdrawn, .bookingWithdrawn, .unknown:
             nil
         }
     }

@@ -3,7 +3,7 @@ import Testing
 @testable import lily
 
 /// A load nobody is looking at: its failure is logged and kept, told once by the next call that is not quiet, and
-/// forgotten by an answer or a reset.
+/// forgotten by an answer or a reset, or once the screen that asked took it to tell it itself.
 @MainActor
 struct StoreLoaderQuietTests {
     @MainActor
@@ -118,6 +118,32 @@ struct StoreLoaderQuietTests {
         await looking.value
 
         #expect(script.fetches == 1 && errorCenter.current?.error == .bookingsUnavailable && reports == 1)
+    }
+
+    /// A screen that read quietly and tells the failure itself takes it: handed over once, and told by no
+    /// later call, also while the cooldown keeps that call from asking.
+    @Test func aFailureTheAskingScreenTookIsToldByNoLaterCall() async {
+        await loadIfStale(quietly: true)
+
+        #expect(loader.takeUntoldFailure() as? AppError == .bookingsUnavailable)
+        #expect(loader.takeUntoldFailure() == nil, "handed over once")
+        #expect(logger.count(in: .coaches, at: .debug, mentioning: "things", "taken by the screen") == 1)
+
+        await loadIfStale(quietly: false)
+        #expect(script.fetches == 1 && errorCenter.current == nil && reports == 0, "nothing is left to tell")
+        #expect(loader.loadFailed, "the list still says its last read failed")
+    }
+
+    /// Nothing is handed over that was reported, that an answer cleared, or that was kept for another caller.
+    @Test func nothingIsTakenThatIsNotKeptForTheCaller() async {
+        await reload(quietly: false)
+        #expect(loader.takeUntoldFailure() == nil && reports == 1, "a failure told aloud is spent")
+
+        await reload(quietly: true)
+        identity.currentUserID = "someone-else"
+        #expect(loader.takeUntoldFailure() == nil, "kept for the caller it was made for")
+        identity.currentUserID = "u"
+        #expect(loader.takeUntoldFailure() != nil)
     }
 
     @Test func aResetForgetsTheFailureNobodyWasToldOf() async {

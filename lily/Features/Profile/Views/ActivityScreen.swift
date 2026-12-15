@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The caller's own history, pushed from the profile root: the games they joined that have started and their finished
-/// tournaments, each section folded to the latest few with "Show more" revealing the next batch and "Show less"
-/// folding it back. Rows open the details through `EventDestination` and `TournamentDestination`, which the profile
-/// sheet's stack registers; the game rows carry the "Ended" marker, since everything here is history.
+/// The caller's own history, pushed from the profile root: the games they joined that have started, their finished
+/// tournaments and, once there are any, their finished coach sessions, each section folded to the latest few with
+/// "Show more" revealing the next batch and "Show less" folding it back. The game and tournament rows open the
+/// details through `EventDestination` and `TournamentDestination`, which the profile sheet's stack registers; the
+/// game rows carry the "Ended" marker, since everything here is history. A session's row leaves the sheet for the
+/// session's page on the Coaches tab.
 struct ActivityScreen: View {
     @State private var viewModel: ActivityViewModel
 
@@ -29,7 +31,7 @@ struct ActivityScreen: View {
         .task { await viewModel.load() }
     }
 
-    /// One wait, or one retry, for both lists; they fade in together.
+    /// One wait, or one retry, for all the lists; they fade in together.
     @ViewBuilder private var content: some View {
         switch viewModel.state {
         case .loading:
@@ -39,34 +41,43 @@ struct ActivityScreen: View {
         case .failed:
             loadFailed
         case .loaded:
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                RowsSection(title: Copy.pastGamesTitle, emptyNote: Copy.noPastGames, items: viewModel.visibleGames) { event in
-                    NavigationLink(value: EventDestination(id: event.id, name: event.title)) {
-                        SharedEventRow(event: event, marksEnded: true)
-                    }
-                    .buttonStyle(.plain)
-                    .lilyHoverable()
+            games
+            tournaments
+            ActivitySessionsSection(viewModel: viewModel)
+        }
+    }
+
+    private var games: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            RowsSection(title: Copy.pastGamesTitle, emptyNote: Copy.noPastGames, items: viewModel.visibleGames) { event in
+                NavigationLink(value: EventDestination(id: event.id, name: event.title)) {
+                    SharedEventRow(event: event, marksEnded: true)
                 }
-                ShowMoreControls(hasMore: viewModel.hasMoreGames,
-                                 canShowLess: viewModel.canShowLessGames,
-                                 moreIdentifier: AccessibilityIdentifiers.activityMoreGames,
-                                 lessIdentifier: AccessibilityIdentifiers.activityLessGames,
-                                 onMore: viewModel.showMoreGames,
-                                 onLess: viewModel.showLessGames)
+                .buttonStyle(.plain)
+                .lilyHoverable()
             }
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                RowsSection(title: Copy.pastTournamentsTitle,
-                            emptyNote: Copy.noPastTournaments,
-                            items: viewModel.visibleTournaments) {
-                    SharedTournamentRow(tournament: $0)
-                }
-                ShowMoreControls(hasMore: viewModel.hasMoreTournaments,
-                                 canShowLess: viewModel.canShowLessTournaments,
-                                 moreIdentifier: AccessibilityIdentifiers.activityMoreTournaments,
-                                 lessIdentifier: AccessibilityIdentifiers.activityLessTournaments,
-                                 onMore: viewModel.showMoreTournaments,
-                                 onLess: viewModel.showLessTournaments)
+            ShowMoreControls(hasMore: viewModel.hasMoreGames,
+                             canShowLess: viewModel.canShowLessGames,
+                             moreIdentifier: AccessibilityIdentifiers.activityMoreGames,
+                             lessIdentifier: AccessibilityIdentifiers.activityLessGames,
+                             onMore: viewModel.showMoreGames,
+                             onLess: viewModel.showLessGames)
+        }
+    }
+
+    private var tournaments: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            RowsSection(title: Copy.pastTournamentsTitle,
+                        emptyNote: Copy.noPastTournaments,
+                        items: viewModel.visibleTournaments) {
+                SharedTournamentRow(tournament: $0)
             }
+            ShowMoreControls(hasMore: viewModel.hasMoreTournaments,
+                             canShowLess: viewModel.canShowLessTournaments,
+                             moreIdentifier: AccessibilityIdentifiers.activityMoreTournaments,
+                             lessIdentifier: AccessibilityIdentifiers.activityLessTournaments,
+                             onMore: viewModel.showMoreTournaments,
+                             onLess: viewModel.showLessTournaments)
         }
     }
 

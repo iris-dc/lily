@@ -21,6 +21,13 @@ app therefore holds seven such notices (six about bookings and one about a pack)
 (eight and two). There is no fixture of a pack declined or closed. `RemoteInboxRepository` did not change: the
 four pack kinds and their `pack` payload are decoded by the models ([Models](../Models/EGM.md)).
 
+Since 2026-12-13 one more file, `MockCoachingNotices.swift`, and the mock inbox is no longer filled once: on
+each read of a page `MockInboxRepository` files what the mock coaches world has earned the caller since, for
+the four changes the backend tells of since that date (a request that reached its start unanswered, a request
+or a proposed time or a pack request the other person took back). The fixtures the run starts with are
+unchanged, and `RemoteInboxRepository` did not change: the four new kinds are decoded by the models. The record
+is `docs/notes/inbox-people-and-push.md`, 2026-12-13.
+
 ## Interface
 
 - `final class RemoteInboxRepository: InboxRepository`
@@ -29,10 +36,21 @@ four pack kinds and their `pack` payload are decoded by the models ([Models](../
   `decline(itemID:)` (answers `InviteDeclination.item`).
 - `final class MockInboxRepository: InboxRepository`
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository]`:
-  `init(groups: MockGroupRepository, tournaments: MockTournamentRepository, events: MockEventRepository (2026-11-15), identity: any IdentityProvider, logger: any Logging, deletedUser: Bool = false, bookingNotices: [InboxItem] = [] (2026-12-07), now: @escaping () -> Date = { .now })`;
+  `init(groups: MockGroupRepository, tournaments: MockTournamentRepository, events: MockEventRepository (2026-11-15), identity: any IdentityProvider, logger: any Logging, deletedUser: Bool = false, bookingNotices: [InboxItem] = [] (2026-12-07), coaching: MockCoachRepository? = nil (2026-12-13), now: @escaping () -> Date = { .now })`;
   private `items: [InboxItem]` (sorted by id at init, so a fixture built out of order keeps the wire's ascending
   order; 2026-11-15), `lastReadID: String?`; helpers `admittance(for:entering:)`, `invite(at:)`,
-  `requireUser()`.
+  `requireUser()`; since 2026-12-13 also private `coaching` (the coaches world, when the run has one),
+  `filedNotices: Set<String>` and `filedCount: Int` (the once keys of the notices filed from that world, and how
+  many there are) and the helper `fileCoachingNotices()`.
+- `nonisolated struct MockCoachingNotices` (2026-12-13)
+  `[lily/Features/Inbox/Implementations/MockCoachingNotices.swift:MockCoachingNotices]`: `bookings: [Booking]`,
+  `packs: [SessionPack]`, `endedProposals: [String: [EndedProposal]]`, `withdrawnAt: [String: Date]` (the mock
+  coaches world's own state, `lily/Features/Coaches/Implementations/MockCoachRepository.swift`);
+  `earned(at now: Date) -> [MockCoachingNotice]`. `nonisolated struct MockCoachingNotice: Hashable, Sendable`
+  `[lily/Features/Inbox/Implementations/MockCoachingNotices.swift:MockCoachingNotice]`: `key: String`,
+  `recipientID: String`, `kind: InboxItemKind`, `at: Date`, `booking: BookingNoticePayload?`, `pack:
+  PackNoticePayload?`; `item(id:createdAt:) -> InboxItem`. Same file: `MockInboxFixtures.filedItemID(_ sequence:
+  Int) -> String` `[lily/Features/Inbox/Implementations/MockCoachingNotices.swift:MockInboxFixtures.filedItemID]`.
 - `nonisolated enum MockInboxFixtures` `[lily/Features/Inbox/Implementations/MockInboxFixtures.swift:MockInboxFixtures]`:
   `tournamentInviteID`, `reminderID`, `matchReminderID`, `inviteID`, `eventCancelledID`, `ownershipID`,
   `eventInviteID` (`itemID(index:)` 1 to 7; the event invite is 7, the newest, 2026-11-15), `inviterName`
@@ -138,7 +156,8 @@ four pack kinds and their `pack` payload are decoded by the models ([Models](../
   `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:proposed]`,
   `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:changeAge]`,
   `[lily/Features/Coaches/Implementations/MockCoachFixtures+Bookings.swift:callerNotedBookingID]`.
-- The mock inbox is filled once, from the world as the run starts (2026-12-12, Phase 3): the notes' notice stays
+- The mock inbox is filled once, from the world as the run starts (2026-12-12, Phase 3; since 2026-12-13 true of
+  the fixtures alone: four changes are filed during the run, see the bullets of that date below): the notes' notice stays
   when the notes are taken down later, as the backend's does, and a proposal's notice stays when the proposal is
   answered or withdrawn in the run. Nothing the run does to a booking adds a notice: the mock coaches world
   ([Coaches Implementations](../../Coaches/Implementations/EGM.md)) never writes to the mock inbox, so a new time
@@ -167,6 +186,39 @@ four pack kinds and their `pack` payload are decoded by the models ([Models](../
   rows of the conversation ([Chat Implementations](../../Chat/Implementations/EGM.md)). Recorded as a gap in
   `docs/notes/inbox-people-and-push.md` (2026-12-12)
   `[lily/Features/Inbox/Implementations/MockInboxFixtures+Bookings.swift:MockInboxFixtures.packNotices]`.
+- What the coaches world has earned is read off it as it stands (2026-12-13). `MockCoachingNotices.earned(at:)`
+  answers, in the order things happened (by `at`, then by `key`): for every booking whose
+  `status(now:)` is `.expired`, two `booking_expired` notices, one to its coach and one to the person who asked,
+  both stamped at the start the request reached, under the keys `<booking id>#expired#coach` and `#booker`; for
+  every booking that `isWithdrawnRequest` (cancelled by the booker, never answered), one `booking_withdrawn`
+  notice to its coach with `cancelledBy: .booker`, stamped at the world's `withdrawnAt` for it (else `now`),
+  under `<booking id>#withdrawn`: a withdrawal, never a cancelled session; for every entry of `endedProposals`
+  whose event is `time_withdrawn` by a side this build knows, one `booking_time_withdrawn` notice to the side
+  that was asked, with the time the session keeps as `startsAt` and the proposed one as `proposedStartsAt`,
+  under `<booking id>#time_withdrawn#<proposal id>`; for every pack whose status is `.cancelled`, one
+  `pack_cancelled` notice to its coach, stamped at the pack's `closedAt` (else `now`), under
+  `pack-<pack id>#cancelled`. Each notice names whom it is written for (`recipientID`, the world's stored id, the
+  caller under its marker). The world runs no timer and keeps no list of these: a lapse is met where
+  `Booking.status(now:)` already reads it, by the first look after the start. What the backend told before
+  these (an answer, a confirmed session called off, a close) is the fixtures' to show and is not read here
+  `[lily/Features/Inbox/Implementations/MockCoachingNotices.swift:MockCoachingNotices.earned(at:)]`,
+  `[lily/Features/Chat/Implementations/MockBookingRows.swift:Booking.isWithdrawnRequest]`.
+- The mock inbox files them on each read of a page (2026-12-13). `page(before:limit:)` calls
+  `fileCoachingNotices()` after the user check: with a coaches world it builds `MockCoachingNotices` from
+  `coaching.storedBookings`, `storedPacks`, `endedProposals` and `withdrawnAt`, asks what is earned at
+  `coaching.now()` (the world's clock, which a request reads expired by), and appends each notice whose
+  `recipientID` is `MockCoachFixtures.callerMarker` and whose key is not in `filedNotices`: once, at the end of
+  `items`, under `MockInboxFixtures.filedItemID(filedCount)` (index 1,000 plus the sequence, so past every
+  fixture's id and every earlier filed one, as the backend's ULIDs sort) and stamped `max(the notice's moment,
+  the last item's createdAt)`, never earlier than the item before it. A notice written for the other person is
+  theirs and is left out: in a mock run the caller is told only where nobody acted or the other person did, and
+  what the caller does is told to the other side, whose inbox no run shows. Without a coaches world nothing is
+  filed. A notice filed this way is not sent: no envelope goes out on the mock realtime bus, so it does not
+  arrive live, `InboxStore.onLiveItem` is not called for it and the inbox shows it from its next read
+  `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:fileCoachingNotices]`,
+  `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:page]`,
+  `[lily/Features/Inbox/Implementations/MockCoachingNotices.swift:MockInboxFixtures.filedItemID]`,
+  `[lily/App/AppDependencies+GroupMocks.swift:bookingNotices]`.
 - Fixture ids order lexically as created; ages are 2 days, 10 min, 5 min, 60 s and (the notices) 40 s and 30 s
   before `now`; a builder answering
   `nil` (a missing group, event or match fixture) is dropped; invites expire after `AppConfig.Inbox.mockInviteExpiry`
@@ -190,13 +242,17 @@ four pack kinds and their `pack` payload are decoded by the models ([Models](../
   `[lily/Config/AppConfig+Inbox.swift:AppConfig.API.Paths.inboxAccept(id:)]`,
   `[lily/Config/AppConfig+Inbox.swift:AppConfig.API.Paths.inboxDecline(id:)]`.
 - Mock logging under `.inbox`: debug on a page served, info on a decline and on an accept into a group or a
-  tournament `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:page]`,
+  tournament and, since 2026-12-13, info per notice filed from the coaches world ("Mock <kind's wire name>
+  notice <id> filed from the coaches world"; the kind and the item's id, nothing of the notice)
+  `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:page]`,
+  `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:fileCoachingNotices]`,
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:decline]`,
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:admittance]`.
 - Mock mutates the sibling mocks: `groups.admit(id:)`, `tournaments.join(id:teamName:)`, `tournaments.invited(_:)`,
   `tournaments.noteInvitee(of:)` `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:admittance]`,
   `[lily/Features/Inbox/Implementations/MockInboxRepository.swift:init]`.
-- In-memory `items` and `lastReadID` only; no disk, UserDefaults, timers, spawned tasks or delays in either
+- In-memory `items` and `lastReadID` only (since 2026-12-13 also `filedNotices` and `filedCount`, and a read of
+  a page may append to `items`); no disk, UserDefaults, timers, spawned tasks or delays in either
   implementation.
 
 ## Verification
@@ -242,3 +298,14 @@ four pack kinds and their `pack` payload are decoded by the models ([Models](../
   on a pack and then reads the mock inbox again. Nothing here was run after the review's fixes of the evening
   of 2026-12-12: no simulator could be reached (`docs/notes/build-test-and-simulator.md`, same date); the tree
   compiles for all three targets and lints, and the unit and UI numbers are owed.
+- The notices filed from the coaches world (2026-12-13), under `./scripts/ci.sh unit`:
+  `lilyTests/Inbox/MockCoachingNoticesTests.swift`, suite `MockCoachingNoticesTests`, over `MockCoachWorld` and a
+  `MockInboxRepository` built with `coaching:`. `aRunStartsWithNothingToFile`,
+  `aRequestThatReachesItsStartUnansweredIsToldToBothSidesAndFiledOnceForTheCaller`,
+  `aLapseBetweenTwoOtherPeopleIsNotTheCallers`, `whatTheCallerTookBackIsTheOtherPersonsToRead`,
+  `whatTheOtherPersonTookBackIsFiledForTheCallerOnce` and `aTimeTakenBackIsToldToTheSideThatWasAsked`. The
+  world's own side of a lapse is `MockLapseRulesTests` (`lilyTests/Coaches/MockLapseRulesTests.swift`). What a
+  mock run cannot show: a filed notice arriving live or lighting the unread state as it arrives, the other
+  side's inbox (what the caller withdrew is told there), and a lapse without a read after the start, since the
+  world runs no timer. No UI test opens the inbox on one of the four kinds. No run of the suite is recorded
+  here.

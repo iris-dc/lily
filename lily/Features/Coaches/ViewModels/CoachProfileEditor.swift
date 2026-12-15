@@ -8,7 +8,8 @@ import Observation
 /// under is the account's display name: the field starts from the profile's, and a save of the whole draft
 /// writes a name that is new or was never chosen through the profile's one rename first, so the coach is stored
 /// under it. A save the backend refuses for want of a name says the name here was stale: the profile is told and
-/// the field asks again.
+/// the field asks again. The area the coach works in is stored as a spot alone; what the spot is called is asked
+/// of the device's geocoder and shown to the coach, never sent (`+Area`).
 @Observable
 final class CoachProfileEditor {
     var draft: CoachDraft
@@ -19,6 +20,8 @@ final class CoachProfileEditor {
     private var saved: CoachDraft?
     /// The user's position as `prepare()` read it: the place lookups' bias while the draft has no spot of its own.
     private var position: Coordinate?
+    /// What the geocoder calls a spot of the draft's, with the spot it was asked about (`+Area`).
+    var namedArea: NamedArea?
     /// The name the field was last filled with from the profile; a draft still showing it is untouched, so a
     /// later answer may refill it, and it is no edit of the user's.
     private(set) var filledName: String
@@ -26,10 +29,10 @@ final class CoachProfileEditor {
     private let store: any CoachProfileStore
     private let names: any DisplayNaming
     private let locationService: any LocationService
-    private let geocoder: any GeocodingService
+    let geocoder: any GeocodingService
     private let currencyCode: () -> String
     private let errorCenter: ErrorCenter
-    private let logger: any Logging
+    let logger: any Logging
 
     /// Starts from the stored coach, or, for someone who is no coach yet, from an empty draft in the device's zone
     /// with the first rule of general availability offered.
@@ -89,7 +92,7 @@ final class CoachProfileEditor {
         guard draft.coordinate == nil else { return }
         let position = await locationService.currentLocation()
         self.position = position
-        if draft.coordinate == nil { draft.coordinate = position }
+        if draft.coordinate == nil { draft.area.coordinate = position }
         logger.debug(.location, position == nil ? "No position for the new coach; the spot is set on the map"
                                                 : "New coach proposed at the user's position")
     }
@@ -161,12 +164,24 @@ final class CoachProfileEditor {
         return outcome
     }
 
-    /// The draft as the stored coach reads, under the name the profile holds.
+    /// The draft as the stored coach reads, under the name the profile holds and with the area's search field
+    /// holding the name the area was last given, which stays there, as on the row, while the stored spot's own
+    /// is awaited (`+Area`).
     private func adopt(_ coach: Coach) {
         var stored = CoachDraft(coach: coach)
         stored.displayName = names.chosenName ?? ""
+        stored.area.locationName = namedArea?.name ?? ""
         filledName = stored.displayName
         (draft, saved) = (stored, stored)
+    }
+
+    /// A change the editor makes to its own draft that is none of the coach's, such as the area's name in its
+    /// search field: a draft that read as the stored coach still does, so nothing asks to be saved and a
+    /// fresher coach is still adopted.
+    func fill(_ change: (inout CoachDraft) -> Void) {
+        let readsAsStored = draft == saved
+        change(&draft)
+        if readsAsStored { saved = draft }
     }
 
     /// Reads the profile when it is not known yet and fills the name field with its name. The stored draft

@@ -33,7 +33,7 @@ nonisolated extension DesignTokens.Layout {
     /// drawn circle overhangs its box by about 3 pt, so about 9 pt of air shows.
     static let floatingButtonPanelGap: CGFloat = 12
     /// The room kept free under the top of the map, for the location button the "+" must not ride into, and the
-    /// same room beside the map's trailing edge, which the filter's line keeps clear of it.
+    /// same room beside the map's trailing edge, which the filter's section keeps clear of it.
     static let floatingButtonTopClearance: CGFloat = 64
     static let mapControlsReserve: CGFloat = floatingButtonTopClearance
     /// A panel title wraps to this many lines before it is cut; so do the description and the host's wish once the

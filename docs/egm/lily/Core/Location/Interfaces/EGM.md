@@ -49,3 +49,19 @@ logic can be tested against a scripted source.
   up is never reported as unknown; `placeName` and `suggestions` answer `nil` or empty on any failure. The callers
   (`PlaceResolver` and the form's suggestion rows) decide what each means. `PlaceSuggestion` is in
   [Models](../Models/EGM.md).
+
+### Corrections of 2026-12-13
+
+- Interface: `GeocodingService` gained a fourth requirement,
+  `func localityName(for coordinate: Coordinate) async throws -> String?`
+  `[lily/Core/Location/Interfaces/GeocodingService.swift:GeocodingService.localityName]`: what the spot's
+  surroundings are called at an area's grain, the town or city it lies in ("Gdańsk"), where `placeName` answers an
+  address; `nil` when the spot lies in none.
+- Invariants: unlike `placeName`, it throws as `coordinate(for:near:)` does, `AppError.network` when the geocoder
+  could not be asked and `CancellationError` for a cancelled caller, so a caller can tell "no name" from "not asked"
+  (`GeocodingService.swift:localityName`). Its callers are the coach's screens, which show the name and never send
+  it: `CoachPageArea` and `CoachProfileEditor.nameArea()` (see `docs/egm/lily/Features/Coaches/ViewModels/EGM.md`).
+- Side Effects: none in this directory.
+- Verification: `./scripts/ci.sh unit`; the conformers are pinned through their callers
+  (`lilyTests/Coaches/CoachPageAreaTests.swift`, with `FakeGeocodingService.localityResult` / `localityError` in
+  `lilyTests/Support/LocationDoubles.swift`). What MapKit answers for a real spot is checked on a device only.

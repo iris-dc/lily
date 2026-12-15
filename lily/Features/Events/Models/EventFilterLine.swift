@@ -1,7 +1,7 @@
 import Foundation
 
-/// The filter in words, for the line that says it is on: one part per criterion that stands away from the default,
-/// in the sheet's order. Nothing at the defaults.
+/// The filter in words, for the section that says it is on: one part per criterion that stands away from the
+/// default, in the sheet's order. Nothing at the defaults.
 nonisolated struct EventFilterLine: Equatable, Sendable {
     let parts: [String]
 
@@ -22,7 +22,7 @@ nonisolated struct EventFilterLine: Equatable, Sendable {
         self.parts = parts
     }
 
-    /// One line; the screen truncates what does not fit.
+    /// One line of words; the section wraps it and cuts what does not fit.
     var text: String { parts.joined(separator: AppBranding.Events.captionSeparator) }
 
     /// The chosen sports in the order the sheet offers them: the first few by name, the rest as a count.

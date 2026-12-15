@@ -7,7 +7,7 @@ nonisolated extension AppConfig.Events {
     static let metersPerKilometer: Double = 1_000
     /// The attendee floors the filter offers: "at least this many already in".
     static let filterAttendeeChoices = [2, 5, 10, 20]
-    /// How many of the chosen sports the filter's line on the screen names before it counts the rest.
+    /// How many of the chosen sports the filter's section on the screen names before it counts the rest.
     static let filterLineSportsNamed = 2
     /// Where the filter's afternoon begins and where its evening begins, in the user's calendar.
     static let afternoonStartHour = 12

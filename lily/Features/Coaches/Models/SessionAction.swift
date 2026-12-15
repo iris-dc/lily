@@ -20,17 +20,27 @@ nonisolated extension [SessionAction] {
     }
 }
 
-/// The way out at a session page's foot.
+/// The way out at a session page's foot. Either asks first: the other side is told, and the time is freed.
 nonisolated enum SessionCancel: Equatable, Sendable {
-    /// A request the coach has not answered: withdrawn at the tap, since the coach gets no notice of it.
+    /// A request the coach has not answered: the coach is told that it was withdrawn.
     case request
-    /// A confirmed session: the other side is told and the time is freed, so it asks first.
+    /// A confirmed session: the other side is told that it was cancelled.
     case session
+
+    /// The question the foot raises before it calls this off.
+    var confirmation: SessionConfirmation {
+        switch self {
+        case .request: .cancelRequest
+        case .session: .cancelSession
+        }
+    }
 }
 
 /// A write that cannot be taken back, waiting for the caller's word.
 nonisolated enum SessionConfirmation: String, Identifiable, Sendable {
     case cancelSession
+    /// Taking back a request the coach has not answered.
+    case cancelRequest
     case declineRequest
     /// Turning down the new time the other side proposed.
     case declineProposal
@@ -42,11 +52,11 @@ nonisolated enum SessionConfirmation: String, Identifiable, Sendable {
 
 nonisolated extension Booking {
     /// The grid's actions for the side `role` is on at `now`: the conversation whenever one can be offered, the
-    /// way there and the calendar only while the session can still take place, and a new time for whoever may
-    /// propose one.
+    /// way there and the calendar only while the session can still take place, the way there only to a venue,
+    /// and a new time for whoever may propose one.
     func sessionActions(as role: BookingRole, now: Date, offersChat: Bool) -> [SessionAction] {
         var actions: [SessionAction] = offersChat ? [.message] : []
-        if !isOver(now: now) { actions += [.directions, .calendar] }
+        if !isOver(now: now) { actions += venue == nil ? [.calendar] : [.directions, .calendar] }
         if canPropose(as: role, now: now) { actions.append(.newTime) }
         return actions
     }

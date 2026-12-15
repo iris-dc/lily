@@ -34,6 +34,8 @@ extension LilyCoachingTests {
         let waiting = app.staticTexts[NewTimeIDs.waiting]
         XCTAssertTrue(waiting.waitForExistence(timeout: 10), "whose page says that the new time waits")
         XCTAssertEqual(waiting.label, "Waiting for Mia")
+        let words = app.staticTexts[NewTimeIDs.title].frame.height
+        XCTAssertGreaterThan(waiting.frame.height, words, "in the outline a waiting pack's mark has, not as a bare line")
         XCTAssertEqual(app.staticTexts[NewTimeIDs.title].label, "You proposed a new time")
         let withdraw = app.buttons[NewTimeIDs.withdraw]
         XCTAssertTrue(withdraw.exists, "the proposer may take it back")
@@ -57,6 +59,7 @@ extension LilyCoachingTests {
         let free = app.buttons.matching(starts).firstMatch
         if !free.waitForExistence(timeout: 5) { app.buttons[CoachBookingIDs.nextWeek].tap() }
         XCTAssertTrue(free.waitForExistence(timeout: 10), "the coach's free starts are on the grid")
+        waitUntilTheWeekStands(free)
         scrollUntilHittable(free, maxSwipes: 6)
         free.tap()
         XCTAssertTrue(waitUntil(free, holds: "isSelected == true"), "the tapped start is the choice")

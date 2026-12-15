@@ -29,7 +29,7 @@ struct CoachWizardModelTests {
         let open = model.steps.map { model.allowsNext(from: $0) }
         #expect(open == [true, false, false, false, false, true, true])
         #expect(model.blockingMessage(on: .sports) == AppBranding.Coaches.Become.message(for: .typesMissing))
-        #expect(model.blockingMessage(on: .place) == AppBranding.Coaches.Become.message(for: .placeNameMissing))
+        #expect(model.blockingMessage(on: .place) == AppBranding.Coaches.Become.message(for: .coordinateMissing))
 
         model.editor.draft.toggle(.tennis)
 
@@ -100,7 +100,7 @@ struct CoachWizardModelTests {
         #expect(model.canSubmit && model.blockedEarlierStep(before: .preview) == nil)
 
         model.editor.draft.headline = " "
-        model.editor.draft.locationName = ""
+        model.editor.draft.area.pickSpot(nil)
 
         #expect(!model.canSubmit && model.blockedEarlierStep(before: .preview) == .about, "the earliest one")
         #expect(model.blockedEarlierStep(before: .place) == .about && model.blockedEarlierStep(before: .about) == nil)
@@ -128,10 +128,31 @@ struct CoachWizardModelTests {
     @Test func aSpotSetOnTheMapIsAnEdit() {
         let model = makeModel()
 
-        model.editor.draft.pickSpot(AppConfig.Location.mockCenter)
+        model.editor.draft.area.pickSpot(AppConfig.Location.mockCenter)
         model.noteDraftChanged()
 
         #expect(model.isDirty)
+    }
+
+    /// The place page asks for the area alone: a spot the flow proposed holds Next until the coach chooses one,
+    /// and a coach who names no venue walks on and is sent without one, as the last look draws them.
+    @Test func thePlacePageAsksForTheAreaAndTheFlowEndsWithoutAVenue() async throws {
+        let model = makeFilledModel()
+        model.editor.draft.venueName = ""
+        model.editor.draft.area = CoachAreaDraft()
+        model.editor.draft.area.coordinate = AppConfig.Location.mockCenter
+        #expect(!model.allowsNext(from: .place) && !model.canSubmit)
+        #expect(model.blockingMessage(on: .place) == AppBranding.Events.Create.placeNotChosen)
+
+        model.editor.draft.pickArea(PlaceSuggestion(title: "Wrzeszcz", subtitle: nil, coordinate: AppConfig.Location.mockCenter))
+        let look = try #require(model.preview(at: .now))
+        #expect(model.allowsNext(from: .place) && model.canSubmit && look.venue == nil && look.meetingPoint == nil)
+
+        await model.submit()
+        let sent = try #require(harness.ownCoach.savedDrafts.first)
+        #expect(model.isDone && sent.trimmedVenueName == nil && model.storedCoach?.venueName == nil)
+        #expect(model.storedCoach?.coordinate == Coordinate(latitude: 52.52, longitude: 13.41),
+                "the area is what the coach is found by, kept coarse")
     }
 
     @Test func closingWithoutACoachLogsAbandonedOnce() {
@@ -151,7 +172,7 @@ struct CoachWizardModelTests {
             #expect(!AppBranding.Coaches.Become.message(for: issue).isEmpty, "\(issue)")
         }
         let owners = CoachDraft(timeZone: .gmt).issues.map(CoachWizardStep.owning)
-        #expect(owners == [.sports, .about, .offers, .place, .place])
+        #expect(owners == [.sports, .about, .offers, .place])
     }
 
     /// A width change makes the flow's pages again from the path, so what is typed on a pushed editor is the

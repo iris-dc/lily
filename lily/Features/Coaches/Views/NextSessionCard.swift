@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The next confirmed session, set apart by an accent hairline: when it is in words, who it is with and for
-/// what, its hours and place, that it is taken from a pack where it is, the Confirmed mark, a new time while one
-/// stands for it, and under them the two things one does ahead of a session, writing to the coach and finding
-/// the way. The card's lines open the session's own page.
+/// The next confirmed session, set apart by an accent hairline (`SessionOpenCard.standsApart`): when it is in
+/// words, who it is with and for what, its hours and place, that it is taken from a pack where it is, the
+/// Confirmed mark, a new time while one stands for it, and under them the two things one does ahead of a
+/// session, writing to the coach and finding the way. A session without a venue says that the place is to be
+/// agreed and offers no way there. A tap anywhere else on the card opens the session's own page.
 struct NextSessionCard: View {
     let booking: Booking
     /// The moment the day is worded against ("Tomorrow").
@@ -15,31 +16,20 @@ struct NextSessionCard: View {
     private typealias Copy = AppBranding.Coaches.NextSession
 
     var body: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Button(action: onOpen) {
-                    summary
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(AccessibilityIdentifiers.nextSessionOpen)
-                buttons
-            }
+        SessionOpenCard(identifier: AccessibilityIdentifiers.nextSession,
+                        openIdentifier: AccessibilityIdentifiers.nextSessionOpen,
+                        spacing: DesignTokens.Spacing.md,
+                        standsApart: true,
+                        onOpen: onOpen) {
+            summary
+        } actions: {
+            buttons
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
-                .strokeBorder(Color.lilyAccent.opacity(DesignTokens.Opacity.nextSessionRim),
-                              lineWidth: DesignTokens.Layout.nextSessionRim)
-                .allowsHitTesting(false)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityIdentifiers.nextSession)
     }
 
-    /// The caption over who and what, with the mark at the trailing edge while it fits there; a new time that
-    /// stands for the session is the summary's last line, at its whole width.
+    /// The caption over who and what, with the mark at the trailing edge while it fits there at its own width,
+    /// and under them otherwise; a new time that stands for the session is the summary's last line, at its
+    /// whole width.
     private var summary: some View {
         let format = SessionTimeFormat()
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -51,6 +41,7 @@ struct NextSessionCard: View {
                     who(format)
                     Spacer(minLength: DesignTokens.Spacing.sm)
                     mark
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                     who(format)
@@ -74,8 +65,8 @@ struct NextSessionCard: View {
             Text(AppBranding.Coaches.Notice.session(offer: booking.offer.name, with: booking.shownCoachName))
                 .font(LilyTheme.Fonts.itemTitle)
             Group {
-                Text(AppBranding.Groups.caption([format.hours(from: booking.startsAt, to: booking.endsAt),
-                                                 booking.locationName]))
+                Text(AppBranding.Groups.caption([format.hours(from: booking.startsAt, to: booking.endsAt)]
+                                                + (booking.placeLine(now: moment).map { [$0] } ?? [])))
                 if let pack = booking.packLine(for: .booker) {
                     Text(pack)
                 }
@@ -89,36 +80,33 @@ struct NextSessionCard: View {
         SessionMark(booking: booking, now: moment)
     }
 
-    /// Side by side while they fit, under each other otherwise (a longer language, a large type size).
     private var buttons: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                message
-                directions
-            }
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                message
-                directions
-            }
+        CardButtonsRow {
+            message
+            directions
         }
     }
 
+    /// The card's one call to action.
     @ViewBuilder private var message: some View {
         if let onMessage {
             Button(action: onMessage) {
                 Label(AppBranding.People.message, systemImage: DesignTokens.Symbols.chat)
             }
-            .lilyProminentButton(sizing: .fitted, controlSize: .regular)
+            .lilyCardButton(.primary)
             .accessibilityIdentifier(AccessibilityIdentifiers.nextSessionMessage)
         }
     }
 
-    private var directions: some View {
-        Button(action: booking.place.openInMaps) {
-            Label(AppBranding.Coaches.SessionPage.directions, systemImage: DesignTokens.Symbols.directions)
+    /// The way to the venue; a session without one has no place to be led to.
+    @ViewBuilder private var directions: some View {
+        if let venue = booking.venue {
+            Button(action: venue.openInMaps) {
+                Label(AppBranding.Coaches.SessionPage.directions, systemImage: DesignTokens.Symbols.directions)
+            }
+            .lilyCardButton()
+            .accessibilityIdentifier(AccessibilityIdentifiers.nextSessionDirections)
         }
-        .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-        .accessibilityIdentifier(AccessibilityIdentifiers.nextSessionDirections)
     }
 }
 

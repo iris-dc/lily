@@ -35,7 +35,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   both presenters so a mid-flow width-class change re-hosts the wizard), `mapPanelReach: CGFloat` (2026-12-05: how
   far up the map's panel reaches, zero with none, written by the map; `isMapPanelUp: Bool` for the day before),
   `stateTop: CGFloat` (2026-12-10: how far down the scroll content the list's part starts, under the filter's
-  line and the header; `headerHeight`, the header's measured height, before). Members: `showsMapAlone`,
+  line and the header; `headerHeight`, the header's measured height, before; since 2026-12-13 `listTop:
+  ExploreListTop`, the same measure with what it was taken under, beside `isFilterPresented: Bool`, whether
+  the filter's form is up). Members: `showsMapAlone`,
   `sheetContent(for:)` (sign-in and, since 2026-12-04, the invite sheet of `.inviteToEvent(id)` and of
   `.inviteToTournament(id)`; the shared presenter hosts the wizard itself, since 2026-11-14),
   `mapHost: EventsMapHost` and `presentFromMap(_ sheet: ExploreSheet)` (2026-12-04, what the map's panel gets),
@@ -195,7 +197,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `PlacePickerRow(coordinate:placeChosen: = true)` carries the round-5 label rule — `orPickOnMap` ("Or set the spot
   on the map") with "Not set" until `placeChosen`, `pickOnMap` with "Spot set" after — so a proposed spot never
   reads as a choice (2026-11-12).
-- `EventFilterButton` (`lily/Features/Events/Views/EventFilterButton.swift`): `viewModel: EventListViewModel`; a
+- `EventFilterButton` (`lily/Features/Events/Views/EventFilterButton.swift`): `viewModel: EventListViewModel`
+  (and, since 2026-12-13, `isPresented: Binding<Bool>`, the screen's flag, so the section that says the filter
+  is on opens the same sheet); a
   toolbar button presenting `EventFilterSheet` (`EventFilterSheet.swift`: `viewModel`, `onDone`) as a `lilyFormSheet()`
   (full screen on the iPhone, like the create forms; a dropdown popover before 2026-11-05); its label is
   `FilterButtonLabel(title:, activeCount: viewModel.filter.activeCount)` since 2026-12-10
@@ -204,7 +208,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   narrows anything; the VoiceOver value on the button, one `filterPanelOpened`/`filterPanelClosed` pair per
   sheet session.
 - `EventsMapView` (`lily/Features/Events/Views/EventsMapView.swift`): `init(viewModel: EventListViewModel,
-  panelReach: Binding<CGFloat>, host: EventsMapHost, showsFilterLine: Bool = true)` (2026-12-05; `isPanelUp:
+  panelReach: Binding<CGFloat>, host: EventsMapHost, showsFilterLine: Bool = true)` (the last parameter is
+  `showsActiveFilter` since 2026-12-13) (2026-12-05; `isPanelUp:
   Binding<Bool>` on 2026-12-04, and
   before that `trailingInset: CGFloat = 0`, room kept free beside the selected cards for a floating button;
   `showsFilterLine` 2026-12-10):
@@ -221,7 +226,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   moving in from the bottom with a fade and leaving by a fade alone (`panelTransition`)
   (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView`).
 - `EventsMapHost(dependencies: AppDependencies, tournaments: TournamentListViewModel?, present: (ExploreSheet) ->
-  Void)` (`lily/Features/Events/Views/EventsMapHost.swift:EventsMapHost`, 2026-12-04): what the events map needs
+  Void)` (`lily/Features/Events/Views/EventsMapHost.swift:EventsMapHost`, 2026-12-04; a fourth member since
+  2026-12-13, `openFilter: () -> Void`, which shows the filter's form as the toolbar's button does): what the events map needs
   from the screen it stands on: the makers behind its panel, the tournaments that stand on the map beside the
   games (the public ones taking entries; `nil` in a build without tournaments), and the screen's one sheet slot
   for what the panel asks to present (sign-in, the invite sheet).
@@ -319,6 +325,15 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `EventFactsCard(event:)` (`EventFactsCard.swift`),
   `ParticipantRow(participant:isSelf:)` (`ParticipantRow.swift`), `SkillLevelPicker(selection: Binding<SkillLevel?>)`
   (`SkillLevelPicker.swift`).
+- **2026-12-13, the filter's section and the type bubbles** (`docs/notes/events.md`, same date).
+  `EventListView` keeps `@State var isFilterPresented = false` and `@State var listTop = ExploreListTop()`,
+  reads `\.motion`, and has `func openFilter()` [`lily/Features/Events/Views/EventListView.swift:EventListView`,
+  `lily/Features/Events/Views/EventListView+Content.swift:EventListView.openFilter()`]. `EventFilterButton(viewModel:
+  EventListViewModel, isPresented: Binding<Bool>)` [`lily/Features/Events/Views/EventFilterButton.swift:EventFilterButton`].
+  `EventsMapView.init(viewModel:panelReach:host:showsActiveFilter: Bool = true)`
+  [`lily/Features/Events/Views/EventsMapView.swift:EventsMapView`]. `EventsMapHost(dependencies:tournaments:present:openFilter:)`
+  [`lily/Features/Events/Views/EventsMapHost.swift:EventsMapHost`]. `EventMapPin` keeps its signature
+  [`lily/Features/Events/Views/EventsMapView.swift:EventMapPin`].
 
 ## Invariants
 
@@ -375,11 +390,13 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   (`lily/Features/Events/Views/EventListView+Content.swift:EventListView.listContent`).
 - The column of Explore's list (2026-12-10, `refreshableScroll`): one `VStack(alignment: .leading, spacing:
   Spacing.xl)` in the `ScrollView` whose plain children are, in order, `FilterLineBar(text: line, onReset:
-  viewModel.resetFilter)` only while `viewModel.filterLine` is set, the caller's `header()` (Explore's
+  viewModel.resetFilter)` (`ActiveFilterSection(text:onOpen:onReset:)` since 2026-12-13, see that date at the
+  end of this section) only while `viewModel.filterLine` is set, the caller's `header()` (Explore's
   carousels) and the state's content, so what draws nothing leaves no gap. The line is the first thing on the
   page, plain at the page's margin, and scrolls with it; its Reset is `resetFilter`, the defaults, which
   reports itself. The stack names its own coordinate space and the content reports where it starts in it
-  (`onGeometryChange` of its frame's `minY` in that space, which scrolling does not move) into `stateTop`.
+  (`onGeometryChange` of its frame's `minY` in that space, which scrolling does not move) into `stateTop`
+  (`listTop.minY` since 2026-12-13).
   `stateSlot` centres the wait or an empty state in what the screen leaves under that: a clear floor of
   `max(0, length - stateTop)` of the scroll's height (`containerRelativeFrame(.vertical)`) with the state in a
   `readableColumn()` over it, so the state reads as the screen's with the line and the header in view and
@@ -532,7 +549,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   map, the map says the filter is on (2026-12-10): `filterLine`, an overlay of the `Map` at its top leading
   corner, is `FadingPresence(isShown: showsFilterLine && viewModel.filterLine != nil, animation:
   .easeInOut(duration: Duration.fast))` around `FilterLineBar(text:, onReset: viewModel.resetFilter, floats:
-  true)`, padded `Layout.mapPanelMargin` (8) leading, `Spacing.sm` at the top and `Layout.mapControlsReserve`
+  true)` (since 2026-12-13 `activeFilter`, around `ActiveFilterSection(text:onOpen: host.openFilter, onReset:,
+  floats: true)` no wider than `Layout.activeFilterFloatingMaxWidth`), padded `Layout.mapPanelMargin` (8) leading, `Spacing.sm` at the top and `Layout.mapControlsReserve`
   (64) trailing, the room that keeps it clear of the map's own location button in the other corner. It is the
   map's overlay and not the screen's, so a panel that reaches the top stands over it
   (`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.stacks`, `EventsMapView.filterLine`). The pins
@@ -791,6 +809,58 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `lilyMenuPicker()` and `EventFilterSheet.levelRow` the same with its labels hidden, the title drawn on the left like
   the price row's; `ParticipantRow` adds the host chip for
   `participant.isHost`.
+- **2026-12-13, the section in the list.** `refreshableScroll`'s first child, while `viewModel.filterLine` is
+  set, is `ActiveFilterSection(text: line, onOpen: openFilter, onReset: viewModel.resetFilter)`, no wider than
+  `DesignTokens.Layout.readableWidth`, padded `Layout.screenMargin` at the sides, with `.transition(.opacity)`.
+  The stack animates on `viewModel.filterLine != nil` with `Animation.arrival` while `motion.allowsMovement`
+  and with none otherwise, so the section fades while the header and the list make room for it or close over
+  it, and under Reduce Motion it cuts. The content reports `ExploreListTop(minY:standing:)` (its frame's
+  `minY` in the stack's space, with the screen's state and whether the section shows), and the action stores
+  it inside `withAnimation` only when `listTop.movedForFilterSection(to:)`, with that same animation: the
+  measure of a move the section made arrives an update after the move, and a state centred under the header
+  then moves with the header instead of jumping. `stateSlot`'s floor is `max(0, length - listTop.minY)`
+  [`lily/Features/Events/Views/EventListView+Content.swift:EventListView.refreshableScroll(_:)`, `EventListView.stateSlot(_:)`].
+- **2026-12-13, one flag, two ways in.** The filter's sheet is still `EventFilterButton`'s (`.sheet(isPresented:
+  $isPresented)`, a `lilyFormSheet()`), but the flag is the screen's `isFilterPresented`: the toolbar's button
+  sets it, `openFilter()` sets it for the section's words, and the map gets `openFilter` through
+  `EventsMapHost`. The button books a sheet session where the flag changes (`onChange(of: isPresented)`:
+  `filterPanelOpened()` / `filterPanelClosed()`), so one session is one interaction whoever opened it. The
+  toolbar item is in Explore's bar in every layout and state, so the flag never outlives its presenter
+  [`lily/Features/Events/Views/EventFilterButton.swift:EventFilterButton.body`, `lily/Features/Events/Views/EventListView.swift:EventListView.mapHost`].
+- **2026-12-13, the section over the map.** (Since 2026-12-14 it starts at `Layout.screenMargin`, not at
+  `mapPanelMargin`; see that date below.) `activeFilter` is the map's overlay at its top leading corner:
+  `FadingPresence(isShown: showsActiveFilter && viewModel.filterLine != nil, …)` around the floating section,
+  no wider than `Layout.activeFilterFloatingMaxWidth` (the map panel's measure), with the paddings the line
+  had. Nothing moves for it, so it fades in place under either motion preference. The wide layout's map pane
+  passes `showsActiveFilter: false`: the list beside it already says it
+  [`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.activeFilter`, `lily/Features/Events/Views/EventListView.swift:EventListView.mapPane`].
+- **2026-12-13, type bubbles.** `EventFilterSheet`'s types and `EventDraftForm`'s type call the same compact
+  pickers as before, which now draw Core's `FoldedTypePicker` (bubbles at a form's size, the fold's toggle
+  beside the search; `docs/egm/lily/Core/UI/Components/EGM.md`); the identifiers are unchanged. `EventMapPin`
+  draws its glyph in `LilyTheme.Fonts.sportGlyph(size: Layout.mapPinSize)` on `sportSelection(isSelected:in:
+  .circle)`: plain glass, and the sport fill once selected, as a chosen type bubble, where it was the accent
+  selection glass [`lily/Features/Events/Views/EventFilterSheet.swift:EventFilterSheet.typeChips`, `lily/Features/Events/Views/EventsMapView.swift:EventMapPin.body`].
+- **2026-12-14, after the judges looked.** The filter's sheet wears `presentedFromToolbar()` after
+  `lilyFormSheet()`: raised from the toolbar's button, it would hand its content the bar's larger image scale
+  (the bubbles' glyphs and the search's magnifier were 27 % larger than on the interests page)
+  [`lily/Features/Events/Views/EventFilterButton.swift:EventFilterButton.body`]. Over the map the section is padded
+  `Layout.screenMargin` (16) at its leading edge, like the controls around it, with the top and trailing
+  paddings it had [`lily/Features/Events/Views/EventsMapView.swift:EventsMapView.activeFilter`]. In the list the column's
+  animation on `viewModel.filterLine != nil` now runs after the section has taken itself away: Core's
+  `ActiveFilterSection` fades where it stands and calls `viewModel.resetFilter` in the fade's completion, so
+  the header and the list close over an empty place [`lily/Features/Events/Views/EventListView+Content.swift:EventListView.refreshableScroll(_:)`].
+  The form's type picker is four across on a phone and keeps a chosen sport in sight while a search is typed
+  (Core's rules, `docs/egm/lily/Core/UI/Components/EGM.md`, same date).
+- **2026-12-15, the section and the filter's form.** The screen writes `\.filterFormIsUp` from its
+  `isFilterPresented` in the two places a section stands: on the list's `ActiveFilterSection` and on
+  `EventsMapView`, whose overlay draws the floating one. Core's section reads it and calls a Reset that is
+  still fading off when the form comes up, so `viewModel.resetFilter` is never called under the form (a tap
+  on Reset and one on the toolbar's filter button in the same moment). In the list the section is made with
+  `arrivesLast: listTop.stoodWithoutFilterSection`: where the screen was last measured without a section
+  ("Show all events" on a filtered-out screen puts a filter on), the section shows once what stood in its
+  place has faded or moved away; a screen built with its filter on draws it at once
+  ([Models](../Models/EGM.md), `docs/egm/lily/Core/UI/Components/EGM.md`)
+  [`lily/Features/Events/Views/EventListView+Content.swift:EventListView.content`, `EventListView.refreshableScroll(_:)`].
 
 ## Side Effects
 
@@ -845,6 +915,14 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   the tap that arms the one-handed zoom is left alone and a touch on the "Legal" link or the logo is left to
   MapKit whole; the map writes MapKit's selection through the `Map`'s plain `selection` binding. The detail's
   map card and the panel's Directions leave the app for Apple Maps through `EventLocation.openInMaps()`.
+- **2026-12-13.** (Since 2026-12-14 Reset calls `resetFilter()` once the section has faded, not at the tap;
+  since 2026-12-15 not at all when the filter's form came up meanwhile.)
+  The section's words set `isFilterPresented` and nothing else; its Reset calls
+  `viewModel.resetFilter()`, which stores the defaults and records one `.filterApplied` only while a filter is
+  on ([ViewModels](../ViewModels/EGM.md)). A measure of the list's top writes `listTop`
+  [`lily/Features/Events/Views/EventListView+Content.swift:EventListView.openFilter()`, `EventListView.refreshableScroll(_:)`].
+- **2026-12-15.** `EventListView` writes `\.filterFormIsUp` for its map and for the list's section; nothing
+  else of the screen reads it [`lily/Features/Events/Views/EventListView+Content.swift:EventListView.content`, `EventListView.refreshableScroll(_:)`].
 
 ## Verification
 
@@ -983,3 +1061,24 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   ones they lean on); no film of the paging drag exists and the phone (iOS 27) has not been
   checked. The owner's report that the filter went back to the defaults after reopening the app was not
   reproduced (`docs/notes/events.md`, 2026-12-10).
+- **2026-12-13.** On a simulator: `LilySmokeTests.testTheFilterSectionOpensTheFilterAndItsResetTakesANearMiss`
+  and `testTheFilterSectionStandsItsWordsOverResetAtTheLargestTextSize`
+  (`lilyUITests/LilySmokeTests+ActiveFilter.swift`); `testTheFilterLineSaysWhatIsOnAndResets` and
+  `testTheFilterSurvivesARelaunch` (`lilyUITests/LilySmokeTests+Filter.swift`), re-pinned on
+  `active-filter-open` and `active-filter-reset`;
+  `LilyEventEditTests.testEditTypePickerSearchesTheFullListAndExpands` for the edit form's folded picker. Unit:
+  `ExploreListTopTests`, `EventListNarrowingTests.resetWithNoFilterOnReportsNothing`. Not covered: a tap on the
+  section's words over the map (`EventsMapHost.openFilter`; covered since 2026-12-14), and whether a centred state moves with the header
+  while the section leaves (a film's to show).
+- **2026-12-14.** `LilySmokeTests.testTheFilterLineSaysWhatIsOnAndResets` asserts that the section over the
+  map starts 16 pt from the screen's edge and that its words open the form there (the map's way in,
+  `EventsMapHost.openFilter`), then resets from the map; `LilySmokeTests.testTheSportChipsAreOneHeightAtTheLargestTextSize`
+  (`lilyUITests/LilySmokeTests+TypeChips.swift`) opens the form at the largest text size. The section's leaving
+  is a film (`shots/films2/filter-section`, `filter-section-empty` in the round's folder).
+- **2026-12-15.** Unit: `ExploreListTopTests.aSectionArrivesInTheOpenOnlyWhereTheScreenStoodWithoutOne` and
+  Core's `ActiveFilterLeaveTests` (the rule the form calls off). On a simulator:
+  `LilyEventEditTests.testEditTypePickerSearchesTheFullListAndExpands` now also searches the unfolded list
+  with a choice made there (`assertTheUnfoldedListsSearchKeepsTheChoiceAsItStands`,
+  `lilyUITests/LilyEventEditTests+TypeSearch.swift`). Films in the round's folder: `shots/films3/filter-section`
+  and `shots/films3/filter-section-arrives`. Not covered by a test: that the screen's flag reaches the section
+  (no walk taps Reset and opens the form within the fade), and the section's late arrival.

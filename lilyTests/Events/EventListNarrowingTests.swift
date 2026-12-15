@@ -60,4 +60,17 @@ struct EventListNarrowingTests {
         #expect(viewModel.filter == EventFilter() && store.stored == EventFilter())
         #expect(recorder.kinds == [.filterApplied])
     }
+
+    /// The section stays on screen while it fades, so Reset can be tapped again with nothing left to reset.
+    @Test func resetWithNoFilterOnReportsNothing() {
+        let recorder = SpyInteractionRecorder()
+        let viewModel = makeEventListViewModel(repository: FakeEventRepository(), recorder: recorder)
+        viewModel.toggleType(.football)
+
+        viewModel.resetFilter()
+        viewModel.resetFilter()
+
+        #expect(recorder.kinds == [.filterApplied])
+        #expect(viewModel.filter == EventFilter())
+    }
 }

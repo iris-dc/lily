@@ -49,6 +49,7 @@ struct AppRootView: View {
         }
         // Under the environment writes below: a sheet reads the environment above its modifier.
         .inviteLinkSheets(dependencies: dependencies)
+        .environment(\.sharePresenter, dependencies.sharePresenter)
         .environment(\.locale, language.locale)
         .environment(\.auroraFrozen, dependencies.freezesAurora)
         .layoutModeProvider()

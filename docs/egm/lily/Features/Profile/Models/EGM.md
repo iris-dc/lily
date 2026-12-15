@@ -11,6 +11,10 @@ is stored as typed, never cut. Both drafts conform to `ProfileFieldDraft` ([Inte
 `ProfileDestinations` holds the profile sheet's own push values, and `LegalDocument` names the two legal documents
 read in the app (2026-12-03).
 
+Since 2026-12-13 the folder also holds `ActivitySession`, one finished coach session as Activity lists it: a
+booking of the coaches feature (`lily/Features/Coaches/Models/Booking.swift`) and the side of it the caller was
+on, with the row's two lines and the rule of which bookings are history.
+
 ## Interface
 
 - `Profile: Codable, Hashable, Sendable` `[lily/Features/Profile/Models/Profile.swift:Profile]`: `userId`,
@@ -39,6 +43,11 @@ read in the app (2026-12-03).
   `Issue: Equatable, Sendable` with `nameMissing`, `nameTooLong`.
 - `AboutDraft: ProfileFieldDraft` `[lily/Features/Profile/Models/AboutDraft.swift:AboutDraft]`: the same members;
   nested `Issue` with `tooLong` alone.
+- `nonisolated struct ActivitySession: Identifiable, Equatable, Sendable` (2026-12-13)
+  [`lily/Features/Profile/Models/ActivitySession.swift:ActivitySession`]: `let booking: Booking`; `let role: BookingRole`
+  (`.booker` for a session the caller took, `.coach` for one they gave); `var id: String` (the booking's);
+  `var title: String`; `func caption(on calendar: Calendar = .current) -> String`; `static func
+  history(taken: [Booking], given: [Booking], now: Date) -> [ActivitySession]`.
 
 ## Invariants
 
@@ -67,6 +76,17 @@ read in the app (2026-12-03).
 - `AboutDraft.issues` is `[.tooLong]` when `trimmedText.codePointCount` is over `AppConfig.About.maxLength` (300), else
   empty: a blank is valid, since it clears the bio; `hint` is `AppBranding.About.tooLong(limit:)` for `.tooLong`
   `[lily/Features/Profile/Models/AboutDraft.swift:AboutDraft.issues]`, `[lily/Features/Profile/Models/AboutDraft.swift:AboutDraft.hint]`.
+- `ActivitySession.history(taken:given:now:)` (2026-12-13) keeps a booking only when its status is `.approved`
+  and it `hasEnded(now:)`: a request that was declined, cancelled or left unanswered took no place and is no
+  history. `taken` become `.booker` rows and `given` `.coach` rows, sorted by start, the latest first, two of
+  one instant by id, so the order is total [`lily/Features/Profile/Models/ActivitySession.swift:ActivitySession.history(taken:given:now:)`].
+- `title` (2026-12-13) is the offer's name and the other side's name ("Private lesson · Marta Nowak"), the
+  name every row of that person shows, a deleted account's tombstone included. `caption(on:)` is who that
+  person was to the caller (`AppBranding.Activity.yourCoach` or `yourClient`, which says the side), the day in
+  `LilyTheme.DateStyles.date` on `calendar`'s time zone (the device's, as the session's own page reads its
+  times, so a session near midnight is on one day in the row and on the page it opens) and the venue's name;
+  a session without a venue leaves the place out [`lily/Features/Profile/Models/ActivitySession.swift:ActivitySession.title`,
+  `ActivitySession.caption(on:)`].
 
 ## Side Effects
 
@@ -77,3 +97,7 @@ read in the app (2026-12-03).
 - Run: `./scripts/ci.sh unit` (`lilyTests/Profile/DisplayNameDraftTests.swift`, `lilyTests/Profile/AboutDraftTests.swift`;
   `RemoteProfileRepositoryTests` pins the request's JSON, the interests alone and the empty list included, and how
   the contract's profile decodes its interests: absent, empty, and with a type this build does not know)
+- `lilyTests/Profile/ActivitySessionTests.swift` (suite `ActivitySessionTests`, 2026-12-13):
+  `onlyConfirmedSessionsThatEndedAreHistoryLatestFirst`, `sessionsOfOneInstantAreOrderedByTheirIDs`,
+  `aRowNamesTheOfferAndTheOtherSideAndSaysWhichSideTheCallerWasOn`, `theDayIsReadOnTheDevicesClockNotTheCoachs`,
+  `aDeletedCoachReadsAsTheTombstone`, `aSessionWithoutAVenueLeavesItOutOfTheCaption`.

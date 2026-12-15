@@ -43,11 +43,12 @@ struct InboxItemRow: View {
                 GroupOwnershipCard(item: item, payload: payload, viewModel: viewModel)
             }
         case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder,
-             .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes:
+             .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes,
+             .bookingExpired, .bookingTimeWithdrawn, .bookingWithdrawn:
             if let booking = item.booking {
                 BookingNoticeCard(item: item, booking: booking, viewModel: viewModel)
             }
-        case .packRequested, .packApproved, .packDeclined, .packClosed:
+        case .packRequested, .packApproved, .packDeclined, .packClosed, .packCancelled:
             if let pack = item.pack {
                 PackNoticeCard(item: item, pack: pack, viewModel: viewModel)
             }

@@ -19,13 +19,16 @@ struct EventListView<Header: View>: View {
     /// The wizard behind `presentedSheet`'s wizard case, made once per presentation in `present(_:)` and owned above
     /// both presenters, so a mid-flow width-class change re-hosts the same flow instead of destroying it.
     @State var wizardModel: AppCreationWizardModel?
+    /// Whether the filter's form is up: the toolbar's button and the section that says the filter is on open it.
+    @State var isFilterPresented = false
     /// How far up the map's panel reaches, zero with none: the "+" rides above it.
     @State var mapPanelReach: CGFloat = 0
     /// The height of the area the "+" floats in.
     @State private var floatingAreaHeight: CGFloat = 0
-    /// How far down the scroll content the list's part starts, under the filter's line and the header: the wait or
-    /// an empty state is centred in what the screen leaves under that.
-    @State var stateTop: CGFloat = 0
+    /// How far down the scroll content the list's part starts, under the filter's section and the header: the wait
+    /// or an empty state is centred in what the screen leaves under that.
+    @State var listTop = ExploreListTop()
+    @Environment(\.motion) var motion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.layoutMode) private var layoutMode
 
@@ -65,7 +68,9 @@ struct EventListView<Header: View>: View {
                                onTournamentChange: dependencies.lists.exploreTournaments.replace)
             .toolbar {
                 ProfileCornerButton(dependencies: dependencies)
-                ToolbarItem(placement: .topBarTrailing) { EventFilterButton(viewModel: viewModel) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    EventFilterButton(viewModel: viewModel, isPresented: $isFilterPresented)
+                }
                 if layout == .switchable {
                     // iOS 26 gives every toolbar item its own glass; the segmented picker already draws one.
                     ToolbarItem(placement: .topBarTrailing) { presentationPicker }
@@ -133,16 +138,18 @@ struct EventListView<Header: View>: View {
         showsMapAlone && !layoutMode.isRegular ? mapPanelReach : 0
     }
 
-    /// What the map needs from this screen: the makers behind its panel and the screen's one sheet slot.
+    /// What the map needs from this screen: the makers behind its panel, the screen's one sheet slot and its
+    /// filter.
     var mapHost: EventsMapHost {
         EventsMapHost(dependencies: dependencies,
                       tournaments: AppConfig.FeatureFlags.tournaments ? dependencies.lists.exploreTournaments : nil,
-                      present: presentFromMap)
+                      present: presentFromMap,
+                      openFilter: openFilter)
     }
 
     /// The map beside the content column: always there, nothing floating over it, its panel at its own bottom.
     private var mapPane: some View {
-        EventsMapView(viewModel: viewModel, panelReach: .constant(0), host: mapHost, showsFilterLine: false)
+        EventsMapView(viewModel: viewModel, panelReach: .constant(0), host: mapHost, showsActiveFilter: false)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.exploreMapPane)
     }

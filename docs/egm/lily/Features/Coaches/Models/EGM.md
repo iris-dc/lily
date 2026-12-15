@@ -48,7 +48,10 @@ Slice Y4 of the coaches plan (2026-12-07, the coach's side) added the values of 
 coach's own screens. `CoachDraft` now keeps its place as every create draft keeps one (`PlacePickingDraft`,
 [`../../Events/Models/EGM.md`](../../Events/Models/EGM.md)): a typed name counts only once the spot was chosen,
 from a suggestion or on the map, an optional detail line stands under the address, and the name the wire and the
-stored coach carry is `composedLocationName`. `CoachDraft+Editing.swift` holds the edits the wizard and the
+stored coach carry is `composedLocationName` (superseded 2026-12-13, the corrections round, last paragraph of
+this overview: the draft keeps an area, a `CoachAreaDraft`, which is what conforms to `PlacePickingDraft` now,
+and beside it a venue's name of its own; there is no detail line and no `composedLocationName` on a coach's
+draft). `CoachDraft+Editing.swift` holds the edits the wizard and the
 editors share (a tap on a sport, an offer saved or deleted, a weekly rule saved or deleted, the rules kept as the
 fewest that say the same hours); `CoachOfferDraft` and `HoursRuleDraft` are one offer and one rule as their
 editor pages fill them, each with its own issues; `CoachWizardStep` is the become-a-coach flow's path element and
@@ -216,6 +219,37 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
 [`../Implementations/EGM.md`](../Implementations/EGM.md) (the remote repository, the writers, the mock),
 [`../ViewModels/EGM.md`](../ViewModels/EGM.md) and [`../Views/EGM.md`](../Views/EGM.md).
 
+Since 2026-12-13 (the corrections round, the owner's thirteen points after trying the coaches round on a phone;
+`docs/notes/coaches.md`, same date) the directory holds eleven files more, and a paragraph above that the round
+supersedes carries a marker. One change is on the wire: a coach's place is an area, which every coach has and
+is found by, and a venue, which a coach may leave out (the owner: "Place should be optional for coach"; decided:
+the area needed, the venue optional). `Coach.locationName`, `Booking.locationName` and
+`SaveCoachPayload.locationName` are optional and left out for none, never `null`; `Coach+Venue.swift` and
+`Booking+Venue.swift` read the venue off the flat place, and `Coach.place` and `Booking.place` are gone. The
+draft keeps the two apart: `CoachAreaDraft` is the area as the place picker fills it, `CoachDraft` holds it
+beside a venue's name and judges the place in three parts, and `CoachDraft+Spot.swift` is the one rule of the
+spot a save stores; `NamedArea` is a spot with what the device calls its surroundings. Everything else is a
+value of the screens and never travels: the weeks a page of starts has read and what it reads next
+(`KeptWeeks`, `StartsRead`), with the pages and the two-week query on `WeekSpan`; how tall the request's sheet
+stands (`RequestSheetHeight`); how a booking or a pack stands as its mark says it (`SessionStanding`); the
+question before a booking is called off, a request's withdrawal now among them (`SessionCancelQuestion`,
+`SessionConfirmation.cancelRequest`); the sections of My sessions that fold (`FoldedSessions`) and which cards
+stand where on the two panes (`cards` on `SessionsAgenda`, `CoachingAgenda` and `CoachingToAnswer`); what the
+share in a coach page's bar does (`CoachPageShare`); and whether Find's filter form is up (`FindFilterForm`).
+All of it is `nonisolated` values, without I/O. The knobs are `AppConfig.Coaches.areaDecimals` and
+`areaDistanceStepMeters` (`lily/Config/AppConfig+CoachArea.swift`), `foldedSessionsBatch`
+(`lily/Config/AppConfig+SessionCards.swift`) and `AppConfig.AssociatedLinks.acceptedHosts`
+(`lily/Config/AppConfig+AssociatedLinks.swift`); the copy is `AppBranding.Coaches.Place`
+(`lily/Config/AppBranding+CoachContact.swift`) and `AppBranding.Coaches.Sessions`
+(`lily/Config/AppBranding+SessionCards.swift`).
+The round's last wave (2026-12-15, after the second-look reviews; `docs/notes/coaches.md`, same date) added
+three small rules, all values without I/O: whether a booking still stands as it stood when a question about
+it was raised (`Booking.standsAs(_:)`, beside `SessionCancelQuestion`), so a yes to "Cancel this request?"
+never calls off the session a coach confirmed behind the question; whose words a draft's meeting point is
+(`CoachDraft.storedMeetingPoint`, `meetingPointIsTyped`), so a tapped venue that replaces the venue takes the
+replaced one's meeting point with it; and a third argument to `RequestSheetHeight.dragged`, `held`, so
+"Request sent" never comes to rest at half while its close is held.
+
 ## Interface
 
 - `[lily/Features/Coaches/Models/ClockTime.swift:ClockTime]`: `Hashable, Comparable, Codable, Sendable`. `minutes`
@@ -238,8 +272,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `sessionCount`, `listed`, `availableDays`, `nextFreeAt?`, `weeklyHours?` (the caller's own coach only), since
   2026-12-11 (Phase 2) `invitationText: String?` (the caller's own coach only, `private(set)`), `createdAt`. A
   memberwise `init` taking `place: EventLocation` and, since Phase 2, `meetingPoint: String? = nil` and
-  `invitationText: String? = nil`.
-  Computed `isDeleted`, `coordinate`, `place`, `zone`, `isNew`, `cheapestOffer`, `shortestOffer`; `offer(id:)`,
+  `invitationText: String? = nil` (since 2026-12-13, the corrections round: `locationName` is `String?`, the
+  venue's name, absent for a coach without one; the `init` takes `venueName: String? = nil, coordinate:
+  Coordinate` in the place of `place:`; the computed `place` is gone, and what is read of the place is in
+  `Coach+Venue.swift`, at the end of this section).
+  Computed `isDeleted`, `coordinate`, `place` (gone 2026-12-13), `zone`, `isNew`, `cheapestOffer`, `shortestOffer`; `offer(id:)`,
   `distance(from:)`, `isCoached(by:)`; copy-returning `read(nextFreeAt:includingHours:)`, `replacingUser(_:with:)`,
   `rated(_:)`, `countingSessions(_:)`, since 2026-12-11 (Phase 2) `settingInvitationText(_ text: String?) ->
   Coach`, and `saving(_ draft: CoachDraft, at coordinate: Coordinate, named name:
@@ -260,10 +297,13 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   (`date`, `hours`, `overridden`), `bookings`; `zone`, `day(_:)`.
 - `[lily/Features/Coaches/Models/Booking.swift:Booking]`: `id` (the client-chosen `clientBookingId`), `coachId`,
   `coachName`, `coachDeleted?`, `bookerId`, `bookerName`, `bookerDeleted?`, `offer` (a snapshot), `startsAt`,
-  `endsAt`, `status`, `cancelledBy?`, `note?`, `types`, `locationName`, `latitude`, `longitude`, since 2026-12-11
+  `endsAt`, `status`, `cancelledBy?`, `note?`, `types`, `locationName` (`String?` since 2026-12-13, the
+  corrections round: the coach's venue as it was at the request, absent when the coach had none), `latitude`,
+  `longitude`, since 2026-12-11
   (Phase 2) `meetingPoint: String?` (a `let`), `timeZone`,
   `createdAt`, `answeredAt?`, `reviewed`, `canReview`, `sessionsTogether?`. `init` from a coach's snapshot (a pending
-  request). Computed `coordinate`, `place`, `zone`, `isCoachDeleted`, `isBookerDeleted`, `isNewClient`;
+  request). Computed `coordinate`, `place` (gone 2026-12-13: `venue` and the rest of `Booking+Venue.swift`, at
+  the end of this section), `zone`, `isCoachDeleted`, `isBookerDeleted`, `isNewClient`;
   `role(of:)`, `hasStarted(now:)`, `hasEnded(now:)`, `status(now:)`, `canCancel(now:)`, `canAnswer(now:)`,
   `holdsTime(now:)`; copy-returning `approving(at:)`, `declining(at:)`, `cancelling(by role: BookingRole)` (since
   2026-12-07, slice Y6a; it was `cancelling(by:at:)`), `markingReviewed()`,
@@ -331,12 +371,32 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.meetingPointIssues`]. From `PlacePickingDraft`
   (`lily/Features/Events/Models/PlacePickingDraft.swift`): `placeChosen`, `placeSuggestionQuery`,
   `composedLocationName`, `locationDetailReserve`, `apply(_ suggestion: PlaceSuggestion)`, `pickSpot(_ spot:
-  Coordinate?)` and, the draft being `Equatable`, `isUserEdit(since:)`.
+  Coordinate?)` and, the draft being `Equatable`, `isUserEdit(since:)`. Since 2026-12-13 (the corrections
+  round) the draft is `Hashable, Sendable` alone and no `PlacePickingDraft`: `locationName`, `locationDetail`,
+  `spotPickedOnMap`, `suggestedName`, `trimmedLocationName`, `composedLocationName`, `placeIssues` and
+  `Issue.placeNameMissing` are gone; in their place `var area: CoachAreaDraft` (which is the
+  `PlacePickingDraft`), `var venueName: String`, `var storedVenueName: String?`, `var suggestedVenueName:
+  String?`, the computed `coordinate: Coordinate?` (the area's spot, read-only), `trimmedVenueName: String?`,
+  `areaIssues`, `venueSpotIssues`, `venueIssues` (each `[Issue]`) and `Issue.venueSpotNotSet`; `Issue` is still
+  twenty cases, the route's seventeen with it
+  [`lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.area`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueName`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.trimmedVenueName`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.areaIssues`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueSpotIssues`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueIssues`].
 - `[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.toggle(_:)]` (2026-12-07, slice Y4): a
   `nonisolated extension CoachDraft`. `canAddSport`, `canAddOffer`, `canAddRule`, `canRemoveOffer`; `mutating
   toggle(_ sport: EventType)`, `mutating put(_ offer: CoachOffer)`, `mutating removeOffer(id: String)`, `mutating
   put(_ rule: WeeklyHours, at index: Int?)`, `mutating removeRule(at index: Int)`; `hasSameContent(as other:
-  CoachDraft) -> Bool`. Same file: on `[CoachOffer]`, `hasRoom: Bool`; on `[WeeklyHours]`, `hasRoom: Bool` and
+  CoachDraft) -> Bool`; since 2026-12-13 (the corrections round) also `venueNameIsTyped: Bool`, `mutating
+  pickArea(_ suggestion: PlaceSuggestion)` and `isUserEdit(since pristine: CoachDraft) -> Bool` (since
+  2026-12-15 also `meetingPointIsTyped: Bool`, and on the draft itself `storedMeetingPoint: String?`: the
+  item of that date at the end of this section)
+  [`lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.pickArea(_:)`,
+  `lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.venueNameIsTyped`,
+  `lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.isUserEdit(since:)`]. Same file: on
+  `[CoachOffer]`, `hasRoom: Bool`; on `[WeeklyHours]`, `hasRoom: Bool` and
   `normalized: [WeeklyHours]`
   [`lily/Features/Coaches/Models/CoachDraft+Editing.swift:hasRoom`].
 - `[lily/Features/Coaches/Models/CoachOfferDraft.swift:CoachOfferDraft]` (2026-12-07, slice Y4): `Hashable,
@@ -374,8 +434,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `BookingRequestPayload` is `clientBookingId`, `offerId`, `startsAt`, `note: String?` and, since 2026-12-07
   (slice Y5), `minutes: Int` and `price: Price?`
   [`lily/Features/Coaches/Models/CoachPayloads.swift:BookingRequestPayload`]. `SaveCoachPayload` is `headline`,
-  `about: String?`, `types`, `locationName`, `latitude`, `longitude`, since 2026-12-11 (Phase 2) `meetingPoint:
-  String?`, `timeZone`, `offers`, `weeklyHours` and `listed`. Since 2026-12-12 (Phase 3) three more bodies in
+  `about: String?`, `types`, `locationName` (`String?` since 2026-12-13, the corrections round: the draft's
+  `trimmedVenueName`, left out for a coach without a venue), `latitude`, `longitude`, since 2026-12-11 (Phase 2)
+  `meetingPoint: String?`, `timeZone`, `offers`, `weeklyHours` and `listed`. Since 2026-12-12 (Phase 3) three more bodies in
   the same file, each `Encodable, Equatable, Sendable`: `ProposeTimePayload` (`let startsAt: Date`, the
   memberwise `init`), `ProposalAnswerPayload` (`let proposalId: String`, `init?(proposalID: String?)`) and
   `SessionNotesPayload` (`let summary: String`, `let homework: String?`, `init(draft: SessionNotesDraft)`): the
@@ -427,7 +488,13 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `hasPrevious(at now: Date, calendar: Calendar) -> Bool`, `hasNext(at now: Date) -> Bool` and
   `isOnAnotherClock(than other: TimeZone) -> Bool`
   [`lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.hasNext(at:)`,
-  `lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.isOnAnotherClock(than:)`].
+  `lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.isOnAnotherClock(than:)`]. Since 2026-12-13
+  (the corrections round) two more: `pageable(at now: Date, calendar: Calendar) -> [WeekSpan]` and
+  `query(through last: WeekSpan, in coachZone: TimeZone) -> (from: CalendarDay, days: Int)`
+  [`lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.pageable(at:calendar:)`,
+  `lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.query(through:in:)`]. Since 2026-12-14
+  (after the judges looked) one more: `choice(_ start: Date?) -> Date?`
+  [`lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.choice(_:)`].
 - `[lily/Features/Coaches/Models/CoachesSegment.swift:CoachesSegment]` (2026-12-06, slice Y2): `Hashable,
   CaseIterable, Sendable`, three cases in the picker's order: `find`, since 2026-12-07 (slice Y3) `mySessions`
   and, since slice Y4 the same day, `coaching`; `static offered(isCoach:) -> [CoachesSegment]`, `title` and,
@@ -439,7 +506,8 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `judged(in:) -> CoachFilter` and, since 2026-12-10, `activeCount: Int`.
 - `[lily/Features/Coaches/Models/CoachFilterLine.swift:CoachFilterLine]` (2026-12-10): `Equatable, Sendable`.
   `init(_ filter: CoachFilter, locale: Locale = AppLocale.locale)`, `let parts: [String]`, `text: String`.
-  Find's filter in words, for the line that says it is on (`FilterLineBar`,
+  Find's filter in words, for the section that says it is on (`ActiveFilterSection` since 2026-12-13, the
+  corrections round; `FilterLineBar` until then, a file that is gone;
   [`../../../Core/UI/Components/EGM.md`](../../../Core/UI/Components/EGM.md)); read through
   `CoachListViewModel.filterLine` (`lily/Features/Coaches/ViewModels/CoachListViewModel+Filter.swift`).
 - `[lily/Features/Coaches/Models/PersistedCoachFilter.swift:PersistedCoachFilter]` (2026-12-06): `Codable,
@@ -585,7 +653,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   raw value); on `[SessionAction]`, `rows(of perRow: Int) -> [[SessionAction]]`. Same file: `SessionCancel`
   (`Equatable, Sendable`, `request | session`), `SessionConfirmation` (over `String`, `Identifiable, Sendable`,
   `cancelSession | declineRequest` and, since Phase 3, `declineProposal | withdrawProposal`, `id` the raw
-  value) and a `nonisolated extension Booking`:
+  value; since 2026-12-13, the corrections round, also `cancelRequest`, and `SessionCancel` has `confirmation:
+  SessionConfirmation`
+  [`lily/Features/Coaches/Models/SessionAction.swift:SessionCancel.confirmation`]) and a `nonisolated extension Booking`:
   `sessionActions(as role: BookingRole, now: Date, offersChat: Bool) -> [SessionAction]` (since 2026-12-12,
   Phase 3; it was `sessionActions(now: Date, offersChat: Bool)`, without the side), `sessionCancel(for role:
   BookingRole, now: Date) -> SessionCancel?` and `isAnswerable(by role: BookingRole, now: Date) -> Bool`
@@ -597,7 +667,8 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
 - `[lily/Features/Coaches/Models/SessionCalendarDraft.swift:Booking.calendarDraft(for:)]` (2026-12-11): a
   `nonisolated extension Booking`. `calendarDraft(for role: BookingRole) -> CalendarDraft`; `CalendarDraft`
   (`title`, `locationName`, `coordinate`, `start`, `end`, `timeZone`, `Hashable, Sendable`) is Core's
-  (`lily/Core/System/Models/CalendarDraft.swift`).
+  (`lily/Core/System/Models/CalendarDraft.swift`); since 2026-12-13 (the corrections round) its `locationName`
+  and `coordinate` are optional, both absent for an event without a place.
 - `[lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline]` (2026-12-11): a caseless `nonisolated
   enum` with `static steps(for booking: Booking, role: BookingRole, now: Date) -> [SessionStep]`. Same file:
   `SessionStep`, `Equatable, Identifiable, Sendable`, with `let kind: Kind`, `let isDone: Bool`, `let date:
@@ -780,6 +851,103 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
 - `[lily/Features/Coaches/Models/CoachDestinations.swift:CoachScheduleDestination]` (2026-12-12, Phase 4): `let
   coach: Coach`, `let offerID: String?`; `init(coach: Coach, offerID: String? = nil)`, so every earlier
   maker of the value compiles and opens on the coach's first offer as before.
+- `[lily/Features/Coaches/Models/Coach+Venue.swift:Coach.venue]` (2026-12-13, the corrections round): a
+  `nonisolated extension Coach`. `venueName: String?`, `venue: EventLocation?`, `placeLine: String`, `areaSpot:
+  Coordinate?` and `shownDistance(from origin: Coordinate?) -> Measurement<UnitLength>?`
+  [`lily/Features/Coaches/Models/Coach+Venue.swift:Coach.venueName`,
+  `lily/Features/Coaches/Models/Coach+Venue.swift:Coach.placeLine`,
+  `lily/Features/Coaches/Models/Coach+Venue.swift:Coach.areaSpot`,
+  `lily/Features/Coaches/Models/Coach+Venue.swift:Coach.shownDistance(from:)`].
+- `[lily/Features/Coaches/Models/Booking+Venue.swift:Booking.venue]` (2026-12-13, the corrections round): a
+  `nonisolated extension Booking`. `venueName: String?`, `venue: EventLocation?`, `awaitsPlace(now: Date) ->
+  Bool` and `placeLine(now: Date) -> String?`
+  [`lily/Features/Coaches/Models/Booking+Venue.swift:Booking.venueName`,
+  `lily/Features/Coaches/Models/Booking+Venue.swift:Booking.awaitsPlace(now:)`,
+  `lily/Features/Coaches/Models/Booking+Venue.swift:Booking.placeLine(now:)`].
+- `[lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft]` (2026-12-13, the corrections round): a
+  `nonisolated struct`, `Hashable, Sendable, PlacePickingDraft`. `var locationName: String` (what the search
+  field holds), `var locationDetail: String`, `var coordinate: Coordinate?`, `var spotPickedOnMap: Bool`, `var
+  suggestedName: String?`, `private(set) var stored: StoredSpot?`, `private(set) var suggestionIsVenue: Bool`;
+  `init()`, `init(stored coordinate: Coordinate, hasVenue: Bool)`; `mutating pick(_ suggestion:
+  PlaceSuggestion)`; `isChosen: Bool`, `pinsVenue: Bool`. Nested `StoredSpot` (`Hashable, Sendable`, `let
+  coordinate: Coordinate`, `let hasVenue: Bool`). From `PlacePickingDraft`
+  (`lily/Features/Events/Models/PlacePickingDraft.swift`): `placeChosen`, `placeSuggestionQuery`,
+  `apply(_:)`, `pickSpot(_:)`, `isUserEdit(since:)`
+  [`lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.pick(_:)`,
+  `lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.isChosen`,
+  `lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.pinsVenue`].
+- `[lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.storedSpot(_:)]` (2026-12-13, the corrections
+  round): a `nonisolated extension CoachDraft`. `storedSpot(_ spot: Coordinate) -> Coordinate` and `isStored(_
+  spot: Coordinate, as stored: Coordinate) -> Bool`
+  [`lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.isStored(_:as:)`].
+- `[lily/Features/Coaches/Models/NamedArea.swift:NamedArea]` (2026-12-13, the corrections round): `Hashable,
+  Sendable`; `let coordinate: Coordinate`, `let name: String`.
+- `[lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks]` (2026-12-13, the corrections round): a `nonisolated
+  struct`, `Sendable`, with an empty `init()`. `state(of week: WeekSpan) -> CoachScheduleState`, `grid(of week:
+  WeekSpan) -> WeekGrid?`, `isFresh(_ week: WeekSpan, at version: Int) -> Bool`, `read(showing week: WeekSpan,
+  next: WeekSpan?, at version: Int, in coachZone: TimeZone) -> StartsRead?`, `readAhead(of ahead: WeekSpan?,
+  showing week: WeekSpan, at version: Int, in coachZone: TimeZone) -> StartsRead?`, `mutating keep(_ slots:
+  [CoachSlot], of read: StartsRead, at version: Int, horizon: Date)`, `mutating fail(_ read: StartsRead)` and
+  `renewed() -> KeptWeeks`. Same file: `StartsRead`, `Hashable, Sendable`, with `let week: WeekSpan`, `let
+  following: WeekSpan?`, `let from: CalendarDay`, `let days: Int`, `let isAhead: Bool` and `weeks: [WeekSpan]`
+  [`lily/Features/Coaches/Models/KeptWeeks.swift:StartsRead`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.read(showing:next:at:in:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.readAhead(of:showing:at:in:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.keep(_:of:at:horizon:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.fail(_:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.renewed()`].
+- `[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight]` (2026-12-13, the corrections
+  round): a `nonisolated struct`, `Equatable, Sendable`. Nested `Stand` (`Hashable, Sendable`, `half | whole`);
+  `private(set) var offersWholeAlone: Bool`, `private(set) var isWhole: Bool`; `init(offersPackChoice: Bool)`;
+  `static rest(halfHoldsTheForm: Bool) -> Stand`, `offered(halfHoldsTheForm: Bool) -> Set<Stand>`,
+  `stand(halfHoldsTheForm: Bool) -> Stand`, `mutating holds(packChoice: Bool, sent: Bool)` and `mutating
+  dragged(to stand: Stand, sent: Bool) -> Bool` (since 2026-12-15 `dragged(to stand: Stand, sent: Bool, held:
+  Bool = false) -> Bool`)
+  [`lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.offered(halfHoldsTheForm:)`,
+  `lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.holds(packChoice:sent:)`,
+  `lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.dragged(to:sent:)`].
+- `[lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding]` (2026-12-13, the corrections round): a
+  `nonisolated struct`, `Equatable, Sendable`. `let text: String`, `let signal: Signal`; nested `Signal`
+  (`Equatable, Sendable`, `confirmed | waiting | finished | calledOff | unnamed`); the memberwise `init` and,
+  in a `nonisolated extension`, `init(booking: Booking, now: Date)` and `static waiting(_ text: String) ->
+  SessionStanding`
+  [`lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding.init(booking:now:)`,
+  `lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding.waiting(_:)`].
+- `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion]` (2026-12-13, the
+  corrections round): a `nonisolated struct`, `Equatable, Sendable`. `let title`, `let message`, `let
+  confirmTitle`, `let keepTitle` (each a `String`); `init(for cancel: SessionCancel, as role: BookingRole)` and
+  `init(for booking: Booking)` (since 2026-12-15 the same file also holds `Booking.standsAs(_:)`, the item of
+  that date at the end of this section)
+  [`lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion.init(for:as:)`,
+  `lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion.init(for:)`].
+- `[lily/Features/Coaches/Models/SessionsAgenda.swift:FoldedSessions]` (2026-12-13, the corrections round): a
+  `nonisolated enum`, `Hashable, CaseIterable, Sendable`, `calledOff | past`. On `SessionsAgenda`:
+  `bookings(in section: FoldedSessions) -> [Booking]` and `cards: [[String]]`
+  [`lily/Features/Coaches/Models/SessionsAgenda.swift:SessionsAgenda.bookings(in:)`,
+  `lily/Features/Coaches/Models/SessionsAgenda.swift:SessionsAgenda.cards`]. The Coaching pane's two layouts
+  have a `cards: [[String]]` each
+  [`lily/Features/Coaches/Models/CoachingAgenda.swift:CoachingAgenda.cards`,
+  `lily/Features/Coaches/Models/CoachingToAnswer.swift:CoachingToAnswer.cards`].
+- `[lily/Features/Coaches/Models/CoachPageShare.swift:CoachPageShare]` (2026-12-13, the corrections round): a
+  `nonisolated enum`, `Equatable, Sendable`, `awaited | none | link(ShareRequest) | sheet`; `isOffered: Bool`,
+  `isReady: Bool`. Same file: `static ShareRequest.coachPage(_ link: URL, coachID: String) -> ShareRequest`
+  (`ShareRequest` is `lily/Core/UI/Interfaces/SharePresenting.swift`'s,
+  [`../../../Core/UI/Interfaces/EGM.md`](../../../Core/UI/Interfaces/EGM.md))
+  [`lily/Features/Coaches/Models/CoachPageShare.swift:ShareRequest.coachPage(_:coachID:)`].
+- `[lily/Features/Coaches/Models/FindFilterForm.swift:FindFilterForm]` (2026-12-13, the corrections round): a
+  `nonisolated struct`, `Equatable, Sendable`. `var isPresented = false`; `mutating paneChanged(to pane:
+  CoachesSegment)` [`lily/Features/Coaches/Models/FindFilterForm.swift:FindFilterForm.paneChanged(to:)`].
+- `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:)]` (2026-12-15, the last
+  wave): in a `nonisolated extension Booking` of the question's file, `func standsAs(_ asked: Booking) ->
+  Bool`.
+- `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.storedMeetingPoint]` (2026-12-15, the last wave):
+  `var storedMeetingPoint: String?`, set by `init(coach:)` to the stored coach's meeting point and never on
+  the wire; in the editing extension, computed `meetingPointIsTyped: Bool`
+  [`lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.meetingPointIsTyped`]. `pickArea(_:)`
+  and `hasSameContent(as:)` keep their signatures.
+- `[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.dragged(to:sent:held:)]`
+  (2026-12-15, the last wave): `mutating func dragged(to stand: Stand, sent: Bool, held: Bool = false) ->
+  Bool`; the two-argument call of 2026-12-13 still compiles and means `held: false`.
 
 ## Invariants
 
@@ -810,9 +978,16 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   know reads as GMT through `zone`, and the instants still hold. Since 2026-12-11 (Phase 2) `meetingPoint` and
   `invitationText` are two of those optional keys, and `Booking.meetingPoint` a third: an answer of a backend
   that knows none of them decodes with each `nil`, and a coach or a booking encoded again (a snapshot) leaves an
-  absent one out.
+  absent one out. Since 2026-12-13 (the corrections round) `locationName` is one more optional key, on `Coach`
+  (`decodeIfPresent`) and on `Booking`: a coach without a venue, and a booking made with one, arrive without
+  the key and are encoded again without it, never with `null` or an empty string; `latitude` and `longitude`
+  stay required. A build of `6674ffa` or before decodes `locationName` as required and fails on such a coach
+  or booking, a whole list with it, which is the roll-out gate (the items of 2026-12-13 at the end of this
+  section).
 - `[lily/Features/Coaches/Models/Coach.swift:Coach.meetingPoint]` (2026-12-11, Phase 2): where exactly the coach
-  meets people at their place ("Clubhouse door, court 3"); absent when none is set. It is the coach's to set,
+  meets people at their place ("Clubhouse door, court 3"); absent when none is set (and, since 2026-12-13, the
+  corrections round, never there without a venue: the app sends none beside no venue and the backend refuses
+  one). It is the coach's to set,
   with the rest of what a save replaces, and anyone's to read. `Booking.meetingPoint` is the coach's as it was
   at the request: `Booking.init(id:coach:bookerId:bookerName:offer:startsAt:note:createdAt:)` copies it with the
   place and the zone, it is a `let`, and no copy-returning function moves it, so a meeting point the coach
@@ -951,7 +1126,13 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   meeting point as `trimmedMeetingPoint` (a blank field against a coach with none), and is false without a
   spot. Since 2026-12-08 (slice Y7) these are the rules of the coach's route alone: the name is not that route's,
   so `issues` never holds one of the three name cases (a draft with a blank name has no issue here) and
-  `matches(_:)` does not compare the name; `nameIssues` judges it.
+  `matches(_:)` does not compare the name; `nameIssues` judges it. Since 2026-12-13 (the corrections round) the
+  place's part reads otherwise: a spot the coach chose is required (the area), a venue's name is optional and at
+  most 120 as it travels (`venueName`, trimmed; nothing is composed), a named venue needs a spot chosen as a
+  venue's, and the meeting point is judged only with a venue. The order is the sports, the two texts, the
+  offers, `areaIssues`, `venueSpotIssues`, `venueIssues`, `meetingPointIssues`, the hours. `matches(_:)`
+  compares the venue's name as `trimmedVenueName` against `Coach.venueName` and the spot by
+  `isStored(_:as:)`, not by equality (the items of 2026-12-13 at the end of this section).
 - `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.nameIssues]` (2026-12-08, slice Y7): what the name
   the coach is listed under breaks, at most one issue. `.nameIsPlaceholder` when the trimmed name is exactly
   `AppConfig.DisplayName.backendDefault` ("Player"), the name every account starts under: the backend never
@@ -978,7 +1159,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   address beside an unchosen spot is `.placeNameMissing` alone. `composedLocationName` is the trimmed address,
   then the trimmed detail after a comma when there is one, and empty without an address. `spotPickedOnMap` and
   `suggestedName` never reach the wire. Since 2026-12-11 (Phase 2) `placeIssues` is internal (`private` until
-  then) and is the place's name and spot alone: it never holds `.meetingPointTooLong`.
+  then) and is the place's name and spot alone: it never holds `.meetingPointTooLong`. (Superseded 2026-12-13,
+  the corrections round: `placeIssues`, `.placeNameMissing`, the detail line and `composedLocationName` are
+  gone from the coach's draft. The picking rules above are `CoachAreaDraft`'s now, and the draft judges the
+  place in three parts, `areaIssues`, `venueSpotIssues` and `venueIssues`; see the items of 2026-12-13 at the
+  end of this section.)
 - `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.meetingPointIssues]` (2026-12-11, Phase 2):
   `meetingPoint` is where exactly the coach meets people at the place, as typed; a blank one is none. Its one
   rule is its length: `.meetingPointTooLong` when the trimmed text holds more than
@@ -990,7 +1175,12 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   for a blank one, which the wire leaves out. The field counts in `hasSameContent(as:)` as every field but the
   place's two bookkeeping ones does, so a typed meeting point is something to save
   [`lily/Config/AppConfig+CoachContact.swift:meetingPointLimit`,
-  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.trimmedMeetingPoint`].
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.trimmedMeetingPoint`]. Since 2026-12-13 (the
+  corrections round) a meeting point goes only with a venue: `trimmedMeetingPoint` is `nil` while
+  `trimmedVenueName` is, whatever the field holds, so without a venue it is neither sent nor judged
+  (`meetingPointIssues` counts `trimmedMeetingPoint`), and one typed beside no venue on both sides is no
+  content to `hasSameContent(as:)`. The place page's own hint reads `areaIssues`; `issues` holds the meeting
+  point's issue between the venue's and the hours'.
 - `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.init(coach:)]` (2026-12-07, slice Y4): the stored
   coach for an edit. `locationName` is the stored name whole (a detail it carries stays part of the address) and
   `locationDetail` starts empty; `spotPickedOnMap` is true and `suggestedName` `nil`, since the stored spot is
@@ -1002,7 +1192,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Since 2026-12-11 (Phase 2) `init(coach:)` fills
   `meetingPoint` with the stored coach's, empty where the coach has none, and `init(timeZone:)` starts with an
   empty one; a draft made from a coach whose meeting point is then emptied no longer `matches(_:)` that coach,
-  so clearing it is a change a save lands.
+  so clearing it is a change a save lands. Since 2026-12-13 (the corrections round) the place is filled
+  otherwise: `area` is `CoachAreaDraft(stored: coach.coordinate, hasVenue: coach.venueName != nil)`, a spot that
+  reads as chosen and pins a venue only for a coach stored with one; `venueName` and `storedVenueName` are the
+  stored coach's venue (an empty field and `nil` for a coach without one); there is no `locationName`,
+  `locationDetail`, `spotPickedOnMap` or `suggestedName` on the draft.
 - `[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.toggle(_:)]` (2026-12-07, slice Y4): the
   edits the wizard and the editors behind the dashboard share, one rule each. A tap on a chosen sport lets it
   go; another sport joins the end while `canAddSport` (fewer than the upper bound of
@@ -1033,7 +1227,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   Y4): equal once `spotPickedOnMap` and `suggestedName` are taken from the other draft; every other field counts,
   `locationDetail` and `listed` included and, since 2026-12-08 (slice Y7), `displayName`, untrimmed. It is how an
   edit brought back to the stored coach reads as nothing to save, and how a changed name alone is something to
-  save ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  save ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Since 2026-12-13 (the corrections round) what is taken
+  from the other draft is everything that never reaches the wire: the whole `area` but its spot (the words that
+  found it, how it was chosen), `storedVenueName` and `suggestedVenueName`, and the meeting point where neither
+  draft names a venue (since 2026-12-15 also `storedMeetingPoint`: whose words the meeting point is, is no
+  content). The area's spot, the venue's name and every other field count.
 - `[lily/Features/Coaches/Models/CoachOfferDraft.swift:CoachOfferDraft.issues]` (2026-12-07, slice Y4): in the
   order the page shows its fields: `.nameMissing` for a blank name, `.nameTooLong` past the upper bound of
   `AppConfig.Coaches.offerNameLength` (60, `wireLength` of the trimmed name), then at most one of the price's:
@@ -1097,7 +1295,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `null`; the route replaces everything a coach may set, so a save without the key leaves the coach with no
   meeting point. `init?(draft:)` judges nothing: a meeting point over its limit still makes a payload, and
   callers ask the draft's `issues` first. The usual invitation has no key here; it travels as
-  `CoachInvitationPayload`.
+  `CoachInvitationPayload`. Since 2026-12-13 (the corrections round) `locationName` is `String?`, the draft's
+  `trimmedVenueName`: a coach without a venue sends no `locationName` key at all (omitted, never `null` or
+  empty), and with it no `meetingPoint`; `latitude` and `longitude` are always sent, the area's spot as the
+  draft holds it, and the backend keeps the spot of a coach without a venue coarse. Nothing is composed any
+  more: the coach's draft has no detail line.
 - `[lily/Features/Coaches/Models/Coach.swift:Coach.saving(_:at:named:)]` (2026-12-08, slice Y7; it was
   `saving(_:at:)`): the owner's save as the mock applies it. Everything a coach may set is the draft's, trimmed
   as the payload trims it, with `availableDays` read off the draft's weekly hours; the id, `deleted`, the
@@ -1105,7 +1307,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   one is given, the account's as it stands at the save, and stays the stored one for `nil`, the default. It
   never reads `draft.displayName`. Since 2026-12-11 (Phase 2) the meeting point is the draft's
   `trimmedMeetingPoint`, a blank one being none, and `invitationText` stays as the coach holds it: the usual
-  invitation is not the save's to set.
+  invitation is not the save's to set. Since 2026-12-13 (the corrections round) the venue is the draft's
+  `trimmedVenueName`, a blank one being none, the meeting point is kept only with a venue, and the spot is not
+  `coordinate` as handed in but `draft.storedSpot(coordinate)`: a venue's spot as it came, an area's rounded to
+  `AppConfig.Coaches.areaDecimals`, as the backend keeps it
+  [`lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.storedSpot(_:)`].
 - `[lily/Features/Coaches/Models/CoachSaveOutcome.swift:CoachSaveOutcome]` (2026-12-08, slice Y7): how a save of
   the caller's coach ended. `.stored(Coach)`: the backend holds the coach as it answered. `.nameRequired`: the
   backend wants the account to have a display name of its own first (`DISPLAY_NAME_REQUIRED`); the failure was
@@ -1291,7 +1497,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   number and reaches into no view); and the chosen days as one part, in the week's order
   (`CoachWeekdays.ordered()`), each by `CoachWeekdays.shortName(_:locale:)`, joined by the shared
   `AppBranding.Events.listSeparator` (", "). `text` joins the parts with `AppBranding.Events.captionSeparator`
-  and is one line: the screen truncates what does not fit. The parts are the five criteria `activeCount`
+  and is one line of words: the screen truncates what does not fit (since 2026-12-13, the corrections round,
+  the section that draws it, `ActiveFilterSection`, wraps it and cuts what still does not fit). The parts are
+  the five criteria `activeCount`
   counts, so the line names as many as the button's count says
   [`lily/Features/Coaches/Models/CoachFilterLine.swift:CoachFilterLine.text`].
 - `[lily/Features/Coaches/Models/PersistedCoachFilter.swift:PersistedCoachFilter.filter]` (2026-12-06): every key
@@ -1544,7 +1752,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   the about's and, since 2026-12-08 (slice Y7), the three name issues on `about`, where the name field stands,
   the five offer issues on `offers`, the four place issues (`.placeNotChosen` among
   them) and, since 2026-12-11 (Phase 2), `.meetingPointTooLong` on `place`, whose page holds the meeting
-  point's field, the two hours issues on `hours`; it never answers a pushed page, nor `intro`, `preview` or
+  point's field (since 2026-12-13, the corrections round, the five on `place` are `.placeNameTooLong`,
+  `.coordinateMissing`, `.placeNotChosen`, `.venueSpotNotSet` and `.meetingPointTooLong`; `.placeNameMissing`
+  is gone), the two hours issues on `hours`; it never answers a pushed page, nor `intro`, `preview` or
   `done`, none of which holds a field
   [`lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.owning(_:)`,
   `lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.walk`].
@@ -1605,7 +1815,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   the id `AppConfig.Coaches.draftPreviewID` ("draft-preview": never sent, and nothing links to it), named
   `trimmedDisplayName`, created at `now` in the draft's zone, takes the draft by the mock's own transition
   (`Coach.saving(_:at:named:)` without a name), so every field reads as a save would store it: the texts
-  trimmed, the place name as composed, the offers trimmed, `availableDays` off the weekly hours and, since
+  trimmed, the place name as composed (since 2026-12-13, the corrections round: the venue's name trimmed, none
+  for a blank one, and the spot as a save keeps it, so a preview without a venue stands at the area's rounded
+  spot and carries no meeting point), the offers trimmed, `availableDays` off the weekly hours and, since
   2026-12-11 (Phase 2), the meeting point trimmed, none for a blank one. Nobody
   reviewed it and it has had no session (`isNew`, the rating `.none`, `sessionCount` 0). `nextFreeAt` is the
   next free start the general hours give by the backend's slot rule: a `SlotCalendar` over the coach's zone and
@@ -1619,7 +1831,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   on the Coaching pane's line of today's hours: the booking, and whether it is over at the agenda's moment,
   which dims its row. `id` is the booking's, so a row is the same row once it is over. `facts` is who comes,
   what for and where, which the row draws after the start: `shownBookerName`, the snapshot offer's name and
-  `locationName`, joined by `AppBranding.Groups.caption` ("Ola · Lesson · Park Tennis Club"). The rows are made
+  `locationName`, joined by `AppBranding.Groups.caption` ("Ola · Lesson · Park Tennis Club"; since 2026-12-13,
+  the corrections round, the third part is `Booking.venueName`, and a session without a venue says who and
+  what for alone). The rows are made
   by `CoachingAgenda.init(bookings:now:calendar:)`
   [`lily/Features/Coaches/Models/CoachingTodayRow.swift:CoachingTodayRow.facts`]. Since 2026-12-12 (Phase 3)
   a row also carries the new time that stands for its session, as the coach reads it: `proposal`, the
@@ -1683,7 +1897,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   which is the caller's to judge (a build without chat, an account that is gone,
   [`../Services/EGM.md`](../Services/EGM.md)); then `directions` and `calendar` only while the session can
   still take place, which is while the booking is not `isOver(now:)`: a request before its start and a
-  confirmed session until it ends, one under way included. A declined, a cancelled, an expired and a finished
+  confirmed session until it ends, one under way included (since 2026-12-13, the corrections round,
+  `directions` only for a booking with a `venue`: a session without one offers the calendar and no way
+  there, since its spot is the centre of an area). A declined, a cancelled, an expired and a finished
   booking offer the conversation alone, and nothing at all without it. `rows(of:)` cuts the actions into the
   grid's rows, `perRow` to each in order, with what is left over in a last, shorter row; there are no rows for
   a `perRow` under one, nor for no action
@@ -1698,14 +1914,19 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `role`'s side may call off at the page's foot. `nil` unless `canCancel(now:)`, pending or approved before the
   start. A confirmed session is `.session` for either side: the other side is told and the time is freed, so
   the page asks first. An unanswered request is `.request` for the person who booked, withdrawn at the tap
-  since the coach gets no notice of it, and `nil` for the coach, who answers a request instead; a side this
+  since the coach gets no notice of it (superseded 2026-12-13, the corrections round: the coach is told of a
+  withdrawal now, so a request's withdrawal asks first too; `SessionCancel.confirmation` is the question the
+  foot raises, `.cancelRequest` for `.request` and `.cancelSession` for `.session`, and `SessionCancelQuestion`
+  words both), and `nil` for the coach, who answers a request instead; a side this
   build cannot name reads as the booker's. `isAnswerable(by:now:)` is whether the page offers Approve and
   Decline: to `.coach` alone, while `canAnswer(now:)`. The answers and the cancel turn at the instant of the
   start, the grid's two at the instant the booking is over, and not a second before. `SessionConfirmation`
   names the two writes that cannot be taken back and wait for the caller's word, `cancelSession` and
   `declineRequest` (two until 2026-12-12; since Phase 3 of that day four, with `declineProposal`, turning
   down the new time the other side proposed, and `withdrawProposal`, taking back the new time the caller
-  proposed; accepting a proposed time asks nothing); its `id` is the raw value, so it is an alert's item
+  proposed; accepting a proposed time asks nothing; five since 2026-12-13, the corrections round, with
+  `cancelRequest`, taking back a request the coach has not answered); its `id` is the raw value, so it is an
+  alert's item
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
   [`lily/Features/Coaches/Models/SessionAction.swift:Booking.isAnswerable(by:now:)`,
   `lily/Features/Coaches/Models/SessionAction.swift:SessionConfirmation`].
@@ -1713,7 +1934,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   session as a calendar event for the side `role` is on. The title is
   `AppBranding.Coaches.Notice.session(offer:with:)` over the snapshot offer's name and the counterpart's name
   ("Private lesson with Marta Kowalska" for the person who booked; the coach reads the booker's name); the
-  place is the booking's `locationName` and `coordinate`; it runs from `startsAt` to `endsAt` and is kept in
+  place is the booking's `locationName` and `coordinate` (since 2026-12-13, the corrections round, the
+  booking's `venue`, by name and by spot; a session without a venue makes a draft with neither, an event
+  without a place); it runs from `startsAt` to `endsAt` and is kept in
   the coach's zone (`zone`), so it reads right on a device elsewhere. The draft is a value: the system's editor
   is filled in with it, and the user saves or discards it there
   ([`../../../Core/System/EGM.md`](../../../Core/System/EGM.md)).
@@ -1769,7 +1992,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   (2026-12-11, Phase 2): the invitation a sheet opens with for a request. The generated line is
   `AppBranding.Coaches.ApproveInvite.greeting(name:day:time:place:)` (the key "Hi %@, see you on %@ at %@ at
   %@."): the name is `Booking.bookerFirstName`, the day `format.spelledDay(_:)` and the time `format.time(_:)`
-  of the booking's `startsAt`, the place the booking's `locationName`; the meeting point is not in the line.
+  of the booking's `startsAt`, the place the booking's `locationName`; the meeting point is not in the line
+  (since 2026-12-13, the corrections round, `place` is `String?` and is the booking's `venueName`: for a
+  session without a venue the line is the key "Hi %@, see you on %@ at %@." and names no place).
   `particulars` are the name, the day and the time as the line words them, each whole, and not the place: what
   the line says of this person and this session alone. The day and the time are worded in the locale and on
   the clock of `format`, which the sheet makes the app's language and the coach's zone
@@ -1822,7 +2047,11 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   nothing else. The URL must stand on the app's own ground by `AssociatedLink.parts(of:)`
   ([`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)): the scheme
   `AppConfig.AssociatedLinks.scheme` (`https`) and the host `AppConfig.AssociatedLinks.host` (`api.iskra.red`)
-  in whatever letter case, no port, no user and no password. Its path, read percent-encoded as it was written,
+  in whatever letter case, no port, no user and no password (since 2026-12-13, the corrections round: `host`
+  is `iskra.red`, the site's, which every link the app writes stands on, and a link is accepted on any of
+  `AppConfig.AssociatedLinks.acceptedHosts`, `iskra.red` and `formerHost`, `api.iskra.red`, whose links are in
+  people's hands; so `init?(url:)` reads a coach link of either host and `url` writes `iskra.red` alone). Its
+  path, read percent-encoded as it was written,
   must begin with `AppConfig.CoachLinks.pathPrefix` (`/coach/`, in that letter case), and what follows must be
   an id and nothing more (`isCoachID(_:)`). So a path without an id, a slash after the id, a further segment,
   another first segment, `..` and every percent-encoded spelling of an id are no coach link, and nothing but
@@ -2187,6 +2416,259 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
 - `[lily/Features/Coaches/Models/CoachingAgenda.swift:Booking.offerLine]` (2026-12-12, Phase 4): the line
   reads as before ("Lesson · 60 min · €40"); its unbreakable spaces now come from `String.unbroken`, the helper
   the pack rows share, where the file replaced the spaces itself until Phase 4.
+- `[lily/Features/Coaches/Models/Coach.swift:Coach.locationName]` (2026-12-13, the corrections round): the wire
+  rule of the round. A coach's place travels flat, and of it the spot (`latitude`, `longitude`) is always
+  there and is what a coach is found by; `locationName` is the venue the coach works at and is absent for a
+  coach who agrees a place with each client, whose spot is then the centre of the area they work in. The key
+  is omitted, never `null`: on a coach read, on a booking (`Booking.locationName`, the coach's venue as it was
+  at the request), on the save (`SaveCoachPayload.locationName`) and on an inbox notice
+  ([`../../Inbox/Models/EGM.md`](../../Inbox/Models/EGM.md)). A build of `6674ffa` or before reads the key as
+  required and cannot decode a coach, a booking or a notice without it, so the roll-out is gated: Laurel, then
+  rose, then the app, and the new app on every phone before any coach is saved without a venue
+  (`docs/notes/coaches.md`, 2026-12-13). The other way round, this app against a Laurel from before the round
+  has a save without a venue refused with a bare `400`, which reads as the route's fallback
+  [`lily/Features/Coaches/Models/Booking.swift:Booking.locationName`,
+  `lily/Features/Coaches/Models/CoachPayloads.swift:SaveCoachPayload`].
+- `[lily/Features/Coaches/Models/Coach+Venue.swift:Coach.venue]` (2026-12-13, the corrections round): what the
+  screens read of a coach's place. `venueName` is `locationName` trimmed, a blank one reading as none. `venue`
+  is the venue as the map and Maps take it (`EventLocation` of the name and the spot) and `nil` for a coach
+  without one: a pin at the centre of an area would send people where nobody is. `placeLine` is what a request
+  says of the place before it is sent: the venue, else `AppBranding.Coaches.Place.agreedWithCoach` ("Place
+  agreed with the coach") (superseded 2026-12-14: else `AppBranding.Coaches.Place.toBeAgreed`, "Place to be
+  agreed", the words the session keeps once it is asked for; `agreedWithCoach` and its catalog key are gone,
+  see the bullet of that date at the end of this section). `areaSpot` is the spot whose surroundings say roughly where a coach without a venue
+  works, and `nil` for a coach with one, whose place has a name already. `distance(from:)` is meters to the
+  spot by the cards' one rule, which lives on `Coordinate` now
+  ([`../../../Core/Location/Models/EGM.md`](../../../Core/Location/Models/EGM.md)), and `nil` without the
+  user's position. `shownDistance(from:)` is how far a card and the page say the coach is: to a venue as
+  measured; to an area in whole steps of `AppConfig.Coaches.areaDistanceStepMeters` (1,000 m), rounded, and
+  never less than one step, since a finer figure would say more than the coarse spot does
+  [`lily/Features/Coaches/Models/Coach+Venue.swift:Coach.shownDistance(from:)`,
+  `lily/Features/Coaches/Models/Coach.swift:Coach.distance(from:)`,
+  `lily/Config/AppConfig+CoachArea.swift:areaDistanceStepMeters`].
+- `[lily/Features/Coaches/Models/Booking+Venue.swift:Booking.placeLine(now:)]` (2026-12-13, the corrections
+  round): a session's venue is read off the booking's snapshot of its coach's place, `venueName` and `venue` by
+  the rules above. `awaitsPlace(now:)` is true while the coach named no venue and the session can still take
+  place (not `isOver(now:)`). `placeLine(now:)` is what a card says of the place: the venue's name; else
+  `AppBranding.Coaches.Place.toBeAgreed` ("Place to be agreed") while `awaitsPlace`; nothing for a session
+  without a venue that is over. The app holds nothing that says a place was agreed, so the line stays for the
+  whole life of an approved session, also after the coach's invitation named a place: whether it should be
+  worded so that it is true in both states is an open call (`docs/notes/coaches.md`, 2026-12-13)
+  [`lily/Features/Coaches/Models/Booking+Venue.swift:Booking.awaitsPlace(now:)`].
+- `[lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.isChosen]` (2026-12-13, the corrections
+  round): where a coach works, as the place picker fills it. Only the spot is stored; `locationName` is what
+  the search field holds, finds the spot and never reaches the wire, whose `locationName` is the venue's, and
+  `locationDetail` is the picker's detail line, which a coach's pages do not offer. A coach is found by the
+  spot, so it must be their own choice: `isChosen` needs a spot and one of three things, `placeChosen` (set on
+  the map, or a tapped suggestion whose name still reads in the field), a suggestion whose name was cleared
+  from the field, or the stored coach's spot as it came (`standsAsStored`: none set on the map and no
+  suggestion taken since, and the spot still the stored one). Other words typed after a suggestion look for
+  another spot, so the one found earlier no longer counts, and the device's position is only ever proposed.
+  `pinsVenue` is whether the spot may pin a venue: one set on the map in this draft; else, after a tapped
+  suggestion, only when that place is a venue (`PlaceSuggestion.isVenue`, recorded by `pick(_:)`); else the
+  stored spot of a coach stored with a venue. A town or a district from the suggestions and a spot stored
+  without a venue, which the backend keeps coarse, are an area's alone. `init(stored:hasVenue:)` begins an
+  edit on the stored spot; `init()` has no spot
+  [`lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.pinsVenue`,
+  `lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.pick(_:)`,
+  `lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.init(stored:hasVenue:)`].
+- `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.areaIssues]` (2026-12-13, the corrections round):
+  the place in three parts, each with its own line on the page. `areaIssues`: `.coordinateMissing` without a
+  spot, `.placeNotChosen` for a spot that is not `area.isChosen`, never both; the page's own hint reads it.
+  `venueSpotIssues`: `.venueSpotNotSet` while a venue is named, the area is chosen and its spot does not
+  `pinsVenue`, so a venue typed over a town's centre, or named by a coach stored without one, waits for a spot
+  of its own: published as it is, the pin, the directions and the calendar would lead to the middle of an
+  area. Its line stands under the map's row, where it is put right. `venueIssues`: `.placeNameTooLong` when
+  the trimmed `venueName` is longer than `AppConfig.Coaches.locationNameMaxLength` (120, `wireLength`); a
+  blank venue is no issue. `trimmedVenueName` is the name as it is stored, `nil` for a blank one
+  [`lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueSpotIssues`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueIssues`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.trimmedVenueName`].
+- `[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.pickArea(_:)]` (2026-12-13, the corrections
+  round): a tapped suggestion is the area (`area.pick(_:)`). A place that is a venue also names the venue
+  (`venueName` and `suggestedVenueName` become its title), unless the coach typed the venue's name in this
+  draft (`venueNameIsTyped`: a name that is neither the stored coach's nor the one a tapped venue gave), which
+  stays (since 2026-12-15 a venue the tap renames also loses the stored meeting point, which described the one
+  it replaced: the item of that date at the end of this section). A place that is none takes back only a name
+  an earlier suggestion gave; a stored or a typed name
+  stays and then waits for a spot of its own (`venueSpotIssues`). `storedVenueName` and `suggestedVenueName`
+  are bookkeeping and never on the wire. `isUserEdit(since:)` is whether the draft differs from a pristine one
+  by the user's doing: a spot the flow only proposed is none of theirs (`PlacePickingDraft.isUserEdit` on the
+  area), anything else is
+  [`lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.venueNameIsTyped`,
+  `lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.isUserEdit(since:)`].
+- `[lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.storedSpot(_:)]` (2026-12-13, the corrections
+  round): the one rule of the spot a save stores, as the backend keeps it. With a venue the spot as it came,
+  since it is the venue's pin; without one the spot rounded to `AppConfig.Coaches.areaDecimals` (2 decimals
+  of a degree, about a kilometre: the centre of an area; `Coordinate.rounded(toDecimals:)`, halves away from
+  zero). `isStored(_:as:)` is whether a stored spot is what a save of this draft keeps of a spot: the very
+  spot with a venue; without one any spot within the grain of it (`Coordinate.isWithinGrain(ofDecimals:from:)`),
+  never an equal one alone, since this device and the backend round a half apart. The mock's save
+  (`Coach.saving`), the flow's last look (`preview(at:)`) and the check of a save whose answer was lost
+  (`matches(_:)`) all go by it
+  [`lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.isStored(_:as:)`,
+  `lily/Config/AppConfig+CoachArea.swift:areaDecimals`].
+- `[lily/Features/Coaches/Models/NamedArea.swift:NamedArea]` (2026-12-13, the corrections round): a spot and
+  what the device's geocoder calls its surroundings. The name is kept with the spot it was asked about, so it
+  is never read for another one; the wire carries no area name
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md): `CoachPageArea`, `CoachProfileEditor.namedArea`;
+  [`../Implementations/EGM.md`](../Implementations/EGM.md): `InMemoryCoachCache`).
+- `[lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks]` (2026-12-13, the corrections round; the owner:
+  "preload next weeks schedule"): the starts a page of starts has read, week by week of the device's calendar,
+  and what it reads next. An answer is kept with the coach-changes version it was asked at: a change anywhere
+  makes it stale, and a stale week keeps its grid until it is read again. `state(of:)` is nothing yet
+  (`.loading`), the grid, `.empty` for a grid without a start, or `.failed`. `read(showing:next:at:in:)` is the
+  read that brings the week on screen, `nil` while its answer is fresh; it brings `next` in the same request
+  where that one is not fresh either and the days of both lie within `AppConfig.Coaches.daysPerRequestRange`
+  (1 to 14), else the week alone. `readAhead(of:showing:at:in:)` is the read of a week off screen the page
+  leans on (the one the pages lead on to, the one that holds the choice), marked `isAhead`; `nil` while there
+  is no such week, while it is the week on screen, while its answer is fresh, and while the week on screen is
+  not fresh: a read that failed for the week on screen is not followed by one nobody waits for. So a move
+  costs one request at most, and a week kept fresh none. `keep(_:of:at:horizon:)` gives each week of the read
+  the starts that fall in it, up to the horizon, and clears its failure. `fail(_:)` marks only a week on
+  screen that has nothing to show: a read ahead, and a week read along with another, leave no mark and are
+  asked for again once on screen. `renewed()` is pull-to-refresh and Try again: every kept answer is stale,
+  its grid staying up, and every failure is forgotten
+  [`lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.read(showing:next:at:in:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.readAhead(of:showing:at:in:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.fail(_:)`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:KeptWeeks.renewed()`,
+  `lily/Features/Coaches/Models/KeptWeeks.swift:StartsRead`].
+- `[lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.pageable(at:calendar:)]` (2026-12-13, the
+  corrections round): the weeks a page of starts pages through, in order, this one among them: from the week
+  that holds `now` (or from this one, where it begins earlier) to the last that begins within the booking
+  horizon, by the rules of `hasPrevious` and `hasNext`. `query(through:in:)` is the `from` and `days` of one
+  slots request that covers this week and every week up to `last`: the coach's dates from the one this week
+  begins on to the one the last instant of `last` falls on. Two weeks are fourteen of the coach's dates on the
+  coach's own clock and fifteen on another, which one request may not ask for; such a device reads each week
+  by itself [`lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.query(through:in:)`].
+- `[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight]` (2026-12-13, the corrections
+  round; the owner: "immideatly teleports me to the enlarged view 'Request sent' instead of expanding it with
+  animation"): how tall the sheet of a session request stands. The sheet rests at half where half holds the
+  form and whole where it cannot (`rest(halfHoldsTheForm:)`: the accessibility type sizes, a regular width's
+  form sheet). The heights on offer (`offered`) are settled when the sheet opens, the rest and whole, or whole
+  alone for a sheet that opened with the choice of a pack, and do not change with what the sheet comes to
+  hold; only the one chosen among them does (`stand`), which is a change the system animates, so the sheet
+  grows where it stands. `holds(packChoice:sent:)` raises the sheet for the choice of a pack or "Request
+  sent", and nothing that goes again (a pack that ended while the sheet was up) lowers it.
+  `dragged(to:sent:)` takes the user's drag: to whole, the sheet is whole; a drag that leaves "Request sent"
+  below whole answers `true`, the close, as Done (since 2026-12-15 not while that close is `held`, a first
+  message being on its way: `dragged(to:sent:held:)`, the item of that date at the end of this section); one that would lower the choice of a pack is not followed
+  (the sheet stays whole and offers whole alone from then on, the one case where the heights on offer change
+  under a sheet); any other drag is theirs and lowers the form
+  [`lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.dragged(to:sent:)`,
+  `lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.holds(packChoice:sent:)`].
+- `[lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding.init(booking:now:)]` (2026-12-13, the
+  corrections round; the owner: "'Finished' sessions mark also looks like a disabled button"): how a booking
+  or a pack stands, as its mark says it: the words, and what the glyph beside them signals. Of a booking at
+  `now`: the words are what became of one that is over (`standing(now:)`), else the status's name; the signal
+  follows `status(now:)`, `waiting` for a request, `confirmed` for an approved session still ahead and
+  `finished` once it is over, `calledOff` for a declined, a cancelled and an expired one, `unnamed` (words
+  alone) for a status this build cannot name. So a session reads confirmed to its last second and a request
+  expired from its start. `waiting(_:)` is a mark in the words handed in ("Waiting for Aylin"), for a pack's
+  request. Which glyph a signal draws, and that the accent is on the confirmed one alone, is the view's
+  ([`../Views/EGM.md`](../Views/EGM.md), `SessionMark`)
+  [`lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding.Signal`,
+  `lily/Features/Coaches/Models/SessionStanding.swift:SessionStanding.waiting(_:)`].
+- `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion]` (2026-12-13, the
+  corrections round): what is asked before a booking is called off, from its card on My sessions and at the
+  foot of its own page, in words. A confirmed session is asked about as "Cancel this session?" with "Cancel
+  session" and "Keep session", a request that still waits as "Cancel this request?" with "Cancel request" and
+  "Keep request" (`AppBranding.Coaches.Sessions`); the message is the same for both and says who is told: the
+  coach reads that the person is told (`Dashboard.answerMessage`), anyone else that the coach is
+  (`Sessions.cancelMessage`). `init(for booking:)` is the question for a booking as the person who booked it
+  is asked: a session's cancel for an approved one, a request's withdrawal for anything else. A request's
+  withdrawal asks first because a card is one tap target now, so a tap that meant the card must call nothing
+  off, and because the coach is told of a withdrawal (the inbox kind `booking_withdrawn`, the row event
+  `withdrawn`) [`lily/Config/AppBranding+SessionCards.swift:cancelRequestTitle`,
+  `lily/Features/Coaches/Models/SessionAction.swift:SessionCancel.confirmation`].
+- `[lily/Features/Coaches/Models/SessionsAgenda.swift:SessionsAgenda.cards]` (2026-12-13, the corrections
+  round; the owner: "some animation of session desappearance when I cancel the session", "hide 'Called off'
+  And 'Past' sessions by default"): `FoldedSessions` names the two sections of My sessions that stand folded
+  to their heading until it is opened, what will not take place and what is over, neither of which asks
+  anything of the caller; `bookings(in:)` is the section's bookings, `calledOff` or `past`. Whether a section
+  is open is the view model's ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `cards` is which cards stand
+  where, by the bookings' ids, section by section (to answer, the next session, waiting, upcoming, called
+  off, past): the same while the same bookings stand in the same places, whatever else changed on them, so a
+  card's leaving a section, or its arrival in one, is what a pane animates on and a card whose words change
+  moves nothing. `CoachingAgenda.cards` is the same of today, this week, later and recent;
+  `CoachingToAnswer.cards` of the session requests, the pack requests and the proposed times
+  [`lily/Features/Coaches/Models/SessionsAgenda.swift:FoldedSessions`,
+  `lily/Features/Coaches/Models/CoachingAgenda.swift:CoachingAgenda.cards`,
+  `lily/Features/Coaches/Models/CoachingToAnswer.swift:CoachingToAnswer.cards`].
+- `[lily/Features/Coaches/Models/CoachPageShare.swift:CoachPageShare]` (2026-12-13, the corrections round; the
+  owner: "the share button sometimes opens with only second attemp"): what the share in the bar of a coach's
+  page does. `awaited`: no coach is on screen yet and the page's read may still bring one; the action is there
+  and off, so the bar's item is the same one when the coach arrives. `none`: nothing to pass on, now or later
+  (the read failed with nobody on screen, or the account is gone); the bar holds no share. `link`: anyone's
+  page, the link goes to the system's share. `sheet`: the caller's own page, the sheet with the QR code.
+  `isOffered` is every case but `none`; `isReady` every case but `none` and `awaited`. Which case stands is
+  `CoachPageViewModel.share` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `ShareRequest.coachPage(_:
+  coachID:)` names the request in the log by the coach's id ("the page of coach <id>"), which is no secret.
+- `[lily/Features/Coaches/Models/FindFilterForm.swift:FindFilterForm.paneChanged(to:)]` (2026-12-13, the
+  corrections round): whether Find's filter form is up. The form is Find's alone: its presenter, the
+  toolbar's button, stands on that pane only, so a pane that is not Find holds no filter form, shown or
+  pending. A form left up when the pane changed under it (a notice's landing while it showed) would present
+  itself again, unasked, the next time Find came back; a landing on Find leaves it up.
+- `[lily/Features/Coaches/Models/Coach+Venue.swift:Coach.placeLine]` (2026-12-14, after the judges looked):
+  one wording for "no venue yet" on every screen. `placeLine` answers the venue's name, else
+  `AppBranding.Coaches.Place.toBeAgreed`, "Place to be agreed": what the request's summary says before it is
+  sent is what the session's card and page say once it is asked for (`Booking.placeLine(now:)`), and what
+  the coach's page says under "Around <town>". Until this date a coach's page and a request said "Place
+  agreed with the coach" and a session "Place to be agreed" (the second judge's B4: two wordings for one
+  fact). `AppBranding.Coaches.Place.agreedWithCoach` and its key are gone
+  [`lily/Config/AppBranding+CoachContact.swift:AppBranding.Coaches.Place.toBeAgreed`].
+- `[lily/Features/Coaches/Models/WeekSpan+Booking.swift:WeekSpan.choice(_:)]` (2026-12-14, after the judges
+  looked): the chosen start where it is one of this week's, and `nil` for no choice and for a start chosen in
+  another week, which is nothing this week's grid draws. A week holds its own first instant and not its
+  last, which is the next week's first. It is what a page of starts hands its grid, so a start chosen in
+  one week is drawn again by that week's page alone ([`../Views/EGM.md`](../Views/EGM.md)).
+- `[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight]` (2026-12-14, after the judges
+  looked): its rules are unchanged (one was added on 2026-12-15, the held close: the item of that date
+  below). What was open on 2026-12-13 is known now: a transaction without
+  animations does not reach the system's change of a sheet's height, so the sheet grows under Reduce Motion
+  as it does without it, like a sheet's rise; the branch of the view that claimed to cut the growth is gone
+  ([`../Views/EGM.md`](../Views/EGM.md)).
+- `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:)]` (2026-12-15, the last
+  wave): whether a booking still stands as `asked` did when a question about it was raised: the same booking
+  (`id`), answered no further (`status`) and at the same start (`startsAt`). The caller's word on a question
+  holds for what the question named, so a booking that was approved, called off or moved behind it is asked
+  about again and is not acted on: confirming "Cancel this request?" after the coach approved must not call
+  off the confirmed session (the second-look review of the notices, N1 of `LAST-FIX-BRIEF.md`). Nothing else
+  of the booking is compared: a time the coach proposed for a request behind the question, notes, a price,
+  leave the word standing. The two screens that ask judge by it
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `MySessionsViewModel.cancel(_:)` and
+  `SessionPageViewModel.cancelAsAsked()`). Whether a booking can still be cancelled at all is not this
+  rule's (`Booking.canCancel(now:)`): a booking that stands as asked past its start is sent, and the
+  backend's refusal says what happened.
+- `[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.meetingPointIsTyped]` (2026-12-15, the
+  last wave): whether the meeting point is the coach's own words, typed in this draft: not blank and not the
+  stored coach's (`storedMeetingPoint`), which say where to meet at the stored venue. `pickArea(_:)` reads
+  it: a tapped venue that gives the venue another name (the name after the tap differs from the one before
+  it) clears the meeting point unless it was typed in this draft, since the stored words described the venue
+  that was replaced ("Clubhouse door, court 3" under another club's name; Q2 of `LAST-FIX-BRIEF.md`). A
+  meeting point typed in this draft is the coach's word about the place they are choosing and stays; a tap
+  that leaves the venue's name as it was, a typed venue's name (which a tap never replaces) and a place that
+  is no venue clear nothing. `storedMeetingPoint` is bookkeeping, as `storedVenueName` is: it never reaches
+  the wire and is taken from the other draft in `hasSameContent(as:)`, so whose words the meeting point is,
+  is no content, while the words themselves count wherever a venue is named
+  [`lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.pickArea(_:)`,
+  `lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.hasSameContent(as:)`,
+  `lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.init(coach:)`].
+- `[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.dragged(to:sent:held:)]`
+  (2026-12-15, the last wave): "Request sent" never comes to rest at half. A drag that leaves the sent page
+  below whole is the close, which the view model drops while a first message is on its way; the drag was
+  still followed then, and the page rested at half with its field cut. Now a drag on the sent page while
+  its close is `held` is not followed: the sheet stays whole, the lower height is taken off offer from then
+  on (`offersWholeAlone`), and `false` is answered, the rule a drag that would lower the choice of a pack
+  already had. With `held` false the rules of 2026-12-13 stand: on the sent page a drag below whole answers
+  `true`; before it, a drag is the user's unless the sheet holds the choice of a pack (T3 of
+  `LAST-FIX-BRIEF.md`). The view passes `viewModel.isSayingHello` ([`../Views/EGM.md`](../Views/EGM.md)).
+- (2026-12-15, the last wave) Unchanged, and pinned once more: a venue's name typed by a coach stored
+  without a venue is held (`venueSpotIssues`: the stored spot is an area's alone, `CoachAreaDraft.pinsVenue`
+  is false for it), and a coach stored at a venue renames it freely over the stored spot, which is the
+  venue's own [`lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueSpotIssues`,
+  `lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.pinsVenue`].
 
 ## Side Effects
 
@@ -2266,6 +2748,19 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   ([`../Implementations/EGM.md`](../Implementations/EGM.md)). `SessionPack.counting(used:)` and the other
   copies answer a new value and change nothing held anywhere; the one caller that keeps such a copy outside
   the mock is `MyPacksStore.countSession` ([`../State/EGM.md`](../State/EGM.md)).
+- (2026-12-13, the corrections round) None in the eleven new files or in what the round changed: every type is
+  a value, performs no I/O, logs nothing and reads no clock (`KeptWeeks` takes the version, the zone and the
+  horizon; `SessionStanding`, `Booking.awaitsPlace(now:)` and `placeLine(now:)` take `now`). `KeptWeeks`
+  decides what a page reads and sends nothing: the request is the view model's, through `StartsFlight`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), [`../Services/EGM.md`](../Services/EGM.md)).
+  `RequestSheetHeight` chooses among heights and presents nothing; `CoachPageShare` and `FindFilterForm` name
+  what a view does and do nothing. `SessionCancelQuestion`, `Coach.placeLine`, `Booking.placeLine(now:)` and
+  `ApproveInvitation` read the string catalog through `AppBranding`. The one wire effect is the body:
+  `SaveCoachPayload` leaves `locationName` out for a coach without a venue, and with it `meetingPoint`
+  [`lily/Features/Coaches/Models/CoachPayloads.swift:SaveCoachPayload`].
+- (2026-12-15, the last wave) None added: `Booking.standsAs(_:)`, `CoachDraft.meetingPointIsTyped` and
+  `RequestSheetHeight.dragged(to:sent:held:)` compare and choose and perform nothing. The log line of a
+  cancel that met a changed booking is the view models' ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
 
 ## Verification
 
@@ -2349,7 +2844,9 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   the map, a stored coach's place read as chosen, a proposed spot alone being no edit of the user's, the detail
   line joining the name on the wire and counting against its length, up to three sports, an offer replaced by
   its id or joining while there is room, the last offer kept, a rule put in its place with the list kept in
-  order, a rule removed by its index, a draft brought back to the stored coach) and, in the same file
+  order, a rule removed by its index, a draft brought back to the stored coach; since 2026-12-13, the
+  corrections round, the place's tests of this list stand re-pinned in `CoachDraftPlaceTests`, and the detail
+  line's is gone with the line) and, in the same file
   (`lilyTests/Coaches/CoachDraftEditingTests.swift`), `WeeklyHoursNormalizedTests` (the same hours on different
   days joined, overlapping and touching rules merged, a longer day leaving the rule it shared, the order, an
   invalid rule dropped and a second pass changing nothing); `CoachOfferDraftTests` (a new offer, the name's
@@ -2483,7 +2980,8 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `theMeetingPointGoesFromTheCoachIntoTheDraftAndOutWithTheSave`: the save's body with eleven keys and, for a
   blank field, the ten without it, and an emptied field no longer matching the coach;
   `theMeetingPointIsHeldToItsLimit`: the two limits by number, as many emoji as the limit between spaces
-  passing and one letter more not, `placeIssues` staying empty, the issue's place in `issues`, `.place` owning
+  passing and one letter more not, `placeIssues` staying empty (since 2026-12-13, the corrections round,
+  `areaIssues` and `venueIssues`), the issue's place in `issues`, `.place` owning
   it, its message; `aSaveKeepsTheUsualInvitationWhichIsSetApart`: `settingInvitationText(_:)` both ways and
   `saving(_:at:named:)` keeping the text; `theMockWorldHasMeetingPointsAndAnInvitation`);
   `CoachModelTests.aDraftNamesEveryRuleItBreaks` (twenty cases) and
@@ -2551,7 +3049,8 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
   `aProposalThatPassedHoldsNothingAndOneFromAnotherWeekStandsAlone`;
   `theMockCoachsScheduleHoldsTheEveningFelixProposed`, over the mock coach's world); what a tap on such a
   cell does is `CoachingScheduleProposalTests.aHalfHourAProposedTimeHoldsIsNoToggleAndLeadsToItsBooking`
-  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `WeekSpan+Booking.swift` has no suite of its own: its
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `WeekSpan+Booking.swift` has no suite of its own (its two
+  rules of 2026-12-13 are pinned in `KeptWeeksTests`, last entry of this section): its
   three rules are pinned through the two pages that ask them,
   `CoachScheduleViewModelTests.theWeeksStopAtThisWeekAndAtTheHorizon` and `theZoneIsNamedOnlyWhenTheClocksDiffer`,
   `NewTimeViewModelTests.theWeeksStopAtThisWeekAndAtTheHorizon` and
@@ -2690,3 +3189,92 @@ limits are `AppConfig.Coaches.packsPerOffer` (3), `packSessionsRange` (2...20), 
     (`xcodebuild` had lost the simulator service system-wide; `docs/notes/build-test-and-simulator.md`, same
     date). The tree compiles for all three targets and lints; the unit and UI numbers of these suites are
     owed after a reboot. The suites were read, not executed, in this documentation pass.
+- (2026-12-13, the corrections round) Under the same command, in `lilyTests/Coaches` unless a folder is named.
+  This entry names the suites and claims no run: the numbers are the notes' to carry
+  (`docs/notes/coaches.md`, 2026-12-13).
+  - The venue on the wire: `CoachVenueCodingTests` (`aCoachWithoutAVenueDecodesWithItsSpotAlone`,
+    `aListHoldsCoachesWithAndWithoutAVenue`, `aBlankVenueNameReadsAsNone`,
+    `aBookingWithoutAVenueDecodesWithItsSpotAlone`, `aCoachAndABookingWithoutAVenueGoBackOutWithoutTheKey`,
+    `aRequestTakesTheSpotAndNoVenueFromACoachWithoutOne`, `aNoticeAndARowWithoutAVenueDecodeAndSayNoPlace`,
+    with `theSamplesReallyLeaveTheVenueOut` for the samples in `lilyTests/Support/CoachVenueSamples.swift`);
+    the body through `RemoteCoachVenueTests` (`aSaveWithoutAVenueSendsTheSpotAndNoPlaceName`,
+    `aSaveWithAVenueSendsItsNameAndItsMeetingPoint`).
+  - The draft: `CoachDraftPlaceTests` (`aProposedSpotIsNoAreaAndAChosenOneIsAWholePlace`,
+    `aTappedSuggestionIsTheAreaUntilOtherWordsLookForAnother`, `aSpotSetOnTheMapIsTheAreaWhateverTheFieldSays`,
+    `aStoredCoachsAreaReadsAsChosen`, `aVenueTypedOverATownsSpotWaitsForASpotOfItsOwn`,
+    `aVenueNamedByACoachStoredWithoutOneWaitsForItsSpot`, `aPickedVenueNamesTheVenueAndTheCoachsOwnWordsStay`,
+    `theVenueIsOptionalTrimmedAndLimited`, `aProposedSpotAloneIsNoEditOfTheUsers`,
+    `aDraftBroughtBackToTheStoredCoachHasTheSameContent`; the place tests of `CoachDraftEditingTests` moved
+    here, re-pinned, and `theDetailLineJoinsTheNameOnTheWire` went with the detail line),
+    `CoachDraftVenueNameTests` (`aTappedVenueRenamesTheStoredVenue`, `aTownNeverClearsAStoredOrATypedVenue`,
+    `aSuggestedVenueNameFollowsTheNextVenueAfterANudgeOnTheMap`, `whoNamedTheVenueIsNoContent`),
+    `CoachStoredSpotTests` (`aSaveKeepsAVenuesSpotAndRoundsAnAreas`,
+    `aStoredAreaIsRecognisedWithinTheGrainWhicheverWayAHalfWent`, `aStoredVenueIsRecognisedByItsVerySpot`,
+    `theDistanceToAnAreaIsNeverSaidFinerThanItsSpotIsKept`, which is `Coach.shownDistance`),
+    `CoachMeetingPointTests.aMeetingPointGoesOnlyWithAVenue`,
+    `CoachDraftPreviewTests.aDraftWithoutAVenueIsDrawnWithItsAreaAlone`; `CoachWizardStep.owning(.venueSpotNotSet)`
+    is read in `CoachDraftPlaceTests`, and the flow's side in `CoachVenueSpotTests` and
+    `CoachWizardModelTests.thePlacePageAsksForTheAreaAndTheFlowEndsWithoutAVenue`
+    ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - A session without a venue: `SessionVenueTests`
+    (`aCardNamesTheVenueOrSaysThePlaceIsToBeAgreedUntilTheSessionIsOver`,
+    `thePageOffersNoWayThereWithoutAVenue`, `theCalendarEventOfASessionWithoutAVenueHasNoPlace`,
+    `todaysLineLeavesAMissingVenueOut`, `aRequestsSummaryNamesTheVenueOrSaysThePlaceIsAgreedWithTheCoach`
+    (renamed 2026-12-14 with what it pins: `aRequestsSummaryNamesTheVenueOrSaysThePlaceIsToBeAgreedAsTheSessionDoes`),
+    `theInvitationNamesAPlaceOnlyWhereTheSessionHasAVenue`, `aNoticeNamesTheVenueOnlyWhereThereIsOne`).
+  - The weeks: `KeptWeeksTests` (`theWeekOnScreenBringsTheNextInOneRequest`,
+    `aWeekIsReadByItselfWhereOneRequestCannotHoldTwo`,
+    `aWeekKeptFreshIsNotAskedForAgainAndTheWeekAfterIsReadAsThePageMoves`,
+    `aStaleWeekIsReadAgainAndKeepsItsGridMeanwhile`, `onlyAWeekOnScreenWithNothingToShowOffersARetry`, and
+    for `WeekSpan+Booking.swift`, which had no suite of its own, `thePagesRunFromThisWeekToTheLastTheHorizonLetsBegin`,
+    `theWeekOnScreenIsAlwaysOneOfThePages` and `twoWeeksAreFourteenOfTheCoachsDatesOrFifteen`).
+  - The sheet's height: `RequestSheetHeightTests`
+    (`aRequestThatWentThroughMovesTheChosenHeightAmongTheSameOnesOnOffer`,
+    `theChoiceOfAPackRaisesTheSheetAndItsEndDoesNotLowerIt`,
+    `theUsersDragMovesTheSheetAndWhereHalfIsTooShortItStandsWhole`,
+    `aDragThatLeavesTheSentPageBelowWholeEndsIt`, `aSheetThatHoldsTheChoiceOfAPackIsNotLoweredToHalf`).
+  - Marks, questions, folds and cards: `SessionActionTests` (`theMarkSaysHowTheBookingStands`,
+    `aMarkOfWordsAloneSignalsOnlyWhatItIsToldTo`, with `theFootOffersTheCancelOfTheCallersSide` for
+    `sessionCancel`), `SessionsAgendaTests` (`aStandingSignalsWhatBecameOfTheBooking`,
+    `theCardsChangeWhenABookingChangesItsPlaceAndNotWhenItsWordsDo`, `aFoldingSectionHoldsItsOwnBookings`),
+    `CoachingAgendaTests.theCardsChangeWhenASessionLeavesOrJoinsASection`,
+    `CoachingToAnswerTests.theCardsChangeWhenSomethingIsAnsweredAndNotOtherwise`. `SessionCancelQuestion` has
+    no suite of its own: its words are read through
+    `MySessionsViewModelTests.theQuestionIsWordedForARequestAndForASession` and
+    `SessionPageWriteTests.thePagesQuestionIsTheCardsAndAQuestionLeftOpenPastTheStartSendsNothing` (renamed
+    2026-12-15 to `thePagesQuestionIsTheCardsAndAConfirmPastTheStartIsToldByTheRefusal`), and
+    `SessionConfirmation.cancelRequest` through `SessionPageWriteTests.aRequestAsksBeforeItIsWithdrawnAndTheAnswerTakesThePage`.
+  - Links, the share and the filter form: `CoachShareLinkTests.aLinkOnTheFormerHostIsTheSameCoachsLink`;
+    `CoachPageShare` through `CoachPageShareTests`, which drives `CoachPageViewModel.share`
+    ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)); `FindFilterFormTests` (`aPaneThatIsNotFindDropsTheForm`,
+    `aLandingOnFindLeavesTheFormUp`, `noPaneRaisesAForm`).
+  - Not pinned by a unit test here: `NamedArea` (a pair, read through `CoachPageAreaTests`); that
+    `RequestSheetHeight`'s chosen height really makes the system's sheet grow, and what it does under Reduce
+    Motion (a film's to show, [`../Views/EGM.md`](../Views/EGM.md)); `CoachFilterLine`, whose words did not
+    change. The suites were read, not executed, in this documentation pass.
+- (2026-12-14, after the judges looked) Under `./scripts/ci.sh unit`:
+  `SessionVenueTests.aRequestsSummaryNamesTheVenueOrSaysThePlaceIsToBeAgreedAsTheSessionDoes` (a coach
+  without a venue, and one whose venue is blank, read `Place.toBeAgreed`, the words a session's card has) and
+  `aCardNamesTheVenueOrSaysThePlaceIsToBeAgreedUntilTheSessionIsOver`;
+  `MockCoachVenueTests.theWorldsCoachWithoutAVenueIsFoundByHisAreaAndBooked` reads the same words off the
+  booking; `CoachStartsPageTests.aStartIsTheChoiceOfItsOwnWeekOnly`
+  (`lilyTests/Coaches/CoachStartsPageTests.swift`: `choice(_:)` answers the start for its own week, `nil` for
+  the weeks around it and for no choice, the week's first instant and not its last). `RequestSheetHeightTests`
+  is unchanged. Not pinned by a unit test: that the sheet grows under Reduce Motion (the system's doing, seen
+  on the round's film `request-sent-reduce-motion`, the second judge's D11). No run and no numbers are
+  recorded here.
+- (2026-12-15, the last wave) Under `./scripts/ci.sh unit`; the suites were read, not executed, and no
+  numbers are recorded here.
+  - `Booking.standsAs(_:)`: `SessionPageCancelQuestionTests.aBookingStandsAsAskedWhileItsStatusAndStartHold`
+    (`lilyTests/Coaches/SessionPageCancelQuestionTests.swift`), and through the two screens the other tests
+    of that suite and `MySessionsCancelQuestionTests` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - The meeting point of a replaced venue: `CoachDraftVenueNameTests`
+    (`aTappedVenueClearsTheMeetingPointOfTheVenueItReplaced`,
+    `aMeetingPointTypedInThisDraftStaysWhenATappedVenueRenamesTheVenue`, beside `aTappedVenueRenamesTheStoredVenue`,
+    `aTownNeverClearsAStoredOrATypedVenue` and `whoNamedTheVenueIsNoContent`).
+  - The held close: `RequestSheetHeightTests.theSentPageNeverRestsAtHalfWhileItsCloseIsHeld`; the suite's
+    other five stand.
+  - A venue typed over a stored area's spot: `CoachVenueSpotTests.aVenueTypedByACoachStoredWithoutOneIsHeldAndAStoredVenueIsRenamedFreely`
+    (through the editor, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - Not pinned: `storedMeetingPoint` across `hasSameContent(as:)` has no case of its own (`whoNamedTheVenueIsNoContent`
+    is about the venue's name).

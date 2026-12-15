@@ -45,7 +45,7 @@ struct BookingSessionChangeNoticeTests {
             #expect(sent == wire["booking"] as? [String: AnyHashable], "\(sample.kind.wireName)")
         }
         let wireNames = ["booking_time_proposed", "booking_time_accepted", "booking_time_declined", "booking_notes"]
-        #expect(InboxItemKind.known.dropLast(4).suffix(4).map(\.wireName) == wireNames, "the four before the packs'")
+        #expect(InboxItemKind.known.dropLast(8).suffix(4).map(\.wireName) == wireNames, "the four before the packs'")
         #expect(wireNames.map(InboxItemKind.init(wireName:)) == Self.samples.map(\.kind))
     }
 
@@ -100,6 +100,7 @@ struct BookingSessionChangeNoticeTests {
             .bookingApproved: .approved, .bookingDeclined: .declined, .bookingCancelled: .cancelled,
             .bookingTimeProposed: .timeProposed, .bookingTimeAccepted: .timeAccepted,
             .bookingTimeDeclined: .timeDeclined, .bookingNotes: .notes,
+            .bookingExpired: .expired, .bookingTimeWithdrawn: .timeWithdrawn, .bookingWithdrawn: .withdrawn,
         ]
         for kind in InboxItemKind.known + [.unknown("booking_notes_edited")] {
             #expect(kind.bookingEvent == events[kind], "\(kind.wireName)")

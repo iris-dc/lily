@@ -23,8 +23,8 @@ extension LilyCoachBookingTests {
     /// My sessions opens on what the caller must answer: "To answer" with its count stands first, over the next
     /// session, and the pane's title counts it. Its row says who proposes which time instead of which, for which
     /// session, and offers no answer of its own. The session still stands under Upcoming, where its card says
-    /// the same time. A finished session Marta wrote notes on carries their mark. The row opens the session's
-    /// own page, and Back returns to a pane where the new time still waits.
+    /// the same time. A finished session Marta wrote notes on carries their mark, once "Past" is opened. The
+    /// row opens the session's own page, and Back returns to a pane where the new time still waits.
     @objc @MainActor
     func testMySessionsOpensOnWhatIsToAnswerAndItsRowOpensTheSession() {
         tapSignInWithApple()
@@ -42,7 +42,9 @@ extension LilyCoachBookingTests {
         assertTheRowNamesMartasProposedTime(row, in: toAnswer)
         let notes = app.descendants(matching: .any)[SessionProposalIDs.notesMarkPrefix + SessionProposalIDs.notedSession]
         let noted = app.descendants(matching: .any)[SessionProposalIDs.cardPrefix + SessionProposalIDs.notedSession]
-        XCTAssertTrue(notes.exists, "a finished session its coach wrote notes on carries their mark")
+        XCTAssertFalse(notes.exists, "what is over stands folded to its heading")
+        openSessionsFold(SessionFoldIDs.past)
+        XCTAssertTrue(notes.waitForExistence(timeout: 5), "a finished session its coach wrote notes on carries their mark")
         XCTAssertTrue(holds(notes, within: noted), "on its own card: \(noted.frame), \(notes.frame)")
 
         tapAfterScrolling(row, "the row is the way to the answer", direction: .down)

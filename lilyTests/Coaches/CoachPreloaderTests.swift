@@ -167,8 +167,9 @@ struct CoachPreloaderTests {
         #expect(cache.coach(id: "coach-1") == nil)
     }
 
-    /// My sessions offers its cards' coaches as the cards stand: what waits, what is confirmed, what is over.
-    @Test func mySessionsOffersItsCoachesInTheCardsOrder() async {
+    /// My sessions offers the coaches of the cards it draws, as the cards stand: what waits and what is
+    /// confirmed at first, and what is over once its folded section is opened, which offers them itself.
+    @Test func mySessionsOffersTheCoachesOfTheCardsItDraws() async {
         let harness = CoachHarness()
         let spy = SpyPreloader()
         let finished = booking("finished", with: marta, startsAt: Self.start - 3 * .day).approving(at: Self.start - 4 * .day)
@@ -182,8 +183,10 @@ struct CoachPreloaderTests {
         await sessions.reload()
 
         sessions.preloadCoaches()
+        #expect(spy.offered == [["waiting", "confirmed"]], "a folded section draws no card")
 
-        #expect(spy.offered == [["waiting", "confirmed", "finished"]])
+        sessions.toggle(.past)
+        #expect(spy.offered == [["waiting", "confirmed"], ["waiting", "confirmed", "finished"]])
     }
 
     /// Through the real fetch-ahead: each coach of the cards is asked for once, however often the pane shows.

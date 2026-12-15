@@ -73,22 +73,27 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
     var loadFailed: Bool { loader.loadFailed }
     var hasLoaded: Bool { loader.hasLoaded }
 
-    func loadIfStale() async {
+    func loadIfStale(quietly: Bool) async {
         guard let userID = identity.currentUserID else {
             clear()
             return
         }
         // A user who signed in after launch finds their snapshot here, for the frames the load takes.
         if coach == nil, !hasLoaded { coach = snapshot(for: userID) }
-        await loader.loadIfStale(fetch: fetchMine, apply: applyMine)
+        await loader.loadIfStale(quietly: quietly, fetch: fetchMine, apply: applyMine)
     }
 
-    func reload() async {
+    func reload(quietly: Bool) async {
         guard identity.currentUserID != nil else {
             clear()
             return
         }
-        await loader.reload(fetch: fetchMine, apply: applyMine)
+        await loader.reload(quietly: quietly, fetch: fetchMine, apply: applyMine)
+    }
+
+    @discardableResult
+    func takeUntoldFailure() -> (any Error)? {
+        loader.takeUntoldFailure()
     }
 
     func markStale() {

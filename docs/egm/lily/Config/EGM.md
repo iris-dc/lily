@@ -353,7 +353,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   the app's own links, the universal links it is opened with, `https://<host>/...`; what follows the host is each
   kind of link's own, `InviteLinks` and `CoachLinks`): `scheme = "https"`, `host = "api.iskra.red"` (the one host
   a link is honoured on, the associated domain of the app's entitlement: `applinks:api.iskra.red` in
-  `lily.entitlements`, which Release alone signs with; `lily.debug.entitlements` stays empty so a personal team
+  `lily.entitlements`; superseded 2026-12-13: `host = "iskra.red"`, the host the app writes on, with
+  `formerHost = "api.iskra.red"` and `acceptedHosts`, both, and two `applinks:` domains in the entitlement; see
+  that date at the end of this section; which Release alone signs with; `lily.debug.entitlements` stays empty so a personal team
   can install Debug and Staging builds, where a link therefore opens in Safari) and `copiedDuration: Duration =
   .seconds(2)` (how long Copy reads "Copied" on a sheet that hands a link out). `scheme` and `host` are read by
   `AssociatedLink` alone (`lily/Core/Navigation/AssociatedLink.swift:AssociatedLink`), through which both kinds
@@ -526,7 +528,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   headline for your card, and a few lines on how you coach.", the step asking for the name the coach is listed
   under; "A headline for your card, and a few lines on how you coach." before, a key that left the catalog),
   `offersTitle` "What do you offer?"
-  with `offersCaption`, `placeTitle` "Where do you coach?" with `placeCaption`, `hoursTitle` with `hoursCaption`;
+  with `offersCaption`, `placeTitle` "Where do you coach?" with `placeCaption` (since 2026-12-13 "People nearby find you by your
+  area. A venue can be agreed with each client."), `hoursTitle` with `hoursCaption`;
   the fields' `headlinePlaceholder` and `aboutPlaceholder` (the name field over them reads the profile editor's
   `DisplayName.placeholder` and `DisplayName.footer`); `submit` "Start coaching"; and `message(for:
   CoachDraft.Issue)`, the line under a step's fields for one issue, which since 2026-12-08 answers the name's
@@ -565,7 +568,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   extension in `AppBranding+CoachingToday.swift`, below); `Coaches.ScheduleEditor` (the coach's schedule page: `weekTitle`, `weekCaption`, the legend's `open`
   and `closed` under the role keys "Open (hours)" and "Closed (hours)", `booked`, `requested`, `changedDay`,
   `resetDay`, `bookingsFootnote` and `tooManyStretches`); and `Coaches.Profile` (the coach profile page:
-  `sports`, `place`, which is `Create.eventPlace`, `listed` with `listedFootnote`, and `viewPage`). The same
+  `sports`, `place`, which is `Create.eventPlace` (removed 2026-12-14: the page's heading over the area is
+  `Coaches.Place.areaTitle`, "Area"), `listed` with `listedFootnote`, and `viewPage`). The same
   slice made the price field's two hints properties of `Events.Create` in the root file, `priceUnreadable`
   "Enter the price as a number" and `priceOutOfRange` "Enter a price with at most two decimals" (literals inside
   `Events.Create.message(for:)` before; the keys are unchanged), which that function and
@@ -661,8 +665,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`lily/Config/AppBranding+ApproveInvite.swift:AppBranding.Coaches.ApproveInvite`, the sheet a coach approves
   a request on: `title` "Approve and invite"; `fieldTitle(_:)` "Your invitation to %@", over the field, the
   person by their first name; `greeting(name:day:time:place:)` "Hi %@, see you on %@ at %@ at %@.", the line
-  the field starts with, its four parts handed in already worded; `confirmationNote` "The confirmation in your
-  chat carries the place, directions and the calendar.", under the field; the switch's two titles, `saveUsual`
+  the field starts with, its four parts handed in already worded (`place` is optional since 2026-12-13: without
+  a venue the line is "Hi %@, see you on %@ at %@."); `confirmationNote` "The confirmation in your
+  chat carries the place, directions and the calendar.", under the field (`confirmationNote(hasVenue:)` since
+  2026-12-13, which says "The confirmation in your chat carries the day and the time. Say here where you meet."
+  for a session without a venue); the switch's two titles, `saveUsual`
   "Save as my usual text" and `removeUsual` "Remove my usual text", the second once the coach left nothing of
   the usual text they have stored; the two approvals, `send` "Approve and send" and `withoutMessage` "Approve
   without a message"; and the constant `lineBreak`, a line feed, between the generated line and the coach's
@@ -833,8 +840,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - The line that says a filter is on (2026-12-10). `lily/Config/AppBranding+FilterLine.swift`, an extension of
   `AppBranding.Events.Filter`: `anywhere` ("Anywhere", no radius at all, where the default has one),
   `atLeastGoing(_:)` ("%lld+ going", an attendee floor in words; the sheet's chip says the number alone) and
-  `lineLabel` ("Filtered by", what VoiceOver reads before the criteria), the words `EventFilterLine` and
-  `FilterLineBar` add to the filter sheet's own
+  `lineLabel` ("Filtered by", what VoiceOver reads before the criteria; renamed `sectionHeading` 2026-12-13,
+  when it became the section's visible heading too), the words `EventFilterLine` and
+  `FilterLineBar` (`ActiveFilterSection` since 2026-12-13) add to the filter sheet's own
   (`lily/Config/AppBranding+FilterLine.swift:AppBranding.Events.Filter.anywhere`,
   `AppBranding.Events.Filter.atLeastGoing(_:)`, `AppBranding.Events.Filter.lineLabel`). Two pieces of the
   line that are no words, and so no catalog keys: `andMore(_:_:)` in the same file, the first few names of a
@@ -1045,8 +1053,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   wizard's chrome (2026-11-10, second design round, `lily/Config/DesignTokens+Create.swift`):
   `Layout.wizardProgressBarHeight` 4 and `Opacity.wizardProgressTrack` 0.25 (the progress mark's capsule and its
   track), `Layout.wizardEntranceOffset` 12 (the step content's slide-up on entry), `Symbols.anyType = "asterisk"`
-  (the group type page's "Any type" card; slice 3, 2026-11-11), and, with the third design round (2026-11-11),
-  `Layout.wizardTypeColumns` 2 with `Layout.wizardTypeCardHeight` 44 (the type grid's compact cards) and
+  (the group type page's "Any type" card; slice 3, 2026-11-11; in `DesignTokens+TypeBubbles.swift` since
+  2026-12-13, the "any" bubble of every type picker), and, with the third design round (2026-11-11),
+  `Layout.wizardTypeColumns` 2 with `Layout.wizardTypeCardHeight` 44 (the type grid's compact cards; both removed
+  2026-12-13 with the cards) and
   `Symbols.removeFinishTime = "xmark.circle.fill"` (the finish time's clear button) and
   `Symbols.currencyMenu = "chevron.up.chevron.down"` (the price field's currency-menu mark), and, with the round-5
   fix pass (2026-11-12), `Layout.wizardBarClearance` 76 (the step content's own bottom clearance for the transparent
@@ -1084,7 +1094,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `Symbols.pickable = pollChoice` (a picked and a pickable row of a people picker, as a poll marks its choices).
   The interests (2026-12-01, `lily/Config/DesignTokens+Interests.swift`): `Symbols.interests = "heart"` (the
   "Interests" card's mark on Profile) and `Layout.pinnedBarFadeHeight` 32 (how far above the page's pinned Continue
-  the picker's list fades out); the picker's bubbles (2026-12-02): `Layout.interestBubbleDiameter` 80 (the diameter
+  the picker's list fades out); the picker's bubbles (2026-12-02; the six tokens moved to `DesignTokens+TypeBubbles.swift` on 2026-12-13 as
+  `typeBubbleDiameter`, `typeBubbleGlyphSize`, `typeBubbleLabelInset`, `typeBubbleMinimumColumns`,
+  `typeBubbleSelectedScale` and `typeBubbleLabelMinimumScale`, with the same values): `Layout.interestBubbleDiameter` 80 (the diameter
   aimed for at the default text size; the columns that fit decide the real one), `interestBubbleGlyphSize` 22,
   `interestBubbleLabelInset` 6, `interestBubbleMinimumColumns` 3, `interestBubbleSelectedScale` 1.04 and
   `interestBubbleLabelMinimumScale` 0.7; the large chip the picker falls back to at the accessibility text sizes
@@ -1126,11 +1138,14 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   the day-by-day form of the grid at the default type size; the form is drawn at the accessibility sizes only,
   where the chip grows with its time). Also in `Layout`: `slotBarFade` (how far above the schedule's bar its
   dark foot begins to come in; the bar reads it, and the page's scrolled content ends that much lower, clear of
-  the fade) and `requestNoteLines` (a `ClosedRange<Int>`, the lines a request's note may
+  the fade; removed 2026-12-13 with the foot: the weeks end in `BottomEdgeFade` above the bar, and the token in
+  its place is `weekPageRestTolerance` 1, how far from a week's page the pager of weeks may rest and still
+  count as standing on it) and `requestNoteLines` (a `ClosedRange<Int>`, the lines a request's note may
   grow to before it scrolls). In `Opacity`: `slotTakenFill` and `slotTakenLabel` (a taken start's ground and its
   time, both well under a free one's) and `slotClosedDot` (the dot that marks a closed cell; `Layout` holds the
   dot's size under the same name). The foot of the schedule's bar has no opacity token: it is plain black
-  (`lily/Features/Coaches/Views/CoachScheduleBar.swift:CoachScheduleBar.foot`). The row height, the axis width
+  (`lily/Features/Coaches/Views/CoachScheduleBar.swift:CoachScheduleBar.foot`; the foot is gone since
+  2026-12-13). The row height, the axis width
   and the chip's size are scaled with the type by their readers (`@ScaledMetric`,
   `lily/Features/Coaches/Views/CoachWeekGridView.swift`)
   (`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Layout`, `DesignTokens.Opacity`).
@@ -1270,7 +1285,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   that day), `map-panel-primary` (the main control), `map-panel-directions` and `map-panel-invite` (2026-12-04);
   and, 2026-12-10, `filter-line` (`filterLine`: the line that says the filter is on, above Explore's list and
   over its map, and above Find's list; a container element) with its words `filter-line-text` (`filterLineText`)
-  and its Reset `filter-line-reset` (`filterLineReset`), and `loading-space` (`loadingSpace`: the invisible
+  and its Reset `filter-line-reset` (`filterLineReset`) (renamed 2026-12-13 with the section that took the
+  line's place: `active-filter` (`activeFilter`), `active-filter-open` (`activeFilterOpen`, the words, a button
+  that opens the filter) and `active-filter-reset` (`activeFilterReset`)), and `loading-space` (`loadingSpace`: the invisible
   stand-in where content is still on its way, `LoadingSpace`)
   (`lily/Config/AccessibilityIdentifiers.swift:AccessibilityIdentifiers.filterLine`,
   `AccessibilityIdentifiers.filterLineText`, `AccessibilityIdentifiers.filterLineReset`,
@@ -1355,7 +1372,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   slice Y4's 33 literals: becoming a coach, `coach-wizard-submit` (the final step's button; Next, Cancel, the
   step container and the kind in the bar keep the creation wizard's `create-next`, `create-cancel`,
   `create-step` and `create-kind`), the about fields `coach-headline` and `coach-about`, the place fields
-  `coach-place-name`, `coach-place-detail` and `coach-place-map`; the offers list's `coach-offer-add` and the
+  `coach-place-name`, `coach-place-detail` (removed 2026-12-13) and `coach-place-map`; the offers list's `coach-offer-add` and the
   offer editor's `coach-offer-name`, `coach-offer-length`, `coach-offer-length-value`, `coach-offer-price`,
   `coach-offer-price-currency`, `coach-offer-save` and `coach-offer-delete`; general availability's
   `coach-rules` and `coach-rule-add` and the rule editor's `coach-rule-from`, `coach-rule-to`, `coach-rule-save`
@@ -1370,7 +1387,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`coach-rule-row-<index>`, a rule by its place in the list), `coachRuleDay(_ day: Int)`
   (`coach-rule-day-<ISO number>`, a weekday chip in a rule's editor), for one request on the Coaching pane
   `coachingRequest(_ id:)` (`coaching-request-<id>`, the card), `coachingPerson(_ id:)`
-  (`coaching-person-<id>`), `coachingApprove(_ id:)`, `coachingDecline(_ id:)` and `coachingChat(_ id:)`, for
+  (`coaching-person-<id>`; removed 2026-12-13, when the person's header became part of the card's one tap
+  target), `coachingApprove(_ id:)`, `coachingDecline(_ id:)` and `coachingChat(_ id:)`, for
   one confirmed session `coachingSession(_ id:)` (`coaching-session-<id>`, the card) and `coachingCancel(_
   id:)`, `coachHours(_ state:day:time:)` (one cell per half hour on the coach's own grid, by the state its
   caller names, its column, 0 being the week's first day, and the digits of its time of day:
@@ -1570,6 +1588,150 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   2026-11-29), `match(_:)`, `matchWalkoverWinner(_:)`, `standing(_:)`. (`tournamentMakeCaptain(_:)`,
   `tournament-make-captain-<userID>` — a teammate in the card's Change captain menu from 2026-11-30, when the
   one constant became a function, then "Make captain" on a teammate's row — removed 2026-12-01.)
+- **2026-12-13, the owner's corrections after the coaches round on a phone** (amended 2026-12-14 in four
+  points, each under that date at the end of this section: `Place.agreedWithCoach` is gone, the bubble label's
+  least scale is 0.6, and the card and filter tokens grew) (the why in
+  `docs/notes/design-and-ui.md`, `events.md`, `groups.md`, `profile-and-feedback.md`, `shell-and-navigation.md`
+  and `coaches.md`, same date). Ten new files and what changed in the old ones:
+  - `AppConfig.AssociatedLinks` [`lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks`]: `host =
+    "iskra.red"` (the host of every link the app writes: the site's, where a link that did not open the app
+    lands on a page; never the API's base URL), `formerHost = "api.iskra.red"` (the app writes none there and
+    opens each one), `acceptedHosts = [host, formerHost]` (the hosts a link is honoured on, the associated
+    domains of the entitlement: `applinks:iskra.red` and `applinks:api.iskra.red` in `lily.entitlements`);
+    `scheme` and `copiedDuration` as before. `AppConfig.InviteLinks` and `LaunchArguments.openURL` are
+    unchanged but for their comments: an invite link is opened on every accepted host, and `-open-url` takes a
+    link of either [`lily/Config/AppConfig+GroupChats.swift:AppConfig.InviteLinks`, `AppConfig.LaunchArguments.openURL`].
+    `AppConfig.API.productionBaseURL` does not move.
+  - `AppConfig.Coaches.areaDecimals = 2` (the decimals of a degree a coach's spot is kept to while they name
+    no venue: the centre of an area about a kilometre coarse; a venue's own spot is kept as it came) and
+    `areaDistanceStepMeters = 1_000` (the step in which the distance to such a coach is said)
+    [`lily/Config/AppConfig+CoachArea.swift:AppConfig.Coaches.areaDecimals`, `AppConfig.Coaches.areaDistanceStepMeters`].
+    `AppConfig.Coaches.foldedSessionsBatch = 5` (how many sessions "Called off" and "Past" on My sessions show
+    once opened, and how many each "Show more" reveals) [`lily/Config/AppConfig+SessionCards.swift:AppConfig.Coaches.foldedSessionsBatch`].
+  - `AppBranding.Fold` [`lily/Config/AppBranding+Fold.swift:AppBranding.Fold`]: `expanded` "Expanded" and `collapsed`
+    "Collapsed", what a folding section's heading says of itself to assistive technology.
+    `AppBranding.Coaches.Sessions.cancelRequestTitle` "Cancel this request?" and `keepRequest` (the Coaching
+    pane's "Keep request") [`lily/Config/AppBranding+SessionCards.swift:AppBranding.Coaches.Sessions.cancelRequestTitle`].
+  - `AppBranding.Events.Filter` [`lily/Config/AppBranding+FilterLine.swift`]: `sectionHeading` "Filtered by" (was
+    `lineLabel`), `opensFilters` "Opens the filters" (VoiceOver's hint on the section's words) and
+    `wrapping(_:)`, which replaces each `AppBranding.Events.captionSeparator` with a no-break space, the dot
+    and a space, so a wrapped line never starts with a dot; for display only, no catalog key
+    [`lily/Config/AppBranding+FilterLine.swift:AppBranding.Events.Filter.sectionHeading`,
+    `AppBranding.Events.Filter.opensFilters`, `AppBranding.Events.Filter.wrapping(_:)`].
+  - `AppBranding.Activity` [`lily/Config/AppBranding+Profile.swift:AppBranding.Activity`]: `rowSubtitle(coaches: Bool =
+    AppConfig.FeatureFlags.coaches)`, a function now: "Past games, tournaments and sessions" in a build with
+    coaches, "Past games and tournaments" without; `pastSessionsTitle` "Past sessions", `yourCoach` "Your coach"
+    and `yourClient` "Your client" (what leads a session row's caption).
+  - `AppBranding.Coaches.Place` [`lily/Config/AppBranding+CoachContact.swift:AppBranding.Coaches.Place`]:
+    `areaPlaceholder` "City, district or place", `venueTitle` "Venue", `venuePlaceholder` "Club, hall or
+    court", `venueFooter` "Directions lead to the venue's spot on the map.", `venueSpotNotSet` "Set the venue's
+    spot on the map", `venueTooLong` (the forms' place-name limit at `AppConfig.Coaches.locationNameMaxLength`),
+    `agreedWithCoach` "Place agreed with the coach", `around(_:)` "Around %@" and `toBeAgreed` "Place to be
+    agreed". `Coaches.Wizard.placeCaption` reads "People nearby find you by your area. A venue can be agreed
+    with each client."; the draft's issue messages name `venueTooLong` and `venueSpotNotSet`, and both
+    `coordinateMissing` and `placeNotChosen` read the events' `placeNotChosen`
+    [`lily/Config/AppBranding+Coaching.swift:AppBranding.Coaches.Wizard.placeCaption`].
+  - `AppBranding.Coaches.ApproveInvite.greeting(name:day:time:place: String?)` and `confirmationNote(hasVenue:
+    Bool)` [`lily/Config/AppBranding+ApproveInvite.swift:AppBranding.Coaches.ApproveInvite.greeting(name:day:time:place:)`,
+    `AppBranding.Coaches.ApproveInvite.confirmationNote(hasVenue:)`].
+  - `AppBranding.Coaches.BookingUpdate` [`lily/Config/AppBranding+BookingUpdates.swift:AppBranding.Coaches.BookingUpdate`]:
+    for a request that reached its start unanswered, `expiredTitle` "Request expired",
+    `yourRequestExpired(offer:)`, `yourRequestExpired(to:offer:)` and `requestExpired(of:offer:)` (none says
+    who did what: nobody acted); for a request taken back while it waited, `withdrawnTitle` (the pack's
+    "Request withdrawn"), `youWithdrewRequest(offer:)` and `requestWithdrawn(by:offer:)`.
+    `AppBranding.Coaches.PackUpdate.withdrawn(by:offer:)` "%@ withdraws the request for the %@ pack"
+    [`lily/Config/AppBranding+PackUpdates.swift:AppBranding.Coaches.PackUpdate.withdrawn(by:offer:)`].
+  - `DesignTokens+SessionCards.swift`: `Symbols.markWaiting` ("hourglass"), `markFinished`
+    ("checkmark.circle") and `markCalledOff` ("xmark"), the glyphs of a status mark; `Layout.cardInset`
+    (`Spacing.lg`: how far inside a glass card's edges its content stands, which `GlassCard` pads by),
+    `cardControlGap` (`Spacing.sm`, between two controls of a card that share a line), `cardControlStackGap`
+    (`Spacing.md`, between two that stand under each other), `markVerticalPadding` 3, `markRim` 1 and
+    `markLineRadius` 14 (a status mark's padding, hairline and rounding); `Opacity.markRim` 0.28;
+    `Duration.cardsSettle` 0.3 [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.cardInset`,
+    `DesignTokens.Layout.cardControlGap`, `DesignTokens.Layout.cardControlStackGap`,
+    `DesignTokens.Layout.markLineRadius`, `DesignTokens.Opacity.markRim`, `DesignTokens.Duration.cardsSettle`].
+  - `DesignTokens+ActiveFilter.swift`, in `Layout`: `activeFilterSidePadding` (`Spacing.lg`),
+    `activeFilterVerticalPadding` (`Spacing.md`), `activeFilterResetGap` (`Spacing.md`), `activeFilterLines` 2
+    and `activeFilterFloatingMaxWidth` (`mapPanelMaxWidth`)
+    [`lily/Config/DesignTokens+ActiveFilter.swift:DesignTokens.Layout.activeFilterLines`].
+  - `DesignTokens+TypeBubbles.swift`: `Symbols.anyType` ("asterisk", out of `DesignTokens+Create.swift`); in
+    `Layout`, `typeBubbleDiameter` 80, `typeBubbleFormDiameter` 66 (the aim inside a form's row or a panel, so
+    the narrower column still holds four across on a phone; new), `typeBubbleGlyphSize` 22,
+    `typeBubbleLabelInset` 6, `typeBubbleMinimumColumns` 3, `typeBubbleSelectedScale` 1.04 and
+    `typeBubbleLabelMinimumScale` 0.7 (the five the interests picker had, renamed)
+    [`lily/Config/DesignTokens+TypeBubbles.swift:DesignTokens.Layout.typeBubbleDiameter`,
+    `DesignTokens.Layout.typeBubbleFormDiameter`]. `DesignTokens+Interests.swift` keeps `Symbols.interests` and
+    `Layout.pinnedBarFadeHeight`; `DesignTokens+Create.swift` lost `wizardTypeColumns` and
+    `wizardTypeCardHeight`.
+  - `DesignTokens.Sharing` [`lily/Config/DesignTokens+Sharing.swift:DesignTokens.Sharing`]: `barAnchorSize` (a
+    `CGSize` as wide as `Layout.controlHeight` and 1 pt tall, the mark under the bar's trailing item) and
+    `barAnchorInset` (`Layout.screenMargin`), where the system's share sheet points when it was asked for in
+    the top bar.
+  - `DesignTokens.Layout.weekPageRestTolerance` 1 in place of `slotBarFade`
+    [`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Layout.weekPageRestTolerance`].
+  - Identifiers. `active-filter`, `active-filter-open`, `active-filter-reset` in place of the three
+    `filter-line…` ones [`lily/Config/AccessibilityIdentifiers.swift:AccessibilityIdentifiers.activeFilter`,
+    `AccessibilityIdentifiers.activeFilterOpen`, `AccessibilityIdentifiers.activeFilterReset`].
+    `+FoldedTypes`: `create-group-type-any`, `create-group-type-search`, `create-group-type-expand`,
+    `createGroupType(_:)` (`create-group-type-<wire name>`), `coach-sports-search` and `coach-sports-expand`
+    [`lily/Config/AccessibilityIdentifiers+FoldedTypes.swift:AccessibilityIdentifiers.createGroupType(_:)`].
+    `+SessionCards`: `sessions-called-off-fold`, `-more`, `-less` and `sessions-past-fold`, `-more`, `-less`
+    [`lily/Config/AccessibilityIdentifiers+SessionCards.swift:AccessibilityIdentifiers.sessionsPastFold`]. `+Profile`:
+    `activity-more-sessions`, `activity-less-sessions`, `activity-sessions` and `activitySessionRow(_:)`
+    (`activity-session-row-<booking id>`) [`lily/Config/AccessibilityIdentifiers+Profile.swift:AccessibilityIdentifiers.activitySessionRow(_:)`].
+    `+CoachContact`: `coach-venue-name`, `coach-page-place-agreed` and `session-page-place-to-agree`
+    [`lily/Config/AccessibilityIdentifiers+CoachContact.swift:AccessibilityIdentifiers.coachVenueName`]. Removed:
+    `coach-place-detail` and `coachingPerson(_:)`; `coachingOpen(_:)` and `next-session-open` now name the
+    card's lines, the element that opens the session as a tap anywhere on the card does.
+- **2026-12-14, after the judges looked at the round's captures** (the why in `docs/notes/design-and-ui.md`,
+  `events.md`, `coaches.md` and `localization.md`, same date). One new file and what changed in the others:
+  - `AppBranding.Events.Create.spotSetOnMap` "Spot set on the map"
+    [`lily/Config/AppBranding+PlaceRow.swift:AppBranding.Events.Create.spotSetOnMap`]: the title of a pick-on-map row
+    that names its spot, once that spot was set on the map (`PlaceMapRowText`,
+    `docs/egm/lily/Features/Create/Models/EGM.md`).
+  - `AppBranding.Coaches.Place` [`lily/Config/AppBranding+CoachContact.swift:AppBranding.Coaches.Place`]: `areaTitle`
+    "Area", the heading over the area on the coach profile page, is new; `agreedWithCoach` ("Place agreed with
+    the coach") is gone, and `toBeAgreed` "Place to be agreed" is the one wording for "no venue yet" on every
+    screen (a coach's page, a request before it is sent and after, a session's card and its page).
+    `AppBranding.Coaches.Profile.place` is gone with the heading it was
+    [`lily/Config/AppBranding+CoachContact.swift:AppBranding.Coaches.Place.areaTitle`, `AppBranding.Coaches.Place.toBeAgreed`].
+  - `DesignTokens+SessionCards.swift`, a card's control as it is drawn: `Layout.cardControlPadding`
+    (`Spacing.md`, beside the words), `cardControlVerticalPadding` 7 (over and under them: with a line of the
+    subheadline, 32 pt at the default type size, the height of every control of one line),
+    `cardControlGlyphGap` (`Spacing.sm`, between a glyph and its words) and `cardControlRim` 1 (the hairline
+    round a quiet control); `Opacity.cardControlFill` 0.1 (black under a quiet control's words),
+    `cardControlRim` 0.14 (its hairline of ink) and `cardControlDisabled` 0.5; `Layout.markPadding`
+    (`Spacing.sm`, beside a status mark's words, which was the spacing token inline)
+    [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.cardControlVerticalPadding`,
+    `DesignTokens.Layout.cardControlRim`, `DesignTokens.Opacity.cardControlFill`,
+    `DesignTokens.Opacity.cardControlRim`, `DesignTokens.Opacity.cardControlDisabled`,
+    `DesignTokens.Layout.markPadding`].
+  - `DesignTokens.Duration.activeFilterFade` 0.15: the section's fade on Reset, before the filter is lifted
+    [`lily/Config/DesignTokens+ActiveFilter.swift:DesignTokens.Duration.activeFilterFade`].
+  - `DesignTokens+TypeBubbles.swift`: `Layout.typeBubbleLabelMinimumScale` is 0.6 (0.7 before);
+    `typeBubbleFormColumns` 4 (the most a form's bubbles stand across on a phone); `typeBubbleRimWidth` 1 with
+    `Opacity.typeBubbleWell` 0.16 and `Opacity.typeBubbleRim` 0.1 (a bubble on a glass panel: the dark of its
+    well and the light of its rim); `chipGlyphLine` 16 and `largeChipGlyphLine` 18 (the room a chip's glyph
+    takes in its height); `filterPanelDrop` 6 and `filterPanelFootGap` (`Spacing.sm`): where a dropdown
+    panel's top stands under its button's top, and the gap it keeps over the screen's foot
+    [`lily/Config/DesignTokens+TypeBubbles.swift:DesignTokens.Layout.typeBubbleLabelMinimumScale`,
+    `DesignTokens.Layout.typeBubbleFormColumns`, `DesignTokens.Opacity.typeBubbleWell`,
+    `DesignTokens.Layout.chipGlyphLine`, `DesignTokens.Layout.filterPanelDrop`].
+  - `AccessibilityIdentifiers.filterPanel` = `filter-panel`, the panel a type filter's toolbar button drops
+    down, as a whole [`lily/Config/AccessibilityIdentifiers+FoldedTypes.swift:AccessibilityIdentifiers.filterPanel`].
+    `coach-page-place-agreed` keeps its literal over the line that now reads "Place to be agreed".
+- **2026-12-15, the last fix wave of that round** (the why in `docs/notes/design-and-ui.md`, same date). Four
+  tokens in `DesignTokens+SessionCards.swift`, no new file, no new copy and no new identifier:
+  - `Layout.lineCapsuleSlack` 1: how much higher than one line's capsule a shape may be and still be drawn as
+    one (`LineCapsule.holdsOneLine`, which held the number inline) [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.lineCapsuleSlack`].
+  - `Layout.paneFoot` (`Spacing.xxl`): what the page of the Coaches panes keeps under its pane. Two readers:
+    the bottom padding of that page (`lily/Features/Coaches/Views/CoachesView.swift:CoachesView`) and the
+    default of `cardsSettle(on:over:)`, so a column that keeps its height at the page's end does not make up
+    for that room a second time [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.paneFoot`].
+  - `Duration.cardsSettleArrivalDelay` 0.2 and `Duration.cardsSettleArrival`, which is `cardsSettle -
+    cardsSettleArrivalDelay` (0.1): how long a section that arrives among settling cards waits, and how long
+    it then fades in (`AnyTransition.withCardsSettle`, `docs/egm/lily/Core/UI/Layout/EGM.md`)
+    [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Duration.cardsSettleArrivalDelay`, `DesignTokens.Duration.cardsSettleArrival`].
 
 ## Invariants
 
@@ -1773,7 +1935,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `auth-password-reveal` and `auth-password-shown` are mirrored by `LilySignInTests+Fields`, which finds
   `auth-password` as a secure text field throughout and the shown password as a static text (2026-12-03);
   the filter line's `filter-line-text` and `filter-line-reset` are mirrored by `LilySmokeTests+Filter`, and the
-  first also by `LilyCoachesTests`; `filter-line` itself and `loading-space` are mirrored by no test;
+  first also by `LilyCoachesTests`; `filter-line` itself and `loading-space` are mirrored by no test (since
+  2026-12-13 `active-filter-open` and `active-filter-reset` are mirrored by `LilySmokeTests+Filter`,
+  `+ActiveFilter` and `LilyCoachesTests+ActiveFilter`, and `active-filter` by no test);
   `tournament-detail-map` and `event-detail-map` are mirrored by `LilySmokeTests+MapPages`, which also launches
   with the literal `-mock-shared-venue`, as `LilyIPadTests+Map` does (2026-12-10);
   of the identifiers of 2026-12-11, `LilyUITestCase+CoachDoors` (`CoachDoorIDs`) mirrors the door's and the
@@ -1820,6 +1984,38 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   between a name and its count, `Events.captionSeparator`, as the literal " · ";
   `createGroup` is the group row of both the event
   and the tournament form; `message(clientID:)` is stable across the optimistic-to-stored swap.
+- **2026-12-13.** `AppConfig.AssociatedLinks.host` is never the API's base URL: a link is a place to send a
+  person, and the site answers it with a page; `acceptedHosts` must list exactly the `applinks:` domains of
+  `lily.entitlements`, or the system opens the app with a link the app then refuses (or the reverse)
+  [`lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks.acceptedHosts`]. `areaDecimals` mirrors
+  Laurel's `coaches.area-decimals`: the mock's save, the flow's last look and the check of a save whose answer
+  was lost round by it (`lily/Features/Coaches/Models/CoachDraft+Spot.swift`)
+  [`lily/Config/AppConfig+CoachArea.swift:AppConfig.Coaches.areaDecimals`]. `cardControlStackGap` is no less than
+  `cardControlGap` and, at the default type size, more than a capsule's tap room reaches past it over and
+  under, so neither room touches the other capsule; `markLineRadius` is more than half of one line's height
+  and less than half of two lines' [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.cardControlStackGap`,
+  `DesignTokens.Layout.markLineRadius`]. `typeBubbleFormDiameter` is small enough that a form's row holds the
+  folded head ("any" and three) in one line on a phone [`lily/Config/DesignTokens+TypeBubbles.swift:DesignTokens.Layout.typeBubbleFormDiameter`].
+  `wrapping(_:)` changes only what is drawn: the criteria joined by `captionSeparator` stay what VoiceOver
+  reads and what tests compare [`lily/Config/AppBranding+FilterLine.swift:AppBranding.Events.Filter.wrapping(_:)`]. The
+  new extension files are `nonisolated extension`s, like every other.
+- **2026-12-14.** A quiet card control is told from a status mark by its tokens: `cardControlFill` and
+  `cardControlRim` are above zero (a mark has no fill), and a control of one line (a subheadline line plus
+  twice `cardControlVerticalPadding`, 32 pt at the default size) is taller than a mark of one line (a footnote
+  line plus twice `markVerticalPadding`) [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Opacity.cardControlFill`,
+  `DesignTokens.Layout.cardControlVerticalPadding`]. `typeBubbleLabelMinimumScale` is small enough for the
+  longest one-word sport name of any of the seven languages in the smallest bubble a phone draws (four across
+  the narrowest form row), with a step to spare, since a text is shrunk in steps
+  [`lily/Config/DesignTokens+TypeBubbles.swift:DesignTokens.Layout.typeBubbleLabelMinimumScale`]. There is one key for
+  a place that is not yet agreed, "Place to be agreed"
+  [`lily/Config/AppBranding+CoachContact.swift:AppBranding.Coaches.Place.toBeAgreed`].
+- **2026-12-15.** The wait and the fade of an arriving section are parts of the settle: `cardsSettleArrival`
+  is defined as the rest of `cardsSettle` after `cardsSettleArrivalDelay`, so the section is whole when the
+  cards stand, and the wait is the longer of the two (the cards are most of their way before it shows).
+  `lineCapsuleSlack` is a hair, far from a second line's height. `paneFoot` is one number for the page's
+  padding and for the settle's rule; a page that pads its column's foot by another amount passes that amount
+  as `over:` [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Duration.cardsSettleArrival`, `DesignTokens.Layout.lineCapsuleSlack`,
+  `DesignTokens.Layout.paneFoot`].
 
 ## Side Effects
 
@@ -2098,3 +2294,32 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   confirmed", "Pack requested", "5 sessions", "Open my sessions", "Open my coaching") and the seeded pack ids.
   Mirrored by no test: `pack-request-sent`, `my-pack-<id>`, `coach-offer-packs-note` and the editor row's
   sessions, currency and remove.
+- **2026-12-13.** `AssociatedLinkTests.theAppWritesOnTheSiteAndTakesTheAPIsHostToo` and
+  `GroupChatInviteLinkTests.theLinksAreWrittenOnTheSiteAndTheAPIsHostIsStillOpened` pin the three host
+  constants; `CardControlTokensTests` (`lilyTests/UI`) the card and mark tokens; `TypeBubbleSizeTests` the two
+  bubble aims (`aPageOfBubblesIsFourAcrossAPhone`, `aFormsRowHoldsTheFoldedHeadInOneLine`,
+  `thePagesAimIsTooWideForAFormsRow`, `discoversPanelIsFourAcross`); `CoachStoredSpotTests`
+  (`lilyTests/Coaches`) `areaDecimals`; `MySessionsFoldTests` `foldedSessionsBatch`;
+  `EventFilterLineTests.theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt` `wrapping(_:)`;
+  `ActivityViewModelSessionsTests.theLinkRowNamesTheSessionsOnlyInABuildWithCoaches` `rowSubtitle(coaches:)`.
+  The 26 catalog keys this round added are counted in `docs/notes/localization.md`, same date;
+  `scripts/l10n-check.py` (in `./scripts/ci.sh lint`) holds every literal to one key. No test reads
+  `DesignTokens.Sharing`, the `activeFilter…` tokens or `weekPageRestTolerance` by name; the new identifiers
+  are mirrored by hand in `lilyUITests` (`SessionFoldIDs`, `ActivitySessionIDs`, the walks of
+  `LilySmokeTests+ActiveFilter`, `LilyCoachingTests+Sports`), `create-group-type-…` by no walk.
+- **2026-12-14.** `CardControlTokensTests.aQuietControlIsNoMark` and
+  `oneLineOfAControlIsACapsuleAndTwoAreNot(size:)`, `CardControlLayoutTests.aCapsulesTapRoomTakesNoRoomInTheLayout`
+  (a capsule is 32 pt) for the card control tokens; `TypeBubbleNameFitTests`
+  (`everySportsNameFitsTheSmallestBubble(language:)`) for the label's least scale and `TypeBubbleSizeTests`
+  (`aFormOnAPageOfFieldsIsFourAcrossAPhone`, `onlyAFormOnAPhoneIsHeldToFour`) for `typeBubbleFormColumns`;
+  `DropdownPanelRoomTests` for `filterPanelDrop` and `filterPanelFootGap`; `PlaceMapRowTextTests`
+  (`lilyTests/Create`) for `spotSetOnMap`; `SessionVenueTests` and `MockCoachVenueTests` (`lilyTests/Coaches`)
+  read `toBeAgreed`, and no test reads `areaTitle`. `filter-panel` is mirrored by `LilyDiscoverTests+TypePanel`. The catalog stands at 1,317
+  keys, 27 added and 1 removed against HEAD (`docs/notes/localization.md`, 2026-12-14). No test reads
+  `activeFilterFade`, the well and rim opacities or the chip glyph lines by name.
+- **2026-12-15.** `CardControlTokensTests.anArrivingSectionIsWholeWhenTheCardsStand` (the wait and the fade
+  are above zero, add up to `cardsSettle`, and the wait is the longer);
+  `LineCapsuleTests.aCapsuleRunsPastOneLineByItsSlackAndNoMore` for `lineCapsuleSlack`. No test reads
+  `paneFoot` by name: `CardsSettleTests` passes its own foot as `over:`, and that the Coaches page pads by the
+  token is read in the source. The catalog is unchanged since 2026-12-14: 1,317 keys, 27 added and 1 removed
+  against HEAD, none changed (recounted with Python's `json` against `git show HEAD:lily/Localizable.xcstrings`).

@@ -14,7 +14,7 @@ struct MockCoachRepositoryTests {
         let mauerpark = Coordinate(latitude: 52.5437, longitude: 13.4024)
         let near = try await mock.coaches(near: mauerpark, type: nil)
         #expect(near.first?.id == MockCoachFixtures.danielID && near.last?.id == MockCoachFixtures.martaID)
-        #expect(near[1].id == MockCoachFixtures.jonasID, "Jahn-Sportpark is next door")
+        #expect(near[1].id == MockCoachFixtures.jonasID, "Jonas's area is next door: without a venue he is found by his spot")
 
         #expect(try await mock.coaches(near: nil, type: .running).map(\.id) == [MockCoachFixtures.aylinID])
         #expect(try await mock.coaches(near: mauerpark, type: .yoga).map(\.id) == [MockCoachFixtures.aylinID])

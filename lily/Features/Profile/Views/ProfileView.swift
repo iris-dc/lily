@@ -114,7 +114,7 @@ struct ProfileView: View {
     /// The way into the caller's own history; like the Settings row, its inputs are recomputed on a language change.
     private var activityRow: some View {
         SettingsLinkRow(title: AppBranding.Activity.title,
-                        subtitle: AppBranding.Activity.rowSubtitle,
+                        subtitle: AppBranding.Activity.rowSubtitle(),
                         systemImage: DesignTokens.Symbols.activity,
                         identifier: AccessibilityIdentifiers.profileActivity) { path.append(ActivityDestination()) }
     }

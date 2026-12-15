@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Find: the way into coaching oneself as a card that stands first, until the caller puts it away; then the search
-/// field, the filter's line while it narrows the list, the coach cards, each opening its coach's page, and last
+/// field, the filter's section while it narrows the list, the coach cards, each opening its coach's page, and last
 /// the quiet way into coaching for a caller who put the card away. A coach is offered neither. The list's states
 /// stand under the field and one fades into the next; the door, card or row, stands only with the coaches or
 /// where there are none yet. Scrolling and pull-to-refresh are the root's.
@@ -13,6 +13,8 @@ struct CoachFindView: View {
     let onBecomeCoach: () -> Void
     /// The card's "Not now".
     let onNotNow: () -> Void
+    /// Shows the filter's form, as the toolbar's button does: what the section that says the filter is on opens.
+    let onOpenFilter: () -> Void
     @Environment(\.motion) private var motion
 
     private typealias Copy = AppBranding.Coaches.Find
@@ -30,14 +32,18 @@ struct CoachFindView: View {
                 .padding(.horizontal, DesignTokens.Layout.screenMargin)
                 .readableColumn()
             if let line = viewModel.filterLine {
-                FilterLineBar(text: line, onReset: viewModel.clearFilter)
+                ActiveFilterSection(text: line, onOpen: onOpenFilter, onReset: viewModel.clearFilter)
+                    .padding(.horizontal, DesignTokens.Layout.screenMargin)
                     .readableColumn()
+                    .transition(.opacity)
             }
             content
                 .arrivalFade(on: viewModel.state)
         }
         // The card comes and goes over the field: the field and the list move for it, never jump.
         .animation(motion.allowsMovement ? .arrival : nil, value: showsCard)
+        // So does the filter's section, which its Reset has taken away before the list closes over its place.
+        .animation(motion.allowsMovement ? .arrival : nil, value: viewModel.filterLine != nil)
     }
 
     @ViewBuilder private var content: some View {
@@ -122,7 +128,11 @@ struct CoachFindView: View {
     NavigationStack {
         ContentScreen {
             ScrollView {
-                CoachFindView(viewModel: dependencies.lists.coaches, door: .card, onBecomeCoach: {}, onNotNow: {})
+                CoachFindView(viewModel: dependencies.lists.coaches,
+                              door: .card,
+                              onBecomeCoach: {},
+                              onNotNow: {},
+                              onOpenFilter: {})
             }
         }
         .task { await dependencies.lists.coaches.load() }

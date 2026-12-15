@@ -20,7 +20,7 @@ extension LilyChatTests {
     func testAnInviteLinkInAMessageOpensTheJoinSheet() {
         tapSignInWithApple()
         openRoom(MockIDs.runnersRow, titled: "Tempelhof Runners")
-        let link = "https://api.iskra.red/join#MockMorningRunnersLink"
+        let link = "https://iskra.red/join#MockMorningRunnersLink"
         enterMessage(link)
         app.buttons["chat-send"].tap()
         let sent = app.links[link]

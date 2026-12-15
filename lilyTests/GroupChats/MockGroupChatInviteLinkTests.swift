@@ -42,7 +42,7 @@ struct MockGroupChatInviteLinkTests {
         let first = try await chats.inviteLink(chatID: own.id)
         let again = try await chats.inviteLink(chatID: own.id)
 
-        #expect(first == again && first.absoluteString.hasPrefix("https://api.iskra.red/join#"))
+        #expect(first == again && first.absoluteString.hasPrefix("https://iskra.red/join#"))
         let issued = try token(of: first)
         #expect(issued != fixtureToken && GroupChatInviteLink.isToken(issued))
     }

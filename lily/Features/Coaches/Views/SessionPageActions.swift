@@ -58,8 +58,11 @@ struct SessionPageActions: View {
                 message.lilyProminentButton()
             }
         case .directions:
-            Button(action: booking.place.openInMaps) { label(for: action) }
-                .lilyGlassButton(labelColor: .lilyInk)
+            // Offered only to a venue (`sessionActions`): the spot alone is no place to send anybody to.
+            if let venue = booking.venue {
+                Button(action: venue.openInMaps) { label(for: action) }
+                    .lilyGlassButton(labelColor: .lilyInk)
+            }
         case .calendar:
             Button(action: onAddToCalendar) { label(for: action) }
                 .lilyGlassButton(labelColor: .lilyInk)

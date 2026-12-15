@@ -49,20 +49,25 @@ final class MyBookingsStore: BookingsStore, SessionObserver {
         bookings.first { $0.canReview && $0.coachId == coachID }
     }
 
-    func loadIfStale() async {
+    func loadIfStale(quietly: Bool) async {
         guard identity.currentUserID != nil else {
             clear()
             return
         }
-        await loader.loadIfStale(fetch: fetchMine, apply: applyMine)
+        await loader.loadIfStale(quietly: quietly, fetch: fetchMine, apply: applyMine)
     }
 
-    func reload() async {
+    func reload(quietly: Bool) async {
         guard identity.currentUserID != nil else {
             clear()
             return
         }
-        await loader.reload(fetch: fetchMine, apply: applyMine)
+        await loader.reload(quietly: quietly, fetch: fetchMine, apply: applyMine)
+    }
+
+    @discardableResult
+    func takeUntoldFailure() -> (any Error)? {
+        loader.takeUntoldFailure()
     }
 
     func apply(_ booking: Booking) {

@@ -83,3 +83,52 @@ upstream request and a recent result is reused; `CoreLocationUpdateSource` reduc
   ...), else the query itself, each on its deterministic spot. It ignores the bias and never throws, so
   `-mock-location` runs work offline. Also the default `geocoder` of `AppDependencies.init` and the two event form
   view models, so tests and previews need no wiring. Tests: `lilyTests/Location/PlaceSuggestionTests.swift`.
+
+### Corrections of 2026-12-13
+
+- Interface: both geocoders meet `GeocodingService.localityName(for:)`.
+  `[lily/Core/Location/Implementations/CoreLocationGeocoder.swift:CoreLocationGeocoder.localityName]` asks
+  `MKReverseGeocodingRequest(location:)` (since 2026-12-15 through `reverseRequest(for:in:)`, in the app's
+  language) and answers the first map item's
+  `addressRepresentations?.cityName`, trimmed and non-blank: MapKit's address names no district apart from the
+  city. `[lily/Core/Location/Implementations/MockGeocodingService.swift:MockGeocodingService.localityName]` answers
+  the demo city, "Berlin", for every spot, as `placeName` does (both read one constant, `demoCity`).
+- Invariants: `CoreLocationGeocoder.localityName` tells "no locality" from a failure as the forward lookup does
+  (`rethrowFailure`): `AppError.network` when the geocoder could not be asked, `CancellationError` for a cancelled
+  caller, `nil` for anything else and for a spot that lies in no city (`CoreLocationGeocoder.swift:localityName`).
+  A suggestion resolved from a completion carries `isVenue: item.pointOfInterestCategory != nil`: a point of
+  interest is a venue, an address or a town is none (`CoreLocationGeocoder.swift:suggestion(from:)`). `MockGeocodingService.suggestions(for:near:)` marks a demo city as no venue and the query offered as a
+  place of its own as one (`isVenue: matches.isEmpty`), so a mock run can pick a town for an area and any other
+  typed name for a venue (`MockGeocodingService.swift:suggestions`,
+  `PlaceSuggestionTests.theMockTellsAVenueFromATown`). The mock still never throws.
+- Side Effects: one reverse geocoding request per `localityName` call; one `.location` debug line by outcome
+  ("The spot resolved to a locality" / "to no locality"), never the name or the spot
+  (`CoreLocationGeocoder.swift:localityName`).
+- Verification: `./scripts/ci.sh unit`; `lilyTests/Location/PlaceSuggestionTests.swift` and
+  `CoachPageAreaTests.theMockNamesEverySpotAfterTheDemoCity` (`lilyTests/Coaches/CoachPageAreaTests.swift`) for the
+  mock. No test reaches MapKit: what `cityName` answers for a real spot, and which completions carry a
+  point-of-interest category, are unconfirmed off a device.
+
+### The last wave (2026-12-15)
+
+- Interface: `[lily/Core/Location/Implementations/CoreLocationGeocoder.swift:CoreLocationGeocoder.reverseRequest(for:in:)]`,
+  `static func reverseRequest(for coordinate: Coordinate, in locale: Locale) -> MKReverseGeocodingRequest?`: the
+  request for what stands at a spot, with `preferredLocale` set to the locale it is handed. Internal, and static
+  so a test reads the request without a network. No other signature changed; `MockGeocodingService` is unchanged.
+- Invariants: the name of the town a spot lies in is asked in the app's language. `localityName(for:)` builds its
+  request through `reverseRequest(for:in:)` with `AppLocale.locale`: left to itself MapKit answers in the
+  system's language, which is not the app's once another language is chosen in Settings, and a coach's area
+  read "Around <town>" in a language other than the copy around it (Q5 of `LAST-FIX-BRIEF.md`). It answers the
+  first non-blank `cityName` among the map items, and tells "no locality" from a failure as before.
+  `placeName(for:)` (the event forms' place name for a spot) still builds a plain
+  `MKReverseGeocodingRequest(location:)`, and `suggestions(for:near:)` and the forward lookup set no locale:
+  those three still answer in the system's language
+  (`CoreLocationGeocoder.swift:localityName`, `placeName`).
+- Side Effects: none new; one reverse geocoding request per `localityName` call and the same `.location` debug
+  line by outcome.
+- Verification: `./scripts/ci.sh unit`;
+  `CoreLocationGeocoderRequestTests.aSpotsNameIsAskedInTheLanguageItIsHanded`
+  (`lilyTests/Location/CoreLocationGeocoderRequestTests.swift`) reads the request alone: its `preferredLocale`
+  is the locale handed and its location the spot. Not pinned: that `localityName` hands `AppLocale.locale`
+  (no test reaches MapKit), and what MapKit answers for a preferred locale off a device; the mock names every
+  spot "Berlin" in every language. No run and no numbers are recorded here.

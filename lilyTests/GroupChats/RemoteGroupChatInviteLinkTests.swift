@@ -26,6 +26,20 @@ struct RemoteGroupChatInviteLinkTests {
         #expect(client.requests.allSatisfy { $0.method == .post && $0.body == nil && $0.queryItems.isEmpty })
     }
 
+    /// The backend still spells a link on the API's host; the app hands the same token out on the site's, where a
+    /// link that does not open the app lands on a page. An answer that is no invite link is handed out as it came.
+    @Test func aLinkAnsweredOnTheFormerHostIsHandedOutOnTheSites() async throws {
+        let former = try #require(URL(string: "https://api.iskra.red/join#\(token)"))
+        let foreign = try #require(URL(string: "https://example.org/join#\(token)"))
+        client.responses = [GroupChatInviteLinkAnswer(url: former), GroupChatInviteLinkAnswer(url: former),
+                            GroupChatInviteLinkAnswer(url: foreign)]
+        let onTheSite = try #require(URL(string: "https://iskra.red/join#\(token)"))
+
+        #expect(try await repository.inviteLink(chatID: "c") == onTheSite)
+        #expect(try await repository.resetInviteLink(chatID: "c") == onTheSite)
+        #expect(try await repository.inviteLink(chatID: "c") == foreign)
+    }
+
     /// The token is a secret: it rides in the body, never in the path or a query, which the client logs.
     @Test func thePreviewAndTheJoinCarryTheTokenInTheBodyAlone() async throws {
         let preview = GroupChatInvitePreview.fixture()

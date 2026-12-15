@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The type steps' picker: a search field over a compact two-column
-/// grid of glass type cards, lighter than the full-width choice cards the longer type list outgrew. Tapping picks
-/// and the page auto-advances; re-entering shows the current choice selected. Filtering is `String.matchesSearch`,
-/// the type pickers' one match rule (case- and diacritic-insensitive in the app's locale, so it matches what the
-/// cards say in the app's language); a query no name contains shows a one-line empty state instead of a bare grid.
+/// The type steps' picker: a search field over the app's type picker (`TypeBubblePicker`), a honeycomb of bubbles as
+/// on the interests page. Tapping picks and the page auto-advances; re-entering shows the current choice selected.
+/// The search follows the type pickers' one rule (`EventTypeChipSubset.whole`): every match by
+/// `String.matchesSearch` (case- and diacritic-insensitive in the app's locale, so it matches what the bubbles say
+/// in the app's language, and finds "Any type" by its title too), then what is chosen and no match, so a choice is
+/// never hidden; a query no name contains shows the picker's one line over the choice instead of a bare page.
 struct WizardTypePicker: View {
     /// The leading "Any type" entry of a nullable choice (the group's); the per-type entries are always offered.
     var anyTitle: String?
@@ -12,75 +13,22 @@ struct WizardTypePicker: View {
     let pick: (EventType?) -> Void
     @State private var query = ""
 
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: DesignTokens.Spacing.sm, alignment: .top),
-              count: DesignTokens.Layout.wizardTypeColumns)
-    }
-
     var body: some View {
-        TypeSearchField(query: $query, identifier: AccessibilityIdentifiers.createTypeSearch)
-        if showsAnyEntry || !visibleTypes.isEmpty {
-            LazyVGrid(columns: columns, spacing: DesignTokens.Spacing.sm) {
-                if showsAnyEntry, let anyTitle {
-                    WizardTypeCard(title: anyTitle,
-                                   systemImage: DesignTokens.Symbols.anyType,
-                                   isSelected: isSelected(nil),
-                                   identifier: AccessibilityIdentifiers.createTypeAny) { pick(nil) }
-                }
-                ForEach(visibleTypes, id: \.self) { type in
-                    WizardTypeCard(title: type.displayName,
-                                   systemImage: type.symbolName,
-                                   isSelected: isSelected(type),
-                                   identifier: AccessibilityIdentifiers.createEventType(type.wireName)) { pick(type) }
-                }
-            }
-        } else {
-            Text(AppBranding.Create.typeSearchNoMatch)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
+        let visible = EventTypeChipSubset.whole(matching: query, selected: chosen, anyTitle: anyTitle)
+        TypeBubblePicker(anyTitle: visible.offersAny ? anyTitle : nil,
+                         anyIdentifier: AccessibilityIdentifiers.createTypeAny,
+                         types: visible.types,
+                         isSelected: isSelected,
+                         onSelect: pick,
+                         identifier: { AccessibilityIdentifiers.createEventType($0.wireName) },
+                         search: TypeSearch(query: $query,
+                                            identifier: AccessibilityIdentifiers.createTypeSearch,
+                                            matchesNothing: visible.matchesNothing))
     }
 
-    private var showsAnyEntry: Bool { anyTitle?.matchesSearch(query) ?? false }
-
-    private var visibleTypes: [EventType] {
-        EventType.known.filter { $0.displayName.matchesSearch(query) }
-    }
-}
-
-/// One compact glass card of the type grid: the symbol and name, the accent check on the current choice (accent on
-/// the mark, never the words), the whole card the tap target.
-private struct WizardTypeCard: View {
-    let title: String
-    let systemImage: String
-    let isSelected: Bool
-    let identifier: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                Image(systemName: systemImage)
-                Text(title)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if isSelected {
-                    Image(systemName: DesignTokens.Symbols.chosen)
-                        .font(.footnote)
-                        .foregroundStyle(Color.lilyAccent)
-                }
-            }
-            .font(.subheadline)
-            .padding(.horizontal, DesignTokens.Spacing.md)
-            .frame(minHeight: DesignTokens.Layout.wizardTypeCardHeight)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.md))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .lilyHoverable()
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
+    /// The types the caller draws chosen: what the search keeps in sight.
+    private var chosen: Set<EventType> {
+        Set(EventType.known.filter { isSelected($0) })
     }
 }
 

@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// "My packs" on My sessions, after what is to answer and the next session: the caller's approved packs, then
-/// the requests that wait for a coach, each a card. Closing a pack and taking a request back ask first, in one
-/// centred question that says what a yes means; the question is the pane's to host (`packQuestion(of:)`), since
-/// this section is no view at all without a pack to list.
+/// the requests that wait for a coach, each a card of its own by the pack's id, so one that is closed or taken
+/// back fades out of the list. Closing a pack and taking a request back ask first, in one centred question that
+/// says what a yes means; the question is the pane's to host (`packQuestion(of:)`), since this section is no
+/// view at all without a pack to list.
 struct MyPacksSection: View {
     let viewModel: MyPacksViewModel
 
@@ -15,6 +16,7 @@ struct MyPacksSection: View {
                 ForEach(listings) { listing in
                     MyPackCard(listing: listing, viewModel: viewModel)
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .transition(.opacity)
                 }
             }
             .readableColumn()
@@ -44,9 +46,10 @@ extension View {
 
 /// One pack under "My packs": the coach's initials beside their name, the offer the pack is of, and what it
 /// holds. An approved pack says what it has left beside a small meter and leads on to the booking of its next
-/// session while one is left, with a quiet Close beside it; a request is the quieter card, which says whose
-/// answer it waits for and offers its withdrawal. The last row starts at the card's own edge, under the
-/// initials, where the session cards beside it start their marks and buttons.
+/// session while one is left, the card's call to action, with a quiet Close beside it; a request is the quieter
+/// card, whose mark says whose answer it waits for, with its withdrawal. A pack has no page: the card itself
+/// opens nothing, only its buttons act. The last row starts at the card's own edge, under the initials, where
+/// the session cards beside it start their marks and buttons.
 struct MyPackCard: View {
     let listing: MyPackListing
     let viewModel: MyPacksViewModel
@@ -81,7 +84,7 @@ struct MyPackCard: View {
     @ViewBuilder private var actions: some View {
         if let waiting = listing.waitingLine {
             SessionActionRow {
-                SessionMark(text: waiting)
+                SessionMark(standing: .waiting(waiting))
             } action: {
                 if listing.offersWithdraw {
                     quiet(Copy.withdraw, AccessibilityIdentifiers.myPackWithdraw(listing.id)) {
@@ -107,13 +110,13 @@ struct MyPackCard: View {
         AsyncButton(action: { await viewModel.book(listing.pack) }, label: {
             Label(AppBranding.Coaches.Page.bookSession, systemImage: DesignTokens.Symbols.addEvent)
         })
-        .lilyProminentButton(sizing: .fitted, controlSize: .regular)
+        .lilyCardButton(.primary)
         .accessibilityIdentifier(AccessibilityIdentifiers.myPackBook(listing.id))
     }
 
     private func quiet(_ title: String, _ identifier: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .lilyTextButton(font: LilyTheme.Fonts.caption)
+            .lilyCardButton()
             .accessibilityIdentifier(identifier)
     }
 }

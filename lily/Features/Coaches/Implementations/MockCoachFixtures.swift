@@ -1,9 +1,10 @@
 import Foundation
 
-/// The coaches of a mock run, the world the plan's fixtures name, around Berlin and relative to now: six coaches at
-/// real places (Marta with three offers, two pages of reviews and some of her coming half hours taken; Daniel new,
-/// with no review yet; Marta, Aylin and Tomasz with a meeting point; Marta's private lesson and Aylin's running
-/// form check with packs, `+Packs`), the caller's own bookings (`+Bookings`: a
+/// The coaches of a mock run, the world the plan's fixtures name, around Berlin and relative to now: six coaches,
+/// five at real venues and Jonas at none, his spot being the centre of the area he works in (Marta with three
+/// offers, two pages of reviews and some of her coming half hours taken; Daniel new, with no review yet; Marta,
+/// Aylin and Tomasz with a meeting point; Marta's private lesson and Aylin's running form check with packs,
+/// `+Packs`), the caller's own bookings (`+Bookings`: a
 /// request waiting with Marta, a confirmed session with Aylin, a session with Marta that ended yesterday and is
 /// still to be reviewed, a confirmed one Marta proposed a new time for and an earlier one she wrote notes on) and,
 /// when the caller is a coach (`-mock-coach`), their own coach with two requests waiting, a confirmed session and
@@ -51,7 +52,10 @@ nonisolated enum MockCoachFixtures {
         let types: [EventType]
         let headline: String
         let about: String
-        let place: EventLocation
+        /// The venue the coach works at; `nil` for one who agrees a place with each client.
+        let venueName: String?
+        /// The venue's spot, or the centre of the coach's area.
+        let coordinate: Coordinate
         let offers: [CoachOffer]
         let hours: [WeeklyHours]
         /// How many reviews gave one to five stars.
@@ -69,7 +73,8 @@ nonisolated enum MockCoachFixtures {
                  types: [.tennis],
                  headline: "Former WTA-ranked player, all levels",
                  about: martaAbout,
-                 place: place("Tennis Club Tiergarten", 52.5183, 13.3398),
+                 venueName: "Tennis Club Tiergarten",
+                 coordinate: spot(52.5183, 13.3398),
                  offers: [offer(martaPrivateLessonID, "Private lesson", 60, 45, packs: martaPrivateLessonPacks),
                           offer(martaExtendedSessionID, "Extended session", 90, 60),
                           offer(martaJuniorLessonID, "Junior lesson", 45, 30)],
@@ -77,12 +82,15 @@ nonisolated enum MockCoachFixtures {
                  stars: [0, 0, 0, 3, 35],
                  sessions: 214,
                  meetingPoint: martaMeetingPoint),
+        // The coach without a venue: found by his area, around the Jahn-Sportpark, and met where the two agree.
+        // His spot is as coarse as the backend keeps one without a venue.
         Template(id: jonasID,
                  name: "Jonas Weber",
                  types: [.football],
                  headline: "Goalkeeper coach, UEFA B licence",
                  about: "Ten years between the posts, now coaching keepers of every age. Footwork first, then the dives.",
-                 place: place("Jahn-Sportpark", 52.5431, 13.4053),
+                 venueName: nil,
+                 coordinate: spot(52.54, 13.41),
                  offers: [offer(offerID("6a6f6e61", 1), "Goalkeeper session", 60, 35),
                           offer(offerID("6a6f6e61", 2), "Match analysis", 90, 50)],
                  hours: [hours(weekdaysMondayToFriday, 17, 20)],
@@ -93,7 +101,8 @@ nonisolated enum MockCoachFixtures {
                  types: [.yoga, .running],
                  headline: "Mobility and running form",
                  about: "Yoga teacher and marathon runner. I look at how you move before how fast you go.",
-                 place: place("Volkspark Friedrichshain", 52.5286, 13.4336),
+                 venueName: "Volkspark Friedrichshain",
+                 coordinate: spot(52.5286, 13.4336),
                  offers: [offer(aylinRunningFormID, "Running form check", 60, 30, packs: aylinRunningFormPacks),
                           offer(offerID("61796c69", 2), "Mobility session", 45, 25)],
                  hours: [hours([2, 4], 7, 10), hours([6, 7], 8, 12)],
@@ -105,7 +114,8 @@ nonisolated enum MockCoachFixtures {
                  types: [.padel],
                  headline: "Padel for beginners and improvers",
                  about: "I started padel at thirty and know what a beginner needs to hear. Sessions for one or two players.",
-                 place: place("Padel Berlin Mitte", 52.5316, 13.3847),
+                 venueName: "Padel Berlin Mitte",
+                 coordinate: spot(52.5316, 13.3847),
                  offers: [offer(offerID("746f6d61", 1), "Padel lesson", 90, 50),
                           offer(offerID("746f6d61", 2), "Intro lesson", 60, 35)],
                  hours: [hours(weekdaysMondayToFriday, 12, 20)],
@@ -117,7 +127,8 @@ nonisolated enum MockCoachFixtures {
                  types: [.swimming],
                  headline: "Freestyle technique for adults",
                  about: "Former club swimmer. Calm, clear cues, one fix at a time.",
-                 place: place("Stadtbad Mitte", 52.5296, 13.3939),
+                 venueName: "Stadtbad Mitte",
+                 coordinate: spot(52.5296, 13.3939),
                  offers: [offer(offerID("6c656e61", 1), "Technique lesson", 45, 40)],
                  hours: [hours([3, 5], 18, 21), hours([7], 10, 13)],
                  stars: [0, 0, 1, 2, 6],
@@ -127,7 +138,8 @@ nonisolated enum MockCoachFixtures {
                  types: [.basketball],
                  headline: "Shooting and footwork",
                  about: "New here. I played college ball in Lagos and Berlin and am happy to work on your shot.",
-                 place: place("Mauerpark Courts", 52.5437, 13.4024),
+                 venueName: "Mauerpark Courts",
+                 coordinate: spot(52.5437, 13.4024),
                  offers: [offer(offerID("64616e69", 1), "Shooting session", 60, 25)],
                  hours: [hours([6, 7], 10, 16)],
                  stars: [0, 0, 0, 0, 0],
@@ -142,7 +154,8 @@ nonisolated enum MockCoachFixtures {
                  types: [.tennis],
                  headline: "Club coach for adults, beginners welcome",
                  about: "",
-                 place: place("Tennisplätze Monbijoupark", 52.5236, 13.3975),
+                 venueName: "Tennisplätze Monbijoupark",
+                 coordinate: spot(52.5236, 13.3975),
                  offers: [offer(callerLessonID, "Lesson", 60, 40, packs: callerLessonPacks)],
                  hours: [hours(weekdaysMondayToFriday, 17, 21), hours([6], 9, 13)],
                  stars: [0, 0, 0, 0, 0],
@@ -161,7 +174,8 @@ nonisolated enum MockCoachFixtures {
                   headline: template.headline,
                   about: template.about,
                   types: template.types,
-                  place: template.place,
+                  venueName: template.venueName,
+                  coordinate: template.coordinate,
                   meetingPoint: template.meetingPoint,
                   timeZone: timeZone,
                   offers: template.offers,
@@ -212,8 +226,8 @@ nonisolated enum MockCoachFixtures {
         day.instant(at: ClockTime(hour: hour), in: zone) ?? day.start(in: zone)
     }
 
-    private static func place(_ name: String, _ latitude: Double, _ longitude: Double) -> EventLocation {
-        EventLocation(name: name, coordinate: Coordinate(latitude: latitude, longitude: longitude))
+    private static func spot(_ latitude: Double, _ longitude: Double) -> Coordinate {
+        Coordinate(latitude: latitude, longitude: longitude)
     }
 
     /// `packs` are the ones the offer lists (`+Packs`); most list none.

@@ -93,9 +93,11 @@ extension LilyCoachBookingTests {
         XCTAssertFalse(app.buttons[SessionNotesIDs.write].exists, "with no way to write")
     }
 
-    /// Opens the page of one of the caller's sessions from its card on My sessions, by the booking's id.
+    /// Opens the page of one of the caller's finished sessions from its card on My sessions, by the booking's
+    /// id: under "Past", which stands folded until its heading is opened.
     @MainActor
     private func openTheSession(_ id: String) {
+        openSessionsFold(SessionFoldIDs.past)
         let card = app.buttons[CoachBookingIDs.openPrefix + id]
         XCTAssertTrue(card.waitForExistence(timeout: 10), "the session is listed")
         scrollUntilHittable(card, maxSwipes: 8)

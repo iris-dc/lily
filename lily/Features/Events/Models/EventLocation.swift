@@ -6,9 +6,9 @@ nonisolated struct EventLocation: Hashable, Codable, Sendable {
     let name: String
     let coordinate: Coordinate
 
-    /// Meters from `origin`, or `nil` while the user's position is unknown: the one distance rule the event, group
-    /// and tournament cards share.
+    /// Meters from `origin`, or `nil` while the user's position is unknown: the spot's own rule
+    /// (`Coordinate.distance(from:)`), which the event, group and tournament cards share.
     func distance(from origin: Coordinate?) -> Measurement<UnitLength>? {
-        origin.map { Measurement(value: coordinate.distance(to: $0), unit: .meters) }
+        coordinate.distance(from: origin)
     }
 }

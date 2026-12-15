@@ -7,9 +7,9 @@ import Testing
 /// through the composition root, for a guest, a signed-in caller and a debug launch's `-open-url`.
 @MainActor
 struct CoachLinkRouterTests {
-    private static let marta = URL(string: "https://api.iskra.red/coach/mock-coach-marta")!
-    private static let aylin = URL(string: "https://api.iskra.red/coach/mock-coach-aylin")!
-    private static let invite = URL(string: "https://api.iskra.red/join#abcdefghijklmnopqrstuv")!
+    private static let marta = URL(string: "https://iskra.red/coach/mock-coach-marta")!
+    private static let aylin = URL(string: "https://iskra.red/coach/mock-coach-aylin")!
+    private static let invite = URL(string: "https://iskra.red/join#abcdefghijklmnopqrstuv")!
     private static let martaPage = CoachDestination(id: MockCoachFixtures.martaID)
 
     private let navigation = AppNavigation()
@@ -62,7 +62,7 @@ struct CoachLinkRouterTests {
     @Test func anyOtherAddressIsLeftAlone() throws {
         navigation.isProfilePresented = true
         let others = [Self.invite, try #require(URL(string: "https://example.com/coach/mock-coach-marta")),
-                      try #require(URL(string: "https://api.iskra.red/coach/mock-coach-marta/reviews"))]
+                      try #require(URL(string: "https://iskra.red/coach/mock-coach-marta/reviews"))]
 
         for url in others {
             #expect(!router.receive(url))
@@ -120,7 +120,7 @@ struct CoachLinkRouterTests {
     /// A link to nobody still opens the page, which reads the coach itself and finds none.
     @Test func aLinkToNobodyOpensAPageThatFindsNoCoach() async throws {
         let dependencies = await makeSignedInMockDependencies()
-        let nobody = try #require(URL(string: "https://api.iskra.red/coach/nobody"))
+        let nobody = try #require(URL(string: "https://iskra.red/coach/nobody"))
 
         #expect(dependencies.receiveLink(nobody))
         let page = dependencies.makeCoachPageViewModel(for: CoachDestination(id: "nobody"))

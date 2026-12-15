@@ -63,7 +63,8 @@ struct CoachingDashboardHarness {
     /// goes through the real session messenger over the scripted starter, or through `messaging` when a test
     /// says who can be written to.
     func makeViewModel(writer: (any BookingWriting)? = nil,
-                       messaging: (any SessionMessaging)? = nil) -> CoachingDashboardViewModel {
+                       messaging: (any SessionMessaging)? = nil,
+                       onSession: @escaping @MainActor (SessionDestination) -> Void = { _ in }) -> CoachingDashboardViewModel {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = CoachTime.berlin
         calendar.firstWeekday = 2
@@ -79,7 +80,8 @@ struct CoachingDashboardHarness {
                                           logger: coaching.logger,
                                           calendar: calendar,
                                           now: { [clock] in clock.now },
-                                          onConversation: opened.record)
+                                          onConversation: opened.record,
+                                          onSession: onSession)
     }
 
     /// Stores an hour's lesson Piotr asked the caller's coach for: waiting, or approved a day before the clock.

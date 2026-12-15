@@ -1,8 +1,9 @@
 import Foundation
 
 /// The link to a coach's page, `https://<AppConfig.AssociatedLinks.host>/coach/<coachId>`: what a coach hands
-/// out, as text or as a QR code, and what opens that page in the app. The page is anyone's to read and the link
-/// carries no secret, so the id may be logged.
+/// out, as text or as a QR code, and what opens that page in the app, on that host or on any other of
+/// `AppConfig.AssociatedLinks.acceptedHosts`. The page is anyone's to read and the link carries no secret, so
+/// the id may be logged.
 nonisolated struct CoachShareLink: Hashable, Sendable {
     let coachID: String
 
@@ -23,7 +24,8 @@ nonisolated struct CoachShareLink: Hashable, Sendable {
         coachID = id
     }
 
-    /// The link itself; `nil` for an id no link can carry, so the app never hands out a link it would not open.
+    /// The link itself, on the host the app writes its links on; `nil` for an id no link can carry, so the app
+    /// never hands out a link it would not open.
     var url: URL? {
         guard Self.isCoachID(coachID) else { return nil }
         return AssociatedLink.url(path: AppConfig.CoachLinks.pathPrefix + coachID)

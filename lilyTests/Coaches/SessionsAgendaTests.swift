@@ -100,6 +100,50 @@ struct SessionsAgendaTests {
         #expect(underWay.toAnswer.isEmpty && underWay.upcoming == [begun], "a session that began keeps its time")
     }
 
+    /// What a mark's glyph signals follows the booking as it reads at the moment: a declined request, a
+    /// cancelled session and a request left unanswered past its start all came to nothing, and a status this
+    /// build cannot name is words alone.
+    @Test func aStandingSignalsWhatBecameOfTheBooking() throws {
+        let later = Self.start + 2 * .hour
+        let declined = SessionStanding(booking: booking("b").declining(at: Self.before), now: Self.before)
+        #expect(declined == SessionStanding(text: AppBranding.Coaches.statusDeclined, signal: .calledOff))
+        #expect(SessionStanding(booking: booking("d"), now: later).signal == .calledOff, "expired")
+        #expect(SessionStanding(booking: booking("d"), now: Self.before).signal == .waiting)
+        #expect(SessionStanding(booking: booking("a").approving(at: Self.before), now: later).signal == .finished)
+
+        let json = ContractSamples.booking.replacingOccurrences(of: "\"pending\"", with: "\"rescheduled\"")
+        let unnamed = try ContractSamples.decode(Booking.self, from: json)
+        let standing = SessionStanding(booking: unnamed, now: unnamed.startsAt - .day)
+        #expect(standing == SessionStanding(text: "rescheduled", signal: .unnamed))
+    }
+
+    /// The cards are keyed by which booking stands where: a cancel moves one from its section to another, which
+    /// is a change; notes written on one that stays where it is are none.
+    @Test func theCardsChangeWhenABookingChangesItsPlaceAndNotWhenItsWordsDo() {
+        let waiting = booking("waiting")
+        let confirmed = booking("confirmed", startsIn: .hour).approving(at: Self.before)
+        let finished = booking("finished", startsIn: -2 * .day).approving(at: Self.before - 3 * .day)
+        let agenda = SessionsAgenda(bookings: [finished, waiting, confirmed], now: Self.before)
+        #expect(agenda.cards == [[], ["confirmed"], ["waiting"], ["confirmed"], [], ["finished"]])
+
+        let cancelled = SessionsAgenda(bookings: [finished, waiting, confirmed.cancelling(by: .booker)], now: Self.before)
+        #expect(cancelled.cards == [[], [], ["waiting"], [], ["confirmed"], ["finished"]])
+        #expect(cancelled.cards != agenda.cards, "the session left Upcoming and the next session's card")
+
+        let noted = finished.writingNotes(SessionNotesDraft(summary: "Serve", homework: ""), at: Self.before)
+        let after = SessionsAgenda(bookings: [noted, waiting, confirmed], now: Self.before)
+        #expect(after != agenda && after.cards == agenda.cards, "the card changed its words, not its place")
+    }
+
+    /// The two sections that fold hand over their own bookings.
+    @Test func aFoldingSectionHoldsItsOwnBookings() {
+        let cancelled = booking("cancelled", startsIn: .hour).cancelling(by: .coach)
+        let finished = booking("finished", startsIn: -2 * .day).approving(at: Self.before - 3 * .day)
+        let agenda = SessionsAgenda(bookings: [finished, cancelled], now: Self.before)
+        #expect(agenda.bookings(in: .calledOff) == [cancelled] && agenda.bookings(in: .past) == [finished])
+        #expect(FoldedSessions.allCases == [.calledOff, .past], "in the order the pane draws them")
+    }
+
     @Test func whatIsOverSaysHowItStands() {
         let later = Self.start + 2 * .hour
         #expect(booking("a").approving(at: Self.before).standing(now: later) == AppBranding.Coaches.Sessions.finished)

@@ -77,8 +77,8 @@ struct CoachWizardEndPage: View {
     /// coach's link and nothing more, since the flow is itself a sheet and a sheet presents no other. The QR
     /// code is on the Coaching pane's chip and on the coach's own page.
     @ViewBuilder private var sharePageRow: some View {
-        if let link = wizard.shareLink {
-            ShareLink(item: link) {
+        if let link = wizard.shareLink, let coachID = wizard.storedCoach?.id {
+            ShareButton(request: .coachPage(link, coachID: coachID)) {
                 GlassCard {
                     HStack(spacing: DesignTokens.Spacing.md) {
                         GlassNavigationRowLabel(title: AppBranding.Coaches.Share.title,

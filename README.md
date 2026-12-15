@@ -93,8 +93,8 @@ Useful launch arguments (debug builds only): `-mock-events` and `-mock-auth` run
 no backend (`-mock-coach` beside them makes the mock user a coach); `-start-as-guest` skips the landing;
 `-app-language ru` shows a language; `-api-base-url
 http://<mac-name>.local:8080` points a phone at a Laurel running on your Mac; `-open-url
-https://api.iskra.red/join#MockMorningRunnersLink` opens the app with a group chat's invite link (that one is the
-mock's). A debug build on the simulator talks to
+https://iskra.red/join#MockMorningRunnersLink` opens the app with a group chat's invite link (that one is the
+mock's; a link on `api.iskra.red` is opened too). A debug build on the simulator talks to
 `http://localhost:8080`; a debug build on a phone and every release build talk to `https://api.iskra.red`.
 
 ## Test it

@@ -2,16 +2,18 @@ import SwiftUI
 
 /// What became of a session, in the conversation of the two, on the request card's surface: the caption says
 /// what happened ("Session confirmed", "Request declined", "Session cancelled", "New time proposed", "New time
-/// confirmed", "New time declined" or "New time withdrawn", "Session notes"), the line under it who and what as
-/// the reader sees it, then the day and hours: the session's own, or on a proposal the proposed ones over the
-/// time they would replace. A session whose time is settled (an approval, a new time accepted) also says where
-/// the two meet, and while it has neither ended nor been called off or moved by a later row offers the way
-/// there and the calendar as controls of their own. A proposed time that came to nothing is said in a lower
-/// voice. A tap anywhere else opens the session's own page; no button stands for that.
+/// confirmed", "New time declined" or "New time withdrawn", "Session notes", "Request expired", "Request
+/// withdrawn"), the line under it who and what as the reader sees it, then the day and hours: the session's
+/// own, or on a proposal the proposed ones over the time they would replace. A session whose time is settled
+/// (an approval, a new time accepted) also says where the two meet, and while it has neither ended nor been
+/// called off or moved by a later row offers the way there and the calendar as controls of their own. A
+/// proposed time that came to nothing is said in a lower voice. A tap anywhere else opens the session's own
+/// page; no button stands for that.
 struct BookingUpdateCard: View {
     let message: ChatMessage
     let booking: BookingRef
-    /// The reader is whoever the row was posted by: the one who answered, cancelled, proposed or wrote.
+    /// The reader is whoever the row was posted as: the one who answered, cancelled, withdrew, proposed or
+    /// wrote, and the person who asked on a request that reached its start unanswered, which nobody posted.
     let isOwn: Bool
     /// The conversation holds a later row that called this session off or moved it.
     var isSuperseded = false
@@ -60,33 +62,29 @@ struct BookingUpdateCard: View {
     }
 }
 
-/// The two things one does ahead of a confirmed session, on its card: the way there and the calendar.
-/// Regular-size capsules, as an inbox card's, side by side while both fit on one line and under each other
-/// otherwise (a longer language, a large type size).
+/// The two things one does ahead of a confirmed session, on its card: the way there and the calendar. A
+/// card's quiet capsules (`lilyCardButton(_:)`), as the same session's card on the lists has for its way there,
+/// side by side while both fit on one line and under each other otherwise (`CardButtonsRow`: a longer language,
+/// a large type size).
 struct BookingUpdateControls: View {
     let messageID: String
     let onDirections: () -> Void
     let onCalendar: () -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DesignTokens.Spacing.sm) { buttons }
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) { buttons }
+        CardButtonsRow {
+            Button(action: onDirections) {
+                Label(AppBranding.Coaches.SessionPage.directions, systemImage: DesignTokens.Symbols.directions)
+            }
+            .lilyCardButton()
+            .accessibilityIdentifier(AccessibilityIdentifiers.bookingUpdateDirections(messageID))
+            Button(action: onCalendar) {
+                Label(AppBranding.Coaches.BookingUpdate.calendar, systemImage: DesignTokens.Symbols.addEvent)
+            }
+            .lilyCardButton()
+            .accessibilityLabel(AppBranding.Coaches.SessionPage.addToCalendar)
+            .accessibilityIdentifier(AccessibilityIdentifiers.bookingUpdateCalendar(messageID))
         }
-    }
-
-    @ViewBuilder private var buttons: some View {
-        Button(action: onDirections) {
-            Label(AppBranding.Coaches.SessionPage.directions, systemImage: DesignTokens.Symbols.directions)
-        }
-        .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-        .accessibilityIdentifier(AccessibilityIdentifiers.bookingUpdateDirections(messageID))
-        Button(action: onCalendar) {
-            Label(AppBranding.Coaches.BookingUpdate.calendar, systemImage: DesignTokens.Symbols.addEvent)
-        }
-        .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
-        .accessibilityLabel(AppBranding.Coaches.SessionPage.addToCalendar)
-        .accessibilityIdentifier(AccessibilityIdentifiers.bookingUpdateCalendar(messageID))
     }
 }
 
@@ -109,9 +107,11 @@ struct BookingUpdateControls: View {
                               event: .timeProposed,
                               proposedStartsAt: start.addingTimeInterval(.hour))
     let kept = BookingRef(bookingId: "b1", offerName: "Lesson", minutes: 60, startsAt: start, event: .timeDeclined)
+    let lapsed = BookingRef(bookingId: "b2", offerName: "Lesson", minutes: 60, startsAt: start, event: .expired)
+    let withdrawn = BookingRef(bookingId: "b3", offerName: "Lesson", minutes: 60, startsAt: start, event: .withdrawn)
     ContentScreen {
         VStack(spacing: DesignTokens.Spacing.md) {
-            ForEach(Array([approved, proposed, kept].enumerated()), id: \.offset) { index, booking in
+            ForEach(Array([approved, proposed, kept, lapsed, withdrawn].enumerated()), id: \.offset) { index, booking in
                 let message = ChatMessage(id: "m\(index)",
                                           groupId: "d1",
                                           senderUserId: "coach",

@@ -34,15 +34,17 @@ struct CoachScheduleView: View {
                 viewModel.beginRequest()
             }
         }
-        // Another offer, another week and every change to anything of coaches ask for the starts on screen.
+        // Another offer, another week and every change to anything of coaches ask for the starts on screen. The
+        // reads are the view model's: a move cancels none of them, and the page leaving the screen ends them.
         .task(id: viewModel.loadKey) { await viewModel.load() }
+        .onDisappear { viewModel.endReads() }
         // Gone, or taking no bookings any more: the coach's page behind says which.
         .onChange(of: viewModel.isClosed) {
             if viewModel.isClosed { dismiss() }
         }
-        .sheet(item: $viewModel.request) { request in
+        .sheet(item: $viewModel.request, onDismiss: { viewModel.requestSheetGone() }, content: { request in
             CoachRequestSheet(viewModel: viewModel, request: request, format: format, errorCenter: errorCenter)
-        }
+        })
     }
 
     /// Under the chosen session's hours: that it is taken from the caller's pack, where it is, and what the

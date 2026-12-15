@@ -17,6 +17,13 @@ whether something is presented over the app's root right now (a sheet, a cover, 
 not present on top of it. Its one conformer in the app is `WindowPresentationProbe` ([Layout](../Layout/EGM.md));
 its one reader is the review prompt (`ReviewPrompt`, `docs/egm/lily/Features/Coaches/State/EGM.md`).
 
+Since 2026-12-13 the folder holds two more protocols, for the system's share sheet put up by the app itself:
+`SharePresenting` (what a share control asks, with its two value types `ShareRequest` and `ShareAnchor`) and
+`ShareStage` (what the sheet goes up on). Their conformers are `SharePresenter` and `WindowShareStage`
+([Implementations](../Implementations/EGM.md)); the control that asks is `ShareButton`
+([Components](../Components/EGM.md)). The why is in `docs/notes/design-and-ui.md` and
+`docs/notes/shell-and-navigation.md`, 2026-12-13.
+
 ## Interface
 
 - `protocol DraftSubmitting: AnyObject, Observable` [`lily/Core/UI/Interfaces/DraftSubmitting.swift:DraftSubmitting`]:
@@ -40,6 +47,21 @@ its one reader is the review prompt (`ReviewPrompt`, `docs/egm/lily/Features/Coa
   (2026-12-07): main-actor isolated (the app target's default isolation). One requirement:
   - `var isPresenting: Bool { get }`: whether anything is presented over the app's root at the moment it is read
     [`lily/Core/UI/Interfaces/PresentationProbing.swift:PresentationProbing.isPresenting`].
+- `protocol SharePresenting` [`lily/Core/UI/Interfaces/SharePresenting.swift:SharePresenting`] (2026-12-13),
+  main-actor isolated. One requirement:
+  - `func share(_ request: ShareRequest, from anchor: ShareAnchor)`: puts the system's share sheet with the
+    request's link up over whatever is on screen; `anchor` is where it was asked for.
+- `nonisolated struct ShareRequest: Equatable, Sendable` [`lily/Core/UI/Interfaces/SharePresenting.swift:ShareRequest`]
+  (2026-12-13): `let link: URL`; `let subject: String`, what is shared as the log names it. It is
+  `CustomStringConvertible` and `CustomDebugStringConvertible`, and both print `subject` alone
+  [`lily/Core/UI/Interfaces/SharePresenting.swift:ShareRequest.description`].
+- `final class ShareAnchor` [`lily/Core/UI/Interfaces/SharePresenting.swift:ShareAnchor`] (2026-12-13): `weak var
+  view: UIView?`, where on screen a share was asked for.
+- `protocol ShareStage` [`lily/Core/UI/Interfaces/ShareStage.swift:ShareStage`] (2026-12-13), main-actor
+  isolated. One requirement:
+  - `func present(_ link: URL, from anchor: ShareAnchor, done: @escaping (Bool) -> Void)`: puts the sheet up
+    once every presentation still on its way in or out has ended, and tells `done` once, at the end, whether
+    the system has it up.
 
 ## Invariants
 
@@ -63,11 +85,23 @@ its one reader is the review prompt (`ReviewPrompt`, `docs/egm/lily/Features/Coa
   feature and lets a test say what is presented (`FakePresentationProbe`,
   `lilyTests/Support/CoachScreenDoubles.swift`)
   [`lily/Core/UI/Interfaces/PresentationProbing.swift:PresentationProbing`].
+- `ShareRequest.subject` (2026-12-13) holds ids only, never the link: a link may be a secret (a group chat's
+  invite link carries its token), so a log line names the request by its subject, and the request prints as
+  its subject so that one interpolated by mistake, by itself or inside a value that holds one
+  (`CoachPageShare.link`), discloses no link [`lily/Core/UI/Interfaces/SharePresenting.swift:ShareRequest`].
+- `ShareAnchor` (2026-12-13) is a reference a share control keeps for its life and marks its place with
+  (`shareAnchor(_:)`, `barShareAnchor(_:)`); the view is held weakly, and with nothing marked, or the marked
+  view gone, the sheet stands in the middle of the window. It is what the sheet points at only where the
+  system shows it as a popover (a regular width) [`lily/Core/UI/Interfaces/SharePresenting.swift:ShareAnchor`].
+- `ShareStage.present` (2026-12-13) answers `done` exactly once per ask, after any waiting, and `true` only
+  when the system holds the sheet [`lily/Core/UI/Interfaces/ShareStage.swift:ShareStage.present(_:from:done:)`].
 
 ## Side Effects
 
 - None in this folder: `prepare()` and `submit()` are the conformers' effects, and reading `isPresenting` is the
   conformer's (the app's reads the windows, [Layout](../Layout/EGM.md)).
+- The two share protocols (2026-12-13) have none of their own: presenting and logging are the conformers'
+  ([Implementations](../Implementations/EGM.md)).
 
 ## Verification
 
@@ -78,3 +112,7 @@ its one reader is the review prompt (`ReviewPrompt`, `docs/egm/lily/Features/Coa
   the fake in `lilyTests/Coaches/ReviewPromptTests.swift`: `ReviewPromptTests.itWaitsForAnotherPresentationToGo`,
   `ReviewPromptTests.itGivesUpAfterAFewLooksAndAsksOnTheNextOccasion` and
   `ReviewPromptTests.aCancelledWaitRaisesNothing`.
+- `SharePresenting` and `ShareStage` (2026-12-13): `lilyTests/UI/SharePresenterTests.swift`
+  (`aRequestPrintsItsSubjectAndNeverItsLink` pins the request's description; the rest drive the presenter over
+  `FakeShareStage`, `lilyTests/Support/ShareDoubles.swift`) and `lilyTests/UI/WindowShareStageTests.swift` (the
+  stage's one answer per ask).

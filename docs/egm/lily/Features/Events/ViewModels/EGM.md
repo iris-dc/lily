@@ -132,8 +132,9 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - The filter on the screen (2026-12-10). `filterLine` is `EventFilterLine(filter).text` while `filter.isActive`
   and `nil` otherwise, so the line speaks exactly while the button counts something
   ([Models](../Models/EGM.md)). `resetFilter()` is `clearFilter()` (the defaults, which still limit distance,
-  saved through `filterStore` like every change) followed by one `.filterApplied` record: it is reached from
-  the line on the screen and not from the panel, so, like `showEverything()`, it reports itself, where a change
+  saved through `filterStore` like every change) followed by one `.filterApplied` record (since 2026-12-13
+  only while a filter is on: with none it returns at once, see that date at the end of this section): it is
+  reached from the line on the screen (the section, since 2026-12-13) and not from the panel, so, like `showEverything()`, it reports itself, where a change
   made in the panel is reported when the panel closes. `narrowed(_:)` filters the list it is handed by
   `filter.matches(_:from: userLocation)` for a tournament or a group: the sports and the radius alone, judged
   from the same `userLocation` the games' distance is, so nothing is hidden by distance before the position is
@@ -215,6 +216,12 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   re-checked after the await.
 - Edit uses `EventDraft.Rules.editing(participantCount:)`; the update runs through `WriteGate.run`, which repeats one
   `TRY_AGAIN`, keeps a cancelled sheet quiet and reports failures; the group cannot change.
+- **2026-12-13, Reset with nothing on.** `resetFilter()` begins with `guard filter.isActive else { return }`:
+  with no filter on there is nothing to reset or report. The section that carries Reset stays on screen while
+  it fades and takes a second tap; before the guard that tap cleared the defaults again and recorded a second
+  `.filterApplied` [`lily/Features/Events/ViewModels/EventListViewModel+Filter.swift:EventListViewModel.resetFilter`]. The
+  filter's sheet session is still booked by `filterPanelOpened()` / `filterPanelClosed()`, now whoever opened
+  the sheet: the toolbar's button or the section's words ([Views](../Views/EGM.md)).
 
 ## Side Effects
 
@@ -262,3 +269,4 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - `EventPeopleViewModel`: `lilyTests/Events/EventPeopleViewModelTests.swift`
   (`aLoadSplitsHostingFromGoingAndMarksTheCallersRow`, `theEventsOwnHostStandsInUntilAFetchAnswers`,
   `aDeletedHostsFallbackRowWearsThePlaceholder`, `anEventWithoutAHostIdWaitsForTheList`).
+- **2026-12-13.** `lilyTests/Events/EventListNarrowingTests.swift`: `resetWithNoFilterOnReportsNothing`.

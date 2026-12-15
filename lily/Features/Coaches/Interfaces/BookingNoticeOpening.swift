@@ -8,6 +8,10 @@ protocol BookingNoticeOpening {
     /// says whether the booking moved, so the coaches' lists are to read again: a notice is such news, a card
     /// that stands in a conversation is not.
     func open(for role: BookingRole, bookingID: String, from source: String, tellingTheLists: Bool) async
+    /// A row that drew `booking` leads to the session's page, which opens on what the row showed: the caller's
+    /// bookings hold only what they booked, so a session they gave has no other copy for the first frame. A
+    /// row is no news, as a conversation's card is none.
+    func openRow(of booking: Booking, as role: BookingRole, from source: String) async
 }
 
 extension BookingNoticeOpening {

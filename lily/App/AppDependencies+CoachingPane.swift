@@ -6,7 +6,8 @@ extension AppDependencies {
     /// The Coaching pane: the coach's bookings, their answers and cancels, what the writes of other screens
     /// answered for the coach's side, and the chat with whoever booked or asked for a pack, which is pushed on
     /// the tab's path: the pane is the stack's root, and a landing must find the chat on the path. The pane has
-    /// this one messenger, so its cards open one conversation at a time between them.
+    /// this one messenger, so its cards open one conversation at a time between them. A card's own tap pushes
+    /// its session's page on the same path.
     func makeCoachingDashboardViewModel() -> CoachingDashboardViewModel {
         CoachingDashboardViewModel(repository: bookingRepository,
                                    identity: identity,
@@ -17,7 +18,8 @@ extension AppDependencies {
                                    answers: coaches.coachAnswers,
                                    errorCenter: errorCenter,
                                    logger: logger,
-                                   onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) })
+                                   onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) },
+                                   onSession: { [navigation] in navigation.pushOnCoaches($0) })
     }
 
     /// The packs on the Coaching pane: the requests to answer and the packs clients hold, read off the coach's

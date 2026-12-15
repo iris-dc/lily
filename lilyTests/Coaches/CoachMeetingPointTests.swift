@@ -46,7 +46,8 @@ struct CoachMeetingPointTests {
                          displayName: coach.displayName,
                          headline: coach.headline,
                          types: coach.types,
-                         place: coach.place,
+                         venueName: coach.venueName,
+                         coordinate: coach.coordinate,
                          meetingPoint: Self.point,
                          timeZone: coach.timeZone,
                          offers: coach.offers,
@@ -107,14 +108,33 @@ struct CoachMeetingPointTests {
         #expect(draft.issues.isEmpty && draft.meetingPointIssues.isEmpty)
         draft.meetingPoint = String(repeating: "a", count: limit + 1)
         #expect(draft.issues == [.meetingPointTooLong] && draft.meetingPointIssues == [.meetingPointTooLong])
-        #expect(draft.placeIssues.isEmpty, "the place's own issues leave the meeting point out")
+        #expect(draft.areaIssues.isEmpty && draft.venueIssues.isEmpty, "the area's and the venue's issues leave it out")
         #expect(SaveCoachPayload(draft: draft) != nil, "the payload judges nothing: callers ask the draft first")
 
-        draft.locationName = ""
+        draft.area.pickSpot(nil)
         draft.weeklyHours = [.fixture(days: [9])]
-        #expect(draft.issues == [.placeNameMissing, .meetingPointTooLong, .hoursInvalid], "in the order the pages ask")
+        #expect(draft.issues == [.coordinateMissing, .meetingPointTooLong, .hoursInvalid], "in the order the pages ask")
         #expect(CoachWizardStep.owning(.meetingPointTooLong) == .place)
         #expect(AppBranding.Coaches.MeetingPoint.tooLong == AppBranding.Forms.tooLong(limit: limit))
+    }
+
+    /// A meeting point is taken only together with a venue: beside none it is neither judged, sent nor stored,
+    /// and it counts again once a venue is named.
+    @Test func aMeetingPointGoesOnlyWithAVenue() throws {
+        var draft = CoachDraft.fixture()
+        draft.meetingPoint = Self.point
+        draft.venueName = "  "
+
+        let sent = try ContractSamples.jsonObject(of: try #require(SaveCoachPayload(draft: draft)))
+        #expect(draft.trimmedMeetingPoint == nil && sent["meetingPoint"] == nil && sent["locationName"] == nil)
+        #expect(sent.keys.count == 9 && sent["latitude"] != nil, "the spot alone is the place")
+        let stored = Coach.fixture().saving(draft, at: AppConfig.Location.mockCenter)
+        #expect(stored.meetingPoint == nil && stored.venueName == nil && draft.matches(stored))
+
+        draft.meetingPoint = String(repeating: "a", count: AppConfig.Coaches.meetingPointLimit + 1)
+        #expect(draft.issues.isEmpty, "what is not sent breaks no rule")
+        draft.venueName = "Tennisplätze Monbijoupark"
+        #expect(draft.issues == [.meetingPointTooLong])
     }
 
     /// The save replaces the meeting point with the rest and never touches the usual invitation, which has a

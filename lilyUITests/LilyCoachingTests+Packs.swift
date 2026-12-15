@@ -38,7 +38,7 @@ extension LilyCoachingTests {
         openCoaching()
         let request = app.descendants(matching: .any)[CoachingPackIDs.requestPrefix + CoachingPackIDs.piotrRequest]
         XCTAssertTrue(request.waitForExistence(timeout: 10), "the pack Piotr asks for waits")
-        let person = app.buttons[CoachingPackIDs.personPrefix + CoachingPackIDs.piotrRequest]
+        let person = app.descendants(matching: .any)[CoachingPackIDs.personPrefix + CoachingPackIDs.piotrRequest]
         XCTAssertTrue(person.label.contains("Piotr"), "the card names who asks: \(person.label)")
         XCTAssertTrue(person.label.contains("Asks for a pack"), "and that it is a pack they ask for: \(person.label)")
         // The pack's terms stand in the words every screen has for them.
@@ -96,8 +96,9 @@ extension LilyCoachingTests {
     }
 
     /// "Packs" stands after the sessions still to come and before the ones that are over: Mia's pack of five
-    /// lessons, which says that four are left. Its close asks first and says what closing means; kept, the
-    /// pack stays; closed, it is gone, and with the last pack the section. Nothing was answered by that.
+    /// lessons, which says that four are left and whose header leads to her profile. Its close asks first and
+    /// says what closing means; kept, the pack stays; closed, it is gone, and with the last pack the section.
+    /// Nothing was answered by that.
     @objc @MainActor
     func testAClientsPackStandsUnderPacksAndIsClosedAfterTheQuestion() {
         openCoaching()
@@ -106,8 +107,7 @@ extension LilyCoachingTests {
         XCTAssertTrue(packs.staticTexts["Packs"].exists, "under its heading")
         let mia = app.descendants(matching: .any)[CoachingPackIDs.packPrefix + CoachingPackIDs.miaPack]
         XCTAssertTrue(mia.waitForExistence(timeout: 10), "Mia's pack is one")
-        let person = app.buttons[CoachingPackIDs.personPrefix + CoachingPackIDs.miaPack]
-        XCTAssertTrue(person.label.contains("Mia"), "it names who holds it: \(person.label)")
+        assertThePacksHeaderLeadsToMiasProfile(backTo: mia)
         let offer = mia.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Lesson")).firstMatch
         XCTAssertTrue(offer.exists, "and which offer it is of, in a line of the card")
         let left = app.descendants(matching: .any)[CoachingPackIDs.leftPrefix + CoachingPackIDs.miaPack]
@@ -188,6 +188,19 @@ extension LilyCoachingTests {
                                        CoachingPackIDs.pagePackPrefix)
         XCTAssertTrue(app.descendants(matching: .any).matching(tenOnThePage).firstMatch.waitForExistence(timeout: 10),
                       "the coach's own page lists the pack of ten under the lesson's price")
+    }
+
+    /// A pack has no page, so the person at the head of its card is the way to their profile: a button that
+    /// names who holds the pack and opens them, and Back returns to the pane with the pack still there.
+    @MainActor
+    private func assertThePacksHeaderLeadsToMiasProfile(backTo pack: XCUIElement) {
+        let person = app.buttons[CoachingPackIDs.personPrefix + CoachingPackIDs.miaPack]
+        XCTAssertTrue(person.waitForExistence(timeout: 5), "who holds the pack is a button of the card")
+        XCTAssertTrue(person.label.contains("Mia"), "it names who holds it: \(person.label)")
+        tapAfterScrolling(person, "the header scrolls into reach")
+        XCTAssertTrue(app.navigationBars["Mia"].waitForExistence(timeout: 10), "and leads to their profile")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(pack.waitForExistence(timeout: 10), "Back returns to the pane, the pack still there")
     }
 
     /// "Remove pack", the last line of a row's card, takes the row just added off again, and Add pack adds one

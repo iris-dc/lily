@@ -504,7 +504,8 @@ status code also settles the last transport checkpoint).
   the other person's name for the other side). A confirmed session's card adds where the two meet, the place
   and then the meeting point (`BookingRef.placeLine`), and two controls of their own, Directions and Calendar
   (`BookingUpdateControls`), which stand over the card's lower edge outside its button, so a tap on one is never
-  the card's. They are offered while the session has not ended (`BookingRef.wayThere(at:)`) and no later row of
+  the card's (since 2026-12-13 a card's quiet capsules on the shared `OpenableCard`, and only where the session
+  has a venue, see the entry of that date). They are offered while the session has not ended (`BookingRef.wayThere(at:)`) and no later row of
   the room cancels it (`holdCancellation(of:)`, read from the room only for a confirmation); the row is drawn
   inside `TimelineView(.everyMinute)`, so they leave when the session ends with nothing read.
   **The reader's side and the tap.** The wire says who posted a row and what happened, and the side follows
@@ -698,7 +699,8 @@ status code also settles the last transport checkpoint).
   records one coaches change beside the unread dot (`RealtimeSessionController.applyMessage`, over the optional
   `coachChanges` that `AppDependencies.wireBookingNotices()` hands it once the coaches' collaborators exist). It
   is there for the one event nothing else tells: a pack request taken back has a row and no inbox notice and no
-  push, so the row's arrival is what takes the request off the coach's "To answer". The caller's own row records
+  push, so the row's arrival is what takes the request off the coach's "To answer" (superseded 2026-12-13, see
+  the entry of that date and `inbox-people-and-push.md`: the coach gets `pack_cancelled`; the routing stands). The caller's own row records
   nothing (their write told the lists when it was answered), the open room's rows are left to its chat, so each
   row counts once, and a controller that was handed no counter drops nothing else. One debug line under `.chat`
   ("marked the coaches' lists stale"), the kind and the group's id.
@@ -767,3 +769,132 @@ status code also settles the last transport checkpoint).
   (`LilyCoachBookingTests.testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions`) asserts that
   the card holds no "pack of". The captures were taken before this change; the card as it is now was not
   captured again when this was written.
+- 2026-12-13 — **A request that lapsed and one taken back are cards, a row nobody posted is news to its own
+  name, and the session's card is a card of the lists (the corrections after the owner tried the coaches round
+  on a phone; the feature's record is `coaches.md`, same date).** The owner's point 8 asked that every change
+  of a session's standing tell both sides, and chose "close the gaps only": the cards existed, two changes had
+  none. Points 4 and 5 ("standarize buttons", "when any place of the session section is clicked - open full
+  session") reached the conversation's card through the components the lists' cards got.
+  **Two more events.** `BookingEvent` gained `expired` and `withdrawn` (ten named events, and a newer name is
+  still kept as it came). Laurel posts `expired` once, when a request reaches its start unanswered, and
+  `withdrawn` when the person who asked takes a request back while it still waits, in the place of `cancelled`
+  for that case: a withdrawal is never told as a cancelled session, and a confirmed session that is cancelled
+  keeps `cancelled`. The captions are "Request expired" and "Request withdrawn" (the pack card's own caption,
+  `PackUpdate.withdrawnTitle`). Under them one line as the reader sees it (`BookingRef.updateSentence`): of a
+  lapse "Your request for Lesson was not answered in time" to the person who asked and "Piotr's request for
+  Lesson was not answered in time" to the coach, which blames nobody, since nobody acted; of a withdrawal "You
+  withdrew your request for Lesson" and "Piotr withdraws the request for Lesson". Neither settles the session,
+  so the card has no place line and no controls; the tap opens the session's page as every card's does. An
+  older app draws both as the plain line of an update it cannot name (phase 2), which still opens the session.
+  **A row nobody posted.** A row needs a sender, so the lapse's row stands in the name of the person who asked:
+  `ChatMessage.bookingActor` answers `.booker` for it, as for a withdrawal, and the card is "own" for that
+  person. But nobody posted it, and the backend moves no read marker for it, so it is unread for the booker
+  too. `ChatMessage.isUnprompted` says so (a `booking_update` row whose event is `expired`, and no other row),
+  and the realtime routing asks it: `RealtimeSessionController.applyMessage` used to drop the caller's own rows
+  before the unread dot, and now lets a row through that is unprompted (`message.isUnprompted ||
+  !message.isSent(by:)`), so a lapse's row that arrives for a room that is not open lights its dot and records
+  a coaches change for the person it is named for as for the coach. A withdrawal's row in the caller's name is
+  their own doing, an ordinary row, and no news; from the other person it is unread and marks the lists stale,
+  as every coaching row has since phase 4. The open room's chat records the change for any coaching row it
+  draws (`SystemRowLinks.recordChange(for:)`), so each row counts once.
+  **The card is the lists' card.** `BookingCardSurface` is built on the shared `OpenableCard`
+  (`Core/UI/Components`), the one mechanism for a card that opens something and carries controls: one real
+  button that answers the finger (`pressFeedback`), the controls laid over a room the card keeps as the last
+  of its content, outside the button, the two dimming and shrinking together. The surface had the same shape
+  hand-built (a plain button, a hidden copy of the controls, an overlay); `controls` is no longer optional,
+  and a card that is its lines alone passes none. A confirmed session's two controls, Directions and Calendar
+  (`BookingUpdateControls`), are a card's quiet capsules now (`CardButtonsRow` of `lilyCardButton()`): they
+  were the body-size regular capsule that "Rate" was when the owner wrote "font of the 'Rate' button is tooo
+  big", and the same session's card on My sessions already had the small one. Stacked, they keep the row's own
+  gap (`DesignTokens.Layout.cardControlStackGap`), since a card button brings a 44 pt tap room and no layout
+  room. The request card (`BookingRequestCard`) and the pack's card (`PackUpdateCard`) stand on the same
+  surface and gained the press feedback with it.
+  **A place only with a venue.** A coach may name no venue since this round (`coaches.md`, point 7). A row
+  that settles the session names a place only where the booking has one (`BookingRef.locationName` was
+  optional already), so the confirmed card of a session without a venue has no place line, no Directions and
+  no Calendar: `BookingRef.wayThere(at:)` and `calendarDraft(with:in:)` need the place, and the calendar of
+  such a session is on its page, as an event without a place.
+  **Mock.** `MockBookingRow` has `.update(.expired)` and `.update(.withdrawn)`: both stand in the booker's
+  name; a lapse is stamped at the start the request reached, a withdrawal as it is added. `MockBookingRows`
+  reads what a booking has earned at a moment now (`earned(at:)`, the property `earned` before): a request
+  reads expired from its start (`Booking.status(now:)`) and has then earned its row; a request the person who
+  asked took back while it waited (`Booking.isWithdrawnRequest`: cancelled by the booker and never answered)
+  earns `withdrawn` and never `cancelled`; a settling row carries a place only with a venue.
+  `MockChatRepository.addBookingRows(to:)` judges by the coaches world's own clock (`bookings.now()`), the one
+  a request reads expired by. What the mock cannot show: the world runs no timer, so a lapse is met by the
+  first read of the conversation after the start, and no fixture's request reaches its start during a run; a
+  row added on a read still neither arrives live nor marks anything unread, so the unread lapse and the
+  routing above are pinned by unit tests alone.
+  **Tests.** `BookingExpiredRowTests` (`theRowDecodesAndGoesBackOutAsItCame`,
+  `theRowReadsWithoutItsEndAndANewerEventIsStillTolerated`, `theCardIsWordedForEachSideAndBlamesNobody`,
+  `theRowStandsInTheBookersNameAndIsNobodysPost`,
+  `theCardIsARowOfTheTranscriptAndItsArrivalMarksTheCoachesListsStale`), `BookingWithdrawnRowTests`
+  (`theCardSaysAWithdrawalToEachSideAndNoCancellation`, `theRowIsTheBookersOwnPostAndNotNobodys`, and the
+  same three of decoding and the transcript), `RealtimeUnpromptedRowRoutingTests`
+  (`aLapsesRowInTheCallersNameIsUnreadAndMarksTheCoachesListsStale`, `aRowOfWhatTheCallerDidIsStillNoNews`,
+  `aWithdrawalsRowInTheCallersNameIsTheirOwnDoingAndNoNews`,
+  `aWithdrawalsRowFromTheOtherPersonIsUnreadAndMarksTheCoachesListsStale`; superseded 2026-12-15: three
+  tests under other names, see the entry of that date), `MockChatRepositoryLapseRowTests`
+  (`aRequestThatReachesItsStartUnansweredEarnsItsRowOnce`,
+  `aClientsRequestThatLapsedStandsInTheClientsNameForTheCoach`, `onlyARequestThatStillWaitsEarnsTheRow`),
+  `MockWithdrawnRequestTests` (`theBookersWithdrawalPostsTheWithdrawnRowAndTellsTheCoach`,
+  `theCoachsCancelAndAConfirmedSessionsCancelStayCancellations`, `theWithdrawalIsPostedOnceUnderItsOwnKey`,
+  `aSettlingRowNamesAPlaceOnlyWithAVenue`), `CoachVenueCodingTests.aNoticeAndARowWithoutAVenueDecodeAndSayNoPlace`;
+  the suites the round re-pinned are `BookingUpdateRowTests`, `MockChatRepositoryBookingRowsTests`,
+  `MockChatRepositorySessionChangeRowsTests` and `MockProposalEndingRowsTests`. UI:
+  `LilyCoachBookingTests.testAWithdrawnRequestLeavesItsCardInTheConversationWithTheCoach`
+  (`lilyUITests/LilyCoachBookingTests+Withdrawal.swift`). No UI walk draws the lapse's card or the coach's
+  reading of a withdrawal, and none walks a confirmed card of a session without a venue.
+  **Left.** The picture viewer keeps the system's `ShareLink` where the coach's page moved to the app's share
+  presenter (`coaches.md`, same date): not in the owner's report, named so it is a choice. On Laurel's side a
+  lapse claimed by a task that dies before its deliveries is told by nobody, and an account being deleted
+  posts no row (`LAUREL-FIX-BRIEF.md`, decision 15).
+  **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**
+- 2026-12-14 — **The session card's controls are not glass, and what is left of its tap (the follow-up after the
+  judges looked; `coaches.md`, the follow-up of the same date).** Three judges read the round's stills and
+  films, and the first found the owner's point 4 not met: a quiet control inside a glass card lost its rim.
+  The decision was for every card (`VISUAL-FIX-BRIEF.md`, C1), so the conversation's card follows though its
+  own surface is a plain fill: `lilyCardButton()` on Directions and Calendar (`BookingUpdateControls`) is no
+  longer the glass capsule but black at a tenth under ink words inside a 1 pt hairline
+  (`CardButtonStyle`, `LineCapsule`, the tokens in `DesignTokens+SessionCards.swift`), 32 pt high at the
+  default type size with a glyph or without, the look a quiet control has on a session's card of the lists,
+  on a pack's and on the proposal's. Nothing under `Features/Chat` changed for it: the capsule is `Core/UI`'s
+  (`design-and-ui.md`, same date). A control's accessibility frame is still its 44 pt tap room, so a walk
+  that measures the capsule reads the label element inside it (`lilyUITests/LilyUITestCase+CardControls.swift`;
+  `build-test-and-simulator.md`, same date).
+  **Left for the owner.** A session opened from a conversation's card appears with no push, and the tab bar
+  shows until `hidesTabBarOnCompact` fades it: the tap lands through `AppNavigation.showCoaches(_:pushing:)`,
+  which swaps in a new stack on the Coaches tab (judge 1's defect 2). Older than this round, and not
+  touched.
+  **Since the entry above.** A card's tap that is no news now lands before the caller's coach is read
+  (`BookingNoticeOpener.land`: for a caller the store holds as a coach the pane is the store's word, and the
+  store is read after the landing; `BookingNoticeOpenerReadTests.whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter`)
+  (since 2026-12-15 that read is quiet, see the entry of that date).
+  The comment over `RealtimeSessionController.applyMessage` no longer calls a pack request's row the only
+  word that arrives. The row events `expired` and `withdrawn` and `ChatMessage.isUnprompted` are as the entry
+  above has them.
+  **Tests.** `CardControlLayoutTests` (`aCapsulesTapRoomTakesNoRoomInTheLayout`,
+  `everyCapsuleIsOneHeightWithAGlyphOrWithout`), `LineCapsuleTests`; the card was captured again as
+  `E-chat-session-card` (`shots/stills2/` in the round's folder).
+  **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**
+- 2026-12-15 — **The last wave: nothing of the chat's own, and what stands beside it (`coaches.md`, the second
+  follow-up of the same date).** After the entry above a full UI gate, a last capture, three second-look
+  reviews and the judges' second look led to one last fix wave (`LAST-FIX-BRIEF.md`). Nothing under
+  `Features/Chat` changed in it; the row events `expired` and `withdrawn`, `ChatMessage.isUnprompted` and the
+  card's surface are as the entries of 2026-12-13 and 2026-12-14 have them.
+  **The routing's tests now fail without its guard** (N3). Three of the four cases of
+  `RealtimeUnpromptedRowRoutingTests` passed with the guard for a row nobody posted removed from
+  `RealtimeSessionController.applyMessage`; the suite is three tests now, each ending on the lapse
+  (`aLapsesRowInTheCallersNameIsUnreadAndMarksTheCoachesListsStale`,
+  `whatTheCallerDidIsNoNewsWhereTheLapseInTheirNameIs`,
+  `aWithdrawalIsNewsToTheCoachAloneWhereTheLapseIsNewsToBoth`), so each fails where a row in the caller's
+  name is never news. The rule itself is unchanged.
+  **A card's tap.** The read of the caller's coach behind a landing that is no news, a conversation's card
+  among them, is quiet (`BookingNoticeOpener.land`: `coach.loadIfStale(quietly: true)`): the session's page
+  that just opened tells its own failed read, so a failure earns one popup and not two. A cancel raised from
+  that page holds for the booking its question named (`Booking.standsAs(_:)`): where the page's copy was
+  answered or moved behind the open question, the caller's yes puts the question again instead of calling
+  off what the booking has become (`SessionPageCancelQuestionTests`).
+  **Known and left.** A session opened from a conversation's card still cuts in, and the tab bar shows until
+  it fades; it is one of the open points listed once in `coaches.md`, same date.
+  **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**

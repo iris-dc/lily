@@ -23,8 +23,8 @@ protocol PackRepository {
     func approve(coachID: String, id: String) async throws -> SessionPack
     /// The coach turns a request down.
     func decline(coachID: String, id: String) async throws -> SessionPack
-    /// The person who asked takes a request back before it is answered; nobody is told. The coach is told
-    /// `.notYourPack`.
+    /// The person who asked takes a request back before it is answered; the coach is told of it. A coach who
+    /// tries is refused with `.notYourPack`.
     func cancel(coachID: String, id: String) async throws -> SessionPack
     /// Either side ends an approved pack: no further session is booked from it, and the sessions it has stay as
     /// they are. A pack that is not approved is `.packNotActive`; one the backend ended by itself, because

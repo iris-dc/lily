@@ -120,11 +120,13 @@ struct SessionsToAnswerSection: View {
                 ForEach(bookings) { booking in
                     ProposalToAnswerRow(booking: booking, role: .booker, moment: moment, format: SessionTimeFormat())
                         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+                        .transition(.opacity)
                 }
             }
             .readableColumn()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityIdentifiers.sessionsToAnswer)
+            .transition(.opacity)
         }
     }
 }
@@ -142,22 +144,21 @@ struct ToAnswerCount: View {
     }
 }
 
-/// The mark a finished session's card carries once its coach wrote notes on it: the accent on the glyph and the
-/// word beside it quiet, as the Confirmed mark is drawn. One element to assistive technology, which reads the
-/// word: left to its glyph and its word, the identifier would stand on both.
+/// The mark a finished session's card carries once its coach wrote notes on it, drawn as the mark of how the
+/// session stands is (`lilyOutlinedMark()`): the accent on the glyph, which says there is something to read, and
+/// the word beside it quiet. One element to assistive technology, which reads the word: left to its glyph and
+/// its word, the identifier would stand on both.
 struct SessionNotesMark: View {
     let bookingID: String
 
     var body: some View {
-        Label {
-            Text(AppBranding.Coaches.Notes.cardMark)
-                .foregroundStyle(.secondary)
-        } icon: {
+        HStack(spacing: DesignTokens.Spacing.xs) {
             Image(systemName: DesignTokens.Symbols.sessionNotes)
                 .foregroundStyle(Color.lilyAccent)
+            Text(AppBranding.Coaches.Notes.cardMark)
+                .foregroundStyle(.secondary)
         }
-        .lilyChip()
-        .fixedSize()
+        .lilyOutlinedMark()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AppBranding.Coaches.Notes.cardMark)
         .accessibilityIdentifier(AccessibilityIdentifiers.sessionNotesMark(bookingID))

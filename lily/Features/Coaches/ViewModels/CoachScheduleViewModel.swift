@@ -2,14 +2,18 @@ import Foundation
 import Observation
 
 /// The schedule page of one coach: which offer and which week of the device's calendar are on screen, the starts of
-/// that pair as a `WeekGrid`, the start the caller chose, and the request for it. Answers are kept per offer and
-/// week while the screen lives, so going back to a week costs no request; a change to anything of coaches makes
-/// them stale, and the pair on screen is read again while its old grid stays up; the coach is read again with it,
-/// since an offer may be what changed. The choice is always a free start of the grid on screen: another offer or
-/// week lets it go, and so does an answer that no longer offers it, or an offer whose length or price the coach
-/// changed, either of which also closes the request sheet. A read refused because the offer or the coach is gone
-/// (the page was opened on a copy of the coach that is no longer true) reads the coach again: the page shows what
-/// they offer now, or closes when they are gone or take no bookings. A request that went through keeps its sheet,
+/// that pair as a `WeekGrid`, the start the caller chose, and the request for it. The weeks lie side by side as
+/// pages (`weeks`), and the week after the one on screen is read with it, or as soon as it is the next, so it is
+/// there before it slides in (`+Starts`); the reads are the page's own, so a move onto a week whose read is out
+/// waits for that read and asks for nothing twice. Answers are kept per offer and week while the screen lives
+/// (`KeptWeeks`), so going back to a week costs no request; a change to anything of coaches makes them stale, and
+/// the pair on screen is read again while its old grid stays up; the coach is read again with it, since an offer
+/// may be what changed. The choice is a free start of the offer on screen and stays while its week is off
+/// screen: another offer lets it go, and so does an answer that no longer offers it, or an offer whose length or
+/// price the coach changed, either of which also closes the request sheet. A read refused because the offer or
+/// the coach is gone (the page was opened on a copy of the coach that is no longer true) reads the coach again:
+/// the page shows what they offer now, or closes when they are gone or take no bookings. A request that went
+/// through keeps its sheet,
 /// which then says so (`sent`), and nothing read later closes that sheet or the page under it. The week of starts
 /// is drawn through `CoachStartsPicking`, as the page where a session's new time is picked draws its own. The
 /// caller's packs are read with the starts: a session of an offer they hold a pack of is taken from that pack
@@ -23,17 +27,6 @@ final class CoachScheduleViewModel: CoachStartsPicking {
         let version: Int
     }
 
-    private struct WeekKey: Hashable {
-        let offerID: String
-        let week: CalendarDay
-    }
-
-    private struct Answer {
-        let grid: WeekGrid
-        /// The coach-changes version the answer was asked at.
-        let version: Int
-    }
-
     private(set) var coach: Coach
     /// The calendar the grid is drawn in: the device's week and zone.
     let calendar: Calendar
@@ -43,16 +36,21 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     /// The request the sheet fills, `nil` while no sheet is up; SwiftUI clears it when the sheet is swiped away.
     var request: BookingRequest? {
         didSet {
+            if request != nil { requestSheetStands = true }
             if let oldValue, request == nil { requestSheetClosed(holding: oldValue) }
         }
     }
+    /// The request's sheet is on screen or on its way off it: from its request to the view's word that it has gone.
+    @ObservationIgnored var requestSheetStands = false
+    /// The booking the caller is led on with once the request's sheet has gone.
+    @ObservationIgnored var landing: Booking?
     var isRequesting = false
     /// What the sheet shows once its request went through; set once, since the page is left after it.
     var sent: RequestSentModel?
     /// The coach is gone or takes no bookings any more: the page closes, and nothing here is read again.
     private(set) var isClosed = false
-    private var answers: [WeekKey: Answer] = [:]
-    private var failed: Set<WeekKey> = []
+    /// The starts read so far, week by week, by the offer they are of.
+    var kept: [String: KeptWeeks] = [:]
     /// The request of the sheet as it last closed, taken up again when the same session is asked for.
     var lastRequest: BookingRequest?
     /// The coach-changes version the coach on screen was read at; the opener's copy counts as read when it was handed over.
@@ -63,15 +61,17 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     var singlyPaidRequestID: String?
     /// The reads of the caller's packs that are out: until they answer, what a request is paid from is open.
     var packReadsOut = 0
+    /// The reads of the starts that are out: the page's own, so a move takes none of them down (`+Starts`).
+    let reads = StartsFlight()
     private var hasLoggedOpen = false
 
-    private let repository: any CoachRepository
+    let repository: any CoachRepository
     let writer: any BookingWriting
     let bookings: any BookingsStore
     /// The caller's packs, which a session may be taken from; `nil` books every session by itself.
     let packs: (any PacksStore)?
-    private let changes: ChangeTracker
-    private let errorCenter: ErrorCenter
+    let changes: ChangeTracker
+    let errorCenter: ErrorCenter
     /// What sends a first message to the coach from a request that was sent; `nil` offers none.
     let messaging: (any SessionMessaging)?
     let logger: any Logging
@@ -112,10 +112,15 @@ final class CoachScheduleViewModel: CoachStartsPicking {
 
     var loadKey: LoadKey { LoadKey(offerID: offer?.id, week: week.first, version: changes.version) }
 
-    var state: CoachScheduleState {
-        guard let key else { return .empty }
-        if let answer = answers[key] { return answer.grid.isEmpty ? .empty : .grid(answer.grid) }
-        return failed.contains(key) ? .failed : .loading
+    var coachZone: TimeZone { coach.zone }
+
+    /// From the week that holds today to the last that begins within the booking horizon.
+    var weeks: [WeekSpan] { week.pageable(at: now(), calendar: calendar) }
+
+    /// A coach without an offer has no start in any week.
+    func state(of week: WeekSpan) -> CoachScheduleState {
+        guard let offer else { return .empty }
+        return kept[offer.id]?.state(of: week) ?? .loading
     }
 
     /// Never before the week that holds today.
@@ -124,10 +129,13 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     /// Never a week that begins past the booking horizon: nothing in it could be asked for.
     var canShowNextWeek: Bool { week.hasNext(at: now()) }
 
-    /// A tap on a cell: a free start is chosen, the chosen one let go again; nothing else is a choice.
+    /// A tap on a cell: a free start is chosen, the chosen one let go again; nothing else is a choice. The cell
+    /// is what a page draws, and a page draws an answer only once the pages stand: a start the newest answer
+    /// holds as taken is let go at once.
     func select(_ cell: WeekGrid.Cell) {
         guard case .free(let start) = cell else { return }
         selectedStart = selectedStart == start ? nil : start
+        dropChoiceIfGone()
     }
 
     /// Another offer has other starts, so the choice goes.
@@ -149,71 +157,46 @@ final class CoachScheduleViewModel: CoachStartsPicking {
 
     /// Reads the starts of the offer and week on screen unless the screen holds an answer that is still good. An
     /// answer made stale by a change stays on screen until the new one lands; a failure with nothing to show
-    /// offers a retry. The caller's packs are read beside the coach and the starts, by their store's own rules.
+    /// offers a retry. Then, quietly and each only where its answer is not good any more, the week that holds
+    /// the choice, so a start chosen a page away is judged by what the coach offers now, and the week the pages
+    /// lead on to. The caller's packs are read beside the coach and the starts, by their store's own rules.
     func load() async {
+        await read(waitingForNextWeek: true)
+    }
+
+    /// Pull-to-refresh and Try again: every kept answer is stale, and the pair on screen is read again, and the
+    /// choice's week. The week the pages lead on to follows, with nobody held until it answers.
+    func reload() async {
+        kept = kept.mapValues { $0.renewed() }
+        await read(waitingForNextWeek: false)
+    }
+
+    /// The page left the screen: what it has out is ended, and a page that comes back reads anew.
+    func endReads() {
+        reads.end()
+    }
+
+    /// The coach where a change may have been theirs, the starts on screen, the week of the choice and the
+    /// week the pages lead on to, in that order, the caller's packs beside them.
+    private func read(waitingForNextWeek: Bool) async {
         logOpenOnce()
         guard !hasBooked, !isClosed else { return }
         async let packsRead: Void = loadPacks()
         if coachVersion != changes.version { await readCoach() }
-        await readStarts(recovering: true)
+        await readShownWeek()
+        await readChosenWeek()
+        if waitingForNextWeek {
+            await readNextWeek()
+        } else {
+            followWithNextWeek()
+        }
         await packsRead
     }
 
-    /// One read of the starts on screen. A refusal that says the coach on screen is not the coach the backend
-    /// holds earns one read of the coach and, when that brought an offer to show, one more read of the starts.
-    private func readStarts(recovering: Bool) async {
-        guard !isClosed, let offer, let key else { return }
-        let version = changes.version
-        guard answers[key]?.version != version else { return }
-        let span = week
-        let query = span.query(in: coach.zone)
-        do {
-            let slots = try await repository.slots(coachID: coach.id, offerID: offer.id, from: query.from, days: query.days)
-            let horizon = now().addingTimeInterval(AppConfig.Coaches.bookingHorizon)
-            answers[key] = Answer(grid: WeekGrid(slots: slots.slots, span: span, horizon: horizon), version: version)
-            failed.remove(key)
-            logger.info(.coaches, "Loaded \(slots.slots.count) starts of coach \(coach.id), offer \(offer.id), "
-                + "week of \(span.first.wireText)")
-            dropChoiceIfGone()
-        } catch {
-            guard !AppError.isCancellation(error) else { return }
-            if recovering, Self.saysTheCoachMoved(error) {
-                logger.warning(.coaches, "Starts of coach \(coach.id), offer \(offer.id) refused (\(error)); "
-                    + "reading the coach again")
-                if await readCoach() {
-                    await readStarts(recovering: false)
-                    return
-                }
-                guard !isClosed else { return }
-            }
-            logger.error(.coaches, "Loading starts of coach \(coach.id), offer \(offer.id), "
-                + "week of \(span.first.wireText) failed: \(error)")
-            if answers[key] == nil { failed.insert(key) }
-            errorCenter.report(error)
-        }
-    }
-
-    private static func saysTheCoachMoved(_ error: any Error) -> Bool {
-        let refusal = error as? AppError
-        return refusal == .offerNotFound || refusal == .coachNotFound
-    }
-
-    /// Pull-to-refresh and Try again: every kept answer is stale, and the pair on screen is read again.
-    func reload() async {
-        answers = answers.mapValues { Answer(grid: $0.grid, version: Self.staleVersion) }
-        if let key { failed.remove(key) }
-        await load()
-    }
-
-    private static let staleVersion = -1
-
-    private var key: WeekKey? {
-        offer.map { WeekKey(offerID: $0.id, week: week.first) }
-    }
-
-    private func show(_ span: WeekSpan) {
+    /// Another of the page's weeks comes on screen; the choice stays where it was made.
+    func show(_ span: WeekSpan) {
+        guard span != week, weeks.contains(span) else { return }
         week = span
-        selectedStart = nil
     }
 }
 
@@ -225,7 +208,7 @@ extension CoachScheduleViewModel {
     /// says so; one who paused closes it too, for the page behind to say why. Any other failure is left to the
     /// starts' read, which reports its own: one popup.
     @discardableResult
-    private func readCoach() async -> Bool {
+    func readCoach() async -> Bool {
         let version = changes.version
         do {
             let fresh = try await repository.coach(id: coach.id)
@@ -250,13 +233,16 @@ extension CoachScheduleViewModel {
         }
     }
 
-    /// Nothing can be asked of this coach any more: the choice and the request go, and the view pops the page.
-    /// A request that went through meanwhile keeps the page its sheet stands on.
+    /// Nothing can be asked of this coach any more: the choice and the request go, the reads that are out end,
+    /// and the view pops the page. A request that went through meanwhile keeps the page its sheet stands on.
     private func close() {
         guard !hasBooked else { return }
+        reads.end()
         selectedStart = nil
         request = nil
         lastRequest = nil
+        // The page this pops takes the sheet with it: nobody is left to say the sheet has gone.
+        requestSheetStands = false
         isClosed = true
     }
 
@@ -267,17 +253,18 @@ extension CoachScheduleViewModel {
         let shown = offer
         offer = shown.flatMap { fresh.offer(id: $0.id) } ?? fresh.offers.first
         guard !hasBooked, let shown, offer?.hasSameTerms(as: shown) != true else { return }
-        answers = answers.filter { $0.key.offerID != shown.id }
+        kept[shown.id] = nil
         selectedStart = nil
         request = nil
         lastRequest = nil
         logger.info(.coaches, "Offer \(shown.id) of coach \(fresh.id) changed; the choice is dropped")
     }
 
-    /// A choice the newest answer no longer offers is dropped, and the request for it closes with it. The start
-    /// of a request that went through is taken by that request: its sheet stays.
-    private func dropChoiceIfGone() {
-        guard !hasBooked, let selectedStart, let key, let answer = answers[key], !answer.grid.isFree(selectedStart) else {
+    /// A choice the newest answer for its week no longer offers is dropped, and the request for it closes with
+    /// it. The start of a request that went through is taken by that request: its sheet stays.
+    func dropChoiceIfGone() {
+        guard !hasBooked, let selectedStart, let offer, let chosenWeek,
+              let grid = kept[offer.id]?.grid(of: chosenWeek), !grid.isFree(selectedStart) else {
             return
         }
         self.selectedStart = nil

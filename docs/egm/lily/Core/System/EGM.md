@@ -41,5 +41,6 @@ calendar" through it, and the app asks for no calendar access.
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/System`:
   `CalendarNextFullHourTests`, `FileManagerRemoveIfPresentTests`, `TimeIntervalUnitsTests`)
-- The calendar editor has no suite there (2026-12-11): what is pinned, and what is not, is in the children's
-  contracts.
+- The calendar editor had no suite there until 2026-12-13; since then `CalendarEventEditorTests` pins the event
+  the editor opens on, with a place and without one (`CalendarDraft`'s place is optional since that date). What
+  else is pinned, and what is not, is in the children's contracts.

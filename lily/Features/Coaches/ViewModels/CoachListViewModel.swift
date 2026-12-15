@@ -190,9 +190,10 @@ final class CoachListViewModel {
         freshness.reset()
     }
 
-    /// Road distance from the user to where the coach works, formatted; `nil` while the position is unknown.
+    /// Road distance from the user to where the coach works, formatted, no finer than the coach's spot is kept
+    /// (`Coach.shownDistance`); `nil` while the position is unknown.
     func distanceText(for coach: Coach) -> String? {
-        coach.distance(from: userLocation)?.roadText()
+        coach.shownDistance(from: userLocation)?.roadText()
     }
 
     /// Why the content must be reloaded, or `nil` while it can be reused: the lists' shared rules, then the sport.

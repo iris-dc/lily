@@ -22,9 +22,10 @@ nonisolated extension InboxItem {
         case .groupOwnershipTransferred:
             groupOwnershipTransferred.map { AppBranding.Inbox.isNowYours($0.groupName) }
         case .bookingRequested, .bookingApproved, .bookingDeclined, .bookingCancelled, .bookingReminder,
-             .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes:
+             .bookingTimeProposed, .bookingTimeAccepted, .bookingTimeDeclined, .bookingNotes,
+             .bookingExpired, .bookingTimeWithdrawn, .bookingWithdrawn:
             booking.flatMap { $0.sentence(for: kind) }
-        case .packRequested, .packApproved, .packDeclined, .packClosed:
+        case .packRequested, .packApproved, .packDeclined, .packClosed, .packCancelled:
             pack.flatMap { $0.sentence(for: kind) ?? PackNoticePayload.title(for: kind) }
         case .unknown:
             nil

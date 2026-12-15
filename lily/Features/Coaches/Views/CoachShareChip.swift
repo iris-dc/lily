@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The Coaching pane's last tool chip: the coach's own page to pass on. A tap raises the share sheet with the
 /// QR code, made by what the root handed down (`\.coachSharing`); where nothing was handed down the chip is
-/// the system's share of the link alone, and for a coach whose page has no link it draws nothing. The pane is
-/// no sheet, so the chip may present one.
+/// the system's share of the link alone (`ShareButton`), and for a coach whose page has no link it draws
+/// nothing. The pane is no sheet, so the chip may present one.
 struct CoachShareChip: View {
     let coach: Coach
     @Environment(\.coachSharing) private var sharing
@@ -29,7 +29,7 @@ struct CoachShareChip: View {
                 label
             }
         } else {
-            ShareLink(item: link) { label }
+            ShareButton(request: .coachPage(link, coachID: coach.id)) { label }
         }
     }
 

@@ -63,6 +63,31 @@ final class CoreLocationGeocoder: GeocodingService {
         return name
     }
 
+    /// The city of the reverse geocode's address: MapKit's address names no district apart from it. Asked in the
+    /// app's own language, so the name reads as the copy around it does.
+    func localityName(for coordinate: Coordinate) async throws -> String? {
+        var locality: String?
+        if let request = Self.reverseRequest(for: coordinate, in: AppLocale.locale) {
+            do {
+                let items = try await request.mapItems
+                locality = items.compactMap { $0.addressRepresentations?.cityName?.nonBlankTrimmed }.first
+            } catch {
+                try rethrowFailure(error)
+            }
+        }
+        logger.debug(.location, locality == nil ? "The spot resolved to no locality" : "The spot resolved to a locality")
+        return locality
+    }
+
+    /// The request for what stands at `coordinate`, answered in `locale`'s language: left to itself MapKit answers
+    /// in the system's, which is not the app's once another language is chosen in Settings.
+    static func reverseRequest(for coordinate: Coordinate, in locale: Locale) -> MKReverseGeocodingRequest? {
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let request = MKReverseGeocodingRequest(location: location)
+        request?.preferredLocale = locale
+        return request
+    }
+
     /// Returns for "nothing answers"; throws `CancellationError` for a cancelled caller and `AppError.network` when the
     /// geocoder could not be asked, so the form never tells a host offline that their place does not exist.
     private func rethrowFailure(_ error: any Error) throws {
@@ -96,7 +121,8 @@ final class CoreLocationGeocoder: GeocodingService {
         guard let name = item.name?.nonBlankTrimmed else { return nil }
         return PlaceSuggestion(title: name,
                                subtitle: item.address?.shortAddress.nonBlankTrimmed,
-                               coordinate: Coordinate(item.location.coordinate))
+                               coordinate: Coordinate(item.location.coordinate),
+                               isVenue: item.pointOfInterestCategory != nil)
     }
 
     /// The place a completion names: the search scoped to the completion answers the full map item, so a picked row

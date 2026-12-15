@@ -16,7 +16,18 @@ Since 2026-12-12 (Phase 4 of the coaches round, session packs) a load through `S
 load is and reports nothing to the popup. Its failure is kept and told once by the store's next call that is not
 quiet, unless a load answered first. Both entry points take the flag, off by default, so every store that
 existed before reads as it did. One store passes it on, the packs' (`MyPacksStore`,
-[`../../Features/Coaches/State/EGM.md`](../../Features/Coaches/State/EGM.md)), which has a loader per side.
+[`../../Features/Coaches/State/EGM.md`](../../Features/Coaches/State/EGM.md)), which has a loader per side
+(superseded 2026-12-15: the bookings' and the own-coach stores pass it on too; see the next paragraph).
+
+Since 2026-12-15 (the last fix wave of the corrections round of 2026-12-13) a screen that read quietly and
+tells what the failure means itself can take the kept failure from the loader, which then tells it by no
+later call (`takeUntoldFailure()`). Why: Activity reads the caller's bookings and own coach quietly and raises
+its own popup for a failed read; the stores kept that failure for their next call that was not quiet, which
+told it a second time. Besides the packs' store, `MyBookingsStore` and `MyCoachStore` pass `quietly` on and
+hand `takeUntoldFailure()` through their protocols (`BookingsStore`, `CoachProfileStore`;
+[`../../Features/Coaches/State/EGM.md`](../../Features/Coaches/State/EGM.md),
+[`../../Features/Coaches/Interfaces/EGM.md`](../../Features/Coaches/Interfaces/EGM.md)); the one caller is
+`SessionHistoryReader` ([`../../Features/Profile/Implementations/EGM.md`](../../Features/Profile/Implementations/EGM.md)).
 
 ## Interface
 
@@ -46,7 +57,9 @@ existed before reads as it did. One store passes it on, the packs' (`MyPacksStor
   async throws -> Fetched, apply: @escaping (Fetched) -> Void) async` and `reload<Fetched>(quietly: Bool = false,
   fetch:apply:) async` (`StoreLoader.swift:StoreLoader.loadIfStale`, `StoreLoader.reload`); a call written
   without the flag is the call it was. The failure a quiet load kept (`untold`, with the caller it was made for)
-  is private and `@ObservationIgnored`: no screen reads or draws from it.
+  is private and `@ObservationIgnored`: no screen reads or draws from it. Since 2026-12-15:
+  `@discardableResult func takeUntoldFailure() -> (any Error)?` (`StoreLoader.swift:StoreLoader.takeUntoldFailure`),
+  which hands that failure over, once, to a screen that tells it itself.
 - Children: [Interfaces](./Interfaces/EGM.md), [Implementations](./Implementations/EGM.md).
 
 ## Invariants
@@ -89,8 +102,9 @@ existed before reads as it did. One store passes it on, the packs' (`MyPacksStor
   of a load that is not quiet is reported at once and leaves nothing kept; an answer, quiet or not, clears what
   was kept; so does `reset()` (`StoreLoader.swift:StoreLoader.reset`). The repeat that follows a version moved
   mid-flight is as quiet as the load it repeats.
-- `StoreLoader`, who tells a kept failure (2026-12-12, Phase 4). A call that is not quiet tells it, once, in
-  two places: `loadIfStale` when the decision is `.waitAfterFailure` (the cooldown keeps it from asking, and it
+- `StoreLoader`, who tells a kept failure (2026-12-12, Phase 4; since 2026-12-15 a kept failure can also be
+  taken by the screen that asked, after which no call tells it: see the next item). A call that is not quiet
+  tells it, once, in two places: `loadIfStale` when the decision is `.waitAfterFailure` (the cooldown keeps it from asking, and it
   still says why nothing is there), and `reload` after its flight, which covers both a call that asked for
   itself (what it met is what is told, since a failure of its own was reported and cleared the kept one) and a
   call that joined a quiet load in flight (`SingleFlight` runs one request; the joiner is looking, so it tells
@@ -99,6 +113,14 @@ existed before reads as it did. One store passes it on, the packs' (`MyPacksStor
   failure waits for the next call; another user's call does not get it, and that user's own load, once it
   answers or fails loudly, clears it (`StoreLoader.swift:StoreLoader.tellUntoldFailure`). `.fresh` tells
   nothing: content that is fresh has no failure kept, because an answer cleared it.
+- `StoreLoader`, a kept failure taken (2026-12-15). `takeUntoldFailure()` returns the failure a quiet load
+  kept and clears it, so neither `loadIfStale` inside the wait after a failure nor `reload` after its flight
+  has anything left to tell. It answers `nil`, and leaves what is kept as it is, where nothing is kept or
+  where what is kept was made for another user than `identity.currentUserID` (a guest included): a failure
+  is handed only to the caller it was kept for. A failure that was reported, one an answer cleared and one a
+  `reset()` forgot are not kept, so they are not handed over; a second take answers `nil`. Taking changes
+  nothing else: `loadFailed` stays set and the wait after a failure runs on, so the list still says its last
+  read failed and the next `loadIfStale` inside the wait asks nothing (`lily/Core/Changes/StoreLoader.swift:StoreLoader.takeUntoldFailure`).
 
 ## Side Effects
 
@@ -114,6 +136,9 @@ existed before reads as it did. One store passes it on, the packs' (`MyPacksStor
   <error>`, at error) is written when it fails, quiet or not, so a failure nobody is ever told of is still in
   the log (`StoreLoader.swift:StoreLoader.loadOnce`, `StoreLoader.tellUntoldFailure`). Nothing of it is kept on
   disk or outlives the loader.
+- `takeUntoldFailure()` (2026-12-15) reports nothing and asks nothing. When it hands a failure over it logs
+  one line at debug under `category`: `The failure a quiet load of <noun> kept was taken by the screen that
+  tells it`; when it answers `nil` it logs nothing (`lily/Core/Changes/StoreLoader.swift:StoreLoader.takeUntoldFailure`).
 
 ## Verification
 
@@ -128,8 +153,8 @@ existed before reads as it did. One store passes it on, the packs' (`MyPacksStor
   (`GroupLoaderViewModelTests`, `EventLoaderViewModelTests`, `UserProfileViewModelTests`, `ActivityViewModelTests`,
   `TournamentDetailPreviewTests`, `GroupChatInviteLinkViewModelTests`, `JoinGroupChatViewModelTests`,
   `CandidateListContentTests`).
-- The quiet load (2026-12-12, Phase 4): `StoreLoaderQuietTests` in `lilyTests/Changes/StoreLoaderQuietTests.swift`,
-  eight tests over a real `StoreLoader` and `ErrorCenter` with `FakeIdentityProvider`, `SpyLogger` and
+- The quiet load (2026-12-12, Phase 4; ten tests since 2026-12-15, see the next item): `StoreLoaderQuietTests`
+  in `lilyTests/Changes/StoreLoaderQuietTests.swift`, eight tests over a real `StoreLoader` and `ErrorCenter` with `FakeIdentityProvider`, `SpyLogger` and
   `RequestHold`, counting the popup by its `Presenting error` line: `aQuietFailureIsLoggedAndReportsNothing`
   (`loadFailed` set, one error line mentioning the noun and `failed`, no popup; a second quiet call inside the
   cooldown asks nothing and stays quiet), `theNextCallThatIsNotQuietTellsTheFailureOnce` (told while the
@@ -145,3 +170,12 @@ existed before reads as it did. One store passes it on, the packs' (`MyPacksStor
   of the evening of 2026-12-12 nothing could be run on a simulator (`docs/notes/build-test-and-simulator.md`,
   same date): the tree compiles for all three targets and lints, and the unit and UI numbers of Phase 4 are
   owed.
+- The kept failure taken (2026-12-15): `StoreLoaderQuietTests` gained
+  `aFailureTheAskingScreenTookIsToldByNoLaterCall` (the failure handed over once, the debug line counted by
+  its noun and "taken by the screen", a later call that is not quiet inside the wait asking nothing and
+  raising no popup, `loadFailed` still set) and `nothingIsTakenThatIsNotKeptForTheCaller` (nothing after a
+  failure told aloud, nothing for another user, the failure still there for the user it was kept for). Through
+  the real stores: `ActivitySessionsRetryTests.tryAgainAsksForTheCallersBookingsInsideTheWaitAfterAFailure`
+  (a loud `loadIfStale` of the bookings store after Activity's popup raises no second one) and
+  `aFailedReadOfTheOwnCoachRaisesOnePopupAndTheRetryAsksAgain` (the same for the own-coach store), in
+  `lilyTests/Profile/ActivitySessionsRetryTests.swift`. Not pinned by a test: a take by a guest.

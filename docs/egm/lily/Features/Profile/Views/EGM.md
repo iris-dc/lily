@@ -30,7 +30,8 @@ guest's sign-in were sheets before).
   the header's own `.animation(value: profile.displayName)`) and the email, then `DisplayNameRow(store:action:)`,
   `AboutRow(store:action:)`,
   `InterestsRow(store:action:)` (2026-12-01, the Interests feature's card), the
-  history link row (2026-11-25: a `SettingsLinkRow` titled `AppBranding.Activity.title` with `Activity.rowSubtitle`,
+  history link row (2026-11-25: a `SettingsLinkRow` titled `AppBranding.Activity.title` with `Activity.rowSubtitle` (a function since
+  2026-12-13, `rowSubtitle()`, which names the sessions in a build with coaches),
   `DesignTokens.Symbols.activity` and identifier `AccessibilityIdentifiers.profileActivity`) appending
   `ActivityDestination()` to the sheet's `NavigationPath`, the coaching row (2026-12-11: a `SettingsLinkRow`
   with `DesignTokens.Symbols.coaches` and identifier `AccessibilityIdentifiers.profileCoaching`,
@@ -69,7 +70,9 @@ guest's sign-in were sheets before).
   the "Ended" caption marker (`marksEnded`, 2026-11-26), and
   `Activity.pastTournamentsTitle` over `SharedTournamentRow`s, each a `NavigationLink` to `TournamentDestination`,
   with `Activity.noPastGames` / `noPastTournaments` when empty; each section folded to the view model's visible rows,
-  the private `FoldControls` under it — an ink `Activity.showMore` (`activity-more-games` /
+  the private `FoldControls` under it (Core's `ShowMoreControls` now, under the same identifiers; and since
+  2026-12-13 a third section, the finished coach sessions, see that date at the end of this section) — an ink
+  `Activity.showMore` (`activity-more-games` /
   `activity-more-tournaments`) while more remain and `Groups.showLess` (`activity-less-games` /
   `activity-less-tournaments`) once grown, both through `withoutAnimation` so rows and buttons land in one frame,
   2026-11-26); `.task { await viewModel.load() }`.
@@ -202,6 +205,13 @@ guest's sign-in were sheets before).
 - `SettingsChoiceRow<Value: Hashable>(title:systemImage:value:identifier:choices:selection: Binding<Value>)`
   `[lily/Features/Profile/Views/SettingsChoiceRow.swift:SettingsChoiceRow]`: a `GlassCard` button that opens a popover
   of rows with a mark on the current one.
+- **2026-12-13.** `ActivitySessionsSection(viewModel: ActivityViewModel)`
+  [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionsSection`]: "Past sessions" on Activity, drawn by
+  `ActivityScreen` after the games and the tournaments. `ActivitySessionRow(session: ActivitySession, onOpen: ()
+  -> Void)` [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionRow`]. Identifiers: `activity-sessions`
+  (the section, a container), `activity-session-row-<booking id>`, `activity-more-sessions`,
+  `activity-less-sessions`. `ActivityScreen`'s two older sections are private `games` and `tournaments` views
+  now, unchanged in what they draw [`lily/Features/Profile/Views/ActivityScreen.swift:ActivityScreen.content`].
 
 ## Invariants
 
@@ -323,6 +333,16 @@ guest's sign-in were sheets before).
   selection `[lily/Features/Profile/Views/SettingsChoiceRow.swift:list]`.
 - The card's value is one line with `DesignTokens.Layout.menuLabelMinimumScale` (0.8)
   `[lily/Features/Profile/Views/SettingsChoiceRow.swift:SettingsChoiceRow]`, `[lily/Config/DesignTokens+Settings.swift]`.
+- **2026-12-13, the sessions' section.** Drawn only while `viewModel.sessions` is not empty: no heading and
+  no "none yet" line for the many who never book a coach, or in a build without coaches. Its rows are the
+  shared `RowsSection` under `AppBranding.Activity.pastSessionsTitle` over `viewModel.visibleSessions`, with
+  `ShowMoreControls` under them, the whole a container under `activity-sessions` (`.contain` first, so the
+  rows keep their own identifiers). A row is `GroupRowContent` with the coaches mark
+  (`DesignTokens.Symbols.coaches`), the session's `title` and `caption()`, drawn as the game and tournament
+  rows are. It is a plain `Button`, not a `NavigationLink`: the session's page stands on the Coaches tab's
+  stack, not on the profile sheet's, so the tap runs `viewModel.open(session)` in a `Task`, which lowers the
+  sheet and lands on the Coaches tab; the game and tournament rows still push on the sheet's stack
+  [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionsSection.body`, `ActivitySessionRow.body`].
 
 ## Side Effects
 
@@ -364,6 +384,9 @@ guest's sign-in were sheets before).
   `[lily/Features/Profile/Views/CurrencyRow.swift:selection]`.
 - An info log under `.auth` when a guest asks to send feedback `[lily/Features/Profile/Views/ProfileView.swift:openFeedback]`.
 - No network, disk or timers of their own; `#Preview` blocks use `AppDependencies.makeMock()`.
+- **2026-12-13.** A session row's tap calls `ActivityViewModel.open(_:)`: the profile sheet goes down and
+  the Coaches tab shows the session's page ([Implementations](../Implementations/EGM.md))
+  [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionsSection.body`].
 
 ## Verification
 
@@ -412,3 +435,17 @@ guest's sign-in were sheets before).
   nothing; cancelled there the flow closes without a question, over the Coaches tab on Find, where the door's
   card stands, with the profile sheet gone. Not covered by any UI test: the "My coaching" row of a coach
   (`-mock-coach`), the row's absence while the own-coach read is out or failed, and a build without the tab.
+- **2026-12-13.** On a simulator (`lilyUITests/LilyProfileTests+Sessions.swift`):
+  `LilyProfileTests.testActivityListsTheFinishedSessionsAndARowOpensTheSessionsPage` (the mock caller's two
+  finished sessions with Marta under "Past sessions", the later first; the profile's link row names the
+  sessions; a row opens the session's page with the profile sheet gone, and Back leads to My sessions) and
+  `testACoachsActivityAlsoListsTheSessionsTheyGave` (`-mock-coach`: a lesson given says "Your client" and opens
+  over the Coaching pane). No walk reaches "Show more" in the section (the mock world's sessions are fewer
+  than a batch), and none sees the screen's retry after an unread list.
+- **2026-12-14.** A session row's tap moves the screen at once: the opener lands before it reads the
+  caller's coach ([Implementations](../Implementations/EGM.md)); the film is `shots/films2/activity-row` in the
+  round's folder, against `activity-row-before`. Nothing in this folder changed for it.
+- **2026-12-15.** `testACoachsActivityAlsoListsTheSessionsTheyGave` now also reads the page a given lesson's
+  row opens: it stands whole on the booking the row handed it (the status "Finished", the offer the row
+  named), which no store holds ([Implementations](../Implementations/EGM.md), same date). Nothing in this
+  folder changed for it.

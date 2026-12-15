@@ -4,7 +4,8 @@ Source: `lily/Core/UI/`
 
 ## Overview
 
-The app's shared SwiftUI layer, with no files of its own: five folders that give every feature screen its look and its
+The app's shared SwiftUI layer, with no files of its own: five folders (six since 2026-12-13, with
+`Implementations`) that give every feature screen its look and its
 adaptive behaviour. `Components` holds the views and view modifiers (the `ContentScreen` scaffold and its aurora, the
 button, chip and field modifiers, cards, rows, tiles, the error popup, the draft page and its sheet, the password
 and one-time code fields, the growing text field, since 2026-12-11 (Phase 2) a link to hand out as a card
@@ -22,7 +23,15 @@ and `ScrollEnd` with `restsOnItsEnd(marker:)`, a list that opens on its end and 
 `SheetTopFade`, the mask a sheet's form fades out under the grabber with; `Theme`
 maps semantics to fonts, glass and the aurora's colors (`LilyTheme`); and
 `Interfaces` holds the one protocol a shared view needs from a feature model (`DraftSubmitting`) and, since
-2026-12-07 (slice Y5 of the coaches plan), the one a feature needs from the windows (`PresentationProbing`).
+2026-12-07 (slice Y5 of the coaches plan), the one a feature needs from the windows (`PresentationProbing`),
+and, since 2026-12-13, the two behind the system's share sheet put up by the app itself (`SharePresenting`,
+`ShareStage`), whose conformers are the first files of `Implementations` (`SharePresenter`, `WindowShareStage`).
+Since the same day `Components` also holds a card that is one button with controls of its own
+(`OpenableCard`), the one family of buttons on a card (`lilyCardButton(_:)`, `lilyCardIconButton()`), a status
+as an outlined mark (`lilyOutlinedMark()`), the heading a section folds down to (`FoldHeading`), the section
+that says a filter is on (`ActiveFilterSection`, in the place of `FilterLineBar`), the app's one type picker
+(`TypeBubblePicker` with `TypeBubble`, `TypeSelection` and `FoldedTypePicker`) and the share control
+(`ShareButton`); `Layout` holds `cardsSettle(on:)`, and `ListFold` can start closed.
 Visual constants
 live in `DesignTokens` (`lily/Config`), copy in `AppBranding`; the generated `Color.lily*` asset symbols are
 main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layout`'s enums, `LilyTheme.DateStyles`) is
@@ -56,7 +65,9 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   VoiceOver reads as "Loading", and a screen reached by an id and a name shows the name at once and fades its
   detail in; `LoadPhaseRoom` is the one switch from a `LoadPhase` to what stands in its room, the loader's and
   the tournament screens'), `FilterDropdownButton`, `FilterButtonLabel` and `FilterLineBar` (2026-12-10: a filter that
-  narrows turns its button accent with a count and is named on one line with Reset), `ErrorPopupView` and `errorPopup(_:)`
+  narrows turns its button accent with a count and is named on one line with Reset; since 2026-12-13 it is
+  named in a small glass section, `ActiveFilterSection`, whose words open the filter and whose Reset is a
+  button of its own, and `FilterLineBar` is deleted), `ErrorPopupView` and `errorPopup(_:)`
   (the topmost mount draws, auto- and swipe-dismiss), `DraftScreen` (the draft page, locked while its write is
   out) and `DraftSheet` around it, `PasswordField` (one secure field and an eye that draws what was typed over
   its dots) and `CodeBoxesField` (2026-12-03; both bind the caller's focus on their own field since 2026-12-04),
@@ -66,7 +77,20 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `QRCodeImage` (a QR code made on the device by CoreImage, drawn without smoothing on a light tile of its own;
   the coach share sheet), and, since 2026-12-12 (Phase 3), `ShowMoreControls` ("Show more" and "Show less"
   under a folded section, each drawn only while its caller offers it, both changing the rows and themselves in
-  one frame; the Coaching pane's "Recent sessions" mounts it). Every plain glass here is `lilyGlass(in:)`: the
+  one frame; the Coaching pane's "Recent sessions" mounts it), and, since 2026-12-13: `OpenableCard` (a card
+  that opens something wherever it is tapped, as one real button, with its controls laid over the room it
+  keeps for them, so a tap on a control is never the card's and the two are held as one surface),
+  `lilyCardButton(_:)` / `lilyCardIconButton()` over `CardButtonStyle` (the accent or the glass capsule and the
+  glass circle at a card's size, each with a 44 pt tap room that takes no room in the layout) and
+  `CardButtonsRow`, `lilyOutlinedMark()` (a status in a hairline outline, lower than any button, wrapping to
+  two lines), `FoldHeading` (a section's name, its count and a chevron, the whole line the button),
+  `ActiveFilterSection`, the type picker (`TypeBubblePicker`: a honeycomb of `TypeBubble`s at a page's or a
+  form's size, an optional "any" bubble and search, chips at the accessibility sizes; `TypeSelection`, what
+  each kind of choice draws chosen; `FoldedTypePicker`, the picker among a form's fields, folded to the head
+  of the list and the choice; the interests page, the creation flows' type steps, the filter forms, the edit
+  forms and Discover's panel all draw it) and `ShareButton` with `shareAnchor(_:)` / `barShareAnchor(_:)` (a
+  share control that asks the app's presenter and keeps no presentation of its own; `LinkShareCard`'s Share is
+  one). Every plain glass here is `lilyGlass(in:)`: the
   system's glass
   over the dark underlay of `LilyTheme.glass`, which is also `lilyChip()`'s default; `glassUnderlay(in:)` lays
   the same black under the glass buttons (2026-12-04; a black tint on 2026-12-03).
@@ -108,7 +132,11 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   a session's own page and the page where its new time is picked among them);
   `ListFold` (2026-12-12, Phase 3), the pure, unit-tested value behind a folded section: the first batch of
   rows, a batch more for every "Show more", the first batch again on "Show less"; `ShowMoreControls` in
-  Components draws the two buttons, and the Coaching pane's "Recent sessions" is the one caller of both;
+  Components draws the two buttons, and the Coaching pane's "Recent sessions" is the one caller of both
+  (until 2026-12-13: a fold can start closed and be toggled by its heading since then, My sessions' "Called
+  off" and "Past" do, and Activity's three sections fold with it too); `cardsSettle(on:)` (2026-12-13), the
+  animation of a card leaving a column while the ones under it close the gap, none under a reduced `\.motion`;
+  `HoneycombArrangement`'s short row centred or at the leading edge (`ShortRow`, 2026-12-13);
   `onArrival`,
   `Binding.isPresent` and the item-driven presenters (the centered `alert(item:)` is every confirmation since
   2026-11-29); `KeyboardDismissal.dismissAndWait(atMost:)`; `WindowPresentationProbe` (2026-12-07), the
@@ -139,4 +167,34 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   `isSubmitting`, `canSubmit`, `isDone`, `prepare()`, `submit()`, `issue(for:)`), the contract `DraftScreen` drives;
   `prepare()` is both a requirement and an empty default so a conformer's own runs. `PresentationProbing`
   (2026-12-07; `isPresenting`), whether something is presented over the app's root right now, for whoever must
-  not present on top of it; the conformer is Layout's `WindowPresentationProbe`.
+  not present on top of it; the conformer is Layout's `WindowPresentationProbe`. `SharePresenting`
+  (2026-12-13; `share(_:from:)`, with `ShareRequest`, a link and the name a log gives it, and `ShareAnchor`,
+  where the sheet points on a regular width) and `ShareStage` (`present(_:from:done:)`), the seams of the
+  system's share sheet.
+- Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - (2026-12-13) `SharePresenter`, the
+  app's `SharePresenting`: one info line per ask, the link handed to its stage, one error line when the system
+  did not take the sheet, never the link in a line. `WindowShareStage`, the app's `ShareStage`:
+  `UIActivityViewController` presented from the top of what the window presents, one at a time, an ask that
+  meets a presentation on its way in or out shown once that has ended and answered once, the popover on a
+  regular width pointed at the control's anchor. One instance, made by the composition root and handed down
+  as `\.sharePresenter`.
+
+Since 2026-12-14 (the fix waves after the judges looked at the round's captures): in Components a card's
+controls are a plain fill with a rim, never glass, inside `LineCapsule`, the outline the status mark shares;
+`\.standsOnGlass` tells a bubble or a chip on a dropdown panel to draw its own surface; the filter section's
+Reset is the cards' quiet capsule and fades the section before it resets; a form's bubbles are four across
+on a phone and a chosen sport stays in sight while a search is typed. In Layout: `FootHold` with
+`HeldFootLayout` (a column that grows shorter keeps the height that keeps its page where it is, under
+`cardsSettle(on:)`; how long it keeps it is superseded 2026-12-15, see the next paragraph), `DropdownPanelRoom` (a dropdown panel ends above the tab bar), `presentedFromToolbar()`
+(the image scale a toolbar hands to what it presents, reset), and a honeycomb's centred short row in the
+middle exactly.
+
+Since 2026-12-15 (the last fix wave of that round): in Layout a kept height is never kept at rest. Whatever
+shortens a column at its page's end (a card that leaves, a section folded, a list shown shorter),
+`cardsSettle(on:over:)` gives the kept height up along the settle, so the page glides to its new end and
+never rests on empty room, and where nothing may move it keeps nothing and the page cuts there (`HeldFoot`,
+`FootReleases`); a section that arrives among settling cards wears `withCardsSettle`. In Components: Reset's
+moment on the filter's section is the rule `ActiveFilterLeave`, called off when the filter's form comes up
+(`\.filterFormIsUp`), and a section may arrive last (`arrivesLast:`); a search over the types follows one
+rule in a folded list and on a page of choices (`EventTypeChipSubset.selected(matching:chosen:pinned:)`,
+`.whole`); a dropdown panel's title row is its scroll view's bar; a fold's heading moves as one piece.

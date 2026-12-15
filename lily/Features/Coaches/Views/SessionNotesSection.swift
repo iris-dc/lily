@@ -84,7 +84,7 @@ private struct SessionNotesInvitation: View {
                     Label(Copy.write, systemImage: DesignTokens.Symbols.writeNotes)
                 }
                 .labelStyle(.titleAndIcon)
-                .lilyGlassButton(sizing: .fitted, controlSize: .regular, labelColor: .lilyInk)
+                .lilyCardButton()
                 .accessibilityIdentifier(AccessibilityIdentifiers.sessionNotesWrite)
             }
         }
@@ -93,7 +93,8 @@ private struct SessionNotesInvitation: View {
 
 /// The notes as both sides read them: what was worked on, the homework as a card of its own where there is some,
 /// and a last line that says when they were written, and that they were edited, with the coach's way to edit
-/// them at its end. Both texts can be selected, to copy an exercise out of them.
+/// them at its end, a card's quiet capsule as "Write notes" is. Both texts can be selected, to copy an exercise
+/// out of them.
 private struct SessionNotesBlocks: View {
     let notes: BookingNotes
     /// The moment the day they were written on is worded against ("Yesterday").
@@ -157,7 +158,7 @@ private struct SessionNotesBlocks: View {
             Spacer(minLength: DesignTokens.Spacing.sm)
             if let onEdit {
                 Button(Copy.edit, action: onEdit)
-                    .lilyTextButton(font: LilyTheme.Fonts.caption)
+                    .lilyCardButton()
                     .accessibilityIdentifier(AccessibilityIdentifiers.sessionNotesEdit)
             }
         }

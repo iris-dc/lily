@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// A notice about a pack of sessions, in the family of the booking notices: the coaches' glyph for the mark, what
-/// happened as the caption ("Pack requested", "Pack confirmed", "Pack declined", "Pack closed"), who and which
-/// offer in one line with the person and the offer in bold, and the pack's terms beside the pack's mark. A notice
-/// that names no person or no offer keeps the caption and the terms. A tap lands on the pane the pack stands on
-/// for the reader, the Coaching pane for the pack's coach and My sessions for the person who asked; the chevron
-/// says so in words for VoiceOver, as the opener would land the tap now.
+/// happened as the caption ("Pack requested", "Pack confirmed", "Pack declined", "Pack closed", "Request
+/// withdrawn"), who and which offer in one line with the person and the offer in bold, and the pack's terms
+/// beside the pack's mark. A notice that names no person or no offer keeps the caption and the terms. A tap lands
+/// on the pane the pack stands on for the reader, the Coaching pane for the pack's coach and My sessions for the
+/// person who asked; the chevron says so in words for VoiceOver, as the opener would land the tap now.
 struct PackNoticeCard: View {
     let item: InboxItem
     let pack: PackNoticePayload

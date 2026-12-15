@@ -26,8 +26,10 @@ extension EventListViewModel {
         updateFilter { $0.clear() }
     }
 
-    /// Back to the defaults from the line on the screen rather than the panel, so it reports itself.
+    /// Back to the defaults from the section on the screen rather than the panel, so it reports itself. With no
+    /// filter on there is nothing to reset or report: the section takes a second tap while it fades.
     func resetFilter() {
+        guard filter.isActive else { return }
         clearFilter()
         recordFilterApplied()
     }

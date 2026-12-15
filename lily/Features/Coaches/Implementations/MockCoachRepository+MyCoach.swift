@@ -9,11 +9,12 @@ extension MockCoachRepository: MyCoachRepository {
     }
 
     /// Like the backend: a draft its validation refuses, an offer's packs among it, is a bare `400`, which reads
-    /// as the route's fallback, and an account still under the default name is `DISPLAY_NAME_REQUIRED`; an offer
-    /// that a pack holds can be neither removed nor given another length (`+PackRules`); a save
-    /// creates the coach under the caller's id or replaces what a coach may set (the meeting point and each
-    /// offer's packs among it), stores the account's name with it and keeps the rating, the counts and the usual
-    /// invitation, which has a route of its own.
+    /// as the route's fallback (a draft without a spot is one: the area is required, the venue is not), and an
+    /// account still under the default name is `DISPLAY_NAME_REQUIRED`; an offer that a pack holds can be
+    /// neither removed nor given another length (`+PackRules`); a save creates the coach under the caller's id
+    /// or replaces what a coach may set (the venue, the meeting point, which is taken only together with a
+    /// venue, and each offer's packs among it), stores the account's name with it and keeps the rating, the
+    /// counts and the usual invitation, which has a route of its own.
     func save(_ draft: CoachDraft) async throws -> Coach {
         let caller = try requireCaller()
         guard draft.issues.isEmpty, draft.offers.allSatisfy(\.hasValidPacks), let coordinate = draft.coordinate else {
@@ -98,7 +99,7 @@ extension MockCoachRepository: MyCoachRepository {
               displayName: AppBranding.Groups.Create.mockOwnerName,
               headline: "",
               types: [],
-              place: EventLocation(name: "", coordinate: coordinate),
+              coordinate: coordinate,
               timeZone: timeZone,
               offers: [],
               createdAt: now())

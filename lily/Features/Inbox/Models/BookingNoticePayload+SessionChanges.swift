@@ -11,39 +11,55 @@ nonisolated extension InboxItemKind {
         case .bookingTimeProposed: .timeProposed
         case .bookingTimeAccepted: .timeAccepted
         case .bookingTimeDeclined: .timeDeclined
+        case .bookingTimeWithdrawn: .timeWithdrawn
         case .bookingNotes: .notes
+        case .bookingExpired: .expired
+        case .bookingWithdrawn: .withdrawn
         case .bookingRequested, .bookingReminder, .groupInvite, .eventReminder, .tournamentInvite, .matchReminder,
              .eventInvite, .eventCancelled, .groupOwnershipTransferred, .packRequested, .packApproved, .packDeclined,
-             .packClosed, .unknown:
+             .packClosed, .packCancelled, .unknown:
             nil
         }
     }
 }
 
 /// What the notices about a session's change say: a new time proposed (to the side that answers), taken or
-/// turned down (to the side that proposed), and the coach's notes (to the person who booked). Each names the
-/// other side; none carries a word of the notes.
+/// turned down (to the side that proposed) or taken back (to the side that was asked), the coach's notes (to
+/// the person who booked), a request that reached its start unanswered (to both sides, each in its own words)
+/// and one its author took back while it waited (to the coach). Each names the other side; none carries a
+/// word of the notes.
 nonisolated extension BookingNoticePayload {
     /// "Marta Kowalska proposes a new time for Private lesson", "Piotr accepts the new time for Lesson",
-    /// "Lesson with Piotr keeps its time", "Marta Kowalska leaves notes on Private lesson"; `nil` for any
+    /// "Lesson with Piotr keeps its time" (a proposed time turned down or taken back), "Marta Kowalska leaves
+    /// notes on Private lesson", and for a request that lapsed "Piotr's request for Lesson was not answered in
+    /// time" to its coach and "Your request to Marta Kowalska for Private lesson was not answered in time" to
+    /// everyone else, and "Piotr withdraws the request for Lesson" for a request taken back; `nil` for any
     /// other kind.
     func changeSentence(for kind: InboxItemKind, person: String, offer: String) -> String? {
         let copy = AppBranding.Coaches.BookingUpdate.self
         switch kind.bookingEvent {
         case .timeProposed: return copy.timeProposed(by: person, offer: offer)
         case .timeAccepted: return copy.timeAccepted(by: person, offer: offer)
-        case .timeDeclined: return copy.keepsItsTime(offer: offer, with: person)
+        case .timeDeclined, .timeWithdrawn: return copy.keepsItsTime(offer: offer, with: person)
         case .notes: return copy.notesLeft(by: person, offer: offer)
-        case .approved, .declined, .cancelled, .timeWithdrawn, .unknown, nil: return nil
+        case .expired:
+            return recipientRole == .coach
+                ? copy.requestExpired(of: person, offer: offer)
+                : copy.yourRequestExpired(to: person, offer: offer)
+        case .withdrawn: return copy.requestWithdrawn(by: person, offer: offer)
+        case .approved, .declined, .cancelled, .unknown, nil: return nil
         }
     }
 
     /// The start the notice's clock line shows: the proposed one on a notice that a new time was proposed or
-    /// taken, where the notice names it; the session's own on every other.
+    /// taken, where the notice names it; the session's own on every other, which is the time it keeps where a
+    /// proposed one was turned down or taken back.
     func shownStart(for kind: InboxItemKind) -> Date {
         switch kind.bookingEvent {
         case .timeProposed, .timeAccepted: proposedStartsAt ?? startsAt
-        case .approved, .declined, .cancelled, .timeDeclined, .timeWithdrawn, .notes, .unknown, nil: startsAt
+        case .approved, .declined, .cancelled, .timeDeclined, .timeWithdrawn, .notes, .expired, .withdrawn, .unknown,
+             nil:
+            startsAt
         }
     }
 

@@ -4,10 +4,18 @@ import Foundation
 /// accept that admits into the group mock's Climbing Buddies, enters the tournament mock's Padel Open (the private
 /// group and tournament nothing else reaches) or joins the event mock's game. Under `-mock-deleted-user` the two
 /// deletion notices join the fixtures; a run with the coaches world carries its booking notices
-/// (`MockInboxFixtures.bookingNotices`), which answer nothing and open a pane.
+/// (`MockInboxFixtures.bookingNotices`), which answer nothing and open a pane, and files, on each read of a
+/// page, what that world has earned the caller since (`MockCoachingNotices`): a request that reached its start
+/// unanswered, and what the other person took back. A notice filed that way is not sent: it does not arrive
+/// live, so the inbox shows it from its next read.
 final class MockInboxRepository: InboxRepository {
     private var items: [InboxItem]
     private var lastReadID: String?
+    /// The once keys of the notices filed from the coaches world, and how many there are, for their ids.
+    private var filedNotices: Set<String> = []
+    private var filedCount = 0
+    /// The coaches world, when the run has one.
+    private let coaching: MockCoachRepository?
     private let groups: MockGroupRepository
     private let tournaments: MockTournamentRepository
     private let events: MockEventRepository
@@ -22,6 +30,7 @@ final class MockInboxRepository: InboxRepository {
          logger: any Logging,
          deletedUser: Bool = false,
          bookingNotices: [InboxItem] = [],
+         coaching: MockCoachRepository? = nil,
          now: @escaping () -> Date = { .now }) {
         var items = MockInboxFixtures.make(now: now()) + bookingNotices
         if deletedUser { items += MockInboxFixtures.deletionNotices(now: now()) }
@@ -32,6 +41,7 @@ final class MockInboxRepository: InboxRepository {
         self.events = events
         self.identity = identity
         self.logger = logger
+        self.coaching = coaching
         self.now = now
         for invite in items.compactMap(\.tournamentInvite) where invite.status == .pending {
             tournaments.noteInvitee(of: invite.tournamentId)
@@ -40,6 +50,7 @@ final class MockInboxRepository: InboxRepository {
 
     func page(before itemID: String?, limit: Int) async throws -> InboxPage {
         try requireUser()
+        fileCoachingNotices()
         let earlier = itemID.map { before in items.filter { $0.id < before } } ?? items
         let page = Array(earlier.suffix(limit))
         let hasMore = earlier.count > limit
@@ -121,6 +132,25 @@ final class MockInboxRepository: InboxRepository {
             throw AppError.inviteNotPending
         }
         return (index, answer)
+    }
+
+    /// Puts at the inbox's end what the coaches world has earned the caller by its own clock and this inbox has
+    /// not filed yet, each once, in the order things happened and never stamped earlier than the item before
+    /// it, since ids follow time. A notice written for the other person is theirs and is left out.
+    private func fileCoachingNotices() {
+        guard let coaching else { return }
+        let earned = MockCoachingNotices(bookings: Array(coaching.storedBookings.values),
+                                         packs: Array(coaching.storedPacks.values),
+                                         endedProposals: coaching.endedProposals,
+                                         withdrawnAt: coaching.withdrawnAt)
+            .earned(at: coaching.now())
+        for notice in earned where notice.recipientID == MockCoachFixtures.callerMarker && !filedNotices.contains(notice.key) {
+            filedCount += 1
+            let id = MockInboxFixtures.filedItemID(filedCount)
+            items.append(notice.item(id: id, createdAt: max(notice.at, items.last?.createdAt ?? notice.at)))
+            filedNotices.insert(notice.key)
+            logger.info(.inbox, "Mock \(notice.kind.wireName) notice \(id) filed from the coaches world")
+        }
     }
 
     /// Like the backend, the inbox is the signed-in user's alone.

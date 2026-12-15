@@ -5,7 +5,7 @@ import Observation
 /// through `SingleFlight`, an answer for a caller who signed out or changed meanwhile dropped, a cancellation quiet, a
 /// failure logged under `category` and reported. A load made `quietly` (for a title, or beside a screen that shows
 /// something else) is logged the same and reports nothing: its failure is kept, and told by the next call that is
-/// not quiet, unless a load succeeded first. The store keeps what an answer means (`apply`) and clears itself for a
+/// not quiet, unless a load succeeded first or the screen that asked took it to tell it itself. The store keeps what an answer means (`apply`) and clears itself for a
 /// guest.
 @Observable
 final class StoreLoader {
@@ -90,6 +90,16 @@ final class StoreLoader {
     /// current before stays stale, so a change made elsewhere meanwhile is still read.
     func acknowledge(version: Int, after previous: Int) {
         freshness.acknowledge(version: version, after: previous)
+    }
+
+    /// Hands over the failure a quiet load kept for the signed-in caller, which no later call then tells: for a
+    /// screen that read quietly and tells what the failure means itself. `nil` where none is kept for them.
+    @discardableResult
+    func takeUntoldFailure() -> (any Error)? {
+        guard let kept = untold, kept.userID == identity.currentUserID else { return nil }
+        untold = nil
+        logger.debug(category, "The failure a quiet load of \(noun) kept was taken by the screen that tells it")
+        return kept.failure
     }
 
     /// Forgets every load, and a failure nobody was told of; the next `loadIfStale` asks again.

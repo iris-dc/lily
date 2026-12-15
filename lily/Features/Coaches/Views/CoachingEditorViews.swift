@@ -62,14 +62,16 @@ struct CoachingRuleEditor: View {
 }
 
 /// The coach profile page: the name the coach is listed under, the headline and the text about them, their
-/// sports, their place with its meeting point, and whether they show in the coaches list, saved together by
-/// the bar's Save (the name through the profile, first); under them the way to their page as others see it. A save the backend refuses
-/// for want of a name says so in the popup, and the name field asks for one.
+/// sports, the area they work in, the venue and its meeting point, where they have one, and whether they show
+/// in the coaches list, saved together by the bar's Save (the name through the profile, first); under them the
+/// way to their page as others see it. Every heading and every line that stands outside a field or a card
+/// shares one leading edge, a detail page's (`CoachFieldsEdge.detailPage`). A save the backend refuses for want
+/// of a name says so in the popup, and the name field asks for one.
 struct CoachingProfileView: View {
     @State private var editor: CoachProfileEditor
     @State private var isPickingSpot = false
     @FocusState private var focusedField: CoachAboutFields.Field?
-    @FocusState private var isMeetingPointFocused: Bool
+    @FocusState private var venueField: CoachVenueFields.Field?
     private let store: any CoachProfileStore
 
     private typealias Copy = AppBranding.Coaches.Profile
@@ -86,10 +88,13 @@ struct CoachingProfileView: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     DetailSection(title: AppBranding.Coaches.Become.aboutTitle) { about }
                     DetailSection(title: Copy.sports) { sports }
-                    DetailSection(title: Copy.place) { place }
+                    DetailSection(title: AppBranding.Coaches.Place.areaTitle) { area }
+                    CoachVenueFields(draft: $editor.draft, focus: $venueField, edge: .detailPage)
                     listed
-                    // The name's own line stands under its field, and so does the meeting point's.
+                    // The name's own line stands under its field, and so do the venue's and the meeting point's;
+                    // the venue's spot's stands under the map's row.
                     WizardIssueHint(message: pageIssue.map(AppBranding.Coaches.Become.message(for:)))
+                        .padding(.horizontal, CoachFieldsEdge.detailPage.inset)
                     viewPage
                 }
                 .padding(DesignTokens.Layout.screenMargin)
@@ -111,7 +116,7 @@ struct CoachingProfileView: View {
             }
         }
         .navigationDestination(isPresented: $isPickingSpot) {
-            LocationPickerView(coordinate: Binding(get: { editor.draft.coordinate }, set: { editor.draft.pickSpot($0) }))
+            LocationPickerView(coordinate: Binding(get: { editor.draft.coordinate }, set: { editor.draft.area.pickSpot($0) }))
         }
         .task { await editor.prepare() }
     }
@@ -119,33 +124,43 @@ struct CoachingProfileView: View {
     private var about: some View {
         @Bindable var editor = editor
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            CoachAboutFields(draft: $editor.draft, focus: $focusedField)
+            CoachAboutFields(draft: $editor.draft, focus: $focusedField, edge: .detailPage)
         }
     }
 
-    /// The sports as wrapping chips, up to three: a compact form of the wizard's bubbles for a page of fields.
+    /// The sports as the wizard's bubbles at a form's size, up to three chosen, folded as the event's edit form
+    /// folds its type: a page of fields, where every sport at once would take the screen. The picker offers no
+    /// "any" entry here, so `nil` never arrives.
     private var sports: some View {
-        InterestsPicker(offered: AppConfig.Interests.offered,
-                        isSelected: { editor.draft.types.contains($0) },
-                        toggle: { editor.draft.toggle($0) },
-                        prefersChips: true)
+        FoldedTypePicker(offered: AppConfig.Interests.offered,
+                         selection: .many(Set(editor.draft.types)),
+                         onSelect: { type in if let type { editor.draft.toggle(type) } },
+                         identifiers: .init(type: { AccessibilityIdentifiers.interest($0.wireName) },
+                                            search: AccessibilityIdentifiers.coachSportsSearch,
+                                            fold: AccessibilityIdentifiers.coachSportsExpand))
     }
 
-    private var place: some View {
-        @Bindable var editor = editor
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            CoachPlaceFields(editor: editor) {
+    /// The area, under its own heading: the search field that reads what the area is called, the way to the map,
+    /// and the line that says what the area is for. The venue and its meeting point are sections of their own
+    /// after it, each marked optional.
+    private var area: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            CoachPlaceFields(editor: editor, edge: .detailPage) {
                 GlassNavigationRow(identifier: AccessibilityIdentifiers.coachPlaceMap, action: { isPickingSpot = true }, label: {
-                    PlaceMapRowLabel(placeChosen: editor.draft.placeChosen, hasSpot: editor.draft.coordinate != nil)
+                    PlaceMapRowLabel(editor: editor)
                 })
             }
-            CoachMeetingPointField(draft: $editor.draft, focus: $isMeetingPointFocused)
+            Text(AppBranding.Coaches.Become.placeCaption)
+                .font(LilyTheme.Fonts.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, CoachFieldsEdge.detailPage.inset)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     /// What the page's one hint says: the first rule the draft breaks that has no line of its own.
     private var pageIssue: CoachDraft.Issue? {
-        editor.draft.issues.first { $0 != .meetingPointTooLong }
+        editor.draft.issues.first { ![.placeNameTooLong, .meetingPointTooLong, .venueSpotNotSet].contains($0) }
     }
 
     private var listed: some View {

@@ -18,6 +18,13 @@ pack's), and `ChatTimeline`, `SystemRowContent` and `SystemRowLinks` now ask the
 record is `docs/notes/coaches.md` ("Phase 4") and `docs/notes/chat.md`, both 2026-12-12; the wire is
 `coaches-contact-plan.md`, 4.2 and 4.4.
 
+Since 2026-12-13 (the corrections after the owner tried the round on a phone, "every status change tells both
+sides") a `booking_update` row tells two more things: `BookingEvent.expired`, a request that reached its start
+unanswered, and `BookingEvent.withdrawn`, a request the person who asked took back while it waited. Nobody did
+the first, so its row stands in the booker's name and is nobody's post (`ChatMessage.isUnprompted`). No file was
+added; three changed (`BookingEvent.swift`, `BookingRef+Update.swift`, `ChatMessage+BookingSide.swift`). The
+record is `docs/notes/chat.md`, 2026-12-13.
+
 Citations are `[file:symbol]`, files relative to the repository root.
 
 ## Interface
@@ -48,8 +55,9 @@ Wire types (`Codable` unless marked `Encodable`; property names are the backend'
   time was accepted [`lily/Features/Chat/Models/BookingRef.swift`:`BookingRef`, `place`, `proposedStartsAt`,
   `proposedEndsAt`, `proposedTime`].
 - `BookingEvent` (`WireNamedKind`, 2026-12-11, Phase 2): `approved`, `declined`, `cancelled`, `unknown(String)`
-  and, since 2026-12-12 (Phase 3), `timeProposed`, `timeAccepted`, `timeDeclined`, `timeWithdrawn` and `notes`;
-  `known` (the eight named cases since 2026-12-12, Phase 3; the three until then), `wireName`; `isUnknown`,
+  and, since 2026-12-12 (Phase 3), `timeProposed`, `timeAccepted`, `timeDeclined`, `timeWithdrawn` and `notes`,
+  and, since 2026-12-13, `expired` (wire name `expired`) and `withdrawn` (`withdrawn`);
+  `known` (the ten named cases since 2026-12-13; eight since 2026-12-12, Phase 3; the three until then), `wireName`; `isUnknown`,
   `init(wireName:)` and the coding as one string are `WireNamedKind`'s defaults. Since 2026-12-12 (Phase 3) also
   `settlesTheSession: Bool` (the session's time and place are settled by the event) and `title: String?` (what
   happened, as the caption of a conversation's card and of an inbox notice)
@@ -75,9 +83,11 @@ Wire types (`Codable` unless marked `Encodable`; property names are the backend'
   then). On `Sequence where Element == ChatMessage`, since 2026-12-12 (Phase 3): `bookingSide(of userID: String?,
   reading row: ChatMessage) -> BookingRole?` (the same, with the conversation's other rows to go by) and
   `supersede(_ confirmation: ChatMessage) -> Bool` (whether a later row called the confirmation's session off or
-  moved it), which took the place of `holdCancellation(of bookingID: String) -> Bool` (removed 2026-12-12)
+  moved it), which took the place of `holdCancellation(of bookingID: String) -> Bool` (removed 2026-12-12).
+  Since 2026-12-13 also `isUnprompted: Bool` on `ChatMessage` (a row nobody posted), and `bookingActor` reads
+  "the side the row was posted as"
   [`lily/Features/Chat/Models/ChatMessage+BookingSide.swift`:`bookingActor`, `bookingSide(of:)`,
-  `bookingSide(of:reading:)`, `supersede(_:)`].
+  `bookingSide(of:reading:)`, `supersede(_:)`, `isUnprompted`].
 
 Device-side data:
 
@@ -193,7 +203,14 @@ Presentation rules (pure value types unless noted):
   `.approved` or `.declined` or, since 2026-12-12 (Phase 3), `.notes` (the coach writes them), the row's
   `cancelledBy` when it is `.cancelled` (`nil` when that is absent or a side this build does not know) and `nil`
   for an unknown or absent event and, since 2026-12-12 (Phase 3), for the four events of a new time, which either
-  side may propose and answer. `bookingSide(of:)` answers the actor's side for whoever sent the row
+  side may propose and answer. Since 2026-12-13 it is `.booker` for `.expired` and for `.withdrawn` too: the
+  booker takes a waiting request back, and a request that reached its start unanswered stands in the booker's
+  name though nobody posted it. `isUnprompted` (2026-12-13) is true for a `booking_update` row whose `booking`
+  names the event `.expired` and for no other row (a withdrawal is the booker's own doing, and a row that lost
+  its booking, a tombstone, is not unprompted): the backend moves no read marker for such a row, so it is news
+  to the person it is named for as to the other one, which `RealtimeSessionController.applyMessage` goes by
+  ([`../../../Core/Realtime/EGM.md`](../../../Core/Realtime/EGM.md)). A lapse supersedes no confirmation
+  (`supersede(_:)` is unchanged). `bookingSide(of:)` answers the actor's side for whoever sent the row
   (`isSent(by:)`, false for a `nil` user) and the other side for anyone else; where the row names no actor it
   answers `nil` since 2026-12-12 (Phase 3): such a row places nobody. Until then it answered `.booker`, the side
   whose pane everyone has; that last resort is now `BookingSideReader`'s ([Services](../Services/EGM.md)).
@@ -227,7 +244,17 @@ Presentation rules (pure value types unless noted):
   proposes a new time for Lesson") for the other side; on a proposal declined or taken back
   `keepsItsTime(offer:)` ("Lesson keeps its time"), the same to both; on the notes `youLeftNotes(offer:)` ("You
   left notes on Lesson") for the coach who posted the row and `notesLeft(by:offer:)` ("Marta leaves notes on
-  Lesson") for the other side, all of `AppBranding.Coaches.BookingUpdate`. `person` and `offer` may be
+  Lesson") for the other side, all of `AppBranding.Coaches.BookingUpdate`. Since 2026-12-13 `title` also answers
+  `expiredTitle` ("Request expired") and `withdrawnTitle` ("Request withdrawn", the pack card's caption,
+  `AppBranding.Coaches.PackUpdate.withdrawnTitle`), and the sentence two more pairs: on a lapse
+  `yourRequestExpired(offer:)` ("Your request for Lesson was not answered in time") for the person the row is
+  named for and `requestExpired(of:offer:)` ("Piotr's request for Lesson was not answered in time") for the
+  coach, neither saying who did what, since nobody did; on a withdrawal `youWithdrewRequest(offer:)` ("You
+  withdrew your request for Lesson") for the person who asked and `requestWithdrawn(by:offer:)` ("Piotr
+  withdraws the request for Lesson") for the coach, neither speaking of a cancellation, since no session was
+  called off. Neither event settles the session or keeps it as it was (`settlesTheSession` and
+  `keepsTheSessionAsItWas` are false), so such a card names no place, offers no way there and shows the time
+  that was asked for. `person` and `offer` may be
   stand-ins, which come back whole, so a card can set the two in bold wherever a language puts them.
   `keepsTheSessionAsItWas` (2026-12-12, Phase 3) is true for `.timeDeclined` and `.timeWithdrawn` alone: a
   proposed time that came to nothing, which the card says in a lower voice ([Views](../Views/EGM.md)).
@@ -400,8 +427,8 @@ Presentation rules (pure value types unless noted):
   (the kind, the sender, no text; the approval's place, meeting point and `place`; the decline with neither; the
   cancellation's sender and `cancelledBy` for each side), `theKindAndTheEventsRoundTripThroughTheirWireNames`
   (`booking_update` in `known`; `isBookingNote` true for the two booking kinds, false for `.text`, `.eventCreated`
-  and an unknown kind; `BookingEvent`'s names coded as strings, the eight of `known` in its order since
-  2026-12-12 (Phase 3), three until then), `anEventOrASideANewerBackendNamesIsKeptByName`
+  and an unknown kind; `BookingEvent`'s names coded as strings, the ten of `known` in its order since
+  2026-12-13, eight since 2026-12-12 (Phase 3), three until then), `anEventOrASideANewerBackendNamesIsKeptByName`
   (`pack_approved` decodes as `.unknown`, with no `title` and settling nothing, and is encoded as it came; the
   sample's event was `time_proposed` until 2026-12-12 (Phase 3), when that name became a case; `cancelledBy`
   `operator` is `.unknown`),
@@ -506,3 +533,19 @@ Presentation rules (pure value types unless noted):
   pack through. After the review's fixes of the evening of 2026-12-12 nothing could be run on a simulator: the
   tree compiles for all three targets and lints, and the unit and UI numbers are owed
   (`docs/notes/coaches.md`, "Phase 4", Verification).
+- A request that lapsed and one taken back (2026-12-13), under the same command. The samples are
+  `bookingExpiredRow` (`lilyTests/Support/UntoldChangeSamples.swift`) and `bookingWithdrawnRow`
+  (`lilyTests/Support/WithdrawnRequestSamples.swift`), hand-written to the wire the backend's brief fixes.
+  `lilyTests/Chat/BookingExpiredRowTests.swift`, suite `BookingExpiredRowTests`:
+  `theRowDecodesAndGoesBackOutAsItCame`, `theRowReadsWithoutItsEndAndANewerEventIsStillTolerated`,
+  `theCardIsWordedForEachSideAndBlamesNobody` (the caption; "Your request … was not answered in time" without
+  the sender's name for the person it is named for, the sender's name and no "You" for the coach; stand-ins
+  kept whole; no place line, no way there, no replaced time; the card's time is the one asked for),
+  `theRowStandsInTheBookersNameAndIsNobodysPost` (`bookingActor == .booker`, `isUnprompted`, the side for each
+  reader; none of a request, an approval, a decline, a cancellation, a time taken back, the notes or a
+  withdrawal is unprompted, nor a plain message or the lapse's tombstone; a lapse supersedes no confirmation) and
+  `theCardIsARowOfTheTranscriptAndItsArrivalMarksTheCoachesListsStale`.
+  `lilyTests/Chat/BookingWithdrawnRowTests.swift`, suite `BookingWithdrawnRowTests`:
+  `theRowDecodesAndGoesBackOutAsItCame`, `theRowReadsWithoutItsEndAndWithASideItNeedNotName`,
+  `theCardSaysAWithdrawalToEachSideAndNoCancellation`, `theRowIsTheBookersOwnPostAndNotNobodys` and
+  `theCardIsARowOfTheTranscriptAndItsArrivalMarksTheCoachesListsStale`. No run of either suite is recorded here.

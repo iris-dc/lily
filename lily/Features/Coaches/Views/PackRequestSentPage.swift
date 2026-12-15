@@ -43,7 +43,7 @@ struct PackRequestSentPage: View {
         if pack.canClose(as: .booker) {
             SessionMark(text: AppBranding.Coaches.statusApproved, isConfirmed: true)
         } else if pack.canWithdraw(as: .booker) {
-            SessionMark(text: AppBranding.Coaches.statusPending)
+            SessionMark(standing: .waiting(AppBranding.Coaches.statusPending))
         }
     }
 }
@@ -98,7 +98,12 @@ struct PackFactLines: View {
                 }
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     Text(countLine)
-                    PackLeftMeter(share: leftShare)
+                    // On a line of its own the meter stands in a line of the words, so what follows the
+                    // lines is as far from it as from words.
+                    Text(verbatim: " ")
+                        .hidden()
+                        .accessibilityHidden(true)
+                        .overlay(alignment: .leading) { PackLeftMeter(share: leftShare) }
                 }
             }
         } else {

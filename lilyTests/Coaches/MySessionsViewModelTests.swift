@@ -2,9 +2,9 @@ import SwiftUI
 import Testing
 @testable import lily
 
-/// My sessions: the store's bookings as an agenda, the cancel of a request and of a confirmed session, and where
-/// a card leads: the session's own page and the conversation with its coach, through the real session messenger
-/// over a scripted starter.
+/// My sessions: the store's bookings as an agenda, the cancel of a request and of a confirmed session, each of
+/// which asks first, and where a card leads: the session's own page and the conversation with its coach,
+/// through the real session messenger over a scripted starter.
 @MainActor
 struct MySessionsViewModelTests {
     /// The fixture session's start, an hour long; the clock stands a day before it.
@@ -84,18 +84,36 @@ struct MySessionsViewModelTests {
         #expect(repository.listedRoles.count == 1, "the answer is put in place; the list is not read again")
     }
 
-    /// A request the coach has not answered is withdrawn at the tap; the answer moves the row to the past ones.
-    @Test func aRequestIsWithdrawnAtOnce() async {
+    /// A request the coach has not answered asks first too: the tap on its card's button sends nothing. On the
+    /// caller's word it is withdrawn, and the answer moves the row to the ones called off.
+    @Test func aRequestAsksBeforeItIsWithdrawn() async throws {
         let request = seed("request")
         let viewModel = makeViewModel()
         await viewModel.reload()
 
-        await viewModel.askToCancel(request)
+        viewModel.askToCancel(request)
+        #expect(viewModel.confirmation == request && repository.cancelledIDs.isEmpty, "nothing is sent at the tap")
+        #expect(viewModel.agenda.waiting == [request])
 
-        #expect(viewModel.confirmation == nil && repository.cancelledIDs == ["request"])
+        await viewModel.cancel(try #require(viewModel.confirmation))
+        #expect(repository.cancelledIDs == ["request"])
         #expect(viewModel.agenda.waiting.isEmpty && viewModel.agenda.calledOff.first?.status == .cancelled)
         #expect(viewModel.cancelling.isEmpty && presentedError == nil)
         #expect(repository.listedRoles.count == 1, "the answer is put in place; the list is not read again")
+    }
+
+    /// The question names what it is about: a request by "request", a confirmed session by "session", in the
+    /// title and in both answers; a yes means the same for both.
+    @Test func theQuestionIsWordedForARequestAndForASession() {
+        let request = SessionCancelQuestion(for: seed("request"))
+        let session = SessionCancelQuestion(for: seed("session", approved: true))
+
+        #expect(request.title.contains("request") && !request.title.contains("session"))
+        #expect(request.confirmTitle.contains("request") && request.keepTitle.contains("request"))
+        #expect(session.title.contains("session") && !session.title.contains("request"))
+        #expect(session.confirmTitle.contains("session") && session.keepTitle.contains("session"))
+        #expect(request.confirmTitle != request.keepTitle && session.confirmTitle != session.keepTitle)
+        #expect(request.message == session.message && request.message.contains("free again"))
     }
 
     /// A confirmed session asks first: nothing is sent until the caller says so.
@@ -104,7 +122,7 @@ struct MySessionsViewModelTests {
         let viewModel = makeViewModel()
         await viewModel.reload()
 
-        await viewModel.askToCancel(session)
+        viewModel.askToCancel(session)
         #expect(viewModel.confirmation == session && repository.cancelledIDs.isEmpty)
         #expect(viewModel.agenda.upcoming == [session])
 
@@ -122,7 +140,8 @@ struct MySessionsViewModelTests {
         repository.writeError = AppError.bookingActionFailed
         repository.lookupError = AppError.network
 
-        await viewModel.askToCancel(request)
+        viewModel.askToCancel(request)
+        await viewModel.cancel(request)
 
         #expect(presentedError == .bookingActionFailed && viewModel.agenda.waiting == [request])
         #expect(viewModel.cancelling.isEmpty, "the button is free for another try")
@@ -136,13 +155,15 @@ struct MySessionsViewModelTests {
         repository.stored["request"] = request.declining(at: clock.now)
         repository.writeError = AppError.bookingNotActive
 
-        await viewModel.askToCancel(request)
+        viewModel.askToCancel(request)
+        await viewModel.cancel(request)
 
         #expect(presentedError == .bookingNotActive && viewModel.agenda.waiting.isEmpty)
         #expect(viewModel.agenda.calledOff.first?.status == .declined)
     }
 
-    /// Nothing that started, or is over, can be cancelled.
+    /// Nothing that started, or is over, is offered its cancel: no question is raised for it. What becomes of a
+    /// question that stood open past the start is `MySessionsCancelQuestionTests`'.
     @Test func onlyWhatIsStillAheadCanBeCancelled() async {
         let request = seed("request")
         let session = seed("session", approved: true)
@@ -152,9 +173,8 @@ struct MySessionsViewModelTests {
 
         clock.advance(by: .day + 60)
         #expect(!viewModel.canCancel(request) && !viewModel.canCancel(session))
-        await viewModel.cancel(session)
-        await viewModel.askToCancel(session)
-        await viewModel.askToCancel(request)
+        viewModel.askToCancel(session)
+        viewModel.askToCancel(request)
         #expect(repository.cancelledIDs.isEmpty && viewModel.confirmation == nil, "nothing is asked and nothing is sent")
     }
 

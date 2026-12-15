@@ -21,6 +21,11 @@ a pack of sessions: the pane the pack stands on for its reader, through a second
 `bookingId`; the payload's reader makes it `PushTap.pack(id:role:)` ([`Models/EGM.md`](Models/EGM.md)). No kind,
 no mute and nothing of the registration changed.
 
+The corrections of 2026-12-13 changed no code of the coordinator: the pushes of a request that lapsed or was
+taken back, of a proposed time taken back and of a pack request taken back are `booking_update` pushes with a
+`bookingId` or a `packId` and the side, so their taps open what a booking's or a pack's tap opens
+([`Models/EGM.md`](Models/EGM.md), same date).
+
 ## Interface
 
 - Children: [Interfaces](./Interfaces/EGM.md) (`DeviceRepository`, `PushRegistrar`, `PushOptIn`, `PushSyncing`),
@@ -168,3 +173,6 @@ no mute and nothing of the registration changed.
   APNs there). Nothing here was run after the review's fixes of the evening of 2026-12-12: no simulator could
   be reached (`docs/notes/build-test-and-simulator.md`, same date); the tree compiles for all three targets and
   lints, and the unit and UI numbers are owed.
+- The corrections of 2026-12-13 added no test of the coordinator: the new pushes are pinned at the payload's
+  reader alone ([`Models/EGM.md`](Models/EGM.md), same date), which answers the two taps the coordinator already
+  opens. Not pinned: such a tap driven through `PushCoordinator` itself.

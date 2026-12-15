@@ -14,7 +14,9 @@ The UIKit conformer of `Pasteboard` (`../Interfaces/EGM.md`) and, since 2026-12-
 - `struct SystemCalendarEditor: CalendarEditing` (2026-12-11; main-actor; imports CoreLocation, EventKit,
   EventKitUI, SwiftUI and UIKit): `let logger: any Logging`; `func editor(for draft: CalendarDraft) -> some View`
   [`lily/Core/System/Implementations/SystemCalendarEditor.swift:SystemCalendarEditor`,
-  `SystemCalendarEditor.swift:SystemCalendarEditor.editor(for:)`]. The view it answers is file-private:
+  `SystemCalendarEditor.swift:SystemCalendarEditor.editor(for:)`]. The view it answers was file-private until
+  2026-12-13 and is internal since, with `static func event(from draft: CalendarDraft, in store: EKEventStore) ->
+  EKEvent` internal too, so a unit test builds the event without the controller:
   `CalendarEventEditor: UIViewControllerRepresentable` over `EKEventEditViewController`, with a `Coordinator`
   that is the controller's `EKEventEditViewDelegate`
   [`SystemCalendarEditor.swift:CalendarEventEditor`]. The app makes it in one place,
@@ -31,7 +33,9 @@ The UIKit conformer of `Pasteboard` (`../Interfaces/EGM.md`) and, since 2026-12-
   the editor's own Add saves it [`SystemCalendarEditor.swift:CalendarEventEditor.makeUIViewController(context:)`].
 - The event is filled in from the draft once, when the controller is made: `title`, `startDate`, `endDate`,
   `timeZone`, the place by name as `location` and as an `EKStructuredLocation` titled with that name whose
-  `geoLocation` is the draft's coordinate, which gives the calendar its map. `updateUIViewController` does
+  `geoLocation` is the draft's coordinate, which gives the calendar its map (since 2026-12-13 only where the draft
+  carries both a name and a coordinate: a draft without a place makes an event with neither `location` nor
+  `structuredLocation`). `updateUIViewController` does
   nothing, so a draft that changes under an editor that is up does not refill it
   [`SystemCalendarEditor.swift:CalendarEventEditor.event(from:in:)`].
 - The editor's view ignores the safe area and is `interactiveDismissDisabled()`: a swipe would lower the sheet
@@ -53,7 +57,13 @@ The UIKit conformer of `Pasteboard` (`../Interfaces/EGM.md`) and, since 2026-12-
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/System`)
-- `SystemCalendarEditor` has no unit test (2026-12-11): it is EventKitUI's controller in a representable. The
+- `SystemCalendarEditor` had no unit test until 2026-12-13: it is EventKitUI's controller in a representable.
+  Since then the event it opens on is pinned without the controller, by `CalendarEventEditorTests`
+  (`lilyTests/System/CalendarEventEditorTests.swift`, over `CalendarEventEditor.event(from:in:)` and an
+  `EKEventStore` nothing is saved to): `aDraftWithoutAPlaceMakesAnEventWithoutOne` (no `location`, no
+  `structuredLocation`; the title, the times and the zone as the draft's) and
+  `aDraftWithAPlaceMakesAnEventAtItsSpot` (the name as `location` and as the structured location's title, its
+  `geoLocation` the draft's coordinate). No run of the suite is recorded here. The
   draft it is filled in from is pinned where it is built (`../Models/EGM.md`). On a simulator
   `LilyCoachBookingTests.testAConfirmedSessionsPageShowsThePlaceTheActionsAndWhereItStandsAndIsCancelledThere`
   (`lilyUITests/LilyCoachBookingTests+Session.swift`, `./scripts/ci.sh ui`) asserts only that a confirmed

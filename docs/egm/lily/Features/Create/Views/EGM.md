@@ -111,7 +111,9 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
   pick-on-map `GlassNavigationRow`, pushing `mapStep`, the flow's map path element (the creation pages pass
   `CreationStep.eventMap`, `.groupMap` and `.tournamentMap`, the coach flow `CoachWizardStep.map`), around a
   `PlaceMapRowLabel`.
-- `PlaceMapRowLabel(placeChosen:hasSpot:)` (`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel`,
+- `PlaceMapRowLabel(placeChosen:hasSpot:)` (since 2026-12-13
+  `PlaceMapRowLabel(placeChosen:hasSpot:namesSpot: Bool = false, spotName: String? = nil)`, see that date at the
+  end of this section) (`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel`,
   2026-12-07; the row's inline label before): what a pick-on-map row says, wherever it stands; until `placeChosen`
   the label is the explicit alternative (`orPickOnMap`, "Or
   set the spot on the map") and the value stays "Not set" — a proposed spot never counts as a choice (round 5) —
@@ -130,7 +132,9 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
   localized name through the shared `String.matchesSearch` (case- and diacritic-insensitive in the app's locale
   (`AppLocale`); both extracted 2026-11-15 for the edit form's compact picker), as you type, over a `wizardTypeColumns`-column `LazyVGrid` of compact glass type cards
   (its private `WizardTypeCard`: `Radius.md` glass at least `wizardTypeCardHeight` tall, symbol and name with the
-  accent `chosen` check on the current choice), optionally led by an "Any" entry (`anyTitle`, the group's nullable
+  accent `chosen` check on the current choice; superseded 2026-12-13: the grid, the card and the two tokens are
+  gone and the picker is Core's `TypeBubblePicker` at a page's size, see that date at the end of this section),
+  optionally led by an "Any" entry (`anyTitle`, the group's nullable
   choice; the query filters it like any card); a query no name
   contains shows a one-line `.secondary` empty state (`AppBranding.Create.typeSearchNoMatch`, 2026-11-11) instead
   of a bare grid; tapping calls `pick` and the pages auto-advance.
@@ -144,6 +148,24 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
   `.disabled` it drove left 2026-11-30 — the shell takes no touches then). `WizardIssueHint` (same file): takes
   `message: String?` (`wizard.blockingMessage(on:)`) and renders it in the shared `ValidationHint` look, nothing
   when clean.
+- **2026-12-13, the type bubbles** (the owner's "change the sports icons all around the app";
+  `docs/notes/design-and-ui.md`, same date). `WizardTypePicker(anyTitle: String? = nil, isSelected: (EventType?)
+  -> Bool, pick: (EventType?) -> Void)` keeps its signature and is now one `TypeBubblePicker`
+  (`docs/egm/lily/Core/UI/Components/EGM.md`; what a query shows is superseded 2026-12-15, see that date in
+  Invariants): the "any" entry while `anyTitle` matches the query
+  (`create-type-any`), the known types whose names match (`create-type-<wire name>`), and `search:
+  TypeSearch(query:identifier: create-type-search)`, at the picker's default `.page` size
+  [`lily/Features/Create/Views/WizardTypePicker.swift:WizardTypePicker.body`]. The three type pages pass
+  `TypeSelection.one(draft.type).isSelected` (event, tournament) or `.oneOrAny(draft.type).isSelected` (group)
+  and `fadesIntoBar: true` to `WizardStepScaffold` ([Event](./Event/EGM.md), [Group](./Group/EGM.md),
+  [Tournament](./Tournament/EGM.md)).
+- **2026-12-13.** (Since 2026-12-14 a fifth parameter, `isSetOnMap: Bool = false`, and the words are
+  `PlaceMapRowText`'s; see that date below.) `PlaceMapRowLabel(placeChosen: Bool, hasSpot: Bool, namesSpot: Bool = false, spotName: String? =
+  nil)` [`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel`]: a row that names its spot (a coach's area) says what
+  the chosen spot is called under the title, with room to wrap, instead of "Set" beside it.
+- **2026-12-14.** `PlaceMapRowLabel(placeChosen: Bool, hasSpot: Bool, namesSpot: Bool = false, spotName: String? =
+  nil, isSetOnMap: Bool = false)` [`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel`]: it draws the words of
+  `PlaceMapRowText` ([Models](../Models/EGM.md)) and decides none itself. `WizardPlaceMapRow` is unchanged.
 
 ## Invariants
 
@@ -213,6 +235,33 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
 - Every added motion reads `\.motion`, never raw reduce-motion: the progress fill and the entrance slide are
   movement and settle instantly under reduced motion (the entrance fade stays — a fade in place is allowed either
   way); the auto-advancing pages (type, format, visibility) push with the stack's own transition.
+- **2026-12-13, `WizardTypePicker`.** (Superseded 2026-12-15 for a search: the chosen type stays in sight
+  after the matches, and the "any" entry stands while anything answers the query; see that date at the end
+  of this section.) The search is the picker's own line and the list under it is every
+  match at once as a honeycomb (chips at the accessibility text sizes); a query no name contains, with no
+  "any" entry left, shows the picker's one-line empty state. The identifiers are the ones the grid had, so
+  the walks are unchanged. A type page is a honeycomb to its last row and therefore ends above the bar's
+  button and fades out into it (`fadesIntoBar`), like the interests page [`lily/Features/Create/Views/WizardTypePicker.swift:WizardTypePicker.body`].
+- **2026-12-13, `PlaceMapRowLabel`.** (Superseded 2026-12-14 in what the naming form says once the spot was
+  set on the map; see that date below.) Without `namesSpot` it is the `LabeledContent` it was (the title, and
+  "Set" or "Not set"). With it, the title stands over the value in `.subheadline`, `.secondary`, wrapping
+  (`fixedSize(horizontal: false, vertical: true)`), the two read as one element; the value is `spotName` once
+  a spot is chosen and its name known, the "Set" wording while the name is not known, and "Not set" until a
+  spot is chosen [`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel.body`].
+- **2026-12-14, `PlaceMapRowLabel` draws, `PlaceMapRowText` says.** On a row that names its spot the title
+  stands over the value, and the value's line is drawn only while there is one: after the spot was set on the
+  map the title reads "Spot set on the map" with the spot's name under it, or alone while no name is known.
+  A row that names no spot is the `LabeledContent` of the title and the value as before
+  [`lily/Features/Create/Views/WizardPlaceMapRow.swift:PlaceMapRowLabel.body`, `PlaceMapRowLabel.words`].
+- **2026-12-15, the type steps search by the pickers' one rule.** `WizardTypePicker.body` asks
+  `EventTypeChipSubset.whole(matching: query, selected: chosen, anyTitle: anyTitle)`
+  (`docs/egm/lily/Core/UI/Components/EGM.md`, same date), where `chosen` is every known type the caller draws
+  selected. With no query the page is every known type in the known order, as before. With one: every match
+  by `String.matchesSearch`, then the chosen type when it is no match, so a step entered again never hides
+  its choice behind a search; the "any" entry (the group's) leads while anything answers the query, its own
+  title included; and a query nothing answers shows the picker's one line over the choice, where the page
+  was bare (`matchesNothing`). Until then the step filtered the known types itself and a chosen type that
+  did not match was gone from the page [`lily/Features/Create/Views/WizardTypePicker.swift:WizardTypePicker.body`, `WizardTypePicker.chosen`].
 
 ## Side Effects
 
@@ -231,3 +280,18 @@ place page uses `WizardPlaceMapRow` and `WizardMapPage`, and the Coaches root mo
   the Coaches root (its model: `lilyTests/Coaches/CoachWizardModelTests.swift`). That walk takes the place from a
   suggestion and never cancels, so no test pushes `WizardMapPage` from the coach flow, and the discard question is
   walked in the creation flow alone (`LilyGroupsTests`).
+- **2026-12-13.** The type steps are walked by every creation walk that passes them (the identifiers
+  `create-type-search`, `create-type-any` and `create-type-<wire name>` are unchanged); the picker's rules are
+  pinned in Core (`lilyTests/UI/TypeSelectionTests.swift`, `TypeBubbleSizeTests.swift`). `PlaceMapRowLabel`'s
+  naming form is drawn only by the coach's area row (`PlaceMapRowLabel(editor:)`,
+  `lily/Features/Coaches/Views/CoachProfileFields.swift`, on the flow's place step and the coach profile page);
+  no walk asserts the name under the title, and no unit test reads either view.
+- **2026-12-14.** The row's words are pinned as a value (`lilyTests/Create/PlaceMapRowTextTests.swift`); the
+  type steps' picker gained no rule of its own (a page-sized picker's short last row and its glyph size are
+  Core's, `docs/egm/lily/Core/UI/Layout/EGM.md` and `Components/EGM.md`, same date).
+- **2026-12-15.** `LilyEventEditTests.testTheWizardsTypeSearchKeepsTheChosenTypeInSight`
+  (`lilyUITests/LilyEventEditTests+TypeSearch.swift`): the Type step entered again with padel chosen, "ten"
+  typed (tennis and padel stand, football does not), then "zzz" ("No types match your search" over padel).
+  The rule itself: `EventTypeChipSubsetTests.aListDrawnWholeIsSearchedByTheSameRule` and
+  `theAnyEntryStandsWhileAnythingAnswersTheQuery` (`lilyTests/Events`). No walk searches the group's or the
+  tournament's type step.

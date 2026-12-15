@@ -11,8 +11,8 @@ struct EventsMapView: View {
     /// something where it stands.
     @Binding var panelReach: CGFloat
     let host: EventsMapHost
-    /// Off where the list stands beside the map and already says it.
-    let showsFilterLine: Bool
+    /// Whether the map itself says the filter is on: off where the list stands beside the map and already says it.
+    let showsActiveFilter: Bool
     @State private var position: MapCameraPosition
     /// Set once the camera has been put on the user, at init or when the position arrived, so later drift never moves it.
     @State private var hasCenteredOnUser: Bool
@@ -24,11 +24,11 @@ struct EventsMapView: View {
     @Environment(\.motion) private var motion
     @Environment(\.layoutMode) private var layoutMode
 
-    init(viewModel: EventListViewModel, panelReach: Binding<CGFloat>, host: EventsMapHost, showsFilterLine: Bool = true) {
+    init(viewModel: EventListViewModel, panelReach: Binding<CGFloat>, host: EventsMapHost, showsActiveFilter: Bool = true) {
         self.viewModel = viewModel
         _panelReach = panelReach
         self.host = host
-        self.showsFilterLine = showsFilterLine
+        self.showsActiveFilter = showsActiveFilter
         let userRegion = Self.userRegion(for: viewModel)
         _position = State(initialValue: userRegion.map { .region($0) } ?? .userLocation(fallback: .automatic))
         _hasCenteredOnUser = State(initialValue: userRegion != nil)
@@ -53,9 +53,9 @@ struct EventsMapView: View {
     var body: some View {
         // The map bleeds under the floating tab bar; the panel stays inside the safe area.
         ZStack(alignment: .bottomLeading) {
-            // The line is the map's, so a panel that reaches the top stands over it.
+            // The filter's section is the map's, so a panel that reaches the top stands over it.
             map
-                .overlay(alignment: .topLeading) { filterLine }
+                .overlay(alignment: .topLeading) { activeFilter }
             // Above the map for its whole life: a leaving view in a ZStack can drop behind its sibling, so the
             // panel slid out hidden under the opaque map and read as a cut.
             selectedStackPanel
@@ -114,13 +114,19 @@ struct EventsMapView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.eventsMap)
     }
 
-    /// What the filter leaves out is not on the map, so the map says the filter is on: the line floats in the top
-    /// corner, clear of the map's own location button in the other.
-    private var filterLine: some View {
-        FadingPresence(isShown: showsFilterLine && viewModel.filterLine != nil,
+    /// What the filter leaves out is not on the map, so the map says the filter is on: the section floats in the
+    /// top corner, from the screen's margin like the bar's controls over it, clear of the map's own location
+    /// button in the other corner and no wider than the panel on a wide map.
+    /// Nothing moves for it, so it fades in place under either motion preference.
+    private var activeFilter: some View {
+        FadingPresence(isShown: showsActiveFilter && viewModel.filterLine != nil,
                        animation: .easeInOut(duration: DesignTokens.Duration.fast)) {
-            FilterLineBar(text: viewModel.filterLine ?? "", onReset: viewModel.resetFilter, floats: true)
-                .padding(.leading, DesignTokens.Layout.mapPanelMargin)
+            ActiveFilterSection(text: viewModel.filterLine ?? "",
+                                onOpen: host.openFilter,
+                                onReset: viewModel.resetFilter,
+                                floats: true)
+                .frame(maxWidth: DesignTokens.Layout.activeFilterFloatingMaxWidth, alignment: .leading)
+                .padding(.leading, DesignTokens.Layout.screenMargin)
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.trailing, DesignTokens.Layout.mapControlsReserve)
         }
@@ -163,8 +169,9 @@ struct EventsMapView: View {
     }
 }
 
-/// Glass pin carrying its member's glyph (the sport of a game, the trophy of a tournament); grows and turns red when
-/// selected, and wears the count of what is stacked on its spot once there are several.
+/// Glass pin carrying its member's glyph (the sport of a game, the trophy of a tournament), sized as a sport mark's;
+/// selected it grows and takes the sport fill, as a chosen type bubble does, and is then the sport mark of the cards
+/// and headers. It wears the count of what is stacked on its spot once there are several.
 struct EventMapPin: View {
     let symbolName: String
     let isSelected: Bool
@@ -175,10 +182,10 @@ struct EventMapPin: View {
 
     var body: some View {
         Image(systemName: symbolName)
-            .font(.callout.weight(.semibold))
+            .font(LilyTheme.Fonts.sportGlyph(size: DesignTokens.Layout.mapPinSize))
             .foregroundStyle(LilyTheme.selectionLabelColor(isSelected: isSelected))
             .frame(width: DesignTokens.Layout.mapPinSize, height: DesignTokens.Layout.mapPinSize)
-            .lilyGlass(LilyTheme.selectionGlass(isSelected: isSelected), in: .circle)
+            .sportSelection(isSelected: isSelected, in: .circle)
             .overlay(alignment: .topTrailing) {
                 if count > 1 {
                     Text("\(count)")

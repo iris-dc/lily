@@ -47,7 +47,7 @@ a pane of the Coaches root and on no page, since a pack has none.
   mark whose tap opens the group) `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:EventCancelledCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Notices.swift:GroupOwnershipCard]`.
 - `BookingNoticeCard(item:booking: BookingNoticePayload, viewModel:)` (2026-12-07; one card for the booking
-  kinds, five until 2026-12-12 and nine since): an `InboxOpenCard` with the coaches mark
+  kinds, five until 2026-12-12, nine since and twelve since 2026-12-13): an `InboxOpenCard` with the coaches mark
   (`DesignTokens.Symbols.coaches`, `figure.2` since 2026-12-11,
   the stopwatch before) whose details
   are the kind's title as a secondary caption (`BookingNoticePayload.title(for:)`), a `BookingNoticeSentence` in
@@ -56,13 +56,14 @@ a pane of the Coaches root and on no page, since a pack has none.
   `booking.sessionLine(now: viewModel.now())`, always the session's own, until then; `DesignTokens.Symbols.time`),
   since 2026-12-12 (Phase 3) a secondary `Text` of `booking.replacedTimeLine(for: item.kind)` under it where that
   answers a line (a new time proposed: "Instead of" and the time it would replace), and a `Label` of the place
-  (`booking.locationName`, `DesignTokens.Symbols.location`);
+  (`booking.locationName`, `DesignTokens.Symbols.location`; since 2026-12-13 of the venue, `booking.venueName`,
+  and only where the notice names one: a session whose coach named no venue draws no place line);
   `BookingNoticeSentence(kind: InboxItemKind, booking: BookingNoticePayload)`, a view whose `body` is a `Text`: the
   notice's sentence with the person and the offer in bold
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`,
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeSentence]`.
 - `PackNoticeCard(item:pack: PackNoticePayload, viewModel:)` (2026-12-12, Phase 4; one card for the four pack
-  kinds): an `InboxOpenCard` with the coaches mark (`DesignTokens.Symbols.coaches`) and the open label
+  kinds, five since 2026-12-13 with `pack_cancelled`, whose caption is "Request withdrawn"): an `InboxOpenCard` with the coaches mark (`DesignTokens.Symbols.coaches`) and the open label
   `viewModel.openLabel(for: pack)`, whose details are the kind's title as a secondary caption
   (`PackNoticePayload.title(for: item.kind)`), the notice's sentence in the body font with the person and the
   offer in bold (a private `sentence(person:offer:)` over `BookingCardSentence.text(person:offer:copy:)`,
@@ -89,8 +90,11 @@ a pane of the Coaches root and on no page, since a pack has none.
   `.groupOwnershipTransferred` `item.groupOwnershipTransferred`, and the booking kinds (`.bookingRequested`,
   `.bookingApproved`, `.bookingDeclined`, `.bookingCancelled`, `.bookingReminder`, one `case`, 2026-12-07; since
   2026-12-12, Phase 3, `.bookingTimeProposed`, `.bookingTimeAccepted`, `.bookingTimeDeclined` and `.bookingNotes`
-  in that same `case`) `item.booking`, all nine drawn by `BookingNoticeCard`; since 2026-12-12 (Phase 4) the
-  four pack kinds (`.packRequested`, `.packApproved`, `.packDeclined`, `.packClosed`, one `case`) need
+  in that same `case`; since 2026-12-13 `.bookingExpired`, `.bookingTimeWithdrawn` and `.bookingWithdrawn` there
+  too) `item.booking`, all nine (twelve since 2026-12-13) drawn by `BookingNoticeCard`; since 2026-12-12
+  (Phase 4) the
+  four pack kinds (`.packRequested`, `.packApproved`, `.packDeclined`, `.packClosed`, one `case`; since
+  2026-12-13 `.packCancelled` in it as well) need
   `item.pack` and are drawn by `PackNoticeCard`; a known kind with its payload
   missing and `.unknown`
   render nothing (`EmptyView`); the switch is exhaustive, so a new `InboxItemKind` case fails to compile until it has
@@ -168,6 +172,21 @@ a pane of the Coaches root and on no page, since a pack has none.
   their dates, on every other the one line names its day as an agenda does ("Tomorrow"). The rules are the
   payload's ([Models](../Models/EGM.md)); the card adds none
   `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`.
+- The four kinds of 2026-12-13 are the same two cards. A request that reached its start unanswered ("Request
+  expired"), a proposed time taken back ("New time withdrawn") and a request taken back ("Request withdrawn")
+  are `BookingNoticeCard`s: the caption, the sentence the payload words for the side that reads it (of a lapse
+  what became of the request, blaming nobody; of a time taken back that the session keeps its time; of a
+  request taken back who took it back) with the person and the offer in bold, one clock line (the time that was
+  asked for, or the time the session keeps; none sets a second line), and the venue where the notice names one.
+  A pack request taken back is a `PackNoticeCard` under the caption "Request withdrawn". Their taps are the
+  cards' own: a booking's opens the session's page on the reader's side, the pack's lands on the Coaching pane
+  ([ViewModels](../ViewModels/EGM.md)). The card adds no rule and no button; an inbox card's Accept and Decline
+  (`InboxCardParts`) were not restyled as the Coaches cards' buttons were on this date, which is an open call
+  (`docs/notes/coaches.md`, 2026-12-13). `InboxItemRow+Bookings.swift` gained a preview, "Lapsed and taken
+  back", that draws the four
+  `[lily/Features/Inbox/Views/InboxItemRow.swift:InboxItemRow]`,
+  `[lily/Features/Inbox/Views/InboxItemRow+Bookings.swift:BookingNoticeCard]`,
+  `[lily/Features/Inbox/Views/InboxItemRow+Packs.swift:PackNoticeCard]`.
 - "Load earlier" is a button, not a scroll trigger, shown only while `viewModel.hasOlder` and disabled while
   `isLoadingOlder`; the placeholder follows `viewModel.listState` (2026-12-10): nothing over the cards
   (`.content`), a `LoadingSpace` while the first page is awaited (`.loading`: invisible, "Loading" to VoiceOver; a
@@ -309,3 +328,12 @@ a pane of the Coaches root and on no page, since a pack has none.
   test, and the bold runs have no test of their own. Nothing here was run after the review's fixes of the
   evening of 2026-12-12: no simulator could be reached (`docs/notes/build-test-and-simulator.md`, same date);
   the tree compiles for all three targets and lints, and the unit and UI numbers are owed.
+- The four notices of 2026-12-13. What their cards say is the payload's, pinned in
+  `lilyTests/Inbox/UntoldChangeNoticeTests.swift` and `lilyTests/Inbox/BookingWithdrawnNoticeTests.swift`
+  ([Models](../Models/EGM.md)); where a tap leads in `UntoldChangeNoticeOpeningTests.aTapLeadsToTheSessionOrThePaneOnTheReadersSide`
+  and `BookingWithdrawnNoticeTests.aTapOpensTheSessionForTheCoachAndThePushRoutesAsEveryCoachingUpdate`; that a
+  notice without a venue says no place in `SessionVenueTests.aNoticeNamesTheVenueOnlyWhereThereIsOne`
+  (`lilyTests/Coaches/SessionVenueTests.swift`). Not walked: no UI test draws any of the four cards (the mock
+  inbox files one only after the change it tells of, and no walk makes that change and then opens the inbox),
+  and a booking notice without a venue is drawn by no test. No run and no screenshot of these cards is recorded
+  here; check them as rendered (the file's preview draws all four).

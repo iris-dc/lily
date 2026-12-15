@@ -19,9 +19,15 @@ arrives on them).
 Since 2026-12-12 (Phase 4 of the coaches round, session packs) the controller also tells the coaches' lists of a
 row of the coaches feature (`MessageKind.isCoachingNote`: a session's `booking_requested` and `booking_update`, a
 pack's `pack_update`) that someone else posted into a room that is not open: it records one change on the
-coach-changes counter, which My sessions, the Coaching pane and the packs' stores read on. It is there for the
-one event nothing else tells: a pack request taken back has a row and no inbox notice and no push, so the row's
-arrival is the only word that reaches the coach. The counter is the optional `coachChanges`, handed over by the
+coach-changes counter, which My sessions, the Coaching pane and the packs' stores read on. It was built for the
+one event nothing else told: until 2026-12-13 a pack request taken back had a row and no inbox notice and no push,
+so the row's arrival was the only word that reached the coach (since 2026-12-13 the backend also files a
+`pack_cancelled` notice, `InboxItemKind.packCancelled`, and a live notice records the same change through
+`InboxStore.onLiveItem`; the comment over `applyMessage` called the row the only word until 2026-12-14, since
+when it says that the row is news for the coaches' lists, "which no inbox read refreshes"). Since 2026-12-13 one
+row in the caller's own name counts as well: a request that reached its start unanswered is told by a
+`booking_update` row of event `expired` that nobody posted (`ChatMessage.isUnprompted`), which is unread for the
+person it is named for and records the change for them too. The counter is the optional `coachChanges`, handed over by the
 composition root after the controller is built (`lily/App/AppDependencies+Coaches.swift:AppDependencies.wireBookingNotices`),
 since the coaches' collaborators are built later. The open room's rows are left to its chat
 ([`../../Features/Chat/ViewModels/EGM.md`](../../Features/Chat/ViewModels/EGM.md), `ChatViewModel.handle`), so each
@@ -132,8 +138,9 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   the group. A refused user channel is only logged. Any other end closes ("connection lost") and schedules a reconnect
   [`+Routing.swift:RealtimeSessionController.streamEnded(_:id:error:)`, `+Routing.swift:RealtimeSessionController.refetchAndResubscribe(_:refusedEpoch:)`].
 - A room envelope naming another group is dropped. Room events: `message` inserts into the cache and notes it in the
-  store; a room that is not open is marked unread unless the caller sent it, and compacted unless it is
-  `lastOpenRoomID` (since 2026-12-12, Phase 4, such a row may also be news for the coaches' lists, see the
+  store; a room that is not open is marked unread unless the caller sent it (since 2026-12-13: unless the caller
+  sent it and somebody posted it, see `isUnprompted` in the bullet after the user-channel events), and compacted
+  unless it is `lastOpenRoomID` (since 2026-12-12, Phase 4, such a row may also be news for the coaches' lists, see the
   bullet after the user-channel events); `messageDeleted` marks the
   row; `memberLeft` for the caller drops the group, for anyone else resubscribes with a jitter of
   `random(0...min(memberCount * AppConfig.Realtime.resubscribeJitterPerMember, AppConfig.Realtime.resubscribeJitterMax))`;
@@ -156,6 +163,18 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   coaches' lists or the packs: the stores read again at their next occasion, on the counter
   [`+Routing.swift:RealtimeSessionController.applyMessage(_:groupID:)`, `RealtimeSessionController.swift:RealtimeSessionController.coachChanges`;
   `lily/Features/Chat/Models/MessageKind.swift:MessageKind.isCoachingNote`].
+- A row nobody posted is news in the caller's own name (2026-12-13). The guard that returns for the caller's own
+  message is `guard message.isUnprompted || !message.isSent(by: identity.currentUserID) else { return }`:
+  `ChatMessage.isUnprompted` is true for a `booking_update` row whose event is `expired`, the request that reached
+  its start unanswered, which the backend posts in the booker's name because a row needs a sender and for which
+  it moves no read marker. So for a room that is not open such a row lights the dot and, being a coaching note,
+  records one change on `coachChanges`, for the person it is named for as for the coach. Every other row in the
+  caller's own name still lights nothing and records nothing, a `withdrawn` row included: taking a request back
+  is the caller's own act, whose write told the lists; the same row from the other person is unread and records
+  the change, as any coaching row of theirs does. The open room is untouched by this: its chat records its own
+  rows whoever they are named for (`SystemRowLinks`)
+  [`+Routing.swift:RealtimeSessionController.applyMessage(_:groupID:)`;
+  `lily/Features/Chat/Models/ChatMessage+BookingSide.swift:ChatMessage.isUnprompted`].
 - `setOpenRoom` with a room whose id differs from `lastOpenRoomID` compacts that previous room and records the new
   id (the same room re-set, as `adoptEpoch` does, compacts nothing); `resetSessionState` (a user change, sign-out)
   clears `lastOpenRoomID`. `setOpenRoom` adds the holder it is given (a screen's own UUID) to `openRoomHolders`,
@@ -193,7 +212,9 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
 - Writes: `ChatHistoryCache` (`insert`, `markDeleted`, `noteEpoch`, `compact`, `drop`), `MyGroupsStore` (`apply`,
   `replace`, `remove`, `noteMessage`), `UnreadCenter` (`markUnread`, `markRead`), `InboxStore.apply`,
   `ChangeTracker.recordChange` on both trackers (since 2026-12-12, Phase 4, on a third as well, `coachChanges`,
-  while one was handed over: once per coaching row someone else posted into a room that is not open),
+  while one was handed over: once per coaching row someone else posted into a room that is not open and, since
+  2026-12-13, once per row nobody posted, `ChatMessage.isUnprompted`, whoever it is named for; `UnreadCenter.markUnread`
+  follows the same rule),
   `ErrorCenter.report(.sessionExpired)`
   [`+Routing.swift:RealtimeSessionController.applyMessage(_:groupID:)`, `+Connection.swift:RealtimeSessionController.reportExpiredSessionOnce()`].
 - Room endings: `endRoomLocally` yields one `groupDeleted` envelope to the room's consumer streams and then makes
@@ -241,3 +262,34 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   review's fixes of the evening of 2026-12-12 nothing could be run on a simulator: the tree compiles for all
   three targets and lints, and the unit and UI numbers are owed (`docs/notes/coaches.md`, "Phase 4",
   Verification).
+- A row nobody posted (2026-12-13), under the same command: `lilyTests/Realtime/RealtimeUnpromptedRowRoutingTests.swift`,
+  suite `RealtimeUnpromptedRowRoutingTests`, four tests (superseded 2026-12-15: three, under the names of
+  the last item here; of the four names that follow only the first stands) over `RealtimeHarness` and the
+  mock transport, each a `booking_update` row for a conversation that is not open:
+  `aLapsesRowInTheCallersNameIsUnreadAndMarksTheCoachesListsStale` (event `expired`, sent as the caller: the dot
+  lit, the counter at 1), `aRowOfWhatTheCallerDidIsStillNoNews` (`cancelled` in the caller's name: no dot, the
+  counter at 0), `aWithdrawalsRowInTheCallersNameIsTheirOwnDoingAndNoNews` (`withdrawn` in the caller's name: the
+  same) and `aWithdrawalsRowFromTheOtherPersonIsUnreadAndMarksTheCoachesListsStale` (`withdrawn` from the other
+  person: the dot lit, the counter at 1). What a row says of itself is pinned in the chat's suites
+  (`BookingExpiredRowTests.theRowStandsInTheBookersNameAndIsNobodysPost`,
+  `BookingWithdrawnRowTests.theRowIsTheBookersOwnPostAndNotNobodys`, `lilyTests/Chat/`). Not pinned by a test: an
+  `expired` row that arrives for `lastOpenRoomID`. A mock run cannot show any of this: the mock chat adds a
+  lapse's row when the conversation is read and posts nothing on the live channel
+  ([`../../Features/Chat/Implementations/EGM.md`](../../Features/Chat/Implementations/EGM.md)). No run of this
+  suite is recorded here.
+- The same rule, pinned so that it fails without its guard (2026-12-15, the last wave), under the same
+  command. Nothing in the routing changed: the guard in
+  `[lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.applyMessage]` is the
+  one of 2026-12-13. Of the four tests of that date three passed with the guard removed, by the second-look
+  review's finding (N3 of `LAST-FIX-BRIEF.md`). `RealtimeUnpromptedRowRoutingTests` has three tests now, and
+  each ends on the lapse:
+  `aLapsesRowInTheCallersNameIsUnreadAndMarksTheCoachesListsStale` (unchanged);
+  `whatTheCallerDidIsNoNewsWhereTheLapseInTheirNameIs` (a `cancelled` row in the caller's name: no dot, the
+  counter at 0; then an `expired` row in the same name: the dot lit, the counter at 1), in the place of
+  `aRowOfWhatTheCallerDidIsStillNoNews`; and `aWithdrawalIsNewsToTheCoachAloneWhereTheLapseIsNewsToBoth` (a
+  `withdrawn` row from the other person is news to the coach; in the caller's name it is none, and the
+  `expired` row that follows is), in the place of `aWithdrawalsRowInTheCallersNameIsTheirOwnDoingAndNoNews`
+  and `aWithdrawalsRowFromTheOtherPersonIsUnreadAndMarksTheCoachesListsStale`. So each fails where a row in
+  the caller's name is never news, and the two that begin with the caller's own act fail where every row is.
+  Still not pinned: an `expired` row that arrives for `lastOpenRoomID`. That the suite fails without the
+  guard is its own comment's claim and was not tried here; no run of it is recorded here.

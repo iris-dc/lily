@@ -437,7 +437,8 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
   - **The kinds.** `InboxItemKind` has `booking_time_proposed` (to the side that answers),
     `booking_time_accepted` and `booking_time_declined` (to the side that proposed) and `booking_notes` (to the
     person who booked, once, on the first write), nine booking kinds in all; a name this build does not know
-    still decodes. A withdrawal has no inbox kind: it tells nobody there. An edit of the notes and their
+    still decodes. A withdrawal has no inbox kind: it tells nobody there (superseded 2026-12-13, see below:
+    `booking_time_withdrawn` tells the side that was asked). An edit of the notes and their
     removal tell nobody either (the wire: `coaches-contact-plan.md`, 3.1, 3.2 and 3.4).
   - **The payload** is the bookings' own (`BookingNoticePayload`) plus the optional `proposedStartsAt`, on the
     three notices about a new time alone. `startsAt` is the session's start as what happened left it: the new
@@ -492,7 +493,8 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
   - **The kinds.** `InboxItemKind` has `pack_requested` (to the coach), `pack_approved` and `pack_declined` (to
     the person who asked) and `pack_closed` (to the side that did not close), twenty known kinds in all; a
     name this build does not know still decodes and goes back out under its name. A request taken back before
-    the coach answered has a row in the conversation and no inbox kind: it tells nobody here. A pack the
+    the coach answered has a row in the conversation and no inbox kind: it tells nobody here (superseded
+    2026-12-13, see below: `pack_cancelled` tells the coach). A pack the
     backend closes by itself once every session of it is behind tells nobody anywhere.
   - **The payload.** An item of the four kinds carries `pack`, a `PackNoticePayload` (`InboxItem.pack`), beside
     the `booking` the nine booking kinds carry. Only the three ids are counted on: `packId`, `coachId`,
@@ -613,3 +615,122 @@ Every person the app names can be opened (2026-09-29): roster rows, event partic
     `LilyCoachingTests.testTheInboxTellsOfAPackRequestAndItsNoticeLandsOnTheCoachingPane`) look for "5
     sessions for". The notice as it is now was not captured again when this was written: the pictures the
     judge read are of the tree before the change.
+- 2026-12-13 — **Four notices of what used to tell nobody: a request that lapsed, a request taken back, a new
+  time taken back, a pack request taken back** (the corrections after the owner tried the coaches round on a
+  phone; the feature's record is `coaches.md` and the conversation's rows are in `chat.md`, both same date).
+  The owner's point 8 asked that every change of a session's standing tell both sides and chose "close the
+  gaps only": notices existed, four changes had none. Nothing is committed by this entry.
+  - **The kinds.** `InboxItemKind` has `booking_expired` (a request reached its start unanswered; to both
+    sides, since neither acted), `booking_withdrawn` (the person who asked took a request back while it still
+    waited; to the coach, and no session was called off: a confirmed session that is cancelled keeps
+    `booking_cancelled`), `booking_time_withdrawn` (the proposer took a new time back; to the side that was
+    asked) and `pack_cancelled` (the person who asked took a pack request back; to the coach). Twelve booking
+    kinds and five pack kinds, twenty-four known kinds in all; a name this build does not know still decodes
+    and goes back out under its name. An older app ignores the four as kinds it cannot name. The sentences of
+    2026-12-12 above that a withdrawal and a pack request taken back tell nobody here carry a marker.
+  - **The payloads** are the ones the kinds' families have. The three booking kinds carry `booking`
+    (`BookingNoticePayload`): `booking_time_withdrawn` names `proposedStartsAt`, the fourth notice that does,
+    and its `startsAt` is the time the session keeps; `booking_withdrawn` names `cancelledBy`, read where it is
+    there and not counted on. `pack_cancelled` carries `pack` (`PackNoticePayload`). With this round
+    `BookingNoticePayload.locationName` is optional (`venueName`): a notice about a session whose coach named
+    no venue carries no place and its card draws none (`coaches.md`, point 7). A build of `6674ffa` or older
+    requires the key, which is part of the roll-out gate recorded there.
+  - **What a card says.** The caption is the conversation's card's, through `InboxItemKind.bookingEvent`
+    (`expired`, `withdrawn`, `timeWithdrawn`) and `packEvent` (`cancelled`): "Request expired", "Request
+    withdrawn", "New time withdrawn", and "Request withdrawn" on the pack's notice too. The sentence
+    (`BookingNoticePayload.changeSentence(for:person:offer:)`): a lapse blames nobody and says what became of
+    the request to the side that reads it, by `recipientRole`, "Piotr's request for Lesson was not answered in
+    time" to its coach and "Your request to Marta Kowalska for Private lesson was not answered in time" to
+    everyone else; a request taken back, "Piotr withdraws the request for Lesson"; a new time taken back, the
+    sentence a declined one has, "Lesson with Piotr keeps its time". The person named is the other side of the
+    session on a lapse and on a new time taken back, and the person who asked on a withdrawal
+    (`personName(for:)`). The pack's is "Piotr withdraws the request for the Lesson pack"
+    (`PackNoticePayload.sentence(for:person:offer:)`, naming the person who asked). The clock line of a lapse,
+    a withdrawal and a new time taken back shows the session's own start (`shownStart(for:)`). The Chats row's
+    caption reads the same sentences (`InboxItem+Caption`).
+  - **Routing** is the families' own and asks nothing new. A booking's notice opens the session's page over
+    the pane of the reader's side (`InboxViewModel.openBooking(for:)`, the side read off the notice's two
+    parties and then `recipientRole`), a pack's lands on the pane the request stood on
+    (`openPack(for:)`: Coaching for the coach), and each is news: the tap records a coaches change
+    (`tellingTheLists` at its default). A notice that arrives live is unread and is handed on
+    (`InboxStore.onLiveItem`), so the coaches' lists read again: a request that lapsed is one the pane still
+    shows as waiting. In a build without the coaches feature the four draw nothing, count nothing and have no
+    caption (`InboxItem.isVisible(coaches:)`).
+  - **Push needs no new kind.** The four go out under `booking_update`, with copy of their own on Laurel's
+    side, as `{kind, bookingId, recipientRole}` or, for the pack, `{kind, packId, coachId, recipientRole}`;
+    `PushPayload.tap(from:coaches:)` is untouched and `NotificationKind` changed in its doc comment alone.
+    The one switch in Settings, "Coaching updates", mutes them; its caption was left as it is ("Session and
+    pack requests and their answers, cancellations, new times and notes").
+  - **Mock.** `MockInboxRepository` is handed the coaches world (`coaching:`) and, on each read of a page,
+    files what that world has earned the caller since and this inbox has not filed yet
+    (`MockCoachingNotices.earned(at:)`, by the world's own clock): a lapse (a notice to each side, at the
+    start), a request the other person took back (`Booking.isWithdrawnRequest`), a proposed time its proposer
+    took back (read off the world's ended proposals) and a pack request taken back. Each is filed once under a
+    key of its own, in the order things happened, never stamped earlier than the item before it, under an id
+    past every fixture's (`MockInboxFixtures.filedItemID`); a notice written for the other person is theirs
+    and is left out. What the mock cannot show: a notice filed that way is not sent, so it does not arrive
+    live and the inbox shows it from its next read; what the caller does is told to the other side, whose
+    inbox no run shows, so the caller's own withdrawal of a request, of a pack request or of a new time files
+    nothing in their inbox; the world runs no timer and no fixture's request reaches its start during a run,
+    so a lapse's notice is drawn by no run without a clock moved by hand. A run starts with nothing to file.
+  - **Tests.** `UntoldChangeNoticeTests` (`eachKindDecodesLaurelsItemAndGoesBackOutAsItCame`,
+    `eachKindIsReadWithoutItsOptionalKeys`, `aLapseIsWordedForEachSideAndBlamesNobody`,
+    `aTimeTakenBackSaysTheSessionKeepsItsTime`, `aPackRequestTakenBackNamesWhoTookItBack`,
+    `eachKindIsNamedByTheEventItsRowTells`, `aKindThisBuildCannotNameIsStillTolerated`),
+    `UntoldChangeNoticeOpeningTests` (`aTapLeadsToTheSessionOrThePaneOnTheReadersSide`,
+    `theirPushesRouteAsEveryCoachingUpdate`, `aLiveNoticeIsUnreadAndIsHandedOn`), `BookingWithdrawnNoticeTests`
+    (`theKindDecodesLaurelsItemAndGoesBackOutAsItCame`, `theNoticeIsReadWithoutTheSide`,
+    `theCoachReadsAWithdrawalAndNoCancellation`, `theKindIsNamedByTheEventItsRowTells`,
+    `aTapOpensTheSessionForTheCoachAndThePushRoutesAsEveryCoachingUpdate`,
+    `aKindThisBuildCannotNameIsStillTolerated`), `MockCoachingNoticesTests`
+    (`aRunStartsWithNothingToFile`,
+    `aRequestThatReachesItsStartUnansweredIsToldToBothSidesAndFiledOnceForTheCaller`,
+    `aLapseBetweenTwoOtherPeopleIsNotTheCallers`, `whatTheCallerTookBackIsTheOtherPersonsToRead`,
+    `whatTheOtherPersonTookBackIsFiledForTheCallerOnce`, `aTimeTakenBackIsToldToTheSideThatWasAsked`),
+    `CoachVenueCodingTests.aNoticeAndARowWithoutAVenueDecodeAndSayNoPlace` and
+    `SessionVenueTests.aNoticeNamesTheVenueOnlyWhereThereIsOne`; re-pinned with the round: `PackNoticeTests`,
+    `BookingNoticeTests`, `BookingSessionChangeNoticeTests`. No UI test draws one of the four cards (the mock
+    files none in a walk's course), and a push tap is unseen as before (no APNs on a simulator).
+  - **Left.** The inbox cards' Accept and Decline are not of the cards' button family the Coaches tab got
+    this round (`coaches.md`, open calls). On Laurel's side, per its fix brief: a new time that lapses on a
+    confirmed session tells nobody, requests stored before the deploy lapse silently, and a lapse claimed by
+    a task that dies before its deliveries is told by nobody. The new sentences owe their native read.
+  - **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**
+- 2026-12-14 — **After the judges looked: the notices stand as they were, and a tap that is no news lands
+  first** (the follow-up of the corrections round; `coaches.md`, the follow-up of the same date). Nothing
+  under `Features/Inbox` changed in the fix waves: the four kinds of 2026-12-13 (`booking_expired`,
+  `booking_withdrawn`, `booking_time_withdrawn`, `pack_cancelled`), their payloads, sentences and routing
+  are as the entry above has them.
+  - **The opener.** `BookingNoticeOpener.land` no longer awaits the read of the caller's coach before every
+    landing on the coach's side. An inbox notice and a tapped notification are news (`tellingTheLists` at
+    its default): they record the coaches change and settle the coach first, as before, so someone a notice
+    calls a coach who is none still lands on My sessions with the warning. What is no news (a conversation's
+    card, an Activity row) on a caller the store holds as a coach lands on the store's word and reads the
+    store after. (Since 2026-12-15 that read is quiet and a row hands its booking to the page, see the
+    entry of that date.) `BookingNoticeOpenerReadTests` (`whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter`,
+    `aRowOfSomeoneTheStoreKnowsNoCoachOfIsAskedAboutFirst`).
+  - **Left.** The inbox cards' Accept and Decline are still the regular prominent and glass capsules
+    (`InboxCardParts.swift`), where every card of
+    the Coaches tab and the conversation's session card now carry the cards' plain-fill controls
+    (`design-and-ui.md`, same date); whether they join that family is the owner's open call.
+  - **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**
+- 2026-12-15 — **The last wave: the notices stand, the opener gained a way for rows, and a notice may change
+  what an open question asks** (`coaches.md`, the second follow-up of the same date). Nothing under
+  `Features/Inbox` changed in the last fix wave (`LAST-FIX-BRIEF.md`); the kinds, payloads, sentences and
+  routing are as the entry of 2026-12-13 has them.
+  - **The opener.** `BookingNoticeOpening` gained `openRow(of:as:from:)`: a row that drew a booking (Activity's)
+    hands it to the session's page as its first frame, since the caller's bookings store holds only what they
+    booked and a session they gave has no other copy; a row is no news. The read of the caller's coach
+    behind a landing that is no news is quiet now (`coach.loadIfStale(quietly: true)`). A notice and a tapped
+    notification are unchanged: news, the coaches change recorded, the coach settled first.
+    `BookingNoticeOpenerReadTests` (`aRowsBookingTravelsWithTheSessionsPage`,
+    `whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter`, `aRowOfSomeoneTheStoreKnowsNoCoachOfIsAskedAboutFirst`).
+  - **A notice behind an open question.** A live notice makes the coaches' lists read again
+    (`InboxStore.onLiveItem`), so a booking can change while "Cancel this request?" stands open. The caller's
+    yes now sends only while the booking still stands as it stood when asked (`Booking.standsAs(_:)`:
+    status and start); otherwise the question is put again in the words of what the booking now is, or
+    dropped (`MySessionsCancelQuestionTests`, `SessionPageCancelQuestionTests`). Not seen on a simulator: no
+    mock route approves a request behind a question.
+  - **Known and left.** A notice tapped while the request's sheet stands on "Pick a time" was not filmed;
+    it is one of the open points listed once in `coaches.md`, same date.
+  - **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**

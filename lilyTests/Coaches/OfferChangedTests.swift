@@ -123,6 +123,8 @@ struct OfferChangedTests {
         await viewModel.load()
         viewModel.finishRequest()
         await viewModel.load()
+        viewModel.requestSheetGone()
+        await drain()
         #expect(harness.booked.values.count == 1)
         #expect((harness.repository.fetchedIDs.count, harness.repository.slotRequests.count) == reads)
     }

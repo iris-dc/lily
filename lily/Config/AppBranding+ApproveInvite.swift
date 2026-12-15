@@ -6,14 +6,17 @@ nonisolated extension AppBranding.Coaches {
         static var title: String { localized("Approve and invite") }
         /// Over the field; the person by their first name, as the greeting has them.
         static func fieldTitle(_ name: String) -> String { localized("Your invitation to \(name)") }
-        /// The line the field starts with: the person's first name, the day, the time and the place, each worded
-        /// by the system in the app's language.
-        static func greeting(name: String, day: String, time: String, place: String) -> String {
-            localized("Hi \(name), see you on \(day) at \(time) at \(place).")
+        /// The line the field starts with: the person's first name, the day, the time and the venue, each worded
+        /// by the system in the app's language; a session without a venue names none.
+        static func greeting(name: String, day: String, time: String, place: String?) -> String {
+            guard let place else { return localized("Hi \(name), see you on \(day) at \(time).") }
+            return localized("Hi \(name), see you on \(day) at \(time) at \(place).")
         }
-        /// Under the field: what the approval tells the person by itself.
-        static var confirmationNote: String {
-            localized("The confirmation in your chat carries the place, directions and the calendar.")
+        /// Under the field: what the approval tells the person by itself, which is less for a session without
+        /// a venue.
+        static func confirmationNote(hasVenue: Bool) -> String {
+            hasVenue ? localized("The confirmation in your chat carries the place, directions and the calendar.")
+                : localized("The confirmation in your chat carries the day and the time. Say here where you meet.")
         }
         static var saveUsual: String { localized("Save as my usual text") }
         /// The same switch once the coach left nothing of the usual text they have stored.

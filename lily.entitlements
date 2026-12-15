@@ -6,6 +6,7 @@
 	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:iskra.red</string>
 		<string>applinks:api.iskra.red</string>
 	</array>
 </dict>

@@ -5,6 +5,8 @@ import SwiftUI
 /// guests; a card opens the group's detail.
 struct DiscoverGroupsView: View {
     @State private var viewModel: DiscoverGroupsViewModel
+    /// The screen's bottom safe area: the type panel ends above it.
+    @State private var footInset: CGFloat = 0
 
     init(dependencies: AppDependencies) {
         let viewModel = dependencies.makeDiscoverGroupsViewModel()
@@ -17,6 +19,7 @@ struct DiscoverGroupsView: View {
         ContentScreen {
             DiscoverGroupList(viewModel: viewModel)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { footInset = $0 }
         .navigationTitle(AppBranding.Groups.discoverTitle)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $viewModel.query,
@@ -24,7 +27,9 @@ struct DiscoverGroupsView: View {
                     prompt: AppBranding.Groups.discover)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                TypeFilterButton(typeFilter: $viewModel.typeFilter, identifier: AccessibilityIdentifiers.groupsTypeFilter)
+                TypeFilterButton(typeFilter: $viewModel.typeFilter,
+                                 identifier: AccessibilityIdentifiers.groupsTypeFilter,
+                                 footInset: footInset)
             }
         }
         .task { await viewModel.loadIfStaleNearTheUser() }

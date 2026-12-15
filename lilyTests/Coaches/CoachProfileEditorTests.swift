@@ -33,7 +33,7 @@ struct CoachProfileEditorTests {
 
         #expect(editor.isNew && editor.draft.timeZone == "Europe/Berlin" && editor.draft.weeklyHours == [.firstOffered])
         #expect(editor.draft.types.isEmpty && editor.draft.offers.isEmpty && editor.draft.listed)
-        #expect(editor.issues == [.typesMissing, .headlineMissing, .offersMissing, .placeNameMissing, .coordinateMissing])
+        #expect(editor.issues == [.typesMissing, .headlineMissing, .offersMissing, .coordinateMissing])
         #expect(editor.hasChanges && !editor.canSave && !editor.isSaving)
     }
 
@@ -44,11 +44,12 @@ struct CoachProfileEditorTests {
 
         await editor.prepare()
         await editor.prepare()
-        #expect(editor.draft.coordinate == AppConfig.Location.mockCenter && !editor.draft.spotPickedOnMap)
+        #expect(editor.draft.coordinate == AppConfig.Location.mockCenter && !editor.draft.area.isChosen)
+        #expect(editor.draft.areaIssues == [.placeNotChosen], "a proposed spot is no area yet")
         #expect(location.callCount == 1, "a draft that has a spot asks for none")
 
         let chosen = makeEditor(store: harness.makeMyCoachStore())
-        chosen.draft.pickSpot(Self.spot)
+        chosen.draft.area.pickSpot(Self.spot)
         await chosen.prepare()
         #expect(chosen.draft.coordinate == Self.spot && location.callCount == 1)
     }
@@ -67,14 +68,54 @@ struct CoachProfileEditorTests {
         location.result = AppConfig.Location.mockCenter
         let editor = makeEditor(store: harness.makeMyCoachStore())
         await editor.prepare()
-        editor.draft.pickSpot(nil)
+        editor.draft.area.pickSpot(nil)
 
         _ = await editor.placeSuggestions(for: "Tennis")
-        editor.draft.pickSpot(Self.spot)
+        editor.draft.area.pickSpot(Self.spot)
         _ = await editor.placeSuggestions(for: "Tennis")
 
         let biases: [Coordinate?] = [AppConfig.Location.mockCenter, Self.spot]
         #expect(geocoder.suggestionQueries == ["Tennis", "Tennis"] && geocoder.suggestionBiases == biases)
+    }
+
+    /// The area is stored as a spot alone. What its surroundings are called is asked of the device at an area's
+    /// grain, once per spot and only of a spot the coach chose; the last name stays on the row while the next is
+    /// awaited, and none of it is part of what is saved.
+    @Test func theAreaIsNamedOnTheDeviceOncePerSpotAndOnlyOnceChosen() async {
+        location.result = AppConfig.Location.mockCenter
+        geocoder.localityResult = " Mitte "
+        let editor = makeEditor(store: harness.makeMyCoachStore())
+        await editor.prepare()
+
+        await editor.nameArea()
+        #expect(editor.areaName == nil && editor.areaToName == nil, "a proposed spot is no area to name")
+        #expect(geocoder.localityCoordinates.isEmpty, "and nothing to ask about")
+        editor.draft.area.pickSpot(AppConfig.Location.mockCenter)
+        await editor.nameArea()
+        await editor.nameArea()
+        #expect(editor.areaName == "Mitte" && geocoder.localityCoordinates == [AppConfig.Location.mockCenter])
+        #expect(geocoder.reversedCoordinates.isEmpty, "by its town, never by an address")
+
+        editor.draft.area.pickSpot(Self.spot)
+        #expect(editor.areaName == "Mitte" && editor.areaToName == Self.spot, "the last name stays while the next is awaited")
+        geocoder.localityResult = nil
+        await editor.nameArea()
+        #expect(editor.areaName == nil && geocoder.localityCoordinates.count == 2, "a spot nobody names has no name")
+        #expect(harness.logger.count(in: .location, at: .debug, mentioning: "area was named") == 1)
+        #expect(harness.logger.count(in: .location, at: .debug, mentioning: "area has no name") == 1)
+    }
+
+    /// A coach's own page starts from the stored spot, named for them on the row and in the search field.
+    @Test func aStoredCoachsAreaIsNamedForTheCoachAndIsNothingToSave() async {
+        geocoder.localityResult = "Tiergarten"
+        let editor = makeEditor(store: await makeCoachStore())
+        #expect(editor.draft.area.locationName.isEmpty, "until the device has named the area")
+
+        await editor.nameArea()
+        #expect(editor.areaName == "Tiergarten" && editor.draft.area.locationName == "Tiergarten")
+        #expect(!editor.hasChanges && !editor.canSave, "a name the editor filled in is no edit")
+        editor.draft.area.locationName = "Wrz"
+        #expect(!editor.hasChanges && !editor.canSave, "words typed to find another area change nothing yet")
     }
 
     /// Until the wizard sends the draft, an edit only changes it, even one that breaks a rule.
@@ -149,8 +190,8 @@ struct CoachProfileEditorTests {
         let store = await makeCoachStore()
         let editor = makeEditor(store: store)
 
-        editor.draft.apply(PlaceSuggestion(title: own.locationName, subtitle: nil, coordinate: own.coordinate))
-        #expect(!editor.hasChanges && !editor.canSave, "the place bookkeeping alone is nothing to save")
+        editor.draft.area.pickSpot(own.coordinate)
+        #expect(!editor.hasChanges && !editor.canSave, "the same spot set another way is nothing to save")
         editor.draft.headline = "  "
         #expect(editor.hasChanges && !editor.canSave)
         editor.draft.headline = "Tennis for everyone"

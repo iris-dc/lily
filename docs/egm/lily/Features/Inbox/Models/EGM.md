@@ -7,7 +7,7 @@ Source: `lily/Features/Inbox/Models/`
 Plain `nonisolated`, `Sendable` value types for the inbox: the `InboxItem` envelope with its eight payloads (group
 invite, event reminder, tournament invite, match reminder, event invite (2026-11-15), event cancelled, group
 ownership transferred and, since 2026-12-07, the booking notice the booking kinds share: five kinds until
-2026-12-12, nine since), the wire shapes for a page, an acceptance, a declination
+2026-12-12, nine since, twelve since 2026-12-13), the wire shapes for a page, an acceptance, a declination
 and the read marker, the `InviteAnswer` protocol the three invite payloads share, and two pure helpers: `InboxTimeline`
 (items to list rows with day separators) and `InboxTimeCaption` (a reminder's time text). Every type decodes with the
 backend's key names; nothing here performs I/O.
@@ -16,8 +16,9 @@ Since 2026-12-12 (Phase 3) four more kinds carry the booking notice: `booking_ti
 `booking_time_accepted` and `booking_time_declined` (a new time for a session proposed, taken or turned down) and
 `booking_notes` (the coach wrote the session's notes). The payload gained `proposedStartsAt`, and what the four
 say, which time their card shows and which side of the booking a reader is on are in
-`BookingNoticePayload+SessionChanges.swift` and `BookingNoticePayload.swift`. A withdrawn proposal has no inbox
-kind: the contract tells nobody of it in the inbox.
+`BookingNoticePayload+SessionChanges.swift` and `BookingNoticePayload.swift`. A withdrawn proposal had no inbox
+kind until 2026-12-13: the contract told nobody of it in the inbox (since that date it is
+`booking_time_withdrawn`, see the last paragraph).
 
 Since 2026-12-12 (Phase 4, session packs) the envelope has a ninth payload, `PackNoticePayload`
 (`PackNoticePayload.swift`), which four more kinds share: `pack_requested` (someone asked a coach for a pack of
@@ -27,9 +28,19 @@ names of which only the three ids are counted on; what its card says is the line
 the same event has for the side that did not act (`PackRef`, `PackEvent`:
 [`../../Chat/Models/EGM.md`](../../Chat/Models/EGM.md)). A notice, not an invite: nothing is answered here, and a
 pack has no page of its own, so its card lands on a pane of the Coaches root
-([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). A request taken back has a row in the conversation and no
-inbox kind. The feature's record is
+([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). A request taken back had a row in the conversation and no
+inbox kind until 2026-12-13 (since that date it is `pack_cancelled`, see the next paragraph). The feature's record is
 `docs/notes/coaches.md` ("Phase 4") and `docs/notes/inbox-people-and-push.md`, both 2026-12-12.
+
+Since 2026-12-13 (the corrections after the owner tried the round on a phone: "every status change tells both
+sides", decided as "close the gaps only") four more kinds, each for a change the backend told nobody of before.
+Three carry the booking notice: `booking_expired` (a request reached its start unanswered; to both sides, each
+in its own words, since neither acted), `booking_time_withdrawn` (the proposer took a new time back; to the side
+that was asked) and `booking_withdrawn` (the person who asked took a request back while it still waited; to the
+coach, as a withdrawal and no cancelled session). One carries the pack's: `pack_cancelled` (the person who
+asked took a pack request back; to the coach). The booking notice's `locationName` became optional the same
+day: a session whose coach named no venue has none. The record is `docs/notes/inbox-people-and-push.md`,
+2026-12-13.
 
 ## Interface
 
@@ -37,9 +48,10 @@ inbox kind. The feature's record is
   `id`, `kind: InboxItemKind`, `createdAt: Date`, optional `invite: InvitePayload?`, `reminder: ReminderPayload?`,
   `tournamentInvite: TournamentInvitePayload?`, `eventInvite: EventInvitePayload?` (2026-11-15), `matchReminder: MatchReminderPayload?`,
   `eventCancelled: EventCancelledPayload?`, `groupOwnershipTransferred: GroupOwnershipTransferredPayload?`,
-  `booking: BookingNoticePayload?` (2026-12-07, what the booking kinds carry, five until 2026-12-12 and nine
-  since; the last parameter of the memberwise `init` until 2026-12-12, Phase 4, default `nil`),
-  `pack: PackNoticePayload?` (2026-12-12, Phase 4, what the four pack kinds carry; the last parameter of the
+  `booking: BookingNoticePayload?` (2026-12-07, what the booking kinds carry, five until 2026-12-12, nine
+  since and twelve since 2026-12-13; the last parameter of the memberwise `init` until 2026-12-12, Phase 4, default `nil`),
+  `pack: PackNoticePayload?` (2026-12-12, Phase 4, what the pack kinds carry, four then and five since
+  2026-12-13; the last parameter of the
   memberwise `init` since, default `nil`); synthesized `Codable`;
   `isVisible` (kind known and its payload present, of a feature the build carries: it is
   `isVisible(coaches: AppConfig.FeatureFlags.coaches)`), `isVisible(coaches: Bool) -> Bool` (2026-12-07, the same
@@ -58,7 +70,12 @@ inbox kind. The feature's record is
   since Phase 4 of the same day the four about a pack of sessions, `.packRequested` (`pack_requested`: someone
   asked for a pack; to the coach), `.packApproved` (`pack_approved`) and `.packDeclined` (`pack_declined`: the
   coach's answer; to the person who asked) and `.packClosed` (`pack_closed`: one side closed a pack that ran; to
-  the other), and `.unknown(String)`; `known` (twenty kinds since 2026-12-12, Phase 4, the four pack kinds last;
+  the other), since 2026-12-13 `.bookingExpired` (`booking_expired`: a request reached its start unanswered; to
+  both sides), `.bookingTimeWithdrawn` (`booking_time_withdrawn`: the proposer took a new time back; to the side
+  that was asked), `.packCancelled` (`pack_cancelled`: the person who asked took a pack request back; to the
+  coach) and `.bookingWithdrawn` (`booking_withdrawn`: the person who asked took a request back while it still
+  waited; to the coach), and `.unknown(String)`; `known` (twenty-four kinds since 2026-12-13, those four last
+  in that order; twenty since 2026-12-12, Phase 4, the four pack kinds last then;
   sixteen after Phase 3 of the same day, its four new ones last then; twelve until then),
   `wireName` (the lookup is `WireNamedKind`'s default).
 - `InboxItemKind.bookingEvent: BookingEvent?` (2026-12-12, Phase 3)
@@ -96,13 +113,18 @@ inbox kind. The feature's record is
   of the booking kinds (five until 2026-12-12, nine since), a snapshot of the session and of both sides' names,
   written for one side. `bookingId`,
   `coachId`, `coachName`, `bookerId`, `bookerName`, `offerName`, `minutes: Int`, `startsAt` (the session's start as
-  what happened left it: the new one once a proposed time was accepted), `locationName`,
+  what happened left it: the new one once a proposed time was accepted), `locationName` (`String?` since
+  2026-12-13, the venue by name, absent for a session whose coach named none, default `nil` in the memberwise
+  `init`; a required `String` until then),
   `recipientRole: BookingRole` (the side the notice was written for; `BookingRole` is
   `lily/Features/Coaches/Models/Booking.swift`'s tolerant kind), `cancelledBy: BookingRole?` (only on a
-  cancellation; default `nil` in the memberwise `init`) and, since 2026-12-12 (Phase 3),
-  `proposedStartsAt: Date?` (only on the three notices about a new time: the start that was proposed; the last
+  cancellation and, since 2026-12-13, on a request taken back; default `nil` in the memberwise `init`) and,
+  since 2026-12-12 (Phase 3),
+  `proposedStartsAt: Date?` (only on the notices about a new time, three then and four since 2026-12-13: the
+  start that was proposed; the last
   parameter of the memberwise `init`, default `nil`). Derived: `length: TimeInterval` (`minutes` as seconds,
-  2026-12-12), `endsAt` (`startsAt` plus `length`),
+  2026-12-12), `venueName: String?` (2026-12-13: `locationName`, a blank one reading as none), `endsAt`
+  (`startsAt` plus `length`),
   `counterpartName`, `cancellerName`, `static title(for: InboxItemKind) -> String?`,
   `sentence(for: InboxItemKind) -> String?`, `sentence(for:person:offer:) -> String?` (the same line with stand-ins
   for the person and the offer), `personName(for: InboxItemKind) -> String` and, since 2026-12-12 (Phase 3),
@@ -159,7 +181,8 @@ inbox kind. The feature's record is
   `[lily/Features/Inbox/Models/PackNoticePayload.swift:InboxItemKind.packEvent]`: what a pack's notice says
   happened, in the word a conversation's `pack_update` row has for the same thing (`PackEvent` is
   `lily/Features/Chat/Models/PackEvent.swift`): `.requested`, `.approved`, `.declined`, `.closed` for the four
-  pack kinds, `nil` for every other kind and for `.unknown`.
+  pack kinds of Phase 4 and, since 2026-12-13, `.cancelled` for `.packCancelled`; `nil` for every other kind
+  and for `.unknown`.
 
 ## Invariants
 
@@ -171,7 +194,8 @@ inbox kind. The feature's record is
   `[lily/Features/Inbox/Models/InboxItem.swift:InboxItemKind]`, `[lily/Features/Inbox/Models/InboxItem.swift:InviteStatus]`,
   `[lily/Features/Inbox/Models/InviteAnswer.swift:InviteAnswer.statusCaption]`.
 - An item is drawable only when `kind` is known and that kind's payload is present; `.unknown` is never visible.
-  The booking kinds (five until 2026-12-12, nine since: the four of Phase 3 joined the same `case`) share one
+  The booking kinds (five until 2026-12-12, nine since: the four of Phase 3 joined the same `case`; twelve since
+  2026-12-13, when the three new ones and `pack_cancelled` joined it too) share one
   payload and belong to the coaches feature: each is visible iff
   `coaches && booking != nil` (2026-12-07; since 2026-12-12, Phase 4, the four pack kinds stand in the same
   `case` and the rule reads `coaches && carriesItsCoachingPayload`, which is the same thing for a booking kind:
@@ -179,7 +203,8 @@ inbox kind. The feature's record is
   is hidden like a kind the build does not know (no card, and nothing that asks `isVisible` counts or captions it);
   the flag changes no other kind. `caption` itself does not read the flag: it is the callers' `isVisible` that
   hides it `[lily/Features/Inbox/Models/InboxItem.swift:InboxItem.isVisible]`.
-- A booking kind a newer backend names still decodes beside the nine (pinned 2026-12-12, Phase 3): it becomes
+- A booking kind a newer backend names still decodes beside the nine (pinned 2026-12-12, Phase 3; beside the
+  twelve since 2026-12-13, `UntoldChangeNoticeTests.aKindThisBuildCannotNameIsStillTolerated`): it becomes
   `.unknown(name)` with its `booking` payload kept, is not visible, has no caption and no title, and goes back out
   under its name; the rest of the page is untouched by it
   `[lily/Features/Inbox/Models/InboxItem.swift:InboxItemKind]`,
@@ -227,8 +252,9 @@ inbox kind. The feature's record is
 - A booking notice is named by the event its conversation row tells (2026-12-12, Phase 3). `bookingEvent` is
   `.approved`, `.declined` and `.cancelled` for the three answers of 2026-12-07, `.timeProposed`, `.timeAccepted`,
   `.timeDeclined` and `.notes` for the four new kinds, and `nil` for a request and a reminder (no update's row
-  tells them), for every kind that is no booking's and for `.unknown`. No kind answers `.timeWithdrawn`: a
-  withdrawal has no inbox item
+  tells them), for every kind that is no booking's and for `.unknown`. Until 2026-12-13 no kind answered
+  `.timeWithdrawn`: a withdrawal had no inbox item. Since that date `.bookingTimeWithdrawn` answers
+  `.timeWithdrawn`, `.bookingExpired` answers `.expired` and `.bookingWithdrawn` answers `.withdrawn`
   `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:InboxItemKind.bookingEvent]`.
 - The copy of the four kinds of 2026-12-12 (Phase 3) is `AppBranding.Coaches.BookingUpdate`'s
   (`lily/Config/AppBranding+BookingUpdates.swift`), which the conversation's cards read too. `title(for:)`: "New
@@ -243,8 +269,33 @@ inbox kind. The feature's record is
   `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:BookingNoticePayload.changeSentence]`,
   `[lily/Features/Inbox/Models/BookingNoticePayload.swift:BookingNoticePayload.sentence]`,
   `[lily/Features/Inbox/Models/BookingNoticePayload.swift:BookingNoticePayload.personName]`.
+- The copy of the three booking kinds of 2026-12-13 is `AppBranding.Coaches.BookingUpdate`'s too. `title(for:)`,
+  through `kind.bookingEvent?.title`: "Request expired", "New time withdrawn", "Request withdrawn".
+  `changeSentence(for:person:offer:)`: a lapse is worded by the side the notice was written for and blames
+  nobody, `requestExpired(of:offer:)` ("Piotr's request for Lesson was not answered in time") when
+  `recipientRole == .coach` and `yourRequestExpired(to:offer:)` ("Your request to Marta Kowalska for Private
+  lesson was not answered in time") for everyone else, a side this build cannot name included; a time taken back
+  reads as one turned down, `keepsItsTime(offer:with:)` ("Private lesson with Piotr keeps its time"); a request
+  taken back names who took it back, `requestWithdrawn(by:offer:)` ("Piotr withdraws the request for Lesson"),
+  and never speaks of a cancellation, since no session was called off. `personName(for:)` is `bookerName` for
+  `.bookingWithdrawn` (whoever acted) and `counterpartName` for `.bookingExpired` and `.bookingTimeWithdrawn`:
+  a notice of something nobody did names the other side of the session. `shownStart(for:)` is `startsAt` for
+  all three, the time that was asked for or the time the session keeps, and none sets two times
+  (`replacedTimeLine(for:format:)` is `nil`), though a time taken back may carry `proposedStartsAt`
+  `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:BookingNoticePayload.changeSentence]`,
+  `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:BookingNoticePayload.shownStart]`,
+  `[lily/Features/Inbox/Models/BookingNoticePayload.swift:BookingNoticePayload.personName]`.
+- The venue of a booking notice is optional (2026-12-13). `locationName` is decoded and encoded only where the
+  notice names it (omitted, never `null`), and `venueName` is its trimmed, non-blank form: a notice about a
+  session whose coach named no venue decodes and says no place
+  (`SessionVenueTests.aNoticeNamesTheVenueOnlyWhereThereIsOne`,
+  `CoachVenueCodingTests.aNoticeAndARowWithoutAVenueDecodeAndSayNoPlace`). A build of `6674ffa` or older
+  requires the key and cannot decode such a notice: the round's roll-out order puts the new app on every phone
+  before a coach is saved without a venue (`docs/notes/coaches.md`, 2026-12-13)
+  `[lily/Features/Inbox/Models/BookingNoticePayload.swift:BookingNoticePayload.locationName]`,
+  `[lily/Features/Inbox/Models/BookingNoticePayload.swift:BookingNoticePayload.venueName]`.
 - `proposedStartsAt` is optional and omitted when absent (2026-12-12, Phase 3): the three notices about a new time
-  carry it, the notes and the five kinds of 2026-12-07 do not, and a notice without it reads as before. `startsAt`
+  carry it (since 2026-12-13 a time taken back may carry it too), the notes and the five kinds of 2026-12-07 do not, and a notice without it reads as before. `startsAt`
   is the session's start as the event left it, so an acceptance may arrive with `startsAt` already at the proposed
   start (the booking has moved by then) or with the old start beside `proposedStartsAt`; both read the same
   `[lily/Features/Inbox/Models/BookingNoticePayload.swift:BookingNoticePayload.proposedStartsAt]`.
@@ -269,7 +320,8 @@ inbox kind. The feature's record is
   `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:BookingNoticePayload.sessionLine]`,
   `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:BookingNoticePayload.replacedTimeLine]`,
   `[lily/Features/Inbox/Models/BookingNoticePayload+SessionChanges.swift:BookingNoticePayload.setsTwoTimes]`.
-- A pack's notice is judged by its pack (2026-12-12, Phase 4). The four pack kinds are of the coaches feature
+- A pack's notice is judged by its pack (2026-12-12, Phase 4). The four pack kinds (five since 2026-12-13, with
+  `pack_cancelled`) are of the coaches feature
   as the booking kinds are: each is visible iff the build carries coaches and the item carries `pack`; a pack
   kind that came with a `booking` in place of its `pack` draws nothing, as a booking kind with a `pack` and no
   `booking` draws nothing (`carriesItsCoachingPayload`: `pack != nil` when `kind.packEvent` is set, `booking !=
@@ -290,7 +342,11 @@ inbox kind. The feature's record is
   (`BookingNoticePayload.side(of:)`, above)
   `[lily/Features/Inbox/Models/PackNoticePayload.swift:PackNoticePayload.side]`.
 - A pack's notice is named by the event its conversation row tells (2026-12-12, Phase 4): `packEvent` is set
-  for the four pack kinds and no other, and no kind has both a `packEvent` and a `bookingEvent`; the switch is
+  for the four pack kinds and no other (since 2026-12-13 for `.packCancelled` as well, which answers
+  `.cancelled`: its caption is `PackEvent.cancelled.title`, "Request withdrawn", its sentence
+  `AppBranding.Coaches.PackUpdate.withdrawn(by:offer:)`, "Piotr withdraws the request for the Lesson pack", and
+  the name it puts in the person's place the booker's, `bookerName`; until then a request taken back had a row
+  and no notice, and `sentence` answered `nil` for it), and no kind has both a `packEvent` and a `bookingEvent`; the switch is
   exhaustive over `InboxItemKind`, so a kind added later does not compile until it is placed. `title(for:)` is
   `PackEvent.title` of that event ("Pack requested", "Pack confirmed", "Pack declined", "Pack closed";
   `AppBranding.Coaches.PackUpdate`, `lily/Config/AppBranding+PackUpdates.swift`) and `nil` for a kind that is
@@ -406,3 +462,22 @@ inbox kind. The feature's record is
 - Not walked: every expected sentence and time line above is English (`en_GB` for the times); no test reads the
   four kinds' sentences or time lines in another language (`lilyTests/Localization/LocalizedCatalogTests.swift`,
   `everyLanguageShipsAFolderAndEveryKey`, checks only that each language ships every key).
+- The four kinds of 2026-12-13, under `./scripts/ci.sh unit`. `lilyTests/Inbox/UntoldChangeNoticeTests.swift`,
+  suite `UntoldChangeNoticeTests`, over the samples of `lilyTests/Support/UntoldChangeSamples.swift`
+  (`inboxBookingExpired`, `inboxBookingExpiredToCoach`, `inboxBookingExpiredWithoutVenue`,
+  `inboxBookingTimeWithdrawn`, `inboxPackCancelled`; hand-written to the wire the backend's brief fixes):
+  `eachKindDecodesLaurelsItemAndGoesBackOutAsItCame`, `eachKindIsReadWithoutItsOptionalKeys`,
+  `aLapseIsWordedForEachSideAndBlamesNobody`, `aTimeTakenBackSaysTheSessionKeepsItsTime`,
+  `aPackRequestTakenBackNamesWhoTookItBack`, `eachKindIsNamedByTheEventItsRowTells` and
+  `aKindThisBuildCannotNameIsStillTolerated`. `lilyTests/Inbox/BookingWithdrawnNoticeTests.swift`, suite
+  `BookingWithdrawnNoticeTests`, over `lilyTests/Support/WithdrawnRequestSamples.swift`:
+  `theKindDecodesLaurelsItemAndGoesBackOutAsItCame`, `theNoticeIsReadWithoutTheSide`,
+  `theCoachReadsAWithdrawalAndNoCancellation`, `theKindIsNamedByTheEventItsRowTells` and
+  `aKindThisBuildCannotNameIsStillTolerated`. Re-pinned, not dropped: `PackNoticeTests`
+  (`lilyTests/Inbox/PackNoticeTests.swift`) and `BookingNoticeTests` (`lilyTests/Coaches/BookingNoticeTests.swift`)
+  now count twenty-four known kinds, `BookingSessionChangeNoticeTests`
+  (`lilyTests/Coaches/BookingSessionChangeNoticeTests.swift`) finds its four before the last eight, and
+  `PackNoticeTests` expects `InboxItemKind.packCancelled.packEvent == .cancelled` where it pinned that no kind
+  answered it. The optional venue: `SessionVenueTests.aNoticeNamesTheVenueOnlyWhereThereIsOne` and
+  `CoachVenueCodingTests.aNoticeAndARowWithoutAVenueDecodeAndSayNoPlace` (`lilyTests/Coaches/`). Not pinned: the
+  sentences of the four kinds in another language. No run of these is recorded here.

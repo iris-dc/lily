@@ -111,7 +111,7 @@ struct BookingNoticeTests {
         #expect(!unknown.isVisible)
         let rows = InboxTimeline.rows([bare, unknown, try item(ContractSamples.inboxBookingReminder)])
         #expect(rows.count == 2, "a day chip and the one card")
-        #expect(InboxItemKind.known.count == 20 && InboxItemKind(wireName: "booking_reminder") == .bookingReminder)
+        #expect(InboxItemKind.known.count == 24 && InboxItemKind(wireName: "booking_reminder") == .bookingReminder)
     }
 
     /// A tap opens the pane of the side the notice was written for; nothing is fetched by the inbox.

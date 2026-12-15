@@ -45,7 +45,9 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   optionals of `BookingRef`; since 2026-12-12 (Phase 3) the event also names a new time proposed, accepted,
   declined or withdrawn and the coach's notes, `BookingRef` carries the proposed time of a row about a new time
   that is not the session's, a new time accepted says where the two meet as an approval does, and a row about a
-  new time, which names no side, is placed by the booking's other rows; a row that lost its booking is hidden,
+  new time, which names no side, is placed by the booking's other rows; since 2026-12-13 the event also names a
+  request that reached its start unanswered (`expired`, a row nobody posted, `ChatMessage.isUnprompted`) and one
+  its author took back while it waited (`withdrawn`); a row that lost its booking is hidden,
   and so is every such row in a build without
   the coaches flag, `ChatTimeline.Input.showsBookings`; since 2026-12-12 (Phase 4) the `pack_update` row, what
   became of a pack of sessions: a `PackRef` with a `PackEvent` that tolerates new names, the reader's side read
@@ -70,7 +72,9 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   rows a booking has earned is `MockBookingRows`, which adds a new time proposed and what became of it and the
   coach's notes, each row once by its key and in the order things happened; a proposal that went with its
   booking's answer or cancellation, and notes taken down again, are told only where the conversation was read
-  in time; since 2026-12-12 (Phase 4) `MockPackRows` adds, on the same read and in one order with the sessions'
+  in time; since 2026-12-13 a request past its start earns its lapse's row and a request taken back while it
+  waited a withdrawal in a cancellation's place, read on the coaches world's clock (`earned(at:)`), and a
+  settling row names a place only with a venue; since 2026-12-12 (Phase 4) `MockPackRows` adds, on the same read and in one order with the sessions'
   rows, the rows a pack of sessions has earned where it stands: the request, the coach's answer, the request
   taken back, a close by a named side);
   `InMemoryChatHistoryCache` and `DiskAttachmentCache` (Caches/Attachments, LRU within 200 MiB, both cleared on
@@ -112,9 +116,13 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   before) with, since 2026-12-11 (Phase 2), `BookingUpdateCard` (what became of the session; a confirmed one
   says where the two meet and offers the way there and the calendar; since 2026-12-12 (Phase 3) also the card
   of a new time proposed, accepted, declined or withdrawn and of the coach's notes, a proposal showing the
-  proposed time over the one it would replace and a new time accepted standing as a confirmation does) on one
+  proposed time over the one it would replace and a new time accepted standing as a confirmation does; since
+  2026-12-13 also "Request expired" and "Request withdrawn", and the way there and the calendar as a card's
+  capsules, `lilyCardButton()`, offered only where the row names a place; since 2026-12-14 those capsules are
+  a plain fill inside a hairline and no glass, drawn by Core's `CardButtonStyle`) on one
   `BookingCardSurface`, whose whole
-  surface is the tap with no button for it, and `BookingRowView`, which hosts a booking's row, its tap (no
+  surface is the tap with no button for it (since 2026-12-13 through the shared `OpenableCard`, which answers
+  the finger), and `BookingRowView`, which hosts a booking's row, its tap (no
   change of the coaches' lists is recorded for it; the side read through `BookingSideReader` since 2026-12-12,
   Phase 3) and its calendar sheet; since 2026-12-12 (Phase 4) `PackRowView` and `PackUpdateCard` on the same
   surface, what became of a pack of sessions, whose tap lands on the pane the pack stands on for its reader

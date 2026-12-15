@@ -141,7 +141,7 @@ struct MockChatRepositorySessionChangeRowsTests {
         #expect(accepted.senderUserId == Self.caller && accepted.sentAt == talk.world.clock.now)
         let card = try #require(accepted.booking)
         #expect(card.event == .timeAccepted && card.startsAt == moved.startsAt && card.endsAt == moved.endsAt)
-        #expect(card.place == moved.place && card.meetingPoint == moved.meetingPoint && card.proposedStartsAt == nil)
+        #expect(card.place == moved.venue && card.meetingPoint == moved.meetingPoint && card.proposedStartsAt == nil)
         let approval = try #require(after.first { $0.booking?.bookingId == Self.newTimeID && $0.booking?.event == .approved })
         #expect(after.supersede(approval) && !after.supersede(accepted) && !before.supersede(approval))
         #expect(try await talk.rows(with: Self.marta) == after, "once")
@@ -161,7 +161,7 @@ struct MockChatRepositorySessionChangeRowsTests {
         #expect(proposed.senderUserId == Self.marta && proposed.booking?.startsAt == session.startsAt)
         #expect(proposed.booking?.proposedStartsAt == moved.startsAt && proposed.booking?.place == nil)
         #expect(accepted.senderUserId == Self.caller && accepted.booking?.startsAt == moved.startsAt)
-        #expect(accepted.booking?.place == moved.place && accepted.booking?.proposedStartsAt == nil)
+        #expect(accepted.booking?.place == moved.venue && accepted.booking?.proposedStartsAt == nil)
         let ofTheSession = rows.filter { $0.booking?.bookingId == Self.newTimeID }
         #expect(ofTheSession.prefix(2).map(\.booking?.startsAt) == [session.startsAt, session.startsAt],
                 "the request and its approval keep the hour that was asked for")

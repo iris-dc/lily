@@ -16,9 +16,10 @@ nonisolated struct CoachingTodayRow: Identifiable, Equatable, Sendable {
 
     var id: String { booking.id }
 
-    /// "Ola · Lesson · Park Tennis Club": who comes, what for and where, after the start.
+    /// "Ola · Lesson · Park Tennis Club": who comes, what for and where, after the start; a session without a
+    /// venue says who and what for.
     var facts: String {
-        AppBranding.Groups.caption([booking.shownBookerName, booking.offer.name, booking.locationName])
+        AppBranding.Groups.caption([booking.shownBookerName, booking.offer.name] + (booking.venueName.map { [$0] } ?? []))
     }
 
     /// Whether the coach's notes on the session are written: a row that is over then carries their mark.

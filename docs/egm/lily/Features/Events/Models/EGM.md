@@ -193,7 +193,8 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
 - `EventFilterLine` (`lily/Features/Events/Models/EventFilterLine.swift:EventFilterLine`, 2026-12-10):
   `nonisolated struct`, `Equatable, Sendable`; `init(_ filter: EventFilter, locale: Locale = AppLocale.locale)`,
   `let parts: [String]` and `var text: String`. The filter in words, for the line that says it is on
-  (`FilterLineBar`, [Components](../../../Core/UI/Components/EGM.md)): one part per criterion that stands away
+  (`FilterLineBar`, [Components](../../../Core/UI/Components/EGM.md); the section, `ActiveFilterSection`, since
+  2026-12-13, which wraps the words and cuts what does not fit): one part per criterion that stands away
   from the default, in the filter sheet's order, and nothing at the defaults. Read through
   `EventListViewModel.filterLine` ([ViewModels](../ViewModels/EGM.md)).
 - Decision types: `EventListScreenState` (`loading`, `failed`, `empty`, `filteredOut`, `list`;
@@ -216,6 +217,18 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   `Identifiable` by an explicit `id` string now that a case carries a payload ("wizard" whatever the seed,
   "signIn", "inviteToEvent-<id>", "inviteToTournament-<id>"); `init(_ intent: CreateIntent)` maps
   every intent onto a wizard seeded with its kind).
+- `nonisolated struct ExploreListTop: Equatable, Sendable` (2026-12-13)
+  [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop`]: where the list's part starts in Explore's column, with
+  what stood on screen when that was measured. `var minY: CGFloat = 0` (how far down the scroll content the
+  list's part starts, under the filter's section and the header); `var standing: Standing?` (`nil` before the
+  first measure), with `struct Standing: Equatable, Sendable { let state: EventListScreenState; let
+  showsFilterSection: Bool }`; `func movedForFilterSection(to next: ExploreListTop) -> Bool`
+  [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.movedForFilterSection(to:)`]. Kept in `@State` by
+  `EventListView` ([Views](../Views/EGM.md)), where `stateTop: CGFloat` stood. Since 2026-12-15 also `var
+  stoodWithoutFilterSection: Bool` [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.stoodWithoutFilterSection`].
+- `EventLocation.distance(from:)` (2026-12-13) is `coordinate.distance(from: origin)`, the spot's own rule in
+  `Core/Location`, which a coach's distance shares; its answer is unchanged
+  [`lily/Features/Events/Models/EventLocation.swift:EventLocation.distance(from:)`].
 
 ## Invariants
 
@@ -390,6 +403,19 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
 - `EventListLayout.resolve` is `.sideBySide` only for `LayoutMode.wide`.
 - `EventDraft(editing:)` starts with `spotPickedOnMap = true` and `suggestedName = nil`, so a reworded name never moves
   a game under its players (`EventDraft.swift:init(editing:currencyCode:locale:)`).
+- `ExploreListTop.movedForFilterSection(to:)` (2026-12-13) is true only when both measures have a standing,
+  the screen's state is the same in both and `showsFilterSection` differs: the list's part moved because the
+  filter's section came or went and for no other reason. The first measure (no standing yet), a measure under
+  the same section and a measure under another state are all false. The view animates the one case with the
+  section's own animation and cuts the rest: the column animates the section's coming and going, and the
+  measure of that move arrives an update later, so without the same animation what is centred under the
+  header would jump while the header slides [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.movedForFilterSection(to:)`].
+- `ExploreListTop.stoodWithoutFilterSection` (2026-12-15) is true only when the screen was last measured
+  standing with no filter's section; `false` before the first measure, while the screen is only being built,
+  and where it stood with its section. A section that shows where the value is true arrives in the open,
+  where something else stood (the header of a filtered-out screen, say), so the view makes it with
+  `arrivesLast:` and it comes in after what stood there has gone; a section that is there from the first
+  frame, or was there at the last measure, is drawn at once [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.stoodWithoutFilterSection`].
 
 ## Side Effects
 
@@ -479,3 +505,8 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   and `onlyThePagesAroundTheShownOneAreDrawn` (at the start, the middle and the end of twenty). The row that
   draws by it is walked by `LilySmokeTests.testAStackedPinPagesThroughItsEvents`
   (`lilyUITests/LilySmokeTests+MapPages.swift`, `./scripts/ci.sh ui`; [Views](../Views/EGM.md)).
+- `lilyTests/Events/ExploreListTopTests.swift` (suite `ExploreListTopTests`, 2026-12-13):
+  `theSectionLeavingUnderAStateThatStaysMovesWithIt(state:)`, `aMeasureUnderTheSameSectionCuts`,
+  `aMeasureUnderAnotherStateCuts`, `theFirstMeasureCuts`. `EventFilterLineTests` gained
+  `theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt` (the display form of `text`, `AppBranding.Events.Filter.wrapping`).
+- `ExploreListTopTests` gained `aSectionArrivesInTheOpenOnlyWhereTheScreenStoodWithoutOne` (2026-12-15).

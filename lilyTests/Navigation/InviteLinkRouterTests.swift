@@ -38,8 +38,10 @@ struct InviteLinkRouterTests {
         #expect(!navigation.isProfilePresented, "the root cannot present over the profile sheet")
     }
 
-    @Test(arguments: ["https://api.iskra.red/", "https://example.com/join#Zm9yLXRlc3RzLW9ubHktMQ", "iskra://join",
-                      "https://api.iskra.red/join?token=Zm9yLXRlc3RzLW9ubHktMQ", "https://api.iskra.red/legal/terms"])
+    @Test(arguments: ["https://iskra.red/", "https://example.com/join#Zm9yLXRlc3RzLW9ubHktMQ", "iskra://join",
+                      "https://iskra.red/join?token=Zm9yLXRlc3RzLW9ubHktMQ", "https://iskra.red/legal/terms",
+                      "https://api.iskra.red/", "https://api.iskra.red/join?token=Zm9yLXRlc3RzLW9ubHktMQ",
+                      "https://www.iskra.red/join#Zm9yLXRlc3RzLW9ubHktMQ", "http://iskra.red/join#Zm9yLXRlc3RzLW9ubHktMQ"])
     func anyOtherURLIsIgnored(text: String) throws {
         navigation.isProfilePresented = true
         let other = try #require(URL(string: text))
@@ -120,7 +122,7 @@ struct InviteLinkRouterTests {
     @Test func noLineNamesTheLink() throws {
         router.receive(try url(token))
         router.receive(try url(token))
-        router.receive(try #require(URL(string: "https://api.iskra.red/join?token=\(token)")))
+        router.receive(try #require(URL(string: "https://iskra.red/join?token=\(token)")))
         router.signInDismissed(in: .guest)
 
         #expect(logger.entries.count == 4)

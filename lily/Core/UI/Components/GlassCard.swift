@@ -8,7 +8,7 @@ struct GlassCard<Content: View>: View {
 
     var body: some View {
         content()
-            .padding(DesignTokens.Spacing.lg)
+            .padding(DesignTokens.Layout.cardInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .lilyGlass(in: .rect(cornerRadius: DesignTokens.Radius.card))
             .contentShape(.rect)

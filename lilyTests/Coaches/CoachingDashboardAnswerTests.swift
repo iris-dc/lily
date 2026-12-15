@@ -11,6 +11,19 @@ struct CoachingDashboardAnswerTests {
     private let harness = Harness()
     private var repository: FakeBookingRepository { harness.repository }
 
+    /// A tap on a card opens the session's own page on the coach's side, handed the booking as the card shows
+    /// it; the card leads nowhere else, and nothing is read or written for it.
+    @Test func aCardOpensItsSessionsPageAsTheCoach() {
+        let piotr = harness.seed("piotr", "2026-12-08", "18:00")
+        let pages = Recorded<SessionDestination>()
+        let viewModel = harness.makeViewModel(onSession: pages.record)
+
+        viewModel.open(piotr)
+
+        #expect(pages.values == [SessionDestination(booking: piotr, role: .coach)])
+        #expect(harness.opened.values.isEmpty && repository.listedRoles.isEmpty && viewModel.busy.isEmpty)
+    }
+
     @Test func anApprovalStandsInTheAgendaAtOnceAndCostsNoSecondRead() async {
         let piotr = harness.seed("piotr", "2026-12-08", "18:00")
         harness.seed("sara", "2026-12-10", "17:00")

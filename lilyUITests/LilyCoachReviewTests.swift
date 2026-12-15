@@ -24,8 +24,8 @@ final class LilyCoachReviewTests: LilyUITestCase {
     private static let question = "How was your session with Marta Kowalska?"
     private static let words = "On time and to the point."
 
-    /// The shell asks about the finished session once; "Rate" opens the same sheet, and a review posted there
-    /// shows on the coach's page, which then offers no other.
+    /// The shell asks about the finished session once; "Rate", on the session's card under "Past", opens the
+    /// same sheet, and a review posted there shows on the coach's page, which then offers no other.
     @MainActor
     func testThePromptAsksOnceAndAPostedReviewShowsOnTheCoachsPage() {
         relaunch(appending: "-mock-review-prompt")
@@ -39,6 +39,7 @@ final class LilyCoachReviewTests: LilyUITestCase {
 
         openCoachesTab()
         showCoachPane(.mySessions)
+        openSessionsFold(SessionFoldIDs.past)
         let rate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", CoachBookingIDs.ratePrefix)).firstMatch
         XCTAssertTrue(rate.waitForExistence(timeout: 10), "the finished session offers Rate")
         XCTAssertFalse(star.exists, "a session asked about is not asked about again")

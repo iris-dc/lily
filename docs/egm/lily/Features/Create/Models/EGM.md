@@ -16,6 +16,11 @@ step lists derive from the same context. `CreationStep` and `CreationSteps` carr
 kind's issue for the seams that serve every kind (the hint copy, the refused-Next log line). Guest handling is not
 here: `CreateIntentPolicy` (Events) alone substitutes sign-in, so this policy only ever decides for a signed-in user.
 
+Since 2026-12-14 the folder also holds `PlaceMapRowText`, a value that is no part of the wizard's decisions:
+what a pick-on-map row says, wherever it stands, which `PlaceMapRowLabel` ([Views](../Views/EGM.md)) draws. It
+was the label's own logic until the row gained a third thing to say (the judges' capture of the coach's
+profile: after the venue's spot was set on the map the row still read "Set the spot on the map").
+
 ## Interface
 
 - `CreationKind` (`lily/Features/Create/Models/CreationKind.swift`): `CaseIterable, Hashable, Sendable`; cases
@@ -52,6 +57,10 @@ here: `CreateIntentPolicy` (Events) alone substitutes sign-in, so this policy on
   `case event(EventDraft.Issue)`, `group(GroupDraft.Issue)`, `tournament(TournamentDraft.Issue)`; `logName: String`
   (the wrapped case's kind-prefixed name for the refused-Next debug line, "group.nameTooShort" since
   2026-11-11 — issue ids only, never user text).
+- `nonisolated struct PlaceMapRowText: Equatable, Sendable` (2026-12-14)
+  [`lily/Features/Create/Models/PlaceMapRowText.swift:PlaceMapRowText`]: `init(placeChosen: Bool, hasSpot: Bool, namesSpot: Bool = false,
+  spotName: String? = nil, isSetOnMap: Bool = false)`; `let title: String`; `let value: String?` (what stands
+  with the title; `nil` under a title that already says the spot is set).
 
 ## Invariants
 
@@ -90,6 +99,14 @@ here: `CreateIntentPolicy` (Events) alone substitutes sign-in, so this policy on
 - The map cases are never in a step list, so the step walk, the progress mark and `pop(to:)` ignore them.
 - `EventDraft.Issue`, `GroupDraft.Issue` and `TournamentDraft.Issue` are `CaseIterable` (the partition exhaustiveness
   tests iterate them); `allCases` keeps each enum's form order.
+- `PlaceMapRowText` (2026-12-14). A spot is set only when the place is chosen and has a spot
+  (`placeChosen && hasSpot`): a proposed spot never counts as a choice. The title is `Create.orPickOnMap`
+  ("Or set the spot on the map") until the place is chosen and `Create.pickOnMap` once it is, except on a row
+  that names its spot whose spot is set and was set on the map, where it is `Create.spotSetOnMap` ("Spot set
+  on the map"). The value is `Create.spotNotSet` while no spot is set; on a row that names no spot,
+  `Create.spotSet` once one is; on a row that names its spot, `spotName`, or without a name `Create.spotSet`,
+  or nothing at all under the title that already says so. A row that names no spot therefore always has a
+  value, and `isSetOnMap` changes nothing on it [`lily/Features/Create/Models/PlaceMapRowText.swift:PlaceMapRowText.init(placeChosen:hasSpot:namesSpot:spotName:isSetOnMap:)`].
 
 ## Side Effects
 
@@ -105,3 +122,6 @@ here: `CreateIntentPolicy` (Events) alone substitutes sign-in, so this policy on
   flags, locked seeds and the eligible-groups fact, every issue case owned by exactly the planned step, the choice
   pages owning none, the gating predicates, the group place gate following the visibility choice, and the
   final-gate equivalence with the whole-draft rule).
+- `lilyTests/Create/PlaceMapRowTextTests.swift` (suite `PlaceMapRowTextTests`, 2026-12-14):
+  `aRowThatNamesNoSpotSaysWhetherOneIsSet`, `aRowThatNamesItsSpotSaysWhatItIsCalled`,
+  `aSpotSetOnTheMapIsSaidInTheTitle`.

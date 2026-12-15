@@ -76,7 +76,7 @@ struct CoachMeetingPointEditingTests {
         #expect(!model.allowsNext(from: .place) && !model.canSubmit && model.allowsNext(from: .hours))
         #expect(model.blockedEarlierStep(before: .preview) == .place)
         #expect(model.blockingMessage(on: .place) == AppBranding.Coaches.Become.message(for: .meetingPointTooLong))
-        #expect(model.editor.draft.placeIssues.isEmpty, "the page's own hint leaves the meeting point to its field")
+        #expect(model.editor.draft.areaIssues.isEmpty, "the page's own hint leaves the meeting point to its field")
 
         model.editor.draft.meetingPoint = Self.point
         #expect(model.allowsNext(from: .place) && model.canSubmit)
@@ -94,6 +94,6 @@ struct CoachMeetingPointEditingTests {
         let stored = try #require(model.storedCoach)
         #expect(stored.meetingPoint == Self.point && stored == flow.store.coach)
         #expect(model.shareLink == CoachShareLink(coachID: stored.id).url && model.shareLink != nil)
-        #expect(model.shareLink?.absoluteString == "https://api.iskra.red/coach/\(TestFixtures.user.id)")
+        #expect(model.shareLink?.absoluteString == "https://iskra.red/coach/\(TestFixtures.user.id)")
     }
 }

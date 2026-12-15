@@ -26,8 +26,25 @@ extension AppDependencies {
         DeleteAccountViewModel(repository: meRepository, session: sessionController, errorCenter: errorCenter, logger: logger)
     }
 
-    /// The caller's own history: past games over the events boundary, finished tournaments over the tournaments one.
-    func makeActivityViewModel() -> ActivityViewModel {
-        ActivityViewModel(events: eventRepository, tournaments: tournamentRepository, errorCenter: errorCenter, logger: logger)
+    /// The caller's own history: past games over the events boundary, finished tournaments over the tournaments one
+    /// and, while the build has `coaches`, the finished coach sessions; without the feature Activity reads and
+    /// shows none.
+    func makeActivityViewModel(coaches: Bool = AppConfig.FeatureFlags.coaches) -> ActivityViewModel {
+        ActivityViewModel(events: eventRepository,
+                          tournaments: tournamentRepository,
+                          sessions: coaches ? makeSessionHistoryReader() : nil,
+                          errorCenter: errorCenter,
+                          logger: logger)
+    }
+
+    /// The finished coach sessions behind Activity: the caller's bookings and own coach off their stores, the
+    /// sessions they gave over the bookings boundary, and a row's way to the session's page, which is the one a
+    /// notice about the booking takes.
+    func makeSessionHistoryReader() -> any SessionHistoryReading {
+        SessionHistoryReader(bookings: myBookings,
+                             coach: myCoach,
+                             repository: bookingRepository,
+                             opener: bookingNotices,
+                             logger: logger)
     }
 }

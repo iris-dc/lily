@@ -116,13 +116,13 @@ struct CoachModelTests {
     /// The draft mirrors the backend's limits, so one that passes never earns a 400.
     @Test func aDraftNamesEveryRuleItBreaks() {
         #expect(CoachDraft.fixture().issues.isEmpty)
-        #expect(CoachDraft().issues == [.typesMissing, .headlineMissing, .offersMissing, .placeNameMissing, .coordinateMissing])
+        #expect(CoachDraft().issues == [.typesMissing, .headlineMissing, .offersMissing, .coordinateMissing])
 
         var draft = CoachDraft.fixture()
         draft.types = [.tennis, .padel, .squash, .golf]
         draft.headline = String(repeating: "a", count: 81)
         draft.about = String(repeating: "b", count: 1001)
-        draft.locationName = String(repeating: "c", count: 121)
+        draft.venueName = String(repeating: "c", count: 121)
         #expect(draft.issues == [.tooManyTypes, .headlineTooLong, .aboutTooLong, .placeNameTooLong])
 
         draft = .fixture()
@@ -141,7 +141,7 @@ struct CoachModelTests {
         #expect(draft.displayName.isEmpty, "the name is the profile's to give, not the stored coach's")
         draft.displayName = TestFixtures.displayName
 
-        #expect(draft == .fixture() && draft.matches(stored), "an edit starts from what is stored")
+        #expect(draft.hasSameContent(as: .fixture()) && draft.matches(stored), "an edit starts from what is stored")
         #expect(CoachDraft(coach: .fixture()).weeklyHours.isEmpty, "a coach read without hours has none to edit")
         draft.headline = "  Club coach for adults  "
         #expect(draft.matches(stored), "stored trimmed")

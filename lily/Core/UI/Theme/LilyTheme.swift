@@ -14,6 +14,9 @@ enum LilyTheme {
         static var sectionTitle: Font { .system(.title2, design: .default, weight: .bold) }
         /// Medium, not semibold: a label inside a capsule already has the capsule's weight around it.
         static var button: Font { .system(.body, design: .default, weight: .medium) }
+        /// The label of a button on a card (`lilyCardButton(_:)`): a size under a screen's own buttons, which
+        /// would crowd a card's lines.
+        static var cardButton: Font { .system(.subheadline, design: .default, weight: .medium) }
         /// The glyph of the floating create button: heavier and larger than button text so it reads from across the screen.
         static var floatingAction: Font { .system(.title2, design: .default, weight: .bold) }
         /// The name line of a row, tile or card over a caption: conversation rows, carousel tiles, the inbox cards, an entry.
@@ -80,8 +83,9 @@ enum LilyTheme {
         GlassSurface(material: .regular.tint(color), underlay: 0)
     }
 
-    /// The selected look of toggling glass controls (map pins, `ChoiceChip`): accent glass with a white label when on,
-    /// the app's plain glass with an ink label when off. A control that is a sport's mark takes the sport fill and the label colour.
+    /// The selected look of toggling glass controls (`ChoiceChip`): accent glass with a white label when on, the app's
+    /// plain glass with an ink label when off. A control that is a sport's mark (a type bubble, a map pin) takes the
+    /// sport fill instead (`sportSelection(isSelected:in:)`) and the label colour.
     static func selectionGlass(isSelected: Bool) -> GlassSurface {
         isSelected ? tintedGlass(.lilyAccent) : glass
     }

@@ -23,6 +23,9 @@ struct CoachesView: View {
     @State private var coaching: CoachingDashboardViewModel
     /// The Coaching pane's packs, kept here for the same reasons: a write that is out outlives a change of pane.
     @State private var coachingPacks: CoachingPacksViewModel
+    /// Find's filter form: the toolbar's button and the section that says the filter is on both show it, and
+    /// it goes with the pane.
+    @State private var filterForm = FindFilterForm()
 
     init(dependencies: AppDependencies, door: CoachDoor) {
         self.dependencies = dependencies
@@ -79,7 +82,8 @@ struct CoachesView: View {
                         .segmentFade(on: navigation.coachesSegment)
                 }
                 .padding(.top, DesignTokens.Spacing.sm)
-                .padding(.bottom, DesignTokens.Spacing.xxl)
+                // What `cardsSettle` counts under a pane's column: the two read one token.
+                .padding(.bottom, DesignTokens.Layout.paneFoot)
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await refresh(navigation.coachesSegment) }
@@ -95,10 +99,14 @@ struct CoachesView: View {
             ProfileCornerButton(dependencies: dependencies)
             if navigation.coachesSegment == .find {
                 ToolbarItem(placement: .topBarTrailing) {
-                    CoachFilterButton(viewModel: coaches, errorCenter: dependencies.errorCenter)
+                    CoachFilterButton(viewModel: coaches,
+                                      errorCenter: dependencies.errorCenter,
+                                      isPresented: $filterForm.isPresented)
                 }
             }
         }
+        // The form's presenter stands on Find alone: with another pane on screen none is left up, or pending.
+        .onChange(of: navigation.coachesSegment) { _, pane in filterForm.paneChanged(to: pane) }
         // A segment that is no longer offered (a sign-out while on it) must not leave the root without a pane.
         .onChange(of: segments) { _, segments in
             if !segments.contains(navigation.coachesSegment) { navigation.coachesSegment = .find }
@@ -114,7 +122,9 @@ struct CoachesView: View {
             CoachFindView(viewModel: coaches,
                           door: door.placement,
                           onBecomeCoach: door.open,
-                          onNotNow: door.putCardAway)
+                          onNotNow: door.putCardAway,
+                          onOpenFilter: { filterForm.isPresented = true })
+                .environment(\.filterFormIsUp, filterForm.isPresented)
         case .mySessions: MySessionsView(dependencies: dependencies)
         case .coaching: CoachingDashboardView(viewModel: coaching, packs: coachingPacks, dependencies: dependencies)
         }

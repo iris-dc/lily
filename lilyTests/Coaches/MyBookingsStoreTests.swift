@@ -11,6 +11,8 @@ struct MyBookingsStoreTests {
     private let harness = CoachHarness()
     private var store: MyBookingsStore { harness.myBookings }
     private var repository: FakeBookingRepository { harness.bookings }
+    /// How often the popup was raised: every report leaves one line.
+    private var reports: Int { harness.logger.count(in: .ui, at: .info, mentioning: "Presenting error") }
 
     private func seed(_ bookings: Booking...) {
         repository.stored = Dictionary(uniqueKeysWithValues: bookings.map { ($0.id, $0) })
@@ -60,6 +62,59 @@ struct MyBookingsStoreTests {
         #expect(store.loadFailed && store.bookings.count == 1 && store.listState == .content)
         #expect(harness.errorCenter.current?.error == .bookingsUnavailable)
         #expect(harness.logger.count(in: .coaches, at: .error, mentioning: "bookings", "failed") == 1)
+    }
+
+    /// A read made beside a screen that shows something else reports nothing, at any change; the next reader that
+    /// is not quiet is told, once.
+    @Test func aQuietReadKeepsItsFailureForTheNextReader() async {
+        seed(.fixture())
+        repository.listError = AppError.bookingsUnavailable
+
+        await store.loadIfStale(quietly: true)
+        harness.changes.recordChange()
+        await store.loadIfStale(quietly: true)
+        #expect(repository.listedRoles == [.booker, .booker] && store.loadFailed)
+        #expect(harness.errorCenter.current == nil && reports == 0, "no popup, at any change")
+        #expect(harness.logger.count(in: .coaches, at: .error, mentioning: "bookings", "failed") == 2)
+
+        await store.loadIfStale()
+        #expect(harness.errorCenter.current?.error == .bookingsUnavailable && reports == 1)
+        await store.loadIfStale()
+        #expect(repository.listedRoles == [.booker, .booker] && reports == 1, "told once, while it waits to ask again")
+    }
+
+    /// A reload asks inside the wait after a failed load, where `loadIfStale` does not; made quietly it reports
+    /// nothing, and aloud it tells its own failure once.
+    @Test func aReloadAsksInsideTheWaitAfterAFailureQuietlyOrAloud() async {
+        repository.listError = AppError.bookingsUnavailable
+        await store.loadIfStale(quietly: true)
+        await store.loadIfStale(quietly: true)
+        #expect(repository.listedRoles == [.booker], "the wait after a failure: nothing is asked")
+
+        await store.reload(quietly: true)
+        #expect(repository.listedRoles == [.booker, .booker] && store.loadFailed && !store.hasLoaded)
+        #expect(harness.errorCenter.current == nil && reports == 0, "a quiet reload reports nothing")
+
+        await store.reload()
+        #expect(repository.listedRoles.count == 3 && reports == 1, "aloud, its own failure and no older one")
+
+        repository.listError = nil
+        await store.reload(quietly: true)
+        #expect(repository.listedRoles.count == 4 && store.hasLoaded && !store.loadFailed)
+    }
+
+    /// A quiet read that answers leaves nothing to tell the next reader.
+    @Test func aQuietReadThatAnswersLeavesNothingToTell() async {
+        repository.listError = AppError.network
+        await store.loadIfStale(quietly: true)
+        repository.listError = nil
+        harness.changes.recordChange()
+
+        await store.loadIfStale(quietly: true)
+        await store.loadIfStale()
+
+        #expect(repository.listedRoles == [.booker, .booker] && !store.loadFailed)
+        #expect(harness.errorCenter.current == nil && reports == 0)
     }
 
     @Test func aGuestHasNoBookingsAndIsAskedNothing() async {

@@ -17,6 +17,9 @@ final class CoachShareViewModel: Identifiable {
     /// True for a moment after a copy, while the button says so.
     var justCopied: Bool { copied.isRaised }
 
+    /// The link for the system's share, which the sheet's Share asks for.
+    var shareRequest: ShareRequest { .coachPage(link, coachID: coachID) }
+
     private let pasteboard: any Pasteboard
     private let logger: any Logging
     private let copied: MomentaryFlag

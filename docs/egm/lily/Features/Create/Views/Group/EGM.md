@@ -22,7 +22,9 @@ to the edit form's.
   capsule (`create-group-description`, `lilyMultilineField`); the caption says what it is for and that it is
   optional, and the shared `OptionalMarker` sits under the field (2026-11-11); owns `descriptionTooLong`.
 - `GroupTypePage<Model>` (`GroupTypePage.swift:GroupTypePage`): the shared `WizardTypePicker` (the third design
-  round, 2026-11-11) — a search field (`create-type-search`) over the compact grid, led by the "Any type" card
+  round, 2026-11-11) — a search field (`create-type-search`) over the compact grid (a honeycomb of type bubbles since 2026-12-13,
+  Core's `TypeBubblePicker`, the page passing `fadesIntoBar: true`; since 2026-12-15 a search keeps the
+  chosen type in sight after its matches, see [the picker's contract](../EGM.md)), led by the "Any type" card
   (`create-type-any`, `DesignTokens.Symbols.anyType`; the per-type cards reuse
   `createEventType(_:)`); picking writes `draft.type` (nil for any) and auto-advances; re-entering shows the current
   choice. No issues by design.
