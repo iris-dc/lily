@@ -16,11 +16,15 @@ import SwiftUI
 /// so a coach's page, two taps further, opens whole. A card that leaves its section (a cancel, a withdrawal, an
 /// answer) fades while the ones under it close the gap, and so does a pack's (`cardsSettle(on:)`). A caller with
 /// packs and no session yet sees the packs, not the empty state. A guest is asked to sign in instead. The first
-/// answer fades in where it was awaited. Scrolling and pull-to-refresh are the root's.
+/// answer fades in where it was awaited. Scrolling and pull-to-refresh are the root's. A landing made for a
+/// request that went through has the page show that request: the heading of the section its card stands in
+/// is brought to the top of the page's room, once (`SentRequest`); any other visit starts where the root does.
 struct MySessionsView: View {
     @State private var viewModel: MySessionsViewModel
     @State private var packs: MyPacksViewModel
     @Environment(\.motion) private var motion
+    /// Asks the page to move in the frame an opened section's cards start moving in.
+    @State private var frameAfter = FrameAfter()
     private let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.Coaches.Sessions
@@ -94,12 +98,20 @@ struct MySessionsView: View {
         let agenda = viewModel.agenda
         return ScrollViewReader { page in
             sections(of: agenda, revealing: { reveal($0, on: page) })
+                .landingShows(landedSection(in: agenda), on: page, then: dependencies.navigation.coachesRequestShown)
         }
     }
 
+    /// The section a landing made for a request has the page show, from when the request's card stands in
+    /// it until the page was asked; `nil` on every other visit.
+    private func landedSection(in agenda: SessionsAgenda) -> SessionsLandingSection? {
+        dependencies.navigation.coachesLandedFor?.section(waiting: agenda.waiting, packs: packs.listings.map(\.id))
+    }
+
     /// The pane's column. A card that leaves its section, or comes into one, moves the ones under it; so do the
-    /// packs, whose answer lands after the sessions'. Where the column grows shorter, the page it stands on is
-    /// not pulled down with it in one frame (`cardsSettle(on:)`).
+    /// packs, whose answer lands after the sessions', and the cards a folding section shows or stops showing.
+    /// Where the column grows shorter, the page it stands on is not pulled down with it in one frame
+    /// (`cardsSettle(on:)`).
     private func sections(of agenda: SessionsAgenda, revealing reveal: @escaping (FoldedSessions) -> Void) -> some View {
         @Bindable var viewModel = viewModel
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
@@ -117,15 +129,17 @@ struct MySessionsView: View {
             }
             if hasPacks {
                 MyPacksSection(viewModel: packs)
+                    .landingPlace(.packs)
                     .transition(.opacity)
             }
             section(Copy.waiting, agenda.waiting, identifier: AccessibilityIdentifiers.sessionsWaiting)
+                .landingPlace(.waiting)
             section(Copy.upcoming, agenda.upcoming, identifier: AccessibilityIdentifiers.sessionsUpcoming)
             ForEach(FoldedSessions.allCases, id: \.self) { folded in
                 FoldedSessionsSection(section: folded, agenda: agenda, viewModel: viewModel, reveal: reveal, card: card)
             }
         }
-        .cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards)
+        .cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards + viewModel.foldedCards(in: agenda))
         // Offered again whenever the cards change; only a coach the session does not hold is asked for.
         .onChange(of: agenda, initial: true) { viewModel.preloadCoaches() }
         .alert(item: $viewModel.confirmation,
@@ -140,11 +154,20 @@ struct MySessionsView: View {
                message: { Text(SessionCancelQuestion(for: $0).message) })
     }
 
-    /// An opened section's first card, brought whole into view by the least the page can move: it moves as
-    /// motion allows, and not at all for a card already in sight.
+    /// An opened section's first card, brought whole into view by the least the page can move, and not at all
+    /// for a card already in sight. Where things may move, the page is asked in the frame after the one that
+    /// builds the cards, the frame they start moving in (`FrameAfter`), so the page and the section it rises
+    /// for run as one. Where nothing moves the page cuts in the frame the section does.
     private func reveal(_ section: FoldedSessions, on page: ScrollViewProxy) {
-        withAnimation(motion.allowsMovement ? .cardsSettle : nil) {
+        guard motion.allowsMovement else {
             page.scrollTo(FirstFoldedCard(section: section))
+            return
+        }
+        frameAfter.run {
+            guard viewModel.fold(of: section).isOpen else { return }
+            withAnimation(.cardsSettle) {
+                page.scrollTo(FirstFoldedCard(section: section))
+            }
         }
     }
 

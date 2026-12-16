@@ -6,16 +6,18 @@ import SwiftUI
 /// "From your pack · 2 left" stands in the price's place, over a switch that pays for this one instead. While
 /// the caller's packs are still being read, neither is known: the price's place is the space the line is awaited
 /// in, the button is off, and what the read answers fades in. The switch is off while the request is out. The
-/// schedule's view model sends it; a refusal shows in the popup mounted here. Once the request went through, the
-/// sheet turns into "Request sent" (`RequestSentPage`) as one change: the form fades into the sent page where it
+/// form is the schedule's (`viewModel`), which sends it; a refusal shows in the popup mounted here. Once the
+/// request went through, the sheet is its host's (`RequestSheetHost`, which the Coaches tab presents it from)
+/// and turns into "Request sent" (`RequestSentPage`) as one change: the form fades into the sent page where it
 /// stands while the sheet grows to its whole height. The fade is the sheet's own, keyed on the request having
 /// gone through, a fade in place under either motion preference; the growth is the system's, of the height
-/// chosen among the two the sheet always offers (`RequestSheetHeight`), under Reduce Motion too, and nothing
-/// of the page under the sheet moves with either. Done there, or one swipe down, closes it, and the view
-/// model leads on once the sheet has gone: a drag that leaves the sent page below its whole height is the
-/// close. A sheet that holds the choice of a pack is not lowered to half, where its card has no room.
+/// chosen among the two the sheet always offers (`RequestSheetHeight`), under Reduce Motion too. Done there,
+/// or one swipe down, closes it over where the host led the caller on to under it: a drag that leaves the
+/// sent page below its whole height is the close. A sheet that holds the choice of a pack is not lowered to
+/// half, where its card has no room.
 /// On a regular width it is a form sheet at its whole height: half of that one cut the line under the button.
 struct CoachRequestSheet: View {
+    let host: SessionRequestSheetHost
     @Bindable var viewModel: CoachScheduleViewModel
     /// The request as the sheet was opened for it: its start and offer do not change while it is up.
     let request: BookingRequest
@@ -32,17 +34,18 @@ struct CoachRequestSheet: View {
     private typealias Copy = AppBranding.Coaches.Request
 
     /// A sheet that opens with the choice of a pack opens at its whole height, not at half and then up.
-    init(viewModel: CoachScheduleViewModel, request: BookingRequest, format: SessionTimeFormat, errorCenter: ErrorCenter) {
-        _viewModel = Bindable(wrappedValue: viewModel)
-        self.request = request
-        self.format = format
+    init(host: SessionRequestSheetHost, standing: SessionRequestStanding, errorCenter: ErrorCenter) {
+        self.host = host
+        _viewModel = Bindable(wrappedValue: standing.form)
+        request = standing.request
+        format = SessionTimeFormat(calendar: standing.form.calendar)
         self.errorCenter = errorCenter
-        _height = State(initialValue: RequestSheetHeight(offersPackChoice: viewModel.offersPackChoice))
+        _height = State(initialValue: RequestSheetHeight(offersPackChoice: standing.form.offersPackChoice))
     }
 
     private var coach: Coach { viewModel.coach }
     private var offer: CoachOffer? { coach.offer(id: request.offerID) }
-    private var isSent: Bool { viewModel.sent != nil }
+    private var isSent: Bool { host.sent != nil }
 
     var body: some View {
         NavigationStack {
@@ -65,7 +68,7 @@ struct CoachRequestSheet: View {
             .tint(Color.lilyAccent)
         }
         .presentationDetents(detents, selection: detent)
-        .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isRequesting || viewModel.isSayingHello)
+        .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isRequesting || host.isHeld)
         .onChange(of: viewModel.offersPackChoice) { raise() }
         .onChange(of: isSent) { raise() }
     }
@@ -93,7 +96,7 @@ struct CoachRequestSheet: View {
     /// The user's drag came to rest. One that ends "Request sent" closes the sheet as Done does; while a
     /// first message is on its way the close is not taken, and the drag is not followed.
     private func dragged(to stand: RequestSheetHeight.Stand) {
-        if height.dragged(to: stand, sent: isSent, held: viewModel.isSayingHello) { viewModel.finishRequest() }
+        if height.dragged(to: stand, sent: isSent, held: host.isHeld) { host.finish() }
     }
 
     /// The sheet holds more than half has room for: it grows to its whole height. The growth is the system's
@@ -104,8 +107,8 @@ struct CoachRequestSheet: View {
     }
 
     @ViewBuilder private var page: some View {
-        if let sent = viewModel.sent {
-            RequestSentPage(model: sent, format: format) { viewModel.finishRequest() }
+        if let sent = host.sent {
+            RequestSentPage(model: sent, format: format) { host.finish() }
         } else {
             form
         }

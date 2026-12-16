@@ -248,7 +248,10 @@ cuts to its new end in one step), and an opened fold brings its first card into 
 `cardsSettle(on:)`, `FoldedSessionsSection`); a week's page of starts is drawn again only for its own starts
 and its own choice, and takes up what was read only while the pages stand (`CoachStartsPage`); a request that
 went through leads on once its sheet has gone from the screen, never under it
-(`CoachScheduleViewModel.requestSheetGone()`); the coach's area field reads the area's name once the area is
+(`CoachScheduleViewModel.requestSheetGone()`);
+(superseded 2026-12-16, the improvements round: the sheet stands above the tab's stack and the caller is led on
+under it, `RequestSheetHost`; the paragraph of that date below)
+the coach's area field reads the area's name once the area is
 chosen (`CoachProfileEditor+Area`); "Place to be agreed" is the one wording for no venue; and what is no news
 lands before the caller's coach is read (`BookingNoticeOpener`; since 2026-12-15 that read is quiet). The
 subdirectories' contracts carry the items under that date.
@@ -265,10 +268,25 @@ field (`CoachProfileEditor+Area`), and the area's name is asked in the app's lan
 [`../../Core/Location/Implementations/EGM.md`](../../Core/Location/Implementations/EGM.md)); on the booking
 page a tap never keeps a start the newest answer holds as taken, "Request sent" never comes to rest at half
 while its close is held (`RequestSheetHeight.dragged(to:sent:held:)`), a sheet raised again is not forgotten
-and a landing never waits for a sheet that cannot say it has gone (`requestSheetGone()`, `close()`), and a
+and a landing never waits for a sheet that cannot say it has gone (`requestSheetGone()`, `close()`),
+(superseded 2026-12-16, the improvements round: `requestSheetGone()` is gone; one sheet stands at a time on its
+host, and a request that went through with its sheet down leads on at once)
+and a
 slide of the weeks runs its course (`WeekPagerDrive`); and on the panes, whatever makes the column shorter at
 the page's end, the page glides to its new end (`cardsSettle(on:over:)`, in Core). The subdirectories'
 contracts carry the items under that date.
+The improvements round (2026-12-15 and 2026-12-16; `docs/notes/coaches.md`, same dates) changed two things, with
+nothing on the wire, after the owner tried the committed build on the phone: "1) Let's add animation to the
+'Called off' and 'Past' sessions so that it expands/shrinks with animation too 2) When I book a session and
+press 'Done' it teleports me to the 'My sessions' window instead of smoothly hiding the panel." The folds of My
+sessions grow open and are drawn in on the clock the pane's cards settle on
+(`MySessionsViewModel.foldedCards(in:)`, `FoldedSessionsSection`). And the sheet of a request, a session's and a
+pack's, is presented once for the Coaches tab from above its stack (`RequestSheetHost` in `State`, behind
+`RequestSheetRaising`, `PackSheetRaising` and `RequestSheetStanding`; `RequestSheetPresenter` on `CoachesTab`):
+a request that went through leads the caller on under its sheet, to My sessions with the request's card in view
+(`SentRequest`), and Done or a swipe are then the sheet's leaving alone. Asked where they should be after Done,
+the owner chose My sessions, uncovered by the panel leaving. The hosts are made in
+`lily/App/AppDependencies+CoachRequest.swift`. The subdirectories' contracts carry the items under those dates.
 
 ## Subdirectories & Boundaries
 
@@ -315,6 +333,9 @@ contracts carry the items under that date.
   quiet read kept, to the screen that asked (`takeUntoldFailure()`); and `BookingNoticeOpening` has a second
   requirement, `openRow(of:as:from:)`, the tap on a session's row in Profile's Activity, which carries the
   row's booking.
+  Since 2026-12-16 (the improvements round): `RequestSheetRaising` and `PackSheetRaising`, where the sheet of a
+  session request and of "Get a pack" stands, above the page the request is made on, and `RequestSheetStanding`,
+  what such a sheet is up for.
 - Models: [`./Models/EGM.md`](./Models/EGM.md) - the `nonisolated`, `Sendable` value types: the wire records
   (`Coach`, `CoachOffer`, `CoachRating`, `WeeklyHours`, `CoachSlot`, `CoachSlots`, `ScheduleDay`, `CoachSchedule`,
   `Booking`, `CoachReview`), the tolerant kinds (`BookingStatus`, `BookingRole`, `ReviewTag`), the `Encodable`
@@ -397,6 +418,9 @@ contracts carry the items under that date.
   as it stood when a cancel's question named it; `CoachDraft.storedMeetingPoint` and `meetingPointIsTyped`,
   by which `pickArea(_:)` clears the meeting point of a venue it replaces; and
   `RequestSheetHeight.dragged(to:sent:held:)`.
+  Since 2026-12-16 (the improvements round): `SentRequest`, a request that went through, by what now waits for
+  the coach (`.session(id:)`, `.pack(id:)`), and `SessionsLandingSection`, the section of My sessions a landing
+  made for it brings to the top of the page.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteCoachRepository`,
   `RemoteMyCoachRepository` and `RemoteBookingRepository` over `APIClient` on the `/api/coaches`, `/api/me/coach`,
   `/api/me/bookings` and `/api/bookings` routes; the in-memory `MockCoachRepository` (one instance behind all three
@@ -476,6 +500,11 @@ contracts carry the items under that date.
   `MyCoachStore` take `quietly:` on their two reads and hand it to their loaders, so a quiet read reports
   nothing and its failure is told by the next read that is not quiet (since 2026-12-15: unless the screen
   that asked quietly took it; both stores hand it over once, `takeUntoldFailure()`).
+  Since 2026-12-16 (the improvements round): `RequestSheetHost`, the app-lifetime presentation of a request's
+  sheet above the Coaches stack, one for a session's request (`SessionRequestSheetHost`) and one for "Get a
+  pack" (`PackRequestSheetHost`). Raised by the page the request is made on, it says "Request sent", leads the
+  caller on under itself once it stands whole, leaves over My sessions on Done or a swipe, yields to a screen
+  shown under it and then leads nowhere, and goes with the session.
 - Services: [`./Services/EGM.md`](./Services/EGM.md) - since slice Y5 (2026-12-07), `BookingNoticeOpener`, the
   `BookingNoticeOpening` behind the inbox's booking cards, a tapped notification and a conversation's request
   card: it marks everything of coaches stale, loads the caller's coach for a coach's notice and lands the shell
@@ -550,6 +579,9 @@ contracts carry the items under that date.
   conversation it opens (the starter opens one at a time). Since 2026-12-11 (Phase 2): `RequestSentModel` (what
   a request's sheet shows once the request went through, and "Say hello"), which `CoachScheduleViewModel` holds
   as `sent` and whose closing leads on once (`finishRequest()`, `requestSheetClosed(holding:)`);
+  (superseded 2026-12-16, the improvements round: the page hands `sent` to the sheet's host, which leads on
+  under the sheet; `finishRequest()` is gone, and `requestSheetClosed()` is the host's word for a form closed
+  unsent)
   `ApproveInviteViewModel` (the invitation's sheet: the field, the switch that keeps or removes the usual text,
   the approval through the screen that raised it), raised by `CoachingDashboardViewModel.askToApprove(_:)` and
   `SessionPageViewModel.askToApprove()` through `inviting`; `CoachShareViewModel` (the share sheet: the link,
@@ -563,7 +595,10 @@ contracts carry the items under that date.
   `SessionPageViewModel+Confirmations.swift`); `CoachingDashboardViewModel` draws a coach-side answer in place
   of its list's older copy and counts requests and proposals alike (`waitingCount(at:)`). Since 2026-12-12
   (Phase 4): `PackRequestViewModel` ("Get a pack": one request under the id the device keeps for it, the
-  sheet turning into "Request sent", its closing leading on once); `MyPacksViewModel` ("My packs": the
+  sheet turning into "Request sent", its closing leading on once);
+  (superseded 2026-12-16, the improvements round: the sheet is its host's, which leads on under it; the model
+  says only that the request went through)
+  `MyPacksViewModel` ("My packs": the
   listings, Close and Withdraw after their question, "Book a session" pushing the coach's schedule with the
   pack's offer chosen); `CoachingPacksViewModel` (the Coaching pane's pack requests and held packs off the
   store's coach side, approve, decline and close); `CoachingPaneReads` (the pane's bookings and packs as one
@@ -583,8 +618,16 @@ contracts carry the items under that date.
   `Coach.shownDistance(from:)`. Since 2026-12-15 (the last wave): `MySessionsViewModel.cancel(_:)` and
   `SessionPageViewModel` (`cancelAsked`) send a cancel only while the booking stands as asked; `select(_:)`
   on both pages of starts ends with `dropChoiceIfGone()`; `CoachScheduleViewModel.requestSheetGone()` reads
-  again whether a sheet stands, `close()` clears it and `beginRequest()` refuses once booked; and
+  again whether a sheet stands, `close()` clears it and `beginRequest()` refuses once booked;
+  (superseded 2026-12-16, the improvements round: `requestSheetGone()` and the flag it read are gone;
+  `beginRequest()` still refuses once booked)
+  and
   `CoachProfileEditor.nameArea()` replaces the name a save put in the area's field.
+  Since 2026-12-15 (the improvements round): `MySessionsViewModel.foldedCards(in:)`, the cards the folding
+  sections draw, which the pane's column settles on. Since 2026-12-16 (the same round): `CoachScheduleViewModel`
+  and `PackRequestViewModel` present no sheet and lead nowhere themselves: they hand a request that went through
+  to the sheet's host (`sheet`), `PackRequestViewModel` is what stands on its sheet (`RequestSheetStanding`),
+  and a schedule page whose request led nowhere stands again (`requestLedNowhere()`).
 - Views: [`./Views/EGM.md`](./Views/EGM.md) - `CoachesTab` and its root `CoachesView`, `CoachFindView` with
   `CoachCard`, `CoachFilterButton` and `CoachFilterSheet`, `CoachPageView` with its sections, `CoachReviewsView`;
   since slice Y3 (2026-12-07) `CoachScheduleView` with `CoachOfferControl`, the week grid's views
@@ -674,6 +717,12 @@ contracts carry the items under that date.
   by `withCardsSettle`; the weeks' pager lets a slide the model asked for run its course
   (`WeekPagerDrive.slideEnded(headingTo:)`); and the request's sheet tells `RequestSheetHeight` when its
   close is held.
+  Since 2026-12-15 (the improvements round): `FoldedSessionsSection` uncovers its cards from the heading down in
+  a clipped room that stays in place, and draws them in on close, on the settle's clock. Since 2026-12-16 (the
+  same round): `CoachesTab` presents the request's sheet and "Get a pack" from above its stack
+  (`requestSheet(of:content:)`, `RequestSheetPresenter.swift`), `CoachRequestSheet` and `PackRequestSheet` read
+  their host, the schedule page and the coach's page present neither, and My sessions brings the section of the
+  request it was landed for to the top of the page, once (`SessionsLandingReveal.swift`).
 
 ## Invariants
 
@@ -909,7 +958,11 @@ contracts carry the items under that date.
   (`CoachFilterButton`, which mounts `.errorPopup` on it), the shared sign-in sheet raised from a coach's page
   and, since slice Y3, from My sessions' guest prompt (`GuestSignInPrompt`), and, since slice Y3, the request
   sheet on the schedule page (`CoachRequestSheet`, the popup mounted and the swipe locked while the request is
-  out through `lilyFormSheet(errorCenter:lockedWhile:)`). The confirmation of a confirmed session's cancel is
+  out through `lilyFormSheet(errorCenter:lockedWhile:)`).
+  (Superseded 2026-12-16, the improvements round: the request's sheet and "Get a pack" are presented by
+  `CoachesTab`, from above its stack, not by the schedule page or the coach's page; neither presents another
+  sheet.)
+  The confirmation of a confirmed session's cancel is
   the app's centred alert, not a sheet
   (`[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.agenda]`). Since slice Y4 the root presents
   one item, `CoachesSheet`, through the shared `wizardPresenter` (since 2026-12-11 the tab presents it, from
@@ -987,6 +1040,10 @@ contracts carry the items under that date.
   `onBooked` (`requestSheetClosed(holding:)`), which is the landing on My sessions; a request that went through
   after its sheet had closed leads on at once. While a first message is on its way Done's tap is dropped and
   the sheet's swipe is locked (`isSayingHello`).
+  (Superseded 2026-12-16, the improvements round: Done and a swipe are the sheet's leaving alone, over My
+  sessions, where the caller was led on under the sheet; the page keeps no `onBooked`, `finishRequest()` or
+  `isSayingHello`, and a first message holds the sheet through its host's `isHeld`. The items of that date at
+  the end of this section.)
 - A message a session's screen sends goes through `SessionMessaging.send(_:about:as:)` alone (2026-12-11,
   Phase 2), as one ordinary message into the direct conversation with the other side
   (`[lily/Features/Coaches/Services/SessionMessenger.swift:SessionMessenger.send]`, over `ConversationStarting`
@@ -1342,7 +1399,12 @@ contracts carry the items under that date.
   onto a week not yet read, the week arrives with the head of its days and its starts fade in once the
   pages stand. The legend stands outside what slides, and the rows fade under the head of the day columns
   by as much as has scrolled under it (`[lily/Features/Coaches/Views/CoachStartsPage.swift:CoachStartsRows]`).
-- A request that went through leads on once its sheet has gone (2026-12-14, after the judges looked). The
+- A request that went through leads on once its sheet has gone (2026-12-14, after the judges looked).
+  (Superseded 2026-12-16, the improvements round: the sheet is presented from above the stack the landing
+  replaces, so the caller is led on under it and the sheet leaves over My sessions; only a sent page the system
+  took down before that leads on once the sheet has gone, and the host does it. The items of that date at the
+  end of this section.)
+  The
   landing builds the tab's root anew, and a stack replaced under a sheet that was still up was drawn by the
   sheet's closing: a black screen after a swipe on "Request sent". The sheet reports through its `onDismiss`
   and the view model leads on one turn later (since 2026-12-15 a page that closed leads on without that
@@ -1423,6 +1485,10 @@ contracts carry the items under that date.
   page whose request went through opens no other
   (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone()]`,
   `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.beginRequest()]`).
+  (Superseded 2026-12-16, the improvements round: `requestSheetGone()` is gone. One sheet stands at a time on
+  its host, a request the sheet cannot be raised for is let go, a request that went through with its sheet down
+  leads on at once, and a page whose request went through still opens no other, unless the request led nowhere
+  and the page stands again.)
   A slide of the weeks the model asked for runs its course: a week shown meanwhile is kept and the pages go
   on from where the slide comes to rest, and a slide's end ends its own heading alone
   (`[lily/Features/Coaches/Views/CoachWeekPager.swift:WeekPagerDrive.slideEnded(headingTo:)]`).
@@ -1439,11 +1505,80 @@ contracts carry the items under that date.
 - Known and left (2026-12-15, the last wave), each open and none decided: two quick taps on a week's arrow
   are two slides with a stand between them (0.36 s in the round's films), since a slide runs its course;
   0.5 to 0.8 s pass between "Request sent" closing and My sessions standing, which is the landing's own
-  cost (simulator, debug build); a tap on a row of Activity still waits on a simulator, for the landing's
+  cost (simulator, debug build);
+  (superseded 2026-12-16, the improvements round: the landing happens under the sheet, so nothing is waited for
+  after it closes)
+  a tap on a row of Activity still waits on a simulator, for the landing's
   own drawing and for no read; a session opened from a conversation's card cuts in with no push, and the tab
   bar shows until it fades (the item of 2026-12-14 above, unchanged); and a notice tapped while the
-  request's sheet stands on the schedule page was not filmed. That the weeks land "in jumps" in some films
+  request's sheet stands on the schedule page was not filmed.
+  (Superseded 2026-12-16, the improvements round: now decided and pinned: the sheet yields to the notice's
+  screen and its request leads nowhere. Still not filmed.)
+  That the weeks land "in jumps" in some films
   is recorded in `docs/notes/coaches.md` as the recorder's doing, to be confirmed on a phone.
+- The folds of My sessions move with the pane's cards (2026-12-15, the improvements round: the folds; the owner:
+  "Let's add animation to the 'Called off' and 'Past' sessions so that it expands/shrinks with animation too").
+  Which cards the folding sections draw is part of what the pane's column settles on
+  (`[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.foldedCards(in:)]`), so a
+  section opened, folded, shown longer or shorter is one change on one clock, the settle's, and the heading's
+  tap is a plain change of the model. The section's cards are uncovered from the heading down and drawn in on
+  close, in a room that is clipped and stays in place
+  (`[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection]`,
+  `[lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.foldClipRoom]`); where nothing may move the
+  section stands in one frame. Two taps on a heading end where two taps always end, a folded section folded
+  (`lily/Core/UI/Layout/ListFold.swift:ListFold`). This supersedes, for these two sections, a fold that opened
+  and closed in one frame; Coaching's "Recent sessions", Activity's "Show more" and the sport picker's fold are
+  left as they were. What the section draws and how the page follows it is [`./Views/EGM.md`](./Views/EGM.md)
+  under the same date.
+- The sheet of a request stands above the Coaches stack, and a request that went through leads on under it
+  (2026-12-16, the improvements round: the request's sheet; the owner: "When I book a session and press 'Done'
+  it teleports me to the 'My sessions' window instead of smoothly hiding the panel", and, asked where they
+  should be after Done, My sessions, uncovered by the panel leaving). One host per kind of request presents the
+  sheet from `CoachesTab`, outside the stack's identity, so nothing done to the stack takes the sheet down
+  (`[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost]`,
+  `lily/Features/Coaches/Views/RequestSheetPresenter.swift`); every route to a coach's page lands on the Coaches
+  stack, so the tab is the lowest place above what the landing replaces. The page a request is made on raises
+  the sheet and hands over when the request went through
+  (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest]`,
+  `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.submit]`, behind
+  `[lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising]` and
+  `[lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising]`). The order is the host's alone:
+  the caller is led on under the sheet `DesignTokens.Duration.requestSheetGrowth` (0.7 s) after the answer, once
+  "Request sent" stands whole; Done and a swipe are then the sheet's leaving, and nothing else; Done tapped
+  sooner leads on first and closes the sheet a frame later; a swipe sooner leads on once the sheet has gone, one
+  turn after the view's word (`[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.say]`,
+  `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.finish]`,
+  `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sheetGone]`). A request leads on at most
+  once. The hosts are made, and given where they lead, in `lily/App/AppDependencies+CoachRequest.swift`.
+- A request's sheet that yields leads nowhere (2026-12-16, the improvements round: the request's sheet). A
+  notice's page or an invite link's sheet lowers the request's sheet with the shell's sheets
+  (`[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.yield]`), and the caller is where that
+  screen is: an answer that arrives after it is in the lists and moves nobody, a refusal is still told once, and
+  a sent page whose caller was not yet led on leads nowhere; the schedule page the request was made on then
+  stands again, reads anew and takes another request
+  (`[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere]`).
+  "Get a pack" goes down with its coach's page, and when the coach no longer offers the pack
+  (`[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(goneCoach:)]`,
+  `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(outdatedBy:)]`). The
+  sheet goes with the session, and an answer after the session's end lands nobody
+  (`[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sessionDidEnd]`). One sheet stands at a
+  time on a host, and a request the sheet cannot be raised for is let go
+  (`[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.raise]`,
+  `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.beginRequest]`).
+- The landing shows what was requested (2026-12-16, the improvements round: the request's sheet). A landing made
+  for a request carries it, the booking's id or the pack's
+  (`[lily/Features/Coaches/Models/SentRequest.swift:SentRequest]`), and My sessions brings the heading of the
+  section its card stands in to the top of the page, once, as soon as the card is there: under the sheet the
+  page cuts to it, and the sheet uncovers it in place
+  (`[lily/Features/Coaches/Models/SentRequest.swift:SentRequest.section(waiting:packs:)]`,
+  `lily/Features/Coaches/Views/SessionsLandingReveal.swift`). An ordinary visit scrolls nowhere.
+- Known and left (2026-12-16, the improvements round), each for the phone, where nothing of the round is
+  recorded as seen: a Done tapped while the landing's work runs (about 0.6 s on the simulator) waits for it;
+  after a swipe the sheet's top stands 0.15 to 0.39 s at the foot of the screen, the system ending the drag in
+  one main-thread turn before its finishing animation; on a regular width the page behind the form sheet changes
+  in one frame, dimmed; VoiceOver and the keyboard shortcuts under the sheet were not checked; the raising
+  interfaces still name the two view models; and a notice tapped while a request's sheet stands is pinned by
+  unit tests and not filmed.
 
 ## Verification
 
@@ -1569,7 +1704,10 @@ contracts carry the items under that date.
   message too many), `CoachScheduleRequestTests` (`aRequestThatLandsSaysSoOnItsSheetAndDoneLeadsOnOnce`,
   `aSwipeDownOnRequestSentLeadsOnToo`, `doneWaitsForAFirstMessageThatIsOnItsWay`,
   `aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`,
-  `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`), `SessionMessengerTests`
+  `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`),
+  (superseded 2026-12-16, the improvements round: the first of these is `aRequestThatLandsSaysSoOnItsSheet` and
+  `aSwipeDownOnRequestSentLeadsOnToo` is removed; the item of that date at the end of this section)
+  `SessionMessengerTests`
   (`aMessageGoesIntoTheConversationAndTheNextCostsItsSendAlone`, `theCoachsMessageGoesToWhoeverBooked`,
   `wordsThatDidNotGoAreSentAgainUnderTheSameId`, `aMessageThatFailedAnswersWhatFailedIt`,
   `nothingIsSentWhereNoConversationIsOfferedOrOpens`, `aSecondMessageWhileOneIsOnItsWayIsDropped`) and, through
@@ -1806,7 +1944,10 @@ contracts carry the items under that date.
     (`aStartTheNewestAnswerHoldsAsTakenIsNoChoice`), `RequestSheetHeightTests`
     (`theSentPageNeverRestsAtHalfWhileItsCloseIsHeld`), `CoachScheduleLandingTests` (five tests, with
     `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten` and
-    `aRequestThatWentThroughAfterItsPageClosedLeadsOnWithoutTheSheetsWord`), `WeekPagerTests`
+    `aRequestThatWentThroughAfterItsPageClosedLeadsOnWithoutTheSheetsWord`),
+    (superseded 2026-12-16, the improvements round: three tests, the first of these removed and the second
+    renamed `…LeadsOnAtOnce`; the item of that date at the end of this section)
+    `WeekPagerTests`
     (`aSlidesEndEndsItsOwnHeadingAlone`, `aWeekShownDuringASlideIsFollowedWhereTheSlideComesToRest`), and the
     UI walk `LilyCoachBookingTests.testAWeekReadWhileThePagesMovedIsDrawnOnceTheyStand`.
   - The panes: `CardsSettleTests`, `FootHoldTests` and `HeldFootLayoutTests` (`lilyTests/UI`), and the UI
@@ -1820,3 +1961,33 @@ contracts carry the items under that date.
     `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`), and their numbers are the
     notes'. What is known and left is listed once, under Invariants. Nothing of the wave is recorded here
     as seen on a phone.
+- (2026-12-15 and 2026-12-16, the improvements round) Under `./scripts/ci.sh unit` and `./scripts/ci.sh ui`; the
+  suites were read, not run, and no pass and no numbers are recorded here.
+  - The folds: `MySessionsFoldTests.theColumnIsToldWhichFoldedCardsAreDrawn`; `FoldedSessionsSectionTests`
+    (`aFoldedSectionIsItsHeadingAndAnOpenedOneTakesItsRoomInOneStep`,
+    `showMoreAndShowLessGiveTheSectionItsRoomInOneStep`,
+    `aSecondTapBeforeTheFirstHasRunOutLeavesTheSectionFolded`), in `lilyTests/Coaches`; and, in `lilyTests/UI`,
+    `ListFoldTests.twoTapsInARowEndWhereTwoTapsAlwaysEnd` and `FrameAfterTests`.
+  - The request's sheet, in `lilyTests/Coaches`: `RequestSheetHostTests` (nine tests), `PackSheetHostTests`
+    (eleven), `RequestSheetYieldTests` (six), `RequestSheetPresenterTests` (two), `CoachScheduleLandingTests`
+    (three), `SentRequestTests` (two) and `SessionsLandingRevealTests` (three); `AppNavigationRequestSheetTests`
+    (five, `lilyTests/Navigation`); and, in `lilyTests/App`, `AppDependenciesRequestSentTests` (six) and
+    `AppDependenciesPlayerPackTests` (seven). What each pins is in the subdirectories' contracts under the same
+    date.
+  - Renamed or removed against the corrections round:
+    `CoachScheduleRequestTests.aRequestThatLandsSaysSoOnItsSheetAndDoneLeadsOnOnce` is
+    `aRequestThatLandsSaysSoOnItsSheet`;
+    `PackRequestViewModelTests.aRequestThatLandsSaysSoOnItsSheetAndItsClosingLeadsOnOnce` is
+    `aRequestThatLandsSaysSoOnItsSheet`;
+    `CoachScheduleLandingTests.aRequestThatWentThroughAfterItsPageClosedLeadsOnWithoutTheSheetsWord` is
+    `aRequestThatWentThroughAfterItsPageClosedLeadsOnAtOnce`; and `aSwipeDownOnRequestSentLeadsOnToo`,
+    `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten` and
+    `aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone` are removed, their cases being the
+    host's suites' now.
+  - On screen: the walks `passRequestSent` (`lilyUITests/LilyUITestCase+RequestSent.swift`) and
+    `passPackRequestSent` (`lilyUITests/LilyCoachesTests+Packs.swift`) assert My sessions under the sheet before
+    Done and the request's card hittable after it.
+  - The films of the round and their numbers are in the round's folder
+    (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-15-improvements/`) and in `docs/notes/coaches.md`,
+    all from a simulator. What is known and left is listed once, under Invariants. Nothing of the round is
+    recorded here as seen on a phone.

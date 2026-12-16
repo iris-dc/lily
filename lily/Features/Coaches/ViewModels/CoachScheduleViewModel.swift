@@ -12,9 +12,10 @@ import Observation
 /// screen: another offer lets it go, and so does an answer that no longer offers it, or an offer whose length or
 /// price the coach changed, either of which also closes the request sheet. A read refused because the offer or
 /// the coach is gone (the page was opened on a copy of the coach that is no longer true) reads the coach again:
-/// the page shows what they offer now, or closes when they are gone or take no bookings. A request that went
-/// through keeps its sheet,
-/// which then says so (`sent`), and nothing read later closes that sheet or the page under it. The week of starts
+/// the page shows what they offer now, or closes when they are gone or take no bookings. The request's sheet is
+/// not the page's: it stands above the tab's stack (`RequestSheetRaising`), raised for a request and taken down
+/// with it. A request that went through hands that sheet what it then says (`sent`), and nothing read later
+/// closes the sheet; the caller is led on from there, which leaves this page. The week of starts
 /// is drawn through `CoachStartsPicking`, as the page where a session's new time is picked draws its own. The
 /// caller's packs are read with the starts: a session of an offer they hold a pack of is taken from that pack
 /// unless they say otherwise, whenever the packs answer (`+Pack`).
@@ -25,6 +26,8 @@ final class CoachScheduleViewModel: CoachStartsPicking {
         let offerID: String?
         let week: CalendarDay
         let version: Int
+        /// How often the page stood again after a request that led nowhere.
+        let returns: Int
     }
 
     private(set) var coach: Coach
@@ -33,19 +36,18 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     private(set) var offer: CoachOffer?
     private(set) var week: WeekSpan
     private(set) var selectedStart: Date?
-    /// The request the sheet fills, `nil` while no sheet is up; SwiftUI clears it when the sheet is swiped away.
+    /// The request the caller fills on its sheet, `nil` while none is asked for. One that is let go unsent is
+    /// kept for the next Continue on the same session, and its sheet goes down.
     var request: BookingRequest? {
         didSet {
-            if request != nil { requestSheetStands = true }
-            if let oldValue, request == nil { requestSheetClosed(holding: oldValue) }
+            guard let oldValue, request == nil else { return }
+            if sent == nil { lastRequest = oldValue }
+            sheet.takeDown(oldValue)
         }
     }
-    /// The request's sheet is on screen or on its way off it: from its request to the view's word that it has gone.
-    @ObservationIgnored var requestSheetStands = false
-    /// The booking the caller is led on with once the request's sheet has gone.
-    @ObservationIgnored var landing: Booking?
     var isRequesting = false
-    /// What the sheet shows once its request went through; set once, since the page is left after it.
+    /// What the sheet says once its request went through, handed to the sheet's host. The page is left after
+    /// it, or stands again without it (`requestLedNowhere()`).
     var sent: RequestSentModel?
     /// The coach is gone or takes no bookings any more: the page closes, and nothing here is read again.
     private(set) var isClosed = false
@@ -55,8 +57,10 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     var lastRequest: BookingRequest?
     /// The coach-changes version the coach on screen was read at; the opener's copy counts as read when it was handed over.
     private var coachVersion: Int
-    /// The request went through and the caller is being led on: nothing here is worth another read.
+    /// The request went through and the caller is being led on: nothing here is worth another read, unless
+    /// the page is told that it led nowhere.
     var hasBooked = false
+    private var returns = 0
     /// The request the caller chose to pay for by itself; any other is taken from their pack of the offer.
     var singlyPaidRequestID: String?
     /// The reads of the caller's packs that are out: until they answer, what a request is paid from is open.
@@ -76,7 +80,8 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     let messaging: (any SessionMessaging)?
     let logger: any Logging
     let now: () -> Date
-    let onBooked: @MainActor (Booking) -> Void
+    /// Where the request's sheet stands: above this page, which a request that went through leaves under it.
+    let sheet: any RequestSheetRaising
 
     /// `offerID` is the offer the page opens on (a pack's own, from its card); without one, or with one the
     /// coach no longer has, it opens on the coach's first.
@@ -92,7 +97,7 @@ final class CoachScheduleViewModel: CoachStartsPicking {
          logger: any Logging,
          calendar: Calendar = .current,
          now: @escaping () -> Date = { .now },
-         onBooked: @escaping @MainActor (Booking) -> Void = { _ in }) {
+         sheet: any RequestSheetRaising) {
         self.coach = coach
         self.repository = repository
         self.writer = writer
@@ -104,13 +109,13 @@ final class CoachScheduleViewModel: CoachStartsPicking {
         self.logger = logger
         self.calendar = calendar
         self.now = now
-        self.onBooked = onBooked
+        self.sheet = sheet
         offer = offerID.flatMap { coach.offer(id: $0) } ?? coach.offers.first
         week = WeekSpan(containing: now(), calendar: calendar)
         coachVersion = changes.version
     }
 
-    var loadKey: LoadKey { LoadKey(offerID: offer?.id, week: week.first, version: changes.version) }
+    var loadKey: LoadKey { LoadKey(offerID: offer?.id, week: week.first, version: changes.version, returns: returns) }
 
     var coachZone: TimeZone { coach.zone }
 
@@ -241,9 +246,21 @@ extension CoachScheduleViewModel {
         selectedStart = nil
         request = nil
         lastRequest = nil
-        // The page this pops takes the sheet with it: nobody is left to say the sheet has gone.
-        requestSheetStands = false
         isClosed = true
+    }
+
+    /// The request went through and the caller was led nowhere: its sheet had yielded to a screen they asked
+    /// for, and this page is where they find themselves when they come back. It stands as before a request
+    /// and reads again, so the start just asked for shows as taken.
+    func requestLedNowhere() {
+        guard hasBooked else { return }
+        hasBooked = false
+        sent = nil
+        selectedStart = nil
+        request = nil
+        lastRequest = nil
+        returns += 1
+        logger.info(.coaches, "The request made of coach \(coach.id) led nowhere; the schedule stands again")
     }
 
     /// The coach as just read. The chosen offer follows its id; when its length or price is no longer what the

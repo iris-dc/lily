@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import lily
 
-/// When a request that went through leads the caller on: once its sheet has gone from the screen, never under
-/// it, whoever closed the sheet and whenever the answer came.
+/// A request that went through with its sheet already down: the page that closed the sheet (its start was
+/// taken, its coach paused) has nothing to say it on, and the caller is led on at once, with no sheet up.
 @MainActor
 struct CoachScheduleLandingTests {
     private typealias Harness = CoachScheduleHarness
@@ -19,44 +19,9 @@ struct CoachScheduleLandingTests {
         return viewModel
     }
 
-    /// A swipe down on "Request sent" clears the sheet's request as Done does, and the caller is led on all the
-    /// same; the system may clear the request and say the sheet has gone in one update, and the landing is not
-    /// within it. The page, which is being left, opens no other request.
-    @Test func aSwipeDownOnRequestSentLeadsOnToo() async {
-        let viewModel = await makeRequesting()
-        await viewModel.submitRequest()
-
-        viewModel.request = nil
-        viewModel.requestSheetGone()
-        #expect(harness.booked.values.isEmpty, "not within the update that cleared the sheet's request")
-        await drain()
-        #expect(harness.booked.values.count == 1)
-
-        viewModel.beginRequest()
-        #expect(viewModel.request == nil && harness.booked.values.count == 1)
-    }
-
-    /// Cancel, then Continue before the form's sheet has gone: the sheet is raised again, and the word that
-    /// the first one has gone does not forget it. A request sent from it leads on once its own sheet has gone.
-    @Test func aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten() async throws {
-        let viewModel = await makeRequesting()
-        viewModel.request = nil
-        viewModel.beginRequest()
-        let id = try #require(viewModel.request?.clientBookingId)
-        viewModel.requestSheetGone()
-
-        await viewModel.submitRequest()
-        viewModel.finishRequest()
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.isEmpty, "the sheet that was raised again is leaving")
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(harness.booked.values.map(\.id) == [id])
-    }
-
-    /// The coach paused while the request was out and the page closed, its sheet with it: nobody says that
-    /// sheet has gone. The request went through all the same, and its answer leads on at once.
-    @Test func aRequestThatWentThroughAfterItsPageClosedLeadsOnWithoutTheSheetsWord() async throws {
+    /// The coach paused while the request was out and the page closed, its sheet with it. The request went
+    /// through all the same, and its answer leads on at once.
+    @Test func aRequestThatWentThroughAfterItsPageClosedLeadsOnAtOnce() async throws {
         let viewModel = await makeRequesting()
         let id = try #require(viewModel.request?.clientBookingId)
         harness.writes.requestHold.isEnabled = true
@@ -65,15 +30,19 @@ struct CoachScheduleLandingTests {
         harness.repository.coaches[harness.coach.id] = .fixture(offers: [Harness.lesson], listed: false)
         harness.coaching.changes.recordChange()
         await viewModel.load()
-        #expect(viewModel.isClosed && viewModel.request == nil && harness.booked.values.isEmpty)
+        #expect(viewModel.isClosed && viewModel.request == nil && harness.sheet.presented == nil)
+        #expect(harness.booked.values.isEmpty)
 
         harness.writes.requestHold.release()
         await submit.value
-        #expect(harness.booked.values.map(\.id) == [id])
+        #expect(harness.booked.values.count == 1 && harness.ledOnUnderSheet.values.isEmpty)
+        let logger = harness.coaching.logger
+        #expect(logger.count(in: .coaches, at: .info, mentioning: "sheet of request \(id) was down when it went through") == 1)
     }
 
     /// The grid shows the start taken and closes the sheet while the request is still out, so its answer has no
-    /// sheet to say it on: with the sheet gone the caller is led on at once, and once.
+    /// sheet to say it on: the caller is led on at once, and once. The page, which is being left, opens no
+    /// other request.
     @Test func aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce() async throws {
         let viewModel = await makeRequesting()
         let id = try #require(viewModel.request?.clientBookingId)
@@ -83,54 +52,49 @@ struct CoachScheduleLandingTests {
         #expect(viewModel.isRequesting && bookings.requests.count == 1)
 
         harness.coaching.changes.recordChange()
-        harness.answer([CoachSlot(startsAt: Harness.tuesdayAtFour, free: false)])
+        harness.answer([CoachSlot(startsAt: Harness.tuesdayAtFour, free: false),
+                        CoachSlot(startsAt: Harness.saturdayAtNine, free: true)])
         await viewModel.load()
         #expect(viewModel.request == nil && viewModel.selectedStart == nil, "the grid closed the sheet under the request")
-        #expect(harness.booked.values.isEmpty && viewModel.sent == nil)
-        viewModel.requestSheetGone()
+        #expect(harness.sheet.presented == nil && harness.booked.values.isEmpty && viewModel.sent == nil)
 
         harness.writes.requestHold.release()
         await submit.value
 
         #expect(viewModel.request == nil && viewModel.sent == nil && !viewModel.isRequesting && !viewModel.isClosed)
-        #expect(harness.booked.values.map(\.id) == [id] && harness.coaching.myBookings.booking(id: id)?.status == .pending)
+        #expect(harness.booked.values.count == 1 && harness.coaching.myBookings.booking(id: id)?.status == .pending)
+        #expect(harness.ledOnUnderSheet.values.isEmpty && harness.sheet.sent == nil)
         let logger = harness.coaching.logger
-        #expect(logger.count(in: .coaches, at: .info, mentioning: "Request \(id) went through after its sheet closed") == 1)
+        #expect(logger.count(in: .coaches, at: .info, mentioning: "sheet of request \(id) was down when it went through") == 1)
         #expect(!logger.hasLine(in: .coaches, mentioning: "sent page of request"), "no page said it was sent")
         #expect(harness.presentedError == nil)
 
+        viewModel.tap(Harness.saturdayAtNine)
+        viewModel.beginRequest()
+        #expect(viewModel.selectedStart == Harness.saturdayAtNine && viewModel.request == nil && harness.sheet.presented == nil,
+                "another start chosen meanwhile opens no second request: the page is being left")
         harness.coaching.changes.recordChange()
         await viewModel.load()
-        viewModel.finishRequest()
-        viewModel.requestSheetGone()
+        await harness.tapDone()
+        harness.sheet.sheetGone()
         await drain()
         #expect(harness.booked.values.count == 1, "nothing leads on a second time")
     }
 
-    /// The same answer while the sheet the grid closed is still on its way off the screen: the caller is led
-    /// on when it has gone, not under it.
-    @Test func aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone() async throws {
-        let viewModel = await makeRequesting()
-        let id = try #require(viewModel.request?.clientBookingId)
-        harness.writes.requestHold.isEnabled = true
-        let submit = Task { await viewModel.submitRequest() }
-        await settle { harness.writes.requestHold.isHolding }
-        harness.coaching.changes.recordChange()
-        harness.answer([CoachSlot(startsAt: Harness.tuesdayAtFour, free: false),
-                        CoachSlot(startsAt: Harness.saturdayAtNine, free: true)])
-        await viewModel.load()
+    /// One sheet stands at a time: a request asked for while another's sheet is up is let go, so the page's
+    /// next Continue is not turned away by a request that has no sheet.
+    @Test func aRequestTheSheetCannotBeRaisedForIsLetGo() async throws {
+        let first = await makeRequesting()
+        let second = await harness.makeLoadedViewModel()
+        second.tap(Harness.saturdayAtNine)
 
-        harness.writes.requestHold.release()
-        await submit.value
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.isEmpty, "the sheet is still leaving")
-        viewModel.tap(Harness.saturdayAtNine)
-        viewModel.beginRequest()
-        #expect(viewModel.selectedStart == Harness.saturdayAtNine && viewModel.request == nil,
-                "another start chosen meanwhile opens no second request: the page is being left")
+        second.beginRequest()
+        #expect(second.request == nil && harness.sheet.presented?.form === first)
+        let refused = harness.coaching.logger.count(in: .coaches, at: .warning, mentioning: "No sheet raised for request")
+        #expect(refused == 1, "said once, by the ids of the two requests")
 
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(harness.booked.values.map(\.id) == [id])
+        harness.sheet.dismissed()
+        second.beginRequest()
+        #expect(second.request != nil && harness.sheet.presented?.form === second)
     }
 }

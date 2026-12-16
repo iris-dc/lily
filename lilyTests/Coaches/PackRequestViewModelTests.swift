@@ -3,7 +3,7 @@ import Testing
 @testable import lily
 
 /// "Get a pack": what the sheet sends, what each outcome does to it, that a repeat never asks for a second pack,
-/// and that a request that went through says so on its sheet before the caller is led on.
+/// and that a request that went through is told to the sheet it stands on.
 @MainActor
 struct PackRequestViewModelTests {
     private typealias Harness = PlayerPackHarness
@@ -12,10 +12,10 @@ struct PackRequestViewModelTests {
     private var packs: FakePackRepository { harness.packs }
 
     /// The request asks for the pack as the offer lists it. With the pack in hand the caller's packs hold it and
-    /// the sheet stays to say it was sent; its closing leads on, once, however often it is told.
-    @Test func aRequestThatLandsSaysSoOnItsSheetAndItsClosingLeadsOnOnce() async throws {
+    /// the sheet stays to say it was sent: nobody is led anywhere by the answer itself.
+    @Test func aRequestThatLandsSaysSoOnItsSheet() async throws {
         let ten = OfferPack.fixture(sessions: 10, euros: 400)
-        let viewModel = harness.makeRequestViewModel(pack: ten)
+        let viewModel = harness.makeRaisedRequest(pack: ten)
         let id = viewModel.request.clientPackId
         #expect(viewModel.canSubmit && viewModel.sent == nil)
         #expect(viewModel.pack == ten && viewModel.savingText == Harness.lesson.savingPercentText(with: ten))
@@ -27,26 +27,21 @@ struct PackRequestViewModelTests {
         let sent = try #require(viewModel.sent)
         #expect(sent.id == id && sent.status == .pending && sent.sessions == 10 && !viewModel.isRequesting)
         #expect(harness.store.pack(id: sent.id) == sent && harness.presentedError == nil && !viewModel.canSubmit)
-        #expect(harness.done.values.isEmpty, "the sheet stays until the caller is done with it")
+        #expect(harness.sheet.sent == sent && harness.sheet.presented === viewModel, "the sheet says so, still up")
+        #expect(harness.ledOn.values.isEmpty && harness.ledOnUnderSheet.values.isEmpty)
         #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "Pack request \(sent.id) went through") == 1)
-
-        viewModel.sheetClosed()
-        viewModel.sheetClosed()
-
-        #expect(harness.done.values == [sent])
-        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "sent page of pack request \(sent.id) closed") == 1)
     }
 
     /// A refusal was reported by the writer and leaves the sheet as it is; the next try goes out under the
     /// same id.
     @Test func aRefusalKeepsTheSheetAndTheNextTryKeepsTheClientId() async {
-        let viewModel = harness.makeRequestViewModel()
+        let viewModel = harness.makeRaisedRequest()
         let id = viewModel.request.clientPackId
         packs.writeError = AppError.tooManyPackRequests
 
         await viewModel.submit()
         #expect(viewModel.sent == nil && viewModel.canSubmit && harness.presentedError == .tooManyPackRequests)
-        #expect(harness.done.values.isEmpty && !viewModel.isRequesting)
+        #expect(harness.sheet.presented === viewModel && harness.sheet.sent == nil && !viewModel.isRequesting)
 
         packs.writeError = nil
         await viewModel.submit()
@@ -63,7 +58,7 @@ struct PackRequestViewModelTests {
         await viewModel.submit()
 
         #expect(harness.presentedError == .rateLimited(retryAfter: 5400) && viewModel.sent == nil && viewModel.canSubmit)
-        #expect(packs.stored.isEmpty && harness.changes.version == 0 && harness.done.values.isEmpty)
+        #expect(packs.stored.isEmpty && harness.changes.version == 0 && harness.ledOn.values.isEmpty)
         #expect(harness.logger.count(in: .coaches, at: .warning, mentioning: "Create failed for pack") == 1)
     }
 
@@ -97,9 +92,10 @@ struct PackRequestViewModelTests {
     }
 
     /// The coach changed the offer's packs: the refusal is reported and the lists are told, so the page behind
-    /// reads the coach again; the coach as then read no longer lists the pack, which closes the sheet.
+    /// reads the coach again; the coach as then read no longer lists the pack, which closes the sheet. What
+    /// another coach's page reads says nothing of this one.
     @Test func anOfferThatChangedClosesTheSheetOnceTheCoachIsReadAgain() async {
-        let viewModel = harness.makeRequestViewModel()
+        let viewModel = harness.makeRaisedRequest()
         packs.writeError = AppError.offerChanged
 
         await viewModel.submit()
@@ -115,33 +111,49 @@ struct PackRequestViewModelTests {
         #expect(viewModel.isOutdated(by: Coach.fixture(offers: [Harness.lesson], listed: false)), "nor of a coach who paused")
         let retimed = Coach.fixture(offers: [.fixture(minutes: 90, packs: Harness.lesson.packs)])
         #expect(viewModel.isOutdated(by: retimed), "the same pack for sessions of another length is no longer this one")
+        #expect(!viewModel.isOutdated(by: Coach.fixture(id: "coach-2", offers: [.fixture()])), "another coach's page")
 
-        viewModel.sheetClosed()
-        #expect(harness.done.values.isEmpty, "a sheet closed on a request still to send leads nowhere")
+        harness.sheet.takeDown(outdatedBy: harness.coach)
+        harness.sheet.takeDown(outdatedBy: Coach.fixture(id: "coach-2", offers: [.fixture()]))
+        #expect(harness.sheet.presented === viewModel, "the sheet stays while its pack is offered")
+        harness.sheet.takeDown(outdatedBy: withoutPacks)
+        harness.sheet.sheetGone()
+        await drain()
+        #expect(harness.sheet.presented == nil, "and goes down once it is not")
+        #expect(harness.ledOn.values.isEmpty && harness.ledOnUnderSheet.values.isEmpty, "a request still to send leads nowhere")
     }
 
     /// A request that went through has said so: nothing read later closes its sheet.
     @Test func nothingReadLaterClosesTheSheetOfARequestThatWentThrough() async {
-        let viewModel = harness.makeRequestViewModel()
+        let viewModel = harness.makeRaisedRequest()
         await viewModel.submit()
 
-        #expect(viewModel.sent != nil && !viewModel.isOutdated(by: Coach.fixture(offers: [.fixture()])))
+        let withoutPacks = Coach.fixture(offers: [.fixture()])
+        #expect(viewModel.sent != nil && !viewModel.isOutdated(by: withoutPacks))
+        harness.sheet.takeDown(outdatedBy: withoutPacks)
+        #expect(harness.sheet.presented === viewModel && harness.sheet.sent != nil)
     }
 
     /// The sheet closed under a request that was still out (the page behind found the pack gone): when the
     /// request lands after all there is no sheet to say it on, and the caller is led on at once, and once.
     @Test func aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce() async {
-        let viewModel = harness.makeRequestViewModel()
+        let viewModel = harness.makeRaisedRequest()
         harness.held.requestHold.isEnabled = true
         let submit = Task { await viewModel.submit() }
         await settle { harness.held.requestHold.isHolding }
 
-        viewModel.sheetClosed()
-        #expect(harness.done.values.isEmpty)
+        harness.sheet.takeDown(outdatedBy: Coach.fixture(offers: [.fixture()]))
+        harness.sheet.sheetGone()
+        #expect(harness.sheet.presented == nil && harness.ledOn.values.isEmpty)
         harness.held.requestHold.release()
         await submit.value
-        viewModel.sheetClosed()
+        harness.sheet.sheetGone()
+        await drain()
 
-        #expect(harness.done.values.map { $0.id } == [viewModel.request.clientPackId])
+        let id = viewModel.request.clientPackId
+        #expect(viewModel.sent?.id == id && harness.sheet.sent == nil, "no sheet says it")
+        #expect(harness.ledOn.values.count == 1 && harness.ledOnUnderSheet.values.isEmpty)
+        let line = "sheet of pack request \(id) was down when it went through"
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: line) == 1)
     }
 }

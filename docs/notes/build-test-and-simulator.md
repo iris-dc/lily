@@ -643,7 +643,8 @@ them, still empty, for the reason the last bullet gives.
   approval's card, on each side) and the notices of a decline and a close in the inbox (the mock inbox has
   neither, `inbox-people-and-push.md`, same date); a refused pack write and its popup.
 - **`xcodebuild` lost the simulator service system-wide, and only a reboot brought it back (the lesson of
-  2026-12-12; the reboot did bring it back, 2026-12-13, see the entry of that date).** In the evening `xcodebuild` lost the simulator service, system-wide: launchd logged XPC bundles
+  2026-12-12; the reboot did bring it back, 2026-12-13, see the entry of that date; it happened again on
+  2026-12-16, with `simctl` lost too, see that date).** In the evening `xcodebuild` lost the simulator service, system-wide: launchd logged XPC bundles
   as `tainted with reason "missing root"`, while `simctl` kept working. Only a reboot brought it back, and the
   standing rule held meanwhile: CoreSimulatorService is never touched with `launchctl` or `pkill` (`AGENTS.md`).
   What still works in that state is a build with no device:
@@ -894,3 +895,74 @@ by this entry. Verification: the round's gate of 2026-12-15, recorded in `build-
   need their own derived data and simulator each, and the rule "a compile error in a file that is not yours is
   another agent's edit in flight" held up; a mutation run (a guard removed for four minutes to prove a test
   fails) showed up as 20 failures in another agent's whole-target run, so such runs belong in a copy of the tree.
+
+## 2026-12-16 (the improvements round): the simulator service lost again, a whole-class run that picks up scratch tests, and the round's suites and walks
+
+The round after the committed corrections (`2571a60`): the session folds that grow open and the request's
+sheet that leaves over My sessions (`design-and-ui.md`, `shell-and-navigation.md` and `coaches.md`, that
+round's entries). Its folder is `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-15-improvements/`.
+Nothing is committed by this entry. Verification: the round's gate of 2026-12-16, recorded in `build-test-and-simulator.md`
+
+- **CoreSimulatorService was lost again (2026-12-16, 03:53).** `xcodebuild` and, this time, `simctl` too lost
+  the simulator service, with launchd's "missing root" as on 2026-12-12, after about 70 hours of uptime with
+  four simulators booted and many builds. Only a reboot helps, and the standing rule holds meanwhile: the
+  service is never touched with `launchctl` or `pkill` (`AGENTS.md`). What still works is the compile check
+  with no device, `xcodebuild build-for-testing -destination 'generic/platform=iOS Simulator'` (the recipe
+  of 2026-12-12 above), and `ci.sh lint`. Nothing can be run, filmed or captured until the reboot, so the
+  round's numbers after that moment are owed.
+- **Lesson: a whole-class UI run from a shared tree picks up another agent's scratch tests.** A scratch walk
+  left in `lilyUITests/` is built into the runner of everyone who builds that tree, and a run of a whole
+  class ran another agent's scratch tests with its own. While scratch files are in the tree,
+  run by explicit test names (`-only-testing:lilyUITests/<Class>/<test>`, one per test), and confirm the
+  `Test Case '...' passed` lines as ever. The films of this round were made the other way round: from a copy
+  of the committed tree with the round's files laid over it, the film walk living in the copy alone (each
+  README says so in its first lines).
+- **Lesson: a scratch test that switches Reduce Motion in Settings leaves it on.** The setting is the
+  device's, not the app's, and outlives the run: the next run on that simulator starts with it on. A walk
+  that switches it on switches it off again and reads it back,
+  as the Reduce Motion films' walks do, and a simulator handed on after such a walk is checked first.
+- **Lesson: a walk that asserts only where a flow ends passes with the change removed.** The walks through
+  "Request sent" asserted that Done ends on My sessions, which the committed build did too, by cutting
+  there. `passRequestSent` and `passPackRequestSent` now assert what only a landing under the sheet gives
+  (`assertMySessionsStandsUnderTheSheet(leaving:)`, `lilyUITests/LilyUITestCase+RequestSent.swift`): before
+  Done is tapped the Coaches root stands behind the sheet with My sessions showing and the page the request
+  was made on is gone from the stack, while Done still exists; after it the request's card is hittable with
+  no scroll.
+- **Hosted suites of the round** (they draw in a `UIWindow` of the test host and run with the unit tests).
+  `FoldedSessionsSectionTests` (`lilyTests/Coaches`) records every height a folding section stood at, in
+  hundredths of a point, and pins that a fold changes the section's room in one step and that two quick
+  changes leave it folded; `SessionsLandingRevealTests` records where a section's top stood in the scroll
+  view's room and each "shown"; `RequestSheetPresenterTests` counts the body runs of the view a sheet hangs
+  from (`Recorded<Void>.record()`, new in `lilyTests/Support/Recorded.swift`) while a host raises and lowers
+  it. `FrameAfterTests` (`lilyTests/UI`) waits on the screen's clock for a frame, two seconds at most.
+- **Suites that need no screen.** `RequestSheetHostTests` (nine), `PackSheetHostTests` (eleven) and
+  `RequestSheetYieldTests` (six) drive the hosts with a held sleep for the sheet's growth and a held frame,
+  through `CoachScheduleHarness` and `PlayerPackDoubles`; `SentRequestTests` (two);
+  `AppNavigationRequestSheetTests` (`lilyTests/Navigation`, five). Changed with the round:
+  `AppDependenciesRequestSentTests`, `AppDependenciesPlayerPackTests`, `CoachScheduleLandingTests`,
+  `CoachScheduleRequestTests`, `CoachSchedulePackTests`, `CoachRequestCountTests`, `OfferChangedTests`,
+  `PackRequestViewModelTests`, `PackRequestRepeatTests`, `MySessionsFoldTests`
+  (`theColumnIsToldWhichFoldedCardsAreDrawn`) and `ListFoldTests` (`twoTapsInARowEndWhereTwoTapsAlwaysEnd`).
+- **Walks.** No new walk file and no new class, so no shard changed. `lilyUITests/LilyUITestCase+RequestSent.swift`
+  and `LilyCoachesTests+Packs.swift` changed as above. Not walked: a second tap on a moving heading
+  (XCUITest waits for the motion before a tap of its own; the hosted test pins what two changes 100 ms
+  apart leave), a Done or a swipe inside the 0.7 s after the answer (filmed, `films/request-sent-done-early`;
+  pinned by the hosts' suites), and a notice tapped while a request's sheet stands (pinned through the root
+  by `AppDependenciesRequestSentTests` and `AppDependenciesPlayerPackTests`).
+
+- **The gate of the improvements of 2026-12-15/16 (the session folds that grow open; the request's sheet leaving
+  over My sessions), run 2026-12-16 after the reboot, on the final tree, nothing committed yet.**
+  `./scripts/ci.sh lint` OK; build for testing with no warning of the app's own; **5,290 unit tests in 733
+  suites**; `./scripts/ci.sh release-build` OK. UI from that build: profile, coaching, coaches, booking, review
+  88/89, the one failure a pinned rule this round changed on purpose (below), then `LilyCoachBookingTests` 30/30;
+  smoke, groups, settings, chat 75/75; `LilyIPadTests` 15/15. Films and their judging:
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-15-improvements/` (`films/`, `judge-folds.md`,
+  `judge-request-sheet.md`, `review-request-sheet.md`). Simulator only.
+- **A pinned landing rule re-pinned (2026-12-16).** `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`
+  asserted since the first coaches commit that a request sent lands on the root "as it stood when the tab first
+  opened" (the picker at its resting top). A landing made for a request now shows that request (the page scrolled
+  to its section under the sheet), so on the mock world, where "To answer" and "My packs" stand above "Waiting for
+  approval", the picker leaves the screen. `assertTheRootRestsOnMySessions` now asserts what the rule was for:
+  My sessions showing, the request's section in the page's visible room or the page at its own top when all
+  fits, never where Find was left, and the tab bar whole. The fixer's own runs had covered only the two "sent"
+  walks before the simulator service was lost: a whole-class run on the final tree is what found it.

@@ -198,3 +198,11 @@ moment on the filter's section is the rule `ActiveFilterLeave`, called off when 
 (`\.filterFormIsUp`), and a section may arrive last (`arrivesLast:`); a search over the types follows one
 rule in a folded list and on a page of choices (`EventTypeChipSubset.selected(matching:chosen:pinned:)`,
 `.whole`); a dropdown panel's title row is its scroll view's bar; a fold's heading moves as one piece.
+
+Since 2026-12-15 (the improvements round, after the owner tried the committed build on the phone): the
+session folds of My sessions grow open and are drawn in, and the one-frame fold is superseded for them. In
+Components `FoldHeading` no longer forces one frame: the tap is the caller's to time and the chevron turns
+on the caller's animation (`turn`) or flips where there is none; `ShowMoreControls` still runs its closures
+with animations off, for every caller. In Layout `FrameAfter` runs a piece of work in the next frame the
+screen draws, so a page asked to scroll starts in the frame its cards do, and `nextFrame()` awaits that
+frame; `cardsSettle(on:over:)` is unchanged and is given the folded cards a section draws.

@@ -12,13 +12,14 @@ struct PackRequestRepeatTests {
     /// A request the backend stores while its answer and the look-up under its id are both lost; its sheet says
     /// why and is then closed. Answers the id the request went out under.
     private func askAndLearnNothing() async -> String {
-        let sheet = harness.makeRequestViewModel()
+        let sheet = harness.makeRaisedRequest()
         packs.lostAnswerError = AppError.network
         packs.lookupError = AppError.network
         await sheet.submit()
         packs.lookupError = nil
         #expect(sheet.sent == nil && harness.presentedError == .network && packs.stored.count == 1)
-        sheet.sheetClosed()
+        harness.sheet.dismissed()
+        harness.sheet.sheetGone()
         return sheet.request.clientPackId
     }
 
@@ -27,9 +28,10 @@ struct PackRequestRepeatTests {
     /// settled, so the sheet after that asks under an id of its own.
     @Test func aRepeatOnANewSheetFindsTheStoredPackUnderTheIdTheDeviceKept() async {
         let id = await askAndLearnNothing()
-        #expect(harness.done.values.isEmpty, "a sheet closed on a request nobody saw land leads nowhere")
+        #expect(harness.ledOn.values.isEmpty && harness.ledOnUnderSheet.values.isEmpty,
+                "a sheet closed on a request nobody saw land leads nowhere")
 
-        let again = harness.makeRequestViewModel()
+        let again = harness.makeRaisedRequest()
         #expect(again.request.clientPackId == id, "the same coach, offer and pack: the same id")
         await again.submit()
 
@@ -61,8 +63,8 @@ struct PackRequestRepeatTests {
     /// The ids are kept with the session's snapshots, one small file per caller: they outlive the sheet and the
     /// object that kept them, and go when the session ends. A sheet that sent nothing keeps nothing.
     @Test func theIdOutlivesItsSheetAndGoesWithTheSession() async {
-        let unsent = harness.makeRequestViewModel()
-        unsent.sheetClosed()
+        let unsent = harness.makeRaisedRequest()
+        harness.sheet.dismissed()
         #expect(harness.snapshots.saveCount == 0, "an id matters once it went out")
         #expect(harness.makeRequestViewModel().request.clientPackId != unsent.request.clientPackId)
 

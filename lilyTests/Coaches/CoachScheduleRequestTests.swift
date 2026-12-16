@@ -35,9 +35,10 @@ struct CoachScheduleRequestTests {
         #expect(viewModel.request?.clientBookingId == request.clientBookingId, "an open request is not replaced")
     }
 
-    /// The request goes out with the note trimmed. With the booking in hand the caller's bookings hold it and the
-    /// sheet stays to say it was sent; Done closes the sheet, and the caller is led on once it has gone, once.
-    @Test func aRequestThatLandsSaysSoOnItsSheetAndDoneLeadsOnOnce() async throws {
+    /// The request goes out with the note trimmed. With the booking in hand the caller's bookings hold it, and
+    /// the page hands its sheet what it then says: the sheet stays, and the caller is led on from there, by the
+    /// sheet's host. The page asks for no other request.
+    @Test func aRequestThatLandsSaysSoOnItsSheet() async throws {
         let viewModel = await makeRequesting()
         let id = try #require(viewModel.request?.clientBookingId)
         viewModel.note = "  I would like to work on my backhand.  "
@@ -45,54 +46,40 @@ struct CoachScheduleRequestTests {
         await viewModel.submitRequest()
 
         #expect(bookings.requests.count == 1 && bookings.requests.first?.trimmedNote == "I would like to work on my backhand.")
-        #expect(viewModel.request != nil && !viewModel.isRequesting, "the sheet stays for the page that says it was sent")
+        #expect(harness.sheet.presented?.id == id && !viewModel.isRequesting, "the sheet stays to say it was sent")
         #expect(viewModel.sent?.booking.id == id && viewModel.sent?.moment == harness.clock.now)
+        #expect(harness.sheet.sent === viewModel.sent, "what the sheet says is its host's from here on")
         #expect(harness.booked.values.isEmpty && harness.coaching.myBookings.booking(id: id)?.status == .pending)
         #expect(harness.presentedError == nil && !viewModel.canSubmitRequest)
         #expect(harness.coaching.logger.count(in: .coaches, at: .info, mentioning: "Request \(id) went through") == 1)
 
-        viewModel.finishRequest()
-        viewModel.finishRequest()
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.isEmpty, "the sheet leaves first: nothing under it is replaced")
+        await harness.tapDone()
         viewModel.beginRequest()
-        #expect(viewModel.request == nil, "Continue, still on the page that is being left, opens no second request")
-
-        viewModel.requestSheetGone()
-        viewModel.beginRequest()
-        #expect(viewModel.request == nil && harness.booked.values.isEmpty, "nor within the call that says the sheet has gone")
-        await drain()
-        #expect(harness.booked.values.map(\.id) == [id], "led on once the sheet has gone")
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(harness.booked.values.count == 1)
-        let logger = harness.coaching.logger
-        #expect(logger.count(in: .coaches, at: .info, mentioning: "sent page of request \(id) closed") == 1)
-        #expect(logger.count(in: .coaches, at: .info, mentioning: "sheet of request \(id) has gone") == 1)
+        #expect(harness.sheet.presented == nil, "Continue, on the page that is being left, opens no second request")
+        #expect(harness.ledOnUnderSheet.values.count == 1 && harness.booked.values.isEmpty)
     }
 
     /// "Say hello" on the sheet of a request that went through writes to its coach, and the sheet stays while a
-    /// message is on its way: the swipe is locked by `isSayingHello`, and a Done tapped meanwhile is dropped.
+    /// message is on its way: the swipe is locked by the host's `isHeld`, and a Done tapped meanwhile is
+    /// dropped.
     @Test func doneWaitsForAFirstMessageThatIsOnItsWay() async throws {
         let viewModel = await makeRequesting()
         await viewModel.submitRequest()
         let sent = try #require(viewModel.sent)
-        #expect(sent.offersHello && !viewModel.isSayingHello)
+        #expect(sent.offersHello && !harness.sheet.isHeld)
 
         harness.sender.holdsRequests = true
         let hello = Task { await sent.send(.firstSession) }
         await settle { harness.sender.isHolding }
-        #expect(viewModel.isSayingHello)
-        viewModel.finishRequest()
-        #expect(viewModel.request != nil && harness.booked.values.isEmpty)
+        #expect(harness.sheet.isHeld)
+        await harness.tapDone()
+        #expect(harness.sheet.presented != nil && harness.ledOnUnderSheet.values.isEmpty && harness.booked.values.isEmpty)
 
         harness.sender.releaseRequests()
         await hello.value
-        #expect(sent.isSent(.firstSession) && !viewModel.isSayingHello && harness.conversations.startedWith == ["coach-1"])
-        viewModel.finishRequest()
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.count == 1)
+        #expect(sent.isSent(.firstSession) && !harness.sheet.isHeld && harness.conversations.startedWith == ["coach-1"])
+        await harness.tapDone()
+        #expect(harness.sheet.presented == nil && harness.ledOnUnderSheet.values.count == 1)
     }
 
     /// A read of the page that answers after the request went through shows its start taken, by that very
@@ -109,8 +96,8 @@ struct CoachScheduleRequestTests {
         harness.repository.coachHold.release()
         await read.value
 
-        #expect(viewModel.sent != nil && viewModel.request != nil && !viewModel.isClosed)
-        #expect(harness.booked.values.isEmpty, "nothing closed the sheet behind the caller's back")
+        #expect(viewModel.sent != nil && !viewModel.isClosed)
+        #expect(harness.sheet.presented != nil && harness.sheet.sent != nil, "nothing closed the sheet behind the caller's back")
     }
 
     /// The other order: the backend stored the request, and a read of the page answers before the request does.
@@ -155,11 +142,9 @@ struct CoachScheduleRequestTests {
         bookings.writeError = nil
         await viewModel.submitRequest()
         #expect(bookings.requests.count == 2 && bookings.requests[0].clientBookingId == bookings.requests[1].clientBookingId)
-        #expect(viewModel.sent != nil && harness.booked.values.isEmpty)
-        viewModel.finishRequest()
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.count == 1)
+        #expect(viewModel.sent != nil && harness.sheet.sent != nil && harness.ledOnUnderSheet.values.isEmpty)
+        await harness.tapDone()
+        #expect(harness.sheet.presented == nil && harness.ledOnUnderSheet.values.count == 1)
     }
 
     /// The sheet swiped away after an answer that never came, then Continue again: the same id, so the backend
@@ -168,12 +153,14 @@ struct CoachScheduleRequestTests {
         let viewModel = await makeRequesting()
         let first = try #require(viewModel.request)
         viewModel.note = "Backhand"
-        viewModel.request = nil
+        harness.sheet.dismissed()
+        #expect(viewModel.request == nil && harness.sheet.presented == nil, "the sheet tells the page it closed unsent")
 
         viewModel.beginRequest()
         #expect(viewModel.request?.clientBookingId == first.clientBookingId && viewModel.note == "Backhand")
+        #expect(harness.sheet.presented?.id == first.clientBookingId)
 
-        viewModel.request = nil
+        harness.sheet.dismissed()
         viewModel.tap(Harness.saturdayAtNine)
         viewModel.beginRequest()
         let other = try #require(viewModel.request)
@@ -192,11 +179,9 @@ struct CoachScheduleRequestTests {
         await viewModel.submitRequest()
 
         #expect(harness.presentedError == .bookingAlreadyRequested, "the popup says where the request is")
-        #expect(viewModel.sent?.booking.id == id && harness.booked.values.isEmpty)
-        viewModel.finishRequest()
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.map(\.id) == [id])
+        #expect(viewModel.sent?.booking.id == id && harness.ledOnUnderSheet.values.isEmpty)
+        await harness.tapDone()
+        #expect(harness.sheet.presented == nil && harness.ledOnUnderSheet.values.count == 1)
     }
 
     /// A lost answer is settled by the writer's lookup under the id the device chose: one booking, one way on.
@@ -208,10 +193,8 @@ struct CoachScheduleRequestTests {
 
         #expect(bookings.requests.count == 1 && bookings.lookedUpIDs.count == 1)
         #expect(viewModel.sent != nil && harness.presentedError == nil)
-        viewModel.finishRequest()
-        viewModel.requestSheetGone()
-        await drain()
-        #expect(viewModel.request == nil && harness.booked.values.count == 1)
+        await harness.tapDone()
+        #expect(harness.sheet.presented == nil && harness.ledOnUnderSheet.values.count == 1)
     }
 
     @Test func aNoteOverTheLimitIsNotSent() async {

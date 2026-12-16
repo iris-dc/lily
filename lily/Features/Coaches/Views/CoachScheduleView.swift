@@ -3,26 +3,24 @@ import SwiftUI
 /// The schedule page behind "Book a session": the offer on top, then the week of the device's calendar as a grid of
 /// the offer's starts, free ones to choose from and taken ones dim, with the ways to the weeks around it
 /// (`CoachStartsPicker`). The pinned bar spells the chosen start, says when it would be taken from the caller's
-/// pack and what that pack has left, and leads on to the request, the page's one sheet, which stays to say so
-/// once the request went through.
+/// pack and what that pack has left, and leads on to the request. The request's sheet is not this page's: the
+/// tab presents it from above the stack (`RequestSheetHost`), so it stays up when a request that went through
+/// leaves the page under it.
 /// The view model decides what is on screen; this draws it and keeps it loaded.
 struct CoachScheduleView: View {
     @State private var viewModel: CoachScheduleViewModel
-    private let errorCenter: ErrorCenter
     @Environment(\.dismiss) private var dismiss
 
     private typealias Copy = AppBranding.Coaches.Schedule
 
-    init(viewModel: CoachScheduleViewModel, errorCenter: ErrorCenter) {
+    init(viewModel: CoachScheduleViewModel) {
         _viewModel = State(initialValue: viewModel)
-        self.errorCenter = errorCenter
     }
 
     private var format: SessionTimeFormat { SessionTimeFormat(calendar: viewModel.calendar) }
 
     var body: some View {
-        @Bindable var viewModel = viewModel
-        return ContentScreen {
+        ContentScreen {
             CoachStartsPicker(model: viewModel) { offerControl }
                 .readableColumn()
         }
@@ -42,9 +40,6 @@ struct CoachScheduleView: View {
         .onChange(of: viewModel.isClosed) {
             if viewModel.isClosed { dismiss() }
         }
-        .sheet(item: $viewModel.request, onDismiss: { viewModel.requestSheetGone() }, content: { request in
-            CoachRequestSheet(viewModel: viewModel, request: request, format: format, errorCenter: errorCenter)
-        })
     }
 
     /// Under the chosen session's hours: that it is taken from the caller's pack, where it is, and what the
@@ -66,8 +61,7 @@ struct CoachScheduleView: View {
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     if let marta = coaches[MockCoachFixtures.martaID] {
         NavigationStack {
-            CoachScheduleView(viewModel: dependencies.makeCoachScheduleViewModel(for: CoachScheduleDestination(coach: marta)),
-                              errorCenter: dependencies.errorCenter)
+            CoachScheduleView(viewModel: dependencies.makeCoachScheduleViewModel(for: CoachScheduleDestination(coach: marta)))
         }
     }
 }

@@ -195,14 +195,21 @@ final class LilyCoachBookingTests: LilyUITestCase {
         proceed.tap()
     }
 
-    /// A request sent lands on the root as it stood when the tab first opened: the picker at `top`, under the
-    /// large title, and the tab bar whole, however far Find was scrolled.
+    /// A request sent lands on the root with My sessions showing the request: its section stands at the top of
+    /// the page's visible room, or the page rests at its own top (the picker at `top`) when everything fits;
+    /// never where Find was left, and over the whole tab bar.
     @MainActor
     private func assertTheRootRestsOnMySessions(_ segment: XCUIElement, top: CGFloat) {
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), "a request sent lands on the tab's root")
+        XCTAssertTrue(coachPanes.waitForExistence(timeout: 10), "a request sent lands on the tab's root")
         assertCoachPaneIsShown(.mySessions, "with My sessions showing")
-        XCTAssertTrue(waitUntil(segment, holds: "isHittable == true"), "from its top, however far Find was scrolled")
-        XCTAssertEqual(segment.frame.minY, top, accuracy: 1, "under the large title, as the tab first opened")
+        let waiting = app.descendants(matching: .any)[CoachBookingIDs.waiting]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 10), "the request's section stands on it")
+        XCTAssertTrue(waitUntilStill(waiting), "and comes to rest")
+        let bar = app.navigationBars.firstMatch.frame.maxY
+        let restsAtItsTop = segment.exists && abs(segment.frame.minY - top) <= 1
+        let showsTheSection = waiting.frame.minY >= bar - 1 && waiting.frame.minY <= app.windows.firstMatch.frame.midY
+        XCTAssertTrue(restsAtItsTop || showsTheSection,
+                      "the page shows the request, however far Find was scrolled: section at \(waiting.frame.minY)")
         XCTAssertTrue(waitUntil(app.tabBars.buttons["Home"], holds: "isHittable == true"), "and over the whole tab bar")
     }
 

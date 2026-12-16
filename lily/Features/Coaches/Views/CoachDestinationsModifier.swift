@@ -25,8 +25,7 @@ private struct CoachDestinations: ViewModifier {
             }
             .navigationDestination(for: CoachScheduleDestination.self) { destination in
                 page(destination) {
-                    CoachScheduleView(viewModel: dependencies.makeCoachScheduleViewModel(for: destination),
-                                      errorCenter: dependencies.errorCenter)
+                    CoachScheduleView(viewModel: dependencies.makeCoachScheduleViewModel(for: destination))
                 }
             }
             .navigationDestination(for: SessionDestination.self) { destination in

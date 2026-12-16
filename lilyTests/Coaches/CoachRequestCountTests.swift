@@ -19,11 +19,14 @@ struct CoachRequestCountTests {
     private let myBookings: MyBookingsStore
     private let myCoach: MyCoachStore
     private let writer: BookingWriter
-    private let booked = Recorded<Booking>()
+    /// Where the page's request raises its sheet; Done on it leads the caller on under it.
+    private let sheet: SessionRequestSheetHost
+    private let booked = Recorded<SentRequest>()
 
     init() {
         let errorCenter = ErrorCenter(logger: logger)
         self.errorCenter = errorCenter
+        sheet = RequestSheetHost(logger: logger, frame: {}, leadsOnUnderSheet: booked.record, leadsOn: booked.record)
         let bookings = RemoteBookingRepository(client: client)
         let clock = clock
         myBookings = MyBookingsStore(repository: bookings,
@@ -65,7 +68,7 @@ struct CoachRequestCountTests {
                                       logger: logger,
                                       calendar: calendar,
                                       now: { [clock] in clock.now },
-                                      onBooked: booked.record)
+                                      sheet: sheet)
     }
 
     private func slots() -> CoachSlots {
@@ -98,8 +101,8 @@ struct CoachRequestCountTests {
         #expect(schedule.loadKey != key, "the booking is a change the view's task restarts on")
         await schedule.load()
         // Done on the sheet that says the request was sent: leading on costs nothing either.
-        schedule.finishRequest()
-        schedule.requestSheetGone()
+        sheet.finish()
+        sheet.sheetGone()
         await drain()
 
         #expect(paths == [slotsPath, "POST /api/coaches/\(coach.id)/bookings"])

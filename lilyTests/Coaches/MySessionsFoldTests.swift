@@ -74,6 +74,33 @@ struct MySessionsFoldTests {
         #expect(viewModel.shown(.past).map(\.id) == Array(ids.prefix(batch)))
     }
 
+    /// What the pane's column settles on names the folded cards that are drawn, section by section: none while
+    /// a section is folded, so every way a section shows more or fewer cards is a change the column moves, and
+    /// nothing else of the fold is.
+    @Test func theColumnIsToldWhichFoldedCardsAreDrawn() async {
+        let batch = AppConfig.Coaches.foldedSessionsBatch
+        let ids = (1...(batch + 1)).map { "over-\($0)" }
+        for (index, id) in ids.enumerated() {
+            seed(id, approved: true, startsIn: -TimeInterval(index + 2) * .day)
+        }
+        repository.stored["cancelled"] = seed("cancelled", approved: true, startsIn: .hour).cancelling(by: .booker)
+        let viewModel = makeViewModel()
+        await viewModel.reload()
+        let agenda = viewModel.agenda
+        #expect(viewModel.foldedCards(in: agenda) == [[], []], "folded: no card of theirs stands in the column")
+
+        viewModel.toggle(.past)
+        #expect(viewModel.foldedCards(in: agenda) == [[], Array(ids.prefix(batch))], "opened: its first batch")
+        viewModel.showMore(of: .past)
+        #expect(viewModel.foldedCards(in: agenda) == [[], ids])
+        viewModel.showLess(of: .past)
+        #expect(viewModel.foldedCards(in: agenda) == [[], Array(ids.prefix(batch))])
+        viewModel.toggle(.calledOff)
+        #expect(viewModel.foldedCards(in: agenda) == [["cancelled"], Array(ids.prefix(batch))], "in the sections' order")
+        viewModel.toggle(.past)
+        #expect(viewModel.foldedCards(in: agenda) == [["cancelled"], []])
+    }
+
     /// A session cancelled while its section is folded joins the ones called off behind the heading: the
     /// heading counts it and no card is drawn for it.
     @Test func aSessionCancelledJoinsTheFoldedSectionBehindItsHeading() async {

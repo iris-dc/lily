@@ -1498,7 +1498,9 @@ Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simula
   whole line is the button and says "Expanded" or "Collapsed" as its accessibility value (`AppBranding.Fold`).
   It takes the room of its words alone, as `SectionTitle` does, with the 44 pt button laid over that room, so
   a folded heading stands as far from its neighbours as any section title. Rows land and leave in one frame
-  (`withoutAnimation`), as under `ShowMoreControls`. `ListFold` gained `startsClosed`, `isOpen` and `toggle()`
+  (`withoutAnimation`), as under `ShowMoreControls` (superseded 2026-12-15, the improvements round, for the
+  session folds of My sessions, by the owner's words: they grow open and are drawn in; see that round's
+  entry at the end of this file). `ListFold` gained `startsClosed`, `isOpen` and `toggle()`
   (`ListFoldTests.aSectionThatStartsClosedShowsNothingUntilItIsOpened`,
   `aSectionThatNeverClosesIsOpenFromTheStart`). Open call for the owner: a pane whose only sessions are over
   is one folded heading on an otherwise empty screen, and a finished session's "Rate" is behind "Past".
@@ -1737,3 +1739,94 @@ Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simula
   they were cut in a line. The late 4 pt step some films showed after the panel opened was the opening
   spring's own settle on a display that had stopped updating (in three films before a simulator reboot, in
   none after): no app change answers it (`shots/films3/discover-panel/README.txt`).
+
+## 2026-12-15/16 (improvements after the owner tried the committed build on the phone): the session folds grow open and are drawn in, the request sheet leaves by its own slide
+
+The corrections round above was committed on 2026-12-15 (`2571a60`). The owner tried it on the phone and
+wrote: "1) Let's add animation to the 'Called off' and 'Past' sessions so that it expands/shrinks with
+animation too 2) When I book a session and press 'Done' it teleports me to the 'My sessions' window instead
+of smoothly hiding the panel." Asked where they should be after Done, they chose My sessions, uncovered by
+the panel leaving. This entry holds what that changed in the shared look; the coaches' side is in
+`coaches.md` and the navigation's in `shell-and-navigation.md`, same round. The round's folder is
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-15-improvements/` (`STATE.md` with the owner's words
+and the decisions, `judge-folds.md`, `judge-request-sheet.md`, `review-request-sheet.md`,
+`films/*/README.txt`). Nothing is committed by this entry. Verification: the round's gate of 2026-12-16, recorded in `build-test-and-simulator.md`
+
+- **The session folds grow open and are drawn in (2026-12-15).** This supersedes the one-frame fold for the
+  folds of My sessions ("Called off", "Past", and their "Show more" and "Show less"), and for them only, by
+  the owner's words. The list under a heading is a clipped room that stays in place while the section is
+  folded, as nothing (`FoldedSessionsSection`, clipped with `DesignTokens.Layout.foldClipRoom` of room under
+  it for what a card draws just outside itself). Opening uncovers the cards from the heading down as they
+  fade in; closing draws them in; "Show more" and "Show less" travel on the edge that covers the cards, as
+  one piece of geometry, so their words change on that edge and never over a card. There is one clock, the
+  settle's (`cardsSettle`, 0.3 s): the cards a section draws join the value the pane's column settles on
+  (`MySessionsViewModel.foldedCards(in:)`), so a fold is a change the column moves as it moves a card that
+  leaves, and the page glides by the kept height the column gives up along the same settle (2026-12-15
+  above). The section itself takes its new room in one step of layout; the motion is in what is drawn. The
+  heading's tap is a plain change with no animation of its own: an explicit `withAnimation` there made the
+  scroll view drop the `scrollTo` that brings an opened section's first card into view.
+- **The chevron turns with its section.** `FoldHeading` takes `turn`, the animation its caller changes the
+  section on, or none. A button animates its own label on a system curve of about 0.47 s as the finger
+  lifts, which turned the chevron late against the section and turned it at all under Reduce Motion (the
+  judge's defects 1 and 3). The chevron is now two glyphs that turn half round into each other on `turn`,
+  and it flips in one frame where there is none.
+- **The page starts when the cards do.** A scroll counts its time from when it is asked, and cards start
+  moving in the frame after the one that builds them, so an opening section's page led it by about five
+  frames (the judge's defect 2: "the page lifts, then the card is dealt under it"). The page's scroll is now
+  asked in the next drawn frame (`FrameAfter`, `lily/Core/UI/Layout/FrameAfter.swift`), inside the settle's
+  animation.
+- **Reduce Motion: one frame.** The section, the page and the chevron change in the frame of the tap; nothing
+  travels, fades or turns after it (`films/fold-open-reduce-motion`, `fold-close-reduce-motion`).
+- **A second tap.** Two taps on a heading, the second before the first has run out, leave the section as two
+  taps always do: folded again, as tall as its heading
+  (`FoldedSessionsSectionTests.aSecondTapBeforeTheFirstHasRunOutLeavesTheSectionFolded`,
+  `ListFoldTests.twoTapsInARowEndWhereTwoTapsAlwaysEnd`). The film `fold-double-tap` shows something else and
+  says why: XCUITest's double tap lands twice on one point, the heading has left that point by 164 pt when
+  the second lands, and the section rests open. To try on the phone: that a slower second tap, which lands
+  where the first card now stands, opens no session's page.
+- **Tests and films.** Hosted, on a drawn page: `FoldedSessionsSectionTests`
+  (`aFoldedSectionIsItsHeadingAndAnOpenedOneTakesItsRoomInOneStep`,
+  `showMoreAndShowLessGiveTheSectionItsRoomInOneStep`, and the second tap above); `FrameAfterTests` (three);
+  `MySessionsFoldTests.theColumnIsToldWhichFoldedCardsAreDrawn`; the settle's own suites are as they were
+  (`CardsSettleTests`, `FootHoldTests`, `HeldFootLayoutTests`). Films, each with a README of its frames, made
+  from a copy of the committed tree with the round's files laid over it: `films/fold-open`, `fold-close`,
+  `fold-open-scrolled`, `fold-close-scrolled`, `fold-open-long`, `fold-close-long`, `show-more`, `show-less`,
+  `fold-double-tap` and the two Reduce Motion films. Their READMEs give a largest step of about 16 pt for
+  the page and for what travels on the edge (15.7 and 16.6 pt), and for the long close a travel of 563.7 pt
+  with the chevron in step with the page (largest step 54.2 pt): all travel takes the settle's 0.3 s
+  whatever the room's height.
+- **Left as they are.** Coaching's "Recent sessions", Activity's "Show more" and "Show less", and the sport
+  picker's fold still change in one frame, and `ShowMoreControls` still runs its closures with animations
+  off for every caller. What the code shows each would take, none of it tried: "Recent sessions" stands in a
+  column that already settles (`CoachingDashboardView`), so it would take its shown rows in that column's
+  value, a clipped room and the settle asked by name, as the session folds have; Activity's sections stand
+  in a column with no settle at all, so they would take that first; the sport picker's fold is a `Form` row
+  whose identity changes with the fold so that the `Form` replaces the cell without sliding it (`typeFold`),
+  which is another mechanism and not a column of cards. Open, for the owner: whether any of them should
+  follow.
+- **The request sheet leaves by its own slide over My sessions (2026-12-15/16).** The sheet of a session
+  request, and "Get a pack", are presented from the Coaches tab, above its stack, where they hung from the
+  page the request was made on: nothing done to the stack under them takes them down. The order: once
+  "Request sent" stands whole, 0.7 s after the answer (`DesignTokens.Duration.requestSheetGrowth`; the
+  sheet's growth is time-based, and a shorter wait would show the landing's work in it), the app leads the
+  caller on to My sessions under the sheet, in one frame. Done and the swipe down are then the sheet's
+  leaving and nothing else: the system's own slide uncovers My sessions, already standing, with the
+  request's card in view (the page was put there without animation, under the sheet, once; an ordinary
+  visit scrolls nowhere). Done tapped sooner leads on first and takes the sheet down a frame later; a swipe
+  sooner leads on once the sheet has gone. The sheet's slide is the system's, so Reduce Motion does not cut
+  it. On a regular width the form sheet does not cover the page, which changes behind it in one frame,
+  dimmed. Who leads on, what yields and what is left alone are in `shell-and-navigation.md` and
+  `coaches.md`, same round.
+- **Measured on the simulator (a debug build), from Done's tap.** The sheet's first movement at +0.17 to
+  +0.20 s and My sessions standing at +0.50 to +0.54 s, where the committed build cut to it at +1.53 s after
+  bare "Pick a time"; after a swipe the sheet gone at +0.39 s and My sessions standing at +0.69 s; a Done
+  tapped early (0.48 s after the answer) +0.87 s and +1.25 s, with no black frame. The frames are in
+  `films/request-sent-done`, `request-sent-swipe`, `request-sent-done-early`, `pack-sent-done`,
+  `pack-sent-swipe`, `request-sent-growth`, the two iPad films and the Reduce Motion film.
+- **Known, for the phone; the owner's to judge by eye.** A Done tapped while the landing's work runs (about
+  0.6 s on the simulator) waits for it. After a swipe the sheet's top stands 0.15 to 0.39 s at the foot of
+  the screen before it is gone (the system ends the drag in one turn of the main thread before its
+  finishing animation; the app's share of that turn, the tab's body running again, was removed). On a
+  regular width the page behind the form sheet changes in one frame, dimmed, while "Request sent" is read.
+  VoiceOver and the keyboard shortcuts under the sheet were not checked. From the folds' judge: how deep
+  the fade goes on a close (the last third is mostly a fade), and one duration for every height.

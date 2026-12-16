@@ -691,3 +691,8 @@ is no news is quiet.
   row showed on it). Not pinned: a failed quiet read behind a landing and who then tells it. Known and left:
   the wait a tap on an Activity row still has on a simulator (the landing's own drawing), and a notice
   tapped while the request's sheet stands on the schedule page, which was not filmed.
+  (Superseded 2026-12-16, the improvements round: the case is decided and pinned. The request's sheet stands
+  above the Coaches stack and yields with the shell's sheets to the notice's screen, and its request then leads
+  nowhere: `AppNavigationRequestSheetTests`, `RequestSheetYieldTests`,
+  `AppDependenciesRequestSentTests.aNoticeTappedWhileTheRequestsSheetStandsLowersIt`;
+  [`../State/EGM.md`](../State/EGM.md). It is still not filmed. No source of this directory changed.)

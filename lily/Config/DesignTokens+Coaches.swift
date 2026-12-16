@@ -87,3 +87,11 @@ nonisolated extension DesignTokens.Opacity {
     /// The filled part of a rating's distribution bar, over the capacity track's faint ground.
     static let ratingBarFill: Double = 0.85
 }
+
+nonisolated extension DesignTokens.Duration {
+    /// How long the system takes to grow a sheet from half to its whole height, with room to spare (filmed at
+    /// 0.66 s from the request's answer): what a session request's sheet is given before the caller is led
+    /// on under it (`RequestSheetHost`). "Get a pack", whole from the start, is given the same for its form
+    /// to have faded into the page that says the request was sent.
+    static let requestSheetGrowth: TimeInterval = 0.7
+}

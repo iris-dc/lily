@@ -10,9 +10,8 @@ extension AppDependencies {
     }
 
     /// "Get a pack" for one pack of a coach's offer, as the coach's page showed them, under the id a request
-    /// for the same pack went out with before when nobody saw it land. Once the request went through and its
-    /// sheet closed, the caller lands on My sessions, at the tab's root, where the request waits under "My
-    /// packs".
+    /// for the same pack went out with before when nobody saw it land. Its sheet stands on the tab's host,
+    /// which leads a request that went through on to My sessions, where it waits under "My packs".
     func makePackRequestViewModel(coach: Coach, offer: CoachOffer, pack: OfferPack) -> PackRequestViewModel {
         PackRequestViewModel(coach: coach,
                              offer: offer,
@@ -21,7 +20,7 @@ extension AppDependencies {
                              writer: packWriter,
                              packs: myPacks,
                              logger: logger,
-                             onDone: { [navigation] _ in navigation.showCoaches(.mySessions) })
+                             sheet: packSheet)
     }
 
     /// Pull-to-refresh on My sessions: the caller's sessions and packs read again, a failure told once.

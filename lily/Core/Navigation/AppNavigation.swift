@@ -14,6 +14,10 @@ final class AppNavigation: SessionObserver {
     /// Lowers what the shell presents over its tabs beside the profile sheet (the review of a session), set once
     /// by the composition root: whatever lowers the one lowers the other.
     @ObservationIgnored var lowersReviewSheet: () -> Void = {}
+    /// Lowers the sheets of a session request and of "Get a pack", which the Coaches tab presents over its
+    /// stack, set once by the composition root: they yield with the shell's own sheets, or the screen shown
+    /// would land out of sight under them.
+    @ObservationIgnored var lowersRequestSheets: () -> Void = {}
 
     init(sleep: @escaping Sleep = systemSleep, tabs: [AppTab] = AppTab.shown) {
         self.sleep = sleep
@@ -46,7 +50,13 @@ final class AppNavigation: SessionObserver {
     var coachesLanded: (page: AnyHashable, path: NavigationPath)?
     /// Which pane the Coaches root shows. Kept here, not in the view, so whatever sends the user to the tab can
     /// name the pane, and the next user starts on Find.
-    var coachesSegment: CoachesSegment = .find
+    var coachesSegment: CoachesSegment = .find {
+        // Another pane is not the one a landing was made for.
+        didSet { if coachesSegment != oldValue { coachesLandedFor = nil } }
+    }
+    /// The request the landing on My sessions was made for (`landOnCoaches(_:for:)`), until the pane has shown
+    /// its card; `nil` after any other landing, which scrolls nowhere.
+    var coachesLandedFor: SentRequest?
     /// Counts the landings on the Coaches root asked for from elsewhere (`showCoaches(_:)`). The root keys its
     /// scroll view on it, so a landing shows the pane from its top, however far the root was scrolled before.
     var coachesLanding = 0
@@ -135,12 +145,13 @@ final class AppNavigation: SessionObserver {
         waiters.forEach { $0.resume() }
     }
 
-    /// The shell's own sheets (the profile, the review of a session) yield to a screen shown under or beside
-    /// them: one asked for from inside the profile, a notification's page or an invite link's sheet would
-    /// otherwise land out of sight or wait behind them.
+    /// The shell's own sheets (the profile, the review of a session) and the sheet of a session request yield
+    /// to a screen shown under or beside them: one asked for from inside the profile, a notification's page or
+    /// an invite link's sheet would otherwise land out of sight or wait behind them.
     func lowerShellSheets() {
         isProfilePresented = false
         lowersReviewSheet()
+        lowersRequestSheets()
     }
 
     /// Whether the shell draws `tab` in this build.

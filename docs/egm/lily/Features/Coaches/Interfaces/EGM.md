@@ -89,6 +89,13 @@ kept, so the store's next aloud read does not tell it a second time (Profile's A
 and the next loud read of the same store told it again). `BookingNoticeOpening` has
 `openRow(of:as:from:)`: a row that drew a booking hands it on as the session page's first frame, since the
 caller's bookings hold only what they booked and a session they gave has no other copy.
+Since 2026-12-16 (the improvements round; `docs/notes/coaches.md`, same date) three protocols are added and none
+changed: `RequestSheetRaising` and `PackSheetRaising`, through which the schedule page's model and the model of
+"Get a pack" reach the sheet their request stands on, which the Coaches tab presents above its stack, and
+`RequestSheetStanding`, what such a sheet is up for, as its host needs it
+([`../State/EGM.md`](../State/EGM.md)). The owner's "When I book a session and press 'Done' it teleports me to
+the 'My sessions' window instead of smoothly hiding the panel" is why: the sheet has to outlive the page the
+request was made on, so that page cannot be what presents it.
 
 ## Interface
 
@@ -530,6 +537,38 @@ func openCard(for role: BookingRole, bookingID: String) async
   (`lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.open`); the double
   `SpyBookingNoticeOpener` (`lilyTests/Support/CoachScreenDoubles.swift`) records it with the booking handed
   on (`Opened.preview`).
+- `[lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising]` (2026-12-16, the
+  improvements round: the request's sheet): `protocol RequestSheetRaising: AnyObject`, where the sheet of a
+  session request stands. Four requirements, none `async` and none throwing: `func raise(_ request:
+  BookingRequest, on form: CoachScheduleViewModel) -> Bool`, `func takeDown(_ request: BookingRequest)`, `func
+  say(_ sent: RequestSentModel, of request: BookingRequest, on form: CoachScheduleViewModel)` and `func
+  leadOn(with booking: Booking)`. Conformer: `RequestSheetHost` where `Standing == SessionRequestStanding`
+  ([`../State/EGM.md`](../State/EGM.md)); caller: `CoachScheduleViewModel`, which holds it as `sheet`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). No extension gives a default
+  [`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.raise(_:on:)`,
+  `lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.takeDown`,
+  `lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.say(_:of:on:)`,
+  `lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.leadOn(with:)`].
+- `[lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising]` (2026-12-16, the improvements
+  round: the request's sheet): `protocol PackSheetRaising: AnyObject`, where "Get a pack" stands, with one
+  requirement: `func say(_ pack: SessionPack, of request: PackRequestViewModel)`. Conformer: `RequestSheetHost`
+  where `Standing == PackRequestViewModel` ([`../State/EGM.md`](../State/EGM.md)); caller:
+  `PackRequestViewModel.submit()` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Raising the sheet and taking
+  it down are not behind the protocol: the coach's page calls the host itself
+  ([`../Views/EGM.md`](../Views/EGM.md))
+  [`lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.say(_:of:)`].
+- `[lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding]` (2026-12-16, the
+  improvements round: the request's sheet): `protocol RequestSheetStanding: Identifiable`, with `associatedtype
+  Sent`, what the sheet says once the request went through. Requirements: `var logName: String { get }`, `func
+  sentRequest(of sent: Sent) -> SentRequest` ([`../Models/EGM.md`](../Models/EGM.md)), `func
+  sheetClosedUnsent()`, `func ledNowhere()` and `func holdsSheet(saying sent: Sent) -> Bool`; one extension
+  gives `holdsSheet(saying:)` a default, `false`. Conformers: `SessionRequestStanding`
+  ([`../State/EGM.md`](../State/EGM.md); `Sent` is `RequestSentModel`) and `PackRequestViewModel`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md); `Sent` is `SessionPack`). The one generic user is
+  `RequestSheetHost<Standing: RequestSheetStanding>`, with the view modifier that presents it
+  [`lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.logName`,
+  `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.sentRequest(of:)`,
+  `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.holdsSheet(saying:)`].
 
 ## Invariants
 
@@ -1040,6 +1079,34 @@ func openCard(for role: BookingRole, bookingID: String) async
   2026-12-13 had it go through `open(for:bookingID:from:tellingTheLists:)` with `tellingTheLists: false`; a
   conversation's card still goes through `openCard(for:bookingID:)`, by the id, since a card carries no
   booking.
+- `[lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising]` (2026-12-16, the
+  improvements round: the request's sheet): the sheet stands above the page the request is made on, so it
+  outlives that page once the request went through and the caller is led on under it. `raise(_:on:)` raises the
+  sheet for `request`, whose form is filled on `form`, and answers whether it did: one sheet stands at a time,
+  so a caller answered `false` has no sheet and lets its request go. `takeDown(_:)` says that `request` is no
+  longer asked for (its start was taken, its offer changed, its coach takes no bookings): its sheet goes down,
+  unless it already says the request was sent. `say(_:of:on:)` says that `request`, sent from `form`, went
+  through: its sheet says so with `sent`, and the caller is led on from there; with that sheet down the
+  conformer does what `leadOn(with:)` does. `leadOn(with:)` is for a request that went through with its sheet
+  down: the caller is led on at once, unless the sheet had yielded to a screen they asked for, which leads
+  nowhere and has the page told so. When the caller is led on, and that it is once, is the conformer's to keep
+  ([`../State/EGM.md`](../State/EGM.md)).
+- `[lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.say(_:of:)]` (2026-12-16, the
+  improvements round: the request's sheet): `request` went through: its sheet says so with `pack`, and the
+  caller is led on from there; with that sheet down they are led on at once, unless it had yielded to a screen
+  they asked for. The sheet stands above the coach's page the pack is asked on, and outlives it as a session
+  request's does.
+- `[lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding]` (2026-12-16, the
+  improvements round: the request's sheet): `id` is how the host knows whose sheet stands: a session's request
+  by its `clientBookingId`, "Get a pack" by its model's own id, one per sheet whatever id its request goes out
+  under. `logName` names the request in a log line by its kind and the id it goes out under, and by nothing
+  else. `sentRequest(of:)` is the request once it went through, as My sessions shows it: what a landing made for
+  it carries. `sheetClosedUnsent()`: the sheet went down with the request still to send. `ledNowhere()`: the
+  request went through and the caller is led nowhere, its sheet having yielded to a screen they asked for; what
+  the request was made on stands again as before it. `holdsSheet(saying:)`: whether the sheet that says `sent`
+  cannot close yet, something written on it being on its way; `false` unless a conformer says otherwise
+  [`lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.sheetClosedUnsent`,
+  `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.ledNowhere`].
 
 ## Side Effects
 
@@ -1050,6 +1117,9 @@ func openCard(for role: BookingRole, bookingID: String) async
 - (2026-12-15, the last wave) Still none. `takeUntoldFailure()` names something a conformer gives up (a failure
   it would have told) and `openRow(of:as:from:)` a landing the conformer makes; neither performs anything
   here.
+- (2026-12-16, the improvements round: the request's sheet) Still none. The three protocols name effects of
+  their conformers (a sheet raised and lowered, a landing made, a page told) and perform nothing here; the
+  default of `RequestSheetStanding.holdsSheet(saying:)` answers `false` and does nothing.
 
 ## Verification
 
@@ -1315,3 +1385,22 @@ func openCard(for role: BookingRole, bookingID: String) async
     `aTakenSessionsRowShowsItsPageOverMySessionsAndLowersTheProfileSheet` (`lilyTests/App`). UI:
     `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave`
     (`lilyUITests/LilyProfileTests+Sessions.swift`).
+- (2026-12-16, the improvements round: the request's sheet) Under the same command; this entry names the suites
+  and claims no run.
+  - `RequestSheetRaising` and `PackSheetRaising` have no double: the suites give the two view models the real
+    host (`CoachScheduleHarness.sheet`, `PlayerPackHarness.sheet`, and a host of its own in
+    `CoachRequestCountTests`), so each word is pinned with its one conformer. `RequestSheetRaising`:
+    `RequestSheetHostTests`, `RequestSheetYieldTests`, `CoachScheduleLandingTests`
+    (`aRequestTheSheetCannotBeRaisedForIsLetGo` for a `raise` answered `false`; the two `…LeadsOnAtOnce` for
+    `takeDown`, the host's sheet being down once the page dropped its request, and for `leadOn(with:)`) and
+    `CoachScheduleRequestTests.aRequestThatLandsSaysSoOnItsSheet` for `say`. `PackSheetRaising`:
+    `PackSheetHostTests` and `PackRequestViewModelTests.aRequestThatLandsSaysSoOnItsSheet`
+    ([`../State/EGM.md`](../State/EGM.md), [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - `RequestSheetStanding`: `sentRequest(of:)` by what the hosts' two closures are handed (`.session(id:)` in
+    `RequestSheetHostTests`, `.pack(id:)` in `PackSheetHostTests`); `sheetClosedUnsent()` by
+    `RequestSheetHostTests.aFormClosedUnsentIsToldToItsPage`; `ledNowhere()` by `RequestSheetYieldTests`;
+    `holdsSheet(saying:)` by `CoachScheduleRequestTests.doneWaitsForAFirstMessageThatIsOnItsWay`. No test names
+    the default: it is what lets Done close a pack's sent page
+    (`PackSheetHostTests.doneIsThenTheSheetsLeavingAlone`).
+  - Known and left: both raising protocols name the view models themselves (`CoachScheduleViewModel`,
+    `PackRequestViewModel`), not a protocol of the page.

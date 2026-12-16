@@ -3,33 +3,35 @@ import SwiftUI
 import Testing
 @testable import lily
 
-/// A request sent through the composition root, on the mock world: once its sheet has gone the caller lands on
-/// My sessions, where it waits. And "Say hello": the schedule page is given the way to write to a coach, and
+/// A request sent through the composition root, on the mock world: the caller lands on My sessions, where it
+/// waits, under the sheet that says it was sent. And "Say hello": the schedule page is given the way to write to a coach, and
 /// what is written from a request that was sent stands in the conversation with its coach and moves that
 /// conversation in the caller's chats.
 @MainActor
 struct AppDependenciesRequestSentTests {
     /// The schedule page as the composition root wires it: a start chosen on the mock coach's grid and asked for
-    /// lands the caller on the tab's root with My sessions showing, the request waiting there and its time held.
+    /// raises the tab's one request sheet, and Done on "Request sent" lands the caller on the tab's root with My
+    /// sessions showing, under the sheet, which is then all that leaves: the request waits there, its time held.
     @Test func aRequestFromTheSchedulePageLandsOnMySessions() async throws {
         let dependencies = await makeSignedInMockDependencies()
-        await dependencies.myBookings.loadIfStale()
-        let lena = try await dependencies.coachRepository.coach(id: MockCoachFixtures.lenaID)
-        let schedule = dependencies.makeCoachScheduleViewModel(for: CoachScheduleDestination(coach: lena))
-        dependencies.navigation.coachesPath.append(CoachDestination(coach: lena))
-        dependencies.navigation.coachesPath.append(CoachScheduleDestination(coach: lena))
-
-        schedule.showNextWeek()
-        await schedule.load()
-        let start = try #require(Self.firstFreeStart(in: schedule))
-        schedule.select(.free(startsAt: start))
-        schedule.beginRequest()
+        let schedule = try await Self.beginRequest(in: dependencies)
+        let lena = schedule.coach
+        let start = try #require(schedule.selectedStart)
+        let sheet = dependencies.requestSheet
+        #expect(sheet.presented?.form === schedule, "the page's request stands on the tab's sheet")
         await schedule.submitRequest()
-        schedule.finishRequest()
-        #expect(!dependencies.navigation.coachesPath.isEmpty, "nothing is replaced under a sheet that is leaving")
-        schedule.requestSheetGone()
-        await settle { dependencies.navigation.coachesPath.isEmpty }
+        #expect(sheet.sent != nil && !dependencies.navigation.coachesPath.isEmpty, "the sheet says so over the page")
+        let asked = try #require(sheet.sent?.booking.id)
+        let stack = dependencies.navigation.coachesStack
+        sheet.finish()
+        #expect(dependencies.navigation.coachesPath.isEmpty && dependencies.navigation.coachesStack == stack + 1,
+                "the stack the request was made on is replaced under the sheet")
+        #expect(sheet.presented != nil, "which stays for the frame that draws the landing")
+        #expect(dependencies.navigation.coachesLandedFor == .session(id: asked), "My sessions is asked to show the request")
+        await settleOnScreen { sheet.presented == nil }
+        #expect(sheet.sent != nil, "then the sheet leaves over it, still saying what it said")
         #expect(dependencies.navigation.selectedTab == .coaches && dependencies.navigation.coachesSegment == .mySessions)
+        sheet.sheetGone()
         let sessions = dependencies.makeMySessionsViewModel()
         let request = try #require(sessions.agenda.waiting.first { $0.coachId == lena.id })
         #expect(request.startsAt == start && sessions.state == .content)
@@ -42,6 +44,76 @@ struct AppDependenciesRequestSentTests {
         await sessions.cancel(request)
         #expect(sessions.agenda.waiting.allSatisfy { $0.coachId != lena.id }, "a withdrawn request no longer waits")
         #expect(sessions.agenda.calledOff.contains { $0.id == request.id && $0.status == .cancelled })
+    }
+
+    /// Left alone, the sheet has the caller led on under it once it stands whole: the landing that lowers
+    /// no sheet, its own least of all.
+    @Test func theCallerIsLedOnUnderASheetThatStays() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        let schedule = try await Self.beginRequest(in: dependencies)
+        let sheet = dependencies.requestSheet
+        await schedule.submitRequest()
+        let asked = try #require(sheet.sent?.booking.id)
+
+        await settleOnScreen { dependencies.navigation.coachesPath.isEmpty }
+
+        #expect(sheet.presented?.form === schedule && sheet.sent != nil, "the sheet stands over My sessions")
+        #expect(dependencies.navigation.coachesSegment == .mySessions)
+        #expect(dependencies.navigation.coachesLandedFor == .session(id: asked))
+    }
+
+    /// A swipe before the sheet stood whole: once it has gone the caller lands as on any landing there, the
+    /// sheets over the tabs yielding, and My sessions is asked to show the request.
+    @Test func aSwipeBeforeTheSheetStoodWholeLandsOnceItHasGone() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        let schedule = try await Self.beginRequest(in: dependencies)
+        let sheet = dependencies.requestSheet
+        await schedule.submitRequest()
+        let asked = try #require(sheet.sent?.booking.id)
+        dependencies.navigation.isProfilePresented = true
+
+        sheet.dismissed()
+        #expect(!dependencies.navigation.coachesPath.isEmpty, "nothing moves under a sheet that is leaving")
+        sheet.sheetGone()
+        await settle { dependencies.navigation.coachesPath.isEmpty }
+
+        #expect(!dependencies.navigation.isProfilePresented, "a landing like any other")
+        #expect(dependencies.navigation.coachesSegment == .mySessions)
+        #expect(dependencies.navigation.coachesLandedFor == .session(id: asked))
+    }
+
+    /// A notice tapped while the request's sheet stands: the sheet goes down with the shell's sheets for the
+    /// notice's page, and the form's request is kept by the page it was filled on.
+    @Test func aNoticeTappedWhileTheRequestsSheetStandsLowersIt() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        let schedule = try await Self.beginRequest(in: dependencies)
+        let sheet = dependencies.requestSheet
+        let asked = try #require(sheet.presented?.id)
+
+        await dependencies.bookingNotices.open(for: .booker,
+                                               bookingID: MockCoachFixtures.callerPendingBookingID,
+                                               from: "a notification")
+
+        #expect(sheet.presented == nil && schedule.request == nil, "the sheet yields to the session's page")
+        #expect(dependencies.navigation.coachesSegment == .mySessions && dependencies.navigation.coachesPath.count == 1)
+        schedule.beginRequest()
+        #expect(sheet.presented?.id == asked, "the request it held is taken up again")
+    }
+
+    /// Lena Fischer's schedule pushed on the Coaches stack as the app pushes it, the first free start of the
+    /// coming week chosen and its request begun.
+    private static func beginRequest(in dependencies: AppDependencies) async throws -> CoachScheduleViewModel {
+        await dependencies.myBookings.loadIfStale()
+        let lena = try await dependencies.coachRepository.coach(id: MockCoachFixtures.lenaID)
+        let schedule = dependencies.makeCoachScheduleViewModel(for: CoachScheduleDestination(coach: lena))
+        dependencies.navigation.coachesPath.append(CoachDestination(coach: lena))
+        dependencies.navigation.coachesPath.append(CoachScheduleDestination(coach: lena))
+        schedule.showNextWeek()
+        await schedule.load()
+        let start = try #require(firstFreeStart(in: schedule))
+        schedule.select(.free(startsAt: start))
+        schedule.beginRequest()
+        return schedule
     }
 
     /// The first start of the week on screen that can be asked for.

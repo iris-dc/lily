@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import lily
 
 /// The schedule page's view model over fakes: the slots boundary scripted, with a read a test can park, the booking
@@ -33,7 +34,15 @@ struct CoachScheduleHarness {
     let packs = FakePackRepository()
     let myPacks: MyPacksStore
     let clock = DateClock(MockCoachWorld.start)
-    let booked = Recorded<Booking>()
+    /// Where the page's request raises its sheet: the host the Coaches tab presents it from, over the two ways
+    /// it leads a caller on, with the wait for the sheet to stand whole held until a test releases it.
+    let sheet: SessionRequestSheetHost
+    let growth = HeldSleep()
+    /// The frame an early Done gives the landing, held until a test lets it pass.
+    let frames = HeldSleep()
+    /// The requests the caller was led on with under the sheet, and with no sheet up.
+    let ledOnUnderSheet = Recorded<SentRequest>()
+    let booked = Recorded<SentRequest>()
     let coach = Coach.fixture(offers: [lesson, extended])
 
     init() {
@@ -54,6 +63,11 @@ struct CoachScheduleHarness {
                                errorCenter: coaching.errorCenter,
                                logger: coaching.logger,
                                tryAgainDelay: .zero)
+        sheet = RequestSheetHost(logger: coaching.logger,
+                                 sleep: { [growth] in try await growth.sleep(for: $0) },
+                                 frame: { [frames] in try? await frames.sleep(for: .zero) },
+                                 leadsOnUnderSheet: ledOnUnderSheet.record,
+                                 leadsOn: booked.record)
         repository.coaches = [coach.id: coach]
         answer([CoachSlot(startsAt: Self.tuesdayAtFour, free: true),
                 CoachSlot(startsAt: Self.tuesdayAtHalfPastFour, free: false),
@@ -95,7 +109,23 @@ struct CoachScheduleHarness {
                                       logger: coaching.logger,
                                       calendar: calendar,
                                       now: { [clock] in clock.now },
-                                      onBooked: booked.record)
+                                      sheet: sheet)
+    }
+
+    /// The sheet has grown to its whole height: the wait for it ends, and what it held back has run.
+    func letTheSheetStandWhole() async {
+        await settle { !growth.held.isEmpty }
+        growth.release()
+        await drain()
+    }
+
+    /// Done on "Request sent", and the frame an early one gives the landing before the sheet goes.
+    func tapDone() async {
+        sheet.finish()
+        await drain()
+        guard !frames.held.isEmpty else { return }
+        frames.release()
+        await drain()
     }
 
     /// The view model on the week of Monday 7 December with its starts loaded.

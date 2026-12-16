@@ -94,6 +94,17 @@ owner's point 13); every other caller reads aloud, as before.
 The last wave of that round (2026-12-15) gave both stores `takeUntoldFailure()`: the reader that told a
 failure itself takes it from the store, so the store's next aloud read does not tell it again.
 
+The improvements round (2026-12-16; `docs/notes/coaches.md`, same date) put one more app-lifetime model here:
+`RequestSheetHost`, the one presentation of a request's sheet for the Coaches tab, generic over what stands on
+it (`RequestSheetStanding`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md)). `CoachDependencies` holds two,
+`SessionRequestSheetHost` for a session's request and `PackRequestSheetHost` for "Get a pack", both made in
+`lily/App/AppDependencies+CoachRequest.swift` and both among its `sessionObservers`, and `CoachesTab` presents
+their sheets from above the tab's stack ([`../Views/EGM.md`](../Views/EGM.md)). The owner: "When I book a
+session and press 'Done' it teleports me to the 'My sessions' window instead of smoothly hiding the panel";
+asked where they should be after Done, they chose My sessions, uncovered by the panel leaving. So a request that
+went through leads the caller on under its sheet, and Done and a swipe are from then on the sheet's leaving
+alone. The host reads no store, makes no request and keeps nothing on the device.
+
 ## Interface
 
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore]`: `final class MyBookingsStore: BookingsStore,
@@ -180,6 +191,44 @@ failure itself takes it from the store, so the store's next aloud read does not 
   ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)) and each one line over the store's loader,
   `loader.takeUntoldFailure()`
   [`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.takeUntoldFailure`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost]` (2026-12-16, the improvements round:
+  the request's sheet): `@Observable final class RequestSheetHost<Standing: RequestSheetStanding>:
+  SessionObserver`. `init(logger: any Logging, sleep: @escaping Sleep = systemSleep, frame: @escaping @MainActor
+  () async -> Void = nextFrame, leadsOnUnderSheet: @escaping @MainActor (SentRequest) -> Void, leadsOn:
+  @escaping @MainActor (SentRequest) -> Void)`: `leadsOnUnderSheet` takes the caller to where their request
+  waits with this sheet left standing, `leadsOn` does so with no sheet of the host's up, and `frame` is the next
+  frame the screen draws (`lily/Core/UI/Layout/FrameAfter.swift:nextFrame`). Observed: `private(set) var
+  presented: Standing?`, what the sheet is up for (the tab presents the sheet while it is set), and
+  `private(set) var sent: Standing.Sent?`, what the sheet says once its request went through. Computed `isHeld:
+  Bool`. `@discardableResult func raise(_ standing: Standing) -> Bool`, `func takeDown(unsent id: Standing.ID)`,
+  `func say(_ sent: Standing.Sent, of standing: Standing)`, `func leadOn(sheetDownFor id: Standing.ID, named
+  name: String, showing request: SentRequest)`, `func finish()`, `func dismissed()`, `func yield()`, `func
+  sheetGone()` and `func sessionDidEnd()`. Private and unobserved: `hasLedOn`, `owed: (name: String, request:
+  SentRequest)?`, `yielded: Standing?`, `isOver`, the tasks `growth` and `leaving`, and the functions
+  `close(yielding:)` and `leadOnUnderSheet()`
+  [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.init`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.presented`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sent`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.isHeld`].
+- `[lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding]` (2026-12-16, the
+  improvements round: the request's sheet): `struct SessionRequestStanding: RequestSheetStanding`, a session's
+  request on the tab's sheet: `let request: BookingRequest` (as it stood when the sheet was raised for it) and
+  `let form: CoachScheduleViewModel` (the page's model its form is filled on); `id` is
+  `request.clientBookingId`, `logName` is "request <clientBookingId>", and `Sent` is `RequestSentModel`.
+  `typealias SessionRequestSheetHost = RequestSheetHost<SessionRequestStanding>`. `extension RequestSheetHost:
+  RequestSheetRaising where Standing == SessionRequestStanding`: `raise(_ request: BookingRequest, on form:
+  CoachScheduleViewModel) -> Bool`, `takeDown(_ request: BookingRequest)`, `say(_ sent: RequestSentModel, of
+  request: BookingRequest, on form: CoachScheduleViewModel)` and `leadOn(with booking: Booking)`
+  [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestSheetHost`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.raise(_:on:)`].
+- `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:PackRequestSheetHost]` (2026-12-16, the
+  improvements round: the request's sheet): `typealias PackRequestSheetHost =
+  RequestSheetHost<PackRequestViewModel>`: what stands on the sheet of "Get a pack" is the request's own model.
+  `extension RequestSheetHost: PackSheetRaising where Standing == PackRequestViewModel`: the protocol's
+  `say(_:of:)` is the host's own, and the extension adds `func takeDown(outdatedBy fresh: Coach?)` and `func
+  takeDown(goneCoach id: String)`, which the coach's page calls ([`../Views/EGM.md`](../Views/EGM.md))
+  [`lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(outdatedBy:)`,
+  `lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(goneCoach:)`].
 
 ## Invariants
 
@@ -561,6 +610,97 @@ failure itself takes it from the store, so the store's next aloud read does not 
   tells its own failed read and the coach's is the Coaching pane's to tell (one popup, not two;
   [`../Services/EGM.md`](../Services/EGM.md), same date)
   [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.raise]` (2026-12-16, the improvements
+  round: the request's sheet): one sheet stands at a time on a host. `raise(_:)` with a sheet up writes one
+  warning, changes nothing and answers `false`; else it forgets what the last sheet said and owed (`sent`,
+  `hasLedOn`, `owed`, `yielded`, `isOver`), sets `presented` and answers `true`. So what one sheet owed is never
+  paid by the next, and a host raised again after a session's end serves the next caller. `takeDown(unsent:)`
+  clears `presented` only while nothing was sent and the ids match: a page takes down the form it raised, never
+  another's and never a sheet that says "Request sent"; the standing is told nothing, since the page that takes
+  its sheet down knows. While `presented` is set, and while `yielded` is, the host holds what stands on the
+  sheet, and through a session's standing the page's model: a page the landing took off the stack lives until
+  its sheet is down [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.takeDown(unsent:)`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.say]` (2026-12-16, the improvements
+  round: the request's sheet): a request that went through leads the caller on under its sheet, once the sheet
+  stands whole. For the standing whose sheet is up, `say(_:of:)` sets `sent` (the sheet turns into "Request
+  sent") and starts `growth`: one wait of `DesignTokens.Duration.requestSheetGrowth` (0.7 s,
+  `lily/Config/DesignTokens+Coaches.swift`), then `leadOnUnderSheet()`, which runs `leadsOnUnderSheet` with
+  `presented.sentRequest(of: sent)` once (`hasLedOn`). The wait is by the clock, with room to spare over the
+  system's growth of a session request's sheet from half to whole (the token's own note: filmed at 0.66 s from
+  the answer), since a landing made sooner would show its work in the growth. For any other standing, or with no
+  sheet up, `say` is `leadOn(sheetDownFor:named:showing:)`. Why under the sheet: it is presented from above the
+  tab's stack, outside what the landing replaces, so the stack is replaced out of sight and the sheet's leaving
+  uncovers the request in place; until 2026-12-16 the sheet hung from the schedule page and the landing waited
+  until it had gone ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), the superseded bullets of 2026-12-14). On a
+  regular width the form sheet does not cover the page under it, which then changes beside the sheet, dimmed:
+  the same order holds there
+  [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOnUnderSheet`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.finish]` (2026-12-16, the improvements
+  round: the request's sheet): Done on "Request sent", and the drag that ends that page. Nothing unless `sent`
+  and `presented` are set; nothing while `isHeld` (`presented.holdsSheet(saying: sent)`: something written on
+  the sent page is on its way, so its outcome is told on the sheet it was written on); nothing while an early
+  Done's frame is out (`leaving`), so a second tap is dropped. Once the caller was led on, `finish()` is the
+  sheet's leaving alone, `close(yielding: false)`. Before that it leads on first, under the sheet, and takes the
+  sheet down one drawn frame later (`frame()`): a stack replaced in the update that clears a sheet's item is
+  drawn by the sheet's closing, the black screen of 2026-12-14. `dismissed()` is the system's word that it took
+  the sheet down (Cancel, a swipe, a drag that ended "Request sent"), and is `close(yielding: false)` too
+  [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.dismissed`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.isHeld`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.close]` (2026-12-16, the improvements
+  round: the request's sheet): what a closing leaves. `presented` is cleared and both tasks are cancelled. A
+  form, nothing sent: the standing is told `sheetClosedUnsent()`, and is remembered as `yielded` when it closed
+  for a screen shown under it, since its request may be out. A sent page: one info line; where the caller was
+  led on already, nothing more; else, yielding, the standing is told `ledNowhere()`, and not yielding (a swipe
+  before the sheet stood whole) the landing is owed (`owed`: the log's name and the `SentRequest`). `sent`
+  outlives the close, until the next `raise` or the session's end: the system may say a sheet has gone while its
+  last strip is on the screen, and a sheet that leaves says to the end what it said.
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sheetGone]` (2026-12-16, the
+  improvements round: the request's sheet): the view's word that the sheet has gone from the screen (the sheet's
+  `onDismiss`, [`../Views/EGM.md`](../Views/EGM.md)). With no sheet up again and a landing owed, it takes
+  `owed`, writes one info line and runs `leadsOn` in a `Task` of its own: the landing is one turn after the
+  call, never within the update in which the system cleared the sheet's item and said it had gone (after a swipe
+  both come in one update). Every other call does nothing. `owed` is taken when it is used, and cleared by the
+  next `raise` and by the session's end.
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.yield]` (2026-12-16, the improvements
+  round: the request's sheet): a sheet that yields leads nowhere. `yield()` is for a screen shown under or
+  beside the sheet (a notification's page, an invite link's sheet); the composition root has the navigation call
+  it for both hosts wherever the shell's sheets are lowered (`lily/App/AppDependencies+CoachRequest.swift`).
+  With no sheet up it does nothing; else one info line and `close(yielding: true)`. The caller goes where that
+  screen is. A form's request that is out is answered into the lists alone, and a refusal is told as ever, by
+  the writer; a sent page whose caller was not yet led on tells what the request was made on (`ledNowhere()`),
+  which stands again; one whose caller was led on tells nothing, the page being the one they left.
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOn(sheetDownFor:named:showing:)]`
+  (2026-12-16, the improvements round: the request's sheet): a request that went through with its sheet down.
+  Three cases, asked in this order. The session the sheet was last raised in has ended (`isOver`): one info line
+  and nobody is led. The sheet had yielded with this request still to answer (`yielded` has the id): `yielded`
+  is cleared, one info line, and the standing is told `ledNowhere()`. Any other (the page took the sheet down:
+  the start was taken, the offer changed, the coach is gone): one info line and `leadsOn(request)` at once. For
+  a session's request the id is the booking's, the one its request went out under (`leadOn(with:)`, below).
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sessionDidEnd]` (2026-12-16, the
+  improvements round: the request's sheet): the sheet goes with the session. Both tasks are cancelled,
+  `presented`, `sent`, `owed`, `yielded` and `hasLedOn` are cleared, and `isOver` is set until the next `raise`:
+  an answer that comes after the session's end moves nobody, on a shell that has no caller.
+- `[lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding]` (2026-12-16, the
+  improvements round: the request's sheet): what a session's request tells its page. `sheetClosedUnsent()` is
+  `form.requestSheetClosed()` (the page keeps the request for the next Continue on the same session),
+  `ledNowhere()` is `form.requestLedNowhere()` (the page stands again and reads anew), `holdsSheet(saying:)` is
+  `sent.isSending` (a first message written on the sent page is on its way) and `sentRequest(of:)` is
+  `.session(id: sent.booking.id)`. The conformance to `RequestSheetRaising` makes a standing from the request
+  and the page at each call: `raise`, `say` (which finds the sheet by the request's `clientBookingId`),
+  `takeDown(_:)` (by the same id) and `leadOn(with:)`, which is `leadOn(sheetDownFor: booking.id, named:
+  "request <id>", showing: .session(id: booking.id))` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.sheetClosedUnsent`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.ledNowhere`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.holdsSheet(saying:)`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.leadOn(with:)`].
+- `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(outdatedBy:)]`
+  (2026-12-16, the improvements round: the request's sheet): "Get a pack" goes down with what it asks for.
+  `takeDown(outdatedBy:)` takes the form down when its model says that the coach, as their page now reads them,
+  no longer offers it (`PackRequestViewModel.isOutdated(by:)`: `false` for another coach than the sheet's, and
+  once the request went through); `takeDown(goneCoach:)` when the page of the coach the pack is asked of closes
+  itself, its coach gone, and for no other coach's page. Both go through `takeDown(unsent:)`: a sheet that says
+  the request was sent stays, to lead on
+  [`lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(goneCoach:)`].
 
 ## Side Effects
 
@@ -663,6 +803,32 @@ failure itself takes it from the store, so the store's next aloud read does not 
   line under the store's category when it hands a failure over ("The failure a quiet load of … kept was
   taken by the screen that tells it", `lily/Core/Changes/StoreLoader.swift:StoreLoader.takeUntoldFailure`),
   and none when there is nothing to hand over.
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost]` (2026-12-16, the improvements round:
+  the request's sheet): no network, no disk, no change recorded on any counter and nothing reported to
+  `ErrorCenter`. Its effects are the two closures it was made with, `leadsOnUnderSheet` and `leadsOn` (in the
+  app the landing on My sessions made for the request, with the sheets left standing and without animation, or
+  as any landing there: `lily/App/AppDependencies+CoachRequest.swift`), at most one of them, once, per request
+  that went through, and neither for a request whose sheet yielded or whose session ended; the calls on what
+  stands on the sheet (`sheetClosedUnsent()`, `ledNowhere()`, `holdsSheet(saying:)`, `sentRequest(of:)`), which
+  for a session's request reach the schedule page's model; the tasks `growth` (one `sleep` of
+  `requestSheetGrowth`) and `leaving` (one `frame()`), both cancelled when the sheet closes and when the session
+  ends; and one unstructured `Task` per owed landing in `sheetGone()`, which runs `leadsOn` in the next turn
+  [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.say`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.finish`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sheetGone`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.close]` (2026-12-16, the improvements
+  round: the request's sheet): log lines, all under `.coaches`, naming the request by its `logName` alone
+  ("request <id>" or "pack request <id>"). Warning: `No sheet raised for <name>: that of <name> stands`. Info:
+  `Leading on under the sheet of <name>`; `The sent page of <name> closed`; `The sheet of <name> has gone;
+  leading on`; `The sheet of <name> lowered for a screen shown under it`; `The sheet of <name> was down when it
+  went through; leading on`; `The sheet of <name> had yielded to another screen when it went through; leading
+  nowhere`; `The session had ended when <name> went through; leading nowhere`. The suites pin them by fragments.
+  The lines the schedule page and the pack's model wrote for a closing sheet until 2026-12-16 are gone
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.raise`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOnUnderSheet`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.yield`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOn(sheetDownFor:named:showing:)`].
 
 ## Verification
 
@@ -887,3 +1053,61 @@ failure itself takes it from the store, so the store's next aloud read does not 
   `BookingNoticeOpenerReadTests.whatIsNoNewsLandsBeforeTheCoachIsReadAndNewsAfter` (one quiet load counted
   on the double). Not pinned on these stores: neither `MyBookingsStoreTests` nor `MyCoachStoreTests` calls
   the store's own `takeUntoldFailure()`.
+- The request's sheet (2026-12-16, the improvements round), under `./scripts/ci.sh unit`; this entry names what
+  pins each fact and claims no run and no numbers.
+  - `RequestSheetHostTests` (`lilyTests/Coaches/RequestSheetHostTests.swift`, nine tests over
+    `CoachScheduleHarness`, whose page raises a real `SessionRequestSheetHost`; the wait for the sheet to stand
+    whole and an early Done's frame are held by the harness, and the two closures record what they were handed):
+    `aFormClosedUnsentIsToldToItsPage` (the page keeps the request and raises it again),
+    `aRequestThatWentThroughLeadsOnUnderItsSheetOnceItStandsWhole` (one wait of `requestSheetGrowth`, nothing
+    led before it, then `.session(id:)` under a sheet that stays, one line mentioning `Leading on under the
+    sheet of request`), `doneIsThenTheSheetsLeavingAlone` (two taps, `sent` kept past the sheet's going, one
+    `sent page of request … closed` line, no `has gone; leading on`),
+    `doneBeforeTheSheetStoodWholeLeadsOnFirstAndClosesAFrameLater` (the landing at the tap, the sheet still up,
+    a second tap dropped, the sheet down after the frame), `aSwipeBeforeTheSheetStoodWholeLeadsOnOnceItHasGone`
+    (not within the call that says so, once, one `has gone` line),
+    `aSwipeAfterTheCallerWasLedOnLeadsNowhereElse`, `aScreenShownUnderTheSheetLowersIt` (a form kept for the
+    next Continue, a sent page leading nowhere, two `lowered for a screen shown under it` lines and none with no
+    sheet up), `aSecondRequestStandsOnTheSameSheet` and `theSheetGoesWithTheSession`.
+  - `RequestSheetYieldTests` (`lilyTests/Coaches/RequestSheetYieldTests.swift`, six, the same harness):
+    `aRequestAnsweredAfterItsSheetYieldedLeadsNowhereAndItsPageStandsAgain` (one `had yielded to another screen`
+    line), `aRefusalAfterItsSheetYieldedIsStillToldOnce` (one popup, nobody led),
+    `aSentPageThatYieldsBeforeTheCallerWasLedOnLeavesAPageThatWorks`,
+    `aSentPageThatYieldsAfterTheCallerWasLedOnTellsItsPageNothing`, `anAnswerAfterTheSessionEndedLandsNobody`
+    (one `session had ended when request … went through` line) and `whatASheetOwedIsNotPaidByTheNext`.
+    `CoachScheduleLandingTests` (three) pins a request that went through with its sheet down leading on at once,
+    and a request the sheet cannot be raised for being let go, with the one warning
+    ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - `PackSheetHostTests` (`lilyTests/Coaches/PackSheetHostTests.swift`, eleven tests over `PlayerPackHarness`,
+    which holds a real `PackRequestSheetHost`): `aFormClosedUnsentLeadsNowhere`,
+    `aRequestThatWentThroughLeadsOnUnderItsSheetOnceItSaysSo`, `doneIsThenTheSheetsLeavingAlone`,
+    `doneBeforeTheSentPageStoodLeadsOnFirstAndClosesAFrameLater`,
+    `aSwipeBeforeTheSentPageStoodLeadsOnOnceTheSheetHasGone`, `aSwipeAfterTheCallerWasLedOnLeadsNowhereElse`,
+    `aScreenShownUnderTheSheetLowersIt`, `aSecondRequestStandsOnTheSameSheet`,
+    `aRequestAnsweredAfterItsSheetYieldedLeadsNowhere` (the pack waits in the caller's packs all the same),
+    `aFormGoesDownWithItsCoachsPage` (`takeDown(goneCoach:)`: another coach's page takes nothing down, a sheet
+    that says the request was sent stays) and `theSheetGoesWithTheSession`. `takeDown(outdatedBy:)` is called in
+    `PackRequestViewModelTests.anOfferThatChangedClosesTheSheetOnceTheCoachIsReadAgain`.
+  - Outside this directory: that a sheet the system takes down is told to its host, and that raising and
+    lowering a sheet runs no body of the view it hangs from, in `RequestSheetPresenterTests`
+    ([`../Views/EGM.md`](../Views/EGM.md)); the hosts as the composition root wires them, in
+    `AppNavigationRequestSheetTests` (`lilyTests/Navigation`: every route that lowers the shell's sheets lowers
+    the request's, the landing alone lowers nothing, the navigation and the hosts go away together) and in
+    `lilyTests/App`, `AppDependenciesRequestSentTests` (`theCallerIsLedOnUnderASheetThatStays`,
+    `aSwipeBeforeTheSheetStoodWholeLandsOnceItHasGone`, `aNoticeTappedWhileTheRequestsSheetStandsLowersIt`) and
+    `AppDependenciesPlayerPackTests.aNoticeTappedWhileGetAPackStandsLowersIt`. On screen (`./scripts/ci.sh ui`):
+    the walks `passRequestSent` and `passPackRequestSent` assert My sessions under the sheet before Done and the
+    request's card hittable after it.
+  - Of the corrections round's tests on the schedule page, three were removed with what they pinned there
+    (`CoachScheduleLandingTests.aSwipeDownOnRequestSentLeadsOnToo`,
+    `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten`,
+    `aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone`): a swipe on the sent page and a sheet
+    raised after another are this host's cases now, in the suites above.
+  - Not pinned by a unit test: that 0.7 s outlasts the system's growth of the sheet, and that one frame is
+    enough for the landing to be drawn before the sheet goes; both were filmed on a simulator (the round's films
+    and their numbers: `docs/notes/coaches.md`). Known and left, for the phone, where nothing of this was seen
+    yet: a Done tapped while the landing's work runs (about 0.6 s on the simulator) waits for it; after a swipe
+    the sheet's top stands 0.15 to 0.39 s at the foot of the screen, the system ending the drag in one
+    main-thread turn before its finishing animation; on a regular width the page behind the form sheet changes
+    in one frame, dimmed; VoiceOver and the keyboard shortcuts under the sheet were not checked; and the raising
+    interfaces still name the two view models.

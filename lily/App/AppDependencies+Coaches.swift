@@ -79,6 +79,10 @@ struct CoachDependencies {
     let bookingWriter: any BookingWriting
     /// The review sheet's one presentation and the prompt that raises it.
     let reviewPrompt: ReviewPrompt
+    /// The one presentation of a session request's sheet and of "Get a pack", above the Coaches stack, and
+    /// where a request that went through leads: My sessions, at the tab's root.
+    let requestSheet: SessionRequestSheetHost
+    let packSheet: PackRequestSheetHost
     /// Where a notice about a booking or a pack leads.
     let bookingNotices: BookingNoticeOpener
     /// The coaches read this session, which a coach's page starts from, and what fills it ahead of a tap on a
@@ -132,6 +136,7 @@ struct CoachDependencies {
         bookingNotices = BookingNoticeOpener(coach: myCoach, changes: changes, navigation: navigation, logger: logger)
         let ahead = Self.makeFetchAhead(of: repositories.coaches, identity: identity, changes: changes, logger: logger)
         (cache, preloader) = (ahead.cache, ahead.preloader)
+        (requestSheet, packSheet) = Self.makeRequestSheets(over: navigation, logger: logger)
         // The review is the shell's second sheet: a route that lowers the profile sheet lowers it too.
         navigation.lowersReviewSheet = { [reviewPrompt] in reviewPrompt.lower() }
     }
@@ -148,7 +153,9 @@ struct CoachDependencies {
     /// Everything here that holds state for the signed-in user; `SessionController` tells them when the session
     /// ends. The fetch-ahead and the cache it fills are told in one turn, so their order decides nothing. The
     /// caller's packs are told through `PackDependencies`, once.
-    var sessionObservers: [any SessionObserver] { [myBookings, myCoach, reviewPrompt, preloader, cache, coachAnswers] }
+    var sessionObservers: [any SessionObserver] {
+        [myBookings, myCoach, reviewPrompt, requestSheet, packSheet, preloader, cache, coachAnswers]
+    }
 }
 
 /// What a coaching screen takes from the composition root: the three boundaries for its own reads, the two stores
@@ -239,21 +246,6 @@ extension AppDependencies {
     /// The review of one finished session, behind the prompt, "Rate" and "Write a review" alike.
     func makeCoachReviewViewModel(for booking: Booking) -> CoachReviewViewModel {
         CoachReviewViewModel(booking: booking, writer: bookingWriter, bookings: myBookings, logger: logger)
-    }
-
-    /// The schedule page of a coach. A request that went through lands the caller on My sessions, at the tab's root.
-    func makeCoachScheduleViewModel(for destination: CoachScheduleDestination) -> CoachScheduleViewModel {
-        CoachScheduleViewModel(coach: destination.coach,
-                               offerID: destination.offerID,
-                               repository: coachRepository,
-                               writer: bookingWriter,
-                               bookings: myBookings,
-                               packs: myPacks,
-                               changes: coachChanges,
-                               errorCenter: errorCenter,
-                               messaging: makeSessionMessenger(),
-                               logger: logger,
-                               onBooked: { [navigation] _ in navigation.showCoaches(.mySessions) })
     }
 
     /// My sessions: the bookings store as an agenda, the cancel of a booking, the fetch-ahead of the cards'

@@ -6,7 +6,9 @@ import SwiftUI
 /// The ways into coaching (`CoachDoor`: Find's card or row, and an ask made on the profile) are the tab's, not the
 /// root's: the door, the become-a-coach flow it opens (a full-screen cover on a compact width, a form sheet
 /// elsewhere) and the sign-in sheet a guest gets first stand outside the stack's identity, so a landing that
-/// replaces the stack under the flow leaves the flow up.
+/// replaces the stack under the flow leaves the flow up. So do the sheet of a session request and "Get a pack"
+/// (`RequestSheetHost`), which a page of the stack raises: a request that went through leads the caller on
+/// under its sheet, and the sheet then leaves over My sessions.
 struct CoachesTab: View {
     let dependencies: AppDependencies
     /// The ways into coaching and the flow behind them, owned above the stack's identity and above both
@@ -57,6 +59,12 @@ struct CoachesTab: View {
                                          errorCenter: dependencies.errorCenter,
                                          language: dependencies.language.language)
                          })
+        .requestSheet(of: dependencies.requestSheet) { standing in
+            CoachRequestSheet(host: dependencies.requestSheet, standing: standing, errorCenter: dependencies.errorCenter)
+        }
+        .requestSheet(of: dependencies.packSheet) { request in
+            PackRequestSheet(host: dependencies.packSheet, viewModel: request, errorCenter: dependencies.errorCenter)
+        }
     }
 }
 

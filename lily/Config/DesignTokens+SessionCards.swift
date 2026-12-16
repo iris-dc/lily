@@ -38,6 +38,10 @@ nonisolated extension DesignTokens.Layout {
     /// How much higher than one line's capsule a shape may be and still be drawn as one (`LineCapsule`): a
     /// text's measured line may run a hair past the size it was grown from.
     static let lineCapsuleSlack: CGFloat = 1
+    /// How far under itself a folding section's list still draws while it is uncovered or drawn in: room for
+    /// what a card draws just outside itself (the glass's shadow). It is the gap that stands under the cards,
+    /// so the list is cut where "Show more" begins and short of the next section.
+    static let foldClipRoom: CGFloat = DesignTokens.Spacing.md
     /// What the page of the Coaches panes keeps under its pane: a column that keeps its height at the page's
     /// end (`cardsSettle(on:over:)`) need not make up for it.
     static let paneFoot: CGFloat = DesignTokens.Spacing.xxl

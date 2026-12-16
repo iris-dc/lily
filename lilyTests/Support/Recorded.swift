@@ -7,3 +7,10 @@ final class Recorded<Value> {
         values.append(value)
     }
 }
+
+extension Recorded where Value == Void {
+    /// A closure that hands nothing on: how often it was called.
+    func record() {
+        values.append(())
+    }
+}

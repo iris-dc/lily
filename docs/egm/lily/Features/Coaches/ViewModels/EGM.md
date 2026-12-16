@@ -327,8 +327,17 @@ what four models do and added no type. A cancel's question holds for the booking
 and `SessionPageViewModel` send the cancel only while the booking still stands as it stood when asked
 (`Booking.standsAs(_:)`), and otherwise put the question again in the words of what the booking now is, or
 drop it. On the two pages of starts a tap never keeps a start the newest answer holds as taken. The schedule
-page's landing never waits for a sheet's word that cannot come. And the area's search field does not keep the
+page's landing never waits for a sheet's word that cannot come.
+(Superseded 2026-12-16, the improvements round: the landing is no longer the page's; the paragraph below.)
+And the area's search field does not keep the
 last area's name after a save that answered before the geocoder.
+The improvements round (2026-12-15 and 2026-12-16; `docs/notes/coaches.md`, same dates) changed two things here.
+`MySessionsViewModel.foldedCards(in:)` names the cards the folding sections draw, so the pane's column settles
+on a fold that is opened, closed, shown longer or shorter. And the sheet of a request is no longer the schedule
+page's or the coach's page's: `CoachScheduleViewModel` and `PackRequestViewModel` hand it to a host above the
+tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md);
+`RequestSheetHost`, [`../State/EGM.md`](../State/EGM.md)), which leads the caller on under the sheet;
+`onBooked`, `onDone` and everything that waited for a sheet to go are gone from both.
 
 ## Interface
 
@@ -407,7 +416,10 @@ last area's name after a save that answered before the geocoder.
   slice Y3): `init(coach: Coach, repository: any CoachRepository, writer: any BookingWriting, bookings: any
   BookingsStore, changes: ChangeTracker, errorCenter: ErrorCenter, messaging: (any SessionMessaging)? = nil,
   logger: any Logging, calendar: Calendar = .current, now: @escaping () -> Date = { .now }, onBooked:
-  @escaping @MainActor (Booking) -> Void = { _ in })` (`messaging` since 2026-12-11 (Phase 2): what sends a
+  @escaping @MainActor (Booking) -> Void = { _ in })`
+  (superseded 2026-12-16, the improvements round: `onBooked` is gone; the last parameter is `sheet: any
+  RequestSheetRaising`, with no default; the bullet of that date at the end of this section)
+  (`messaging` since 2026-12-11 (Phase 2): what sends a
   first message to the coach from a request that was sent; `nil` offers none);
   `offer` starts as `coach.offers.first` and `week` as `WeekSpan(containing: now(), calendar: calendar)`.
   (Since 2026-12-12, Phase 4, the initializer also takes `offerID: String? = nil` after `coach` and `packs:
@@ -424,7 +436,10 @@ last area's name after a save that answered before the geocoder.
   `submitRequest()`, and not for a view to set)
   [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.sent`]. Nested
   `LoadKey: Hashable { offerID:
-  String?; week: CalendarDay; version: Int }`. Computed `loadKey: LoadKey`, `state: CoachScheduleState` (until
+  String?; week: CalendarDay; version: Int }`.
+  (Superseded 2026-12-16, the improvements round: the key gained `returns: Int`, how often the page stood again
+  after a request that led nowhere.)
+  Computed `loadKey: LoadKey`, `state: CoachScheduleState` (until
   2026-12-13; since then the function `state(of week: WeekSpan) -> CoachScheduleState`, beside the computed
   `coachZone: TimeZone` and `weeks: [WeekSpan]`: the corrections round's bullets at the end of this section),
   `canShowPreviousWeek`, `canShowNextWeek`. `isSelected(_ cell: WeekGrid.Cell) -> Bool`, `select(_ cell:
@@ -460,6 +475,10 @@ last area's name after a save that answered before the geocoder.
   (since 2026-12-14 also `requestSheetGone()`, which the view's sheet calls from its `onDismiss`, and on the
   main type the two unobserved `requestSheetStands` and `landing`; the bullet of that date at the end of this
   section)
+  (superseded 2026-12-16, the improvements round: `isSayingHello`, `finishRequest()`, `requestSheetGone()`,
+  `requestSheetStands` and `landing` are gone, and `requestSheetClosed()` takes no argument and is called by the
+  sheet's host, not by the `didSet`; what stands in their place is `RequestSheetHost`,
+  [`../State/EGM.md`](../State/EGM.md), and the bullet of that date at the end of this section)
   [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.isSayingHello`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.finishRequest`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetClosed`].
@@ -467,7 +486,9 @@ last area's name after a save that answered before the geocoder.
   no stored property, so what it needs of the main type is internal there, not private, and is not for a view to
   set: `var isRequesting`, `var lastRequest: BookingRequest?`, `var hasBooked` (slice Y5: the request went through
   and the caller is being led on), since 2026-12-11 (Phase 2) `var sent`, and the `let`s `writer`, `bookings`
-  and `onBooked` and, since 2026-12-11 (Phase 2), `messaging`, `logger` and `now`.
+  and `onBooked`
+  (superseded 2026-12-16, the improvements round: `sheet` in the place of `onBooked`)
+  and, since 2026-12-11 (Phase 2), `messaging`, `logger` and `now`.
 - `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.init]` (2026-12-07, slice Y3):
   `init(store: any BookingsStore, writer: any BookingWriting, logger: any Logging, preloader: any CoachPreloading
   = NoOpCoachPreloader(), now: @escaping () -> Date = { .now }, routes: Routes? = nil)` (`preloader` since
@@ -845,6 +866,10 @@ last area's name after a save that answered before the geocoder.
   [`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.makePackRequestViewModel`], with
   `packRequests` (a `SnapshotPackRequestLedger`), `packWriter` and `myPacks`, and `onDone` set to
   `navigation.showCoaches(.mySessions)`.
+  (Superseded 2026-12-16, the improvements round: the class is a `RequestSheetStanding`, the initializer's last
+  parameter is `sheet: any PackSheetRaising` where `onDone` stood, `sheetClosed()` is gone, the composition root
+  hands the model `packSheet`, and the coach's page raises it on that sheet and keeps none itself; the bullet of
+  that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/MyPacksViewModel.swift:MyPacksViewModel]` (2026-12-12, Phase 4):
   `@Observable final class MyPacksViewModel`. `init(store: any PacksStore, writer: any PackWriting, changes:
   ChangeTracker, errorCenter: ErrorCenter, logger: any Logging, routes: Routes? = nil)`. Nested `struct
@@ -892,7 +917,11 @@ last area's name after a save that answered before the geocoder.
   BookingWriting, bookings: any BookingsStore, packs: (any PacksStore)? = nil, changes: ChangeTracker,
   errorCenter: ErrorCenter, messaging: (any SessionMessaging)? = nil, logger: any Logging, calendar: Calendar
   = .current, now: @escaping () -> Date = { .now }, onBooked: @escaping @MainActor (Booking) -> Void = { _ in
-  })` [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.init`]; the
+  })`
+  (superseded 2026-12-16, the improvements round: `sheet: any RequestSheetRaising` where `onBooked` stood, and
+  the composition root makes the page in `lily/App/AppDependencies+CoachRequest.swift`, no longer in
+  `AppDependencies+Coaches.swift`)
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.init`]; the
   composition root hands it `destination.offerID` and `myPacks`
   (`lily/App/AppDependencies+Coaches.swift:AppDependencies.makeCoachScheduleViewModel`). The `+Request` file
   gained computed `resumableRequest: BookingRequest?`, the request of the sheet as it last closed while it is
@@ -1005,7 +1034,11 @@ last area's name after a save that answered before the geocoder.
   where it took the bare `link`. `MyPacksViewModel.phase` is gone and `CoachListViewModel.distanceText(for:)`
   keeps its signature (what it answers changed: Invariants).
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone]`
-  (2026-12-14, after the judges looked): `func requestSheetGone()`, the view's word that the request's sheet
+  (2026-12-14, after the judges looked)
+  (superseded 2026-12-16, the improvements round: `requestSheetGone()`, the private `leadOn(with:)`,
+  `requestSheetStands` and `landing` are all gone; the sheet stands on `RequestSheetHost`, which the view tells
+  that it has gone and which leads on, [`../State/EGM.md`](../State/EGM.md)):
+  `func requestSheetGone()`, the view's word that the request's sheet
   has gone from the screen, called from the sheet's `onDismiss` ([`../Views/EGM.md`](../Views/EGM.md)), and
   the private `leadOn(with booking: Booking)`, which every way a request leads on now goes through. The main
   type gained two stored properties the extension needs, both `@ObservationIgnored` and internal, neither
@@ -1039,6 +1072,38 @@ last area's name after a save that answered before the geocoder.
   the last wave): the private `showAreaName(over held: String, or last: String?)` (it was
   `showAreaName(over:)`); `nameArea() async`, `settleAreaSearch()` and `areaSearchQuery` keep their
   signatures. No signature changed on `CoachScheduleViewModel` or `NewTimeViewModel`.
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.foldedCards(in:)]`
+  (2026-12-15, the improvements round: the folds): `func foldedCards(in agenda: SessionsAgenda) -> [[String]]`,
+  in the extension that holds `shown(_:in:)`: the ids of the bookings the folding sections draw, one array per
+  case of `FoldedSessions`, in `allCases` order ("Called off", then "Past"). Nothing else of the model's
+  interface changed for the folds.
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.sheet]` (2026-12-16,
+  the improvements round: the request's sheet): the initializer's last parameter is `sheet: any
+  RequestSheetRaising`, with no default, where `onBooked` stood; it is kept as `let sheet`, internal, since the
+  `+Request` file calls it. `LoadKey` is `{ offerID: String?; week: CalendarDay; version: Int; returns: Int }`,
+  `returns` being a private stored count on the main type. New: `func requestLedNowhere()`, in the main file.
+  Changed: `func requestSheetClosed()` takes no argument. Gone: `onBooked`, `requestSheetStands`, `landing`,
+  `requestSheetGone()`, `finishRequest()`, `isSayingHello` and the private `leadOn(with:)`. `request`, `sent`,
+  `lastRequest`, `hasBooked`, `beginRequest()` and `submitRequest()` keep their names and types; what they do
+  now is under Invariants. The composition root makes the page with the session request's host as `sheet`, in
+  `lily/App/AppDependencies+CoachRequest.swift` (`makeCoachScheduleViewModel(for:)`, moved there from
+  `AppDependencies+Coaches.swift`)
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.init`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.LoadKey`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetClosed`].
+- `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel]` (2026-12-16, the
+  improvements round: the request's sheet): `@Observable final class PackRequestViewModel: RequestSheetStanding`
+  (`Identifiable` through that protocol), with `typealias Sent = SessionPack`. The initializer's last parameter
+  is `sheet: any PackSheetRaising`, with no default, where `onDone` stood (a private `let`). New: the computed
+  `logName: String`, `func sentRequest(of sent: SessionPack) -> SentRequest`, `func sheetClosedUnsent()` and
+  `func ledNowhere()`. Gone: `sheetClosed()` and the private `isClosed`, `hasLedOn` and `leadOn()`. `id`,
+  `coach`, `offer`, `request`, `isRequesting`, `sent`, `pack`, `savingText`, `canSubmit`, `submit()` and
+  `isOutdated(by:)` keep their signatures. The composition root hands the model `packSheet`
+  (`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.makePackRequestViewModel`), and the coach's page
+  raises it there [`lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.init`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.logName`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sentRequest(of:)`].
 
 ## Invariants
 
@@ -1399,7 +1464,11 @@ last area's name after a save that answered before the geocoder.
   where a request went through with no sheet to say it on). The
   `didSet` of `request` remembers the request as its sheet last closed (`lastRequest`, set whenever `request`
   goes from a value to `nil`; since 2026-12-11 (Phase 2) through `requestSheetClosed(holding:)`, and only
-  while `sent` is `nil`, below). A request started again for the same offer and start takes that one up, its
+  while `sent` is `nil`, below).
+  (Superseded 2026-12-16, the improvements round: the `didSet` keeps the request itself, only while `sent` is
+  `nil`, and has the sheet's host take the form down, `sheet.takeDown(_:)`; `requestSheetClosed()` is what the
+  host calls for a form that went down unsent.)
+  A request started again for the same offer and start takes that one up, its
   `clientBookingId` and its note with it, so a repeat after an answer that never arrived finds the stored
   booking instead of asking for a second; another offer or start gets a new `BookingRequest` with a new id.
   Since 2026-12-07 (slice Y5) "the same offer" is `lastRequest.agrees(with: offer)`: the offer's id, length and
@@ -1424,7 +1493,12 @@ last area's name after a save that answered before the geocoder.
   `nil` by then: the grid, read meanwhile, showed its start taken) there is nothing left to say it on: `sent`
   stays `nil`, one info line is written and `onBooked(booking)` leads on at once (since 2026-12-14 through
   `leadOn(with:)`: at once only where the view has said that the sheet has gone, else once it says so; the
-  bullet of that date at the end of this section). Without a booking nothing
+  bullet of that date at the end of this section).
+  (Superseded 2026-12-16, the improvements round: with its sheet up the page hands `sent` to the sheet's host,
+  `sheet.say(_:of:on:)`, which leads the caller on; with the sheet down it writes no line and calls
+  `sheet.leadOn(with:)`, and the host leads on at once, or nowhere where the sheet had yielded; and `sent` may
+  be cleared again, `requestLedNowhere()`. The bullets of that date at the end of this section.)
+  Without a booking nothing
   changes here: the writer reported the refusal, and the sheet stays for another try
   with the same request unless the grid, read again, no longer offers the start (since 2026-12-12, Phase 4,
   one thing does change: a refused request is held to the caller's packs again, after a read of them when
@@ -1438,7 +1512,12 @@ last area's name after a save that answered before the geocoder.
   as `AppError.offerNotFound` or `AppError.coachNotFound` goes the same way: the offer that is gone, the paused
   coach and the coach who is gone are settled by that load (`isClosed`, above), not here.
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetClosed]`
-  (2026-12-11, Phase 2): what the `didSet` of `request` runs whenever `request` goes from a value to `nil`:
+  (2026-12-11, Phase 2)
+  (superseded 2026-12-16, the improvements round: `requestSheetClosed()` takes no argument, is called by the
+  sheet's host for a form that went down unsent, and only lets the request go; a sent page's closing and the
+  leading on are the host's, and `sent` is no longer set once and never cleared; the bullets of that date at the
+  end of this section):
+  what the `didSet` of `request` runs whenever `request` goes from a value to `nil`:
   Done, a swipe down, Cancel, or the page's own drop of the choice. While `sent` is `nil` the closed request
   is kept as `lastRequest` for the next Continue on the same session, as before. Once the sheet said its
   request was sent, the caller is led on: one info line and `onBooked(sent.booking)` (superseded 2026-12-14:
@@ -1450,7 +1529,12 @@ last area's name after a save that answered before the geocoder.
   `submitRequest` above (the sheet had closed under the request), a request that went through leads on once,
   whichever way its sheet closed.
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.finishRequest]`
-  (2026-12-11, Phase 2): Done on "Request sent". Nothing unless `sent` is set, and nothing while a first
+  (2026-12-11, Phase 2)
+  (superseded 2026-12-16, the improvements round: `finishRequest()` and `isSayingHello` are gone; Done and the
+  drag that ends the sent page are `RequestSheetHost.finish()`, dropped while
+  `SessionRequestStanding.holdsSheet(saying:)` answers `sent.isSending`, and the view locks the swipe by the
+  host's `isHeld`, [`../State/EGM.md`](../State/EGM.md)):
+  Done on "Request sent". Nothing unless `sent` is set, and nothing while a first
   message is on its way (`isSayingHello`, which is `sent?.isSending ?? false`): the tap is dropped, so the
   message's outcome is told on the sheet it was written on. Otherwise `request` becomes `nil`, which closes
   the sheet and leads on through `requestSheetClosed` (since 2026-12-14 once the sheet has gone, not while it
@@ -2375,7 +2459,10 @@ last area's name after a save that answered before the geocoder.
   control off while it is `false`, so a tap that would be dropped is not offered
   ([`../Views/EGM.md`](../Views/EGM.md)); `hasTextToSend` does not follow it, it says only whether the field
   holds words a message could carry. `isSending` is also what the schedule page refuses Done by and the view
-  locks the swipe by (`CoachScheduleViewModel.isSayingHello`, above): the sheet stays until the message is
+  locks the swipe by (`CoachScheduleViewModel.isSayingHello`, above)
+  (superseded 2026-12-16, the improvements round: through `SessionRequestStanding.holdsSheet(saying:)`, read as
+  `RequestSheetHost.isHeld`, [`../State/EGM.md`](../State/EGM.md)):
+  the sheet stays until the message is
   answered. The pause is the rule a chat keeps after a message refused as one too many
   (`pause(after:)`): `cooldownUntil` becomes `now()` plus the seconds the backend named, or
   `AppConfig.Chat.rateLimitCooldownFallback` where it named none, and one warning line is written; no other
@@ -2660,7 +2747,12 @@ last area's name after a save that answered before the geocoder.
   try goes out under the same id, which the ledger still keeps. The view model reports no error itself
   [`lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.canSubmit`].
 - `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sheetClosed]` (2026-12-12,
-  Phase 4): the sheet closed, by Done, a swipe or Cancel. A request that went through leads on, once
+  Phase 4)
+  (superseded 2026-12-16, the improvements round: `sheetClosed()`, `hasLedOn` and `onDone` are gone; the sheet's
+  closing and the leading on are `RequestSheetHost`'s, [`../State/EGM.md`](../State/EGM.md), and the model is
+  told `sheetClosedUnsent()` or `ledNowhere()`, which both do nothing; the bullets of that date at the end of
+  this section):
+  the sheet closed, by Done, a swipe or Cancel. A request that went through leads on, once
   (`onDone(sent)`, guarded by `hasLedOn`: neither a second close nor a `submit()` that lands after the close
   leads on twice), with one info line; in the app that is `navigation.showCoaches(.mySessions)`,
   where the request waits under "My packs". A request still to send is let go: its id stays in the ledger
@@ -2674,6 +2766,9 @@ last area's name after a save that answered before the geocoder.
   lists it for sessions of another length. The view closes the sheet on it
   ([`../Views/EGM.md`](../Views/EGM.md)), as the schedule closes a request for an offer that changed; the
   model changes nothing of its own.
+  (Superseded 2026-12-16, the improvements round: also `false` for another coach than the sheet's, `fresh.id ==
+  coach.id`, since the sheet stands above every page of the tab; and the sheet is taken down by its host,
+  `RequestSheetHost.takeDown(outdatedBy:)`, which the coach's page calls when its coach changes.)
 - `[lily/Features/Coaches/ViewModels/MyPacksViewModel.swift:MyPacksViewModel.listings]` (2026-12-12, Phase 4):
   the cards of "My packs" are `store.packs(as: .booker)` as `MyPackListing`s
   (`lily/Features/Coaches/Models/MyPackListing.swift:MyPackListing`), the approved packs first and then the
@@ -2970,7 +3065,13 @@ last area's name after a save that answered before the geocoder.
   step, since the spot is kept coarse; `nil` while the position is unknown. `CoachShareViewModel.shareRequest`
   is `.coachPage(link, coachID: coachID)`: the link the sheet shows, named in the log by the coach's id.
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone]`
-  (2026-12-14, after the judges looked): a request that went through never leads on under a sheet that is
+  (2026-12-14, after the judges looked)
+  (superseded 2026-12-16, the improvements round: the sheet no longer hangs from the stack the landing replaces,
+  so the caller is led on under it; a sent page the system took down before that still leads on one turn after
+  the view's word that it has gone, now in the host, `RequestSheetHost.sheetGone()`; `requestSheetStands`,
+  `landing`, `leadOn(with:)` and `requestSheetGone()` are gone from the view model;
+  [`../State/EGM.md`](../State/EGM.md) and the bullets of that date at the end of this section):
+  a request that went through never leads on under a sheet that is
   still up. The landing (`onBooked`, in the app `showCoaches(.mySessions)`) builds the tab's root anew, and a
   stack replaced in the update that clears the item of a sheet it presents was drawn by the sheet's own
   closing: after a swipe on "Request sent" the screen was black and My sessions grew in from a corner (the
@@ -3060,7 +3161,12 @@ last area's name after a save that answered before the geocoder.
   [`lily/Features/Coaches/ViewModels/NewTimeViewModel.swift:NewTimeViewModel.select`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.dropChoiceIfGone`].
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone]`
-  (2026-12-15, the last wave): a landing never waits for a sheet's word that cannot come, and a sheet raised
+  (2026-12-15, the last wave)
+  (superseded 2026-12-16, the improvements round: `requestSheetStands` and `requestSheetGone()` are gone, and
+  `close()` has nothing of the sheet's to clear; one sheet stands at a time on the host, a request the sheet
+  cannot be raised for is let go, and a request that went through with its sheet down leads on at once through
+  `sheet.leadOn(with:)`; `beginRequest()` still refuses once `hasBooked`):
+  a landing never waits for a sheet's word that cannot come, and a sheet raised
   again is not forgotten (T4). `requestSheetStands` is what the request is: `requestSheetGone()` sets it to
   `request != nil` instead of clearing it, so after Cancel and then Continue before the form's sheet had
   gone, the word that the first sheet has gone leaves the second one standing, and a request sent from it
@@ -3089,6 +3195,76 @@ last area's name after a save that answered before the geocoder.
   one is set on the map, as the flow holds it, and a coach stored at a venue renames it freely over the
   stored spot ([`../Models/EGM.md`](../Models/EGM.md), `CoachAreaDraft.pinsVenue`)
   [`lily/Features/Coaches/ViewModels/CoachProfileEditor.swift:CoachProfileEditor.canSave`].
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.foldedCards(in:)]`
+  (2026-12-15, the improvements round: the folds): the owner, after trying the committed build: "Let's add
+  animation to the 'Called off' and 'Past' sessions so that it expands/shrinks with animation too".
+  `foldedCards(in:)` answers `FoldedSessions.allCases.map { shown($0, in: agenda).map(\.id) }`: an empty array
+  for a section that is folded and its visible batch for one that is open, so `toggle(_:)`, `showMore(of:)` and
+  `showLess(of:)` each change the value and nothing else of a fold does. `MySessionsView` joins it to the value
+  its column settles on (`cardsSettle(on:)`, [`../Views/EGM.md`](../Views/EGM.md)): the heading's tap stays a
+  plain change of the model, with no animation of its own, and the section's cards move on the settle's clock,
+  as a card that leaves does on the agenda's own cards. The function reads the model's folds and the agenda it
+  is handed, and keeps nothing; the fold's rules of 2026-12-13 stand
+  [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.shown`,
+  `lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.toggle`].
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.request]` (2026-12-16,
+  the improvements round: the request's sheet): the request's sheet is not the page's. The owner: "When I book a
+  session and press 'Done' it teleports me to the 'My sessions' window instead of smoothly hiding the panel";
+  asked where they should be after Done, they chose My sessions, uncovered by the panel leaving. A sheet the
+  schedule page presented went with the stack the landing replaces, so the sheet stands above the tab's stack,
+  behind `RequestSheetRaising` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)), and the page tells it four
+  things and decides nothing of its closing. `beginRequest()` sets `request` and raises the sheet,
+  `sheet.raise(request, on: self)`; where the host refuses, another request's sheet standing, `request` is set
+  back to `nil`, so a request never stands without a sheet and the page's next Continue is not turned away by
+  one. The `didSet` of `request`, on a value going to `nil`, keeps the request as `lastRequest` while `sent` is
+  `nil` and calls `sheet.takeDown(oldValue)`: every way the page drops a request (`dropChoiceIfGone()`,
+  `adopt(_:)`, `close()`) takes the form down, and the host leaves a sheet that already says "Request sent"
+  standing. `requestSheetClosed()` is the host's word that the form went down unsent (Cancel, a swipe, a screen
+  shown under it): nothing once `sent` is set, else `request = nil`, which keeps the request for the next
+  Continue on the same session, as before
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.beginRequest`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetClosed`].
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest]`
+  (2026-12-16, the improvements round: the request's sheet): with the booking in hand `hasBooked` is set first,
+  as before. With the request still standing, `sent` is made as before, one info line is written and the page
+  hands over, `sheet.say(sent, of: standing, on: self)`: from there the sheet is its host's, which leads the
+  caller on under it and closes it ([`../State/EGM.md`](../State/EGM.md)), and the page does nothing more: it
+  has no Done, hears of no `onDismiss` and keeps no landing. With `request` `nil` by then (the grid, read
+  meanwhile, showed its start taken; the page closed; the sheet yielded to a screen shown under it) the page
+  writes no line and calls `sheet.leadOn(with: booking)`: the host leads on at once, or nowhere where the sheet
+  had yielded or the session has ended. The page calls `say` or `leadOn` once per request that went through
+  (`canSubmitRequest` is false once `sent` is set, and `beginRequest()` refuses once `hasBooked`), and that the
+  caller is led on at most once is the host's to keep. What a refusal leaves and reads is unchanged.
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere]`
+  (2026-12-16, the improvements round: the request's sheet): a request that went through and led nowhere leaves
+  a page that works. Its sheet yielded to a screen the caller asked for (a notice's page, an invite link's
+  sheet) before they were led on, so the page is still on the stack, and is where they find themselves when they
+  come back; `hasBooked` was set on it, which stops every read and every request. `requestLedNowhere()`, which
+  the host calls through `SessionRequestStanding.ledNowhere()`, does nothing unless `hasBooked`; else it clears
+  `hasBooked`, `sent`, `selectedStart`, `request` and `lastRequest`, raises `returns` and writes one info line.
+  `returns` is part of `loadKey`, so the view's task restarts and the page reads again while it is on screen:
+  the start just asked for shows as taken, and Continue takes another request. `sent` is therefore no longer set
+  once and never cleared, and `hasBooked` is the one mark of a page that is being left (`load()`, `close()`,
+  `adopt(_:)`, `dropChoiceIfGone()`, `beginRequest()`). Once the caller was led on under the sheet the host
+  tells the page nothing: it is the page they left
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.loadKey`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.hasBooked`].
+- `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.submit]` (2026-12-16, the
+  improvements round: the request's sheet): "Get a pack" stands on the tab's sheet too, and the model is what
+  stands on it (`RequestSheetStanding`). `submit()` is as it was up to the pack in hand; then `sent` is set, one
+  info line is written and the host is told, `sheet.say(landed, of: self)`: with this model's sheet up the host
+  says "Request sent" and leads on under it, with it down it leads on at once, or nowhere where the sheet had
+  yielded or the session has ended ([`../State/EGM.md`](../State/EGM.md)). The model keeps no record of its
+  sheet (`isClosed` and `hasLedOn` are gone), and that the caller is led on once is the host's to keep.
+  `sentRequest(of:)` answers `.pack(id: sent.id)`, what the landing shows; `logName` is "pack request <id>", by
+  the `clientPackId` the request goes out under; `sheetClosedUnsent()` and `ledNowhere()` do nothing: the id of
+  a request let go stays in the ledger as before, and the coach's page the pack was asked on asks for nothing of
+  its own, so nothing has to stand again. `holdsSheet(saying:)` is the protocol's default, `false`: nothing is
+  written on a pack's sent page. `isOutdated(by:)` also answers `false` for another coach than the sheet's
+  (`fresh.id == coach.id`): the sheet stands above every page of the tab, and another coach's page says nothing
+  of this one [`lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.isOutdated`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sheetClosedUnsent`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.ledNowhere`].
 
 ## Side Effects
 
@@ -3144,7 +3320,11 @@ last area's name after a save that answered before the geocoder.
   `navigation.showCoaches(.mySessions)`, [`../../../App/EGM.md`](../../../App/EGM.md)): since 2026-12-11
   (Phase 2) when the sheet that says the request was sent closes, or at once where the sheet had closed under
   the request; until then as soon as the booking was in hand (since 2026-12-14 never under a sheet that is
-  still up: one turn after the view's word that the sheet has gone, or at once where it had gone already). It reads
+  still up: one turn after the view's word that the sheet has gone, or at once where it had gone already).
+  (Superseded 2026-12-16, the improvements round: the page runs no `onBooked`. It calls `sheet.raise(_:on:)`,
+  `sheet.takeDown(_:)`, `sheet.say(_:of:on:)` or `sheet.leadOn(with:)`, and the sheet's host leads on; the
+  bullet of that date at the end of this section.)
+  It reads
   `changes.version` and records no change itself. Logs under `.coaches`: info "Schedule of coach <id> opened"
   once per instance, however often the view's task restarts, "Loaded N starts of coach <id>, offer <id>, week
   of <date>" and "The chosen start of coach <id> is no longer free; the choice is dropped"; error "Loading
@@ -3175,6 +3355,9 @@ last area's name after a save that answered before the geocoder.
   "Request <id> went through after its sheet closed" and "The sent page of request <id> closed", neither runs
   `onBooked` under a sheet that still stands, and a fourth info line, "The sheet of request <id> has gone;
   leading on", is written by `requestSheetGone()` with the `onBooked` it defers)
+  (superseded 2026-12-16, the improvements round: of these the page writes only "Request <id> went through; its
+  sheet says so"; the others are the host's, reworded, [`../State/EGM.md`](../State/EGM.md); and a new info
+  line, "The request made of coach <id> led nowhere; the schedule stands again", is `requestLedNowhere()`'s)
   [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetClosed`].
 - `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.cancel]` (2026-12-07):
@@ -3453,6 +3636,9 @@ last area's name after a save that answered before the geocoder.
   lands after it. Log lines, all at info under `.coaches`, the pack's id only: `Pack request <id> had ended
   before it was asked again; asking anew`, `Pack request <id> went through; its sheet says so` and `The
   sent page of pack request <id> closed; leading on`.
+  (Superseded 2026-12-16, the improvements round: a request that went through is told to the sheet's host,
+  `sheet.say(_:of:)`, once per `submit()` that lands, and `onDone` and `sheetClosed()` are gone; the second line
+  reads `Pack request <id> went through`, and the third is gone: the host writes its own.)
 - `[lily/Features/Coaches/ViewModels/MyPacksViewModel.swift:MyPacksViewModel.book]` (2026-12-12, Phase 4):
   `PacksStore.loadIfStale(as: .booker)` from `load()`; `PackWriting.close(_:)` and `cancel(_:)` from
   `confirm(_:)`, one write per pack at a time; from `book(_:)`, `CoachRepository.coach(id:)` once when the
@@ -3548,7 +3734,12 @@ last area's name after a save that answered before the geocoder.
   [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.open`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.confirm`].
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestSheetGone]`
-  (2026-12-14, after the judges looked): `onBooked(landing)` from a `Task` of its own, at most once per page,
+  (2026-12-14, after the judges looked)
+  (superseded 2026-12-16, the improvements round: none of this is the page's any more; the `Task`, "The sheet of
+  request <id> has gone; leading on" and "The sent page of request <id> closed" are `RequestSheetHost`'s,
+  [`../State/EGM.md`](../State/EGM.md), and "Request <id> went through after its sheet closed" reads "The sheet
+  of request <id> was down when it went through; leading on" there):
+  `onBooked(landing)` from a `Task` of its own, at most once per page,
   with one info line under `.coaches`, "The sheet of request <id> has gone; leading on"; `leadOn(with:)`
   runs `onBooked` directly only where the sheet had gone already. The two older lines lost their tail and
   read "Request <id> went through after its sheet closed" and "The sent page of request <id> closed"; the
@@ -3565,9 +3756,33 @@ last area's name after a save that answered before the geocoder.
   cancel that stands as asked is one `writer.cancel(_:)` as before, past the start too, where the backend's
   refusal is the writer's to report. `CoachScheduleViewModel.select(_:)` and `NewTimeViewModel.select(_:)`
   may now write the info line of a choice dropped because its start is no longer free, at the tap;
-  `requestSheetGone()` and `close()` send and log nothing new; `nameArea()` asks the geocoder as before and
+  `requestSheetGone()` and `close()` send and log nothing new;
+  (superseded 2026-12-16, the improvements round: `requestSheetGone()` is gone)
+  `nameArea()` asks the geocoder as before and
   may write `draft.area.locationName` once more per answer
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.cancelAsAsked`].
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.foldedCards(in:)]`
+  (2026-12-15, the improvements round: the folds): no effect: nothing is asked of the backend, stored or logged.
+  The fold's own effect is as it was: each change of a fold calls `preloadCoaches()`.
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest]`
+  (2026-12-16, the improvements round: the request's sheet): through `sheet`, and nothing else new:
+  `raise(_:on:)` once per `beginRequest()` that opens a request; `takeDown(_:)` each time `request` goes from a
+  value to `nil`, also where the host closed the sheet itself and finds nothing to take down; `say(_:of:on:)` or
+  `leadOn(with:)` once per request that went through. The page navigates nowhere and starts no `Task` for a
+  landing. Lines under `.coaches`, at info: "Request <id> went through; its sheet says so", unchanged, and the
+  new "The request made of coach <id> led nowhere; the schedule stands again", by the coach's id. "Request <id>
+  went through after its sheet closed", "The sent page of request <id> closed" and "The sheet of request <id>
+  has gone; leading on" are no longer written here; the host's lines are in
+  [`../State/EGM.md`](../State/EGM.md). `requestLedNowhere()` moves `loadKey`, which restarts the view's task:
+  one more `load()`, with the reads any change of the key costs
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.request`].
+- `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.submit]` (2026-12-16, the
+  improvements round: the request's sheet): `sheet.say(_:of:)` once per `submit()` that lands; the ledger, the
+  writer and the store as before. Lines at info under `.coaches`: `Pack request <id> had ended before it was
+  asked again; asking anew`, unchanged, and `Pack request <id> went through`, which lost its tail; `The sent
+  page of pack request <id> closed; leading on` is gone, the host writes its own. `sheetClosedUnsent()` and
+  `ledNowhere()` have no effect.
 
 ## Verification
 
@@ -3619,7 +3834,10 @@ last area's name after a save that answered before the geocoder.
   coach that cannot be read again raising no popup and logging one warning
   (`aCoachThatCannotBeReadAgainLeavesThePageAsItIs`) and a request that landed reading nothing more
   (`aRequestThatLandedReadsNothingMore`; since 2026-12-11 (Phase 2) neither while its sheet stands nor after
-  `finishRequest()`). The three as the composition root wires them:
+  `finishRequest()`).
+  (Superseded 2026-12-16, the improvements round: nor after Done on the sheet's host,
+  `CoachScheduleHarness.tapDone()`, and the host's word that the sheet has gone.)
+  The three as the composition root wires them:
   `AppDependenciesCoachNoticeTests.aReviewPostedThroughTheSheetShowsOnTheCoachsPage`
   (`lilyTests/App/AppDependenciesCoachNoticeTests.swift`: a review posted through `makeCoachReviewViewModel(for:)`
   shows on the coach's page and in the list of all reviews, the page then offers no review and no report of the
@@ -3638,7 +3856,10 @@ last area's name after a save that answered before the geocoder.
   re-read that still offers the start, another refusal keeping the sheet and the same request, a request started
   again for the same session keeping its id, an earlier request that stands, a lost answer, a note over the
   limit, no caller; since 2026-12-11 (Phase 2) a request that lands stays on its sheet, which says so, and
-  these tests lead on through `finishRequest()`: under "Request sent" below) and `MySessionsViewModelTests`
+  these tests lead on through `finishRequest()`: under "Request sent" below)
+  (superseded 2026-12-16, the improvements round: they end on the sheet's host, which leads on; the item of that
+  date at the end of this section)
+  and `MySessionsViewModelTests`
   (the awaited list, the empty and the failed state, the agenda
   judged by the clock, a request withdrawn at once (until 2026-12-13; since then
   `aRequestAsksBeforeItIsWithdrawn` and `theQuestionIsWordedForARequestAndForASession`), a confirmed session
@@ -3651,6 +3872,8 @@ last area's name after a save that answered before the geocoder.
   two as the composition root wires them: `AppDependenciesCoachTests.aRequestFromTheSchedulePageLandsOnMySessions`
   (`lilyTests/App/AppDependenciesCoachTests.swift`; since 2026-12-11 (Phase 2) the landing follows
   `finishRequest()`).
+  (Superseded 2026-12-16, the improvements round: the test is in `AppDependenciesRequestSentTests`, and the
+  landing is made by the sheet's host, under the sheet; the item of that date at the end of this section.)
 - The coach's side (2026-12-07, slice Y4), under the same command: `CoachProfileEditorTests` (someone who is no
   coach starting from an empty draft with the first rule offered, the device's position proposed and a chosen
   spot kept, no position leaving the spot to the map, the place lookups' bias, an edit of a new draft sending
@@ -3945,6 +4168,10 @@ last area's name after a save that answered before the geocoder.
   and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` (one info line mentioning `went through after
   its sheet closed`, none mentioning `sent page of request`, and nothing leading on a second time; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`, see the items of that date); the
   suite's earlier tests of a request that lands now end on `sent` and lead on through `finishRequest()`
+  (superseded 2026-12-16, the improvements round: the first test is `aRequestThatLandsSaysSoOnItsSheet`,
+  `aSwipeDownOnRequestSentLeadsOnToo` is removed, the line `went through after its sheet closed` is gone (the
+  host's reads `sheet of request <id> was down when it went through`), and no test calls `finishRequest()`: Done
+  is `CoachScheduleHarness.tapDone()`, on the host; the item of that date at the end of this section)
   (`anotherRefusalKeepsTheSheetAndTheNextTryIsTheSameRequest`, `anEarlierRequestThatStandsCountsAsBooked`,
   `aLostAnswerIsFoundAndLeadsOn`), over `CoachScheduleHarness`, whose writer since Phase 2 writes through a
   `HeldBookingRepository`, a request a test can park, and whose page has a real `SessionMessenger`. As the
@@ -4206,6 +4433,9 @@ last area's name after a save that answered before the geocoder.
   `HeldPackRepository`, which can hold a write while a test acts, and the real `SnapshotPackRequestLedger`):
   `aRequestThatLandsSaysSoOnItsSheetAndItsClosingLeadsOnOnce` (`sent` with the pack, one
   `went through` line and one `sent page ... closed` line, led on once),
+  (superseded 2026-12-16, the improvements round: renamed `aRequestThatLandsSaysSoOnItsSheet`, which ends on the
+  sheet still up and nobody led on; the closing and the leading on are the host's, pinned by
+  `PackSheetHostTests`)
   `aRefusalKeepsTheSheetAndTheNextTryKeepsTheClientId`, `aRequestOverTheDaysCapIsReportedAndKeepsTheSheet`
   (the writer's `Create failed for pack` line at warning), `aRequestWhoseAnswerWasLostIsFoundUnderTheIdTheSheetKept`,
   `aSecondTapWhileTheRequestIsOutIsDropped`, `anOfferThatChangedClosesTheSheetOnceTheCoachIsReadAgain`
@@ -4383,7 +4613,11 @@ last area's name after a save that answered before the geocoder.
   `lilyUITests/LilyCoachingTests+Venue.swift`
   (`testTheFlowIsFinishedWithoutAVenueAndTheLastLookSaysSo`). The share button's lost tap was found by
   reading and cannot be proven on the simulator; it is unverified on a phone.
-- (2026-12-14, after the judges looked) Under `./scripts/ci.sh unit`. When a request leads on:
+- (2026-12-14, after the judges looked) Under `./scripts/ci.sh unit`. When a request leads on
+  (superseded 2026-12-16, the improvements round: of the three tests named next only
+  `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` remains; no suite calls `finishRequest()` or
+  `requestSheetGone()`, which are gone; and `CoachScheduleView` presents no sheet and has no `onDismiss`; the
+  item of that date at the end of this section):
   `CoachScheduleLandingTests` (`lilyTests/Coaches/CoachScheduleLandingTests.swift`:
   `aSwipeDownOnRequestSentLeadsOnToo`, nothing within the update that cleared the sheet's request and one
   landing a turn later; `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`, the sheet gone before the
@@ -4420,6 +4654,12 @@ last area's name after a save that answered before the geocoder.
     `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten` and
     `aRequestThatWentThroughAfterItsPageClosedLeadsOnWithoutTheSheetsWord` beside the three of 2026-12-14;
     that the page being left opens no other request is part of `aSwipeDownOnRequestSentLeadsOnToo`.
+    (Superseded 2026-12-16, the improvements round: three tests now.
+    `aRequestThatWentThroughAfterItsPageClosedLeadsOnAtOnce` is the renamed `…LeadsOnWithoutTheSheetsWord`,
+    `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` now also pins that the page being left opens no
+    other request, and `aRequestTheSheetCannotBeRaisedForIsLetGo` is new; `aSwipeDownOnRequestSentLeadsOnToo`,
+    `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten` and
+    `aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone` are removed.)
   - The area's field: `CoachAreaFieldTests.aSaveThatAnswersBeforeTheGeocoderDoesNotLeaveTheLastAreasNameInTheField`
     (the field follows the row to the new town, and a geocoder that could not be asked leaves neither under
     the last one's). The typed venue over a stored area:
@@ -4427,3 +4667,69 @@ last area's name after a save that answered before the geocoder.
   - Known and left, each open: a notice tapped while the request's sheet stands on the schedule page was
     not filmed; the 0.5 to 0.8 s between "Request sent" closing and My sessions standing is the landing's
     own cost (simulator, debug build), measured and not changed.
+    (Superseded 2026-12-16, the improvements round: a notice tapped while the request's sheet stands is decided
+    and pinned, the sheet yields to the notice's screen and the request leads nowhere, and is still not filmed;
+    and the caller is led on under the sheet, so no landing is waited for after it closes. The item of that date
+    below.)
+- (2026-12-15 and 2026-12-16, the improvements round) Under `./scripts/ci.sh unit`; the suites were read, not
+  run, and no numbers are recorded here.
+  - The folds (2026-12-15): `MySessionsFoldTests.theColumnIsToldWhichFoldedCardsAreDrawn` (new, beside the three
+    of 2026-12-13): `[[], []]` while both sections are folded, the first batch once "Past" is opened, every card
+    after `showMore(of:)`, the batch again after `showLess(of:)`, both sections in their order once "Called off"
+    is opened too, and an empty array again for a section folded.
+    `ListFoldTests.twoTapsInARowEndWhereTwoTapsAlwaysEnd` (`lilyTests/UI/ListFoldTests.swift`, new) pins the
+    fold's rule under it: two toggles leave a folded section folded and an open one open on its first batch. How
+    the section is drawn is the view's (`FoldedSessionsSectionTests`, [`../Views/EGM.md`](../Views/EGM.md)).
+  - The schedule page and its sheet (2026-12-16), over `CoachScheduleHarness`, which now gives the page a real
+    `SessionRequestSheetHost`: the wait for the sheet to stand whole and the frame of an early Done are held
+    (`letTheSheetStandWhole()`, `tapDone()`), and `ledOnUnderSheet` and `booked` record the two ways the host
+    leads on, as `SentRequest`s. `CoachScheduleRequestTests` has twelve tests:
+    `aRequestThatLandsSaysSoOnItsSheet` (renamed from `aRequestThatLandsSaysSoOnItsSheetAndDoneLeadsOnOnce`: the
+    sheet still up, the host's `sent` the page's own, nobody led on, one line mentioning `Request <id> went
+    through`; after Done one landing under the sheet and none without it, and Continue opening no second
+    request), `doneWaitsForAFirstMessageThatIsOnItsWay` (now by the host's `isHeld` and `finish()`) and the
+    others under the names they had. `CoachScheduleLandingTests` has three:
+    `aRequestThatWentThroughAfterItsPageClosedLeadsOnAtOnce` (renamed from `…LeadsOnWithoutTheSheetsWord`: one
+    landing with no sheet up, none under one, one line mentioning `sheet of request <id> was down when it went
+    through`), `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` (the same line, none mentioning `sent
+    page of request`, the page being left opening no other request, nothing leading on a second time) and the
+    new `aRequestTheSheetCannotBeRaisedForIsLetGo` (a second page's request let go while the first's sheet
+    stands, one warning mentioning `No sheet raised for request`, and that page's Continue working once the
+    sheet is down). Removed: `aSwipeDownOnRequestSentLeadsOnToo`,
+    `aSheetRaisedAgainBeforeTheFirstHadGoneIsNotForgotten` and
+    `aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone`; a swipe on the sent page and a sheet
+    that is leaving are the host's now (`RequestSheetHostTests`, [`../State/EGM.md`](../State/EGM.md)).
+  - A request that led nowhere (2026-12-16): `RequestSheetYieldTests`
+    (`lilyTests/Coaches/RequestSheetYieldTests.swift`, new, over the same harness) pins `requestLedNowhere()`
+    through the host: `aRequestAnsweredAfterItsSheetYieldedLeadsNowhereAndItsPageStandsAgain` (nobody led, the
+    booking in the caller's list, no popup, `hasBooked`, `sent` and the choice cleared, `loadKey.returns` at 1,
+    one line mentioning `led nowhere; the schedule stands again`, then a read that shows the start taken and
+    another request raised), `aRefusalAfterItsSheetYieldedIsStillToldOnce`,
+    `aSentPageThatYieldsBeforeTheCallerWasLedOnLeavesAPageThatWorks` (the page reads again and takes another
+    request), `aSentPageThatYieldsAfterTheCallerWasLedOnTellsItsPageNothing` (`returns` stays 0),
+    `anAnswerAfterTheSessionEndedLandsNobody` and `whatASheetOwedIsNotPaidByTheNext`. The suites that led on
+    through `finishRequest()` and `requestSheetGone()` go through the host:
+    `CoachRequestCountTests.aRequestThatGoesThroughCostsItsPostAndNoReadAfterIt`,
+    `OfferChangedTests.aRequestThatLandedReadsNothingMore` (one landing under the sheet, none without it) and
+    `CoachSchedulePackTests`, where each page's request is closed before the next page asks, since one sheet
+    stands at a time.
+  - "Get a pack" (2026-12-16), over `PlayerPackHarness` (`lilyTests/Support/PlayerPackDoubles.swift`), which
+    holds a real `PackRequestSheetHost` and raises a model on it (`makeRaisedRequest(pack:)`):
+    `PackRequestViewModelTests` has eight tests, `aRequestThatLandsSaysSoOnItsSheet` (renamed from
+    `…AndItsClosingLeadsOnOnce`: `sent` with the pack, the host's `sent` the same and its sheet still up, nobody
+    led on, one line mentioning `Pack request <id> went through`) and the seven others under the names they had;
+    `anOfferThatChangedClosesTheSheetOnceTheCoachIsReadAgain` now also pins that another coach's page says
+    nothing of this sheet, and takes the sheet down through the host (`takeDown(outdatedBy:)`).
+    `PackRequestRepeatTests` (five, names unchanged) closes a sheet through the host (`dismissed()`,
+    `sheetGone()`) where it called `sheetClosed()`. The closing, the leading on and the yield are pinned on the
+    host: `PackSheetHostTests` ([`../State/EGM.md`](../State/EGM.md)).
+  - As the composition root wires the two, in `lilyTests/App`: `AppDependenciesRequestSentTests` and
+    `AppDependenciesPlayerPackTests`, whose hosts are made in `lily/App/AppDependencies+CoachRequest.swift`. On
+    screen (`./scripts/ci.sh ui`): the walks `passRequestSent` (`lilyUITests/LilyUITestCase+RequestSent.swift`)
+    and `passPackRequestSent` (`lilyUITests/LilyCoachesTests+Packs.swift`) assert My sessions under the sheet
+    before Done and the request's card hittable after it.
+  - Not pinned by a unit test: that the view's task restarts when `returns` moves (read from
+    `CoachScheduleView`, `task(id: viewModel.loadKey)`), and that `MySessionsView` joins `foldedCards(in:)` to
+    its settle (read from the view). Known and left: the two raising interfaces name the view models themselves
+    (`CoachScheduleViewModel`, `PackRequestViewModel`), so the pages are not behind a protocol of their own
+    there. Nothing of the round is recorded here as seen on a phone.

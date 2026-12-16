@@ -148,6 +148,12 @@ extension MySessionsViewModel {
         fold(of: section).visible(of: agenda.bookings(in: section))
     }
 
+    /// Which cards the folding sections draw, section by section, by the bookings' ids: what a section that is
+    /// opened, folded, shown longer or shorter is animated on, as a card's leaving is on the agenda's own cards.
+    func foldedCards(in agenda: SessionsAgenda) -> [[String]] {
+        FoldedSessions.allCases.map { shown($0, in: agenda).map(\.id) }
+    }
+
     /// The heading's tap: opens the section on its first sessions, or folds it again.
     func toggle(_ section: FoldedSessions) {
         change(section) { $0.toggle() }

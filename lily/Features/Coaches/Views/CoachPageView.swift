@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A coach's page: who they are (the initials, the name, the headline, the sports), three numbers, what they wrote
 /// about themselves, the prices with each offer's packs, the place with its map, and the reviews. The pinned bar
-/// holds the chat circle and "Book a session", and a pack's row leads on to "Get a pack", the page's sheet; a guest
+/// holds the chat circle and "Book a session", and a pack's row raises "Get a pack" on the tab's sheet
+/// (`PackRequestSheetHost`), which goes down again if the coach, read anew, no longer offers that pack; a guest
 /// tapping any of them is asked to sign in. The view model decides what is offered; this draws it. The chat is
 /// pushed on this stack, so Back returns here. The page opens on whatever is known of the coach: all of it from a
 /// copy, the header alone from what the opener knew, and what is read later fades in under it.
@@ -13,8 +14,6 @@ struct CoachPageView: View {
     @State private var reporting: ReportTarget?
     /// The share sheet's model while the caller's own page has it up.
     @State private var sharing: CoachShareViewModel?
-    /// "Get a pack" while it is up for one of the coach's packs.
-    @State private var packRequest: PackRequestViewModel?
     /// Where the bar's share stands, for the system's sheet to point at.
     @State private var shareAnchor = ShareAnchor()
     @Environment(\.dismiss) private var dismiss
@@ -44,7 +43,9 @@ struct CoachPageView: View {
         .task(id: viewModel.areaSpot) { await viewModel.nameArea() }
         // Deleted or suspended: there is nothing left to show here.
         .onChange(of: viewModel.isGone) {
-            if viewModel.isGone { dismiss() }
+            guard viewModel.isGone else { return }
+            dependencies.packSheet.takeDown(goneCoach: viewModel.coachID)
+            dismiss()
         }
         .sheet(isPresented: $isSigningIn) {
             SignInSheet(session: dependencies.sessionController,
@@ -56,7 +57,7 @@ struct CoachPageView: View {
                         errorCenter: dependencies.errorCenter)
         }
         .sheet(item: $sharing) { CoachShareSheet(viewModel: $0) }
-        .packRequestSheet($packRequest, following: viewModel.coach, errorCenter: dependencies.errorCenter)
+        .onChange(of: viewModel.coach) { _, fresh in dependencies.packSheet.takeDown(outdatedBy: fresh) }
     }
 
     /// The bar's share: one item and one button whoever the page is of, off while the coach is awaited, so the
@@ -198,7 +199,7 @@ struct CoachPageView: View {
             return
         }
         dependencies.logger.info(.coaches, "Asking coach \(coach.id) for a pack of \(pack.sessions) of offer \(offer.id)")
-        packRequest = dependencies.makePackRequestViewModel(coach: coach, offer: offer, pack: pack)
+        dependencies.packSheet.raise(dependencies.makePackRequestViewModel(coach: coach, offer: offer, pack: pack))
     }
 }
 

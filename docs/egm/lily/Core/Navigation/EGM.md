@@ -42,6 +42,16 @@ link is not kept and has no router here: `CoachLinkRouter` (`lily/Features/Coach
 shows the coach's page through `showCoaches(_:pushing:)`, and the links the app is opened with reach both routers
 through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.swift`), the invite links' first.
 
+Since 2026-12-15/16 (the improvements round; the owner, after booking a session on the committed build: "When
+I book a session and press 'Done' it teleports me to the 'My sessions' window instead of smoothly hiding the
+panel") the landing on the Coaches root is two calls: `landOnCoaches(_:for:)`, the landing alone with every
+sheet left where it stands, and `showCoaches(_:for:)`, which lowers the shell's sheets first and then lands.
+A request that went through is led on by the first, under its own sheet, which then leaves over My sessions.
+A landing may be made for a request (`SentRequest`): it is kept in `coachesLandedFor` until the pane has shown
+that request's card, once. The sheets of a session request and of "Get a pack", which the Coaches tab
+presents above its stack, yield with the shell's own sheets: `lowerShellSheets()` also calls
+`lowersRequestSheets`, set by the composition root.
+
 ## Interface
 
 - `@Observable final class AppNavigation: SessionObserver` (main-actor), `init(sleep: @escaping Sleep =
@@ -79,8 +89,9 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   shell ahead of the session's end; the root reads it, and nothing reaches the shell meanwhile; not to be mixed up
   with `InterestsPrompt.coversShell`, which is unrelated), `private(set) var shellGeneration = 0`
   [`lily/Core/Navigation/AppNavigation.swift:AppNavigation`].
-- The shell's sheets and tabs (2026-12-07): `lowerShellSheets()`, which clears `isProfilePresented` and calls
-  `lowersReviewSheet`; `@ObservationIgnored var lowersReviewSheet: () -> Void = {}`, what lowers the shell's
+- The shell's sheets and tabs (2026-12-07; since 2026-12-15/16, the improvements round, `lowerShellSheets()`
+  also calls `lowersRequestSheets`, see that round's item below): `lowerShellSheets()`, which clears
+  `isProfilePresented` and calls `lowersReviewSheet`; `@ObservationIgnored var lowersReviewSheet: () -> Void = {}`, what lowers the shell's
   second sheet (the review of a session), set once by the composition root to `ReviewPrompt.lower()`
   (`lily/App/AppDependencies+Coaches.swift`); `shows(_ tab: AppTab) -> Bool`, whether the shell draws `tab` in
   this build [`AppNavigation.swift:AppNavigation.lowerShellSheets()`,
@@ -97,7 +108,8 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `open(tournament: TournamentDestination)`, `open(chat group: SportGroup)`,
   `openInbox()`, `openFromNotification(_ destination: some Hashable)`, `requestCreate(_ intent: CreateIntent)`
   [`AppNavigation.swift:AppNavigation`]; `showCoaches(_ segment: CoachesSegment)` (2026-12-07, slice Y3 of the
-  coaches plan) [`AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:)`]; `showCoaches(_ segment:
+  coaches plan; `showCoaches(_:for:)` since 2026-12-15/16, the improvements round)
+  [`AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:)`]; `showCoaches(_ segment:
   CoachesSegment, pushing destination: some Hashable)` (2026-12-11: the pane from its root with one page over
   it) [`AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:pushing:)`]; `var coachesPagePath:
   StackPageRule.Path` (2026-12-11: what the Coaches path says to a page its stack is asked for; the type is
@@ -144,6 +156,14 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `formerHost` (`"api.iskra.red"`, the API's host, on which links are in people's hands: the app writes none
   there and opens each one), `acceptedHosts` (`[host, formerHost]`, the associated domains of the app's
   entitlement) and `copiedDuration` [`lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks`].
+- **2026-12-15/16 (improvements), the landing alone and the request's sheets.**
+  `func showCoaches(_ segment: CoachesSegment, for request: SentRequest? = nil)` [`AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:for:)`];
+  `func landOnCoaches(_ segment: CoachesSegment, for request: SentRequest? = nil)`
+  [`AppNavigation+Coaches.swift:AppNavigation.landOnCoaches(_:for:)`]; `func coachesRequestShown()` [`AppNavigation+Coaches.swift:AppNavigation.coachesRequestShown()`];
+  `var coachesLandedFor: SentRequest?` [`AppNavigation.swift:AppNavigation.coachesLandedFor`]; `@ObservationIgnored var
+  lowersRequestSheets: () -> Void = {}` [`AppNavigation.swift:AppNavigation.lowersRequestSheets`]. `coachesSegment` gained a
+  `didSet`. `SentRequest` is `lily/Features/Coaches/Models/SentRequest.swift:SentRequest` (`.session(id:)`,
+  `.pack(id:)`). `showCoaches(_:pushing:)` keeps its signature.
 
 ## Invariants
 
@@ -153,8 +173,10 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   for from inside the profile sheet (a create from a group's detail there, a chat's system row) must not land
   under it (`AppNavigationTests.openingAScreenOnATabTakesTheProfileSheetDown`); `open(group:)`, `open(event:)` and `open(tournament:)` go through `openInHome`
   [`AppNavigation.swift:AppNavigation.openInHome(_:)`, `AppNavigation.swift:AppNavigation.openInChat(_:)`].
-- `lowerShellSheets()` (2026-12-07) is the one way a route lowers the shell's own sheets: it clears
-  `isProfilePresented` and calls `lowersReviewSheet`, so whatever lowers the profile sheet lowers the review of a
+- `lowerShellSheets()` (2026-12-07; since 2026-12-15/16, the improvements round, it also calls
+  `lowersRequestSheets`, and `showCoaches(_:)` lands through `landOnCoaches(_:for:)`, which does not call it:
+  see that round's items at the end of this section) is the one way a route lowers the shell's own sheets:
+  it clears `isProfilePresented` and calls `lowersReviewSheet`, so whatever lowers the profile sheet lowers the review of a
   session too, which would otherwise stand over a notification's page or wait behind an invite link's sheet. Its
   callers are `openInHome`, `openInChat`, `open(chat:)` for a chat already on top, `select(_:)`, `showCoaches(_:)`,
   since 2026-12-11 `showCoaches(_:pushing:)` (through `showCoaches(_:)`, and itself for a landing on the page that
@@ -213,8 +235,11 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `AppNavigation+CoachWizard.swift:AppNavigation.requestCoachWizardFromProfile()`,
   `AppNavigation+CoachWizard.swift:AppNavigation.takeCoachWizard()`,
   `AppNavigation.swift:AppNavigation.pendingCoachWizard`].
-- `showCoaches(_:)` (2026-12-07, slice Y3) is the landing on the Coaches root, and every route to the Coaches tab
-  ends in it: `requestCoachWizard()` (above) and `showCoaches(_:pushing:)` (the next bullet; a page that already
+- `showCoaches(_:)` (2026-12-07, slice Y3; superseded 2026-12-15/16, the improvements round, in two points:
+  the landing itself is `landOnCoaches(_:for:)`, which a request that went through calls alone, and the
+  schedule page's `onBooked` and the pack request's `onDone` are gone, the request sheets' hosts leading on
+  instead; see that round's items at the end of this section) is the landing on the Coaches root, and every
+  route to the Coaches tab ends in it: `requestCoachWizard()` (above) and `showCoaches(_:pushing:)` (the next bullet; a page that already
   stands excepted) go through it since 2026-12-11. In a build without
   the tab (`shows(.coaches)` false) it returns at once and nothing moves: not the tab, the sheets, the segment,
   the counters or the bar's flag (`CoachesFlagTests.aLandingOnATabThatIsNotThereMovesNothing`). Otherwise it
@@ -509,6 +534,39 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `lily/Config/AppConfig+AssociatedLinks.swift:AppConfig.AssociatedLinks.acceptedHosts`]. Why the links moved,
   and what a phone does with one per build: `docs/notes/shell-and-navigation.md` and `docs/notes/groups.md`,
   2026-12-13.
+- **2026-12-15/16 (improvements), `landOnCoaches(_:for:)`.** The landing alone: in a build without the tab it
+  returns at once and nothing moves; otherwise it selects `.coaches`, increments `coachesStack` when the path
+  held pages (read before the path is emptied), empties `coachesPath`, sets `coachesSegment`, increments
+  `coachesLanding`, sets `keepsTabBarWhole` and, last, writes `coachesLandedFor = request`. It lowers no
+  sheet: not the profile, not the review, not a request's. That is what a request that went through needs:
+  the stack it was made on is replaced out of sight, under the request's own sheet, and the sheet's leaving
+  then uncovers My sessions in place [`AppNavigation+Coaches.swift:AppNavigation.landOnCoaches(_:for:)`].
+- **2026-12-15/16 (improvements), `showCoaches(_:for:)`.** `guard shows(.coaches)`, then `lowerShellSheets()`,
+  then `landOnCoaches(segment, for: request)`: every landing made with it is the landing it was, the sheets
+  over the tabs yielding first. `showCoaches(_:pushing:)` still goes through it (with no request) except for
+  a page that already stands [`AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:for:)`, `AppNavigation.showCoaches(_:pushing:)`].
+- **2026-12-15/16 (improvements), `coachesLandedFor`: asked once.** It holds the request a landing was made
+  for until the pane has shown its card. It is written by every `landOnCoaches` (so a landing made for none
+  drops what an earlier one asked), cleared by `coachesRequestShown()`, which My sessions calls as it asks
+  its page to show the request's section, and cleared by `coachesSegment`'s `didSet` when the pane
+  changes to another one: another pane is not the one the landing was made for. The session's end clears it
+  that way (`sessionDidEnd()` sets `coachesSegment = .find`). An ordinary visit therefore scrolls nowhere:
+  the tab's own landing, a notice's landing with its page, a pane chosen by hand, the next caller
+  [`AppNavigation.swift:AppNavigation.coachesLandedFor`, `AppNavigation.coachesSegment`, `AppNavigation+Coaches.swift:AppNavigation.coachesRequestShown()`,
+  `lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.landedSection(in:)`].
+- **2026-12-15/16 (improvements), `lowersRequestSheets`.** `lowerShellSheets()` clears `isProfilePresented`,
+  calls `lowersReviewSheet` and then `lowersRequestSheets`. The closure is `{}` until the composition root
+  sets it (`CoachDependencies.makeRequestSheets(over:logger:)`: both hosts' `yield()`), and it is
+  `@ObservationIgnored`. So every route that lowers the shell's sheets lowers the sheet of a session request
+  and "Get a pack" too: a page on Home or Chats, a notification's page, a landing on Coaches with or without
+  a page, an invite link. Without it the screen shown would land out of sight under a sheet that the tab,
+  not the shell, presents. The navigation holds the hosts through that closure; they hold it weakly, so the
+  two go away together [`AppNavigation.swift:AppNavigation.lowerShellSheets()`, `AppNavigation.lowersRequestSheets`,
+  `lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`].
+- **2026-12-15/16 (improvements), who calls which.** `landOnCoaches(.mySessions, for:)` has one caller, the
+  hosts' `leadsOnUnderSheet`, inside `withoutAnimation`; `showCoaches(.mySessions, for:)` is their `leadsOn`,
+  for a request that went through with no sheet of the host's up. Every other caller of `showCoaches`
+  passes no request [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheet(over:logger:)`].
 
 ## Side Effects
 
@@ -530,6 +588,11 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   `AppConfig.FeatureFlags.groups` and `.chat` through its `takesLinks` default [`lily/Core/Navigation/InviteLinkRouter.swift:InviteLinkRouter`].
 - `AssociatedLink` (2026-12-11, Phase 2) has none: two pure functions over `URLComponents` that read
   `AppConfig.AssociatedLinks`; no state, no I/O, no logging [`AssociatedLink.swift:AssociatedLink`].
+- **2026-12-15/16 (improvements).** `lowerShellSheets()` runs a second closure it was given,
+  `lowersRequestSheets` (in the app both request sheets' `RequestSheetHost.yield()`, which logs under
+  `.coaches` when a sheet was up). `landOnCoaches(_:for:)` writes navigation state only and logs nothing;
+  `coachesSegment`'s `didSet` clears `coachesLandedFor` on a change of pane
+  [`AppNavigation.swift:AppNavigation.lowerShellSheets()`, `AppNavigation+Coaches.swift:AppNavigation.landOnCoaches(_:for:)`].
 
 ## Verification
 
@@ -672,3 +735,17 @@ through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.
   (`lilyUITests/LilyCoachesTests+FormerHostLink.swift`) and
   `LilyGroupChatTests.testAnInviteLinkOnTheFormerHostOpensTheJoinSheet`
   (`lilyUITests/LilyGroupChatTests+FormerHostLink.swift`); the older link walks launch with `iskra.red` links.
+- **2026-12-15/16 (improvements).** `lilyTests/Navigation/AppNavigationRequestSheetTests.swift` (suite
+  `AppNavigationRequestSheetTests`): `everyRouteThatLowersTheShellsSheetsLowersTheRequestsSheet` (a page on
+  Home, on Chats, a notification's page, a landing on Coaches, one with a page, one on the page that stands,
+  and an invite link through `InviteLinkRouter`, each calling `lowersRequestSheets` once),
+  `theLandingAloneLowersNothing` (neither closure called, the profile flag kept, the tab, the pane, the
+  emptied path, `coachesStack` and `keepsTabBarWhole` as any landing leaves them; nothing in a build without
+  the tab), `theNavigationAndTheHostsOfItsSheetsGoAwayTogether`, `aLandingMadeForARequestAsksThePaneToShowItOnce`
+  and `anOrdinaryVisitAsksNothing`. Through the root: `AppDependenciesRequestSentTests`
+  (`theCallerIsLedOnUnderASheetThatStays`, `aSwipeBeforeTheSheetStoodWholeLandsOnceItHasGone`,
+  `aNoticeTappedWhileTheRequestsSheetStandsLowersIt`) and `AppDependenciesPlayerPackTests.aNoticeTappedWhileGetAPackStandsLowersIt`
+  (`lilyTests/App`). On a simulator the walks' helpers `passRequestSent` and `passPackRequestSent` assert My
+  sessions under the sheet before Done (`assertMySessionsStandsUnderTheSheet(leaving:)`,
+  `lilyUITests/LilyUITestCase+RequestSent.swift`, `LilyCoachesTests+Packs.swift`). Not pinned by a test here:
+  that a landing on a page that already stands, on the same pane, leaves `coachesLandedFor` as it is.

@@ -84,12 +84,15 @@ struct CoachSchedulePackTests {
         viewModel.beginRequest()
         #expect(viewModel.bookablePack == nil && viewModel.request != nil && viewModel.request?.packID == nil)
         #expect(!viewModel.offersPackChoice && viewModel.chosenSessionPack == nil && viewModel.requestPack == nil)
+        // One sheet stands at a time: each page's request is closed before the next page asks.
+        harness.sheet.dismissed()
 
         seedPack(used: 5)
         await harness.myPacks.reload(as: .booker)
         let spent = await makeChosen()
         spent.beginRequest()
         #expect(spent.bookablePack == nil && spent.request != nil && spent.request?.packID == nil)
+        harness.sheet.dismissed()
 
         let plain = await harness.makeLoadedViewModel()
         plain.tap(Harness.tuesdayAtFour)

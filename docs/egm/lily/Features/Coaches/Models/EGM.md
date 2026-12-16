@@ -250,6 +250,13 @@ never calls off the session a coach confirmed behind the question; whose words a
 replaced one's meeting point with it; and a third argument to `RequestSheetHeight.dragged`, `held`, so
 "Request sent" never comes to rest at half while its close is held.
 
+The improvements round (2026-12-16; `docs/notes/coaches.md`, same date) added one file of two values without
+I/O, `SentRequest.swift`: `SentRequest`, a request that went through, by what now waits for the coach on My
+sessions (the session's booking, or the pack), which a landing made for a request carries; and
+`SessionsLandingSection`, the section of My sessions such a landing brings to the top of the page. No other
+model changed; `RequestSheetHeight` is as it was, read now with the sheet host's `isHeld`
+([`../State/EGM.md`](../State/EGM.md)).
+
 ## Interface
 
 - `[lily/Features/Coaches/Models/ClockTime.swift:ClockTime]`: `Hashable, Comparable, Codable, Sendable`. `minutes`
@@ -948,6 +955,17 @@ replaced one's meeting point with it; and a third argument to `RequestSheetHeigh
 - `[lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight.dragged(to:sent:held:)]`
   (2026-12-15, the last wave): `mutating func dragged(to stand: Stand, sent: Bool, held: Bool = false) ->
   Bool`; the two-argument call of 2026-12-13 still compiles and means `held: false`.
+- `[lily/Features/Coaches/Models/SentRequest.swift:SentRequest]` (2026-12-16, the improvements round: the
+  request's sheet): `nonisolated enum SentRequest: Hashable, Sendable` with `case session(id: String)` and `case
+  pack(id: String)`, and `func section(waiting: [Booking], packs: [String]) -> SessionsLandingSection?`.
+  `nonisolated enum SessionsLandingSection: Hashable, Sendable` with `case packs` and `case waiting`. Made by
+  what stands on a request's sheet (`RequestSheetStanding.sentRequest(of:)`,
+  [`../Interfaces/EGM.md`](../Interfaces/EGM.md)), handed on by the sheet's host
+  ([`../State/EGM.md`](../State/EGM.md)), kept by the navigation until the pane has shown the card
+  (`lily/Core/Navigation/AppNavigation.swift`), and read by `MySessionsView`
+  ([`../Views/EGM.md`](../Views/EGM.md))
+  [`lily/Features/Coaches/Models/SentRequest.swift:SentRequest.section(waiting:packs:)`,
+  `lily/Features/Coaches/Models/SentRequest.swift:SessionsLandingSection`].
 
 ## Invariants
 
@@ -2664,11 +2682,24 @@ replaced one's meeting point with it; and a third argument to `RequestSheetHeigh
   already had. With `held` false the rules of 2026-12-13 stand: on the sent page a drag below whole answers
   `true`; before it, a drag is the user's unless the sheet holds the choice of a pack (T3 of
   `LAST-FIX-BRIEF.md`). The view passes `viewModel.isSayingHello` ([`../Views/EGM.md`](../Views/EGM.md)).
+  (Superseded 2026-12-16, the improvements round: the close is dropped by the sheet's host, not by the view
+  model, and the view passes the host's `isHeld` (`RequestSheetHost.isHeld`) and calls its `finish()` on a drag
+  that answers `true`; [`../State/EGM.md`](../State/EGM.md).)
 - (2026-12-15, the last wave) Unchanged, and pinned once more: a venue's name typed by a coach stored
   without a venue is held (`venueSpotIssues`: the stored spot is an area's alone, `CoachAreaDraft.pinsVenue`
   is false for it), and a coach stored at a venue renames it freely over the stored spot, which is the
   venue's own [`lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.venueSpotIssues`,
   `lily/Features/Coaches/Models/CoachAreaDraft.swift:CoachAreaDraft.pinsVenue`].
+- `[lily/Features/Coaches/Models/SentRequest.swift:SentRequest.section(waiting:packs:)]` (2026-12-16, the
+  improvements round: the request's sheet): the landing shows what was requested. The owner chose to be on My
+  sessions after Done, uncovered by the panel leaving, so the landing carries the request and the pane brings
+  its card's section to the top of the page. `.session(id:)` answers `.waiting` when `waiting`, the sessions
+  that wait for their coach, holds a booking of that id; `.pack(id:)` answers `.packs` when `packs`, the ids of
+  the caller's listed packs, holds the id; either answers `nil` while the card has not arrived there, so the
+  page is asked once it has, and a section that arrives later is shown then. The value carries an id and nothing
+  of the booking or the pack: the lists are the truth, and a request whose card does not stand in its section
+  moves nothing. `SessionsLandingSection` is also the name of a section's place on the page
+  ([`../Views/EGM.md`](../Views/EGM.md)).
 
 ## Side Effects
 
@@ -2761,6 +2792,8 @@ replaced one's meeting point with it; and a third argument to `RequestSheetHeigh
 - (2026-12-15, the last wave) None added: `Booking.standsAs(_:)`, `CoachDraft.meetingPointIsTyped` and
   `RequestSheetHeight.dragged(to:sent:held:)` compare and choose and perform nothing. The log line of a
   cancel that met a changed booking is the view models' ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+- (2026-12-16, the improvements round: the request's sheet) Still none: `SentRequest` and
+  `SessionsLandingSection` are values, and `section(waiting:packs:)` reads the two lists it is handed.
 
 ## Verification
 
@@ -3278,3 +3311,11 @@ replaced one's meeting point with it; and a third argument to `RequestSheetHeigh
     (through the editor, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
   - Not pinned: `storedMeetingPoint` across `hasSameContent(as:)` has no case of its own (`whoNamedTheVenueIsNoContent`
     is about the venue's name).
+- (2026-12-16, the improvements round: the request's sheet) Under `./scripts/ci.sh unit`; this entry names the
+  suites and claims no run. `SentRequestTests` (`lilyTests/Coaches/SentRequestTests.swift`):
+  `aRequestIsShownInTheSectionItsCardStandsIn` (a session's among the sessions that wait, a pack's among the
+  caller's packs) and `aRequestWhoseCardHasNotArrivedAsksForNothingYet`. How the page follows the answer is the
+  view's: `SessionsLandingRevealTests` ([`../Views/EGM.md`](../Views/EGM.md)); that the hosts hand on
+  `.session(id:)` and `.pack(id:)` is pinned in `RequestSheetHostTests` and `PackSheetHostTests`
+  ([`../State/EGM.md`](../State/EGM.md)), and that the landing keeps the request until the pane showed it, in
+  `AppNavigationRequestSheetTests` (`lilyTests/Navigation`). `RequestSheetHeightTests` is unchanged.

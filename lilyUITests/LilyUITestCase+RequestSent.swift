@@ -16,10 +16,11 @@ enum RequestSentIDs {
 }
 
 extension LilyUITestCase {
-    /// Every session request that goes through turns its sheet into "Request sent" before the caller is led on to
-    /// My sessions: the title, the line that `coach` approves each request, and the session as a card that waits,
-    /// on a sheet that has grown to its whole height. `sayingHello` runs on the page, for a test that writes to
-    /// the coach first; then Done closes the sheet.
+    /// Every session request that goes through turns its sheet into "Request sent": the title, the line that
+    /// `coach` approves each request, and the session as a card that waits, on a sheet that has grown to its
+    /// whole height. `sayingHello` runs on the page, for a test that writes to the coach first. My sessions
+    /// stands under the sheet before Done is tapped, the page the request was made on gone; then Done closes
+    /// the sheet, which leaves over My sessions with the request's card in sight, no scroll needed.
     @MainActor
     func passRequestSent(with coach: String, sayingHello: (@MainActor () -> Void)? = nil) {
         XCTAssertTrue(app.staticTexts["Request sent"].waitForExistence(timeout: 10),
@@ -41,8 +42,25 @@ extension LilyUITestCase {
         let done = app.buttons[RequestSentIDs.done]
         XCTAssertTrue(done.waitForExistence(timeout: 5), "the page ends in Done")
         XCTAssertEqual(done.label, "Done")
+        assertMySessionsStandsUnderTheSheet(leaving: "Pick a time")
+        XCTAssertTrue(done.exists, "while the sheet still stands")
         done.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 10), "Done closes the sheet")
+        assertCoachPaneIsShown(.mySessions, "over My sessions")
+        let cards = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", CoachBookingIDs.openPrefix, coach)
+        let request = app.descendants(matching: .any)[CoachBookingIDs.waiting].buttons.matching(cards).firstMatch
+        XCTAssertTrue(request.waitForExistence(timeout: 10), "where the request waits for \(coach)")
+        XCTAssertTrue(waitUntil(request, holds: "isHittable == true", timeout: 10), "in sight, with no scroll")
+    }
+
+    /// What only a landing made under the sheet gives: before the sheet is closed, the Coaches root is what
+    /// stands behind it, My sessions showing, and the page the request was made on (`page`, by its bar's
+    /// title) is gone from the stack.
+    @MainActor
+    func assertMySessionsStandsUnderTheSheet(leaving page: String) {
+        XCTAssertTrue(coachPanes.waitForExistence(timeout: 10), "the tab's root stands under the sheet")
+        assertCoachPaneIsShown(.mySessions, "with My sessions showing")
+        XCTAssertTrue(app.navigationBars[page].waitForNonExistence(timeout: 5), "\(page) is no longer under it")
     }
 
     /// The sheet that says the request was sent stands whole: everything on the page is in the tree at half

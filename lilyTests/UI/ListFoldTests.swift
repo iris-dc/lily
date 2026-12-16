@@ -46,6 +46,22 @@ struct ListFoldTests {
         #expect(fold.visible(of: rows) == [1, 2, 3], "and opened on its first batch, not where it was left")
     }
 
+    /// Two taps on a heading, the second before the section has come to rest, leave it as two taps always do:
+    /// a folded one folded again, showing nothing, and an open one open on its first batch, whatever it had
+    /// grown to.
+    @Test func twoTapsInARowEndWhereTwoTapsAlwaysEnd() {
+        var folded = ListFold(batch: 3, startsClosed: true)
+        folded.toggle()
+        folded.toggle()
+        #expect(folded == ListFold(batch: 3, startsClosed: true) && folded.visible(of: rows).isEmpty)
+
+        var grown = ListFold(batch: 3)
+        grown.showMore()
+        grown.toggle()
+        grown.toggle()
+        #expect(grown == ListFold(batch: 3) && grown.visible(of: rows) == [1, 2, 3] && !grown.canShowLess)
+    }
+
     @Test func aSectionThatNeverClosesIsOpenFromTheStart() {
         #expect(ListFold(batch: 3).isOpen)
     }

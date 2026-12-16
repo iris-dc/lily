@@ -13,17 +13,33 @@ extension AppNavigation {
         coachesPath.append(destination)
     }
 
-    /// Lands on the Coaches root with `segment` showing, whatever was pushed there: where a request just sent
-    /// takes the user. Nothing moves in a build without the tab.
-    func showCoaches(_ segment: CoachesSegment) {
+    /// Lands on the Coaches root with `segment` showing, whatever was pushed there; the sheets over the tabs
+    /// yield. A landing made for a `request` that went through asks the pane to show its card. Nothing moves in
+    /// a build without the tab.
+    func showCoaches(_ segment: CoachesSegment, for request: SentRequest? = nil) {
         guard shows(.coaches) else { return }
         lowerShellSheets()
+        landOnCoaches(segment, for: request)
+    }
+
+    /// The landing alone, with every sheet left where it stands: where a request that was sent takes the user
+    /// under its own sheet, which then leaves over the pane. The pane is asked to show the card of `request`,
+    /// once; a landing made for none asks for nothing, and drops what an earlier one asked. Nothing moves in a
+    /// build without the tab.
+    func landOnCoaches(_ segment: CoachesSegment, for request: SentRequest? = nil) {
+        guard shows(.coaches) else { return }
         selectedTab = .coaches
         if !coachesPath.isEmpty { coachesStack += 1 }
         popCoachesToRoot()
         coachesSegment = segment
         coachesLanding += 1
         keepsTabBarWhole = true
+        coachesLandedFor = request
+    }
+
+    /// The pane showed the card of the request its landing was made for: it is not asked again.
+    func coachesRequestShown() {
+        coachesLandedFor = nil
     }
 
     /// Lands on the Coaches root with `segment` showing and `destination` the one page over it, whatever was

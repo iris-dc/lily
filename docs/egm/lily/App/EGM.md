@@ -29,6 +29,14 @@ packs are one `MyPacksStore`, built by `CoachDependencies` so that the one `Book
 with each session it writes, and held again by `PackDependencies` for the pack writer. Every literal read here
 is declared in [Config](../Config/EGM.md).
 
+Since 2026-12-15/16 (the improvements round; the owner: "When I book a session and press 'Done' it teleports me
+to the 'My sessions' window instead of smoothly hiding the panel") the root also builds the two hosts of the
+Coaches tab's request sheets, one for a session's request and one for "Get a pack"
+(`AppDependencies+CoachRequest.swift`, new). `CoachDependencies` holds them, the navigation lowers them with
+the shell's sheets, and each leads a request that went through on to My sessions: under its own sheet by the
+landing that lowers nothing, or, with no sheet of its own up, by the landing every other route makes. The
+schedule page's and the pack request's view models are handed their host in place of a closure that landed.
+
 ## Interface
 
 - `LilyApp` (`lily/App/LilyApp.swift:LilyApp`): `@main struct LilyApp: App`; `@UIApplicationDelegateAdaptor(LilyAppDelegate.self)`;
@@ -190,7 +198,8 @@ is declared in [Config](../Config/EGM.md).
   card: `repository: repositories.coaches`, the same `cache`, `identity`, `changes`, `logger`); its last statement
   (2026-12-07) sets `navigation.lowersReviewSheet = { [reviewPrompt] in reviewPrompt.lower() }`, since the review
   is the shell's second sheet and a route that lowers the profile sheet lowers it too; `sessionObservers` is
-  `[myBookings, myCoach, reviewPrompt, preloader, cache, coachAnswers]` (without `coachAnswers` until
+  `[myBookings, myCoach, reviewPrompt, preloader, cache, coachAnswers]` (since 2026-12-15/16, the improvements
+  round, with `requestSheet` and `packSheet` after `reviewPrompt`; without `coachAnswers` until
   2026-12-12, Phase 3; `[myBookings, myCoach, reviewPrompt]` until
   2026-12-10, `[myBookings, myCoach]` until 2026-12-07); the fetch-ahead and the cache it fills are told of
   the session's end in one turn, so the order of those two decides nothing. (Since 2026-12-12, Phase 4, the
@@ -229,7 +238,9 @@ is declared in [Config](../Config/EGM.md).
   of `destination.coach`: `repository: coachRepository`, `writer: bookingWriter`, `bookings: myBookings`,
   `changes: coachChanges`, `errorCenter`, since 2026-12-11 (Phase 2) `messaging: makeSessionMessenger()`, by
   which the page of a request that was sent writes to its coach ("Say hello"), `logger`, the view model's
-  default calendar and clock, and `onBooked:
+  default calendar and clock, and (superseded 2026-12-15/16, the improvements round: the factory stands in
+  `AppDependencies+CoachRequest.swift` and hands the model `sheet: requestSheet`, the tab's host, which leads
+  on; see that round's items) `onBooked:
   { [navigation] _ in navigation.showCoaches(.mySessions) }`, so a request that went through lands the caller on
   the Coaches tab's root with My sessions showing; since 2026-12-11 (Phase 2) the view model calls it once the
   request's sheet, which turns into "Request sent", has closed, until then as soon as the request landed
@@ -494,7 +505,8 @@ is declared in [Config](../Config/EGM.md).
   `SnapshotPackRequestLedger(snapshots: listSnapshots, identity:, packs: myPacks, logger:)` per read: it holds
   nothing between calls); `makePackRequestViewModel(coach: Coach, offer: CoachOffer, pack: OfferPack) ->
   PackRequestViewModel` (`requests: packRequests`, `writer: packWriter`, `packs: myPacks`, `logger`, and
-  `onDone: { [navigation] _ in navigation.showCoaches(.mySessions) }`; one per "Get a pack", made by
+  `onDone: { [navigation] _ in navigation.showCoaches(.mySessions) }` (superseded 2026-12-15/16, the
+  improvements round: `sheet: packSheet`, the tab's host for "Get a pack"); one per "Get a pack", made by
   `CoachPageView`); `refreshMySessions() async` (`MySessionsRefresh(bookings: myBookings, packs:
   myPacks).run()`, what the Coaches root's pull-to-refresh calls on My sessions); and `makeMyPacksViewModel()
   -> MyPacksViewModel` (`store: myPacks`, `writer: packWriter`, `changes: coachChanges`, `errorCenter`,
@@ -560,6 +572,20 @@ is declared in [Config](../Config/EGM.md).
     `GroupRepositories.mock`].
   - `receiveLink(_:)` and `openingLaunchURL(from:)` are unchanged: both routers ask `AssociatedLink`, which
     takes a link on either accepted host since this date (`docs/egm/lily/Core/Navigation/EGM.md`).
+- **2026-12-15/16 (improvements), the request sheets' hosts.** `CoachDependencies` gained `requestSheet:
+  SessionRequestSheetHost` and `packSheet: PackRequestSheetHost` [`lily/App/AppDependencies+Coaches.swift:CoachDependencies.requestSheet`,
+  `CoachDependencies.packSheet`], built by `static func makeRequestSheets(over navigation: AppNavigation,
+  logger: any Logging) -> (SessionRequestSheetHost, PackRequestSheetHost)`
+  [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`], which also sets `navigation.lowersRequestSheets`.
+  `AppDependencies` reads them as `requestSheet` and `packSheet` [`lily/App/AppDependencies+CoachRequest.swift:AppDependencies.requestSheet`,
+  `AppDependencies.packSheet`]. `makeCoachScheduleViewModel(for:)` moved to that file and passes `sheet:
+  requestSheet` where it passed `onBooked:` [`lily/App/AppDependencies+CoachRequest.swift:AppDependencies.makeCoachScheduleViewModel(for:)`];
+  `makePackRequestViewModel(coach:offer:pack:)` passes `sheet: packSheet` where it passed `onDone:`
+  [`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.makePackRequestViewModel(coach:offer:pack:)`]. `CoachDependencies.sessionObservers` is
+  `[myBookings, myCoach, reviewPrompt, requestSheet, packSheet, preloader, cache, coachAnswers]`
+  [`lily/App/AppDependencies+Coaches.swift:CoachDependencies.sessionObservers`]. The hosts, their protocols and the sheets they stand under are
+  [Coaches State](../Features/Coaches/State/EGM.md), [Interfaces](../Features/Coaches/Interfaces/EGM.md) and
+  [Views](../Features/Coaches/Views/EGM.md).
 
 ## Invariants
 
@@ -909,7 +935,8 @@ is declared in [Config](../Config/EGM.md).
   session and on a fresh start, and a mock run, whose snapshot store keeps nothing, repeats no id
   (`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.packRequests`). A request that went through
   lands the caller on My sessions at the tab's root once its sheet closed (`onDone`,
-  `navigation.showCoaches(.mySessions)`), where it waits under "My packs"
+  `navigation.showCoaches(.mySessions)`; superseded 2026-12-15/16, the improvements round: the tab's host
+  leads on under the sheet, see that round's items), where it waits under "My packs"
   (`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.makePackRequestViewModel`).
 - The Coaching pane's packs and its reads (2026-12-12, Phase 4). `makeCoachingPacksViewModel()` makes a model
   over the one store and the one pack writer; `CoachesView` keeps one for the pane and its refresh, and the
@@ -940,6 +967,25 @@ is declared in [Config](../Config/EGM.md).
   A session row on Activity lands as a notice does: the reader's opener is the root's `bookingNotices`, so
   the profile sheet goes down and the session's page stands over the pane of the side the caller was on
   [`lily/App/AppDependencies+Profile.swift:AppDependencies.makeSessionHistoryReader()`].
+- **2026-12-15/16 (improvements), one host per sheet, made once.** `CoachDependencies.init` builds the two
+  hosts with `makeRequestSheets(over:logger:)` and keeps them for the root's lifetime, so there is one
+  presentation of a session request's sheet and one of "Get a pack", above the Coaches stack
+  (`CoachesTab` mounts both). Every schedule page's view model and every "Get a pack" model is handed the
+  same host [`lily/App/AppDependencies+Coaches.swift:CoachDependencies.init`, `lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`].
+- **2026-12-15/16 (improvements), where a request that went through leads.** Each host is given two closures
+  over the navigation, held weakly. `leadsOnUnderSheet` is `withoutAnimation { navigation?.landOnCoaches(.mySessions,
+  for: request) }`: the landing alone, in one frame, with every sheet left standing, the host's own above
+  all. `leadsOn` is `navigation?.showCoaches(.mySessions, for: request)`: with no sheet of the host's up, the
+  landing every other route makes, the shell's sheets yielding. Both carry the request, so My sessions is
+  asked to show its card, once. When each is called is the host's rule, not the root's
+  [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheet(over:logger:)`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost`].
+- **2026-12-15/16 (improvements), the sheets yield with the shell's.** `makeRequestSheets` sets
+  `navigation.lowersRequestSheets` to a closure that holds the two hosts and calls `yield()` on each, as
+  `CoachDependencies.init` sets `lowersReviewSheet` for the review. The navigation holds the hosts and they
+  hold it weakly: neither keeps the other alive. Both hosts are session observers, so a session's end takes
+  the sheet down and an answer that comes after it lands nobody
+  [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`, `lily/App/AppDependencies+Coaches.swift:CoachDependencies.sessionObservers`].
 
 ## Side Effects
 
@@ -1066,6 +1112,10 @@ is declared in [Config](../Config/EGM.md).
   presented or logged until a share is asked for. `makeSessionHistoryReader()` makes a reader per call and
   reads nothing by itself [`lily/App/AppDependencies.swift:AppDependencies.sharePresenter`,
   `lily/App/AppDependencies+Profile.swift:AppDependencies.makeSessionHistoryReader()`].
+- **2026-12-15/16 (improvements).** Building the lazy `coaches` now also writes
+  `navigation.lowersRequestSheets`, beside `lowersReviewSheet`, and registers the two hosts with the session
+  controller among `coaches.sessionObservers`. The hosts log under `.coaches`; the root's closures log
+  nothing [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`, `lily/App/AppDependencies+Coaches.swift:CoachDependencies.init`].
 
 ## Verification
 
@@ -1389,3 +1439,15 @@ is declared in [Config](../Config/EGM.md).
   root writes `\.sharePresenter` into the environment is seen only through the UI walks that raise the
   system's share (`lilyUITests/LilyCoachesTests+Share.swift`, `LilyCoachingTests+SystemShare.swift`,
   `LilyIPadTests+Share.swift`).
+- **2026-12-15/16 (improvements).** `lilyTests/App/AppDependenciesRequestSentTests.swift`, over the mock
+  world: `aRequestFromTheSchedulePageLandsOnMySessions` (a start asked for raises the tab's one request
+  sheet, and Done lands the caller on My sessions under it), `theCallerIsLedOnUnderASheetThatStays`,
+  `aSwipeBeforeTheSheetStoodWholeLandsOnceItHasGone`, `aNoticeTappedWhileTheRequestsSheetStandsLowersIt`,
+  beside `theSchedulePageIsGivenTheWayToWriteToItsCoach` and
+  `aFirstMessageFromARequestThatWasSentStandsInTheConversationWithItsCoach`.
+  `lilyTests/App/AppDependenciesPlayerPackTests.swift`: the "Get a pack" walk through the root now raises the
+  request on `packSheet` and reads `coachesLandedFor == .pack(id:)`, and `aNoticeTappedWhileGetAPackStandsLowersIt`
+  is new. `AppNavigationRequestSheetTests.theNavigationAndTheHostsOfItsSheetsGoAwayTogether`
+  (`lilyTests/Navigation`) builds the hosts with `makeRequestSheets`. Not pinned through the root: that the
+  two hosts are told of the session's end by the session controller (the hosts' own suites pin what they do
+  then: `RequestSheetHostTests.theSheetGoesWithTheSession`, `PackSheetHostTests.theSheetGoesWithTheSession`).

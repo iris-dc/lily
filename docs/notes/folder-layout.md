@@ -48,7 +48,9 @@ lily/
                  collaborators of session packs that live for the app's lifetime, held as one value),
                  AppDependencies+PlayerPacks (what the screens of the person who books take from the root for
                  packs) and AppDependencies+PackNotices (where a notice about a pack leads: the pane the pack
-                 stands on for its reader))
+                 stands on for its reader); since 2026-12-15/16 AppDependencies+CoachRequest (the hosts of the
+                 Coaches tab's two request sheets, where a request that went through leads, and the schedule
+                 page's factory))
   Localizable.xcstrings, InfoPlist.xcstrings   the string catalogs: every line of copy in seven languages, and the usage descriptions
   PrivacyInfo.xcprivacy   the privacy manifest: the two required-reason API categories the app calls (UserDefaults, file timestamps),
                  shipped at the bundle root by the synchronized group (2026-11-01)
@@ -308,7 +310,9 @@ lily/
                  (ShortRow) since 2026-12-13; since 2026-12-14 FootHold (with HeldFootLayout: a column that grows
                  shorter keeps the height that keeps its scrolling page where it is, which cardsSettle(on:) lays its
                  column out through; since 2026-12-15 with HeldFoot and FootReleases, and the kept height is given
-                 up along the settle, so a page never rests on empty room), DropdownPanelRoom (how tall a dropdown panel may stand above the tab bar) and
+                 up along the settle, so a page never rests on empty room; since 2026-12-15, the improvements
+                 round, FrameAfter beside it: a piece of work run in the next frame the screen draws, and
+                 nextFrame(), that frame awaited), DropdownPanelRoom (how tall a dropdown panel may stand above the tab bar) and
                  PresentedFromToolbar (presentedFromToolbar(), the image scale reset for what a bar's button presents))
   Features/
     Landing/     First screen: the intro pager (IntroPager, IntroSlideView, IntroPageIndicator, IntroScreenFrame, IntroScreens),
@@ -783,7 +787,11 @@ lily/
                  since 2026-12-14 a week of starts is drawn by Views/CoachStartsPage (one week as one of the pager's
                  pages, Equatable, taking up what was read only while the pages stand), CoachStartsGrid (the
                  starts to pick from, drawn again only when its grid or the choice changed) and CoachWeekStarts
-                 (what a week holds, one state fading into the next, with CoachStartsLegend)
+                 (what a week holds, one state fading into the next, with CoachStartsLegend); since 2026-12-15/16
+                 the sheet of a request stands on the tab: State/RequestSheetHost (+Sessions, +Packs), behind
+                 Interfaces/RequestSheetRaising, PackSheetRaising and RequestSheetStanding, presented by
+                 Views/RequestSheetPresenter, with Models/SentRequest (what a landing made for a request carries)
+                 and Views/SessionsLandingReveal (My sessions shows that request's card)
     Inbox/       Models (InboxItem with InboxItemKind, InviteStatus, InvitePayload, TournamentInvitePayload and EventInvitePayload (all over the shared
                  InviteAnswer), ReminderPayload, MatchReminderPayload, DeletionNoticePayloads (EventCancelledPayload,
                  GroupOwnershipTransferredPayload), BookingNoticePayload (what the five booking kinds carry, with the
@@ -916,7 +924,8 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  Fixtures/pairings holds the shared pairing fixtures TournamentScheduleTests reproduces; the suites and
                  support files of the corrections of 2026-12-13 are listed under that date below, among them the first
                  suite that presents on a real window, UI/WindowShareStageTests over Support/ShareDoubles; eleven
-                 more suites of 2026-12-14 and five of 2026-12-15 are listed under those dates)
+                 more suites of 2026-12-14 and five of 2026-12-15 are listed under those dates, the nine of the
+                 improvements round under 2026-12-15/16)
 lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Screens (the screen-reaching helpers)
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
@@ -1793,3 +1802,35 @@ the two lists above did not hold: `lily/Core/Changes/StoreLoader.swift` (`takeUn
 `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift` and `lilyTests/Changes/StoreLoaderQuietTests.swift`.
 Neither catalog nor `scripts/ci.sh` changed since that list.
 Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
+
+**The improvements round (2026-12-15/16; the why in `design-and-ui.md`, `shell-and-navigation.md`,
+`build-test-and-simulator.md` and `coaches.md`, that round's entries).** Compared with `git status --short`
+over `2571a60`: twenty files are new, eleven under `lily/` and nine unit suites; nothing was moved or
+deleted, and no UI test file, catalog or script was added. New under `lily/`:
+`App/AppDependencies+CoachRequest.swift` (`CoachDependencies.makeRequestSheets(over:logger:)`, the root's
+`requestSheet` and `packSheet`, and `makeCoachScheduleViewModel(for:)`, which moved here from
+`AppDependencies+Coaches.swift`); `Core/UI/Layout/FrameAfter.swift` (`FrameAfter` and `nextFrame()`);
+`Features/Coaches/Interfaces/RequestSheetRaising.swift`, `PackSheetRaising.swift` and
+`RequestSheetStanding.swift` (how a page sees the sheet's host, and how the host sees what stands on it);
+`Features/Coaches/Models/SentRequest.swift` (`SentRequest` and `SessionsLandingSection`);
+`Features/Coaches/State/RequestSheetHost.swift` with `RequestSheetHost+Sessions.swift`
+(`SessionRequestStanding`, `SessionRequestSheetHost`) and `RequestSheetHost+Packs.swift`
+(`PackRequestSheetHost`); `Features/Coaches/Views/RequestSheetPresenter.swift` (`requestSheet(of:content:)`)
+and `SessionsLandingReveal.swift` (`landingPlace(_:)`, `landingShows(_:on:then:)`). Unit suites, new: in
+`lilyTests/Coaches` `FoldedSessionsSectionTests`, `PackSheetHostTests`, `RequestSheetHostTests`,
+`RequestSheetPresenterTests`, `RequestSheetYieldTests`, `SentRequestTests` and `SessionsLandingRevealTests`;
+in `lilyTests/Navigation` `AppNavigationRequestSheetTests`; in `lilyTests/UI` `FrameAfterTests`. A type that
+joined an existing file: the private `FoldChevron` (`FoldHeading.swift`). Existing files changed, thirty-five:
+under `lily/` `App/AppDependencies+Coaches.swift` and `+PlayerPacks.swift`, `Config/DesignTokens+Coaches.swift`
+and `+SessionCards.swift`, `Core/Navigation/AppNavigation.swift` and `AppNavigation+Coaches.swift`,
+`Core/UI/Components/FoldHeading.swift`, `Features/Coaches/ViewModels/CoachScheduleViewModel.swift`,
+`CoachScheduleViewModel+Request.swift`, `MySessionsViewModel.swift` and `PackRequestViewModel.swift`, and
+`Features/Coaches/Views/CoachDestinationsModifier.swift`, `CoachPageView.swift`, `CoachRequestSheet.swift`,
+`CoachScheduleView.swift`, `CoachesTab.swift`, `FoldedSessionsSection.swift`, `MySessionsView.swift` and
+`PackRequestSheet.swift`; under `lilyTests/` `App/AppDependenciesPlayerPackTests.swift` and
+`AppDependenciesRequestSentTests.swift`, `Coaches/CoachRequestCountTests.swift`, `CoachScheduleLandingTests.swift`,
+`CoachSchedulePackTests.swift`, `CoachScheduleRequestTests.swift`, `MySessionsFoldTests.swift`,
+`OfferChangedTests.swift`, `PackRequestRepeatTests.swift` and `PackRequestViewModelTests.swift`,
+`Support/CoachScheduleHarness.swift`, `PlayerPackDoubles.swift` and `Recorded.swift`, and `UI/ListFoldTests.swift`;
+under `lilyUITests/` `LilyCoachesTests+Packs.swift` and `LilyUITestCase+RequestSent.swift`.
+Verification: the round's gate of 2026-12-16, recorded in `build-test-and-simulator.md`

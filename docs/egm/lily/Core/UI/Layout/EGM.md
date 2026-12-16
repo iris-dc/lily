@@ -57,6 +57,14 @@ nothing and the page cuts there. `FootHold.swift` gained `HeldFoot` (what a held
 `FootReleases` (the releases under way), and the transition of a section that arrives among settling cards is
 `withCardsSettle`.
 
+Since 2026-12-15 (the improvements round after the owner tried the committed corrections on the phone: "add
+animation to the 'Called off' and 'Past' sessions so that it expands/shrinks with animation too";
+`docs/notes/design-and-ui.md`, that round's entry) the folder also holds `FrameAfter`: a piece of work run in
+the next frame the screen draws, by which a page is asked to scroll in the frame its cards start moving in,
+and `nextFrame()`, that frame awaited. `cardsSettle(on:over:)` is unchanged; My sessions now also gives it
+the cards its folding sections draw, so a section that is opened, folded or shown longer or shorter moves on
+the settle's clock.
+
 ## Interface
 
 - `nonisolated enum LayoutMode: Equatable, Sendable { case compact, regular, wide }`
@@ -360,6 +368,15 @@ nothing and the page cuts there. `FootHold.swift` gained `HeldFoot` (what a held
   [`lily/Core/UI/Layout/FootHold.swift:FootReleases`]: `private(set) var underWay: Int`, `mutating func begin()`, `mutating func end() ->
   Bool`. `struct HeldFootLayout: Layout` is now `let reach: CGFloat?`, `var under: CGFloat = 0`, `var given:
   CGFloat = 0` (its `animatableData`), with `HeldFoot` as its cache [`lily/Core/UI/Layout/FootHold.swift:HeldFootLayout`].
+- **2026-12-15 (improvements), `FrameAfter`.** `@MainActor final class FrameAfter: NSObject`
+  [`lily/Core/UI/Layout/FrameAfter.swift:FrameAfter`]: `func run(_ work: @escaping () -> Void)` (runs `work` once, in the next frame; work an
+  earlier call left waiting is dropped for it) and `func cancel()` (drops the work that waits, if any).
+  `@MainActor func nextFrame() async` [`lily/Core/UI/Layout/FrameAfter.swift:nextFrame()`]: returns in the next frame the screen draws.
+  Callers: `MySessionsView` (the page's rise for an opened section) and `SessionsLandingReveal` (the page
+  shown where a request's card stands), each holding one in `@State`, and `RequestSheetHost`, whose `frame:`
+  parameter defaults to `nextFrame` ([Coaches Views](../../../Features/Coaches/Views/EGM.md),
+  [Coaches State](../../../Features/Coaches/State/EGM.md)). `cardsSettle(on:over:)`, `withCardsSettle`,
+  `FootHold`, `HeldFootLayout` and `ListFold` keep their signatures.
 
 ## Invariants
 
@@ -816,6 +833,33 @@ nothing and the page cuts there. `FootHold.swift` gained `HeldFoot` (what a held
   will be and its room is not left empty once they rest. `afterCardsSettle` began its fade only when the
   cards stood. Its one caller passes it only while motion is allowed and a plain opacity otherwise
   [`lily/Core/UI/Layout/CardsSettle.swift:AnyTransition.withCardsSettle`, `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.body`].
+- **2026-12-15 (improvements), why `FrameAfter`.** A view that changes on an animation starts moving from the
+  frame after the change, and where the change builds cards that frame comes several late; a page asked to
+  scroll in the update that makes the change counts its time from the asking and has run that far ahead
+  before the cards' first step (filmed: an opening section's page led it by about five frames). Asked from
+  `FrameAfter`, the page starts in the frame the cards do [`lily/Core/UI/Layout/FrameAfter.swift:FrameAfter`].
+- **2026-12-15 (improvements), `FrameAfter`'s rule.** `run(_:)` first cancels what waited, keeps the work and
+  adds a `CADisplayLink` to the main run loop in `.common` mode. When the link fires, the work is taken, the
+  link invalidated and the work run: once, in a frame after the call, never in the call itself. A second
+  `run` before the frame drops the first work for the second; `cancel()` invalidates the link and drops the
+  work, which then never runs. `nextFrame()` makes a `FrameAfter` of its own and resumes its continuation
+  from the frame's work [`lily/Core/UI/Layout/FrameAfter.swift:FrameAfter.run(_:)`, `FrameAfter.cancel()`, `FrameAfter.frame()`, `nextFrame()`].
+- **2026-12-15 (improvements), what a caller gives `cardsSettle` for a section that folds.** The modifier
+  animates a change of its value and releases a kept height when its content grows shorter; neither rule
+  changed. For a folding section to move on that clock, its caller names the cards the section draws in the
+  value: My sessions passes `[packs.listings.map(\.id)] + agenda.cards + viewModel.foldedCards(in: agenda)`
+  (none for a folded section), so the heading's tap, "Show more" and "Show less" are changes of `cards`. The
+  section itself takes its new room in one step of layout; what moves is what is drawn (the cards under a
+  clip, the page through the kept height given up along the settle). The heading's tap is a plain change and
+  asks for no animation of its own: a page asked to scroll while its content changes on an explicit one does
+  not move. "Show more" and "Show less" ask for the settle by name, since `ShowMoreControls` runs their
+  closures with animations off, which stops the column's animation with it. Under a reduced `\.motion`
+  nothing animates and the change is one frame [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.body`,
+  `lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.sections(of:revealing:)`,
+  `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.body`,
+  `FoldedSessionsSection.settling(_:)`,
+  `lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.foldedCards(in:)`].
+- Isolation (2026-12-15, improvements): `FrameAfter` and `nextFrame()` are `@MainActor`.
 
 ## Side Effects
 
@@ -892,6 +936,10 @@ nothing and the page cuts there. `FootHold.swift` gained `HeldFoot` (what a held
   height falls while motion is allowed, and none under a reduced `\.motion`. `HeldFootLayout` writes its
   `HeldFoot` in `placeSubviews`. `FootHold`, `HeldFoot` and `FootReleases` log nothing and read nothing but
   their arguments [`lily/Core/UI/Layout/CardsSettle.swift:CardsSettle.release()`, `lily/Core/UI/Layout/FootHold.swift:HeldFootLayout.placeSubviews(in:proposal:subviews:cache:)`].
+- **2026-12-15 (improvements).** `FrameAfter.run(_:)` puts one `CADisplayLink` on the main run loop and
+  invalidates it in the frame it fires or in `cancel()`; it holds the one piece of work that waits and
+  nothing else, logs nothing and reads no clock of its own. `nextFrame()` suspends its caller for one frame
+  [`lily/Core/UI/Layout/FrameAfter.swift:FrameAfter.run(_:)`, `FrameAfter.cancel()`].
 
 ## Verification
 
@@ -1095,3 +1143,16 @@ nothing and the page cuts there. `FootHold.swift` gained `HeldFoot` (what a held
   `shots/films3/{fold-close,fold-close-scrolled,show-less-past,show-less-recent,card-leaves,card-leaves-reduce-motion}/README.txt`
   in `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-13-corrections/`. Not pinned by a test: the
   `.geometryGroup()` of a fold's heading ([Components](../Components/EGM.md)) and the look of the arrival.
+- **2026-12-15 (improvements).** `lilyTests/UI/FrameAfterTests.swift` (suite `FrameAfterTests`, on the screen's
+  clock): `theWorkRunsOnceInALaterFrame` (not in the call itself, and not again in the frames after),
+  `aLaterCallDropsTheWorkThatWaited`, `cancelledWorkDoesNotRun`. `lilyTests/UI/ListFoldTests.swift` gained
+  `twoTapsInARowEndWhereTwoTapsAlwaysEnd` (a folded section folded again, an open one open on its first
+  batch). What My sessions gives the settle is pinned by `MySessionsFoldTests.theColumnIsToldWhichFoldedCardsAreDrawn`,
+  and the section on a drawn page by the hosted `FoldedSessionsSectionTests`
+  (`aFoldedSectionIsItsHeadingAndAnOpenedOneTakesItsRoomInOneStep`,
+  `showMoreAndShowLessGiveTheSectionItsRoomInOneStep`, `aSecondTapBeforeTheFirstHasRunOutLeavesTheSectionFolded`),
+  both in `lilyTests/Coaches`. `nextFrame()` has no test of its own: `RequestSheetHostTests` and
+  `PackSheetHostTests` hand the host a frame they hold. The motion is on film: `films/fold-*` and `show-*`
+  in `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-15-improvements/`, made from a copy of the
+  committed tree with the round's files laid over it. `CardsSettleTests`, `FootHoldTests` and
+  `HeldFootLayoutTests` are as they were.

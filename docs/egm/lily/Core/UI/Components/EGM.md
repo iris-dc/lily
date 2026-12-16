@@ -55,6 +55,11 @@ the active-filter section is the pure rule `ActiveFilterLeave`, which the filter
 types follows one rule wherever it is typed (`EventTypeChipSubset.selected(matching:chosen:pinned:)` and
 `.whole`); the dropdown panel's title row is its scroll view's bar; a fold's heading is one piece of geometry.
 
+Since 2026-12-15 (the improvements round; `docs/notes/design-and-ui.md`, that round's entry): `FoldHeading`
+no longer forces its section's change into one frame. The tap is the caller's to time, and the chevron turns
+on the animation the caller names (`turn`) or flips where there is none. `ShowMoreControls` still runs its
+closures with animations off for every caller.
+
 ## Interface
 
 - Screen and aurora: `ContentScreen<Content: View>(content:)` [`lily/Core/UI/Components/ContentScreen.swift:ContentScreen`]
@@ -521,7 +526,8 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonStyle`]. `CardButtonsRow<Buttons: View>(buttons:)`
   [`lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow`]. `func lilyOutlinedMark() -> some View`
   [`lily/Core/UI/Components/OutlinedMark.swift:View.lilyOutlinedMark()`]. `FoldHeading(title: String, count: Int, isOpen: Bool,
-  identifier: String, onToggle: () -> Void)` [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading`]. `func
+  identifier: String, onToggle: () -> Void)` [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading`] (since
+  2026-12-15, the improvements round, with `turn: Animation? = nil` before `onToggle`; see that date below). `func
   pressFeedback(isPressed: Bool, motion: MotionPreference) -> some View`, the look of `PressFeedbackButtonStyle`
   on whatever is held [`lily/Core/UI/Components/PressFeedbackButtonStyle.swift:View.pressFeedback(isPressed:motion:)`].
 - **2026-12-13, the filter's section.** `ActiveFilterSection(text: String, onOpen: () -> Void, onReset: () ->
@@ -614,6 +620,12 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   `selected`) and the wizard's `WizardTypePicker` (`whole`;
   [Create Views](../../../Features/Create/Views/EGM.md)). `FoldHeading`, `DropdownPanel`, `LineCapsule`,
   `lilyCardButton(_:)` and `lilyCardIconButton()` keep their signatures.
+- **2026-12-15 (improvements), `FoldHeading`.** `FoldHeading(title: String, count: Int, isOpen: Bool,
+  identifier: String, turn: Animation? = nil, onToggle: () -> Void)` [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading`, `FoldHeading.turn`]:
+  `turn` is what the chevron turns on, the animation the caller changes the section on, or none to flip it.
+  One caller, `FoldedSessionsSection` ([Coaches Views](../../../Features/Coaches/Views/EGM.md)), which passes
+  `.cardsSettle` where motion is allowed and `nil` otherwise. The chevron is the private `FoldChevron`
+  [`lily/Core/UI/Components/FoldHeading.swift:FoldChevron`]. `ShowMoreControls` keeps its signature and its rule.
 
 ## Invariants
 
@@ -1108,7 +1120,9 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   footnote) and a continuous rounded rectangle of that radius otherwise
   [`lily/Core/UI/Components/OutlinedMark.swift:OutlinedMark.body`, `MarkOutline.path(in:)`].
 - **2026-12-13, `FoldHeading`.** (Since 2026-12-15 the heading is one geometry group; see that date at the
-  end of this section.) The line (title, " · count" in `.secondary` formatted in `AppLocale.locale`,
+  end of this section. Superseded 2026-12-15, the improvements round, in two points: the button calls
+  `onToggle` as it is given, no longer inside `withoutAnimation`, and the chevron is two glyphs that turn
+  into each other, not one image swapped; see that round's item at the end of this section.) The line (title, " · count" in `.secondary` formatted in `AppLocale.locale`,
   a `.secondary` chevron down while closed and up while open) is drawn twice: hidden, as the room the heading
   takes (its words alone, as `SectionTitle`), and as the label of a `lilyTextButton(font:
   LilyTheme.Fonts.sectionTitle)` laid over that room, which keeps the 44 pt height. The button calls
@@ -1302,6 +1316,28 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   list that settles, its words and its chevron travel as one piece, not each on the clock of its own place
   in the button [`lily/Core/UI/Components/LineCapsule.swift:LineCapsule.holdsOneLine(height:lineRadius:)`,
   `lily/Core/UI/Components/CardButtonStyle.swift:CardButtonBody.body`, `lily/Core/UI/Components/FoldHeading.swift:FoldHeading.body`].
+- **2026-12-15 (improvements), `FoldHeading`: the tap is the caller's to time.** The button's action is
+  `onToggle` itself, where it was `withoutAnimation(onToggle)`: whether the section's change is animated, and
+  on what, is the caller's. The owner asked for the session folds to "expand/shrink with animation too", and
+  a heading that forced one frame could not be part of that. Nothing else of the heading changed: the room
+  of its words, the 44 pt button over it, the accessibility value, the geometry group
+  [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading.body`].
+- **2026-12-15 (improvements), the chevron's turn.** `FoldChevron` lays the state's own glyph out hidden, for
+  its room, and draws two glyphs over it: the down chevron, turned by half a turn and at opacity 0 while the
+  section is open, and the up chevron, turned back by half a turn and at opacity 0 while it is folded. The
+  two are each other turned half round, so while they turn they pass for one, and at rest the one that shows
+  is the state's own glyph where its ink stands. `transaction(value: isOpen)` sets the change's animation to
+  `turn`. The reason: the tap that changes the section also ends a press, and a button animates its own
+  label as the finger lifts, on a system curve of about 0.47 s, which turned the chevron late against the
+  section and turned it at all under Reduce Motion. With `turn` the chevron moves on the caller's animation,
+  and with `nil` it flips in the frame the section changes in [`lily/Core/UI/Components/FoldHeading.swift:FoldChevron.body`,
+  `FoldChevron.glyph(_:turnedBy:isShown:)`].
+- **2026-12-15 (improvements), `ShowMoreControls` is as it was.** Both buttons still run the caller's closure
+  inside `withoutAnimation`, for every caller (Activity's three sections, the Coaching pane's "Recent
+  sessions", My sessions' folds). A caller that wants its rows to move asks for its animation by name inside
+  the closure, as `FoldedSessionsSection` does for the session folds; the others change in one frame
+  [`lily/Core/UI/Components/ShowMoreControls.swift:ShowMoreControls.body`,
+  `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.settling(_:)`].
 
 ## Side Effects
 
@@ -1376,7 +1412,8 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   nothing. `ShareAnchorMark.updateUIView` writes the mark's `UIView` into the caller's `ShareAnchor` (held
   weakly there) [`lily/Core/UI/Components/ShareButton.swift:ShareButton.body`, `lily/Core/UI/Components/ShareAnchorMark.swift:ShareAnchorMark.updateUIView(_:context:)`].
   `OpenableCard`, the card buttons, `FoldHeading` and `ActiveFilterSection` call the closures they were given
-  and nothing else; `FoldHeading` runs `onToggle` with animations off. `TypeFilterPanel` scrolls its panel to
+  and nothing else; `FoldHeading` runs `onToggle` with animations off (superseded 2026-12-15, the improvements
+  round: it runs `onToggle` as it is, and writes the chevron's transaction). `TypeFilterPanel` scrolls its panel to
   the chosen type once, on appear. No new component logs, reads the network or keeps state beyond a press, a
   search query, a fold and a share anchor.
 - **2026-12-14.** (Since 2026-12-15 the completion calls `onReset` only if the leave was not called off; see
@@ -1390,6 +1427,9 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   at all for a leave called off. It starts one delayed fade on appear when made with `arrivesLast: true`.
   `ActiveFilterLeave` and the three `EventTypeChipSubset` functions are pure. Nothing new logs or reads the
   network [`lily/Core/UI/Components/ActiveFilterSection.swift:ActiveFilterSection.leaveThenReset()`, `ActiveFilterSection.arrive()`].
+- **2026-12-15 (improvements).** `FoldHeading` calls `onToggle` once per tap, with whatever transaction the
+  tap carries, and overrides the animation of its chevron's change alone (`transaction(value:)`). It still
+  holds no state [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading.body`, `FoldChevron.body`].
 
 ## Verification
 
@@ -1534,3 +1574,12 @@ types follows one rule wherever it is typed (`EventTypeChipSubset.selected(match
   the heading's geometry group. The late 4 pt step seen in earlier films of the panel was the opening
   spring's settle on a display that had stopped updating (in three films before a simulator reboot, in none
   after): no app change answers it (`shots/films3/discover-panel/README.txt`).
+- **2026-12-15 (improvements).** No unit test reads `FoldHeading` or its chevron by name. The heading inside
+  its section is drawn by the hosted `FoldedSessionsSectionTests` (`lilyTests/Coaches`), which pin the
+  section's heights and what two quick taps leave, not the chevron. The chevron's turn is on film
+  (`films/fold-open`, `fold-close`, `fold-open-long`, `fold-close-long` in
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-15-improvements/`: its shares of the turn stand in
+  step with the page's travel) and its flip in `films/fold-open-reduce-motion` and
+  `fold-close-reduce-motion` (one frame holds it all). The walks that tap a heading
+  (`LilyCoachBookingTests.testPastStandsFoldedAndACardsActionsAreOneFamily`,
+  `testAClosedFoldLeavesThePageAtItsNewEnd`) read its accessibility value and its frame at rest.

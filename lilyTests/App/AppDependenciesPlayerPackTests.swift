@@ -49,8 +49,9 @@ struct AppDependenciesPlayerPackTests {
         #expect(schedule.bookablePack?.id == activeID && schedule.bookablePack?.remaining == 2)
     }
 
-    /// "Get a pack" for Marta's pack of ten: the request waits, the sheet's closing lands on My sessions at the
-    /// tab's root, and the request stands under "My packs", the newest of the ones that wait.
+    /// "Get a pack" for Marta's pack of ten, raised on the tab's sheet: the request waits, Done on "Request sent"
+    /// lands the caller on My sessions at the tab's root, under the sheet, which is then all that leaves, and
+    /// the request stands under "My packs", the newest of the ones that wait.
     @Test func aPackAskedForOnACoachsPageWaitsUnderMyPacks() async throws {
         let dependencies = await makeSignedInMockDependencies()
         let marta = try await dependencies.coachRepository.coach(id: MockCoachFixtures.martaID)
@@ -59,19 +60,48 @@ struct AppDependenciesPlayerPackTests {
         dependencies.navigation.pushOnCoaches(CoachDestination(coach: marta))
         let sheet = dependencies.makePackRequestViewModel(coach: marta, offer: lesson, pack: ten)
         #expect(ten.sessions == 10 && sheet.savingText != nil && !sheet.isOutdated(by: marta))
+        let host = dependencies.packSheet
+        #expect(host.raise(sheet) && host.presented === sheet, "the request stands on the tab's sheet")
 
         await sheet.submit()
         let sent = try #require(sheet.sent)
         #expect(sent.status == .pending && sent.sessions == 10 && dependencies.errorCenter.current == nil)
-        #expect(!dependencies.navigation.coachesPath.isEmpty, "the sheet stays over the coach's page until it is closed")
+        #expect(host.sent == sent && !dependencies.navigation.coachesPath.isEmpty, "the sheet says so over the coach's page")
 
-        sheet.sheetClosed()
         let navigation = dependencies.navigation
-        #expect(navigation.selectedTab == .coaches && navigation.coachesSegment == .mySessions && navigation.coachesPath.isEmpty)
+        let stack = navigation.coachesStack
+        host.finish()
+        #expect(navigation.coachesPath.isEmpty && navigation.coachesStack == stack + 1,
+                "the stack the pack was asked on is replaced under the sheet")
+        #expect(host.presented != nil && navigation.coachesLandedFor == .pack(id: sent.id), "My sessions is asked to show it")
+        await settleOnScreen { host.presented == nil }
+        #expect(host.sent == sent, "then the sheet leaves over it, still saying what it said")
+        #expect(navigation.selectedTab == .coaches && navigation.coachesSegment == .mySessions)
+        host.sheetGone()
 
         let myPacks = dependencies.makeMyPacksViewModel()
         await myPacks.load()
         #expect(myPacks.listings.map { $0.id } == [activeID, sent.id, pendingID])
+    }
+
+    /// A notice tapped while "Get a pack" stands: the sheet goes down with the shell's sheets for the notice's
+    /// page, and nobody is led to My packs.
+    @Test func aNoticeTappedWhileGetAPackStandsLowersIt() async throws {
+        let dependencies = await makeSignedInMockDependencies()
+        await dependencies.myBookings.loadIfStale()
+        let marta = try await dependencies.coachRepository.coach(id: MockCoachFixtures.martaID)
+        let lesson = try #require(marta.offer(id: MockCoachFixtures.martaPrivateLessonID))
+        let ten = try #require(lesson.listedPacks.last)
+        dependencies.navigation.pushOnCoaches(CoachDestination(coach: marta))
+        let host = dependencies.packSheet
+        host.raise(dependencies.makePackRequestViewModel(coach: marta, offer: lesson, pack: ten))
+
+        await dependencies.bookingNotices.open(for: .booker,
+                                               bookingID: MockCoachFixtures.callerPendingBookingID,
+                                               from: "a notification")
+
+        #expect(host.presented == nil, "the sheet yields to the session's page")
+        #expect(dependencies.navigation.coachesSegment == .mySessions && dependencies.navigation.coachesPath.count == 1)
     }
 
     /// The request that waits for Aylin is taken back after the question and leaves the section.

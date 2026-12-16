@@ -31,8 +31,8 @@ enum PlayerPackIDs {
 extension LilyCoachesTests {
     /// Marta's private lesson lists its packs under its price, each with what it saves. A signed-in player taps
     /// the pack of ten: "Get a pack" names the coach, what is asked for and the three things to know, "Ask for
-    /// this pack" turns the sheet into "Request sent", and Done lands on My sessions, where the request waits
-    /// under "My packs" beside the ones the player already had.
+    /// this pack" turns the sheet into "Request sent", and Done closes it over My sessions, where the request
+    /// waits under "My packs" beside the ones the player already had.
     @objc @MainActor
     func testAPlayerAsksForAPackOfTenAndItWaitsUnderMyPacks() {
         tapSignInWithApple()
@@ -64,8 +64,6 @@ extension LilyCoachesTests {
 
         passPackRequestSent(with: "Marta Kowalska", sessions: 10)
 
-        XCTAssertTrue(coachPanes.waitForExistence(timeout: 10), "Done lands on the tab's root")
-        assertCoachPaneIsShown(.mySessions, "with My sessions showing")
         let section = app.descendants(matching: .any)[PlayerPackIDs.section]
         XCTAssertTrue(section.waitForExistence(timeout: 10), "where the caller's packs stand")
         let asked = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
@@ -73,6 +71,7 @@ extension LilyCoachesTests {
                                 "10 sessions for")
         let request = app.descendants(matching: .any).matching(asked).firstMatch
         XCTAssertTrue(request.waitForExistence(timeout: 10), "the request waits under My packs")
+        XCTAssertTrue(waitUntil(request, holds: "isHittable == true", timeout: 10), "in sight, with no scroll")
         XCTAssertTrue(request.label.contains("Marta Kowalska") && request.label.contains("Private lesson"),
                       "naming its coach and its offer: \(request.label)")
         XCTAssertTrue(labelled("Waiting for Marta").exists, "and whose answer it waits for")
@@ -81,7 +80,8 @@ extension LilyCoachesTests {
     }
 
     /// A pack request that goes through turns its sheet into "Request sent": the title, the line that `coach`
-    /// approves each pack, and the pack as a card that waits; then Done closes the sheet.
+    /// approves each pack, and the pack as a card that waits. My sessions stands under the sheet before Done
+    /// is tapped, the coach's page gone; then Done closes the sheet, which leaves over it.
     @MainActor
     private func passPackRequestSent(with coach: String, sessions: Int) {
         XCTAssertTrue(app.staticTexts["Request sent"].waitForExistence(timeout: 10),
@@ -100,7 +100,11 @@ extension LilyCoachesTests {
 
         let done = app.buttons[RequestSentIDs.done]
         XCTAssertTrue(done.waitForExistence(timeout: 5), "the page ends in Done")
+        assertMySessionsStandsUnderTheSheet(leaving: coach)
+        XCTAssertTrue(done.exists, "while the sheet still stands")
         done.tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 10), "Done closes the sheet")
+        XCTAssertTrue(coachPanes.waitForExistence(timeout: 10), "over the tab's root")
+        assertCoachPaneIsShown(.mySessions, "with My sessions showing")
     }
 }

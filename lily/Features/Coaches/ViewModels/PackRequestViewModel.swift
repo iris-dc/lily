@@ -6,14 +6,17 @@ import Observation
 /// the one an earlier request went out with when nobody saw that one land, on this sheet or on one before it, so
 /// a repeat after an answer that never arrived finds the stored pack instead of asking for a second. With the
 /// pack in hand, from the answer or because the earlier request under this id is the one that stands, the id is
-/// spent and the sheet turns into "Request sent" (`sent`), staying until the caller is done with it; its
-/// closing, by Done or a swipe, leads on once. A repeat that finds an earlier request ended (taken back, or
-/// turned down) is no request sent: this one is asked anew, under an id of its own. A refusal was reported by the
-/// writer and keeps the sheet for another try, unless the coach as the page behind then reads them no longer
-/// offers this pack (`isOutdated(by:)`), which closes it as the schedule closes a request for an offer that
-/// changed.
+/// spent and the sheet, which stands above the tab's stack (`PackSheetRaising`), is told: it turns into
+/// "Request sent" and leads the caller on from there, or at once when it was down by then. A repeat that finds
+/// an earlier request ended (taken back, or turned down) is no request sent: this one is asked anew, under an
+/// id of its own. A refusal was reported by the writer and keeps the sheet for another try, unless the coach
+/// as their page then reads them no longer offers this pack (`isOutdated(by:)`), which closes it as the
+/// schedule closes a request for an offer that changed.
 @Observable
-final class PackRequestViewModel: Identifiable {
+final class PackRequestViewModel: RequestSheetStanding {
+    /// What its sheet says once the request went through: the pack as it waits.
+    typealias Sent = SessionPack
+
     /// One sheet, whatever id its request goes out under.
     let id = UUID()
     /// The coach and the offer as the page showed them when the pack's row was tapped.
@@ -24,15 +27,12 @@ final class PackRequestViewModel: Identifiable {
     private(set) var isRequesting = false
     /// The pack as it now waits for the coach; `nil` until the request went through.
     private(set) var sent: SessionPack?
-    /// The sheet is gone: a request that goes through from here on has nothing to say it on.
-    private var isClosed = false
-    private var hasLedOn = false
 
     private let requests: any PackRequestKeeping
     private let writer: any PackWriting
     private let packs: any PacksStore
     private let logger: any Logging
-    private let onDone: @MainActor (SessionPack) -> Void
+    private let sheet: any PackSheetRaising
 
     init(coach: Coach,
          offer: CoachOffer,
@@ -41,7 +41,7 @@ final class PackRequestViewModel: Identifiable {
          writer: any PackWriting,
          packs: any PacksStore,
          logger: any Logging,
-         onDone: @escaping @MainActor (SessionPack) -> Void = { _ in }) {
+         sheet: any PackSheetRaising) {
         self.coach = coach
         self.offer = offer
         request = requests.request(coachID: coach.id, offer: offer, pack: pack)
@@ -49,17 +49,18 @@ final class PackRequestViewModel: Identifiable {
         self.writer = writer
         self.packs = packs
         self.logger = logger
-        self.onDone = onDone
+        self.sheet = sheet
     }
 
     var pack: OfferPack { request.pack }
+    var logName: String { "pack request \(request.clientPackId)" }
     /// "6%": what the pack saves against its sessions one by one; `nil` when it saves nothing.
     var savingText: String? { offer.savingPercentText(with: pack) }
     var canSubmit: Bool { sent == nil && !isRequesting }
 
     /// Sends the request; a second tap while it is out is dropped. A refusal was reported by the writer and
-    /// leaves the sheet as it is, the id kept for the next try. A request that goes through after its sheet
-    /// closed leads on at once.
+    /// leaves the sheet as it is, the id kept for the next try. A request that goes through is told to the
+    /// sheet, which says so or, down by then, leads on at once.
     func submit() async {
         guard canSubmit else { return }
         isRequesting = true
@@ -74,22 +75,27 @@ final class PackRequestViewModel: Identifiable {
         guard let landed = found, landed.endedAt == nil else { return }
         requests.settle(request)
         sent = landed
-        logger.info(.coaches, "Pack request \(landed.id) went through; its sheet says so")
-        if isClosed { leadOn() }
+        logger.info(.coaches, "Pack request \(landed.id) went through")
+        sheet.say(landed, of: self)
     }
 
-    /// The sheet closed, by Done, a swipe or Cancel: a request that went through leads on, once; one still to
-    /// send is let go, its id kept where it went out and nobody learnt what became of it.
-    func sheetClosed() {
-        isClosed = true
-        leadOn()
+    func sentRequest(of sent: SessionPack) -> SentRequest {
+        .pack(id: sent.id)
     }
 
-    /// Whether the coach as the page behind the sheet now reads them no longer offers what the sheet asks for:
-    /// they take no bookings any more, or the offer no longer lists this pack, or lists it for sessions of
-    /// another length. A request that went through has said so and stays whatever is read later.
+    /// A request still to send is let go with its sheet: its id is kept where it went out and nobody learnt
+    /// what became of it.
+    func sheetClosedUnsent() {}
+
+    /// The coach's page the pack was asked on needs no telling: it asks for nothing of its own.
+    func ledNowhere() {}
+
+    /// Whether the coach, as their page now reads them, no longer offers what the sheet asks for: they take no
+    /// bookings any more, or the offer no longer lists this pack, or lists it for sessions of another length.
+    /// Another coach's page says nothing of this one, and a request that went through has said so and stays
+    /// whatever is read later.
     func isOutdated(by fresh: Coach?) -> Bool {
-        guard sent == nil, let fresh else { return false }
+        guard sent == nil, let fresh, fresh.id == coach.id else { return false }
         let stands = fresh.offer(id: offer.id).map { $0.lists(pack) && $0.minutes == offer.minutes } ?? false
         return !fresh.takesBookings || !stands
     }
@@ -101,12 +107,5 @@ final class PackRequestViewModel: Identifiable {
         requests.keep(request)
         let answer = await writer.request(request)
         return answer ?? packs.pack(id: request.clientPackId)
-    }
-
-    private func leadOn() {
-        guard let sent, !hasLedOn else { return }
-        hasLedOn = true
-        logger.info(.coaches, "The sent page of pack request \(sent.id) closed; leading on")
-        onDone(sent)
     }
 }

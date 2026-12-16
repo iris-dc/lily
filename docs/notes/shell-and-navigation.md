@@ -311,7 +311,10 @@
   `coachesPath`, sets `coachesSegment` and counts the landing (`coachesLanding`); in a build whose shell draws no
   Coaches tab it moves nothing (Y6a, the last entry of this date). Its first caller is the schedule page, once a
   request for a session went through (`AppDependencies.makeCoachScheduleViewModel(for:)` hands it to the view
-  model as `onBooked`), so the caller lands on My sessions with the request under "Waiting for approval". The
+  model as `onBooked`), so the caller lands on My sessions with the request under "Waiting for approval"
+  (superseded 2026-12-15/16, the improvements round: the request's sheet stands on the Coaches tab and its
+  host leads on, under the sheet, by `landOnCoaches(_:for:)`; see that round's entry at the end of this
+  file). The
   later slices' callers: the end of the become-a-coach flow (`makeCoachWizardModel()`, `onDone`) and a tap on a
   requested half hour of the coach's own grid (`makeCoachingScheduleViewModel()`, `onOpenRequest`), both to
   Coaching, and `BookingNoticeOpener`, where an inbox card, a conversation's request card and a tapped
@@ -384,7 +387,8 @@
   **Two sheets, one rule.** The review of a session (`ReviewPrompt.presented`, mounted on `MainTabView` beside
   the profile sheet) is the shell's second sheet, and nothing lowered it for a screen shown under it.
   `lowerShellSheets()` clears `isProfilePresented` and calls `lowersReviewSheet`, which the composition root
-  sets to `ReviewPrompt.lower()`. Every route that cleared the profile flag calls it instead: `openInHome`,
+  sets to `ReviewPrompt.lower()` (since 2026-12-15/16, the improvements round, it also calls
+  `lowersRequestSheets`, for the sheets the Coaches tab presents; see that round's entry). Every route that cleared the profile flag calls it instead: `openInHome`,
   `openInChat`, `open(chat:)` for a chat already on top, the split view's `select`, `showCoaches` and
   `InviteLinkRouter.receive`; `openInbox` and `openFromNotification` go through them. A review that goes down
   this way logs "Review of booking … lowered for a screen shown under it" and its session stays asked about.
@@ -704,3 +708,63 @@
   `aGivenSessionsRowShowsItsPageOverCoachingWithTheRowsBooking`.
   **Still open.** The landing from a conversation's card that cuts in (2026-12-14 above); the wave's open
   points are listed once in `coaches.md`, same date.
+- **A request's sheet stands on the Coaches tab, and the landing under it lowers nothing (2026-12-15/16, the
+  improvements round; the owner, on the committed build: "When I book a session and press 'Done' it
+  teleports me to the 'My sessions' window instead of smoothly hiding the panel"; asked where they should be
+  after Done, they chose My sessions, uncovered by the panel leaving).** Nothing is committed by this entry.
+  Verification: the round's gate of 2026-12-16, recorded in `build-test-and-simulator.md`
+  **Where the sheet hangs.** The sheet of a session request hung from "Pick a time" and "Get a pack" from the
+  coach's page: a landing that replaced the stack took the sheet's presenter with it, so the landing had to
+  wait for the sheet to close and then cut in. Both sheets now hang from `CoachesTab`, outside the stack's
+  `.id(coachesStack)`, beside the become-a-coach flow that stands there for the same reason. Every route to
+  a coach's page lands on the Coaches stack, and "Pick a time" never stands inside another sheet's stack, so
+  the tab is the lowest host above everything the landing replaces. What is up is held by a
+  `RequestSheetHost`, generic over what stands on it: one for a session's request, one for a pack's
+  (`SessionRequestSheetHost`, `PackRequestSheetHost`), both made once by the composition root and held by
+  `CoachDependencies` (`AppDependencies+CoachRequest.swift`). The schedule's and the pack request's view
+  models see their host behind `RequestSheetRaising` and `PackSheetRaising`, and the host sees what stands
+  on it behind `RequestSheetStanding`. The tab mounts each through `requestSheet(of:content:)`, a modifier
+  of its own (`RequestSheetPresenter`): what a host raises and lowers runs that modifier's body and not the
+  tab's, whose body run again would have its stack compared and laid out anew in the update that raises a
+  sheet or takes one down. One layer of sheets holds: neither sheet presents another.
+  **Two landings.** `AppNavigation.landOnCoaches(_:for:)` is the landing alone: the tab, the stack counted
+  and emptied, the pane, the landing counted, the bar kept whole, and no sheet lowered. `showCoaches(_:for:)`
+  lowers the shell's sheets and then lands through it; every landing made before is that one still. The
+  hosts lead on with the first under their own sheet (`leadsOnUnderSheet`, without animation, in one frame)
+  and with the second when no sheet of theirs is up (`leadsOn`).
+  **The sheets yield with the shell's.** `lowerShellSheets()` calls `lowersRequestSheets` after
+  `lowersReviewSheet`; the root sets it to both hosts' `yield()`. So a notification's page, an invite link's
+  sheet, a page opened on Home or Chats and any landing on Coaches take a request's sheet down as they take
+  the profile and the review, or the screen shown would land out of sight under it. A sheet that yields
+  leads nowhere: the caller goes where that screen is. The navigation holds the hosts through that closure
+  and they hold it weakly.
+  **The order after a request went through.** The host waits `DesignTokens.Duration.requestSheetGrowth`
+  (0.7 s) after the answer, for "Request sent" to stand whole, then leads on under the sheet. Done and the
+  swipe are from then on the sheet's dismissal alone. Done tapped sooner leads on first and closes the
+  sheet a frame later (a stack replaced in the update that clears a sheet's item is drawn by the sheet's
+  closing); a swipe sooner leads on once the sheet has gone. An answer that arrives after the sheet yielded
+  lands nobody (the lists still refresh, and a failure is still told once); an answer after the session
+  ended lands nobody; "Get a pack" goes down with its coach's page when that page closes itself. The
+  hosts' rules and their tests are in `coaches.md`, same round.
+  **The landing shows what was requested.** A landing may carry the request it was made for (`SentRequest`:
+  the booking's or the pack's id), kept in `coachesLandedFor`. My sessions brings the heading of the section
+  that request's card stands in to the top of its page, without animation while it stands under the sheet,
+  and tells the navigation so (`coachesRequestShown()`): once. Any other landing, a pane chosen by hand and
+  the session's end drop what was asked, so an ordinary visit scrolls nowhere.
+  **Tests.** `AppNavigationRequestSheetTests` (`lilyTests/Navigation`, five:
+  `everyRouteThatLowersTheShellsSheetsLowersTheRequestsSheet`, `theLandingAloneLowersNothing`,
+  `theNavigationAndTheHostsOfItsSheetsGoAwayTogether`, `aLandingMadeForARequestAsksThePaneToShowItOnce`,
+  `anOrdinaryVisitAsksNothing`); through the root `AppDependenciesRequestSentTests`
+  (`theCallerIsLedOnUnderASheetThatStays`, `aSwipeBeforeTheSheetStoodWholeLandsOnceItHasGone`,
+  `aNoticeTappedWhileTheRequestsSheetStandsLowersIt`) and
+  `AppDependenciesPlayerPackTests.aNoticeTappedWhileGetAPackStandsLowersIt`; the hosts'
+  `RequestSheetHostTests`, `PackSheetHostTests`, `RequestSheetYieldTests` and `RequestSheetPresenterTests`,
+  and `SentRequestTests`, `SessionsLandingRevealTests`, `CoachScheduleLandingTests` (`lilyTests/Coaches`). The
+  walks' `passRequestSent` and `passPackRequestSent` assert My sessions under the sheet before Done and the
+  request's card hittable after it, with no scroll.
+  **Known, for the phone.** On a regular width the page behind the form sheet changes in one frame, dimmed.
+  After a swipe the sheet's top stands 0.15 to 0.39 s at the foot before it is gone. A Done tapped while
+  the landing's work runs waits for it. VoiceOver and the keyboard shortcuts under the sheet were not
+  checked. The raising interfaces still name the two view models (`RequestSheetRaising` takes a
+  `CoachScheduleViewModel`, `PackSheetRaising` a `PackRequestViewModel`). The measures are in
+  `design-and-ui.md`, same round.

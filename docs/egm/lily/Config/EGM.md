@@ -1732,6 +1732,18 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
     cardsSettleArrivalDelay` (0.1): how long a section that arrives among settling cards waits, and how long
     it then fades in (`AnyTransition.withCardsSettle`, `docs/egm/lily/Core/UI/Layout/EGM.md`)
     [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Duration.cardsSettleArrivalDelay`, `DesignTokens.Duration.cardsSettleArrival`].
+- **2026-12-15/16, the improvements round** (the why in `docs/notes/design-and-ui.md`, that round's entry).
+  Two tokens, no new file, no new copy and no new identifier:
+  - `Layout.foldClipRoom` (`Spacing.md`): how far under itself a folding section's list still draws while
+    it is uncovered or drawn in, room for what a card draws just outside itself (the glass's shadow). It is
+    the gap that stands under the cards, so the list is cut where "Show more" begins and short of the next
+    section. Read by `FoldedSessionsSection` [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.foldClipRoom`].
+  - `Duration.requestSheetGrowth` 0.7, in a new `nonisolated extension DesignTokens.Duration` of
+    `DesignTokens+Coaches.swift`: how long the system takes to grow a sheet from half to its whole height,
+    with room to spare (filmed at 0.66 s from the request's answer); what a session request's sheet is given
+    before the caller is led on under it. "Get a pack", whole from the start, is given the same for its
+    form to have faded into the page that says the request was sent. Read by `RequestSheetHost`
+    [`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Duration.requestSheetGrowth`].
 
 ## Invariants
 
@@ -2016,6 +2028,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   padding and for the settle's rule; a page that pads its column's foot by another amount passes that amount
   as `over:` [`lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Duration.cardsSettleArrival`, `DesignTokens.Layout.lineCapsuleSlack`,
   `DesignTokens.Layout.paneFoot`].
+- **2026-12-15/16 (improvements).** `requestSheetGrowth` is a wait in time, not a reading of the sheet: the
+  system's growth is time-based, and a shorter wait would show the landing's work inside it. `foldClipRoom`
+  equals the spacing between a section's cards and its controls, which is why the clip ends where "Show
+  more" begins [`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Duration.requestSheetGrowth`, `lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.foldClipRoom`].
 
 ## Side Effects
 
@@ -2323,3 +2339,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `paneFoot` by name: `CardsSettleTests` passes its own foot as `over:`, and that the Coaches page pads by the
   token is read in the source. The catalog is unchanged since 2026-12-14: 1,317 keys, 27 added and 1 removed
   against HEAD, none changed (recounted with Python's `json` against `git show HEAD:lily/Localizable.xcstrings`).
+- **2026-12-15/16 (improvements).** `RequestSheetHostTests` and `PackSheetHostTests` (`lilyTests/Coaches`) read
+  `requestSheetGrowth` by name (the wait the host holds is `.seconds(DesignTokens.Duration.requestSheetGrowth)`).
+  No test reads `foldClipRoom` by name: the hosted `FoldedSessionsSectionTests` pin the section's heights,
+  which the clip's room does not change. The catalog did not change in this round.

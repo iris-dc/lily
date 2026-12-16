@@ -95,7 +95,9 @@ Booking (2026-12-07): "Book a session" pushes the schedule page, `CoachScheduleV
 (`CoachWeekGridView.swift`: `CoachWeekHeader`, `CoachSlotCell`, `CoachWeekGridView`, `CoachWeekDaysView` and
 `CoachGridLegend`; `CoachWeekDayHeader.swift`: the day columns' head; since slice Y6a `CoachGridGap.swift`: the
 mark that names the hours the grid's rows skip), with the pinned bar `CoachScheduleBar`,
-which spells the chosen session and leads on to `CoachRequestSheet`, the page's one sheet. Since 2026-12-12
+which spells the chosen session and leads on to `CoachRequestSheet`, the page's one sheet (superseded 2026-12-16,
+the improvements round: the sheet is the tab's, `CoachesTab` presents it through `requestSheet(of:)` outside the
+stack's identity; the paragraph of that date). Since 2026-12-12
 (Phase 3) the page no longer lays the week out itself: the week's header, the days' head, the grid with its
 legend and the four states under the header are `CoachStartsPicker`, which the page hands its view model and
 the offer control to stand on top, and which `NewTimeView` draws too. Since 2026-12-11
@@ -275,7 +277,8 @@ app's share presenter, the two other shares are `ShareButton`s, and no view of t
 form; whether that form is up is the root's (`FindFilterForm`). The coach profile's sports are a
 `FoldedTypePicker`. Seven files read `\.motion` (`ApproveInviteSheet`, `CoachFindView`, `CoachPageView`,
 `CoachRequestSheet`, `CoachWeekPager`, `CoachWizardEndPage`, `CoachingDashboardView`; eight since 2026-12-14,
-when `CoachRequestSheet` stopped and `FoldedSessionsSection` and `MySessionsView` began); thirteen branch on the
+when `CoachRequestSheet` stopped and `FoldedSessionsSection` and `MySessionsView` began; nine since 2026-12-16,
+the improvements round, with `SessionsLandingReveal`); thirteen branch on the
 accessibility type sizes (fifteen since 2026-12-14), `CoachStartsPicker` now also for whether the weeks page at
 all. The sport bubbles
 of the flow's first step and the filter sheet's sport picker are other directories' views and were restyled
@@ -298,7 +301,9 @@ week of a page of starts is an `Equatable` page that reads its own week alone an
 only while the pages stand (`WeekPagesStand`, which the pager hands down), so a move rebuilds no page; the
 legend stands under the pager, outside what slides, and a page's rows fade at both edges. The request's sheet
 says when it has gone (`onDismiss`), and only then is the caller led on; its growth is the system's under either
-motion preference. A card's quiet capsule and its circle are no glass (a shade under the card inside a hairline,
+motion preference. (Superseded 2026-12-16, the improvements round: the caller is led on under the sheet once it
+stands whole, and the sheet then leaves over My sessions; the paragraph of that date.)
+A card's quiet capsule and its circle are no glass (a shade under the card inside a hairline,
 `CardButtonStyle`, [Components](../../../Core/UI/Components/EGM.md)); a status mark starts at the card's content
 edge on every card and has a row of its own at the accessibility type sizes, where the chat circle joins the
 stack; "Waiting for <name>" on a proposed time's card is the outlined mark. A column of cards that grows shorter
@@ -325,6 +330,22 @@ session just called off fades in with the settle (`withCardsSettle`). The week p
 asked for run its course and sends the pages on from where it comes to rest; the request's sheet does not
 follow a drag down on "Request sent" while a first message is on its way. Known and left: two quick taps on a
 week's arrow are two slides with a stand of about 0.36 s between them.
+
+Since 2026-12-15 and 2026-12-16, the improvements round, after the owner tried the committed build on the phone (the
+record: `docs/notes/coaches.md`, the entries of those dates; the films and the judges' reports are in the reviews
+folder `2026-12-15-improvements`; the entries above that the round changed say so with the date, and its own entries
+end each section). Two files are new, 75 in all: `RequestSheetPresenter.swift` (`View.requestSheet(of:content:)`) and
+`SessionsLandingReveal.swift` (`View.landingPlace(_:)`, `View.landingShows(_:on:then:)`). The folds (2026-12-15):
+"Called off" and "Past" open and fold on the settle, their cards uncovered from the heading down as they fade in and
+drawn in on close, "Show more" and "Show less" travelling on that edge, the chevron turning with them and the page
+rising for an opened section in step with it; in one frame where nothing may move (`FoldedSessionsSection`,
+`MySessionsView.reveal(_:on:)`). The request's sheet (2026-12-16): the sheet of a session's request and "Get a pack"
+are the tab's, presented by `CoachesTab` outside the stack's identity from what stands on a `RequestSheetHost`
+([`../State/EGM.md`](../State/EGM.md)); a request that went through leads the caller on under its sheet, Done or a
+swipe is then the sheet's leaving over My sessions, and My sessions shows the request's card
+(`landingShows(_:on:then:)`). `CoachScheduleView` and `CoachPageView` present neither sheet. Left as they are:
+Coaching's "Recent sessions", whose "Show more" still changes its rows in one frame, and the coach profile's sport
+picker.
 
 ## Interface
 
@@ -480,7 +501,9 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `.pinnedBottomBar { CoachPageBar(viewModel: viewModel, onGuestAsk: askToSignIn(for:)) }`, with one more
   `@State`, `packRequest: PackRequestViewModel?`, and one more sheet, `.packRequestSheet($packRequest,
   following: viewModel.coach, errorCenter: dependencies.errorCenter)`: the Phase 4 entries at the end of this
-  section), until 2026-12-11 (Phase 2)
+  section; both superseded 2026-12-16, the improvements round: the page holds no pack request and presents no
+  sheet for one, it raises "Get a pack" on the tab's sheet with `dependencies.packSheet.raise(_:)`, the entry of
+  that date), until 2026-12-11 (Phase 2)
   the shared `chatDestination(item: $viewModel.openedConversation, dependencies:)`
   (`lily/Features/Chat/Views/ChatDestinations.swift`; removed then with `openedConversation`, the page's chat
   being a value on the Coaches path since: Invariants), a `.sheet(isPresented: $isSigningIn)` holding
@@ -610,7 +633,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   detent)`, `.lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isPosting)` and `.onChange(of:
   viewModel.isDone)`. It has no `NavigationStack`, no title bar and no toolbar.
 - `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView]` (2026-12-07, slice Y3):
-  `init(viewModel: CoachScheduleViewModel, errorCenter: ErrorCenter)`; `@State viewModel`, reading, since
+  `init(viewModel: CoachScheduleViewModel, errorCenter: ErrorCenter)` (superseded 2026-12-16, the improvements
+  round: `init(viewModel:)`, the page holds no `errorCenter`); `@State viewModel`, reading, since
   slice Y6a, `\.dismiss` and, until 2026-12-12 (Phase 3), `\.dynamicTypeSize`. A `ContentScreen` whose content
   stands in a
   `readableColumn()`, titled
@@ -619,7 +643,9 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   viewModel.beginRequest() } }`, `.task(id: viewModel.loadKey)`, since 2026-12-13 `.onDisappear {
   viewModel.endReads() }`, since slice Y6a `.onChange(of:
   viewModel.isClosed)` and `.sheet(item: $viewModel.request)` holding
-  `CoachRequestSheet(viewModel:request:format:errorCenter:)`. Since 2026-12-12 (Phase 3) the content is
+  `CoachRequestSheet(viewModel:request:format:errorCenter:)` (superseded 2026-12-16, the improvements round: the
+  page presents no sheet; `CoachesTab` presents `CoachRequestSheet(host:standing:errorCenter:)` through
+  `requestSheet(of:)`, the entry of that date). Since 2026-12-12 (Phase 3) the content is
   `CoachStartsPicker(model: viewModel) { offerControl }` (the next entry), and the page keeps one private view
   of its own, `offerControl`: `CoachOfferControl(offers:
   viewModel.coach.offers, selected: offer) { viewModel.chooseOffer(id: $0) }`, only with an offer
@@ -741,10 +767,12 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `lily/Features/Coaches/Models/RequestSheetHeight.swift:RequestSheetHeight`; the round's entry at the end of
   this section) and
   `.lilyFormSheet(errorCenter:lockedWhile:)`, locked while `viewModel.isRequesting` and, since 2026-12-11
-  (Phase 2), while `viewModel.isSayingHello` too. Since 2026-12-11 (Phase 2)
+  (Phase 2), while `viewModel.isSayingHello` too (superseded 2026-12-16, the improvements round: while
+  `host.isHeld`). Since 2026-12-11 (Phase 2)
   the three blocks are the private `form` (the `ScrollView`), and what the `ContentScreen` holds is the
   private `page` wearing `.arrivalFade(on: isSent)`: `RequestSentPage(model: sent, format: format) {
-  viewModel.finishRequest() }` while `viewModel.sent` is set (`isSent`), else `form`. While `isSent` the
+  viewModel.finishRequest() }` while `viewModel.sent` is set (`isSent`), else `form` (superseded 2026-12-16, the
+  improvements round: the page's close is `host.finish()` and `isSent` reads `host.sent`). While `isSent` the
   title is empty and the toolbar holds no Cancel; the detents are the private `detents`
   [`lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.page`,
   `lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.detents`].
@@ -1637,12 +1665,15 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   pack's row calls.
 - `[lily/Features/Coaches/Views/PackRequestSheet.swift:PackRequestSheet]` (2026-12-12, Phase 4):
   `PackRequestSheet(viewModel: PackRequestViewModel, errorCenter: ErrorCenter)`, reading `\.dismiss`; "Get a
-  pack", the one sheet of a coach's page. Its own `NavigationStack` around a `ContentScreen` whose `page` is
+  pack", the one sheet of a coach's page (superseded 2026-12-16, the improvements round:
+  `PackRequestSheet(host: PackRequestSheetHost, viewModel:errorCenter:)`, a sheet of the tab's, whose `isSent`
+  reads `host.sent`; the entry of that date). Its own `NavigationStack` around a `ContentScreen` whose `page` is
   `PackRequestSentPage` once `viewModel.sent` is set and the private `form` before, under `.arrivalFade(on:
   isSent)`; titled `PlayerPacks.getPack` inline (no title once sent), with one toolbar item while not sent,
   Cancel (`AppBranding.Forms.cancel`, `role: .cancel`, a `lilyToolbarTextButton()`, disabled while
   `viewModel.isRequesting`); wearing `.lilyFormSheet(errorCenter: errorCenter, lockedWhile:
-  viewModel.isRequesting)` and `.onDisappear { viewModel.sheetClosed() }`. `form` is a `ScrollView` whose
+  viewModel.isRequesting)` and `.onDisappear { viewModel.sheetClosed() }` (superseded 2026-12-16, the improvements
+  round: no `.onDisappear`; `sheetClosed()` is gone and Done is `host.finish()`). `form` is a `ScrollView` whose
   column stands in the screen's margin and a `readableColumn()`: `summary` (a `GlassCard`, a container under
   `packRequestSummary`: the coach's shown name, the offer's name with its length, `viewModel.pack.termsLine`
   (`requestLine` until 2026-12-13) beside `DesignTokens.Symbols.playerPack` and, with `viewModel.savingText`,
@@ -1652,7 +1683,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   and whose words are `.secondary`) and `submit` (`AsyncButton(PlayerPacks.submit) { await
   viewModel.submit() }`, a `lilyProminentButton()` under `packRequestSubmit`). The file also declares
   `View.packRequestSheet(_ model: Binding<PackRequestViewModel?>, following coach: Coach?, errorCenter:
-  ErrorCenter)`: `sheet(item: model)` holding the sheet, with `.onChange(of: coach)`
+  ErrorCenter)`: `sheet(item: model)` holding the sheet, with `.onChange(of: coach)` (superseded 2026-12-16, the
+  improvements round: the extension is removed; `CoachPageView` asks `dependencies.packSheet.takeDown(outdatedBy:)`)
   [`lily/Features/Coaches/Views/PackRequestSheet.swift:View.packRequestSheet`,
   `lily/Config/AccessibilityIdentifiers+PlayerPacks.swift:packRequestSummary`,
   `lily/Config/AppBranding+PlayerPacks.swift:AppBranding.Coaches.PlayerPacks`].
@@ -1725,10 +1757,13 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   with `.transition(.opacity)` while `hasPacks`; the column wears `.animation(motion.allowsMovement ?
   .arrival : nil, value: packs.phase)` (until 2026-12-13: `MyPacksViewModel.phase` is gone, and the column
   wears `.cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards)`,
-  [Layout](../../../Core/UI/Layout/EGM.md), in its place).
+  [Layout](../../../Core/UI/Layout/EGM.md), in its place; since 2026-12-15, the improvements round, the value is
+  `[packs.listings.map(\.id)] + agenda.cards + viewModel.foldedCards(in: agenda)`).
 - `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet]` (2026-12-12, Phase 4): an explicit
   `init(viewModel: CoachScheduleViewModel, request: BookingRequest, format: SessionTimeFormat, errorCenter:
-  ErrorCenter)` with the parameters the memberwise one had, and `@State hasOfferedPack: Bool`, which starts as
+  ErrorCenter)` with the parameters the memberwise one had (superseded 2026-12-16, the improvements round:
+  `init(host: SessionRequestSheetHost, standing: SessionRequestStanding, errorCenter: ErrorCenter)`, the entry of
+  that date), and `@State hasOfferedPack: Bool`, which starts as
   `viewModel.offersPackChoice` (until 2026-12-13; since then `@State height: RequestSheetHeight`, made as
   `RequestSheetHeight(offersPackChoice: viewModel.offersPackChoice)`, and the view reads `\.motion`). The
   summary's place line is `coach.placeLine` since 2026-12-13 (`coach.locationName` until then). The summary's
@@ -1898,7 +1933,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   PresentationDetent` (`.whole` is `.large`, `.half` `.medium`); `detent: Binding<PresentationDetent>`, whose
   getter is the detent of `height.stand(halfHoldsTheForm:)` and whose setter calls `dragged(to:)`;
   `dragged(to stand:)`, which calls `viewModel.finishRequest()` when `height.dragged(to:sent: isSent)` (since
-  2026-12-15 `height.dragged(to: stand, sent: isSent, held: viewModel.isSayingHello)`)
+  2026-12-15 `height.dragged(to: stand, sent: isSent, held: viewModel.isSayingHello)`; superseded 2026-12-16, the
+  improvements round: `held: host.isHeld`, and the call is `host.finish()`)
   answers true; and `raise()`, which calls `height.holds(packChoice: viewModel.offersPackChoice, sent:
   isSent)`, inside `withoutAnimation` where `motion.allowsMovement` is false (superseded 2026-12-14: `raise()`
   calls it plainly and the branch is gone). The sheet wears
@@ -1954,9 +1990,12 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   (`lily/Features/Coaches/Models/SessionsAgenda.swift:FoldedSessions`, [`../Models/EGM.md`](../Models/EGM.md)).
   Only while `agenda.bookings(in: section)` holds a booking: `FoldHeading(title:count:isOpen:
   viewModel.fold(of: section).isOpen, identifier:) { viewModel.toggle(section) }`
-  (`lily/Core/UI/Components/FoldHeading.swift:FoldHeading`), over `cards(viewModel.shown(section, in:
+  (`lily/Core/UI/Components/FoldHeading.swift:FoldHeading`; since 2026-12-15, the improvements round, with `turn:
+  motion.allowsMovement ? .cardsSettle : nil` before the closure), over `cards(viewModel.shown(section, in:
   agenda))`, over `ShowMoreControls(hasMore:canShowLess:moreIdentifier:lessIdentifier:onMore:onLess:)`, which
-  call `viewModel.showMore(of:)` and `showLess(of:)`; in a `readableColumn()`, a container under the
+  call `viewModel.showMore(of:)` and `showLess(of:)` (since 2026-12-15, the improvements round, through the
+  private `settling(_:)`, and the cards and the controls stand in a clipped room under the heading; the entry of
+  that date); in a `readableColumn()`, a container under the
   section's identifier, wearing `.transition(.opacity)` (since 2026-12-14 `.afterCardsSettle` where motion is
   allowed; renamed `.withCardsSettle` 2026-12-15). A private extension of `FoldedSessions` holds the
   words and the names: `title` (`Sessions.calledOff`, `Sessions.past`), `identifier` (`sessionsCalledOff`,
@@ -2074,7 +2113,9 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet]` (2026-12-14, after the judges
   looked): the page's sheet is `.sheet(item: $viewModel.request, onDismiss: { viewModel.requestSheetGone() },
   content:)` (`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:requestSheetGone`,
-  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). The sheet no longer reads `\.motion`: `raise()` is
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)) (superseded 2026-12-16, the improvements round: the page has no
+  sheet and `requestSheetGone` is gone; the sheet's `onDismiss` is `host.sheetGone`, in `RequestSheetPresenter`).
+  The sheet no longer reads `\.motion`: `raise()` is
   `height.holds(packChoice: viewModel.offersPackChoice, sent: isSent)` and nothing else
   [`lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.raise`].
 - `[lily/Features/Coaches/Views/SessionCard.swift:SessionActionRow]`,
@@ -2112,7 +2153,9 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   agenda, revealing: { reveal($0, on: page) }) }`; `sections(of:revealing:)` is the column `agenda` was, handing
   `reveal` to each `FoldedSessionsSection`; and `reveal(_ section: FoldedSessions, on page: ScrollViewProxy)` is
   `page.scrollTo(FirstFoldedCard(section: section))` inside `withAnimation(motion.allowsMovement ? .cardsSettle
-  : nil)` [`lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.reveal(_:on:)`].
+  : nil)` (superseded 2026-12-15, the improvements round: where motion is allowed the scroll is asked in the next
+  drawn frame, through `FrameAfter`, and plainly, at once, where it is not; the entry of that date)
+  [`lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.reveal(_:on:)`].
 - `[lily/Features/Coaches/Views/CoachProfileFields.swift:CoachFieldsEdge]`,
   `[lily/Features/Coaches/Views/CoachProfileFields.swift:CoachPlaceFields]` and
   `[lily/Features/Coaches/Views/CoachingEditorViews.swift:CoachingProfileView]` (2026-12-14, after the judges
@@ -2157,7 +2200,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   [Layout](../../../Core/UI/Layout/EGM.md)). `MySessionsView` gained the private `card(_ booking: Booking)`, the
   one `SessionCard` with its margin and its `.transition(.opacity)`; `cards(_:)` is `ForEach(bookings) {
   card($0) }`, and each `FoldedSessionsSection` is handed `card`. The column still wears `.cardsSettle(on:
-  [packs.listings.map(\.id)] + agenda.cards)`, whose second parameter, `over foot: CGFloat`, it leaves at its
+  [packs.listings.map(\.id)] + agenda.cards)` (since 2026-12-15, the improvements round, `+
+  viewModel.foldedCards(in: agenda)`), whose second parameter, `over foot: CGFloat`, it leaves at its
   default, `DesignTokens.Layout.paneFoot` (`lily/Config/DesignTokens+SessionCards.swift`, `Spacing.xxl`), as
   the Coaching pane's column does
   [`lily/Features/Coaches/Views/CoachingDashboardView.swift:CoachingDashboardSections`].
@@ -2179,11 +2223,128 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   clears `next`, answers false for the page the pages stand on and sets the heading where the pages will
   slide; `phaseChanged(to:at:)` also clears `next` when the user takes the pages.
 - `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)]` (2026-12-15, the last
-  wave): the call is `height.dragged(to: stand, sent: isSent, held: viewModel.isSayingHello)`
+  wave): the call is `height.dragged(to: stand, sent: isSent, held: viewModel.isSayingHello)` (superseded
+  2026-12-16, the improvements round: `held: host.isHeld`)
   (`lily/Features/Coaches/Models/RequestSheetHeight.swift:dragged(to:sent:held:)`,
   [`../Models/EGM.md`](../Models/EGM.md)). `raise()`, the detents and the binding are as the entries of
   2026-12-13 and 2026-12-14 have them. `CoachStartsPage`, `CoachStartsPageContent`, `CoachStartsRows`,
   `ScrollEdgeFades` and `CoachStartsPicker` declare what the entry of 2026-12-14 says they declare.
+- `[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection]` (2026-12-15, the improvements
+  round: the folds): the parameters are the last wave's, `(section:agenda:viewModel:reveal:card:)`, and the view reads
+  `\.motion`. While the section holds a booking its body is a `VStack(alignment: .leading, spacing: 0)` of the heading
+  and of one inner `VStack(alignment: .leading, spacing: DesignTokens.Spacing.md)`. The heading is
+  `FoldHeading(title:count:isOpen:identifier:turn:)` with `turn: motion.allowsMovement ? .cardsSettle : nil` and the
+  closure `{ viewModel.toggle(section) }`, a plain call (`lily/Core/UI/Components/FoldHeading.swift:FoldHeading.turn`,
+  [Components](../../../Core/UI/Components/EGM.md)). The inner stack holds the private `cards(of fold: ListFold)` and
+  then `ShowMoreControls(hasMore:canShowLess:moreIdentifier:lessIdentifier:onMore:onLess:)` wearing
+  `.geometryGroup()`, with `onMore: { settling { viewModel.showMore(of: section) } }` and `onLess: { settling {
+  viewModel.showLess(of: section) } }`, and wears `.clippedWithRoom(under: DesignTokens.Layout.foldClipRoom)`
+  (`lily/Config/DesignTokens+SessionCards.swift:foldClipRoom`, which is `Spacing.md`). `cards(of:)` is a
+  `VStack(alignment: .leading, spacing: DesignTokens.Spacing.md)` of the one `ForEach(shown)` of `card(booking)`, the
+  first card's `Color.clear.id(FirstFoldedCard(section: section))` behind it as before, padded at its top by
+  `Spacing.md` while `fold.isOpen` and by nothing while it is not, and clipped the same way. `settling(_ change: () ->
+  Void)` runs `change` inside `withAnimation(.cardsSettle)` where `motion.allowsMovement` and plainly where not. A
+  private extension of `View` in the file declares `clippedWithRoom(under room: CGFloat)`: `frame(maxWidth: .infinity,
+  alignment: .leading)`, `.padding(.bottom, room)`, `.clipped()`, `.padding(.bottom, -room)`. What the section itself
+  wears is unchanged: `.readableColumn()`, the container under the section's identifier,
+  `.transition(motion.allowsMovement ? .withCardsSettle : .opacity)`, and `.onChange(of: fold.isOpen)`, which calls
+  `reveal(section)` when it opens
+  [`lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.cards(of:)`,
+  `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.settling(_:)`,
+  `lily/Features/Coaches/Views/FoldedSessionsSection.swift:View.clippedWithRoom(under:)`].
+- `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView]` (2026-12-15, the improvements round: the folds):
+  one more `@State`, `frameAfter = FrameAfter()` (`lily/Core/UI/Layout/FrameAfter.swift:FrameAfter`,
+  [Layout](../../../Core/UI/Layout/EGM.md)). The column of `sections(of:revealing:)` wears `.cardsSettle(on:
+  [packs.listings.map(\.id)] + agenda.cards + viewModel.foldedCards(in: agenda))`: the ids of the cards each folding
+  section draws, section by section, join the value the column settles on
+  (`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:foldedCards(in:)`,
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `reveal(_ section: FoldedSessions, on page: ScrollViewProxy)`:
+  where `motion.allowsMovement` is false it is `page.scrollTo(FirstFoldedCard(section: section))`, at once and inside
+  no animation; otherwise it is `frameAfter.run { … }`, whose work returns unless `viewModel.fold(of: section).isOpen`
+  and then calls `page.scrollTo(FirstFoldedCard(section: section))` inside `withAnimation(.cardsSettle)`
+  [`lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.reveal(_:on:)`,
+  `lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.sections(of:revealing:)`].
+- `[lily/Features/Coaches/Views/RequestSheetPresenter.swift:View.requestSheet(of:content:)]` (2026-12-16, the
+  improvements round: the request's sheet): a new file. `func requestSheet<Standing: RequestSheetStanding>(of host:
+  RequestSheetHost<Standing>, @ViewBuilder content: @escaping (Standing) -> some View) -> some View` applies the
+  private `RequestSheetPresenter<Standing: RequestSheetStanding, Sheet: View>: ViewModifier` (`host`, `sheet:
+  (Standing) -> Sheet`), whose body is `content.sheet(item: Binding(get: { host.presented }, set: { if $0 == nil {
+  host.dismissed() } }), onDismiss: host.sheetGone, content: sheet)`. The host is another directory's
+  (`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost`, [`../State/EGM.md`](../State/EGM.md)): the
+  views of this directory read its `presented`, `sent` and `isHeld` and call its `finish()`, `dismissed()` and
+  `sheetGone()`, and, of the pack's host, `raise(_:)`, `takeDown(outdatedBy:)` and `takeDown(goneCoach:)`; what stands
+  on a sheet is a `RequestSheetStanding`
+  (`lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding`,
+  [`../Interfaces/EGM.md`](../Interfaces/EGM.md))
+  [`lily/Features/Coaches/Views/RequestSheetPresenter.swift:RequestSheetPresenter`].
+- `[lily/Features/Coaches/Views/CoachesTab.swift:CoachesTab.body]` (2026-12-16, the improvements round: the request's
+  sheet): two more modifiers, after the door's `wizardPresenter(…)` and so outside the stack's
+  `.id(navigation.coachesStack)`: `.requestSheet(of: dependencies.requestSheet) { standing in CoachRequestSheet(host:
+  dependencies.requestSheet, standing: standing, errorCenter: dependencies.errorCenter) }` and `.requestSheet(of:
+  dependencies.packSheet) { request in PackRequestSheet(host: dependencies.packSheet, viewModel: request, errorCenter:
+  dependencies.errorCenter) }`. The two hosts are the composition root's, held by `CoachDependencies`
+  (`lily/App/AppDependencies+CoachRequest.swift:requestSheet`,
+  `lily/App/AppDependencies+CoachRequest.swift:packSheet`, [App](../../../App/EGM.md)).
+- `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet]` (2026-12-16, the improvements round: the
+  request's sheet): `init(host: SessionRequestSheetHost, standing: SessionRequestStanding, errorCenter: ErrorCenter)`.
+  The sheet keeps `host`; its `viewModel`, still a `@Bindable` `CoachScheduleViewModel`, is `standing.form`, its
+  `request` is `standing.request`, its `format` is `SessionTimeFormat(calendar: standing.form.calendar)`, and `height`
+  starts as `RequestSheetHeight(offersPackChoice: standing.form.offersPackChoice)`
+  (`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestSheetHost`). `isSent` is `host.sent !=
+  nil`; `page` is `RequestSentPage(model: sent, format: format) { host.finish() }` while `host.sent` is set and `form`
+  otherwise; the lock is `.lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isRequesting ||
+  host.isHeld)`; and `dragged(to:)` is `if height.dragged(to: stand, sent: isSent, held: host.isHeld) { host.finish()
+  }`. The form, its submit, Cancel (`dismiss()`), the detents and `raise()` are as the entries above have them
+  [`lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.page`,
+  `lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)`].
+- `[lily/Features/Coaches/Views/PackRequestSheet.swift:PackRequestSheet]` (2026-12-16, the improvements round: the
+  request's sheet): `PackRequestSheet(host: PackRequestSheetHost, viewModel: PackRequestViewModel, errorCenter:
+  ErrorCenter)`, memberwise, still reading `\.dismiss` for Cancel. `isSent` is `host.sent != nil`; `page` is
+  `PackRequestSentPage(pack: sent) { host.finish() }` while `host.sent` is set and `form` otherwise; the sheet wears
+  `.lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isRequesting)` and no `.onDisappear`. The file
+  extends `View` no longer: `packRequestSheet(_:following:errorCenter:)` is removed
+  (`lily/Features/Coaches/State/RequestSheetHost+Packs.swift:PackRequestSheetHost`).
+- `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView]` and
+  `[lily/Features/Coaches/Views/CoachDestinationsModifier.swift:CoachDestinations]` (2026-12-16, the improvements
+  round: the request's sheet): `init(viewModel: CoachScheduleViewModel)`. The page holds no `ErrorCenter`, its body
+  makes no `@Bindable` of the view model and presents no sheet. The bar's "Continue" still calls
+  `viewModel.beginRequest()`, and it is the view model that raises the sheet, on the host it was made with
+  (`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising`,
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). The destination builds the page as `CoachScheduleView(viewModel:
+  dependencies.makeCoachScheduleViewModel(for: destination))`
+  (`lily/App/AppDependencies+CoachRequest.swift:makeCoachScheduleViewModel`).
+- `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView]` (2026-12-16, the improvements round: the request's
+  sheet): the `@State` `packRequest` and the `.packRequestSheet(…)` modifier are gone. The private
+  `askForPack(_:of:from:)`, after the guest's check and its log line, calls
+  `dependencies.packSheet.raise(dependencies.makePackRequestViewModel(coach: coach, offer: offer, pack: pack))`; the
+  body wears `.onChange(of: viewModel.coach) { _, fresh in dependencies.packSheet.takeDown(outdatedBy: fresh) }`; and
+  its `.onChange(of: viewModel.isGone)`, once the coach is gone, calls `dependencies.packSheet.takeDown(goneCoach:
+  viewModel.coachID)` and then `dismiss()`
+  (`lily/Features/Coaches/State/RequestSheetHost+Packs.swift:takeDown(outdatedBy:)`,
+  `lily/Features/Coaches/State/RequestSheetHost+Packs.swift:takeDown(goneCoach:)`,
+  `lily/App/AppDependencies+PlayerPacks.swift:makePackRequestViewModel`)
+  [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.askForPack(_:of:from:)`].
+- `[lily/Features/Coaches/Views/SessionsLandingReveal.swift:View.landingShows(_:on:then:)]`,
+  `[lily/Features/Coaches/Views/SessionsLandingReveal.swift:View.landingPlace(_:)]` and
+  `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.landedSection(in:)]` (2026-12-16, the improvements
+  round: the request's sheet): a new file. `landingPlace(_ section: SessionsLandingSection)` lays, in a `.background`,
+  a `Color.clear` wearing `.id(section)` and `.padding(.top, -DesignTokens.Spacing.md)`. `landingShows(_ section:
+  SessionsLandingSection?, on page: ScrollViewProxy, then shown: @escaping () -> Void)` applies the private
+  `SessionsLandingReveal: ViewModifier`, which reads `\.motion`, holds a `FrameAfter` of its own as `@State`, and
+  wears `.onChange(of: section, initial: true)`: for a section that is not `nil` it runs, in the next drawn frame,
+  `shown()` and then `page.scrollTo(section, anchor: .top)`, inside `withAnimation(.cardsSettle)` only where the
+  section is another than the one before and `motion.allowsMovement`. In `MySessionsView` the private `agenda` puts
+  `.landingShows(landedSection(in: agenda), on: page, then: dependencies.navigation.coachesRequestShown)` on what
+  `sections(of:revealing:)` returns, inside the `ScrollViewReader`; `landedSection(in:)` is
+  `dependencies.navigation.coachesLandedFor?.section(waiting: agenda.waiting, packs: packs.listings.map(\.id))`;
+  `MyPacksSection` wears `.landingPlace(.packs)` and the section of the sessions that wait `.landingPlace(.waiting)`
+  (`lily/Features/Coaches/Models/SentRequest.swift:SentRequest.section(waiting:packs:)`,
+  `lily/Features/Coaches/Models/SentRequest.swift:SessionsLandingSection`, [`../Models/EGM.md`](../Models/EGM.md);
+  `lily/Core/Navigation/AppNavigation.swift:coachesLandedFor`,
+  `lily/Core/Navigation/AppNavigation+Coaches.swift:coachesRequestShown`,
+  [`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md))
+  [`lily/Features/Coaches/Views/SessionsLandingReveal.swift:SessionsLandingReveal`].
 
 ## Invariants
 
@@ -2690,7 +2851,11 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   Done clears the request (`viewModel.finishRequest()`) or when it is swiped away, which clears it through
   the sheet's binding; either way the request going to `nil` is what the view model leads the caller on by,
   once (since 2026-12-14 only once the sheet has gone from the screen: `.sheet(item:onDismiss:)` calls
-  `viewModel.requestSheetGone()`, the entry of that date at the end of this section)
+  `viewModel.requestSheetGone()`, the entry of that date at the end of this section; superseded 2026-12-16, the
+  improvements round, in whose the sheet is and who leads on: the sheet is the tab's and stands on a
+  `RequestSheetHost`, the view model raises it and takes it down with its request, a request that went through
+  leads the caller on under the sheet, and Done and the swipe are the sheet's leaving alone; the entry of that
+  date)
   (`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:requestSheetClosed`,
   [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). A start the grid no longer offers still closes the sheet
   of a request that has not gone through, and nothing read later closes the sheet of one that has. The page
@@ -2911,7 +3076,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   (`viewModel.isSayingHello`, the sent model's `isSending`) the swipe is locked
   (`lockedWhile: viewModel.isRequesting || viewModel.isSayingHello`) and the view model drops a tap on Done,
   so the message's outcome is told on the sheet it was written on; the popup mounted on the sheet draws a
-  message that did not go, as it draws a refused request
+  message that did not go, as it draws a refused request (superseded 2026-12-16, the improvements round, in who
+  holds what: what the sheet says, its close and its hold are the host's, `host.sent`, `host.finish()` and
+  `host.isHeld`, and the caller is led on under the sheet, which then leaves over My sessions; `finishRequest`,
+  `isSayingHello` and `onBooked` are gone from the view model; the entry of that date)
   [`lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.detents`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:finishRequest`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:isSayingHello`].
@@ -4532,7 +4700,11 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   sheet is presented by item, as a sheet of the page on its stack, and follows the coach the page reads: when
   the coach changes and `model.isOutdated(by:)` (a request still to send for a pack the coach no longer
   offers), the item is cleared and the sheet goes, the page behind showing what the coach offers instead. A
-  request that went through is never outdated, so "Request sent" stays whatever is read later.
+  request that went through is never outdated, so "Request sent" stays whatever is read later. (Superseded
+  2026-12-16, the improvements round, in how: the extension is removed and the sheet is the tab's; the page asks
+  `dependencies.packSheet.takeDown(outdatedBy:)` when its coach changes and `takeDown(goneCoach:)` when its coach
+  is gone; the rule stands, a request still to send goes down and one that went through stays. The entry of that
+  date.)
 - `[lily/Features/Coaches/Views/PackRequestSheet.swift:PackRequestSheet.body]` (2026-12-12, Phase 4): a form
   sheet with a single submit: `lilyFormSheet(errorCenter:lockedWhile:)` mounts the popup on the sheet and
   locks the swipe while the request is out, and Cancel is disabled meanwhile, so a refusal is told on the
@@ -4542,7 +4714,9 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   the navigation bar staying (with an empty title and no Cancel) so nothing moves under the fade. However the
   sheet goes (Done, a swipe, Cancel, the item cleared under it) the view model is told through
   `.onDisappear`, and Done tells it before it dismisses; the model leads on once, whichever came first
-  (`PackRequestViewModel.sheetClosed`). The sheet presents no sheet of its own.
+  (`PackRequestViewModel.sheetClosed`). (Superseded 2026-12-16, the improvements round: no `.onDisappear` and no
+  `sheetClosed`; the host hears a dismissal through its presenter and Done is `host.finish()`; the entry of that
+  date.) The sheet presents no sheet of its own.
 - `[lily/Features/Coaches/Views/PackRequestSheet.swift:PackRequestSheet.term]` (2026-12-12, Phase 4): the
   three lines about how a pack works (who approves, that it is paid outside the app, that a session called
   off before its start goes back into the pack) carry the accent on their mark alone; the words are
@@ -4630,7 +4804,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   the sessions' fade in (`.transition(.opacity)`) while the sections under them make room, animated on the
   phase of the packs' first load (`packs.phase`), never on the cards: a card that comes or goes later moves
   nothing. The animation reads `\.motion` and is none where nothing may move. (Until 2026-12-13. Since then
-  the column moves on which cards stand where, `cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards)`:
+  the column moves on which cards stand where, `cardsSettle(on: [packs.listings.map(\.id)] + agenda.cards)`
+  (since 2026-12-15, the improvements round, also on `viewModel.foldedCards(in: agenda)`, the cards a fold draws):
   the packs' first answer still brings them in while the sections make room, and a card that leaves later,
   a pack closed or taken back, a session cancelled or answered, fades while the ones under it close the gap;
   the round's entry `MySessionsView.agenda` at the end of this section.)
@@ -4834,7 +5009,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   stands the sheet whole; a drag that leaves "Request sent" below whole ends the page as Done does
   (`viewModel.finishRequest()`, which the view model drops while a first message is on its way, when the
   swipe is locked too; since 2026-12-15 such a drag is not followed while the close is held, so the sent page
-  never comes to rest at half); a drag that would lower a sheet holding the choice of a pack is not followed, and
+  never comes to rest at half; since 2026-12-16, the improvements round, the close is `host.finish()` and the hold
+  `host.isHeld`); a drag that would lower a sheet holding the choice of a pack is not followed, and
   the sheet then offers whole alone, which is how such a drag is answered, the card having no room at
   half; any other drag back down lowers the form again. The rules are `RequestSheetHeight`'s
   ([`../Models/EGM.md`](../Models/EGM.md)); the view maps its two stands to `.medium` and `.large` and
@@ -4902,7 +5078,9 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   points the way a tap goes; the whole line is the button and tells assistive technology whether the
   section is open. Opened, the section shows its first `AppConfig.Coaches.foldedSessionsBatch` cards (5),
   "Show more" a batch more each time and "Show less" the first batch again; a tap on the heading folds it
-  to the heading. How a section stands is the view model's (`MySessionsViewModel.fold(of:)`,
+  to the heading (since 2026-12-15, the improvements round, each of these is drawn on the settle where motion is
+  allowed, and in one frame under Reduce Motion; the entry of that date).
+  How a section stands is the view model's (`MySessionsViewModel.fold(of:)`,
   [`../ViewModels/EGM.md`](../ViewModels/EGM.md)), not the view's state, so it stays as it was left for as
   long as the pane's view model does, and a section never touched is folded. The cards are the pane's own
   (`cards`, the closure `MySessionsView.cards(_:)`), drawn from the agenda the pane laid out once for the
@@ -5053,7 +5231,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.raise]` (2026-12-14, after the judges
   looked): the caller is led on only once the request's sheet has gone from the screen. Done and the swipe still
   clear the request, which is what closes the sheet; the landing on My sessions, which builds the tab's root
-  anew, waits for the sheet's `onDismiss` (`viewModel.requestSheetGone()`) and runs one turn after it. Replacing
+  anew, waits for the sheet's `onDismiss` (`viewModel.requestSheetGone()`) and runs one turn after it
+  (superseded 2026-12-16, the improvements round: the sheet hangs from the tab, outside the stack the landing
+  replaces, so the caller is led on under it and it leaves over My sessions; only a sent page taken down before
+  that leads on once the sheet has gone; the entry of that date). Replacing
   the stack under a sheet that was still up gave a black screen after a swipe: the system clears the sheet's
   item and says the sheet has gone in one update, and a stack replaced in that update is drawn by the sheet's
   own closing. A request that went through after its sheet had closed still leads on at once
@@ -5101,7 +5282,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   rest the page never stands on empty room. See the entry of that date.) Opening a fold brings its first card whole
   into view by the least the page can move (`page.scrollTo(FirstFoldedCard(section:))`, on the settle's curve
   where motion is allowed and at once otherwise, and not at all for a card already in sight), the heading still
-  in sight over it. A section that arrives because a session was just called off takes its room at once and
+  in sight over it. (Superseded 2026-12-15, the improvements round, in two points: a fold of My sessions no longer
+  lengthens or shortens its column "with no motion", its cards are uncovered and drawn in on the settle; and
+  where motion is allowed the page is asked to scroll in the next drawn frame, `FrameAfter`, not at the tap. The
+  entry of that date.) A section that arrives because a session was just called off takes its room at once and
   fades in only when the cards have settled (`.afterCardsSettle`; since 2026-12-15 `.withCardsSettle`, which
   waits 0.2 s and fades over the settle's last 0.1 s; a plain fade where nothing may move), so its
   heading does not show under the card that is still passing. The films' numbers are in
@@ -5182,7 +5366,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   two slides with a stand of about 0.36 s between them, not one slide across two pages.
 - `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)]` (2026-12-15, the last
   wave): "Request sent" never comes to rest at half. A drag down on the sent page while a first message is on
-  its way is not followed: the close is held (`viewModel.isSayingHello`), the sheet stays whole and offers no
+  its way is not followed: the close is held (`viewModel.isSayingHello`; since 2026-12-16, the improvements round,
+  `host.isHeld`), the sheet stays whole and offers no
   lower height from then on, as it does for a drag that would lower the choice of a pack. Until then the view
   model dropped the close and the sheet stayed at half. The rule is `RequestSheetHeight.dragged(to:sent:held:)`
   ([`../Models/EGM.md`](../Models/EGM.md)).
@@ -5193,6 +5378,113 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   fades. In the films of week drags the grid "landing in jumps" is the recorder's under load and not the
   pager's (the pager's own offsets come 13 to 21 ms apart through the settles the film shows as jumps:
   `shots/films3/T6-weeks-README.txt` of the round's reviews folder); to be confirmed on a phone.
+- `[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.body]` (2026-12-15, the improvements
+  round: the folds): "Called off" and "Past" open and fold with motion, and so do "Show more" and "Show less" under
+  them; the owner's words after trying the committed build: "Let's add animation to the 'Called off' and 'Past'
+  sessions so that it expands/shrinks with animation too". For these two sections, and for them only, this supersedes
+  the fold that changed in one frame. There is one clock, the settle's: what a section shows more or fewer of is a
+  change to the cards of the pane's column, which moves it as it moves every card (`cardsSettle(on:)` over a value
+  that names the cards each fold draws, the next entry), so the heading's tap asks for no animation of its own. An
+  explicit `withAnimation` there made the scroll view drop the reveal's `scrollTo`: a page asked to scroll while its
+  content changes on such an animation does not move, and an opened section could not bring its first card into view.
+  In layout the section takes its new room in one step; the motion is in what is drawn. Folded, the section is as tall
+  as its heading: the list under the heading keeps its place and takes no room, not even the gap over the cards, which
+  is the cards' own top padding while the section is open. The list's bounds are what a change moves and what they
+  clip is what is seen: cards are uncovered from the heading down as they fade in, and drawn in on close. "Show more"
+  and "Show less" are one piece of geometry (`.geometryGroup()`) that travels on the edge that covers the cards, so
+  the words that go fade on that edge and not where they stood, over a card; the cards are clipped on their own, so
+  none shows through those words. The clip leaves `DesignTokens.Layout.foldClipRoom` under the list, room for what a
+  card draws just outside itself (the glass's shadow) and no more than the gap that stands under the cards; and what
+  is clipped is as wide as the column whatever it holds, since an empty list has no width and bounds that grew from
+  none would uncover a card from its corner. "Show more" and "Show less" ask for the settle by name (`settling(_:)`):
+  `ShowMoreControls` asks for its change in one frame, which would stop the column's animation with it
+  ([Components](../../../Core/UI/Components/EGM.md)). The chevron turns on the same animation (`turn`): a button
+  animates its own label on a system curve as the finger lifts (0.47 s, as the round's brief has it), which turned the
+  chevron late, and turned it under Reduce Motion. Where nothing may move (`\.motion`) all of it is one frame: no
+  animation is asked for, the chevron flips, and the column's settle is none
+  ([Layout](../../../Core/UI/Layout/EGM.md)). A section that arrives because a session was just called off is as the
+  last wave's entry has it (`.withCardsSettle`)
+  [`lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.cards(of:)`,
+  `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.settling(_:)`,
+  `lily/Features/Coaches/Views/FoldedSessionsSection.swift:View.clippedWithRoom(under:)`].
+- `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.reveal(_:on:)]` and
+  `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.sections(of:revealing:)]` (2026-12-15, the
+  improvements round: the folds): the page and the section it rises for run as one. The column settles on which folded
+  cards are drawn as well as on the packs and the agenda's own cards, so every way a section shows more or fewer cards
+  is a change the column moves, and nothing else of a fold is (`foldedCards(in:)` names no card of a folded section).
+  A scroll counts its time from when it is asked, and cards move from the frame after the one that builds them, so a
+  page asked at the tap led its section (by about five frames, as the round's brief has it); the page is now asked in
+  the next drawn frame, the one the cards start moving in (`FrameAfter`). The work that waits for that frame asks
+  nothing for a section folded again meanwhile, and a later call drops the work that waited before it. Where nothing
+  may move the page cuts in the frame the section does. The page still moves the least that shows the first card
+  whole, and not at all for a card already in sight; a fold closed at the page's end still leaves the page at its new
+  end, as the last wave's entry has it.
+- `[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.body]` (2026-12-15, the improvements
+  round: the folds): two changes in a row leave a section as two changes always leave it, folded and as tall as its
+  heading, also when the second comes before the first has run out: how a section stands is the view model's, and each
+  change is whole at once in layout. Whether a second tap reaches the heading is another matter, since the heading
+  rises with the page while the section opens: Verification has both the pinned result and the film, and neither makes
+  a rule that a second tap is ignored. Left as they are, changing in one frame: Coaching's "Recent sessions"
+  (`CoachingRecentSection`, whose `ShowMoreControls` are handed plain closures; its Phase 3 entry stands), and,
+  outside this directory, Activity's "Show more" and the sport picker's fold (`FoldedTypePicker`, which the coach
+  profile's form holds here). `ShowMoreControls` itself still forces one frame, which is why this section asks for the
+  settle by name.
+- `[lily/Features/Coaches/Views/CoachesTab.swift:CoachesTab.body]` and
+  `[lily/Features/Coaches/Views/RequestSheetPresenter.swift:RequestSheetPresenter]` (2026-12-16, the improvements
+  round: the request's sheet): the sheet of a session's request and "Get a pack" hang from the tab, outside the
+  stack's identity, as the door's flow does; the owner's words: "When I book a session and press 'Done' it teleports
+  me to the 'My sessions' window instead of smoothly hiding the panel", and, asked where Done should leave them, on My
+  sessions, uncovered by the panel leaving. Until this round the sheet was the schedule page's, and the landing, which
+  replaces the stack that page stands on, had to wait until the sheet had gone (the entry of 2026-12-14), so My
+  sessions cut in after it. Every route to a coach's page lands on the Coaches stack and "Pick a time" never stands
+  inside another sheet's stack, so the tab is the lowest host above what the landing replaces: nothing done to the
+  stack under the sheet takes the sheet down. The order is the host's ([`../State/EGM.md`](../State/EGM.md)): a
+  request that went through leads the caller on under its sheet once "Request sent" stands whole
+  (`DesignTokens.Duration.requestSheetGrowth`, 0.7 s after the answer), and from then on Done and the swipe are the
+  sheet's leaving alone, which uncovers My sessions in place; Done tapped sooner leads on first and closes a frame
+  later; a sent page swiped away sooner leads on once the sheet has gone; a sheet lowered for a screen shown under it
+  (a notice, a link) leads nowhere. The presenter is a modifier of its own, so what the host raises and lowers runs
+  the presenter's body and not the tab's: the tab's body, run again, had its stack compared and laid out anew in the
+  very update that raises a sheet or takes one down. The system clears a sheet's item when it takes the sheet down:
+  the binding's setter tells the host (`dismissed()`), which decides the rest, and the sheet's `onDismiss` tells it
+  that the sheet has gone (`sheetGone()`). One layer of sheets still holds: neither sheet presents another.
+- `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.page]`,
+  `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)]` and
+  `[lily/Features/Coaches/Views/PackRequestSheet.swift:PackRequestSheet.body]` (2026-12-16, the improvements round:
+  the request's sheet): once a request went through, its sheet is its host's: what it says (`host.sent`), its close
+  (`host.finish()`, for Done and, on a session's sheet, for a drag that leaves "Request sent" below its whole height)
+  and, on a session's sheet, its hold (`host.isHeld`, while a first message written on the sent page is on its way:
+  the swipe is locked, the drag is not followed and the host drops a tap on Done). The sheet says "Request sent" from
+  the host and not from the view model, since the page the view model belongs to is left under the sheet while the
+  sheet still stands; the host keeps what the sheet says until the next request is asked for, so a sheet that leaves
+  says to the end what it said. The form is still the schedule's view model's (`standing.form`), which sends the
+  request and keeps one closed unsent for the next Continue; the form of "Get a pack" is its own view model's. Cancel
+  is `dismiss()`, told to the host by the presenter's binding as a swipe is. `PackRequestSheet` tells nothing on
+  disappearing: however it goes, the host hears of it from the presenter. The fade into the sent page, the detents and
+  the growth are as the entries above have them.
+- `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.body]` and
+  `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.body]` (2026-12-16, the improvements round: the
+  request's sheet): neither page presents a request's sheet. "Pick a time" raises the session's through its view model
+  (`beginRequest()`; a request the sheet cannot be raised for is let go, so a later Continue is not turned away), and
+  the sheet stays up when a request that went through leaves the page under it. A coach's page raises "Get a pack" on
+  the pack's host and has it taken down again: when the coach, read anew, no longer offers the pack of a request still
+  to send (`takeDown(outdatedBy:)`), and when the page closes itself because its coach is gone
+  (`takeDown(goneCoach:)`, before `dismiss()`), so a form never stands over another page than the one it was asked on.
+  A request that went through stays in both cases: "Request sent" stands whatever is read later. One sheet stands on a
+  host at a time [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.askForPack(_:of:from:)`].
+- `[lily/Features/Coaches/Views/SessionsLandingReveal.swift:SessionsLandingReveal]` and
+  `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.landedSection(in:)]` (2026-12-16, the improvements
+  round: the request's sheet): a landing made for a request shows that request. The landing carries the booking's or
+  the pack's id (`AppNavigation.coachesLandedFor`, a `SentRequest`), and My sessions brings the heading of the section
+  its card stands in ("My packs", or the sessions that wait for their coach) to the top of the page's room, a gap over
+  it, or as near as the page's length lets it; once: the pane says that it did (`coachesRequestShown()`) and is not
+  asked again. The page is asked only when the card stands in its section (`SentRequest.section(waiting:packs:)` is
+  `nil` until then), in the frame after the one that laid the section out (`FrameAfter`). A pane that comes to stand
+  with the section already there stands under the sheet that led here: the page cuts to it, with no animation, and the
+  sheet uncovers it in place. For a card that arrives after the pane stood the page moves along the settle that makes
+  room for the card, where things may move, and cuts where they may not. An ordinary visit asks for nothing:
+  `landedSection(in:)` is `nil`, the page starts where the root does and stays the folds' and the settle's alone. The
+  names of the two places lie behind their sections, so each section stays its column's own.
 
 ## Side Effects
 
@@ -5321,7 +5613,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   (Phase 2) not at once: the request that landed sets `viewModel.sent` and the sheet stays as "Request
   sent"; Done calls `viewModel.finishRequest()`, which clears `viewModel.request`, and that or a swipe down
   is when `onBooked` runs, once (`AppNavigation.showCoaches(.mySessions)`,
-  `lily/App/AppDependencies+Coaches.swift:makeCoachScheduleViewModel`).
+  `lily/App/AppDependencies+Coaches.swift:makeCoachScheduleViewModel`). (Superseded 2026-12-16, the improvements
+  round: Done calls `host.finish()` and it is the host that leads on, under the sheet; the view model has no
+  `onBooked`, and `makeCoachScheduleViewModel(for:)` stands in `lily/App/AppDependencies+CoachRequest.swift`; the
+  entry of that date.)
 - `[lily/Features/Coaches/Views/SayHelloSection.swift:SayHelloSection.body]` (2026-12-11, Phase 2): a chip
   calls `model.send(_:)` in a `Task` and the send control `model.sendText()`; the field writes `model.text`.
   Each message that goes is one ordinary chat message to the coach, sent by the model through
@@ -5602,8 +5897,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   sheet mounts); `.onDisappear` and Done call `viewModel.sheetClosed()`, after which a request that went
   through leads on once (the composition root's `onDone`: `AppNavigation.showCoaches(.mySessions)`). The
   `.onChange(of: coach)` of `packRequestSheet(_:following:errorCenter:)` clears the item, and with it the
-  sheet, when the request still to send is outdated; it reads nothing. The sheet has no clock, no disk and
-  no log line of its own.
+  sheet, when the request still to send is outdated; it reads nothing. (Superseded 2026-12-16, the improvements
+  round: Done calls `host.finish()`, nothing is told on disappearing, and it is the page's `.onChange(of:
+  viewModel.coach)` that asks the host to take the sheet down; the entry of that date.) The sheet has no clock, no
+  disk and no log line of its own.
 - `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.packChoice]` (2026-12-12, Phase 4):
   the switch writes `viewModel.paysSingly`, which settles which pack, if any, the request names; nothing is
   sent by it. What the sheet shows of a pack it reads off the schedule's view model, whose own task reads
@@ -5645,7 +5942,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `viewModel.endReads()` when they leave the screen.
   `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)]`: a drag that leaves
   "Request sent" below its whole height calls `viewModel.finishRequest()`, which clears the request and
-  leads on to My sessions once, as Done does.
+  leads on to My sessions once, as Done does (superseded 2026-12-16, the improvements round: it calls
+  `host.finish()`, the sheet's leaving).
   `[lily/Features/Coaches/Views/SessionOpenCard.swift:SessionOpenCard.body]`: a tap on a card calls the
   caller's `onOpen`: on My sessions `MySessionsViewModel.open(_:)`, which appends
   `SessionDestination(booking:role: .booker)` to `AppNavigation.coachesPath`; on the Coaching pane
@@ -5682,14 +5980,16 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.body]`: the sheet's `onDismiss` calls
   `viewModel.requestSheetGone()`, which leads on with a booking that waited for the sheet to go (the landing on
   My sessions, one turn later) and logs it under `LogCategory.coaches`
-  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)) (superseded 2026-12-16, the improvements round: the page has no
+  sheet; the presenter's `onDismiss` is `host.sheetGone`, [`../State/EGM.md`](../State/EGM.md)).
   `[lily/Features/Coaches/Views/CoachStartsPage.swift:CoachStartsPage.takeUp]` writes the page's own `drawn`
   when its week's starts changed or the pages came to stand;
   `[lily/Features/Coaches/Views/CoachWeekPager.swift:CoachWeekPager.stand(on:)]` and the pager's phase and slide
   handlers write its `stands`; `CoachStartsRows` writes its `scrolledUnder` as the rows scroll, and its pull to
   refresh calls `model.reload()`; none of them logs or reports.
   `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.reveal(_:on:)]` scrolls the root's scroll
-  view to an opened fold's first card.
+  view to an opened fold's first card (since 2026-12-15, the improvements round, in the next drawn frame where
+  motion is allowed, through the view's own `FrameAfter`).
   `[lily/Features/Coaches/Views/CoachProfileFields.swift:CoachPlaceFields.body]`: the field losing the focus
   calls `editor.settleAreaSearch()`, which may put the area's name back into the draft's search words and asks
   nothing; the map row's task still asks one reverse geocode per chosen spot (`editor.nameArea()`), whose answer
@@ -5698,10 +5998,37 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   starts one main-actor `Task` each time the pages come to stand; it writes the pager's scroll position only
   where the model moved on during the slide that just ended, and nothing otherwise.
   `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)]` no longer calls
-  `viewModel.finishRequest()` for a drag on "Request sent" while a first message is on its way: such a drag
+  `viewModel.finishRequest()` (since 2026-12-16, the improvements round, `host.finish()`) for a drag on "Request
+  sent" while a first message is on its way: such a drag
   writes the sheet's own `height` alone. `MySessionsView`'s and the Coaching pane's columns write nothing new:
   the release of a held height is state of the shared modifier
   (`lily/Core/UI/Layout/CardsSettle.swift`). None of these logs or reports.
+- The views of 2026-12-15 (the improvements round: the folds) add no request, no disk access and no log line.
+  `[lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.body]` writes the view model's folds
+  as before (`toggle(_:)`, `showMore(of:)`, `showLess(of:)`, each of which still offers the coaches of the cards that
+  came into view to the fetch-ahead); `settling(_:)` only puts "Show more" and "Show less" in an animation's
+  transaction. `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.reveal(_:on:)]` scrolls the root's
+  scroll view, at once where nothing may move and otherwise from the view's `FrameAfter`, which waits for the next
+  drawn frame on a display link of its own and holds one piece of work at most
+  (`lily/Core/UI/Layout/FrameAfter.swift:FrameAfter.run`, [Layout](../../../Core/UI/Layout/EGM.md)).
+- The views of 2026-12-16 (the improvements round: the request's sheet) send no request of their own, read no disk and
+  log nothing; what the host logs and when it leads on is [`../State/EGM.md`](../State/EGM.md).
+  `[lily/Features/Coaches/Views/RequestSheetPresenter.swift:RequestSheetPresenter]`: the sheet's binding, cleared by
+  the system, calls `host.dismissed()`, and the sheet's `onDismiss` calls `host.sheetGone()`, after which the host may
+  lead the caller on. `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.page]`,
+  `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.dragged(to:)]` and
+  `[lily/Features/Coaches/Views/PackRequestSheet.swift:PackRequestSheet.body]`: Done, and on a session's sent page a
+  drag that leaves it below its whole height, call `host.finish()`; Cancel calls `dismiss()`; the submits are the view
+  models', as before. `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.askForPack(_:of:from:)]`: after
+  its log line, `dependencies.packSheet.raise(_:)` with a view model made for the tap; the page's `.onChange(of:
+  viewModel.coach)` calls `takeDown(outdatedBy:)`, and its `.onChange(of: viewModel.isGone)` calls
+  `takeDown(goneCoach:)` and then `dismiss()`.
+  `[lily/Features/Coaches/Views/SessionsLandingReveal.swift:SessionsLandingReveal]` scrolls the root's scroll view
+  once a landing at most, from a `FrameAfter` of its own, and first calls `shown`, which on My sessions is
+  `AppNavigation.coachesRequestShown()` and clears `coachesLandedFor`.
+  `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.body]` presents nothing and writes nothing
+  new; `[lily/Features/Coaches/Views/CoachesTab.swift:CoachesTab.body]` presents the two sheets and reads the two
+  hosts through the presenter alone.
 
 ## Verification
 
@@ -6196,7 +6523,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   (`aRequestThatLandsSaysSoOnItsSheetAndDoneLeadsOnOnce`, `aSwipeDownOnRequestSentLeadsOnToo`,
   `doneWaitsForAFirstMessageThatIsOnItsWay`, `aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`,
   `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`: when `CoachRequestSheet` holds `sent`, what Done
-  and a swipe come to and that they lead on once, and what the sheet's lock reads; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`). "Say hello":
+  and a swipe come to and that they lead on once, and what the sheet's lock reads; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`;
+  superseded 2026-12-16, the improvements round: the first of these names is now
+  `aRequestThatLandsSaysSoOnItsSheet`, `aSwipeDownOnRequestSentLeadsOnToo` is gone, and what Done and a swipe come
+  to is pinned on the host, `RequestSheetHostTests`). "Say hello":
   `RequestSentModelTests` (`aReadyLineGoesToTheCoachOnceAndThenStandsAsSent`,
   `theFieldsTextGoesAsOneMessageAndTheFieldClears`, `aMessageThatDidNotGoKeepsItsWordsAndGoesAgainUnderItsId`,
   `aSendWhileOneIsOutIsDropped`, `wordsTypedWhileAMessageWasOnItsWayStay`,
@@ -6736,7 +7066,8 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   right (to be tried on a phone); the fade the rows end in above the bar; the request sheet's growth as
   motion, a swipe down on "Request sent" (pinned in `RequestSheetHeightTests` and
   `CoachScheduleRequestTests` alone; since 2026-12-14 in `CoachScheduleLandingTests`, where the two tests of
-  the landing moved), a drag on a sheet that holds the choice of a pack, or any of these
+  the landing moved; since 2026-12-16, the improvements round, in `RequestSheetHostTests` and
+  `RequestSheetPresenterTests`), a drag on a sheet that holds the choice of a pack, or any of these
   with Reduce Motion on; a card leaving its section as motion on either pane, or the next session's card
   changing hands; a mark on two lines, the stacked forms of `CardButtonsRow` and `SessionActionRow`, or a
   card's press feedback; "Show more" and "Show less" under an opened fold, a pane that is a folded heading
@@ -6760,7 +7091,10 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   `CoachScheduleLandingTests` (`aSwipeDownOnRequestSentLeadsOnToo`,
   `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`,
   `aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone`) and, through the composition root,
-  `AppDependenciesRequestSentTests.aRequestFromTheSchedulePageLandsOnMySessions`. The cards' layout:
+  `AppDependenciesRequestSentTests.aRequestFromTheSchedulePageLandsOnMySessions`. (Superseded 2026-12-16, the
+  improvements round: `aSwipeDownOnRequestSentLeadsOnToo` and
+  `aRequestThatWentThroughWhileItsSheetWasLeavingLeadsOnOnceItHasGone` are gone with the rule they pinned; the
+  entry of that date names the suite as it is.) The cards' layout:
   `CardControlLayoutTests` (`lilyTests/UI/CardControlLayoutTests.swift`:
   `aCapsulesTapRoomTakesNoRoomInTheLayout`, `everyCapsuleIsOneHeightWithAGlyphOrWithout`,
   `theCircleIsLaidOutAsTheCircleItDraws`, `theToolChipsAreOneHeight`, `atTheLargestSizeAMarkHasARowOfItsOwn`,
@@ -6841,3 +7175,90 @@ week's arrow are two slides with a stand of about 0.36 s between them.
   sent" while a first message is on its way; a notice tapped while the request's sheet stands. Motion is
   asserted by no test. Not seen on a phone: the week drags' settle, which the films show in jumps and the
   pager's own offsets do not (`shots/films3/T6-weeks-README.txt`).
+- The folds (2026-12-15, the improvements round), under `./scripts/ci.sh unit`; this entry names what pins the facts
+  and records no run. `FoldedSessionsSectionTests` (`lilyTests/Coaches/FoldedSessionsSectionTests.swift`) is hosted:
+  the section stands on a drawn page, in a column that settles on `foldedCards(in:)` as the pane's does, and each
+  height it is laid out at is recorded. `aFoldedSectionIsItsHeadingAndAnOpenedOneTakesItsRoomInOneStep` (folded, the
+  heading's height alone; opened, the heading, a gap and its cards a gap apart, at once; folded again in one step: no
+  height between the two is laid out), `showMoreAndShowLessGiveTheSectionItsRoomInOneStep` (a batch more over the
+  controls and the first batch again, each in one step) and `aSecondTapBeforeTheFirstHasRunOutLeavesTheSectionFolded`:
+  the view model's `toggle(.past)` twice, 100 ms apart, ends with the section folded, showing no session, the column
+  holding no card of it, and as tall as its heading. That test changes the model and taps nothing. On film
+  (`films/fold-double-tap/README.txt` of the round's reviews folder (`2026-12-15-improvements`), read in
+  `judge-folds.md` there) a second tap 0.1 s after the first changed nothing, the heading having left the finger as
+  the page rose, and the fold rested open. Both stand: two changes that reach the model end folded, and a second tap
+  that no longer finds the heading changes nothing; neither is a rule that a second tap is ignored. The model's own
+  rule is `ListFoldTests.twoTapsInARowEndWhereTwoTapsAlwaysEnd` (`lilyTests/UI/ListFoldTests.swift`). The column's
+  value: `MySessionsFoldTests.theColumnIsToldWhichFoldedCardsAreDrawn` (no card of a folded section; an opened one's
+  first batch, more after "Show more", the first batch again after "Show less"; the sections in their order), beside
+  the suite's `whatWasCalledOffAndWhatIsOverStartFolded`, `anOpenSectionShowsItsSessionsABatchAtATime` and
+  `aSessionCancelledJoinsTheFoldedSectionBehindItsHeading`. The frame: `FrameAfterTests`
+  (`lilyTests/UI/FrameAfterTests.swift`: `theWorkRunsOnceInALaterFrame`, `aLaterCallDropsTheWorkThatWaited`,
+  `cancelledWorkDoesNotRun`). The settle itself: the hosted `CardsSettleTests` the last wave's entry names. Read off
+  the code and pinned by no test: that `MySessionsView` joins `foldedCards(in:)` to its column's value and asks
+  `reveal` through `FrameAfter` (the hosted suite hands the section a `reveal` that does nothing), the chevron's turn,
+  the clip and its room, and the one frame under Reduce Motion.
+- On screen (2026-12-15, the improvements round: the folds); no walk is new or changed, and motion is asserted by no
+  test. The walks that open a fold are the ones the entries above name (`openSessionsFold(_:)`,
+  `testPastStandsFoldedAndACardsActionsAreOneFamily`, `testAClosedFoldLeavesThePageAtItsNewEnd`); "Show more" and
+  "Show less" under an opened fold are still walked by none. The record of the motion is the films, each
+  `films/<name>/README.txt` of the round's reviews folder (`2026-12-15-improvements`) with its numbers: `fold-open`,
+  `fold-close`, `fold-open-scrolled`, `fold-close-scrolled`, `fold-open-long`, `fold-close-long`,
+  `fold-open-reduce-motion`, `fold-close-reduce-motion`, `fold-double-tap`, `show-more` and `show-less`; as the
+  round's brief gives them, the largest step is about 16 pt, and the long close's 563.7 pt run in step
+  (`films/fold-close-long/README.txt`). Known, for the phone (`judge-folds.md`): a slower second tap by hand lands
+  where the first card's rows then stand, the heading having risen with the page, and it is to be tried that it opens
+  no session's page. Left as they are, in one frame: Coaching's "Recent sessions", Activity's "Show more" and the
+  sport picker's fold, with `ShowMoreControls` forcing that frame.
+- The request's sheet (2026-12-16, the improvements round), under `./scripts/ci.sh unit`; this entry names what pins
+  the facts and records no run. Of this directory's views, hosted: `RequestSheetPresenterTests`
+  (`lilyTests/Coaches/RequestSheetPresenterTests.swift`: `aSheetRaisedAndTakenDownRunsNoBodyOfTheViewItHangsFrom`, a
+  sheet raised and lowered on a host while the body of the view it hangs from runs no further time;
+  `aSheetTheSystemTakesDownIsToldToItsHost`, the host hearing that its sheet was dismissed and then that it has gone)
+  and `SessionsLandingRevealTests` (`lilyTests/Coaches/SessionsLandingRevealTests.swift`:
+  `aLandingMadeForARequestBringsItsSectionToTheTop`, the heading at the top of the page's room with the gap over it,
+  said once; `anOrdinaryVisitScrollsNowhere`; `aSectionThatArrivesLaterIsShownThen`, once). The rule
+  `landedSection(in:)` reads: `SentRequestTests` (`aRequestIsShownInTheSectionItsCardStandsIn`,
+  `aRequestWhoseCardHasNotArrivedAsksForNothingYet`; [`../Models/EGM.md`](../Models/EGM.md)). What the sheets read of
+  their host and when the caller is led on is pinned where it is decided: `RequestSheetHostTests`,
+  `PackSheetHostTests` and `RequestSheetYieldTests` ([`../State/EGM.md`](../State/EGM.md));
+  `CoachScheduleLandingTests` (`aRequestThatWentThroughAfterItsPageClosedLeadsOnAtOnce`,
+  `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce`, `aRequestTheSheetCannotBeRaisedForIsLetGo`) and
+  `CoachScheduleRequestTests.aRequestThatLandsSaysSoOnItsSheet` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md));
+  `AppNavigationRequestSheetTests` (`lilyTests/Navigation/`); and, through the composition root,
+  `AppDependenciesRequestSentTests` (`aRequestFromTheSchedulePageLandsOnMySessions`,
+  `theCallerIsLedOnUnderASheetThatStays`, `aSwipeBeforeTheSheetStoodWholeLandsOnceItHasGone`,
+  `aNoticeTappedWhileTheRequestsSheetStandsLowersIt`). Read off the code and pinned by no test: that `CoachesTab`
+  hangs both sheets outside `.id(navigation.coachesStack)`, that the two sheets read `host.sent` and call
+  `host.finish()` and the session's reads `host.isHeld`, that `CoachPageView` asks the pack's host to take its sheet
+  down, and that `MySessionsView` names the two places and hands `coachesRequestShown` to the reveal.
+- On screen (2026-12-16, the improvements round: the request's sheet; `./scripts/ci.sh ui`); this entry names what the
+  walks look at and records no run of them. `passRequestSent(with:sayingHello:)`
+  (`lilyUITests/LilyUITestCase+RequestSent.swift`), which every booking walk that sends a request passes through
+  (`LilyCoachBookingTests` and its `+RequestSent`, `+Venue`, `+Withdrawal` and `+Packs` files): after what the sent
+  page says and, on a phone, its whole height, and before Done is tapped,
+  `assertMySessionsStandsUnderTheSheet(leaving: "Pick a time")` asserts that the tab's root stands under the sheet
+  with My sessions showing and that no navigation bar is titled "Pick a time", Done still there; then Done is tapped
+  and goes, My sessions shows, and the request's card under `sessions-waiting` exists and becomes hittable, with no
+  scroll. `passPackRequestSent(with:sessions:)` is private to `lilyUITests/LilyCoachesTests+Packs.swift`, not in the
+  shared file: the same assertion before Done, with no navigation bar titled with the coach's name, then Done, the
+  tab's root and My sessions showing; `testAPlayerAsksForAPackOfTenAndItWaitsUnderMyPacks` then finds the request
+  under "My packs" and waits until it is hittable. Of the round no UI test walks: the sheet's leaving as motion; a
+  swipe down on a sent page, or Done tapped before the sheet stood whole; a notice or a link while a request's sheet
+  stands, a form taken down with its coach's page, or an answer that arrives after either (unit tests alone); any of
+  it with Reduce Motion on or on a regular width.
+- The request's sheet on film and what is known for the phone (2026-12-16, the improvements round); the numbers are
+  the round's brief's, measured on the simulator in a debug build, and none is a pass. From Done's tap: the sheet's
+  first movement at +0.17 to +0.20 s and My sessions standing at +0.50 to +0.54 s (the committed build: +1.53 s,
+  cutting in after a bare "Pick a time"); after a swipe: the sheet gone at +0.39 s and My sessions standing at +0.69
+  s; an early Done, 0.48 s after the answer: +0.87 s and +1.25 s, with no black frame. The films, each
+  `films/<name>/README.txt` of the round's reviews folder (`2026-12-15-improvements`): `request-sent-done`,
+  `request-sent-swipe`, `request-sent-done-early`, `request-sent-growth`, `request-sent-done-reduce-motion`,
+  `request-sent-done-ipad`, `request-sent-growth-ipad`, `pack-sent-done` and `pack-sent-swipe`, read in
+  `judge-request-sheet.md` and `review-request-sheet.md` there. Known, and to be looked at on the phone: a Done tapped
+  while the landing's work runs (about 0.6 s on the simulator) waits for it; after a swipe the sheet's top stands 0.15
+  to 0.39 s at the foot of the screen (the system ends the drag in one main-thread turn before its finishing
+  animation; the app's share of that turn was the tab's body running again, which `RequestSheetPresenter` removed); on
+  a regular width the page behind the form sheet changes in one frame, dimmed; VoiceOver and the keyboard shortcuts
+  under the sheet were not checked; and the raising interfaces still name the two view models (`RequestSheetRaising`,
+  `PackSheetRaising`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md)).

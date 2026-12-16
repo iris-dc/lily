@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import lily
 
 /// A `PackRepository` over the fake whose request, close and withdrawal can each be parked between the backend's
@@ -95,8 +96,15 @@ struct PlayerPackHarness {
     let cache: InMemoryCoachCache
     /// What the device keeps for a caller across sheets and launches.
     let snapshots = InMemoryListSnapshotStore()
-    /// What a sheet handed on when it led on.
-    let done = Recorded<SessionPack>()
+    /// Where "Get a pack" stands: the host the Coaches tab presents it from, over the two ways it leads a
+    /// caller on, with the wait for the sent page to stand held until a test releases it.
+    let sheet: PackRequestSheetHost
+    let growth = HeldSleep()
+    /// The frame an early Done gives the landing, held until a test lets it pass.
+    let frames = HeldSleep()
+    /// The requests the caller was led on with under the sheet, and with no sheet up.
+    let ledOnUnderSheet = Recorded<SentRequest>()
+    let ledOn = Recorded<SentRequest>()
     let coach = Coach.fixture(offers: [lesson])
 
     init() {
@@ -111,6 +119,11 @@ struct PlayerPackHarness {
                             logger: logger,
                             tryAgainDelay: .zero)
         cache = InMemoryCoachCache(logger: logger)
+        sheet = RequestSheetHost(logger: logger,
+                                 sleep: { [growth] in try await growth.sleep(for: $0) },
+                                 frame: { [frames] in try? await frames.sleep(for: .zero) },
+                                 leadsOnUnderSheet: ledOnUnderSheet.record,
+                                 leadsOn: ledOn.record)
         coaches.coaches = [coach.id: coach]
     }
 
@@ -149,7 +162,21 @@ struct PlayerPackHarness {
                              writer: writer,
                              packs: store,
                              logger: logger,
-                             onDone: done.record)
+                             sheet: sheet)
+    }
+
+    /// "Get a pack" raised on the tab's sheet, as the tap on a pack's row leaves it.
+    func makeRaisedRequest(pack: OfferPack = .fixture()) -> PackRequestViewModel {
+        let viewModel = makeRequestViewModel(pack: pack)
+        sheet.raise(viewModel)
+        return viewModel
+    }
+
+    /// The sent page stands: the wait for it ends, and what it held back has run.
+    func letTheSheetStandWhole() async {
+        await settle { !growth.held.isEmpty }
+        growth.release()
+        await drain()
     }
 
     /// "My packs" with its ways out, or without them for a list that leads nowhere.

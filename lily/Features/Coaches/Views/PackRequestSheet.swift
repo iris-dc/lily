@@ -1,18 +1,20 @@
 import SwiftUI
 
-/// "Get a pack", the one sheet of a coach's page: who the pack is asked of and for which offer, how many sessions
-/// for how much and what that saves, three plain lines about how a pack works, and the one button. The view model
-/// sends the request; a refusal shows in the popup mounted here. Once the request went through, the sheet turns
-/// into "Request sent" (`PackRequestSentPage`) in one fade; Done there, or a swipe down, closes it, and the view
-/// model leads on.
+/// "Get a pack", asked on a coach's page: who the pack is asked of and for which offer, how many sessions for
+/// how much and what that saves, three plain lines about how a pack works, and the one button. The view model
+/// sends the request; a refusal shows in the popup mounted here. Once the request went through, the sheet is
+/// its host's (`RequestSheetHost`, which the Coaches tab presents it from) and turns into "Request sent"
+/// (`PackRequestSentPage`) in one fade; Done there, or a swipe down, closes it over where the host led the
+/// caller on to under it.
 struct PackRequestSheet: View {
+    let host: PackRequestSheetHost
     let viewModel: PackRequestViewModel
     let errorCenter: ErrorCenter
     @Environment(\.dismiss) private var dismiss
 
     private typealias Copy = AppBranding.Coaches.PlayerPacks
 
-    private var isSent: Bool { viewModel.sent != nil }
+    private var isSent: Bool { host.sent != nil }
 
     var body: some View {
         NavigationStack {
@@ -35,16 +37,11 @@ struct PackRequestSheet: View {
             .tint(Color.lilyAccent)
         }
         .lilyFormSheet(errorCenter: errorCenter, lockedWhile: viewModel.isRequesting)
-        // However the sheet goes (Done, a swipe, Cancel, the page under it), the view model hears of it once.
-        .onDisappear { viewModel.sheetClosed() }
     }
 
     @ViewBuilder private var page: some View {
-        if let sent = viewModel.sent {
-            PackRequestSentPage(pack: sent) {
-                viewModel.sheetClosed()
-                dismiss()
-            }
+        if let sent = host.sent {
+            PackRequestSentPage(pack: sent) { host.finish() }
         } else {
             form
         }
@@ -117,27 +114,14 @@ struct PackRequestSheet: View {
     }
 }
 
-extension View {
-    /// Presents "Get a pack" for `model` as the sheet of a page on a stack, and closes it when `coach`, the coach
-    /// as that page now reads them, no longer offers the pack a request still to send asks for: the page behind
-    /// shows what they offer instead.
-    func packRequestSheet(_ model: Binding<PackRequestViewModel?>,
-                          following coach: Coach?,
-                          errorCenter: ErrorCenter) -> some View {
-        sheet(item: model) { PackRequestSheet(viewModel: $0, errorCenter: errorCenter) }
-            .onChange(of: coach) { _, fresh in
-                if model.wrappedValue?.isOutdated(by: fresh) == true { model.wrappedValue = nil }
-            }
-    }
-}
-
 #Preview {
     let dependencies = AppDependencies.makeMock()
     let coaches = MockCoachFixtures.coaches(now: .now, callerIsCoach: false)
     if let marta = coaches[MockCoachFixtures.martaID], let offer = marta.offers.first, let pack = offer.listedPacks.first {
         Color.clear
             .sheet(isPresented: .constant(true)) {
-                PackRequestSheet(viewModel: dependencies.makePackRequestViewModel(coach: marta, offer: offer, pack: pack),
+                PackRequestSheet(host: dependencies.packSheet,
+                                 viewModel: dependencies.makePackRequestViewModel(coach: marta, offer: offer, pack: pack),
                                  errorCenter: dependencies.errorCenter)
             }
     }
