@@ -175,7 +175,7 @@ final class CoachDoor {
     /// Whether the Coaches root is what the caller looks at: the tab is the one on screen, nothing is pushed on
     /// its stack and the profile sheet is not over it.
     private var isOnRoot: Bool {
-        navigation.selectedTab == .coaches && navigation.coachesPath.isEmpty && !navigation.isProfilePresented
+        navigation.showsCoachesRoot && !navigation.isProfilePresented
     }
     /// Whether the backend's answer changes what the caller sees: the pane for a coach, the flow for someone
     /// who is none.

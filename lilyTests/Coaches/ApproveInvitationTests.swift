@@ -11,7 +11,7 @@ struct ApproveInvitationTests {
 
     /// The invitation for Piotr on Saturday at 10:00, over what the coach has stored.
     private func makeInvitation(usual: String? = nil) -> ApproveInvitation {
-        ApproveInvitation(greeting: Self.greeting, particulars: ["Piotr", "Saturday", "10:00"], usualText: usual)
+        ApproveInvitation(greeting: Self.greeting, name: "Piotr", when: ["Saturday", "10:00"], usualText: usual)
     }
 
     private func format(in zone: TimeZone = CoachTime.berlin) -> SessionTimeFormat {
@@ -20,11 +20,11 @@ struct ApproveInvitationTests {
         return SessionTimeFormat(locale: Locale(identifier: "en_GB"), calendar: calendar)
     }
 
-    /// A request Piotr Nowak made of the caller's coach.
-    private func request(at start: Date) -> Booking {
+    /// A request Piotr Nowak, or whoever is named, made of the caller's coach.
+    private func request(at start: Date, by name: String = "Piotr Nowak") -> Booking {
         Booking.fixture(coach: .fixture(id: TestFixtures.user.id),
                         bookerId: "u-piotr",
-                        bookerName: "Piotr Nowak",
+                        bookerName: name,
                         startsAt: start)
     }
 
@@ -77,6 +77,49 @@ struct ApproveInvitationTests {
         #expect(first.usualPart == nil && !first.offersSavingUsual, "without a second line there is nothing to keep")
         first.text = "\(line)\n\nCourt 3 is ours."
         #expect(first.usualPart == "Court 3 is ours." && first.offersSavingUsual)
+    }
+
+    /// A short first name stands inside ordinary words: a line of the coach's own that holds such a word names
+    /// nobody and is kept, in a text of one line too. The name as a word of its own still marks the line as
+    /// the person's, in whatever letter case.
+    @Test(arguments: [("Tim Nowak", "Please be on time and bring water."),
+                      ("Al Green", "We play with a soft ball, also indoors.")])
+    func aNameInsideAnotherWordNamesNobody(booker: String, line: String) throws {
+        let saturday = request(at: CoachTime.instant("2026-12-12", "10:00"), by: booker)
+        var invitation = ApproveInvitation(booking: saturday, usualText: nil, format: format())
+        let name = try #require(invitation.name)
+
+        invitation.text = "\(line)\nWe meet at the clubhouse door."
+        #expect(invitation.usualPart == invitation.text && invitation.offersSavingUsual, "\(name)")
+        invitation.text = line
+        #expect(invitation.usualPart == line && invitation.offersSavingUsual, "one line of the coach's own is one to keep")
+
+        invitation.text = "\(name), be on time!\nWe meet at the clubhouse door."
+        #expect(invitation.usualPart == "We meet at the clubhouse door.")
+        invitation.text = "Be on time, \(name.lowercased())\nWe meet at the clubhouse door."
+        #expect(invitation.usualPart == "We meet at the clubhouse door.")
+    }
+
+    /// Return pressed inside the generated line leaves it the line for this person, over two lines: every line
+    /// down to the first that says neither whom nor when is left out, a blank one between them too.
+    @Test func theGeneratedLineBrokenInTwoIsNeverKept() {
+        var invitation = makeInvitation()
+
+        invitation.text = "Hi Piotr,\nsee you on Saturday at 10:00.\nBring water.\nSaturday mornings are cold."
+        #expect(invitation.usualPart == "Bring water.\nSaturday mornings are cold." && invitation.offersSavingUsual)
+        invitation.text = "Hi Piotr,\n\nsee you on Saturday at 10:00."
+        #expect(invitation.usualPart == nil && !invitation.offersSavingUsual, "nothing of the coach's own was written")
+    }
+
+    /// The generated line under a line of the coach's own, or after their words on one line, is cut out where
+    /// it stands; what the coach wrote around it is theirs.
+    @Test func theGeneratedLineIsLeftOutWhereverItStands() {
+        var invitation = makeInvitation()
+
+        invitation.text = "Looking forward to it!\n\(Self.greeting)\nBring water."
+        #expect(invitation.usualPart == "Looking forward to it!\nBring water." && invitation.offersSavingUsual)
+        invitation.text = "Looking forward to it! \(Self.greeting)"
+        #expect(invitation.usualPart == "Looking forward to it!")
     }
 
     /// A first line written afresh says neither whom nor when; while the stored usual text still ends the

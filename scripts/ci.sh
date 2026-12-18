@@ -14,18 +14,24 @@ IPAD_UI_TEST_CLASS="LilyIPadTests"
 IPAD_UI_TESTS="$UI_TARGET/$IPAD_UI_TEST_CLASS"
 # What every UI test class derives from (the base itself derives from XCTestCase); lint lists the classes by it.
 UI_BASE_CLASS="LilyUITestCase"
-# The iPhone UI classes grouped into shards of roughly equal running time (about 18 minutes of tests each on a Mac;
-# the GitHub runner takes two to three times as long), so no job nears its timeout as the suite grows; a new class
-# joins the lightest shard. The measured timings and the one-job history are in
+# The iPhone UI classes grouped into shards of roughly equal running time (at most about 18 minutes of tests each on
+# a Mac; the GitHub runner takes two to three times as long, and its job ends at 60 minutes), so no job nears its
+# timeout as the suite grows. A shard is whole classes: a new class joins the lightest shard, and a class that
+# outgrows about 16 minutes is split in two (the coach's walks are LilyCoachingTests and LilyCoachSetupTests, the
+# player's LilyCoachBookingTests and LilyCoachSessionsTests). The measured timings and the one-job history are in
 # docs/notes/build-test-and-simulator.md. Lint checks that every test class under lilyUITests/ (whatever its name,
 # see ui_test_classes) is in exactly one shard, that the iPad class is in none, and that the workflow's matrix lists
 # every shard.
 UI_SHARDS=(
-  "LilyChatTests LilyDiscoverTests LilyPeopleTests"
-  "LilyTournamentTests LilySignInTests LilyStateTests"
-  "LilyEventEditTests LilyRosterTests LilyLanguageTests LilyGroupChatTests"
-  "LilySmokeTests LilyGroupsTests LilySettingsTests"
-  "LilyProfileTests LilyCoachingTests LilyCoachesTests LilyCoachBookingTests LilyCoachReviewTests"
+  "LilyChatTests LilyPeopleTests"
+  "LilyTournamentTests LilyGroupChatTests"
+  "LilyEventEditTests LilySignInTests LilyLanguageTests"
+  "LilySmokeTests LilySettingsTests"
+  "LilyGroupsTests LilyProfileTests LilyCoachReviewTests"
+  "LilyCoachSetupTests"
+  "LilyCoachingTests LilyDiscoverTests"
+  "LilyCoachSessionsTests LilyCoachesTests"
+  "LilyCoachBookingTests LilyRosterTests LilyStateTests"
 )
 RESULTS_DIR="${RESULTS_DIR:-build/results}"
 DERIVED_DATA="${DERIVED_DATA:-build/DerivedData}"

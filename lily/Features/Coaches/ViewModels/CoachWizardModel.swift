@@ -35,20 +35,24 @@ final class CoachWizardModel: WizardControlling {
     private let pristine: CoachDraft
     private let logger: any Logging
     private let onDone: @MainActor (Coach) -> Void
+    private let onCoaching: @MainActor () -> Void
     private let onSchedule: @MainActor () -> Void
     private var hasClosed = false
 
-    /// `onDone` leads on the moment the caller is a coach, under the end while it stands; `onSchedule` opens the
-    /// coach's schedule for a new coach who leaves the end that way.
+    /// `onDone` leads on the moment the caller is a coach, under the end while it stands. A new coach who
+    /// leaves the end by one of its ways is led to what that way names, whatever came to stand under the flow
+    /// meanwhile: `onCoaching` to the Coaching pane, `onSchedule` to the coach's schedule over it.
     init(editor: CoachProfileEditor,
          logger: any Logging,
          notifications: NotificationsViewModel? = nil,
          onDone: @escaping @MainActor (Coach) -> Void,
+         onCoaching: @escaping @MainActor () -> Void = {},
          onSchedule: @escaping @MainActor () -> Void = {}) {
         self.editor = editor
         self.logger = logger
         self.notifications = notifications
         self.onDone = onDone
+        self.onCoaching = onCoaching
         self.onSchedule = onSchedule
         pristine = editor.draft
         logger.info(.coaches, "Coach wizard begun")
@@ -163,13 +167,17 @@ final class CoachWizardModel: WizardControlling {
         }
     }
 
-    /// The end's ways on: the shell leaves, over the pane `onDone` already led to, and a coach who asked for
-    /// the schedule finds it open. Only from the end, and once.
+    /// The end's ways on: the shell leaves, onto what the way names. `onDone` led to the Coaching pane at the
+    /// submit, but a link or a notice may have landed under the flow since, so each way leads there itself.
+    /// Only from the end, and once.
     func finish(_ exit: CoachWizardExit) {
         guard isDone, !isLeaving else { return }
         isLeaving = true
         logger.info(.coaches, "Coach wizard left for \(String(describing: exit))")
-        if exit == .schedule { onSchedule() }
+        switch exit {
+        case .coaching: onCoaching()
+        case .schedule: onSchedule()
+        }
     }
 
     /// The presenter reports the flow's one real dismissal; a flow that made no coach logs abandoned, once.

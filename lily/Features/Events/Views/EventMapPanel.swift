@@ -9,15 +9,24 @@ struct EventMapPanel: View {
     let events: EventListViewModel
     let host: EventsMapHost
     let onDismiss: () -> Void
-    /// The entry on the shown page, by its id: a reload may reorder the spot, and the page must not change hands.
-    @State private var shownID: MapEntry.ID?
+    /// The entry on the shown page, by its id from the panel's first frame: a reload may reorder the spot or put
+    /// another entry first, and the page must not change hands.
+    @State private var selection: MapPanelSelection
     @State private var isExpanded = false
     @State private var axisLock = DragAxisLock()
+
+    init(stack: EventMapStack, events: EventListViewModel, host: EventsMapHost, onDismiss: @escaping () -> Void) {
+        self.stack = stack
+        self.events = events
+        self.host = host
+        self.onDismiss = onDismiss
+        _selection = State(initialValue: MapPanelSelection(openingOn: stack))
+    }
 
     private var count: Int { stack.entries.count }
 
     var body: some View {
-        let shown = stack.index(ofShown: shownID)
+        let shown = selection.index(in: stack)
         let window = MapPanelPaging.window(around: shown, count: count)
         MapPanelPagesRow(count: count, shown: shown, first: window.lowerBound, axisLock: axisLock, onShow: show) {
             ForEach(Array(stack.entries[window].enumerated()), id: \.element.id) { offset, entry in
@@ -53,6 +62,6 @@ struct EventMapPanel: View {
     }
 
     private func show(_ index: Int) {
-        shownID = stack.entries[min(max(index, 0), count - 1)].id
+        selection.show(index, in: stack)
     }
 }

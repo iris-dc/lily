@@ -20,6 +20,7 @@ itself and needs no fetch. A tournament that is gone or unreachable reaches the 
 ```swift
 init(tournaments: any TournamentRepository,
      navigation: AppNavigation,
+     places: any PlaceKeeping,   // since 2026-12-18: lily/Core/Navigation/Interfaces/PlaceKeeping.swift
      errorCenter: ErrorCenter,   // lily/Core/Errors/ErrorCenter.swift
      logger: any Logging)
 ```
@@ -28,7 +29,8 @@ init(tournaments: any TournamentRepository,
   `@discardableResult func open(tournamentID: String, matchID: String?, from source: String) async -> Bool`. Awaits
   `tournaments.tournament(id:)`, builds `TournamentDestination(id:name:matchID:preview:)` with `detail.tournament.name`
   and the whole `detail.tournament` as `preview`, calls `navigation.openFromNotification(destination)` and returns
-  `true`. Any thrown error returns `false`.
+  `true`. Any thrown error returns `false`, and so (2026-12-18) does an answer that came after the caller's
+  session.
 
 ## Invariants
 
@@ -43,8 +45,15 @@ init(tournaments: any TournamentRepository,
 - `[lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener.open(tournamentID:matchID:from:)]`:
   every other failure is both logged and reported, in that order; the log line names the tournament id and `source`,
   never the user. `source` is used only in that log line.
+- `[lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener.open(tournamentID:matchID:from:)]`:
+  the tournament and the popup are for the caller who tapped (2026-12-18). The place is taken before the fetch
+  (`places.stand()`); `places.isStillCaller(at:orDrop:)` is asked after it, before the destination is pushed
+  and, on a failure that is no cancellation, before the warning and the popup. A caller who signed out, or
+  signed out and in again, during the fetch gets neither: no page left on a tab for whoever signs in next, no
+  popup that is not theirs. Only the caller is asked, not the place: this is a landing. Until then both
+  followed the fetch unchecked (`docs/egm/lily/Core/Navigation/Interfaces/EGM.md`).
 - `[lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener]`: the class holds no state beyond its
-  four dependencies; repeated `open` calls are independent and the method is safe to call again after a failure.
+  five dependencies (four until 2026-12-18); repeated `open` calls are independent and the method is safe to call again after a failure.
 
 ## Side Effects
 
@@ -56,7 +65,9 @@ init(tournaments: any TournamentRepository,
   appends to `homePath`.
 - `[lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener.open(tournamentID:matchID:from:)]`:
   logging: `logger.warning(.tournaments, "Tournament <id> behind <source> is unavailable: <error>")` on a
-  non-cancellation failure (`LogCategory.tournaments`, `lily/Core/Logging/Interfaces/Logging.swift`).
+  non-cancellation failure (`LogCategory.tournaments`, `lily/Core/Logging/Interfaces/Logging.swift`) for the
+  caller who asked; a dropped answer is logged by the keeper at debug under `.cache`, as `Tournament <id>
+  behind <source> for a previous caller dropped` or `… for a session that ended dropped` (2026-12-18).
 - `[lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener.open(tournamentID:matchID:from:)]`:
   error popup: `errorCenter.report(error)` wraps the error as `AppError` and shows it
   (`lily/Core/Errors/ErrorCenter.swift`).
@@ -66,3 +77,6 @@ init(tournaments: any TournamentRepository,
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Tournaments`).
+- The caller's check (2026-12-18): `AwaitedAnswerCallerTests.aTournamentFetchedForAReminderOpensOnlyForTheCallerWhoTapped`
+  (`lilyTests/Navigation/AwaitedAnswerCallerTests.swift`); `TournamentOpenerTests` builds the opener over a
+  `ShellPlaceKeeper`. The merge gate of 2026-12-18.

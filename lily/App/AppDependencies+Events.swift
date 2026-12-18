@@ -59,12 +59,18 @@ extension AppDependencies {
                              identity: identity,
                              myGroups: myGroups,
                              groupRepository: groupRepository,
+                             roomOpener: makeRoomChatOpener(),
                              context: context,
                              errorCenter: errorCenter,
                              recorder: interactionRecorder,
                              logger: logger,
                              pushOptIn: pushCoordinator,
                              onChange: onChange)
+    }
+
+    /// What opens the chat behind an event or a tournament from its detail, for the caller who asked.
+    func makeRoomChatOpener() -> RoomChatOpener {
+        RoomChatOpener(groupRepository: groupRepository, myGroups: myGroups, places: places)
     }
 
     /// The pushed "Who's in" list behind the detail's People card; its own fetch, so any stack can push it by value.

@@ -30,7 +30,7 @@ extension CoachHarness {
 }
 
 /// The become-a-coach flow over a real profile editor and own-coach store on fakes, with what it led on to: the
-/// coach `onDone` was handed, and each time the schedule was asked for.
+/// coach `onDone` was handed, and each time the Coaching pane and the schedule were asked for.
 @MainActor
 struct CoachWizardHarness {
     let coach: CoachHarness
@@ -38,6 +38,7 @@ struct CoachWizardHarness {
     let location = FakeLocationService()
     let registrar = FakePushRegistrar()
     let done = Recorded<Coach>()
+    let coachings = Recorded<Bool>()
     let schedules = Recorded<Bool>()
 
     init() {
@@ -51,6 +52,7 @@ struct CoachWizardHarness {
                          logger: coach.logger,
                          notifications: coach.makeNotifications(registrar: registrar),
                          onDone: done.record,
+                         onCoaching: { [coachings] in coachings.record(true) },
                          onSchedule: { [schedules] in schedules.record(true) })
     }
 

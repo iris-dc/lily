@@ -49,8 +49,12 @@ nonisolated enum AppLocale {
 
     private static let state = Mutex(Context(language: nil))
 
+    /// A context for the current task alone, before the process's: how a test reads the app's own copy in a
+    /// language while every other test reads on in the process's.
+    @TaskLocal static var scoped: Context?
+
     static var current: Context {
-        state.withLock { $0 }
+        scoped ?? state.withLock { $0 }
     }
 
     /// The locale numbers, dates and plural rules follow.

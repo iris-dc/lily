@@ -73,22 +73,40 @@ struct AppDependenciesInviteLinkTests {
     private let flags = AppConfig.LaunchArguments.self
     private let runnersLink = "https://iskra.red/join#\(MockGroupChatFixtures.morningRunnersToken)"
 
-    /// `-open-url` hands the link over as a universal link would; anything that is no invite link is ignored.
-    @Test func openURLKeepsAnInviteLinkAndIgnoresAnythingElse() {
+    /// The mock root launched with `extra`, once the session check has answered and a link handed over with
+    /// the launch has been routed.
+    private func launched(_ extra: [String] = []) async -> AppDependencies {
+        let dependencies = makeMockDependencies(extraArguments: extra)
+        await dependencies.sessionController.restore()
+        await drain()
+        return dependencies
+    }
+
+    /// The same for a launch whose caller then signs in.
+    private func launchedSignedIn(with link: String) async -> AppDependencies {
+        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, link])
+        await settle(until: { dependencies.inviteLinks.pending != nil })
+        return dependencies
+    }
+
+    /// `-open-url` hands the link over as a universal link would, and it is kept once the session check has
+    /// answered; anything that is no invite link is ignored.
+    @Test func openURLKeepsAnInviteLinkAndIgnoresAnythingElse() async {
         let opened = makeMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        #expect(opened.inviteLinks.pending == nil, "the link waits for the session check")
+        await settle(until: { opened.inviteLinks.pending != nil })
         #expect(opened.inviteLinks.pending?.link.token == MockGroupChatFixtures.morningRunnersToken)
         #expect(opened.inviteLinks.needsSignIn(in: opened.sessionController.state), "the launch starts signed out")
 
-        #expect(makeMockDependencies().inviteLinks.pending == nil)
-        #expect(makeMockDependencies(extraArguments: [flags.openURL]).inviteLinks.pending == nil)
-        #expect(makeMockDependencies(extraArguments: [flags.openURL, "not a link"]).inviteLinks.pending == nil)
-        let elsewhere = makeMockDependencies(extraArguments: [flags.openURL, "https://example.com/join#x"])
-        #expect(elsewhere.inviteLinks.pending == nil)
+        #expect(await launched().inviteLinks.pending == nil)
+        #expect(await launched([flags.openURL]).inviteLinks.pending == nil)
+        #expect(await launched([flags.openURL, "not a link"]).inviteLinks.pending == nil)
+        #expect(await launched([flags.openURL, "https://example.com/join#x"]).inviteLinks.pending == nil)
     }
 
     /// The link survives the sign-in it waits behind, and a sign-out drops it with the rest of the session.
     @Test func theLinkWaitsThroughASignInAndGoesWithTheSession() async {
-        let dependencies = makeMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        let dependencies = await launched([flags.openURL, runnersLink])
 
         await dependencies.sessionController.signIn(with: .apple)
         let state = dependencies.sessionController.state
@@ -100,7 +118,7 @@ struct AppDependenciesInviteLinkTests {
 
     /// The join sheet over the mocks: the fixture chat the caller is not in enters Mine and opens on Chats.
     @Test func aLinkToTheFixtureChatJoinsItAndOpensIt() async throws {
-        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        let dependencies = await launchedSignedIn(with: runnersLink)
         await dependencies.myGroups.reload()
         let before = dependencies.myGroups.groups.count
         let pending = try #require(dependencies.inviteLinks.joinable(in: dependencies.sessionController.state))
@@ -122,7 +140,7 @@ struct AppDependenciesInviteLinkTests {
     /// Another link while the join sheet is up is a new presentation for that link: the root keys the sheet's
     /// content on the pending id, so the view model is built again and the chat shown is the second link's.
     @Test func aSecondLinkIsPreviewedInPlaceOfTheFirst() async throws {
-        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, runnersLink])
+        let dependencies = await launchedSignedIn(with: runnersLink)
         let state = dependencies.sessionController.state
         let first = try #require(dependencies.inviteLinks.joinable(in: state))
         let firstSheet = dependencies.makeJoinGroupChatViewModel(for: first.link) { _ in }
@@ -143,7 +161,7 @@ struct AppDependenciesInviteLinkTests {
     /// Someone already in the link's chat is handed it from Mine: no join is sent, so the chat's count stays.
     @Test func aLinkToAChatTheCallerIsInOpensItFromMine() async throws {
         let friday = "https://iskra.red/join#\(MockGroupChatFixtures.fridayPadelToken)"
-        let dependencies = await makeSignedInMockDependencies(extraArguments: [flags.openURL, friday])
+        let dependencies = await launchedSignedIn(with: friday)
         await dependencies.myGroups.reload()
         let before = dependencies.myGroups.groups
         let pending = try #require(dependencies.inviteLinks.joinable(in: dependencies.sessionController.state))

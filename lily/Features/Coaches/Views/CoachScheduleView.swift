@@ -28,7 +28,11 @@ struct CoachScheduleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBarOnCompact()
         .pinnedBottomBar {
-            CoachScheduleBar(start: viewModel.selectedStart, end: viewModel.selectedEnd, format: format, note: packNote) {
+            CoachScheduleBar(start: viewModel.selectedStart,
+                             end: viewModel.selectedEnd,
+                             format: format,
+                             note: barNote,
+                             isHeldBack: viewModel.awaitsItsRequest) {
                 viewModel.beginRequest()
             }
         }
@@ -42,10 +46,12 @@ struct CoachScheduleView: View {
         }
     }
 
-    /// Under the chosen session's hours: that it is taken from the caller's pack, where it is, and what the
-    /// pack has left, in the words the request's sheet says it in.
-    private var packNote: String? {
-        viewModel.chosenSessionPack.map { AppBranding.Coaches.PlayerPacks.fromYourPack(left: $0.remaining) }
+    /// Under the chosen session's hours: why Continue is off while the page's request is still out with its
+    /// sheet down; else that the session is taken from the caller's pack, where it is, and what the pack has
+    /// left, in the words the request's sheet says it in.
+    private var barNote: String? {
+        if viewModel.awaitsItsRequest { return Copy.requestOut }
+        return viewModel.chosenSessionPack.map { AppBranding.Coaches.PlayerPacks.fromYourPack(left: $0.remaining) }
     }
 
     /// The offer the session is asked for, over the week.

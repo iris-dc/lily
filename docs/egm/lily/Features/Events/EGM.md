@@ -24,14 +24,17 @@ by every layer. Contracts live out of tree under `docs/egm/` because `lily/` may
   `Participation`, `EventPanelAction` (what the map's panel offers, 2026-12-04), `CreateIntentPolicy`,
   `PickerSettlePolicy`, `MapFraming`, `EventScope`; for the map, 2026-12-04, `MapEntry` (a pin's game or
   tournament) and `MapTap` (which pin a tap is for); `MapSelectionEcho`, which told MapKit's late report of that
-  tap apart, was deleted the same day).
+  tap apart, was deleted the same day; since 2026-12-18 `MapPanelSelection`, the member of a spot the map's
+  panel shows, kept by its id from the moment the panel opens).
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteEventRepository` (GET/POST/PUT/
   DELETE under `/api/events` and `/api/groups/{id}/events`, position only on Explore), `MockEventRepository` with
   Berlin fixtures and Laurel's refusal order, `UserDefaultsEventFilterStore` under `lily.events.filter`,
   `NoOpEventFilterStore`; since 2026-11-15 the event-invite seam (`RemoteEventInviteRepository` +
   `MockEventInviteRepository`) and the mock event rooms (`MockEventFixtures+Rooms`).
 - Services: [./Services/EGM.md](./Services/EGM.md) - `EventOpener`, which fetches an event by id and pushes it
-  through `AppNavigation.openFromNotification`, silent on cancellation, otherwise logging and reporting; since
+  through `AppNavigation.openFromNotification`, silent on cancellation, otherwise logging and reporting (since
+  2026-12-18 only for the caller who tapped: an answer that comes after their session opens nothing and
+  says nothing, `PlaceKeeping`); since
   2026-12-04 also `EventLocation.openInMaps()`, the one way a place is handed to Apple Maps.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `EventListViewModel` (snapshot-first lists per
   `EventScope`, freshness and change-tracker reloads, position head start, `keep(_:for:)` under the right caller),

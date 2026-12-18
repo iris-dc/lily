@@ -14,7 +14,7 @@ enum NewTimeToldIDs {
 
 /// A new time proposed, as the conversation with the coach and the inbox tell of it, against the mock world. A
 /// test in an extension is discovered only when `@objc`.
-extension LilyCoachBookingTests {
+extension LilyCoachSessionsTests {
     /// The conversation with Marta, opened from her page, carries her proposal as a card that names the offer
     /// and the time it would replace. No button opens the session: a tap on the card itself does, and Back leads
     /// to the Coaches root.

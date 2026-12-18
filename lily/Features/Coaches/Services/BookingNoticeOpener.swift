@@ -15,18 +15,26 @@ import Foundation
 /// and the page are one landing
 /// (`AppNavigation.showCoaches(_:pushing:)`), so the stack that takes the place of one with pages builds the
 /// session alone, and a session that already stands there comes forward. A pack has no page of its own: its
-/// notice lands on the pane's root (`AppNavigation.showCoaches(_:)`), whatever was pushed on the tab. In a build
-/// without the Coaches tab a notice opens nothing: every way to one ends here, so none can select a tab that is
-/// not there.
+/// notice lands on the pane's root (`AppNavigation.showCoaches(_:)`), whatever was pushed on the tab. A landing
+/// that waited for the coach's read is made only for the caller who was told, in the session they were told in
+/// (`PlaceKeeping`): one whose session ended meanwhile would leave the session's page for whoever comes next.
+/// In a build without the Coaches tab a notice opens nothing: every way to one ends here, so none can select a
+/// tab that is not there.
 final class BookingNoticeOpener: BookingNoticeOpening, PackNoticeOpening {
     private let coach: any CoachProfileStore
     private let changes: ChangeTracker
+    private let places: any PlaceKeeping
     private let navigation: AppNavigation
     private let logger: any Logging
 
-    init(coach: any CoachProfileStore, changes: ChangeTracker, navigation: AppNavigation, logger: any Logging) {
+    init(coach: any CoachProfileStore,
+         changes: ChangeTracker,
+         places: any PlaceKeeping,
+         navigation: AppNavigation,
+         logger: any Logging) {
         self.coach = coach
         self.changes = changes
+        self.places = places
         self.navigation = navigation
         self.logger = logger
     }
@@ -68,7 +76,9 @@ final class BookingNoticeOpener: BookingNoticeOpening, PackNoticeOpening {
         // A row or a card was drawn from what the store holds: its word that the caller is a coach is the pane.
         let knowsPane = !tellingTheLists && coach.isCoach
         if role == .coach, !knowsPane {
+            let asked = places.stand()
             await settleCoach()
+            guard places.isStillCaller(at: asked, orDrop: "\(subject) announced from \(source)") else { return }
             if !coach.isCoach {
                 logger.warning(.coaches, "\(subject) was announced to a coach, but the caller is none")
             }

@@ -19,6 +19,9 @@ nonisolated extension AppBranding.Coaches {
         /// Under the grid when the device's clock is not the coach's.
         static func zoneNote(_ zone: String) -> String { localized("Times are in your time zone: \(zone)") }
         static var proceed: String { AppBranding.Interests.proceed }
+        /// Under the chosen session while the request made on the page is still out, its sheet gone: why
+        /// Continue is off.
+        static var requestOut: String { localized("Your request is still being sent") }
         /// Between a day and its time on one line ("Tue 9 Dec, 18:00"); the two parts are the system's wording.
         static let dayTimeSeparator = ", "
         /// What stands between a time's hour and its minutes, where a cell sets the two under each other.

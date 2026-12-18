@@ -26,6 +26,15 @@ taken back, of a proposed time taken back and of a pack request taken back are `
 `bookingId` or a `packId` and the side, so their taps open what a booking's or a pack's tap opens
 ([`Models/EGM.md`](Models/EGM.md), same date).
 
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/inbox-people-and-push.md`, the entry of that
+date) a tapped notification joins the launch's session check before it opens anything. A tap can open the app, and the
+first frame then stands on the session the device remembers, which the check against the pool may yet end or replace:
+opened before the check, the screen was read for a session about to end and could land after the shell was reset for
+whoever came next, or was left under the tab a restored session starts on. The two openers the coordinator is given
+(the game's and the tournament's) also hold the shell's place check now, so what they fetch opens, and a failure is
+reported, only for the caller who tapped (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`). `PushCoordinator.swift`
+alone changed in this directory.
+
 ## Interface
 
 - Children: [Interfaces](./Interfaces/EGM.md) (`DeviceRepository`, `PushRegistrar`, `PushOptIn`, `PushSyncing`),
@@ -43,7 +52,7 @@ taken back, of a proposed time taken back and of a pack request taken back are `
   the first three; nothing in this class names a kind.
 - `final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing` (main-actor): `private(set) var registered: LastDeviceRegistration?`,
   `private(set) var pendingTap: PushTap?`;
-  `init(registrar: any PushRegistrar, devices: any DeviceRepository, preferences: NotificationPreferences, identity: any IdentityProvider, opener: EventOpener, tournamentOpener: TournamentOpener, relay: PushEventRelay = .shared, defaults: UserDefaults, appVersion: AppVersion = .current(), languageCode: @escaping () -> String, sleep: @escaping Sleep = systemSleep, logger: any Logging, now: @escaping () -> Date = { .now })`
+  `init(registrar: any PushRegistrar, devices: any DeviceRepository, preferences: NotificationPreferences, identity: any IdentityProvider, opener: EventOpener, tournamentOpener: TournamentOpener, relay: PushEventRelay = .shared, defaults: UserDefaults, appVersion: AppVersion = .current(), languageCode: @escaping () -> String, sleep: @escaping Sleep = systemSleep, logger: any Logging, now: @escaping () -> Date = { .now })` (since 2026-12-18, the fixes before the merge, `confirmSession: @escaping () async -> Void` stands between `identity` and `opener`; the entry of that date)
   [`lily/Core/Push/PushCoordinator.swift:PushCoordinator`].
 - `var bookingNotices: (any BookingNoticeOpening)?` (2026-12-07, slice Y5): where a tapped booking notification
   leads. It is a settable property, not an `init` parameter, because the coaches collaborators are built after the
@@ -63,6 +72,14 @@ taken back, of a proposed time taken back and of a pack request taken back are `
   `func handleTap(_ tap: PushTap)`, `func openPendingTap() async`, `func sessionWillEnd() async`,
   `func sessionWillEndWithoutNetwork() async`, `func sessionDidEnd()`
   [`lily/Core/Push/PushCoordinator.swift:PushCoordinator.sync()`].
+- `PushCoordinator.init` (2026-12-18, the fixes before the merge): `confirmSession: @escaping () async -> Void` after
+  `identity`, the launch's check of the cached session against the pool, which a tap waits for; stored private. The
+  composition root passes `{ await sessionController.restore() }` through `PushDependencies`, whose own `init` gained
+  the same parameter after `identity` and which builds the two openers with one place keeper
+  (`AppDependencies.makePlaces(identity:navigation:logger:)`) [`lily/Core/Push/PushCoordinator.swift:PushCoordinator`;
+  `lily/App/AppDependencies+Push.swift:PushDependencies`; `lily/App/AppDependencies.swift:AppDependencies`].
+  `handleTap(_:)` and `openPendingTap()` keep their signatures; `pendingTap` is now a notification tapped and not
+  opened yet: it waits for the session check, and then for a user.
 
 ## Invariants
 
@@ -82,7 +99,9 @@ taken back, of a proposed time taken back and of a pack request taken back are `
   `locale: languageCode()`. The answer is stored only if `identity.isStillCaller(userID, orDrop:)` still holds. A
   `PushRegistrationError.refused` sets `tokenRefused` for the rest of the process; a cancellation is silent; any other
   failure is a warning [`PushCoordinator.swift:PushCoordinator.performRegistration(for:)`].
-- `handleTap` keeps the tap in `pendingTap` and opens it in a task when a user is signed in; `openPendingTap` needs a
+- `handleTap` keeps the tap in `pendingTap` and opens it in a task when a user is signed in (superseded 2026-12-18,
+  the fixes before the merge: the task first joins the launch's session check, whoever the device remembers, and opens
+  the tap after it; the entry of that date); `openPendingTap` needs a
   signed-in user, clears the tap, and opens `.event` through `opener.open(eventID:from: "a notification")` and `.match`
   through `tournamentOpener.open(tournamentID:matchID:from:)` [`PushCoordinator.swift:PushCoordinator.handleTap(_:)`, `PushCoordinator.swift:PushCoordinator.openPendingTap()`].
 - A `.booking(id:role:)` tap (2026-12-07) goes through `bookingNotices?.open(for: role, bookingID:, from: "a
@@ -123,6 +142,23 @@ taken back, of a proposed time taken back and of a pack request taken back are `
   no network DELETE: the deletion job removed this device's rows with the account, and no live token could carry the
   request [`PushCoordinator.swift:PushCoordinator.sessionWillEndWithoutNetwork()`].
 - `sessionDidEnd()` clears the stored registration and the pending tap [`PushCoordinator.swift:PushCoordinator.sessionDidEnd()`].
+- `handleTap` and the session check (2026-12-18, the fixes before the merge): the tap is logged and kept in
+  `pendingTap`, then one task awaits `confirmSession()` and calls `openPendingTap()`, for every tap, whether or not
+  the device remembers a user. After the check the tap is opened for whoever is signed in, once: `openPendingTap`
+  clears `pendingTap` before it opens, so the shell sync's own call after a restore
+  (`lily/Features/Shell/Services/ShellSync.swift`) and the tap's task open it between them one time. Where nobody is
+  signed in after the check the tap is kept for the next sign-in; a session the check ended takes the tap with it
+  (`sessionDidEnd()` clears it), so nothing is read for the departed user. With the check already answered
+  `confirmSession()` returns at once and nothing is waited for. The wait has no bound of its own: it is the session
+  check's, as for every load that joins it [`PushCoordinator.swift:PushCoordinator.handleTap(_:)`,
+  `PushCoordinator.swift:PushCoordinator.openPendingTap()`, `PushCoordinator.swift:PushCoordinator.sessionDidEnd()`].
+- What the two fetching openers do with a tap (2026-12-18, the fixes before the merge; their code is not this
+  directory's): `EventOpener` and `TournamentOpener` take the place before their fetch and ask
+  `PlaceKeeping.isStillCaller` after it, so a game or a tournament fetched for a tap opens only for the caller who
+  tapped, and one that is gone is not reported to the next person
+  [`lily/Features/Events/Services/EventOpener.swift:EventOpener.open(eventID:from:)`;
+  `lily/Features/Tournaments/Services/TournamentOpener.swift:TournamentOpener.open(tournamentID:matchID:from:)`;
+  `lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping`].
 
 ## Side Effects
 
@@ -136,7 +172,8 @@ taken back, of a proposed time taken back and of a pack request taken back are `
   since 2026-12-12 (Phase 4), for a pack, the injected `PackNoticeOpening`, whose landing also records one
   change on the coach-changes counter (the opener's, not the coordinator's)
   [`PushCoordinator.swift:PushCoordinator.openPendingTap()`].
-- Tasks: the `registration` task; `Task { await openPendingTap() }` from `handleTap`
+- Tasks: the `registration` task; `Task { await openPendingTap() }` from `handleTap` (since 2026-12-18, the fixes
+  before the merge, that task awaits `confirmSession()` first, and is started for every tap, signed in or not)
   [`PushCoordinator.swift:PushCoordinator.register(for:)`, `PushCoordinator.swift:PushCoordinator.handleTap(_:)`].
 - Logging under `.push`: debug "Device not registered: notifications not authorized", "Device not registered: the
   system refused a token this launch", "Device registration still current"; info "Notification permission granted",
@@ -144,6 +181,10 @@ taken back, of a proposed time taken back and of a pack request taken back are `
   <role>`, 2026-12-07; for a pack `pack <id> as the <role>`, 2026-12-12, Phase 4), "Device registered for push
   (<environment>, <locale>)", "Device unregistered for push"; warning "Device registration failed", "Device
   unregistration failed" [`PushCoordinator.swift:PushCoordinator`].
+- `handleTap` (2026-12-18, the fixes before the merge): one unstructured `Task` per tap, which calls
+  `confirmSession()` (the session controller's `restore()`, one check of the pool per process however many join it)
+  and then `openPendingTap()`. No new log line: "Notification tapped for <logName>" is written at the tap, before the
+  wait [`PushCoordinator.swift:PushCoordinator.handleTap(_:)`].
 
 ## Verification
 
@@ -176,3 +217,15 @@ taken back, of a proposed time taken back and of a pack request taken back are `
 - The corrections of 2026-12-13 added no test of the coordinator: the new pushes are pinned at the payload's
   reader alone ([`Models/EGM.md`](Models/EGM.md), same date), which answers the two taps the coordinator already
   opens. Not pinned: such a tap driven through `PushCoordinator` itself.
+- A tap at launch (2026-12-18, the fixes before the merge), under `./scripts/ci.sh unit`:
+  `lilyTests/Push/PushTapAtLaunchTests.swift`, over `PushHarness`, `SessionHarness` and a `ShellSync`, with the pool's
+  answer to the check held back while the notification is tapped. `aTapAtLaunchOpensNothingForASessionTheCheckEnds`
+  (signed out, no game fetched, no page on a stack, `pendingTap` cleared, no popup),
+  `aTapAtLaunchOpensAfterARestoredSessionTookItsStartTab` (the pool restores another user than the device remembered:
+  the game is fetched once and shows on the Chats stack), `aTapAtLaunchOpensOnceForAVerifiedSession` (one fetch, one
+  page, one check of the pool) and `aTapAfterTheCheckOpensAtOnceAndWaitsWhereNobodyIsSignedIn`. The openers' caller
+  check: `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`,
+  `aGameFetchedForAReminderOpensOnlyForTheCallerWhoTapped`, `aGameThatIsGoneIsNotReportedToTheNextCaller` and
+  `aTournamentFetchedForAReminderOpensOnlyForTheCallerWhoTapped`. The harness's `confirmSession` answers at once
+  unless a test sets it (`lilyTests/Support/PushDoubles.swift`), so the suites above this entry read as they did. No
+  push is ever tapped on a simulator. The gate: the merge gate of 2026-12-18.

@@ -19,7 +19,8 @@ struct HomeView: View {
     @State private var wizardModel: AppCreationWizardModel?
     @State private var presentedSheet: WizardOnlySheet?
 
-    /// What one run of the loads is for; a new caller, or a game or a booking changed elsewhere, starts another.
+    /// What one run of the loads is for; a new caller, or a game or a booking changed elsewhere, asks for
+    /// another, which waits for the reads that are out (`HomeLoads`).
     private struct LoadKey: Hashable {
         let userID: String?
         let eventsVersion: Int
@@ -68,7 +69,7 @@ struct HomeView: View {
                                  model: wizardModel,
                                  errorCenter: dependencies.errorCenter,
                                  onDismissed: wizardDismissed)
-        .task(id: loadKey) { await loadIfStale() }
+        .task(id: loadKey) { await dependencies.homeLoads.loadIfStale(for: loadKey) }
     }
 
     /// The create button's wizard, seeded with the visible segment's kind. The created thing lands where it lives:
@@ -98,40 +99,6 @@ struct HomeView: View {
     private func wizardDismissed() {
         wizardModel?.noteClosed()
         wizardModel = nil
-    }
-
-    /// The caller's games and groups are theirs alone, so a guest asks for nothing, and nothing is asked before the pool
-    /// confirmed the cached user (the requests need the token that check obtains anyway). The three lists and the
-    /// bookings behind the next session's card load at once, so the screen's wait lasts one round trip and not four.
-    /// The locals keep the child tasks from capturing the view: they capture the main-actor collaborators, which are
-    /// `Sendable`.
-    private func loadIfStale() async {
-        await dependencies.sessionController.restore()
-        guard !Task.isCancelled, content == .overview else { return }
-        let events = events
-        let tournaments = tournaments
-        let myGroups = dependencies.myGroups
-        let myBookings = dependencies.myBookings
-        async let games: Void = events.loadIfStale()
-        async let groups: Void = Self.loadGroupsIfStale(myGroups)
-        async let mine: Void = Self.loadTournamentsIfStale(tournaments)
-        async let sessions: Void = Self.loadBookingsIfStale(myBookings)
-        _ = await (games, groups, mine, sessions)
-        await events.loadUserLocation()
-        if AppConfig.FeatureFlags.tournaments { await tournaments.loadUserLocation() }
-    }
-
-    private static func loadGroupsIfStale(_ myGroups: MyGroupsStore) async {
-        if AppConfig.FeatureFlags.groups { await myGroups.loadIfStale() }
-    }
-
-    private static func loadTournamentsIfStale(_ tournaments: TournamentListViewModel) async {
-        if AppConfig.FeatureFlags.tournaments { await tournaments.loadIfStale() }
-    }
-
-    /// The store keeps an answer that is fresh, so a return to Home costs no request.
-    private static func loadBookingsIfStale(_ bookings: any BookingsStore) async {
-        if AppConfig.FeatureFlags.coaches { await bookings.loadIfStale() }
     }
 }
 

@@ -156,7 +156,11 @@ struct BookingNoticeOpenerTests {
     private let logger = SpyLogger()
 
     private func makeOpener() -> BookingNoticeOpener {
-        BookingNoticeOpener(coach: coach, changes: changes, navigation: navigation, logger: logger)
+        BookingNoticeOpener(coach: coach,
+                            changes: changes,
+                            places: ShellPlaceKeeper(over: navigation, logger: logger),
+                            navigation: navigation,
+                            logger: logger)
     }
 
     /// The Coaches stack with the session of `bookingID` alone over its root.

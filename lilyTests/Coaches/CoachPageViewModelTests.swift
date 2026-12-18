@@ -14,6 +14,7 @@ struct CoachPageViewModelTests {
     private let recorder = SpyInteractionRecorder()
     private let read = Recorded<Coach>()
     private let opened = Recorded<SportGroup>()
+    private let navigation = AppNavigation()
     private let errorCenter: ErrorCenter
     private let listed = Coach.fixture()
     private let fresh = Coach.fixture(rating: CoachRating(distribution: [0, 0, 0, 1, 5]), sessionCount: 12)
@@ -37,6 +38,7 @@ struct CoachPageViewModelTests {
                            logger: logger,
                            now: { CoachListHarness.now },
                            onChange: read.record,
+                           places: ShellPlaceKeeper(over: navigation, identity: identity, logger: logger),
                            onConversation: opened.record)
     }
 

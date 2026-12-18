@@ -632,7 +632,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   "Where it stands" and `note` "Note for the coach", the two section titles; the steps' words, `requested` under
   the role key "Requested (session)" with the `en` value "Requested", since the schedule's legend has its own
   "Requested", a half hour's, `awaiting(_:)` "Waiting for %@'s answer" and `awaitingYou`, `confirmed(by:)`
-  "Confirmed by %@" and `confirmedByYou`, the booker reading the coach's name where the coach reads "you",
+  "Confirmed by %@" and `confirmedByYou`, the booker reading the coach's name where the coach reads "you"
+  (superseded 2026-12-18: `confirmed(by:)` and `confirmedByYou` are gone with their keys, and
+  `awaitingClient(_:)` joined `awaiting(_:)`; see that date at the end of this section),
   `reminder` "Reminder an hour before" and `rate` "Rate your session"; and `cancelled(by:for:)`, who called a
   session off as the side that reads it is told: "Cancelled by you" for the reader's own side, else "Cancelled
   by the coach" or "Cancelled by the client", the other side by its part and never by a name a verb would have
@@ -1744,6 +1746,30 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
     before the caller is led on under it. "Get a pack", whole from the start, is given the same for its
     form to have faded into the page that says the request was sent. Read by `RequestSheetHost`
     [`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Duration.requestSheetGrowth`].
+- **2026-12-18, the fix wave before `staging` was merged into `main`** (the why in `docs/notes/localization.md`,
+  `coaches.md` and `shell-and-navigation.md`, same date). No new file; three keys added to the catalog and two
+  removed:
+  - `AppBranding.Coaches.Session`: `awaitingClient(_ client: String)` under the role key "Waiting for %@'s
+    answer (client)", whose `en` value is "Waiting for %@'s answer": what the coach reads of a time they
+    proposed, the answer of the person who booked. `awaiting(_:)` stays the booker's line, of the coach's
+    answer. `confirmed(by:)` and `confirmedByYou` are removed with the keys "Confirmed by %@" and "Confirmed
+    by you": a confirmed step names nobody
+    [`lily/Config/AppBranding+Session.swift:AppBranding.Coaches.Session.awaitingClient(_:)`,
+    `AppBranding.Coaches.Session.awaiting(_:)`].
+  - `AppBranding.Coaches.Schedule.requestOut` "Your request is still being sent": under the chosen session
+    while the request made on the page is still out, its sheet gone; why Continue is off
+    [`lily/Config/AppBranding+CoachBooking.swift:AppBranding.Coaches.Schedule.requestOut`].
+  - `AppBranding.Coaches.PlayerPacks.alreadyYours` "You already have this pack": what the sheet says in
+    "Request sent"'s place when the pack asked for turns out to be the caller's already
+    [`lily/Config/AppBranding+PlayerPacks.swift:AppBranding.Coaches.PlayerPacks.alreadyYours`].
+  - `AccessibilityIdentifiers.sessionPageStep(_:)` answers `session-step-waiting` for the new step kind
+    `.awaitingBooker` as for `.awaitingAnswer` [`lily/Config/AccessibilityIdentifiers+Session.swift:AccessibilityIdentifiers.sessionPageStep(_:)`].
+  - `AppConfig.Coaches.nameStemsWholeUpTo` 3 and `nameEndingLimit` 3, in a new `nonisolated extension
+    AppConfig.Coaches` of `AppConfig+CoachInvitation.swift`: a first name of three letters or fewer is its own
+    stem where a hand-written line is searched for it, a longer one's stem is the name without its last
+    letter, and an ending may add three letters at most for the word still to be that name (`WrittenName`,
+    `docs/egm/lily/Features/Coaches/Models/EGM.md`)
+    [`lily/Config/AppConfig+CoachInvitation.swift:AppConfig.Coaches.nameStemsWholeUpTo`, `AppConfig.Coaches.nameEndingLimit`].
 
 ## Invariants
 
@@ -2032,6 +2058,15 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   system's growth is time-based, and a shorter wait would show the landing's work inside it. `foldClipRoom`
   equals the spacing between a section's cards and its controls, which is why the clip ends where "Show
   more" begins [`lily/Config/DesignTokens+Coaches.swift:DesignTokens.Duration.requestSheetGrowth`, `lily/Config/DesignTokens+SessionCards.swift:DesignTokens.Layout.foldClipRoom`].
+- **2026-12-18, a role key for the client's answer.** "Waiting for %@'s answer" was written for the booker,
+  who reads the coach's name, and its Russian, Ukrainian and Polish values name the part ("the coach's
+  answer"). Given the client's name for the coach's side of a proposed time, it told a coach they waited for
+  "coach <client>". The rule of `AGENTS.md` applies: a key shared by two roles with different grammar gets a
+  role key with an explicit `en` value. So `awaitingClient(_:)` reads "Waiting for %@'s answer (client)",
+  English the same words, the three languages naming the client
+  [`lily/Config/AppBranding+Session.swift:AppBranding.Coaches.Session.awaitingClient(_:)`].
+- **2026-12-18.** The two waiting steps share one identifier, so a walk finds the line whoever is waited for
+  [`lily/Config/AccessibilityIdentifiers+Session.swift:AccessibilityIdentifiers.sessionPageStep(_:)`].
 
 ## Side Effects
 
@@ -2343,3 +2378,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `requestSheetGrowth` by name (the wait the host holds is `.seconds(DesignTokens.Duration.requestSheetGrowth)`).
   No test reads `foldClipRoom` by name: the hosted `FoldedSessionsSectionTests` pin the section's heights,
   which the clip's room does not change. The catalog did not change in this round.
+- **2026-12-18.** `lilyTests/Localization/SessionAwaitedCatalogTests.swift`
+  (`theCoachReadsOfTheClientsAnswerNeverOfACoachs`: in ru, uk and pl the booker's line carries the word for a
+  coach and the coach's line does not, each with the right name), read in a language scoped to the test's
+  task (`AppLocale.scoped`). `SessionTimelineTests` (`lilyTests/Coaches`) for the step kinds and the English
+  lines. `WrittenNameTests` reads the two name constants by name. `PackRequestRepeatTests` and
+  `PackRequestSentPageTests` read `alreadyYours`. No unit test reads `requestOut` by name. The catalog stands
+  at 1,318 keys: 3 added and 2 removed against `5db53a9`, none changed (`docs/notes/localization.md`,
+  2026-12-18). The merge gate of 2026-12-18.

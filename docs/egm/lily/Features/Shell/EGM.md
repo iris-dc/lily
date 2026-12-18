@@ -12,8 +12,9 @@ app-lifetime services behind them. The feature has no direct source files. `Mode
 intent, the guest-or-overview rule and the segmented Home's pane list (`HomeSegment`, 2026-11-14); `Services` holds `ShellLists` (the Home and Explore list view models
 and, since 2026-12-06, Find's coaches,
 owned for the app's lifetime and cleared with the session), `ShellSync` (the ordered per-user sync chain run for every
-scene phase and user) and `TabBadgeRenderer` (the Chats tab's unread count drawn into its glyph image, cached per
-count and colour; 2026-11-12); `Views` draws the tabs and screens from `dependencies.lists` and `dependencies.navigation`. The
+scene phase and user), `TabBadgeRenderer` (the Chats tab's unread count drawn into its glyph image, cached per
+count and colour; 2026-11-12) and, since 2026-12-18, `HomeLoads` (Home's reads in a task of their own, once per
+occasion); `Views` draws the tabs and screens from `dependencies.lists` and `dependencies.navigation`. The
 screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitView`, `EventListView`,
 `EventDetailView`, the carousels) belong to other features, and so does the whole Coaches tab (`CoachesTab`,
 [`../Coaches/EGM.md`](../Coaches/EGM.md)): this feature mounts it, lists it in `AppTab` and owns its list.
@@ -43,7 +44,9 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
   background),
   and `TabBadgeRenderer` (the badged Chats glyph:
   `icon(symbol:count:glyphColor:badgeColor:)`, `nil` at zero, "99+" cap, one cached composite per count and colour;
-  2026-11-12).
+  2026-11-12); since 2026-12-18 `HomeLoads` (`loadIfStale(for:)`: the session check, then the caller's games,
+  groups, tournaments and bookings alongside through a `SingleFlight` keyed by the occasion, so an occasion
+  that follows another cancels no read; the position asked after, outside the flight).
 - Views: [./Views/EGM.md](./Views/EGM.md) - `MainTabView` (the `TabView` bound to `AppNavigation.selectedTab`, empty
   with the bar hidden while `!showsContent`, chat badge from `unreadCenter` and `inbox.hasUnread` drawn into the glyph image
   (`TabBadgeRenderer`, 2026-11-12: the system badge is immovable on the iOS 26 bar), outline glyphs via
@@ -59,7 +62,8 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
   `AppNavigation.isProfilePresented`; 2026-11-07),
   `HomeTab` and `ChatTab` (the stacks bound to
   `homePath` and `chatPath`; the iPad split view for a signed-in regular width), `HomeView` (guest prompt or overview;
-  loads after `sessionController.restore()` only for `.overview`, keyed on user id and change versions; hosts the
+  loads after `sessionController.restore()` only for `.overview`, keyed on user id and change versions (since
+  2026-12-18 through `HomeLoads`, which the view's task asks); hosts the
   create button's wizard through the shared `creationWizardPresenter` — a cover on compact, a form sheet otherwise;
   2026-11-14),
   `HomeOverview` (the segmented Events | Tournaments | Groups panes, one list at a time with a per-segment create

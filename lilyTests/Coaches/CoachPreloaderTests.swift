@@ -177,6 +177,7 @@ struct CoachPreloaderTests {
         harness.bookings.stored = ["finished": finished, "confirmed": confirmed, "waiting": booking("waiting", with: jonas)]
         let sessions = MySessionsViewModel(store: harness.myBookings,
                                            writer: harness.writer,
+                                           words: harness.words,
                                            logger: harness.logger,
                                            preloader: spy,
                                            now: { Self.start - .day })
@@ -197,6 +198,7 @@ struct CoachPreloaderTests {
                                    "b3": booking("b3", with: marta, startsAt: Self.start + 2 * .hour)]
         let sessions = MySessionsViewModel(store: harness.myBookings,
                                            writer: harness.writer,
+                                           words: harness.words,
                                            logger: harness.logger,
                                            preloader: preloader,
                                            now: { Self.start - .day })

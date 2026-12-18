@@ -66,8 +66,12 @@ level; the six subdirectories below hold them.
   session's own page over its pane of the Coaches tab through `BookingNoticeOpening` (2026-12-07; the page
   since 2026-12-11, the pane alone before; since 2026-12-12 the pane of the caller's own side of the booking,
   read off the notice's two parties through the injected `IdentityProvider`), and, since 2026-12-12 (Phase 4), a
-  pack's notice landing on the pane of the reader's side through `PackNoticeOpening`, with what its card says
-  of that tap (`openPack(for:)`, `pane(for:)`, `openLabel(for:)`).
+  pack's notice landing on the pane of the reader's side through `PackNoticeOpening`, with what its card says of that
+  tap (`openPack(for:)`, `pane(for:)`, `openLabel(for:)`). Since 2026-12-18, the fixes before the merge, two files:
+  the notices that lead somewhere without an answer are in `InboxViewModel+Notices.swift`, and what an acceptance or
+  an ownership notice leads to is kept and opened only for the caller who tapped, by the shell's place check
+  (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`): answered after their session, it changes no card, puts no room
+  into Mine and opens nothing.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `InboxView` (the cards in a plain stack that opens on its newest card
   and follows its end, `restsOnItsEnd(marker:)`, 2026-12-07), `InboxRow`, `InboxItemRow` with the per-kind cards
   (`TournamentInviteCard`, `MatchReminderCard`, `EventCancelledCard`, `GroupOwnershipCard`, `BookingNoticeCard`

@@ -15,6 +15,8 @@ final class EventDetailHarness {
     let identity: FakeIdentityProvider
     let recorder = SpyInteractionRecorder()
     let logger = SpyLogger()
+    /// The shell the room opener's place check stands on; a test ends its session.
+    let navigation = AppNavigation()
     let errorCenter: ErrorCenter
     /// The group-changes tracker behind Mine; the detail's room syncs write through the store.
     let groupChanges = ChangeTracker()
@@ -33,11 +35,15 @@ final class EventDetailHarness {
                                changes: groupChanges,
                                errorCenter: errorCenter,
                                logger: logger)
+        let places = ShellPlaceKeeper(over: navigation, identity: identity, logger: logger)
         viewModel = EventDetailViewModel(event: event,
                                          repository: repository,
                                          identity: identity,
                                          myGroups: groups,
                                          groupRepository: groupRepository,
+                                         roomOpener: RoomChatOpener(groupRepository: groupRepository,
+                                                                    myGroups: groups,
+                                                                    places: places),
                                          errorCenter: errorCenter,
                                          recorder: recorder,
                                          logger: logger,

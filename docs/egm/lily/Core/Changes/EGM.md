@@ -29,6 +29,15 @@ hand `takeUntoldFailure()` through their protocols (`BookingsStore`, `CoachProfi
 [`../../Features/Coaches/Interfaces/EGM.md`](../../Features/Coaches/Interfaces/EGM.md)); the one caller is
 `SessionHistoryReader` ([`../../Features/Profile/Implementations/EGM.md`](../../Features/Profile/Implementations/EGM.md)).
 
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/coaches.md`, the entry of that date) the
+directory also holds `AppStays`: a count of the times the app went to the background, which names the stay the app is
+in now. What reaches the backend while the app is away reaches a screen by no notice, so a copy read in an earlier
+stay is older than the app's last return. A screen stamps what it reads with the stay it asked in, and one that writes
+on a copy holds the stamp against the stay it is in. What was wrong: a session's page, My sessions and the Coaching
+pane wrote the caller's word (a cancel, a decline, an approval, an answer to a new time) on a booking as it stood
+before the app was last away. The count is this directory's; the rule that reads it is the coaches'
+(`BookingWordGating`, [`../../Features/Coaches/Interfaces/EGM.md`](../../Features/Coaches/Interfaces/EGM.md)).
+
 ## Interface
 
 - `ContentFreshness` (`lily/Core/Changes/ContentFreshness.swift:ContentFreshness`): `nonisolated struct: Equatable, Sendable`;
@@ -61,6 +70,15 @@ hand `takeUntoldFailure()` through their protocols (`BookingsStore`, `CoachProfi
   `@discardableResult func takeUntoldFailure() -> (any Error)?` (`StoreLoader.swift:StoreLoader.takeUntoldFailure`),
   which hands that failure over, once, to a screen that tells it itself.
 - Children: [Interfaces](./Interfaces/EGM.md), [Implementations](./Implementations/EGM.md).
+- `AppStays` (`lily/Core/Changes/AppStays.swift:AppStays`, 2026-12-18, the fixes before the merge): `@Observable final
+  class`; `private(set) var current = 0`, the stay the app is in; `func appWentToBackground()` adds one. One instance
+  for the app's lifetime, `AppDependencies.stays` (`lily/App/AppDependencies.swift:AppDependencies.stays`), handed to
+  the bookings store and read by the rule for a word on a booking
+  (`lily/App/AppDependencies+Sessions.swift:AppDependencies.bookingWords`).
+- `View.countsStays(_ stays: AppStays) -> some View` (`lily/Core/Changes/AppStays.swift:View.countsStays`, 2026-12-18,
+  the fixes before the merge): tells `stays` each time the scene reaches the background, through the private
+  `StayCounter` modifier, which reads `\.scenePhase`. It stands once, on the root view
+  (`lily/App/AppRootView.swift:AppRootView`).
 
 ## Invariants
 
@@ -121,6 +139,19 @@ hand `takeUntoldFailure()` through their protocols (`BookingsStore`, `CoachProfi
   `reset()` forgot are not kept, so they are not handed over; a second take answers `nil`. Taking changes
   nothing else: `loadFailed` stays set and the wait after a failure runs on, so the list still says its last
   read failed and the next `loadIfStale` inside the wait asks nothing (`lily/Core/Changes/StoreLoader.swift:StoreLoader.takeUntoldFailure`).
+- `AppStays` (2026-12-18, the fixes before the merge). Only the background counts: `StayCounter` calls
+  `appWentToBackground()` when the scene's phase becomes `.background` and for no other phase. While the scene is
+  merely inactive (Control Centre, a system alert, the app switcher's peek) the app keeps its realtime connection and
+  hears what changes, so no stay is counted and nothing is read for it. The count only grows and is never reset, a
+  sign-out included: it is held against a stamp, never read as a number of anything. `AppStays` reads nothing and asks
+  nothing itself; what a copy from an earlier stay costs (one read of the booking before a word is written on it) is
+  its readers' rule (`lily/Core/Changes/AppStays.swift:AppStays`, `StayCounter`;
+  `lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.standing`).
+- Why the count stands on the root view (2026-12-18, the fixes before the merge): the scene's phase is read there for
+  the app's whole life. A page under a pushed one, or under a sheet, is told nothing by its own view (SwiftUI runs no
+  `onChange` for a page under a pushed chat), so a page that counted the app's leaving itself would never hear of one
+  that happened while it was covered, and would take its old copy for fresh on the way back
+  (`lily/Core/Changes/AppStays.swift:View.countsStays`).
 
 ## Side Effects
 
@@ -139,6 +170,9 @@ hand `takeUntoldFailure()` through their protocols (`BookingsStore`, `CoachProfi
 - `takeUntoldFailure()` (2026-12-15) reports nothing and asks nothing. When it hands a failure over it logs
   one line at debug under `category`: `The failure a quiet load of <noun> kept was taken by the screen that
   tells it`; when it answers `nil` it logs nothing (`lily/Core/Changes/StoreLoader.swift:StoreLoader.takeUntoldFailure`).
+- `AppStays` (2026-12-18, the fixes before the merge): `appWentToBackground()` writes the observed `current`;
+  `countsStays(_:)` installs one `onChange(of: scenePhase)` on the view it modifies. No network, disk, timers, tasks
+  or logging (`lily/Core/Changes/AppStays.swift:AppStays`, `StayCounter`).
 
 ## Verification
 
@@ -179,3 +213,14 @@ hand `takeUntoldFailure()` through their protocols (`BookingsStore`, `CoachProfi
   (a loud `loadIfStale` of the bookings store after Activity's popup raises no second one) and
   `aFailedReadOfTheOwnCoachRaisesOnePopupAndTheRetryAsksAgain` (the same for the own-coach store), in
   `lilyTests/Profile/ActivitySessionsRetryTests.swift`. Not pinned by a test: a take by a guest.
+- `AppStays` (2026-12-18, the fixes before the merge) has no suite of its own under `lilyTests/Changes`; it is pinned
+  through its readers, under `./scripts/ci.sh unit`. The count as a stamp: `BookingWordGateTests`,
+  `MyBookingsStoreRereadTests`, `SessionPageReturnTests` and `CoachingDashboardWordTests` (`lilyTests/Coaches`), which
+  call `appWentToBackground()` themselves. The modifier, hosted on a phone's screen over `CoachesRootHost`
+  (`lilyTests/Support/CoachesRootHost.swift`, which mounts `countsStays` as the root view does):
+  `SessionPageReturnHostedTests.thePageReadsOnceWhenTheAppComesBackFromTheBackground` (inactive and back: no read and
+  `current` 0; the background: `current` 1 and nothing read while away; back: one read) and
+  `aPageUnderAChatWhileTheAppWasAwayReadsOnceForThatReturn` (the page covered by a chat while the app was away reads
+  once by the time it shows again), and
+  `CoachesRootReturnHostedTests.theCallersLoadsRunAgainWhenTheAppComesBackToTheRoot`. Not pinned by a test: that
+  `AppRootView` mounts the modifier (no test hosts the root view). The gate: the merge gate of 2026-12-18.

@@ -54,7 +54,9 @@ engineering notes are in
   open team tournaments ahead, a bounded few per list answer, never one id twice at a time), each with a no-op twin.
 - Services: [`./Services/EGM.md`](./Services/EGM.md) - `TournamentOpener`, which fetches a tournament named by a push
   notification and pushes its `TournamentDestination` (with an optional match) through
-  `AppNavigation.openFromNotification`, logging and reporting a failure, staying quiet on cancellation.
+  `AppNavigation.openFromNotification`, logging and reporting a failure, staying quiet on cancellation; since
+  2026-12-18 only for the caller who tapped (`PlaceKeeping`): an answer that comes after their session opens
+  nothing and says nothing.
 - ViewModels: [`./ViewModels/EGM.md`](./ViewModels/EGM.md) - `TournamentListViewModel` (snapshots, freshness,
   change tracking, position head start, every kept answer offered to the preloader), `TournamentDetailViewModel`
   with its actions, entries, matches and standing extensions

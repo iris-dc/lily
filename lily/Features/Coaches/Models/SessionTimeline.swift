@@ -6,6 +6,10 @@ nonisolated struct SessionStep: Equatable, Identifiable, Sendable {
         case requested
         /// The coach has not answered yet.
         case awaitingAnswer
+        /// The coach answered the request with another time: the person who booked has yet to answer that.
+        case awaitingBooker
+        /// The session is agreed, by the coach's approval or by the taking of a time the coach proposed for
+        /// the request. The booking does not say which, so the step names nobody.
         case confirmed
         /// The reminder both sides get ahead of the start.
         case reminder
@@ -40,7 +44,7 @@ nonisolated enum SessionTimeline {
         var steps = [SessionStep(kind: .requested, isDone: true, date: booking.createdAt)]
         switch booking.status(now: now) {
         case .pending:
-            steps.append(SessionStep(kind: .awaitingAnswer, isDone: false, date: nil))
+            steps.append(SessionStep(kind: awaited(for: booking, now: now), isDone: false, date: nil))
         case .approved:
             steps.append(confirmed(booking))
             steps += booking.hasEnded(now: now) ? afterTheSession(booking, role: role) : beforeTheSession(booking, now: now)
@@ -56,6 +60,12 @@ nonisolated enum SessionTimeline {
             steps.append(ended(.other(name), at: nil))
         }
         return steps
+    }
+
+    /// Whose answer a request waits for: the coach's, or the booker's while a time the coach proposed for it
+    /// stands, which is theirs to accept or decline.
+    private static func awaited(for booking: Booking, now: Date) -> SessionStep.Kind {
+        booking.mustAnswerProposal(as: .booker, now: now) ? .awaitingBooker : .awaitingAnswer
     }
 
     private static func confirmed(_ booking: Booking) -> SessionStep {
@@ -83,13 +93,14 @@ nonisolated enum SessionTimeline {
 nonisolated extension SessionStep {
     private typealias Copy = AppBranding.Coaches.SessionPage
 
-    /// The line's words for the side `role` is on: the coach reads "you" where the person who booked reads the
-    /// coach's name.
+    /// The line's words for the side `role` is on: whoever is waited for reads "you" where the other side
+    /// reads their name.
     func title(for booking: Booking, role: BookingRole) -> String {
         switch kind {
         case .requested: Copy.requested
         case .awaitingAnswer: role == .coach ? Copy.awaitingYou : Copy.awaiting(booking.shownCoachName)
-        case .confirmed: role == .coach ? Copy.confirmedByYou : Copy.confirmed(by: booking.shownCoachName)
+        case .awaitingBooker: role == .booker ? Copy.awaitingYou : Copy.awaitingClient(booking.shownBookerName)
+        case .confirmed: BookingStatus.approved.displayName
         case .reminder: Copy.reminder
         case .review: Copy.rate
         case .ended(let ending): ending.title(for: role)

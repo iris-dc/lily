@@ -197,6 +197,23 @@ struct MyCoachStoreTests {
         #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "landed despite") == 1)
     }
 
+    /// An area moved into the cell beside the one stored, and the save never arrived: the coach read back is the
+    /// old one in the old cell, less than a step away, and that is no save that landed. The popup says so.
+    @Test func aLostAnswerOfAnAreaMovedIntoTheCellBesideIsNotTakenForLanded() async {
+        let cell = Coordinate(latitude: 54.35, longitude: 18.60)
+        var area = CoachDraft.fixture(coordinate: cell)
+        area.venueName = ""
+        let store = harness.makeMyCoachStore()
+        #expect(await store.save(area).coach?.coordinate == cell)
+
+        var moved = area
+        moved.area.pickSpot(Coordinate(latitude: 54.3562, longitude: 18.6031))
+        repository.writeError = AppError.network
+        #expect(await store.save(moved) == .notStored, "the read-back shows the old cell: it did not land")
+        #expect(harness.errorCenter.current?.error == .network && store.coach?.coordinate == cell)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "landed despite") == 0)
+    }
+
     /// One date's hours: set, reset, each told to the siblings and logged; a lost answer is read off the schedule.
     @Test func aDatesHoursAreSetAndResetAndALostAnswerIsReadBack() async {
         repository.stored = own

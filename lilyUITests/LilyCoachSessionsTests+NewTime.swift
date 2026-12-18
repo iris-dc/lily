@@ -23,7 +23,7 @@ enum NewTimeIDs {
 
 /// The person who booked answers a coach's proposed time on the session's own page, against the mock world. A
 /// test in an extension is discovered only when `@objc`.
-extension LilyCoachBookingTests {
+extension LilyCoachSessionsTests {
     /// Marta proposed an hour later: the card under the header says who proposes which time instead of which,
     /// Accept asks nothing, and the page then shows the session at the proposed time and offers another one.
     @objc @MainActor

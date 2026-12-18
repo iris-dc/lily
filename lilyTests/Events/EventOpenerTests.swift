@@ -14,6 +14,7 @@ struct EventOpenerTests {
         errorCenter = ErrorCenter(logger: logger)
         opener = EventOpener(events: events,
                              navigation: navigation,
+                             places: ShellPlaceKeeper(over: navigation, logger: logger),
                              errorCenter: errorCenter,
                              logger: logger)
     }

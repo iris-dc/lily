@@ -32,6 +32,7 @@ struct CoachRequestCountTests {
         myBookings = MyBookingsStore(repository: bookings,
                                      identity: identity,
                                      changes: changes,
+                                     stays: AppStays(),
                                      errorCenter: errorCenter,
                                      logger: logger,
                                      now: { clock.now })

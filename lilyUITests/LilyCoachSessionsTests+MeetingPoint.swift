@@ -2,7 +2,7 @@ import XCTest
 
 /// The meeting point on a session, against the mock world: Aylin names one, and the caller's confirmed session
 /// with her carries it. A test in an extension is discovered only when `@objc`.
-extension LilyCoachBookingTests {
+extension LilyCoachSessionsTests {
     /// A session's page says where exactly the two meet, under the place's name; the coach's page, one tap
     /// further, says the same under "Where".
     @objc @MainActor

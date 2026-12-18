@@ -7,7 +7,7 @@ import Foundation
 /// Failures are logged, never shown: a reminder that does not arrive is not worth a popup.
 final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
     private(set) var registered: LastDeviceRegistration?
-    /// A notification tapped before the session was restored; opened once a user is known.
+    /// A notification tapped and not opened yet: it waits for the session check, and then for a user.
     private(set) var pendingTap: PushTap?
     /// A registration in flight; a `sync()` made meanwhile joins it, and a sign-out waits for it before it unregisters.
     private var registration: Task<Void, Never>?
@@ -20,6 +20,8 @@ final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
     /// The kinds this device muted; read at each registration, which a flip repeats (`PushSyncing`).
     private let preferences: NotificationPreferences
     private let identity: any IdentityProvider
+    /// The launch's check of the cached session against the pool, which a tap waits for.
+    private let confirmSession: () async -> Void
     private let opener: EventOpener
     private let tournamentOpener: TournamentOpener
     /// Where a tapped booking notification leads; set once the coaches collaborators exist, which is after this.
@@ -38,6 +40,7 @@ final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
          devices: any DeviceRepository,
          preferences: NotificationPreferences,
          identity: any IdentityProvider,
+         confirmSession: @escaping () async -> Void,
          opener: EventOpener,
          tournamentOpener: TournamentOpener,
          relay: PushEventRelay = .shared,
@@ -51,6 +54,7 @@ final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
         self.devices = devices
         self.preferences = preferences
         self.identity = identity
+        self.confirmSession = confirmSession
         self.opener = opener
         self.tournamentOpener = tournamentOpener
         self.defaults = defaults
@@ -86,12 +90,19 @@ final class PushCoordinator: SessionObserver, PushOptIn, PushSyncing {
         if granted { await sync() }
     }
 
-    /// A tapped reminder: opened now when a user is signed in, else kept for `openPendingTap()` after the restore.
+    /// A tapped notification, opened once the launch's session check has settled. A tap can open the app, and
+    /// the user the device remembers may be one the pool no longer has, or not the one it restores: opened
+    /// before the check, the screen is read for a session about to end and may land after the shell was reset
+    /// for whoever comes next, or is left under the tab a restored session starts on. After the check the tap
+    /// is opened for whoever is signed in, once, and kept where nobody is; a session the check ended takes the
+    /// tap with it. With the check answered nothing is waited for.
     func handleTap(_ tap: PushTap) {
         logger.info(.push, "Notification tapped for \(tap.logName)")
         pendingTap = tap
-        guard identity.currentUserID != nil else { return }
-        Task { await openPendingTap() }
+        Task {
+            await confirmSession()
+            await openPendingTap()
+        }
     }
 
     func openPendingTap() async {

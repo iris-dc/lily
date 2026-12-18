@@ -2,14 +2,40 @@ import SwiftUI
 
 /// What "Get a pack" turns into once the request went through, in the frame a session request's page has: that
 /// it was sent and that the coach approves each pack, the pack as a card with how the request stands, and Done.
-/// Drawn from the pack as it was answered.
+/// A pack that turned out to be the caller's already says that instead, with what it has left, and its button
+/// names where it leads: nothing was asked. Drawn from the pack as it was answered.
 struct PackRequestSentPage: View {
+    /// What the page says over the pack's card and on its button.
+    nonisolated struct Words: Equatable {
+        let title: String
+        let caption: String
+        let done: String
+
+        /// A pack that is approved was approved before it was asked for here: the caller holds it. Any other
+        /// is the request that was sent.
+        init(for pack: SessionPack) {
+            let copy = AppBranding.Coaches.PlayerPacks.self
+            if pack.canClose(as: .booker) {
+                title = copy.alreadyYours
+                caption = MyPackListing(pack)?.countLine ?? copy.left(pack.remaining, of: pack.sessions)
+                done = copy.sectionTitle
+            } else {
+                title = AppBranding.Coaches.RequestSent.title
+                caption = copy.approval(pack.shownCoachName)
+                done = AppBranding.done
+            }
+        }
+    }
+
     let pack: SessionPack
     let onDone: () -> Void
 
     var body: some View {
-        RequestSentFrame(caption: AppBranding.Coaches.PlayerPacks.approval(pack.shownCoachName),
+        let words = Words(for: pack)
+        RequestSentFrame(title: words.title,
+                         caption: words.caption,
                          identifier: AccessibilityIdentifiers.packRequestSent,
+                         doneTitle: words.done,
                          onDone: onDone) {
             summary
         }

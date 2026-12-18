@@ -5,18 +5,20 @@ import Observation
 /// where its cards lead. The store is the truth and reloads on its own rules; a cancel goes through the booking
 /// writer, which puts the answer back into the store, so the row moves to the past ones without a reload. A
 /// cancel asks first, a request's withdrawal as a confirmed session's: a card is one tap target, and a tap that
-/// meant the card must call nothing off. The answer holds for the booking as it stood when asked. A card opens the session's own page and the conversation with its
-/// coach, both on the tab's stack; a conversation that answers after the caller left opens nothing. The cards'
-/// coaches are fetched ahead, so a coach's page, reached from a card's session, opens whole. What was called
+/// meant the card must call nothing off. The answer holds for the booking as it stood when asked, by the rule
+/// every word on a booking goes by (`BookingWordGating`): a copy from before the app's last return is read
+/// first. A card opens the session's own page and the conversation with its coach, both on the tab's stack; a
+/// conversation that answers after the caller left, or moved on from the pane, opens nothing (`PlaceKeeping`).
+/// The cards' coaches are fetched ahead, so a coach's page, reached from a card's session, opens whole. What was called
 /// off and what is over stand folded to their headings until the caller opens one; how each stands is kept
 /// here, so a section stays as it was left for as long as the pane does.
 @Observable
 final class MySessionsViewModel {
-    /// What the cards' ways out run on: who opens the conversation with a coach, whose it is, and the stack the
-    /// pages go on.
+    /// What the cards' ways out run on: who opens the conversation with a coach, whether one that was waited
+    /// for may still open, and the stack the pages go on.
     struct Routes {
         let messaging: any SessionMessaging
-        let identity: any IdentityProvider
+        let places: any PlaceKeeping
         let navigation: AppNavigation
     }
 
@@ -29,6 +31,7 @@ final class MySessionsViewModel {
 
     private let store: any BookingsStore
     private let writer: any BookingWriting
+    private let words: any BookingWordGating
     private let logger: any Logging
     private let preloader: any CoachPreloading
     private let now: () -> Date
@@ -37,12 +40,14 @@ final class MySessionsViewModel {
 
     init(store: any BookingsStore,
          writer: any BookingWriting,
+         words: any BookingWordGating,
          logger: any Logging,
          preloader: any CoachPreloading = NoOpCoachPreloader(),
          now: @escaping () -> Date = { .now },
          routes: Routes? = nil) {
         self.store = store
         self.writer = writer
+        self.words = words
         self.logger = logger
         self.preloader = preloader
         self.now = now
@@ -67,26 +72,24 @@ final class MySessionsViewModel {
     }
 
     /// The caller's word on the question, which holds for the booking the question named: `asked`, as it stood
-    /// then. One the store holds otherwise by now (approved, called off or moved behind the question) is not
-    /// called off on it: the question is put again in the words of what the booking now is, or dropped where
-    /// nothing is left to cancel, which the list already shows. One that still stands as asked is cancelled
-    /// through the writer, also past its start: the backend's refusal says what happened, and the writer
-    /// reports a failure and keeps the store right either way.
+    /// then. The store's copy is held against it by the rule every such word goes by: one from before the
+    /// app's last return is read first, and one the store holds otherwise by now (approved, called off or moved
+    /// behind the question), or no longer holds, is not called off on that word. The question is put again
+    /// only where its words changed, a request that became a session; where the session moved in time the
+    /// caller is told and the card shows it there, so a cancel is a new tap; where nothing is left to cancel
+    /// the list already shows it. One that still stands as asked is cancelled through the writer, also past
+    /// its start: the backend's refusal says what happened, and the writer reports a failure and keeps the
+    /// store right either way.
     func cancel(_ asked: Booking) async {
-        guard !cancelling.contains(asked.id) else { return }
-        let booking = store.booking(id: asked.id) ?? asked
-        guard booking.standsAs(asked) else {
-            confirmation = nil
-            askToCancel(booking)
-            let outcome = confirmation == nil ? "nothing is left to cancel" : "the question is put again"
-            logger.warning(.coaches, "Booking \(booking.id) changed behind its cancel's question: \(outcome)")
-            return
-        }
-        cancelling.insert(booking.id)
-        defer { cancelling.remove(booking.id) }
-        if await writer.cancel(booking) == nil {
+        guard cancelling.insert(asked.id).inserted else { return }
+        let standing = await words.standing(of: asked, about: .booking, in: store)
+        if case .stands(let booking) = standing, await writer.cancel(booking) == nil {
             logger.debug(.coaches, "Booking \(booking.id) was not cancelled; the row stays as the store has it")
         }
+        cancelling.remove(asked.id)
+        guard case .moved(let fresh) = standing else { return }
+        confirmation = nil
+        if words.asksAgain(toCancel: fresh, after: asked, at: now()) { askToCancel(fresh) }
     }
 
     func reload() async {
@@ -106,15 +109,14 @@ final class MySessionsViewModel {
 
     /// Opens the conversation with the session's coach on the tab's path, where a landing must find it. Where
     /// none is offered, while another is opening and after a failure, which was reported, nothing opens; nor
-    /// does a conversation that answers after the caller left, which would wait on the stack for whoever comes
-    /// next.
+    /// does a conversation that answers after the caller's session, which would wait on the stack for whoever
+    /// comes next, or after the caller moved on from the pane, over whatever they opened meanwhile.
     func message(_ booking: Booking) async {
-        guard let routes,
-              let userID = routes.identity.currentUserID,
+        guard let routes else { return }
+        let asked = routes.places.stand()
+        guard asked.userID != nil,
               let conversation = await routes.messaging.conversation(for: booking, as: .booker),
-              routes.identity.isStillCaller(userID, orDrop: "The conversation with a session's coach", logger: logger) else {
-            return
-        }
+              routes.places.stillStands(asked, orDrop: "The conversation about booking \(booking.id)") else { return }
         routes.navigation.pushOnCoaches(ChatDestination(group: conversation))
     }
 

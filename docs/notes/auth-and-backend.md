@@ -411,3 +411,30 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   **Left.** The App Store link waits for the app to be on the store (one value on the backend). iOS reads the
   association file when a build is installed, so a Release build installed before `iskra.red` serves it keeps
   opening Safari until the system reads the file again.
+- **Who an answer belongs to: the caller, by user id and by session; and what joins the launch's session
+  check (2026-12-18, the fix wave before `staging` was merged into `main`).** Nothing is committed by this
+  entry. Verification: the merge gate of 2026-12-18.
+  **The caller is a user in a session.** The stores and lists already dropped an answer whose caller was no
+  longer signed in (`IdentityProvider.isStillCaller`, by user id). Screens that open another screen after a
+  wait did not, or compared the id alone, which the same person signing out and in again passes. The check
+  for them is `PlaceKeeping` (`shell-and-navigation.md`, same date): the user id and
+  `AppNavigation.shellGeneration`, which `sessionDidEnd()` moves for every ended session, a sign-out and an
+  expired refresh token alike. An answer for a previous caller opens nothing and keeps nothing: no page on
+  a tab, no conversation or room added to Mine, no popup about a game that is gone.
+  **A failure is one caller's too.** `EventListViewModel` and `TournamentListViewModel` outlive the session.
+  They dropped a signed-in caller's answer that landed after the sign-out; a failure that landed then was
+  still recorded and reported, so "no connection" came up on the landing and the list stood failed for
+  whoever came next. Both now drop it, with one debug line under `.cache` ("failed for a caller who signed
+  out; dropped"); a guest's failure is handled as before. It became reachable because Home's reads no
+  longer end with the view (`HomeLoads`). `HomeLoadsTests.aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`.
+  **Links and tapped notifications join `restore()`.** The rule "nothing loads for a user the pool has not
+  confirmed" now covers what opens the app from outside. `AppDependencies.openLink(_:)` awaits
+  `sessionController.restore()` before it asks the link routers; `PushCoordinator.handleTap(_:)` awaits
+  `confirmSession`, the same check handed in by the root, before it opens the tap. Before, a coach's link
+  that cold-launched the app with an expired session opened nothing (its page went with the session the
+  check ended), and a tap was opened for the user the device remembered, who might be one the pool no longer
+  had. `restore()` verifies once per process, so after the launch nothing is waited for.
+  `AppDependenciesOpenedLinkTests`, `PushTapAtLaunchTests`.
+  **Left open.** The wait on the check has no bound of its own, as for every load that joins it. The read
+  marker moved by a plain send from outside a room's chat needs the backend's conditional follow to be
+  right when realtime missed a line (`chat.md`, same date).

@@ -94,7 +94,11 @@ struct BookingSideReaderTests {
     @Test func aCoachWhoTapsANewTimeThatStandsAloneLandsOverCoaching() async throws {
         myCoach.coach = Coach.fixture(id: Self.coach)
         let navigation = AppNavigation()
-        let opener = BookingNoticeOpener(coach: myCoach, changes: ChangeTracker(), navigation: navigation, logger: logger)
+        let opener = BookingNoticeOpener(coach: myCoach,
+                                         changes: ChangeTracker(),
+                                         places: ShellPlaceKeeper(over: navigation, logger: logger),
+                                         navigation: navigation,
+                                         logger: logger)
         let proposed = try row(Samples.bookingTimeProposedRow)
 
         let role = reader.side(reading: proposed, among: [proposed])

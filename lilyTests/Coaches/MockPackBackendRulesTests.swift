@@ -126,4 +126,18 @@ struct MockPackBackendRulesTests {
         let listed = try await mock.packs(as: .booker)
         #expect(listed.map { $0.id } == [earlier.clientPackId, later.clientPackId, pendingID, activeID])
     }
+
+    /// The mock's rule as it has stood, pinned because "Get a pack" leans on it: a sheet that finds its pack
+    /// approved asks for nothing and leaves another pack to a new sheet. A pack of the kind the caller holds
+    /// approved is asked for like any other, as the backend takes it: only the requests that wait and the
+    /// day's are capped. The new request waits beside the pack.
+    @Test func anotherPackOfTheKindIsAskedForWhileOneIsApproved() async throws {
+        let held = try #require(mock.storedPacks[activeID])
+        #expect(held.status == .active && held.coachId == marta && held.offer.id == lesson)
+
+        let another = try await mock.request(world.packRequest(of: marta, offerID: lesson, sessions: held.sessions))
+
+        #expect(another.status == .pending && another.id != activeID && another.terms == held.terms)
+        #expect(mock.storedPacks[activeID]?.status == .active)
+    }
 }

@@ -237,7 +237,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   a page. With several on the spot the pages stand side by side, the next one's edge showing, so a sideways
   drag, the steps in each page's heading or a tap on that edge goes from one to the other (2026-12-10, the
   owner's "it's not intuitive at all that several events were selected"; one page at a time with the heading's
-  steps alone before). Private state: `shownID: MapEntry.ID?` (the entry on the shown page), `isExpanded` and
+  steps alone before). Private state: `shownID: MapEntry.ID?` (the entry on the shown page; since 2026-12-18
+  `selection: MapPanelSelection`, seeded in an `init` of the panel's own, see that date in Invariants),
+  `isExpanded` and
   `axisLock: DragAxisLock` (2026-12-10, which way a drag on the panel set off, shared by the row and the pages).
 - `MapPanelPagesRow<Pages: View>(count: Int, shown: Int, first: Int, axisLock: DragAxisLock, onShow: (Int) ->
   Void, pages:)`, the last a `@ViewBuilder` closure the `init` runs at once
@@ -659,7 +661,9 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `.snappy(Duration.fast)`, `nil` under Reduce Motion. Only the map `ignoresSafeArea(edges: .bottom)`.
 - Panel (`EventMapPanel`, 2026-12-04; the scrolling card list `EventMapCardList`, with its "+N more" pill, from
   2026-11-06 until then): the shown page is the entry whose id is `shownID`, else the first
-  (`stack.index(ofShown: shownID)`, [Models](../Models/EGM.md)): the first entry until a step is taken, and
+  (`stack.index(ofShown: shownID)`, [Models](../Models/EGM.md)): the first entry until a step is taken
+  (superseded 2026-12-18: the id is taken as the panel opens, so the page shown survives a filter that puts
+  other entries before it; see that date at the end of this section), and
   again when the one shown has left the spot; by id, because a reload may reorder the spot and the page must
   not change hands (the stack's members were
   events alone, `stack.events`, until tournaments joined on 2026-12-04). A game is
@@ -861,6 +865,15 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   place has faded or moved away; a screen built with its filter on draws it at once
   ([Models](../Models/EGM.md), `docs/egm/lily/Core/UI/Components/EGM.md`)
   [`lily/Features/Events/Views/EventListView+Content.swift:EventListView.content`, `EventListView.refreshableScroll(_:)`].
+- **2026-12-18, the panel's page is held from its first frame.** `EventMapPanel` has an `init(stack:events:
+  host:onDismiss:)` that seeds `@State private var selection` with `MapPanelSelection(openingOn: stack)`
+  ([Models](../Models/EGM.md)); `body` reads `selection.index(in: stack)` and `show(_:)` is
+  `selection.show(index, in: stack)`. The page was "the first entry until a step is taken": with a filter on,
+  a pin stood for the one game that matched, and lifting the filter from the map's own section put the
+  spot's other games before it, so the open panel showed another game, with that game's Join, under the same
+  selected pin. Now the game the panel opened on stays the page, wherever it stands on the spot
+  [`lily/Features/Events/Views/EventMapPanel.swift:EventMapPanel.init(stack:events:host:onDismiss:)`, `EventMapPanel.body`,
+  `EventMapPanel.show(_:)`].
 
 ## Side Effects
 
@@ -1082,3 +1095,10 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `lilyUITests/LilyEventEditTests+TypeSearch.swift`). Films in the round's folder: `shots/films3/filter-section`
   and `shots/films3/filter-section-arrives`. Not covered by a test: that the screen's flag reaches the section
   (no walk taps Reset and opens the form within the fade), and the section's late arrival.
+- **2026-12-18.** `LilySmokeTests.testThePanelKeepsItsGameWhenTheFilterIsLifted`
+  (`lilyUITests/LilySmokeTests+MapPagesFilter.swift`, `-mock-shared-venue`: football chosen, the pin's panel
+  shows the one football game; Reset on the map's section brings the other two back and the panel still
+  shows it, as "3 of 3", with its own controls); the rule in `EventMapStackTests`
+  ([Models](../Models/EGM.md)). `LilySmokeTests+Filter.swift` now looks for the badminton tournament's tile
+  along the whole tournaments carousel before and after the filter, so "filtered out" is no longer a tile
+  that merely stood beyond the screen's edge. The merge gate of 2026-12-18.

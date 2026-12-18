@@ -3,8 +3,9 @@ import Testing
 @testable import lily
 
 /// A write on a pack's session moves that pack's count in the caller's packs with it, on whichever side they
-/// hold the pack, and costs that side no read: a request, a cancel and a decline, landed or read back. The fake
-/// packs boundary counts nothing, so a count that moved was moved by the write and a read would put it back.
+/// hold the pack, and costs that side no read: a request, a cancel and a decline that the write's own sending
+/// answered. The fake packs boundary counts nothing, so a count that moved was moved by the write and a read
+/// would put it back. What a write cannot know to be its own doing is in `BookingWriterPackReplayTests`.
 @MainActor
 struct BookingWriterPackCountTests {
     /// Before the fixture session's start, so a request for it still waits.
@@ -117,16 +118,20 @@ struct BookingWriterPackCountTests {
         #expect(packRepository.listedRoles == [.coach], "two changes, both its own")
     }
 
-    /// A write the backend refused because the booking had moved reads it back, and the count follows what
-    /// was read: the request the coach declined meanwhile is back in the pack.
-    @Test func aRefusedWriteThatReadTheBookingBackMovesTheCountToo() async {
+    /// A write the backend refused because the booking had moved reads it back. What was read says how the
+    /// booking stands, not since when, and the packs' list is read apart from the bookings': here it was read
+    /// after the coach declined, so the session is back in the pack already. Nothing is given back twice, and
+    /// the side reads again for the change.
+    @Test func aRefusedWriteThatReadTheBookingBackLeavesThePackToItsNextRead() async {
         let seen = Booking.fixture().takenFromPack(id: "p-1", sessions: 5)
         bookings.stored[seen.id] = seen.declining(at: Self.now)
-        await loadPack(used: 4)
+        await loadPack(used: 3)
         bookings.writeError = AppError.bookingNotPending
 
         #expect(await writer.cancel(seen) == nil)
         #expect(harness.errorCenter.current?.error == .bookingNotPending && held?.used == 3)
+        await packs.loadIfStale(as: .booker)
+        #expect(packRepository.listedRoles == [.booker, .booker], "the booking that was read back is a change to read for")
     }
 
     /// A session asked for by itself, or one of a pack the side does not hold, moves nothing, and the packs
@@ -152,15 +157,17 @@ struct BookingWriterPackCountTests {
         packRepository.stored["p-1"] = pack
         await packs.loadIfStale(as: .booker)
         let expired = Booking.fixture(startsAt: Self.now - .hour).takenFromPack(id: "p-1", sessions: 5)
+        let answers = packs.listAnswers(as: .booker)
 
-        packs.countSession(expired.cancelling(by: .booker), was: expired, recordedAfter: harness.changes.version)
+        let version = harness.changes.version
+        packs.countSession(expired.cancelling(by: .booker), was: expired, sentAfter: answers, recordedAfter: version)
         #expect(held?.used == 2, "neither holds a session")
-        packs.countSession(expired, was: nil, recordedAfter: harness.changes.version)
+        packs.countSession(expired, was: nil, sentAfter: answers, recordedAfter: harness.changes.version)
         #expect(held?.used == 2)
 
         harness.identity.currentUserID = nil
         let session = Booking.fixture().takenFromPack(id: "p-1", sessions: 5)
-        packs.countSession(session, was: nil, recordedAfter: harness.changes.version)
+        packs.countSession(session, was: nil, sentAfter: answers, recordedAfter: harness.changes.version)
         #expect(held?.used == 2, "a guest holds no pack")
     }
 }

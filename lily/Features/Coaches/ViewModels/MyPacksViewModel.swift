@@ -12,12 +12,12 @@ import Observation
 /// which says so.
 @Observable
 final class MyPacksViewModel {
-    /// What "Book a session" runs on: where a pack's coach is read, whose packs they are, and the stack the
-    /// schedule goes on.
+    /// What "Book a session" runs on: where a pack's coach is read, whether the schedule that was waited for
+    /// may still open, and the stack it goes on.
     struct Routes {
         let coaches: any CoachRepository
         let cache: any CoachCache
-        let identity: any IdentityProvider
+        let places: any PlaceKeeping
         let navigation: AppNavigation
     }
 
@@ -102,15 +102,16 @@ final class MyPacksViewModel {
 
     /// "Book a session" on an approved pack with a session left: the schedule of its coach, on the tab's path,
     /// with the pack's offer chosen. Nothing opens for a pack that has none left, while another is opening,
-    /// after a failed read of the coach, which was reported, or for a caller who left meanwhile.
+    /// after a failed read of the coach, which was reported, or for a caller who left or moved on from the
+    /// pane meanwhile.
     func book(_ pack: SessionPack) async {
-        guard let routes, pack.canBook, opening == nil, let userID = routes.identity.currentUserID else { return }
+        guard let routes, pack.canBook, opening == nil else { return }
+        let asked = routes.places.stand()
+        guard asked.userID != nil else { return }
         opening = pack.id
         defer { opening = nil }
         guard let coach = await coach(of: pack, through: routes),
-              routes.identity.isStillCaller(userID, orDrop: "The schedule of a pack's coach", logger: logger) else {
-            return
-        }
+              routes.places.stillStands(asked, orDrop: "The schedule of the coach of pack \(pack.id)") else { return }
         routes.cache.store(coach)
         guard coach.takesBookings else {
             logger.info(.coaches, "Coach \(coach.id) of pack \(pack.id) takes no bookings; their page says so")

@@ -44,7 +44,7 @@ struct BookingRowView: View {
                               onOpen: open,
                               onCalendar: { isAddingToCalendar = true })
         } else {
-            SystemMessageRow(message: message, viewModel: viewModel, onTap: open) { _ in }
+            SystemMessageRow(message: message, viewModel: viewModel, onTap: open, places: dependencies.places) { _ in }
         }
     }
 

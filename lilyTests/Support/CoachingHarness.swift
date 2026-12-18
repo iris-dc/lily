@@ -28,11 +28,10 @@ struct CoachingDashboardHarness {
 
     init() {
         store = coaching.makeMyCoachStore()
-        answers = CoachAnswerLedger(logger: coaching.logger)
-        screensWriter = CoachSideBookingWriter(writer: coaching.writer,
-                                               answers: answers,
-                                               identity: coaching.identity,
-                                               changes: coaching.changes)
+        let (writer, answers) = (coaching.writer, CoachAnswerLedger(logger: coaching.logger))
+        self.answers = answers
+        let (identity, changes) = (coaching.identity, coaching.changes)
+        screensWriter = CoachSideBookingWriter(writer: writer, answers: answers, identity: identity, changes: changes)
         packs = MyPacksStore(repository: packRepository,
                              identity: coaching.identity,
                              changes: coaching.changes,
@@ -76,10 +75,12 @@ struct CoachingDashboardHarness {
                                           messaging: messaging ?? messenger,
                                           changes: coaching.changes,
                                           answers: answers,
+                                          words: coaching.words,
                                           errorCenter: coaching.errorCenter,
                                           logger: coaching.logger,
                                           calendar: calendar,
                                           now: { [clock] in clock.now },
+                                          places: coaching.places,
                                           onConversation: opened.record,
                                           onSession: onSession)
     }

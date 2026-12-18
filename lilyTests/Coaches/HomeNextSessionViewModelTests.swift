@@ -16,11 +16,13 @@ struct HomeNextSessionViewModelTests {
     private let logger = SpyLogger()
 
     private func makeViewModel(navigation: AppNavigation? = nil) -> HomeNextSessionViewModel {
-        HomeNextSessionViewModel(store: store,
-                                 identity: identity,
-                                 messaging: SessionMessenger(conversations: conversations, logger: logger),
-                                 navigation: navigation ?? self.navigation,
-                                 logger: logger)
+        let navigation = navigation ?? self.navigation
+        return HomeNextSessionViewModel(store: store,
+                                        identity: identity,
+                                        messaging: SessionMessenger(conversations: conversations, logger: logger),
+                                        places: ShellPlaceKeeper(identity: identity, navigation: navigation, logger: logger),
+                                        navigation: navigation,
+                                        logger: logger)
     }
 
     /// An hour the caller booked with the fixture coach: confirmed a day before the suite's moment, or still waiting.
@@ -138,7 +140,7 @@ struct HomeNextSessionViewModelTests {
         #expect(navigation.homePath.count == 1, "nothing lands over the page they went to")
 
         #expect(conversations.startedWith.count == 3)
-        #expect(logger.count(in: .coaches, at: .debug, mentioning: "moved on from Home") == 3)
+        #expect(logger.count(in: .ui, at: .debug, mentioning: "booking saturday", "after the caller moved on") == 3)
     }
 
     /// A start that failed was reported by the starter; a coach whose account is gone is not asked for; an

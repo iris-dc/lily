@@ -213,7 +213,8 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   "Session", "Open session" (what the inbox card and the chat's request card read to VoiceOver), "Directions",
   "Add to calendar", "Where it stands", "Note for the coach", "Requested (session)", "Waiting for %@'s answer",
   "Waiting for your answer", "Confirmed by %@", "Confirmed by you", "Reminder an hour before", "Rate your
-  session", "Cancelled by the coach", "Cancelled by the client", "Cancelled by you".
+  session", "Cancelled by the coach", "Cancelled by the client", "Cancelled by you". (The two "Confirmed by"
+  keys: superseded 2026-12-18, removed, see the entry of that date.)
   **Added, the next session's card** (`AppBranding.Coaches.NextSession`, the same file; 1): "Your next session".
   **Added, the ways into coaching** (`AppBranding.Coaches.Door`, `Config/AppBranding+CoachDoors.swift`; 4): "Set
   your sports, prices and hours. You approve every booking.", "Start in 2 minutes", "My coaching", "Requests,
@@ -564,3 +565,34 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   each language («Район: %@», «Okolica: %@», «Zona: %@», «Secteur : %@»).
   `scripts/l10n-check.py` and the JSON round trip were not run for this entry: `./scripts/ci.sh lint` runs
   both.
+- 2026-12-18 — **The fix wave before `staging` was merged into `main`: 3 keys added, 2 removed (1,317 →
+  1,318).** Counted by diffing `lily/Localizable.xcstrings` against `git show 5db53a9:lily/Localizable.xcstrings`
+  with Python's `json`: 3 added, 2 removed, none changed; `InfoPlist.xcstrings` is untouched. Nothing is
+  committed by this entry.
+  Verification: the merge gate of 2026-12-18.
+  **A role key for the client's answer.** "Waiting for %@'s answer" was written for the person who booked,
+  who reads the coach's name, and its Russian, Ukrainian and Polish values name the part: «Ждём ответа
+  тренера %@», «Чекаємо на відповідь тренера %@», «Czekamy na odpowiedź trenera %@». The wave gave the
+  session's timeline a line for the coach's side of a time they proposed and passed that key the client's
+  name, so a coach read that they waited for "coach <client>". The rule above applies (a key shared by two
+  roles with different grammar gets a role key with an explicit `en` value): the new key is "Waiting for
+  %@'s answer (client)" (`AppBranding.Coaches.Session.awaitingClient(_:)`), `en` "Waiting for %@'s answer",
+  ru «Ждём ответа клиента %@», uk «Чекаємо на відповідь клієнта %@», pl «Czekamy na odpowiedź klienta %@»;
+  es, fr and pt name no part and read as the shared key does. `SessionAwaitedCatalogTests.theCoachReadsOfTheClientsAnswerNeverOfACoachs`
+  reads both lines in the three languages: the booker's carries the word for a coach, the coach's does not.
+  **Two more added.** "You already have this pack" (`AppBranding.Coaches.PlayerPacks.alreadyYours`: what the
+  pack sheet says in "Request sent"'s place when the pack asked for turns out to be the caller's already)
+  and "Your request is still being sent" (`AppBranding.Coaches.Schedule.requestOut`: under the chosen session
+  while a request made on the page is still out and Continue is off). Each carries the six translations,
+  machine-written in the catalog's registers (ru, uk, fr, pt formal; es and pl informal).
+  **Removed (2).** "Confirmed by %@" and "Confirmed by you": a confirmed step of the timeline names nobody
+  now, and `ci.sh lint` refuses a key no code reads.
+  **A language for one test's task.** `AppLocale.scoped` is a `@TaskLocal` context that `AppLocale.current`
+  reads before the process's (`AppLocale.$scoped.withValue(context) { … }`). A test can so read the app's own
+  copy functions in a language while every other test, running in the same process, reads on in the
+  process's; nothing in the app sets it. `PackPluralCatalogTests` used to spell the catalog's keys itself
+  and look them up in a bundle of its own, which proved the catalog's forms and not that the app builds
+  those keys: a key the app spelled otherwise read as its English self in every language and passed. It now
+  calls `AppBranding.Coaches.PlayerPacks.sessionsFor(_:price:)` and `left(_:of:)` under a scoped Polish and
+  Spanish and checks the count's form and both arguments' places.
+  **Owed.** A native read of the three new keys, with the rest of the round's.

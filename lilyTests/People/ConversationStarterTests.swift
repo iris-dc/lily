@@ -12,6 +12,7 @@ struct ConversationStarterTests {
     private var starter: ConversationStarter {
         ConversationStarter(repository: users,
                             myGroups: harness.store,
+                            places: harness.places,
                             errorCenter: harness.errorCenter,
                             logger: harness.logger,
                             tryAgainDelay: .zero)

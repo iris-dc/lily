@@ -101,7 +101,44 @@ struct SessionTimelineTests {
         #expect(timeline.last?.title(for: booking, role: .booker) == "rescheduled")
     }
 
-    /// The person who booked reads the coach's name; the coach reads "you".
+    /// The coach answered the request with another time: it is the person who booked who has yet to answer,
+    /// and each side is told so, under the card that asks them or says who is waited for. A proposal whose
+    /// time has passed asks nobody, and a confirmed session's proposal leaves its steps alone.
+    @Test func aRequestWithATimeTheCoachProposedWaitsForThePersonWhoBooked() {
+        typealias Copy = AppBranding.Coaches.SessionPage
+        let proposed = request.proposed(by: .coach)
+        let waiting = [done(.requested, at: Self.asked), ahead(.awaitingBooker)]
+
+        #expect(steps(proposed) == waiting && steps(proposed, as: .coach) == waiting, "both sides read the same steps")
+        #expect(steps(proposed).last?.title(for: proposed, role: .booker) == "Waiting for your answer")
+        // The coach's line is a key of its own, which names the client in the languages that name a part.
+        let coachs = steps(proposed).last?.title(for: proposed, role: .coach)
+        #expect(coachs == Copy.awaitingClient(proposed.shownBookerName))
+        #expect(coachs?.hasPrefix("Waiting for \(proposed.shownBookerName)'s answer") == true)
+        #expect(proposed.proposedTime(for: .booker, now: Self.dayBefore)?.part == .answers, "as the card over them asks")
+
+        let earlier = request.proposed(by: .coach, movingBy: -12 * .hour)
+        #expect(steps(earlier).last == ahead(.awaitingBooker))
+        #expect(steps(earlier, at: Self.start - 6 * .hour).last == ahead(.awaitingAnswer), "a time that passed asks nobody")
+        #expect(steps(session.proposed(by: .coach)).map(\.kind) == [.requested, .confirmed, .reminder])
+        #expect(steps(session.proposed(by: .booker)).map(\.kind) == [.requested, .confirmed, .reminder])
+    }
+
+    /// The accept of the person who booked confirms the request at the proposed time: the step names nobody,
+    /// since the coach did not confirm it and the booking does not say who did.
+    @Test func aSessionConfirmedByATakenTimeNamesNobody() {
+        let taken = request.proposed(by: .coach).acceptingProposal(at: Self.answered)
+        let confirmed = [taken, session].flatMap { booking in
+            [BookingRole.booker, .coach].compactMap { role in
+                steps(booking, as: role, at: Self.asked).first { $0.kind == .confirmed }?.title(for: booking, role: role)
+            }
+        }
+
+        #expect(taken.status == .approved && steps(taken, at: Self.asked).map(\.kind).starts(with: [.requested, .confirmed]))
+        #expect(confirmed == Array(repeating: AppBranding.Coaches.statusApproved, count: 4), "\(confirmed)")
+    }
+
+    /// The person who booked reads the coach's name where the coach is waited for; the coach reads "you".
     @Test func eachSideReadsTheStepsInItsOwnWords() {
         typealias Copy = AppBranding.Coaches.SessionPage
         let titles = { (booking: Booking, role: BookingRole) in
@@ -110,8 +147,8 @@ struct SessionTimelineTests {
 
         #expect(titles(request, .booker) == [Copy.requested, "Waiting for Marta Kowalska's answer"])
         #expect(titles(request, .coach) == [Copy.requested, "Waiting for your answer"])
-        #expect(titles(session, .booker) == [Copy.requested, "Confirmed by Marta Kowalska", "Reminder an hour before"])
-        #expect(titles(session, .coach) == [Copy.requested, "Confirmed by you", "Reminder an hour before"])
+        #expect(titles(session, .booker) == [Copy.requested, "Confirmed", "Reminder an hour before"])
+        #expect(titles(session, .coach) == titles(session, .booker), "a confirmed session reads alike on both sides")
         #expect(titles(request.declining(at: Self.answered), .booker).last == AppBranding.Coaches.statusDeclined)
         #expect(steps(request, at: Self.start).last?.title(for: request, role: .booker) == AppBranding.Coaches.statusExpired)
 

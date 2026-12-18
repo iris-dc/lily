@@ -4,24 +4,30 @@ import Foundation
 /// greets the person by their first name and names the day, the time and the venue, where the session has one,
 /// then the coach's usual text when one is stored. What is sent is the field's text, trimmed. What would be kept as the usual text never
 /// holds the line for this person: it is what follows the generated line while the text starts with it; the
-/// stored usual text while the text still ends with it, whatever stands before; and what follows the first line
-/// while that line still says whom or when as the generated one did. Only a text with none of that is the
-/// coach's own from its first word, and kept whole.
+/// stored usual text while the text still ends with it, whatever stands before; and otherwise the text without
+/// the generated line, wherever it stands, and without every line down to the first that says neither whom nor
+/// when, since those are the generated line reworded, over however many lines. Only a text with none of that
+/// is the coach's own from its first word, and kept whole.
 nonisolated struct ApproveInvitation: Equatable, Sendable {
     /// The generated first line.
     let greeting: String
-    /// What the generated line says of this person and this session alone: their first name, the day and the
-    /// time. A first line that still holds one of them was written for them, however it was reworded.
-    let particulars: [String]
+    /// The first name the generated line greets the person by. A line that holds it as a word of its own, or
+    /// with the ending a language gives a name it speaks to, was written for them (`WrittenName`); inside
+    /// another word ("Tim" in "on time") it names nobody.
+    let name: String?
+    /// The day and the time as the generated line words them: what it says of this session alone. A line that
+    /// still holds one of them was written for this person, however it was reworded.
+    let when: [String]
     /// The usual text the coach has stored; `nil` without one.
     let usualText: String?
     /// What the field holds.
     var text: String
 
-    init(greeting: String, particulars: [String], usualText: String?) {
+    init(greeting: String, name: String?, when: [String], usualText: String?) {
         let usual = usualText.nonBlankTrimmed
         self.greeting = greeting
-        self.particulars = particulars.compactMap(\.nonBlankTrimmed)
+        self.name = name.nonBlankTrimmed
+        self.when = when.compactMap(\.nonBlankTrimmed)
         self.usualText = usual
         text = Self.opening(greeting, then: usual)
     }
@@ -40,9 +46,7 @@ nonisolated struct ApproveInvitation: Equatable, Sendable {
             return String(written[generated.upperBound...]).nonBlankTrimmed
         }
         if let usualText, written.hasSuffix(usualText) { return usualText }
-        let lines = written.split(maxSplits: 1, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        guard let first = lines.first, saysWhomOrWhen(first) else { return written.nonBlankTrimmed }
-        return lines.dropFirst().first.map(String.init).nonBlankTrimmed
+        return ownLines(of: written).joined(separator: AppBranding.Coaches.ApproveInvite.lineBreak).nonBlankTrimmed
     }
 
     /// Whether the switch is worth offering: the usual part is not what is stored, and with it kept the next
@@ -56,10 +60,25 @@ nonisolated struct ApproveInvitation: Equatable, Sendable {
     /// The switch would remove the stored usual text, where it otherwise keeps a new one.
     var removesUsual: Bool { usualText != nil && usualPart == nil }
 
+    /// The lines of a reworded text that are the coach's own. The generated line is cut out wherever it stands,
+    /// a line of the coach's above it included; of the rest, the lines down to the first that says neither whom
+    /// nor when are the generated one reworded, and broken in two where the coach pressed Return inside it.
+    private func ownLines(of written: String) -> [String] {
+        let lines = written.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).compactMap(withoutGreeting)
+        return Array(lines.drop { $0.nonBlankTrimmed == nil || saysWhomOrWhen($0) })
+    }
+
+    /// The line without the generated one; `nil` for a line that held nothing else.
+    private func withoutGreeting(_ line: Substring) -> String? {
+        guard line.contains(greeting) else { return String(line) }
+        return line.replacingOccurrences(of: greeting, with: "").nonBlankTrimmed
+    }
+
     /// Whether a line is still the one written for this person, however reworded: a nickname in place of the
     /// name leaves the day and the time.
-    private func saysWhomOrWhen(_ line: Substring) -> Bool {
-        particulars.contains { line.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    private func saysWhomOrWhen(_ line: String) -> Bool {
+        if let name, WrittenName(name)?.stands(in: line) == true { return true }
+        return when.contains { line.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 
     /// What a sheet opens on: the generated line, then the usual text on a line of its own.
@@ -81,7 +100,8 @@ nonisolated extension ApproveInvitation {
         let day = format.spelledDay(booking.startsAt)
         let time = format.time(booking.startsAt)
         self.init(greeting: Copy.greeting(name: name, day: day, time: time, place: booking.venueName),
-                  particulars: [name, day, time],
+                  name: name,
+                  when: [day, time],
                   usualText: usualText)
     }
 }

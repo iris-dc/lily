@@ -12,7 +12,9 @@ import Observation
 /// the card shows as the booking stands. A write made on another screen (a new time answered on the session's
 /// page, the notes written there) shows at once too: its answer stands in for the list's older copy until the
 /// list is read again (`CoachSideAnswers`). An approval is asked for on the invitation's sheet wherever the
-/// person who booked can be written to.
+/// person who booked can be written to. Each copy carries the stay of the app it was read in, so the coach's
+/// word on one from before the app's last return has that booking read first (`BookingWordGating`); nothing
+/// is read on a return. What the pane reads off the list at a moment is in the `+Agenda` file.
 @Observable
 final class CoachingDashboardViewModel {
     /// Who asked for a read, which says who is told when it fails.
@@ -29,14 +31,17 @@ final class CoachingDashboardViewModel {
     private var list: [Booking] = []
     /// The count of coach changes `list` was read at: what a write answered after it is newer.
     private var listVersion = 0
+    /// The stay of the app each copy was read in.
+    private var stamps = BookingStamps()
     /// The request whose approval waits on the invitation's sheet.
     var inviting: Booking?
     /// The request whose decline waits for the coach's word.
     var declining: Booking?
     /// The confirmed session whose cancel waits for the coach's word.
     var cancelling: Booking?
-    /// The bookings a write is out for. Their buttons stay as they are; a second tap is dropped.
-    private(set) var busy: Set<String> = []
+    /// The bookings a word is out for, read or written. Their buttons stay as they are; a second tap is
+    /// dropped. Set by the `+Answers` file too.
+    var busy: Set<String> = []
     /// When the list was last read, for whom and at which count of the changes to coaches.
     private var freshness = ContentFreshness.standard
     /// Whose list, and whose failed read, is held.
@@ -48,18 +53,23 @@ final class CoachingDashboardViewModel {
     private let repository: any BookingRepository
     private let identity: any IdentityProvider
     let writer: any BookingWriting
-    private let store: any CoachProfileStore
+    let store: any CoachProfileStore
     let messaging: any SessionMessaging
     private let changes: ChangeTracker
     /// What the writes of other screens answered for the coach's side; `nil` for a pane that stands alone.
     private let answers: (any CoachSideAnswers)?
+    /// The rule every word on a booking goes by, and the stay of the app a read is stamped with.
+    let words: any BookingWordGating
+    private let reread: BookingReread
     private let errorCenter: ErrorCenter
-    private let logger: any Logging
+    let logger: any Logging
     /// The device's calendar: its first weekday is the week's, whatever clock the pane is on.
-    private let deviceCalendar: Calendar
+    let deviceCalendar: Calendar
     let now: () -> Date
     /// Where the conversation a card's chat circle opened goes: onto the tab's stack.
     let onConversation: @MainActor (SportGroup) -> Void
+    /// Whether a conversation that was waited for may still open: for the caller who asked, over the pane.
+    let places: any PlaceKeeping
     /// Where the page of the session a card was tapped on goes: onto the tab's stack.
     let onSession: @MainActor (SessionDestination) -> Void
 
@@ -71,10 +81,12 @@ final class CoachingDashboardViewModel {
          messaging: any SessionMessaging,
          changes: ChangeTracker,
          answers: (any CoachSideAnswers)? = nil,
+         words: any BookingWordGating,
          errorCenter: ErrorCenter,
          logger: any Logging,
          calendar: Calendar = .current,
          now: @escaping () -> Date = { .now },
+         places: (any PlaceKeeping)? = nil,
          onConversation: @escaping @MainActor (SportGroup) -> Void = { _ in },
          onSession: @escaping @MainActor (SessionDestination) -> Void = { _ in }) {
         self.repository = repository
@@ -83,11 +95,13 @@ final class CoachingDashboardViewModel {
         self.store = store
         self.messaging = messaging
         self.changes = changes
-        self.answers = answers
+        (self.answers, self.words) = (answers, words)
+        reread = BookingReread(repository: repository, identity: identity, errorCenter: errorCenter, logger: logger)
         self.errorCenter = errorCenter
         self.logger = logger
         deviceCalendar = calendar
         self.now = now
+        self.places = places ?? NoPlace(logger: logger)
         self.onConversation = onConversation
         self.onSession = onSession
     }
@@ -109,45 +123,6 @@ final class CoachingDashboardViewModel {
     var state: ListState {
         ListState(isInitialLoad: !hasLoaded && !loadFailed, isEmpty: bookings.isEmpty, loadFailed: loadFailed)
     }
-    var rating: CoachRating { store.coach?.rating ?? .none }
-    /// The coach whose pane this is, for the page they pass on; none until the store has read it.
-    var ownCoach: Coach? { store.coach }
-    /// Off the list by the coach's own switch.
-    var isPaused: Bool { store.coach.map { !$0.listed } ?? false }
-
-    /// The pane's one calendar: the device's, on the coach's own clock, so today, the week and every time the
-    /// pane words are the coach's wherever the device is. The clock is the own coach's; until that is known, the
-    /// one the bookings carry.
-    var calendar: Calendar {
-        var calendar = deviceCalendar
-        calendar.timeZone = store.coach?.zone ?? bookings.first?.zone ?? deviceCalendar.timeZone
-        return calendar
-    }
-
-    /// Whether the device's clock shows another time at `moment` than the pane's: the pane then says whose clock
-    /// its times are on.
-    func isOnAnotherClock(at moment: Date) -> Bool {
-        deviceCalendar.timeZone.secondsFromGMT(for: moment) != calendar.timeZone.secondsFromGMT(for: moment)
-    }
-
-    /// The pane as it reads at `moment`.
-    func agenda(at moment: Date) -> CoachingAgenda {
-        CoachingAgenda(bookings: bookings, now: moment, calendar: calendar)
-    }
-
-    /// The pane as it reads by the clock the writes are judged by.
-    var agenda: CoachingAgenda { agenda(at: now()) }
-
-    /// How many bookings wait for the coach's answer at `moment`, the requests and the new times clients
-    /// proposed: with the packs asked of the coach, the number in the pane's title, which names the minute the
-    /// pane is drawn at.
-    func waitingCount(at moment: Date) -> Int {
-        bookings.count { $0.waitsForCoach(now: moment) }
-    }
-
-    /// The same by the clock the writes are judged by.
-    var waitingCount: Int { waitingCount(at: now()) }
-
     /// The pane showing, the app coming back to it, or anything of coaches changing under it: reads the list
     /// unless the one held is the caller's and fresh by the lists' rules, and joins a read that is out. A failure
     /// is reported, the one of a read made for the title included, since nobody was told of that. Another
@@ -185,7 +160,7 @@ final class CoachingDashboardViewModel {
         defer { busy.remove(booking.id) }
         let before = changes.version
         if let fresh = await send() {
-            if let index = list.firstIndex(where: { $0.id == fresh.id }) { list[index] = fresh }
+            place(fresh, readIn: words.stay)
             // Good for the version the write itself moved the counter to; a change that arrived while it was out
             // (a request just made) is still owed a read.
             if changes.version == before + 1 { freshness.acknowledge(version: changes.version, after: before) }
@@ -209,8 +184,14 @@ final class CoachingDashboardViewModel {
         return userID
     }
 
+    /// Puts `fresh`, asked of the backend in `stay`, in place of the list's copy of it.
+    private func place(_ fresh: Booking, readIn stay: Int) {
+        if let index = list.firstIndex(where: { $0.id == fresh.id }) { list[index] = fresh }
+        stamps.bookingRead(fresh.id, in: stay)
+    }
+
     private func clear() {
-        (list, listVersion) = ([], 0)
+        (list, listVersion, stamps) = ([], 0, BookingStamps())
         freshness.reset()
         (holder, untoldFailure) = (nil, nil)
     }
@@ -242,11 +223,12 @@ final class CoachingDashboardViewModel {
     /// One request, kept for the caller it was made for. Answers whether anything of coaches changed while it
     /// was out; `false` after a dropped answer, a cancellation or a failure.
     private func readOnce(for userID: String, _ asker: Asker) async -> Bool {
-        let version = changes.version
+        let (version, stay) = (changes.version, words.stay)
         do {
             let loaded = try await repository.bookings(as: .coach)
             guard isStill(userID) else { return false }
             keep(loaded, readAt: version, for: userID)
+            stamps.listRead(in: stay)
             logger.info(.coaches, "Loaded \(loaded.count) bookings of the caller's coach")
             return changes.version != version
         } catch AppError.coachNotFound {
@@ -290,5 +272,29 @@ final class CoachingDashboardViewModel {
         guard let failure = untoldFailure else { return }
         untoldFailure = nil
         errorCenter.report(failure)
+    }
+}
+
+extension CoachingDashboardViewModel: BookingHolding {
+    func copy(of bookingID: String) -> BookingCopy? {
+        bookings.first { $0.id == bookingID }.map { BookingCopy(booking: $0, stay: stamps.stay(of: bookingID)) }
+    }
+
+    /// One booking read again for the coach's word on it. An answer that differs from the copy shown takes its
+    /// place as a write's does and is told to the sibling screens, and to this pane, whose list is thereby
+    /// known to be old and is read again on that change; the same one only becomes a copy of this stay. One
+    /// the backend no longer has stays as old as it was, so nothing is written on it, until that read drops it.
+    func read(_ bookingID: String) async {
+        let stay = words.stay
+        let answer = await reread.read(bookingID)
+        guard answer != .unanswered else { return }
+        if case .fresh(let fresh) = answer, fresh == copy(of: bookingID)?.booking {
+            return stamps.bookingRead(bookingID, in: stay)
+        }
+        changes.recordChange()
+        logger.debug(.cache, "Booking \(bookingID) moved behind the Coaching pane; sibling screens invalidated")
+        guard case .fresh(let fresh) = answer else { return }
+        answers?.keep(fresh, at: changes.version)
+        place(fresh, readIn: stay)
     }
 }

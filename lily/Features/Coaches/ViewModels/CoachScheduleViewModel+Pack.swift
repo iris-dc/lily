@@ -36,7 +36,7 @@ extension CoachScheduleViewModel {
         get { request?.packID == nil }
         set {
             guard let request, sent == nil, !isRequesting else { return }
-            singlyPaidRequestID = newValue ? request.clientBookingId : nil
+            singlyPaidRequestID = newValue ? request.id : nil
             settleRequestPack()
         }
     }
@@ -46,7 +46,7 @@ extension CoachScheduleViewModel {
     /// up or kept, is one they chose to pay for by itself.
     var chosenSessionPack: SessionPack? {
         guard selectedStart != nil, let pack = bookablePack else { return nil }
-        if let standing = request ?? resumableRequest, standing.clientBookingId == singlyPaidRequestID { return nil }
+        if let standing = request ?? resumableRequest, standing.id == singlyPaidRequestID { return nil }
         return pack
     }
 
@@ -61,14 +61,43 @@ extension CoachScheduleViewModel {
         settleRequestPack()
     }
 
+    /// Whether the request may go out as its sheet shows it, asked as its sending begins. A caller whose
+    /// packs have not answered in this launch (their read beside the page failed, quietly) is not known to
+    /// hold none: they are read again first, aloud, since the request waits on them. Without an answer
+    /// nothing is sent, and the failure was told. An answer that takes the session from a pack changes what
+    /// the sheet says, and that is not sent on a tap made before it was shown: the sheet stands with the pack
+    /// and the switch for the next tap. A request whose sheet went down during the read has nothing shown to
+    /// differ from: what became of it is its sender's to say.
+    func paysAsShown() async -> Bool {
+        guard let packs, !packs.hasLoaded(as: .booker) else { return true }
+        let shown = request
+        packReadsOut += 1
+        await packs.reload(as: .booker)
+        packReadsOut -= 1
+        guard packs.hasLoaded(as: .booker) else {
+            logger.warning(.coaches, "The caller's packs did not answer; the request for coach \(coach.id) is not sent")
+            return false
+        }
+        holdRequestToPacks()
+        guard let request, request.id == shown?.id else { return true }
+        return request.packID == shown?.packID
+    }
+
     /// Holds the request on the sheet to the caller's packs as they now stand: it names the pack a session of
     /// its offer can be booked from, the oldest first, unless the caller chose the price. So a pack that was
     /// read after the request was begun is its default all the same, and a request whose pack ended, or has
     /// none left, goes on to the caller's next pack of the offer, or to the price when there is none; the
     /// sheet then says so. A request that is out, or went through, is left as it was sent.
     func settleRequestPack() {
-        guard sent == nil, !isRequesting, let request else { return }
-        let choseThePrice = request.clientBookingId == singlyPaidRequestID
+        guard !isRequesting else { return }
+        holdRequestToPacks()
+    }
+
+    /// The request held to the packs, whether or not its sending has begun: `paysAsShown()` asks while it
+    /// has, before anything went out.
+    func holdRequestToPacks() {
+        guard sent == nil, let request else { return }
+        let choseThePrice = request.id == singlyPaidRequestID
         let pack = choseThePrice ? nil : bookablePack?.id
         guard request.packID != pack else { return }
         self.request?.packID = pack

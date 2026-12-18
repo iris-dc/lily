@@ -40,8 +40,8 @@ final class TournamentDetailViewModel {
     /// The detail last shown for this tournament, or fetched ahead for it: the first frame's hint, kept current here.
     private let cache: any TournamentDetailCache
     private let onChange: @MainActor (Tournament) -> Void
-    /// Read by the `+Actions` file: the chat opener fetches the room and pushes its chat in place.
-    let groupRepository: any GroupRepository
+    /// Read by the `+Actions` file: the chat opener fetches the room, and its chat is pushed in place.
+    let roomOpener: RoomChatOpener
     private let recorder: any InteractionRecorder
     private let gate: WriteGate
     /// `openChat`'s gate: the unanswerable room is its one expected refusal, warning-logged; `isTournamentRefusal` is untouched.
@@ -67,7 +67,7 @@ final class TournamentDetailViewModel {
 
     init(destination: TournamentDestination,
          repository: any TournamentRepository,
-         groupRepository: any GroupRepository,
+         roomOpener: RoomChatOpener,
          myGroups: MyGroupsStore,
          identity: any IdentityProvider,
          changes: ChangeTracker,
@@ -83,7 +83,7 @@ final class TournamentDetailViewModel {
         self.cache = cache
         state = Self.initialState(for: destination, cached: cache.detail(id: destination.id))
         self.repository = repository
-        self.groupRepository = groupRepository
+        self.roomOpener = roomOpener
         self.myGroups = myGroups
         self.identity = identity
         self.changes = changes

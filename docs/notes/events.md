@@ -1338,3 +1338,33 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   `lilyUITests/LilyEventEditTests+TypeSearch.swift`).
   *Still left.* The carousel cards at the largest type size, as above; the wave's open points are listed once
   in `coaches.md`, same date.
+- **The map panel keeps its game, a reminder's game opens only for whoever tapped, and a failed read after a
+  sign-out is told to nobody (2026-12-18, the fix wave before `staging` was merged into `main`).** Nothing is
+  committed by this entry. Verification: the merge gate of 2026-12-18.
+  *The map's panel.* A pin's panel showed "the first entry of the spot until a step is taken": the id of the
+  shown page was unset until then. With a filter on, a pin stood for the one game that matched; lifting the
+  filter from the map's own section put the spot's other games before it, and the open panel changed hands
+  under the person reading it, to another game with that game's Join, under the same selected pin.
+  `MapPanelSelection` (`Features/Events/Models`) takes the id of the spot's first member as the panel opens
+  and `EventMapPanel` seeds it in its own `init`, so the page is held by id from its first frame; a step or
+  a drag moves it, clamped to the spot's ends, and a member that left the spot gives way to the first.
+  `EventMapStackTests.thePageAPanelOpenedOnDoesNotChangeHandsWhenOthersComeBeforeIt`; UI
+  `LilySmokeTests.testThePanelKeepsItsGameWhenTheFilterIsLifted` (`lilyUITests/LilySmokeTests+MapPagesFilter.swift`,
+  `-mock-shared-venue`: the football game stays the page, now "3 of 3", with its own controls).
+  *A reminder's game.* `EventOpener` fetches the game behind an inbox reminder or a tapped notification and
+  then lands on it. A caller who signed out inside the fetch left the page on a tab for whoever came next,
+  and a game that was gone raised its popup for them. The opener now takes the place before the fetch and
+  asks `PlaceKeeping.isStillCaller` before the landing and before the warning and the popup
+  (`shell-and-navigation.md`, same date). `AwaitedAnswerCallerTests.aGameFetchedForAReminderOpensOnlyForTheCallerWhoTapped`,
+  `aGameThatIsGoneIsNotReportedToTheNextCaller`.
+  *The chat behind a game.* `EventDetailViewModel` is handed its `RoomChatOpener` by the root, with the same
+  check: a room fetched after the caller's session is not placed in Mine, which is by then the next
+  person's, and nothing is pushed (`aRoomAnsweredAfterTheCallersSessionIsNotKept`).
+  *A failed read.* `EventListViewModel.performLoad` dropped a signed-in caller's answer that landed after
+  they signed out; it now drops a failure that lands then as well (no failure recorded, no popup, one debug
+  line under `.cache`). The list outlives the session and Home's reads are no longer cancelled with the
+  screen, so such a failure reported "no connection" on the landing and left the list failed for the next
+  caller. A guest's failure is reported as before. `HomeLoadsTests.aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`.
+  *A walk that passed for the wrong reason.* `LilySmokeTests.testTheFilterNarrowsGroupsAndTournamentsToo`
+  took a tournament's tile for filtered out when it only stood beyond the carousel's edge (the row is lazy);
+  it now looks for the tile along the whole carousel before the filter and after it.

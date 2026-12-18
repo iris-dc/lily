@@ -31,12 +31,13 @@ struct SessionPageProposalOutcomeTests {
         #expect(logger.count(in: .ui, at: .info, mentioning: "Presenting error") == 1, "one popup")
     }
 
-    /// The coach took the proposal on the card back and made another, which this page has not read: Accept
-    /// names the one the card shows, so the newer one is never taken unseen. The refusal is reported, nothing
-    /// moves, and the page shows the proposal that stands.
+    /// The coach took the proposal on the card back and made another, behind a page that has read the booking
+    /// and heard nothing since: Accept names the one the card shows, so the newer one is never taken unseen.
+    /// The refusal is reported, nothing moves, and the page shows the proposal that stands.
     @Test func anAcceptNamesTheProposalOnTheCardAndNeverTakesANewerOne() async {
         let shown = harness.seedProposed(by: .coach)
         let viewModel = harness.makeViewModel(for: shown)
+        await viewModel.loadIfStale()
         let newer = BookingProposal.fixture(id: "newer", startsAt: Self.start + 2 * .day, for: shown, by: .coach)
         repository.stored["session"] = shown.droppingProposal().proposing(newer)
 
@@ -56,6 +57,7 @@ struct SessionPageProposalOutcomeTests {
         repository.stored["session"] = proposed.cancelling(by: .coach)
         repository.writeError = AppError.bookingNotActive
 
+        viewModel.askToDeclineProposal()
         await viewModel.confirm(.declineProposal)
 
         #expect(harness.presentedError == .bookingNotActive && !viewModel.isWriting)
@@ -75,6 +77,7 @@ struct SessionPageProposalOutcomeTests {
         let moved = proposed.acceptingProposal(at: harness.clock.now)
         repository.stored["request"] = moved
 
+        viewModel.askToWithdrawProposal()
         await viewModel.confirm(.withdrawProposal)
 
         #expect(viewModel.booking?.startsAt == Self.newStart && viewModel.proposedTime == nil)
@@ -100,6 +103,7 @@ struct SessionPageProposalOutcomeTests {
         repository.writeError = AppError.bookingActionFailed
         repository.lookupError = AppError.network
 
+        viewModel.askToDeclineProposal()
         await viewModel.confirm(.declineProposal)
 
         #expect(harness.presentedError == .bookingActionFailed && viewModel.booking == proposed)
@@ -124,11 +128,13 @@ struct SessionPageProposalOutcomeTests {
     @Test func aDeclineAndAWithdrawalWhoseAnswersWereLostAreReadOffTheBooking() async {
         let asked = harness.makeViewModel(for: harness.seedProposed(by: .coach))
         repository.lostAnswerError = AppError.network
+        asked.askToDeclineProposal()
         await asked.confirm(.declineProposal)
         #expect(asked.booking?.proposal == nil && asked.booking?.startsAt == Self.start && harness.presentedError == nil)
 
         let own = harness.makeViewModel(for: harness.seedProposed(by: .coach, coached: true), role: .coach)
         repository.lostAnswerError = AppError.network
+        own.askToWithdrawProposal()
         await own.confirm(.withdrawProposal)
         #expect(own.booking?.proposal == nil && own.proposedTime == nil && harness.presentedError == nil)
         #expect(repository.sessionChanges == [.declined(id: "session"), .withdrew(id: "request")])
@@ -160,6 +166,9 @@ struct SessionPageProposalOutcomeTests {
                                         role: .coach,
                                         writer: harness.makeHeldWriter())
         harness.reads.proposalHold.isEnabled = true
+        own.askToWithdrawProposal()
+        // The alert clears its item as the caller answers it.
+        own.confirmation = nil
         let withdrawal = Task { await own.confirm(.withdrawProposal) }
         await settle { harness.reads.proposalHold.isHolding }
         own.askToWithdrawProposal()

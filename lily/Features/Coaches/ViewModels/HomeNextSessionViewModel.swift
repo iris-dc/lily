@@ -9,17 +9,20 @@ final class HomeNextSessionViewModel {
     private let store: any BookingsStore
     private let identity: any IdentityProvider
     private let messaging: any SessionMessaging
+    private let places: any PlaceKeeping
     private let navigation: AppNavigation
     private let logger: any Logging
 
     init(store: any BookingsStore,
          identity: any IdentityProvider,
          messaging: any SessionMessaging,
+         places: any PlaceKeeping,
          navigation: AppNavigation,
          logger: any Logging) {
         self.store = store
         self.identity = identity
         self.messaging = messaging
+        self.places = places
         self.navigation = navigation
         self.logger = logger
     }
@@ -45,21 +48,13 @@ final class HomeNextSessionViewModel {
 
     /// Opens the conversation with the session's coach as a page on Home's stack. Where none is offered, while
     /// another is opening and after a failure, which was reported, nothing opens. Nor does a conversation that
-    /// answers after the caller left, which would wait on Home for whoever comes next, or after they moved on
-    /// from the card: it would pull them back to Home and lower the sheet they opened. It stands in Chats.
+    /// answers after the caller's session, which would wait on Home for whoever comes next, or after they moved
+    /// on from the card: it would pull them back to Home and lower the sheet they opened. It stands in Chats.
     func message(_ booking: Booking) async {
-        guard let userID = identity.currentUserID,
+        let asked = places.stand()
+        guard asked.userID != nil,
               let conversation = await messaging.conversation(for: booking, as: .booker),
-              identity.isStillCaller(userID, orDrop: "The conversation with a session's coach", logger: logger) else { return }
-        guard showsHomeRoot else {
-            logger.debug(.coaches, "Conversation \(conversation.id) answered after the caller moved on from Home; not opened")
-            return
-        }
+              places.stillStands(asked, orDrop: "The conversation about booking \(booking.id)") else { return }
         navigation.openInHome(ChatDestination(group: conversation))
-    }
-
-    /// Whether the caller looks at what the card stands on: Home's tab, its stack at the root, no profile over it.
-    private var showsHomeRoot: Bool {
-        navigation.selectedTab == .home && navigation.homePath.isEmpty && !navigation.isProfilePresented
     }
 }

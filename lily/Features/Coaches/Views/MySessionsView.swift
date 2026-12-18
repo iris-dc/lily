@@ -23,17 +23,12 @@ struct MySessionsView: View {
     @State private var viewModel: MySessionsViewModel
     @State private var packs: MyPacksViewModel
     @Environment(\.motion) private var motion
+    @Environment(\.scenePhase) private var scenePhase
     /// Asks the page to move in the frame an opened section's cards start moving in.
     @State private var frameAfter = FrameAfter()
     private let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.Coaches.Sessions
-
-    /// What one read of the caller's packs is for: a new caller or a change to anything of coaches starts another.
-    private struct PacksKey: Hashable {
-        let userID: String?
-        let version: Int
-    }
 
     init(dependencies: AppDependencies) {
         _viewModel = State(initialValue: dependencies.makeMySessionsViewModel())
@@ -45,10 +40,13 @@ struct MySessionsView: View {
     private var paneState: ListState { packs.paneState(over: viewModel.state) }
 
     private var packsKey: PacksKey {
-        PacksKey(userID: dependencies.sessionController.state.user?.id, version: dependencies.coachChanges.version)
+        PacksKey(userID: dependencies.sessionController.state.user?.id,
+                 version: dependencies.coachChanges.version,
+                 isActive: scenePhase == .active)
     }
 
     var body: some View {
+        let packsKey = packsKey
         switch HomeContent(for: dependencies.sessionController.state) {
         case .signInPrompt:
             GuestSignInPrompt(symbolName: DesignTokens.Symbols.coaches,
@@ -59,7 +57,10 @@ struct MySessionsView: View {
             content
                 .arrivalFade(on: paneState)
                 .packQuestion(of: packs)
-                .task(id: packsKey) { await loadPacks() }
+                .task(id: packsKey) {
+                    guard packsKey.isActive else { return }
+                    await loadPacks()
+                }
         }
     }
 
@@ -278,4 +279,12 @@ struct MySessionsView: View {
         }
         .task { await dependencies.myBookings.reload() }
     }
+}
+
+/// What one read of the caller's packs on My sessions is for: a new caller, a change to anything of coaches or
+/// the app coming back to the pane starts another, and the store reads only what is stale by its own rules.
+private struct PacksKey: Hashable {
+    let userID: String?
+    let version: Int
+    let isActive: Bool
 }

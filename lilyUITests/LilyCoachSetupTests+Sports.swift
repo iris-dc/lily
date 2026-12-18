@@ -3,7 +3,7 @@ import XCTest
 /// The coach's sports on the coach profile page, as the mock coach (`-mock-coach`): folded as the event's edit
 /// form folds its type. Identifiers mirror `AccessibilityIdentifiers+FoldedTypes` and `interest(_:)`. A test in
 /// an extension is discovered only when `@objc`.
-extension LilyCoachingTests {
+extension LilyCoachSetupTests {
     /// The page shows the head of the sports with the coach's own, "See all" beside the search unfolds the rest,
     /// and a sport taken from the rest stays in sight once the list is folded back.
     @objc @MainActor

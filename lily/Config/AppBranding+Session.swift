@@ -14,10 +14,13 @@ nonisolated extension AppBranding.Coaches {
 
         /// The first line of "Where it stands"; the schedule's legend has its own "Requested", a half hour's.
         static var requested: String { localized("Requested (session)") }
+        /// Whose answer a request waits for, by name, as the person who booked reads it: the coach's. Languages
+        /// that name the part say "the coach" here.
         static func awaiting(_ coach: String) -> String { localized("Waiting for \(coach)'s answer") }
+        /// The same as the coach reads it of a time they proposed: the answer of the person who booked, who
+        /// is the client in the languages that name the part.
+        static func awaitingClient(_ client: String) -> String { localized("Waiting for \(client)'s answer (client)") }
         static var awaitingYou: String { localized("Waiting for your answer") }
-        static func confirmed(by coach: String) -> String { localized("Confirmed by \(coach)") }
-        static var confirmedByYou: String { localized("Confirmed by you") }
         static var reminder: String { localized("Reminder an hour before") }
         static var rate: String { localized("Rate your session") }
 

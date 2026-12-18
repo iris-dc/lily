@@ -18,6 +18,13 @@ news for the coaches' lists and the packs, as a session's rows are: `ChatViewMod
 the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature changed in this directory;
 `ChatViewModel+Live.swift` changed in a comment alone. The record is `docs/notes/chat.md`, 2026-12-12.
 
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/chat.md`, the entry of that date) a tapped
+system row asks `ChatViewModel.destination(for:heldBy:)`: the page behind the row is fetched first, and it is handed
+on only for the caller who tapped, while they still look at the chat they tapped in (`PlaceKeeping`,
+`lily/Core/Navigation/Interfaces`). Before, the page was pushed whenever the fetch answered: over the list for a
+caller who had gone back, and onto the stack for whoever signed in next when the session had ended meanwhile.
+`ChatViewModel+Events.swift` alone changed.
+
 ## Interface
 
 - `[lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.init]` takes `group: SportGroup`,
@@ -55,7 +62,9 @@ the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature
 - `[ChatViewModel+Conversation.swift:ChatViewModel]`
   `subtitle: String?`, `profile(of row: MessageRow) -> UserProfileDestination`.
 - `[ChatViewModel+Events.swift:ChatViewModel]` `systemText(for:)`, `loadLinkedContent(for:) async`,
-  `destination(for:) async -> SystemRowDestination?`, `copy(_:)`, `canDelete(_:) -> Bool`.
+  `destination(for:) async -> SystemRowDestination?`, since 2026-12-18, the fixes before the merge,
+  `destination(for:heldBy:) async -> SystemRowDestination?`, which a tap asks (the entry of that date), `copy(_:)`,
+  `canDelete(_:) -> Bool`.
 - `[ChatViewModel+Moderation.swift:ChatViewModel]` `reportTarget(for:) -> ReportTarget`, `block(senderOf:) async`.
 - `[ChatViewModel+Pins.swift:ChatViewModel]` `pins: [PinnedMessage]`, `canChangePins`, `canPin(_:)`,
   `pinning(of:) -> MessageMenuItems.Pinning`, `isPinned(_:)`, `pin(_:) async`, `unpin(_ messageID:) async`.
@@ -85,6 +94,11 @@ the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature
 - `[AttachmentComposerModel+Upload.swift:AttachmentComposerModel.AttachmentWork]` struct holding the collaborators
   and `weak var owner`; `prepareAndUpload(from: MediaSource) async`, `upload(_ draft:) async`;
   `makeWork(for id:) -> AttachmentWork`.
+- `[ChatViewModel+Events.swift:ChatViewModel.destination(for:heldBy:)]` (2026-12-18, the fixes before the merge) `func
+  destination(for message: ChatMessage, heldBy places: any PlaceKeeping) async -> SystemRowDestination?`: where a
+  tapped row leads, `nil` when it leads nowhere, when the fetch failed (which `destination(for:)` reported) or when
+  the caller has moved on. `destination(for:)` stays, as what it runs on
+  [`lily/Core/Navigation/Interfaces/PlaceKeeping.swift`:`PlaceKeeping`].
 
 ## Invariants
 
@@ -186,6 +200,13 @@ the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature
 - `[AttachmentComposerModel.swift:AttachmentComposerModel.deinit]` Cancels every task and deletes every draft's
   files; `reset()` empties `drafts` before a send, so a sent message's files are never deleted here.
   `failUpload` re-raises `.attachmentTooLarge` with this room's `caps`.
+- `[ChatViewModel+Events.swift:ChatViewModel.destination(for:heldBy:)]` (2026-12-18, the fixes before the merge) The
+  place is taken before the fetch (`places.stand()`) and held against what stands after it
+  (`places.stillStands(_:orDrop:)`, naming "The page behind system row <message id>"): the same caller in the same
+  session, on the same tab and stack. A destination that answers after the caller went back to the list, chose another
+  tab or ended their session is not handed on, so nothing is pushed over the list and nothing waits on the stack for
+  whoever signs in next. The check stands after the fetch alone: a game that is gone or unreachable still reaches the
+  popup from `destination(for:)`, whoever looks at the screen by then.
 
 ## Side Effects
 
@@ -211,6 +232,10 @@ the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature
   be prepared", "could not seed the cache", "The files importer failed", "could not be loaded" (warning),
   "Attachment dropped", "prepared for a slot that is gone: files deleted", "uploaded for a composer that is gone: files
   deleted" (debug).
+- `[ChatViewModel+Events.swift:ChatViewModel.destination(for:heldBy:)]` (2026-12-18, the fixes before the merge) Reads
+  the place twice (`stand()`, `stillStands(_:orDrop:)`); the line that says an answer was dropped is the keeper's
+  (`lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift`). The fetch, its popup and its log line are
+  `destination(for:)`'s as before.
 
 ## Verification
 
@@ -231,3 +256,10 @@ the system rows' links, which now ask `MessageKind.isCoachingNote`. No signature
   (`lilyTests/Realtime/RealtimeCoachingRowRoutingTests.swift`). After the review's fixes of the evening of
   2026-12-12 nothing could be run on a simulator: the tree compiles for all three targets and lints, and the
   unit and UI numbers are owed (`docs/notes/coaches.md`, "Phase 4", Verification).
+- A tapped system row (2026-12-18, the fixes before the merge), under `./scripts/ci.sh unit`:
+  `lilyTests/Chat/SystemRowTapPlaceTests.swift`, over `RealtimeHarness.openChat(for:room:appear:)` and a
+  `ShellPlaceKeeper` on an `AppNavigation` with the chat on the Chats stack.
+  `theGameBehindATappedRowOpensForTheCallerWhoStayed` (`.event` of the game) and
+  `theGameBehindATappedRowIsNotOpenedOnceTheCallerMovedOn` (the fetch held, then the caller goes back to the list,
+  chooses another tab, or their session ends: `nil` each time, the game having been fetched). The gate:
+  the merge gate of 2026-12-18.

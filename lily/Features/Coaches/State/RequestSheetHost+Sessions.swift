@@ -8,8 +8,10 @@ struct SessionRequestStanding: RequestSheetStanding {
     let request: BookingRequest
     let form: CoachScheduleViewModel
 
-    var id: String { request.clientBookingId }
+    /// The request's own id, which stays when it goes out under another.
+    var id: String { request.id }
     var logName: String { "request \(request.clientBookingId)" }
+    var isOut: Bool { form.isRequesting }
 
     func sentRequest(of sent: RequestSentModel) -> SentRequest {
         .session(id: sent.booking.id)
@@ -20,7 +22,7 @@ struct SessionRequestStanding: RequestSheetStanding {
     }
 
     func ledNowhere() {
-        form.requestLedNowhere()
+        form.requestLedNowhere(after: request)
     }
 
     func holdsSheet(saying sent: RequestSentModel) -> Bool {
@@ -37,14 +39,18 @@ extension RequestSheetHost: RequestSheetRaising where Standing == SessionRequest
     }
 
     func takeDown(_ request: BookingRequest) {
-        takeDown(unsent: request.clientBookingId)
+        takeDown(unsent: request.id)
     }
 
     func say(_ sent: RequestSentModel, of request: BookingRequest, on form: CoachScheduleViewModel) {
         say(sent, of: SessionRequestStanding(request: request, form: form))
     }
 
-    func leadOn(with booking: Booking) {
-        leadOn(sheetDownFor: booking.id, named: "request \(booking.id)", showing: .session(id: booking.id))
+    func leadOn(with booking: Booking, of request: BookingRequest) {
+        leadOn(sheetDownFor: request.id, named: "request \(booking.id)", showing: .session(id: booking.id))
+    }
+
+    func cameToNothing(_ request: BookingRequest) {
+        forget(yielded: request.id)
     }
 }

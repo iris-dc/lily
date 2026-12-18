@@ -153,6 +153,24 @@ extension MockChatRepositoryTests {
         #expect(page.items.isEmpty && !page.hasMore)
     }
 
+    /// The backend's unread flag knows no sender and a plain send moves no marker: a line the caller sent is
+    /// unread to them in Mine until their marker reaches it, in a new conversation and in a room they had read.
+    @Test func aSendLeavesTheRoomUnreadToItsSenderUntilTheirMarkerReachesIt() async throws {
+        let repository = makeRepository()
+        let started = groups.startDirect(with: "mock-user-new", name: "Nina")
+        let fixtures = MockGroupFixtures.make(now: .now)
+        let read = try #require(fixtures.first { $0.isMember && !$0.hasUnread && $0.lastMessageId != nil })
+        #expect(!started.hasUnread)
+
+        for room in [started.id, read.id] {
+            let sent = try await repository.send(groupID: room, draft("hi", clientID: "c-1"))
+            #expect(try await groups.group(id: room).hasUnread, "the backend's flag, whoever sent the line")
+
+            _ = try await repository.markRead(groupID: room, messageID: sent.message.id)
+            #expect(try await groups.group(id: room).hasUnread == false)
+        }
+    }
+
     private func draft(_ text: String, clientID: String) -> MessageDraft {
         var message = MessageDraft(clientMessageID: clientID)
         message.text = text

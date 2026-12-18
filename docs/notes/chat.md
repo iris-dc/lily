@@ -546,7 +546,9 @@ status code also settles the last transport checkpoint).
   around its bubble and was tuned on film (the entry of 2026-12-02 above), and was left untouched. Unify the two
   when that path is next opened. Two of the chat's rules are left to the screen that sends through here: the
   pause after a message refused as one too many (the outcome names the failure; `RequestSentModel` keeps its
-  controls off for it) and the read marker, which stays where it is, because the caller has not seen the room.
+  controls off for it) and the read marker, which stays where it is, because the caller has not seen the room
+  (superseded 2026-12-18, see the entry of that date: the marker follows the sender's own message into a
+  room that held nothing unread).
   **Mock.** `MockChatRepository+Bookings.addBookingRows(to:)` (it was `addRequestRows(to:)`) adds, when a
   conversation is read, the rows every booking between the two has earned as it stands: the request, the
   approval, the coach's invitation as an ordinary message under an id derived from the booking, a decline, a
@@ -894,7 +896,64 @@ status code also settles the last transport checkpoint).
   that just opened tells its own failed read, so a failure earns one popup and not two. A cancel raised from
   that page holds for the booking its question named (`Booking.standsAs(_:)`): where the page's copy was
   answered or moved behind the open question, the caller's yes puts the question again instead of calling
-  off what the booking has become (`SessionPageCancelQuestionTests`).
+  off what the booking has become (`SessionPageCancelQuestionTests`). (Superseded 2026-12-18, `coaches.md`,
+  same date: the question is put again only where its words change, a request that became a session; a
+  session that only moved in time drops it and the caller is told to look again.)
   **Known and left.** A session opened from a conversation's card still cuts in, and the tab bar shows until
   it fades; it is one of the open points listed once in `coaches.md`, same date.
   **Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`**
+- 2026-12-18 — **The sender's own line is no news to them, and a row's page opens only for whoever tapped, where
+  they tapped (the fixes before `staging` was merged into `main`; `coaches.md`, same date).** A review of
+  everything `main` lacked found three things in the chat's files; the rules behind the last two are the app's,
+  `PlaceKeeping` (`shell-and-navigation.md`, same date).
+  **The sender's own message leaves no unread dot.** A message sent from a screen that is not the room's chat
+  ("Say hello" on "Request sent", the words that go with an approval) left the conversation unread for its own
+  sender, with a dot in the list and a badge on the tab: the backend moves no read marker for a sender's own
+  send and flags the room by the two ids alone, whoever sent the line. `RoomMessageSender` now lets the marker
+  follow the message where the message is the room's one piece of news. Whether the room held anything unread is
+  asked before the send (the list's flag and the unread set), since a list read while the message is on its way
+  flags the room for it. With nothing unread, the room reads as read up to the message at once
+  (`UnreadCenter.followOwnMessage(groupID:messageID:)`, which also keeps a Mine snapshot from flagging the room
+  for that message alone), and the backend hears in one request of its own (`markRead`), which the send does not
+  wait for. A room with a line the caller has not seen keeps its marker and its dot, and so does one a line
+  reached live while the message was on its way (`followOwnMessage` answers `false`; debug "Read marker kept for
+  group <id>: a line arrived while message <id> was sent"). A refused marker request is a warning, never the
+  popup ("Read marker failed for group <id>"), and the room still reads as read here for as long as the session
+  lasts: the unread set does not take a list's flag for a message no newer than what was read here
+  (`UnreadCenter.isUnread`). The comment in `followWithReadMarker` says the next answer of the list flags the
+  room; that holds from the next launch on. (Since the last review of the same day the comment says what the
+  code does: the room still reads as read here, by what the unread set noted, and only a later launch's list
+  flags it.) A message settled by a read of the room is found in the cached room under the draft's id.
+  `MockGroupRepository.noteMessage(_:in:)` judges unread as the backend does, so the simulator shows the dot
+  where a marker did not follow.
+  `RoomMessageSenderReadMarkerTests` (`theSendersOwnMessageLeavesNoUnreadDot`,
+  `aRoomWithALineTheCallerHasNotSeenKeepsItsMarkerAndItsDot`,
+  `aLineThatArrivedWhileTheMessageWasOnItsWayKeepsTheRoomUnread`,
+  `aListReadWhileTheMessageWasOnItsWayFlagsNothing`, `theMarkerFollowsAMessageSettledByAReadOfTheRoom`,
+  `aRefusedMarkerIsAWarningAndTheMessageStillWent`, `aMessageThatDidNotGoMovesNoMarker`),
+  `RoomMessageSenderTests.aMessageIntoARoomNeverOpenedMovesItUpMineAndTheReadMarkerFollowsIt`,
+  `MockChatRepositoryRoomTests.aSendLeavesTheRoomUnreadToItsSenderUntilTheirMarkerReachesIt`.
+  **A system row's page.** A tap on a row that names a game or a match fetched what it leads to in a task of its
+  own and then opened it, whoever was signed in by then and whatever they looked at: after a sign-out inside the
+  wait the page stood on the stack for the next person, and after Back it was pushed over the list.
+  `ChatViewModel.destination(for:heldBy:)` takes the place before the fetch and answers nothing unless the
+  caller still looks at the chat they tapped in (`PlaceKeeping.stillStands`); `SystemMessageRow` is handed the
+  keeper by `ChatRowView` and `BookingRowView`. `SystemRowTapPlaceTests`
+  (`theGameBehindATappedRowOpensForTheCallerWhoStayed`,
+  `theGameBehindATappedRowIsNotOpenedOnceTheCallerMovedOn`).
+  **A room answered after its caller's session is nobody's.** `RoomChatOpener.room(id:whenUnavailable:)`, the
+  way from an event's or a tournament's page to its chat, placed the room in Mine when the answer came, and Mine
+  was by then the next person's, written to their snapshot on the device. It now answers `nil` and places
+  nothing unless the caller is still the one who asked, in the session they asked in
+  (`PlaceKeeping.isStillCaller`); the two detail view models open nothing on `nil`. `AwaitedAnswerCallerTests`
+  (`aRoomAnsweredAfterTheCallersSessionIsNotKept`, `aRoomAnsweredForTheCallerWhoAskedIsPlacedAndHandedBack`).
+  The conversation starter has the same rule (`inbox-people-and-push.md`, same date).
+  **Known and left.** The marker is moved by a plain `markRead` on the device's word that the room held nothing
+  unread. A line that reached the room unseen by the device (realtime down, and the list not read since) is
+  marked read by the caller's next message from such a screen. The durable rule is the backend's: its own
+  conditional follow of a sender's post, the marker moved only where the sender had read that far. It is not
+  built, and the case was not reproduced: it needs realtime to miss a line. The place check covers the answered
+  path alone: a failure that comes after the caller's session (the room that cannot be fetched, the page behind
+  a row) still reaches the popup, where the next person may meet it; the two notification openers do hold their
+  failures back.
+  **Verification: the merge gate of 2026-12-18.**

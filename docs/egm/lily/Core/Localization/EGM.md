@@ -32,11 +32,17 @@ the one function every string goes through. The language and preference types ar
   `private(set) var preference: LanguagePreference`, `language: AppLanguage`, `context: AppLocale.Context`;
   `locale: Locale`; `select(_ preference: LanguagePreference)`.
 - Children: [Models](./Models/EGM.md).
+- `AppLocale.scoped` (`lily/Core/Localization/AppLocale.swift:AppLocale.scoped`, 2026-12-18, the fixes before the
+  merge): `@TaskLocal static var scoped: Context?`, a context for the current task alone, read before the process's.
+  It is how a test reads the app's own copy in one language while every other test reads on in the process's:
+  `AppLocale.$scoped.withValue(context) { ... }`. Nothing in the app target sets it.
 
 ## Invariants
 
 - `AppLocale.state` is a `Mutex<Context>` (`Synchronization`) starting at `Context(language: nil)`; `current` and `set`
-  take the lock, so any isolation may read copy (`AppLocale.swift:state`, `current`, `set`).
+  take the lock, so any isolation may read copy (`AppLocale.swift:state`, `current`, `set`). (Since 2026-12-18, the
+  fixes before the merge, `current` answers the task's own `scoped` context first, where a test set one, without the
+  lock; the entry of that date.)
 - `Context.bundle` is the fixed language's `.lproj` bundle when the build carries it, else `.main` (also for the system
   choice, so iOS applies the user's preferred languages and its English fallback). `Context.locale` is derived on every
   read: the live `.autoupdatingCurrent` while the system chooses, or the fixed language's code set over the current
@@ -49,6 +55,13 @@ the one function every string goes through. The language and preference types ar
   else `store.load()`; `context` is built from `preference.fixedLanguage`, applied, and `language` resolved against the
   system choice. `select` is a no-op for an equal preference; otherwise it saves, rebuilds and applies the context, then
   updates `language`, so the store and `AppLocale` never disagree (`LanguageStore.swift:init`, `select`).
+- `AppLocale.current` (2026-12-18, the fixes before the merge) is `scoped ?? state.withLock { $0 }`: a task-local
+  context, where one was set, stands before the process-wide one for that task and the tasks it starts, and for
+  nothing else; `set(_:)` and `LanguageStore` do not touch it, and with none set `current` reads as it did. `locale`
+  and `localized(_:)` go through `current`, so both follow a scoped context. Why it exists: Swift Testing runs its
+  suites concurrently in one process, so a test reads the app's own copy in a language of its own this way, while
+  every other test reads on in the process's. It is a seam in shipped code that only tests set
+  (`AppLocale.swift:scoped`, `current`).
 
 ## Side Effects
 
@@ -58,6 +71,8 @@ the one function every string goes through. The language and preference types ar
 - Logging under `.localization` at info: `"Language <code> (system|chosen)"` at init and `"Language changed to <code> (...)"`
   on select (`LanguageStore.swift`).
 - Reads `Bundle.main.path(forResource:ofType: "lproj")` when a fixed language is chosen (`AppLocale.swift:Context.init`).
+- `AppLocale.scoped` (2026-12-18, the fixes before the merge): none in the app. A test's `withValue` binds it for the
+  length of its closure and leaves the process-wide context as it is (`AppLocale.swift:scoped`).
 
 ## Verification
 
@@ -65,3 +80,9 @@ the one function every string goes through. The language and preference types ar
 - `RatingNumber` has no suite of its own: `lilyTests/Coaches/CoachFilterLineTests.swift`
   (`everyCriterionIsOnePartInTheSheetsOrder`: "4.5+ rating" in `en_IE`) reads it through the filter's line, and
   `lilyTests/UI/RatingStarFillTests.swift` (`aRatingLineIsReadAloudWithItsNumberOnce`) through `RatingStars.text(_:)`.
+- `AppLocale.scoped` (2026-12-18, the fixes before the merge) is pinned by the two catalog suites that use it, under
+  `./scripts/ci.sh unit`: `lilyTests/Localization/PackPluralCatalogTests.swift` (the pack copy read through
+  `AppBranding` in Polish and in Spanish inside `AppLocale.$scoped.withValue`; `englishKeepsItsFormForOne` reads
+  English inside it and again outside, where `AppLocale.scoped` is `nil`) and
+  `lilyTests/Localization/SessionAwaitedCatalogTests.swift` (`theCoachReadsOfTheClientsAnswerNeverOfACoachs`). The
+  gate: the merge gate of 2026-12-18.

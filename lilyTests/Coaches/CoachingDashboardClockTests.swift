@@ -28,6 +28,7 @@ struct CoachingDashboardClockTests {
                                           store: harness.store,
                                           messaging: messenger,
                                           changes: harness.coaching.changes,
+                                          words: harness.coaching.words,
                                           errorCenter: harness.coaching.errorCenter,
                                           logger: harness.logger,
                                           calendar: calendar,

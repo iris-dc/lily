@@ -57,4 +57,16 @@ extension LilyUITestCase {
         let title = pane.title(counting: count)
         XCTAssertTrue(waitUntil(segment, holds: "label == %@", title, timeout: 10), "\(message): \(segment.label)")
     }
+
+    /// Signs in as the mock coach and shows the Coaching pane. The pane's title carries the number of things
+    /// that wait for the coach's answer once they are read ("Coaching · 4"), so the segment is found by the pane.
+    @MainActor
+    func openCoaching() {
+        relaunch(appending: "-mock-coach")
+        tapSignInWithApple()
+        openCoachesTab()
+        showCoachPane(.coaching)
+        XCTAssertTrue(app.descendants(matching: .any)[CoachingIDs.requests].waitForExistence(timeout: 10),
+                      "the pane opens on what is to answer")
+    }
 }

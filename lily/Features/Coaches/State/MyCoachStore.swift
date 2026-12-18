@@ -13,16 +13,16 @@ import Observation
 @Observable
 final class MyCoachStore: CoachProfileStore, SessionObserver {
     private(set) var coach: Coach?
-    /// Internal, not private, with the repository, the caller, the own changes and the logger, so the
-    /// `+Invitation` file can reach them.
+    /// Internal, not private, with the repository, the caller, both change counters and the logger, so the
+    /// `+Invitation` and `+Hours` files can reach them.
     let loader: StoreLoader
 
     let repository: any MyCoachRepository
     let identity: any IdentityProvider
     /// What the lists and pages of coaches reload on; this store tells them of its writes and does not listen.
-    private let changes: ChangeTracker
+    let changes: ChangeTracker
     /// Counts what changed the caller's coach beside a load: where this store did not get the answer
-    /// (`markStale()`), and a write of the usual invitation, which a read that was out may have missed.
+    /// (`markStale()`), and a save or a write of the usual invitation, which a read that was out may have missed.
     let ownChanges: ChangeTracker
     private let snapshots: any ListSnapshotStore
     private let errorCenter: ErrorCenter
@@ -34,11 +34,11 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
         let coach: Coach?
     }
 
-    /// How a write of a date's hours names itself in the log, and what that date reads once it landed.
-    private struct HoursWrite {
-        let what: String
-        let done: String
-        let landed: (ScheduleDay) -> Bool
+    /// A read's answer with the count of own changes it was asked at: one asked before a change made here
+    /// (a save, the usual invitation) may answer the coach as it was before it.
+    private struct Answer {
+        let coach: Coach?
+        let askedAt: Int
     }
 
     init(repository: any MyCoachRepository,
@@ -142,28 +142,19 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
         }
         keep(saved, for: userID)
         // The answer is the whole coach as the backend held it when the save was sent: current for everything
-        // recorded until then. The lists and the coach's page behind reload.
+        // recorded until then. A read of the own coach that was out meanwhile may have left before the save and
+        // answer after it, so the save counts as a change of its own: that read's answer is dropped
+        // (`applyMine`) and the read runs once more; with none out the store stays current. The lists and the
+        // coach's page behind reload.
         loader.acknowledge(version: asked)
+        let before = ownChanges.version
+        ownChanges.recordChange()
+        loader.acknowledge(version: ownChanges.version, after: before)
         changes.recordChange()
         let verb = isFirst ? "created" : "saved"
         let state = saved.listed ? "listed" : "paused"
         logger.info(.coaches, "Coach profile \(verb) for user \(userID) (\(saved.offers.count) offers, \(state))")
         return .stored(saved)
-    }
-
-    func setHours(_ hours: [HoursInterval], on day: CalendarDay) async -> Bool {
-        let wanted = hours.merged
-        let write = HoursWrite(what: "Setting the hours of \(day.wireText)",
-                               done: "Hours of \(day.wireText) set (\(wanted.count) intervals)",
-                               landed: { $0.overridden && $0.hours.merged == wanted })
-        return await writeHours(write, on: day) { [repository] in try await repository.setHours(hours, on: day) }
-    }
-
-    func resetHours(on day: CalendarDay) async -> Bool {
-        let write = HoursWrite(what: "Resetting the hours of \(day.wireText)",
-                               done: "Hours of \(day.wireText) reset to the general ones",
-                               landed: { !$0.overridden })
-        return await writeHours(write, on: day) { [repository] in try await repository.resetHours(on: day) }
     }
 
     func sessionDidEnd() {
@@ -177,31 +168,6 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
     private func showWhatHoldsTheOffer() {
         changes.recordChange()
         logger.info(.coaches, "A pack holds an offer of the caller's coach; the packs asked of them are read again")
-    }
-
-    /// One write of a date's hours: a lost answer is read off that date's schedule. The coach itself holds no
-    /// per-date hours, so nothing is kept or read here; the slots behind it changed, which the siblings learn
-    /// from the change counter.
-    private func writeHours(_ write: HoursWrite, on day: CalendarDay, _ send: () async throws -> Void) async -> Bool {
-        guard identity.currentUserID != nil else { return false }
-        let readBack = LostAnswer<CoachSchedule>(category: .coaches,
-                                                 logger: logger,
-                                                 leavesOutcomeUnknown: { $0 == .network || $0 == .availabilityUpdateFailed },
-                                                 refetch: { [repository] in try await repository.schedule(from: day, days: 1) },
-                                                 apply: { _ in })
-        let gate = writeGate()
-        let landed = await gate.run(write.what,
-                                    settling: { error in
-                                        let settlement = await readBack.settle(write.what, despite: error) { fresh in
-                                            fresh.day(day).map(write.landed)
-                                        }
-                                        return settlement.isLanded
-                                    },
-                                    send)
-        guard landed else { return false }
-        changes.recordChange()
-        logger.info(.coaches, write.done)
-        return true
     }
 
     /// The frame of one write: a failure is reported to the popup and handed to `note`, since a save leads on
@@ -222,14 +188,22 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
                   isExpected: isExpected)
     }
 
-    private func fetchMine() async throws -> Coach? {
-        try await repository.coach()
+    private func fetchMine() async throws -> Answer {
+        let askedAt = ownChanges.version
+        return Answer(coach: try await repository.coach(), askedAt: askedAt)
     }
 
-    private func applyMine(_ loaded: Coach?) {
+    /// An answer asked before a change made here is never put over it, in the store or on the device: the
+    /// loader, which saw the counter move, reads once more, and what the store holds stands meanwhile and
+    /// if that read fails.
+    private func applyMine(_ answer: Answer) {
         guard let userID = identity.currentUserID else { return }
-        keep(loaded, for: userID)
-        logger.info(.coaches, loaded == nil ? "The caller is no coach" : "Loaded the caller's coach")
+        guard answer.askedAt == ownChanges.version else {
+            logger.debug(.cache, "An answer for the caller's coach was asked before a change made here; dropped")
+            return
+        }
+        keep(answer.coach, for: userID)
+        logger.info(.coaches, answer.coach == nil ? "The caller is no coach" : "Loaded the caller's coach")
     }
 
     /// The backend's answer becomes the store's and the next launch's first frame.

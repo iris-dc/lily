@@ -14,6 +14,8 @@ final class HeldPackRepository: PackRepository {
     let changeHold = RequestHold()
     /// The ids of the requests that were answered as repeats, in order.
     private(set) var replays: [String] = []
+    /// Thrown by the next requests, one each, before the backend is reached: a sending that never arrived.
+    var unsentErrors: [AppError] = []
 
     init(_ fake: FakePackRepository) {
         self.fake = fake
@@ -22,6 +24,7 @@ final class HeldPackRepository: PackRepository {
     /// A request under an id the fake holds, for what that pack was asked as, is a repeat: the stored pack is
     /// answered again as it stands now, before anything else is judged, and nothing more is stored.
     func request(_ request: PackRequest) async throws -> SessionPack {
+        if !unsentErrors.isEmpty { throw unsentErrors.removeFirst() }
         let answer: Result<SessionPack, any Error>
         if let stored = fake.stored[request.clientPackId], request.describes(stored) {
             replays.append(stored.id)
@@ -181,7 +184,8 @@ struct PlayerPackHarness {
 
     /// "My packs" with its ways out, or without them for a list that leads nowhere.
     func makeMyPacksViewModel(leadsOn: Bool = true) -> MyPacksViewModel {
-        let routes = MyPacksViewModel.Routes(coaches: coaches, cache: cache, identity: identity, navigation: navigation)
+        let places = ShellPlaceKeeper(identity: identity, navigation: navigation, logger: logger)
+        let routes = MyPacksViewModel.Routes(coaches: coaches, cache: cache, places: places, navigation: navigation)
         return MyPacksViewModel(store: store,
                                 writer: writer,
                                 changes: changes,

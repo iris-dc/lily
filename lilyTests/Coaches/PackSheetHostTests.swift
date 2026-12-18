@@ -202,4 +202,18 @@ struct PackSheetHostTests {
         #expect(sheet.presented == nil && sheet.sent == nil)
         #expect(harness.ledOn.values.isEmpty && harness.ledOnUnderSheet.values.isEmpty)
     }
+
+    /// A form that yields with nothing out is owed no answer: the host keeps nothing of it.
+    @Test func aFormThatYieldsWithNothingOutIsLetGo() async {
+        weak var form: PackRequestViewModel?
+        do {
+            let viewModel = harness.makeRaisedRequest()
+            form = viewModel
+            sheet.yield()
+            sheet.sheetGone()
+            #expect(sheet.presented == nil && !viewModel.isRequesting)
+        }
+        await drain()
+        #expect(form == nil, "nothing keeps the model of a request that was never sent")
+    }
 }

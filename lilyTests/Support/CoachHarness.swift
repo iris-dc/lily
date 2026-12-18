@@ -12,6 +12,14 @@ struct CoachHarness {
     let changes = ChangeTracker()
     let logger = SpyLogger()
     let snapshots = InMemoryListSnapshotStore()
+    /// The shell a screen over these fakes stands in, and the place check over it as the composition root
+    /// builds it: what an answer a screen waited for is held against.
+    let navigation = AppNavigation()
+    var places: ShellPlaceKeeper { ShellPlaceKeeper(identity: identity, navigation: navigation, logger: logger) }
+    /// The app's stays, which a test moves as the root view does when the app goes to the background, and
+    /// the rule for a word on a booking over them.
+    let stays = AppStays()
+    var words: BookingWordGate { BookingWordGate(stays: stays, errorCenter: errorCenter, logger: logger) }
     let errorCenter: ErrorCenter
     let myBookings: MyBookingsStore
     let writer: BookingWriter
@@ -21,6 +29,7 @@ struct CoachHarness {
         myBookings = MyBookingsStore(repository: bookings,
                                      identity: identity,
                                      changes: changes,
+                                     stays: stays,
                                      errorCenter: errorCenter,
                                      logger: logger)
         writer = BookingWriter(repository: bookings,

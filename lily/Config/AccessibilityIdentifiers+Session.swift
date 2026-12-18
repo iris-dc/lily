@@ -25,7 +25,7 @@ nonisolated extension AccessibilityIdentifiers {
     static func sessionPageStep(_ kind: SessionStep.Kind) -> String {
         switch kind {
         case .requested: "session-step-requested"
-        case .awaitingAnswer: "session-step-waiting"
+        case .awaitingAnswer, .awaitingBooker: "session-step-waiting"
         case .confirmed: "session-step-confirmed"
         case .reminder: "session-step-reminder"
         case .review: "session-step-review"

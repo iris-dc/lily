@@ -229,6 +229,12 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
 - `EventLocation.distance(from:)` (2026-12-13) is `coordinate.distance(from: origin)`, the spot's own rule in
   `Core/Location`, which a coach's distance shares; its answer is unchanged
   [`lily/Features/Events/Models/EventLocation.swift:EventLocation.distance(from:)`].
+- `nonisolated struct MapPanelSelection: Equatable, Sendable` (2026-12-18)
+  [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection`]: which member of a spot the map's panel shows, kept
+  by its id from the moment the panel opens. `private(set) var shownID: MapEntry.ID?`; `init(openingOn stack:
+  EventMapStack)`; `func index(in stack: EventMapStack) -> Int`; `mutating func show(_ index: Int, in stack:
+  EventMapStack)`. Kept in `@State` by `EventMapPanel` ([Views](../Views/EGM.md)), where a bare `shownID`
+  stood.
 
 ## Invariants
 
@@ -416,6 +422,15 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   where something else stood (the header of a filtered-out screen, say), so the view makes it with
   `arrivesLast:` and it comes in after what stood there has gone; a section that is there from the first
   frame, or was there at the last measure, is drawn at once [`lily/Features/Events/Models/ExploreListTop.swift:ExploreListTop.stoodWithoutFilterSection`].
+- `MapPanelSelection` (2026-12-18). `init(openingOn:)` takes the id of the spot's first member as the spot
+  holds it then (`nil` for an empty spot), so the page is held by its id from the panel's first frame. Until
+  then the id was unset until a step was taken, and "the first entry" was whatever stood first after a reload:
+  a filter lifted while a panel was open put other games before the one shown, and the page changed hands
+  under the person reading it, with another game's Join. `index(in:)` is `stack.index(ofShown: shownID)`: the
+  member with that id wherever it now stands, or the first when it left the spot. `show(_:in:)` takes the id
+  of the member at the index clamped to the spot's ends and does nothing for an empty spot
+  [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection.init(openingOn:)`, `MapPanelSelection.index(in:)`,
+  `MapPanelSelection.show(_:in:)`].
 
 ## Side Effects
 
@@ -510,3 +525,7 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   `aMeasureUnderAnotherStateCuts`, `theFirstMeasureCuts`. `EventFilterLineTests` gained
   `theDotBetweenTwoCriteriaStaysWithTheOneBeforeIt` (the display form of `text`, `AppBranding.Events.Filter.wrapping`).
 - `ExploreListTopTests` gained `aSectionArrivesInTheOpenOnlyWhereTheScreenStoodWithoutOne` (2026-12-15).
+- `EventMapStackTests` gained `thePageAPanelOpenedOnDoesNotChangeHandsWhenOthersComeBeforeIt` (2026-12-18): a
+  panel opened on a spot narrowed to one game shows that game as the third of three once the spot is whole,
+  a step is held to the spot's ends, and a member that left gives way to the first.
+  The merge gate of 2026-12-18.

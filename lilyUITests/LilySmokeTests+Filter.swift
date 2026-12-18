@@ -62,6 +62,24 @@ extension LilySmokeTests {
         XCTAssertEqual(app.buttons["events-filter"].value as? String, "Off")
     }
 
+    /// The badminton tournament's tile in Explore's carousel (`AccessibilityIdentifiers.tournamentRow`).
+    private static let badmintonOpenRow = "tournament-row-mock-tournament-badminton-open"
+
+    /// Whether a tile stands anywhere in Explore's tournaments carousel. The row is lazy, so a tile beyond the
+    /// screen's edge is looked for by swiping the carousel towards its end.
+    @MainActor
+    private func tournamentsCarouselHolds(_ identifier: String) -> Bool {
+        let carousel = app.scrollViews["tournament-carousel"]
+        XCTAssertTrue(carousel.waitForExistence(timeout: 5), "the tournaments stand in a carousel")
+        let tile = app.buttons[identifier]
+        var swipes = 0
+        while !tile.waitForExistence(timeout: 1), swipes < 3 {
+            carousel.swipeLeft()
+            swipes += 1
+        }
+        return tile.exists
+    }
+
     /// The filter is the screen's: a sport chosen there leaves the groups and the tournaments of that sport, in the
     /// carousels and on the map.
     @MainActor
@@ -71,6 +89,9 @@ extension LilySmokeTests {
         let runners = app.buttons[MockIDs.runnersRow]
         XCTAssertTrue(kickers.waitForExistence(timeout: 5))
         XCTAssertTrue(runners.waitForExistence(timeout: 5), "a running group stands in the carousel at the defaults")
+        XCTAssertTrue(app.buttons[MockIDs.kickersCupRow].waitForExistence(timeout: 5))
+        XCTAssertTrue(tournamentsCarouselHolds(Self.badmintonOpenRow),
+                      "and a badminton tournament in the tournaments' carousel")
 
         showMap()
         let badminton = mapPin("Moabit Badminton Open")
@@ -83,5 +104,7 @@ extension LilySmokeTests {
         XCTAssertTrue(kickers.waitForExistence(timeout: 5), "the football group stays in the carousel")
         XCTAssertTrue(runners.waitForNonExistence(timeout: 5), "the running group is filtered out")
         XCTAssertTrue(app.buttons[MockIDs.kickersCupRow].waitForExistence(timeout: 5), "and so stays the football tournament")
+        XCTAssertFalse(tournamentsCarouselHolds(Self.badmintonOpenRow),
+                       "the badminton tournament is filtered out of the carousel, to its end")
     }
 }

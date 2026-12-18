@@ -50,7 +50,8 @@ lily/
                  packs) and AppDependencies+PackNotices (where a notice about a pack leads: the pane the pack
                  stands on for its reader); since 2026-12-15/16 AppDependencies+CoachRequest (the hosts of the
                  Coaches tab's two request sheets, where a request that went through leads, and the schedule
-                 page's factory))
+                 page's factory); since 2026-12-18 AppDependencies+Places (places, the shell's check around a
+                 wait whose answer opens a screen, and its factory))
   Localizable.xcstrings, InfoPlist.xcstrings   the string catalogs: every line of copy in seven languages, and the usage descriptions
   PrivacyInfo.xcprivacy   the privacy manifest: the two required-reason API categories the app calls (UserDefaults, file timestamps),
                  shipped at the bundle root by the synchronized group (2026-11-01)
@@ -128,7 +129,9 @@ lily/
                  without what it carries, which a screen's arrivalFade runs on; 2026-12-10); Interfaces (ListSnapshotStore +
                  ListSnapshotKey: a list's last answer kept per caller for the first frame of the next launch), Implementations
                  (FileListSnapshotStore under Caches/ListSnapshots in the backend's JSON coding, NoOpListSnapshotStore for mock runs
-                 and the lists that are no tab's)
+                 and the lists that are no tab's), AppStays (how many times the app has gone to the background,
+                 counted at the root view by countsStays; what a screen read in an earlier stay is read again
+                 before a word is written on it; 2026-12-18)
     Concurrency/ Sleep (the injectable pause timers and debounces wait on; systemSleep is Task.sleep), SingleFlight (one run of a
                  load at a time in a task of its own; callers made while it runs join it; the per-user stores' load), DetachedWork (work off the main
                  actor that dies with its caller: the media preparers' one hop), SlotGate (at most N at once, the rest in order, a
@@ -140,7 +143,7 @@ lily/
     Foundation/  String+Trimming (trimmed and nonBlankTrimmed, how every typed field is read), String+Breaks
                  (breakingAnywhere, how a long token is shown so it wraps anywhere; 2026-12-02), String+Unbroken
                  (unbroken, how a fact that must keep to one line is shown: every space a no-break one;
-                 2026-12-12)
+                 2026-12-12), String+Word (words, a line's runs of letters and digits; 2026-12-18)
     Realtime/    Interfaces (RealtimeTransport, RealtimeEndpointProvider, EventsSocket: the raw WebSocket under the AppSync transport;
                  RoomEnding: told that the caller left or deleted a room on this device, and asked about it by a screen that was
                  covered meanwhile, 2026-12-01),
@@ -170,7 +173,12 @@ lily/
                  app was opened with, kept behind the sign-in until its join sheet is done; 2026-12-02), AssociatedLink
                  (what makes a URL one of the app's own links and how one is spelled, shared by the invite link and
                  a coach's share link; 2026-12-11; a link is written on iskra.red and taken on that host and on
-                 api.iskra.red since 2026-12-13)
+                 api.iskra.red since 2026-12-13); since 2026-12-18 Interfaces/PlaceKeeping (StandingPlace, and
+                 the check around a wait whose answer opens a screen or keeps a room: the caller who asked,
+                 their session and the place they asked from), Implementations/ShellPlaceKeeper (that check
+                 over the identity and AppNavigation) and NoPlace (what a screen built without a check gets:
+                 it opens nothing and says so in the log), and AppNavigation+Place (shownPath, showsCoachesRoot
+                 and showCoachesRootUnlessShown)
     System/      Interfaces (Pasteboard; CalendarEditing, the system's calendar editor behind a seam, 2026-12-11),
                  Implementations (SystemPasteboard over UIPasteboard, so copying is testable; SystemCalendarEditor over
                  EventKitUI's EKEventEditViewController, which needs no calendar permission, 2026-12-11), Models
@@ -340,7 +348,8 @@ lily/
                  the block list, ShellSync.Coaching; ShellLists: the Home and Explore list view models the root owns for the app's
                  lifetime, each seeded from its snapshot, and since 2026-12-06 Find's coaches, loaded when the tab
                  first shows (since 2026-12-08 while Find is the pane on screen)); the Coaches tab's own views are in
-                 Features/Coaches
+                 Features/Coaches; since 2026-12-18 Services/HomeLoads (Home's reads, asked on every occasion Home
+                 has: one flight per occasion in a task of their own, the position read outside the flight)
     Events/      Models (SportEvent with optional Price and SkillLevel, EventType and SkillLevel (both keeping a wire value this build does
                  not know as unknown), EventFilter (+ Explore: what its sports and radius leave of the tournaments and
                  groups beside the games; 2026-12-10) + PersistedEventFilter, EventFilterLine (the filter in words, for
@@ -391,7 +400,9 @@ lily/
                  Maps, shared by the map's panel and EventLocationMap, 2026-12-04); since 2026-12-13 Models also holds
                  ExploreListTop (where the list's part starts and what stood on screen when that was measured, so the
                  move the filter's section makes is animated and every other cuts), and the list and the map draw
-                 Core's ActiveFilterSection where FilterLineBar stood
+                 Core's ActiveFilterSection where FilterLineBar stood; since 2026-12-18 Models/MapPanelSelection
+                 (which member of a spot the map's panel shows, kept by its id, so the page stays the same game
+                 when the spot's list changes under it)
     Create/      The paged creation wizard over the existing create view models, the one create flow for every kind (slices 2-3
                  of the creation-wizard plan, 2026-11-10/11): Models (CreationKind, CreationSeed + CreationWizardPolicy (the
                  flags-by-context opening matrix), CreationStep (+ the per-kind map path elements, the place steps' map picker) +
@@ -791,7 +802,14 @@ lily/
                  the sheet of a request stands on the tab: State/RequestSheetHost (+Sessions, +Packs), behind
                  Interfaces/RequestSheetRaising, PackSheetRaising and RequestSheetStanding, presented by
                  Views/RequestSheetPresenter, with Models/SentRequest (what a landing made for a request carries)
-                 and Views/SessionsLandingReveal (My sessions shows that request's card)
+                 and Views/SessionsLandingReveal (My sessions shows that request's card); since 2026-12-18
+                 Interfaces/BookingWordGating (with BookingHolding) over Implementations/BookingWordGate (the one
+                 rule for a write that is the caller's word on a booking), Models/BookingStanding (BookingCopy,
+                 BookingStanding, BookingsRead, BookingStamps: a copy and the stay of the app it was read in),
+                 Models/WrittenName (a first name as written by hand in a line), Services/BookingReread (one
+                 booking read again for a list that holds it), State/MyCoachStore+Hours (one date's hours),
+                 ViewModels/CoachingDashboardViewModel+Agenda and SessionPageViewModel+Offers (what the pane and
+                 the page read as at a moment, out of main files at the type-body limit)
     Inbox/       Models (InboxItem with InboxItemKind, InviteStatus, InvitePayload, TournamentInvitePayload and EventInvitePayload (all over the shared
                  InviteAnswer), ReminderPayload, MatchReminderPayload, DeletionNoticePayloads (EventCancelledPayload,
                  GroupOwnershipTransferredPayload), BookingNoticePayload (what the five booking kinds carry, with the
@@ -810,7 +828,9 @@ lily/
                  and Interfaces PackNoticeOpening, where a notice about a pack leads) over InboxCardParts, InboxRow (the pinned
                  row on Chats)); InboxView's cards stand in a plain stack that rests on its end since 2026-12-07
                  (Core/UI/Layout/RestsOnItsEnd); Implementations/MockCoachingNotices (the notices of a change that used
-                 to be told to nobody, read off the mock coaches world; 2026-12-13)
+                 to be told to nobody, read off the mock coaches world; 2026-12-13); ViewModels/InboxViewModel+Notices
+                 (the notices that lead somewhere without an answer: a booking's, a pack's, a group's change of
+                 owner; out of the main file, 2026-12-18)
 lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCancelTests and HeadStartTests), Errors/ (with AppErrorCases, every AppError case
                  listed), Foundation/, Preferences/, Shell/, System/ (with SpyLoggerTests), Validation/ included;
                  Profile/ holds ProfileStoreTests and ProfileStoreBioTests, DisplayNameViewModelTests, AboutViewModelTests,
@@ -925,7 +945,8 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  support files of the corrections of 2026-12-13 are listed under that date below, among them the first
                  suite that presents on a real window, UI/WindowShareStageTests over Support/ShareDoubles; eleven
                  more suites of 2026-12-14 and five of 2026-12-15 are listed under those dates, the nine of the
-                 improvements round under 2026-12-15/16)
+                 improvements round under 2026-12-15/16, the twenty-seven suites and two support files of the fix
+                 wave before the merge under 2026-12-18)
 lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Screens (the screen-reaching helpers)
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
@@ -978,7 +999,9 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  + Share, the system's share as a popover, 2026-12-13); the sixteen walk files and three helper files
                  (LilyUITestCase+Filter, +SessionFolds, +SystemShare) of the corrections of 2026-12-13 are listed
                  under that date below, LilySmokeTests+TypeChips and LilyUITestCase+CardControls under 2026-12-14,
-                 LilyEventEditTests+TypeSearch under 2026-12-15:
+                 LilyEventEditTests+TypeSearch under 2026-12-15; LilyCoachSessionsTests and LilyCoachSetupTests,
+                 the two classes split from LilyCoachBookingTests and LilyCoachingTests, with the files that
+                 moved to them, LilySmokeTests+MapPagesFilter and LilyUITestCase+MySessions under 2026-12-18:
                  end-to-end walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer
@@ -1834,3 +1857,61 @@ and `+SessionCards.swift`, `Core/Navigation/AppNavigation.swift` and `AppNavigat
 `Support/CoachScheduleHarness.swift`, `PlayerPackDoubles.swift` and `Recorded.swift`, and `UI/ListFoldTests.swift`;
 under `lilyUITests/` `LilyCoachesTests+Packs.swift` and `LilyUITestCase+RequestSent.swift`.
 Verification: the round's gate of 2026-12-16, recorded in `build-test-and-simulator.md`
+
+**The fix wave before `staging` was merged into `main` (2026-12-18; the why in `shell-and-navigation.md`,
+`auth-and-backend.md`, `events.md`, `tournaments.md`, `localization.md`, `build-test-and-simulator.md`,
+`coaches.md`, `chat.md` and `inbox-people-and-push.md`, same date), each added to its line above.** Uncommitted
+when this was written, over `5db53a9`; compared with `git status --short --untracked-files=all`: sixty-five
+files are new (eighteen under `lily/`, twenty-nine under `lilyTests/`, eighteen under `lilyUITests/`), fourteen
+UI test files were deleted, every one of them moved to a new class, and no catalog or script was added. Two
+new folders: `lily/Core/Navigation/Interfaces/` (`PlaceKeeping.swift`: `StandingPlace` and `PlaceKeeping`) and
+`lily/Core/Navigation/Implementations/` (`ShellPlaceKeeper.swift`, `NoPlace.swift`), each with its contract
+under `docs/egm/lily/Core/Navigation/`. New under `lily/`, besides those three:
+`App/AppDependencies+Places.swift` (`places` and `makePlaces(identity:navigation:logger:)`);
+`Core/Changes/AppStays.swift` (`AppStays` and `View.countsStays(_:)`); `Core/Foundation/String+Word.swift`
+(`StringProtocol.words`); `Core/Navigation/AppNavigation+Place.swift` (`shownPath`, `showsCoachesRoot`,
+`showsCoachesRoot(_:)`, `showCoachesRootUnlessShown(_:)`); `Features/Coaches/Interfaces/BookingWordGating.swift`
+(`BookingHolding`, `BookingWordGating`) and `Features/Coaches/Implementations/BookingWordGate.swift`;
+`Features/Coaches/Models/BookingStanding.swift` (`BookingCopy`, `BookingStanding`, `BookingsRead`,
+`BookingStamps`) and `WrittenName.swift`; `Features/Coaches/Services/BookingReread.swift`;
+`Features/Coaches/State/MyCoachStore+Hours.swift` (`setHours(_:on:)`, `resetHours(on:)`);
+`Features/Coaches/ViewModels/CoachingDashboardViewModel+Agenda.swift` and `SessionPageViewModel+Offers.swift`
+(both out of main files at the type-body limit); `Features/Events/Models/MapPanelSelection.swift`;
+`Features/Inbox/ViewModels/InboxViewModel+Notices.swift` (out of the main file, for the same limit);
+`Features/Shell/Services/HomeLoads.swift`. Unit suites, new, twenty-seven: in `lilyTests/App`
+`AppDependenciesOpenedLinkTests` and `AppRootStaysHostedTests` (the whole root view on a window under a
+scene phase the test moves); in `lilyTests/Chat` `RoomMessageSenderReadMarkerTests` and
+`SystemRowTapPlaceTests`; in `lilyTests/Coaches` `ApproveInvitationNameTests`, `BookingWordGateTests`,
+`BookingWriterPackReplayTests`,
+`CoachScheduleRepeatTests`, `CoachScheduleSentReadsTests`, `CoachScheduleUnreadPacksTests`,
+`CoachWizardExitTests`, `CoachesAwaitedPlaceTests`, `CoachesRootReturnHostedTests`,
+`CoachingDashboardWordTests`, `CoachingPaneQuestionsHostedTests`, `MyBookingsStoreRereadTests`,
+`PackRequestSentPageTests`, `SessionPageOpenerCopyTests`, `SessionPageReturnHostedTests`,
+`SessionPageReturnTests`, `SessionPageWordTests`
+and `WrittenNameTests`; in `lilyTests/Localization` `SessionAwaitedCatalogTests`; in `lilyTests/Navigation`
+`AwaitedAnswerCallerTests` and `ShellPlaceKeeperTests`; in `lilyTests/Push` `PushTapAtLaunchTests`; in
+`lilyTests/Shell` `HomeLoadsTests`. Support files, new: `lilyTests/Support/CoachesRootHost.swift` (the Coaches
+root of the mock coach on a phone's screen, in the stack the tab builds, with a scene phase the test moves:
+what the three Coaches suites named "Hosted" stand on; `AppRootStaysHostedTests` takes its `Phase`
+alone) and `PlaceDoubles.swift` (`ShellPlaceKeeper.init(over:identity:logger:)`,
+the shell's check over a suite's `AppNavigation`). UI test files: two classes were split so that each fits a CI
+shard (`UI_SHARDS` in `scripts/ci.sh`, nine shards since this wave). `LilyCoachSessionsTests.swift` is new, and
+eight files moved to it from `LilyCoachBookingTests` under the same suffixes: `+Cards.swift`, `+ChatCards.swift`,
+`+MeetingPoint.swift`, `+NewTime.swift`, `+NewTimeTold.swift`, `+Notes.swift`, `+Session.swift` and
+`+ToAnswer.swift`. `LilyCoachSetupTests.swift` is new, and six files moved to it from `LilyCoachingTests`:
+`+Becoming.swift`, `+Packs.swift`, `+Share.swift`, `+Sports.swift`, `+SystemShare.swift` and `+Venue.swift`.
+Git sees each move as a deletion and a new file, the extension's class having changed with the name. Also new:
+`LilySmokeTests+MapPagesFilter.swift` (the panel keeps its game when the filter is lifted) and the helper
+`LilyUITestCase+MySessions.swift` (`openMySessions`, `session(with:in:)`, `calledOffSession(with:)`,
+`cancelButton(of:)`); changed: `LilyCoachBookingTests.swift`, `LilyCoachingTests.swift`,
+`LilyCoachingTests+ApproveInvite.swift`, `LilySmokeTests+Filter.swift` and `LilyUITestCase+CoachPanes.swift`.
+No file was renamed in place and no folder was removed. The files that only changed, one hundred and
+fifty-one: eighty-seven under `lily/` (sixteen in `App`, five in `Config`, one each in `Core/Localization`,
+`Core/Location` and `Core/Push`, forty-two in `Features/Coaches`, seven in `Features/Chat`, four each in
+`Features/Events` and `Features/Tournaments`, one each in `Features/GroupChats`, `Features/Groups`,
+`Features/Inbox`, `Features/People` and `Features/Shell`, and `Localizable.xcstrings`, three keys added and two
+removed), fifty-seven under `lilyTests/` (thirty-two in `Coaches`, twelve in `Support`, the rest in `App`, `Chat`,
+`Events`, `Inbox`, `Localization`, `Location`, `Navigation`, `People` and `Tournaments`), the five UI test
+files above, `scripts/ci.sh` and `.github/workflows/ci.yml`; their names are that tree's
+`git status --short` over `5db53a9`.
+Verification: the merge gate of 2026-12-18, recorded in `build-test-and-simulator.md`

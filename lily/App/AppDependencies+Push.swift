@@ -2,7 +2,8 @@ import Foundation
 
 /// The push collaborators, built as one value so `AppDependencies` gains a single stored property: the coordinator
 /// over the registrar and device repository the data layer chose (system or mock) and the game opener it shares with
-/// the inbox; the tournament opener behind a match reminder's tap is the coordinator's alone.
+/// the inbox; the tournament opener behind a match reminder's tap is the coordinator's alone. `confirmSession` is
+/// the session's check against the pool, which a tapped notification joins before it opens anything.
 struct PushDependencies {
     let registrar: any PushRegistrar
     let devices: any DeviceRepository
@@ -16,17 +17,21 @@ struct PushDependencies {
          events: any EventRepository,
          tournaments: any TournamentRepository,
          identity: any IdentityProvider,
+         confirmSession: @escaping () async -> Void,
          navigation: AppNavigation,
          errorCenter: ErrorCenter,
          defaults: UserDefaults,
          languageCode: @escaping () -> String,
          logger: any Logging) {
+        let places = AppDependencies.makePlaces(identity: identity, navigation: navigation, logger: logger)
         let opener = EventOpener(events: events,
                                  navigation: navigation,
+                                 places: places,
                                  errorCenter: errorCenter,
                                  logger: logger)
         let tournamentOpener = TournamentOpener(tournaments: tournaments,
                                                 navigation: navigation,
+                                                places: places,
                                                 errorCenter: errorCenter,
                                                 logger: logger)
         self.opener = opener
@@ -38,6 +43,7 @@ struct PushDependencies {
                                       devices: devices,
                                       preferences: preferences,
                                       identity: identity,
+                                      confirmSession: confirmSession,
                                       opener: opener,
                                       tournamentOpener: tournamentOpener,
                                       defaults: defaults,

@@ -32,10 +32,13 @@ services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way 
   spot passes untouched. A cancellation passes through unlogged. Since round 5 (2026-11-12) the create and edit
   gates refuse an unchosen typed name (`placeNotChosen`), so the proposal-override branch is defence in depth: no
   submitting draft reaches it. Logs outcomes under `.location`, never the text.
-  - `init(events: any EventRepository, navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging)`:
-    stores the four dependencies and does nothing else.
+  - `init(events: any EventRepository, navigation: AppNavigation, places: any PlaceKeeping, errorCenter:
+    ErrorCenter, logger: any Logging)`: stores the five dependencies and does nothing else (`places` since
+    2026-12-18: whether what was fetched is still the caller's to be taken to,
+    `docs/egm/lily/Core/Navigation/Interfaces/EGM.md`).
   - `@discardableResult func open(eventID: String, from source: String) async -> Bool`: `true` once the event was
-    fetched and pushed, `false` on any error, cancellation included. `source` appears only in the warning line.
+    fetched and pushed, `false` on any error, cancellation included, and (2026-12-18) for an answer that came
+    after the caller's session. `source` appears only in the log lines.
 - `extension EventLocation { func openInMaps() }`
   (`lily/Features/Events/Services/EventLocation+Maps.swift:EventLocation.openInMaps`, 2026-12-04): hands the place
   to Apple Maps under its own name, for directions and a look around. Called by the Directions button of the map's
@@ -47,6 +50,13 @@ services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way 
 
 - Ordering (`EventOpener.open`): `events.event(id:)` is awaited first; `navigation.openFromNotification(event)` runs
   only after a successful fetch, and then the method returns `true`.
+- The game and the popup are for the caller who tapped (`EventOpener.open`, 2026-12-18). The place is taken
+  before the fetch (`places.stand()`); after it, `places.isStillCaller(at:orDrop:)` is asked before the push
+  and, on a failure that is no cancellation, before the warning and the popup. A caller who signed out, or
+  signed out and in again, during the fetch gets nothing: no page waiting on a tab for whoever signs in next,
+  and no "game is gone" popup that is not theirs. Until then the push and the popup followed the fetch
+  unchecked. Only the caller is asked, not the place: this is a landing, which takes the caller from wherever
+  they are.
 - Cancellation is silent (`EventOpener.open`): `guard !AppError.isCancellation(error) else { return false }` runs
   before any logging or reporting (`AppError.isCancellation` covers `Task.isCancelled`, `CancellationError` and
   `URLError.cancelled`, `lily/Core/Errors/AppError.swift`).
@@ -63,13 +73,18 @@ services, one extension (2026-12-04): `EventLocation.openInMaps()`, the one way 
 - Navigation write: `navigation.openFromNotification(event)` (`lily/Core/Navigation/AppNavigation.swift`), which
   pushes onto the Chats stack when `AppConfig.FeatureFlags.chat` is on, otherwise onto Home.
 - Logging: `logger.warning(.events, "Event <id> behind <source> is unavailable: <error>")` on a non-cancellation
-  failure.
+  failure for the caller who asked. A dropped answer is logged by the keeper, at debug under `.cache`, as
+  `Event <id> behind <source> for a previous caller dropped` or `… for a session that ended dropped`
+  (2026-12-18).
 - Error reporting: `errorCenter.report(error)` wraps the error into `AppError` and shows the shared popup.
 - Leaving the app: `MKMapItem.openInMaps()` asks the system to open Apple Maps on the place
   (`EventLocation.openInMaps`); nothing is logged.
 
 ## Verification
 
+- The caller's check (2026-12-18): `AwaitedAnswerCallerTests.aGameFetchedForAReminderOpensOnlyForTheCallerWhoTapped`
+  and `aGameThatIsGoneIsNotReportedToTheNextCaller` (`lilyTests/Navigation/AwaitedAnswerCallerTests.swift`);
+  `EventOpenerTests` builds the opener over a `ShellPlaceKeeper`. The merge gate of 2026-12-18.
 - Run: `./scripts/ci.sh unit` from the repository root (`lilyTests/Events/EventOpenerTests.swift`,
   `lilyTests/Events/PlaceResolverTests.swift`; the view models' use in `CreateEventViewModelTests`,
   `CreateEventPlaceTests` and `EditEventPlaceTests`).

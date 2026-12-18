@@ -6,6 +6,9 @@ nonisolated struct Coordinate: Codable, Hashable, Sendable {
     let longitude: Double
 
     private static let earthRadiusMeters = 6_371_000.0
+    /// How far past half a step a rounded component may lie, as a fraction of the step: far above what binary
+    /// arithmetic adds to a half, far below anything a map can show.
+    private static let grainSlack = 1e-6
 
     /// Great-circle distance in meters (haversine).
     func distance(to other: Coordinate) -> Double {
@@ -29,12 +32,13 @@ nonisolated struct Coordinate: Codable, Hashable, Sendable {
                           longitude: (longitude * factor).rounded() / factor)
     }
 
-    /// Whether both components lie less than one step of `decimals` places from `other`'s: how a spot kept
+    /// Whether both components lie within half a step of `decimals` places from `other`'s: how a spot kept
     /// rounded is recognised as the one it was rounded from, whichever way a half went (this device and the
-    /// backend part ways on a next decimal of exactly five).
+    /// backend part ways on a next decimal of exactly five). Rounding moves a component by half a step at most,
+    /// so the neighbouring cell is another spot; the slack is for the arithmetic alone.
     func isWithinGrain(ofDecimals decimals: Int, from other: Coordinate) -> Bool {
-        let grain = pow(10.0, -Double(decimals))
-        return abs(latitude - other.latitude) < grain && abs(longitude - other.longitude) < grain
+        let reach = pow(10.0, -Double(decimals)) * (0.5 + Self.grainSlack)
+        return abs(latitude - other.latitude) <= reach && abs(longitude - other.longitude) <= reach
     }
 
     /// The position as the backend receives it (`AppConfig.Events.positionPrecision`, about a kilometre): what Explore

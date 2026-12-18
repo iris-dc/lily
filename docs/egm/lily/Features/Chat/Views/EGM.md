@@ -43,6 +43,12 @@ capsules (`lilyCardButton()` in a `CardButtonsRow`), and `BookingUpdateCard` dra
 expired" and "Request withdrawn". No file was added; `BookingCardSurface.swift` and `BookingUpdateCard.swift`
 changed. The record is `docs/notes/chat.md`, 2026-12-13.
 
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/chat.md`, the entry of that date)
+`SystemMessageRow` takes the place check (`places: any PlaceKeeping`, `lily/Core/Navigation/Interfaces`) and its tap
+asks the view model's `destination(for:heldBy:)`, so the page a row leads to opens only for the caller who tapped, on
+the chat they tapped in. `ChatRowView` and `BookingRowView` hand it `dependencies.places`. No file was added;
+`SystemMessageRow.swift`, `ChatRowView.swift` and `BookingRowView.swift` changed.
+
 ## Interface
 
 Every symbol is `internal` unless marked private; paths are under `lily/Features/Chat/Views/`.
@@ -151,7 +157,9 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[PendingMessageBubble.swift:PendingMessageBubble]` `message: PendingMessage`, `viewModel`, `isLastInRun = true`,
   `retiringTime: Double?`, `onTapQuote`.
   `[SystemMessageRow.swift:SystemMessageRow]` `message`, `viewModel`, `onTap`, `onOpen: (SystemRowDestination) ->
-  Void`. `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) `message: ChatMessage`, `booking: BookingRef`,
+  Void` (since 2026-12-18, the fixes before the merge, also `places: any PlaceKeeping`, before `onOpen`; the entry of
+  that date). `[BookingRequestCard.swift:BookingRequestCard]` (2026-12-07) `message: ChatMessage`, `booking:
+  BookingRef`,
   `isOwn: Bool` (the reader is the one who asked), `now: Date`, `onOpen: () -> Void`: a `booking_requested` row as a
   system card: the caption `AppBranding.Coaches.Notice.requestedTitle`, the sentence, a `Label` of the session's
   day and hours, and the booker's note in quotation marks when the row has a `text`. Since 2026-12-11 (Phase 2)
@@ -239,6 +247,13 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `[ViewerMovingPicture.swift:ViewerMovingPicture]` `hero`, `layer: ViewerLayer`. `[ViewerBackdrop.swift:ViewerBackdrop]`
   `hero`, `layer` (the black of one layer where `ViewerLayer.backdrop` puts it, at `ViewerGeometry.backdropOpacity`).
   `[ViewerStage.swift:ViewerStage]` `hero`.
+- `[SystemMessageRow.swift:SystemMessageRow]` (2026-12-18, the fixes before the merge) `message: ChatMessage`,
+  `viewModel: ChatViewModel`, `var onTap: (() -> Void)?`, `places: any PlaceKeeping`, `onOpen: (SystemRowDestination)
+  -> Void`: `places` is required and has no default, so a row built without it does not compile. Its two builders pass
+  `dependencies.places`: `[ChatRowView.swift:ChatRowView.systemRow]`, whose `onOpen` is `$0.open(through:
+  dependencies.navigation)`, and `[BookingRowView.swift:BookingRowView]` for a booking's row this build cannot name,
+  whose `onTap` is the row's own tap and whose `onOpen` does nothing
+  [`lily/App/AppDependencies+Places.swift`:`places`].
 
 ## Invariants
 
@@ -741,6 +756,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `Canvas` sized to its `ViewerLayer` window; non-interactive, hidden from accessibility; the stage is a `ZStack` of
   the `.underComposer` `ViewerBackdrop` and `ViewerMovingPicture`, and draws nothing unless `hero.moving` is set; the
   sheet draws the `.overBars` backdrop the same way (`ViewerLayer.backdrop` holds the side-of-the-line rule).
+- `[SystemMessageRow.swift:SystemMessageRow]` (2026-12-18, the fixes before the merge) A tap with an `onTap` is that
+  closure alone, as before. Any other tap spawns a `Task` that awaits `viewModel.destination(for:heldBy: places)` and
+  calls `onOpen` only with a destination: what the row leads to is fetched first, so it opens only for the caller who
+  tapped, while they still look at the chat they tapped in (`../ViewModels/EGM.md`). The row in `BookingRowView`
+  always has an `onTap`, so its `places` is never asked; the session behind it opens through the booking notices'
+  opener, which has its own check (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`).
 
 ## Side Effects
 
@@ -792,7 +813,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `[PendingMessageBubble.swift:PendingMessageBubble]` call `startReply(to:)` and `copy(_:)` directly and spawn
   `Task`s into `pin`, `unpin`, `retractVote`, `delete`, `retry`; `discard` runs synchronously under
   `withAnimation(.messageArrival(motion))` (`\.motion`).
-  `[SystemMessageRow.swift:SystemMessageRow]` `loadLinkedContent(for:)` on task, `destination(for:)` on tap.
+  `[SystemMessageRow.swift:SystemMessageRow]` `loadLinkedContent(for:)` on task, `destination(for:)` on tap
+  (superseded 2026-12-18, the fixes before the merge: `destination(for:heldBy:)` on tap, with the row's `places`).
 - `[BookingRowView.swift:BookingRowView]` (2026-12-11, Phase 2) A tap on a card's surface, or on the plain line,
   spawns a `Task` into `dependencies.bookingNotices.open(for:bookingID:from:tellingTheLists:)` with
   `tellingTheLists: false`: the tab, the pane, the session's page over it and the log line ("Booking <id> opened
@@ -845,6 +867,9 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[ImageViewerPage.swift:ImageViewerPage]` Two `AttachmentImageLoad` loads (`.full`, `.thumbnail`).
   `[VideoPlayerPage.swift:VideoPlayerPage]` `loader.previewFile` with progress, `AVPlayer` play and pause,
   `PreviewFiles.remove` on stop and cancellation.
+- `[SystemMessageRow.swift:SystemMessageRow]` (2026-12-18, the fixes before the merge) `loadLinkedContent(for:)` on
+  task as before; on a tap without `onTap`, one unstructured `Task` into `destination(for:heldBy:)`, then `onOpen`.
+  Nothing is pushed for a caller who went back, changed tab or whose session ended while the fetch was out.
 
 ## Verification
 
@@ -1036,3 +1061,7 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   Coaches tab and swaps in a new stack with the session's page on it
   (`[lily/Core/Navigation/AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:pushing:)]`); the behaviour is the
   landing's own and older than the round.
+- The system row's tap (2026-12-18, the fixes before the merge): the rule is the view model's and is pinned there,
+  `lilyTests/Chat/SystemRowTapPlaceTests.swift` (`../ViewModels/EGM.md`). Not pinned by a test: that the row hands its
+  `places` to that call (no hosted or UI test taps a system row and leaves before the fetch answers). The gate:
+  the merge gate of 2026-12-18.

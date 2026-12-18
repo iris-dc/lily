@@ -39,7 +39,7 @@ extension AppDependencies {
                          logger: logger,
                          routes: MyPacksViewModel.Routes(coaches: coachRepository,
                                                          cache: coachCache,
-                                                         identity: identity,
+                                                         places: places,
                                                          navigation: navigation))
     }
 }

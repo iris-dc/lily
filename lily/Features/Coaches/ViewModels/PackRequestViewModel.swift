@@ -9,7 +9,10 @@ import Observation
 /// spent and the sheet, which stands above the tab's stack (`PackSheetRaising`), is told: it turns into
 /// "Request sent" and leads the caller on from there, or at once when it was down by then. A repeat that finds
 /// an earlier request ended (taken back, or turned down) is no request sent: this one is asked anew, under an
-/// id of its own. A refusal was reported by the writer and keeps the sheet for another try, unless the coach
+/// id of its own. One that finds the pack approved (a kept id, taken up while the caller's packs were unread)
+/// asks for nothing: the caller holds that pack, and the sheet is told the same way and says that instead
+/// (`PackRequestSentPage`), with the way to it. Whoever wants another pack of the kind asks on a new sheet,
+/// under a new id. A refusal was reported by the writer and keeps the sheet for another try, unless the coach
 /// as their page then reads them no longer offers this pack (`isOutdated(by:)`), which closes it as the
 /// schedule closes a request for an offer that changed.
 @Observable
@@ -25,7 +28,7 @@ final class PackRequestViewModel: RequestSheetStanding {
     /// The request as it goes out next.
     private(set) var request: PackRequest
     private(set) var isRequesting = false
-    /// The pack as it now waits for the coach; `nil` until the request went through.
+    /// The pack as it now waits for the coach, or as the caller holds it already; `nil` until either is known.
     private(set) var sent: SessionPack?
 
     private let requests: any PackRequestKeeping
@@ -54,13 +57,14 @@ final class PackRequestViewModel: RequestSheetStanding {
 
     var pack: OfferPack { request.pack }
     var logName: String { "pack request \(request.clientPackId)" }
+    var isOut: Bool { isRequesting }
     /// "6%": what the pack saves against its sessions one by one; `nil` when it saves nothing.
     var savingText: String? { offer.savingPercentText(with: pack) }
     var canSubmit: Bool { sent == nil && !isRequesting }
 
     /// Sends the request; a second tap while it is out is dropped. A refusal was reported by the writer and
     /// leaves the sheet as it is, the id kept for the next try. A request that goes through is told to the
-    /// sheet, which says so or, down by then, leads on at once.
+    /// sheet, which says so or, down by then, leads on at once; so is a pack the caller turns out to hold.
     func submit() async {
         guard canSubmit else { return }
         isRequesting = true
@@ -72,10 +76,14 @@ final class PackRequestViewModel: RequestSheetStanding {
             found = await send()
         }
         isRequesting = false
-        guard let landed = found, landed.endedAt == nil else { return }
+        guard let landed = found, landed.endedAt == nil else { return sheet.cameToNothing(self) }
         requests.settle(request)
         sent = landed
-        logger.info(.coaches, "Pack request \(landed.id) went through")
+        if landed.canWithdraw(as: .booker) {
+            logger.info(.coaches, "Pack request \(landed.id) went through")
+        } else {
+            logger.info(.coaches, "Pack \(landed.id) is the caller's already; nothing was asked")
+        }
         sheet.say(landed, of: self)
     }
 

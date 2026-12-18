@@ -57,12 +57,16 @@ struct RequestSentPage: View {
 
 /// The frame of the page a request's sheet turns into once the request went through, a session's and a pack's
 /// alike: the mark in the accent over "Request sent" and the line that says what comes next, then what was asked
-/// for, which the caller draws, and Done under what scrolls, which closes the sheet as a swipe down does.
+/// for, which the caller draws, and Done under what scrolls, which closes the sheet as a swipe down does. A page
+/// with something else to say (a pack the caller holds already) hands in its own title and names its button.
 struct RequestSentFrame<Content: View>: View {
+    var title = AppBranding.Coaches.RequestSent.title
     /// The line under the title: who approves what.
     let caption: String
     /// How a test finds the page.
     let identifier: String
+    /// What the sheet's one button says.
+    var doneTitle = AppBranding.done
     let onDone: () -> Void
     @ViewBuilder let content: () -> Content
 
@@ -89,7 +93,7 @@ struct RequestSentFrame<Content: View>: View {
                 .font(.system(size: DesignTokens.Layout.requestSentGlyph))
                 .foregroundStyle(Color.lilyAccent)
                 .accessibilityHidden(true)
-            DetailTitle(title: AppBranding.Coaches.RequestSent.title, caption: caption)
+            DetailTitle(title: title, caption: caption)
         }
         .frame(maxWidth: .infinity)
     }
@@ -97,7 +101,7 @@ struct RequestSentFrame<Content: View>: View {
     /// The sheet's one button, under what scrolls, at the metrics of a flow's last button. A tap the page's
     /// model has reason to drop (a first message on its way) is dropped there.
     private var done: some View {
-        Button(AppBranding.done, action: onDone)
+        Button(doneTitle, action: onDone)
             .lilyProminentButton()
             .accessibilityIdentifier(AccessibilityIdentifiers.requestSentDone)
             .padding(.horizontal, DesignTokens.Layout.screenMargin)

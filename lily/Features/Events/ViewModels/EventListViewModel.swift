@@ -258,7 +258,8 @@ final class EventListViewModel {
     /// One request and its bookkeeping; answers whether it succeeded. Version and caller are taken before the request:
     /// a change or a sign-in landing mid-flight may be missing from the answer, and must reload. A signed-in caller's
     /// answer is theirs alone: one landing after they signed out is dropped, since the list outlives the session and
-    /// would keep it as the next caller's snapshot; a guest's answer is anyone's, so it is shown and reloaded by caller.
+    /// would keep it as the next caller's snapshot, and so is a failure, which is no news for the landing or the next
+    /// caller; a guest's answer is anyone's, so it is shown and reloaded by caller.
     private func performLoad(near position: Coordinate?) async -> Bool {
         let version = changes.version
         let userID = identity.currentUserID
@@ -275,6 +276,11 @@ final class EventListViewModel {
         } catch {
             guard !AppError.isCancellation(error) else {
                 logger.debug(.events, "Loading events cancelled for scope \(scope)")
+                return false
+            }
+            // A failure is as much one caller's as an answer: whoever signed out meanwhile is told nothing.
+            guard userID == nil || identity.currentUserID == userID else {
+                logger.debug(.cache, "Events for scope \(scope) failed for a caller who signed out; dropped")
                 return false
             }
             freshness.recordFailure(at: now(), version: version, userID: userID)

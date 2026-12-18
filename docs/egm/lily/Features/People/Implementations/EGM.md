@@ -18,6 +18,13 @@ a direct conversation through a `UserRepository`, with the `WriteGate` and the M
 them. Since 2026-12-11 it also starts one conversation at a time: a start asked for while another is out is
 dropped there, so no screen keeps a busy flag of its own, and a starter is one screen's own.
 
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/inbox-people-and-push.md`, the entry of that
+date) `ConversationStarter` is handed the shell's place check (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`).
+Before, a conversation the backend answered after the caller had signed out went into Mine all the same, which by then
+was the next person's: the other person's name and the conversation's last line stood in their Chats list and in their
+snapshot on the device until Mine was read again. Now nothing of an answer for a previous caller is kept: no insert,
+and `nil` back. No file was added.
+
 ## Interface
 
 - `final class RemoteUserRepository: UserRepository`
@@ -36,12 +43,21 @@ dropped there, so no screen keeps a busy flag of its own, and a starter is one s
 - `final class ConversationStarter: ConversationStarting` (2026-12-06)
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter]`: `init(repository: any
   UserRepository, myGroups: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration =
-  AppConfig.API.tryAgainDelay)`; `start(with userID: String) async -> SportGroup?`; private `gate: WriteGate` and,
+  AppConfig.API.tryAgainDelay)` (since 2026-12-18, the fixes before the merge, also `places: any PlaceKeeping`, after
+  `myGroups`; the entry of that date); `start(with userID: String) async -> SportGroup?`; private `gate: WriteGate`
+  and,
   since 2026-12-11, private `isStarting`.
   Built per screen by `AppDependencies.makeConversationStarter()` (`lily/App/AppDependencies+People.swift`): for
   a profile, for a coach's page and, since 2026-12-11, inside each `SessionMessenger`
   (`AppDependencies.makeSessionMessenger()`, `lily/App/AppDependencies+Sessions.swift`), which the Coaching pane,
   My sessions, Home's next-session card and a session's page each get their own of.
+- `ConversationStarter` (2026-12-18, the fixes before the merge)
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter]`: `init(repository: any
+  UserRepository, myGroups: MyGroupsStore, places: any PlaceKeeping, errorCenter: ErrorCenter, logger: any Logging,
+  tryAgainDelay: Duration = AppConfig.API.tryAgainDelay)`; `places` is private and has no default.
+  `AppDependencies.makeConversationStarter()` passes `AppDependencies.places`
+  `[lily/App/AppDependencies+People.swift:AppDependencies.makeConversationStarter]`,
+  `[lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping]`. `start(with:)` keeps its signature.
 
 ## Invariants
 
@@ -75,8 +91,11 @@ dropped there, so no screen keeps a busy flag of its own, and a starter is one s
   `[lily/Features/People/Implementations/MockUserRepository.swift:displayName]`,
   `[lily/Features/Coaches/Implementations/MockCoachFixtures.swift:displayName]`.
 - `ConversationStarter.start(with:)` (2026-12-06): order inside the gate: `repository.startConversation(with:)`,
-  then `myGroups.add(conversation)`, then the log line, then the answer is kept, so the conversation is in Mine
-  (and on the Chats tab) before the caller opens its chat. The answer is the conversation only when the gate's
+  then `myGroups.add(conversation)`, then the log line, then the answer is kept, so the conversation is in Mine (and
+  on the Chats tab) before the caller opens its chat (since 2026-12-18, the fixes before the merge, only for the
+  caller who asked: between the request and the insert the caller is checked, and a conversation answered after their
+  session is not put into Mine and `nil` is answered; the entry of that date). The answer is the conversation only
+  when the gate's
   work ran through; a failure or a cancellation answers `nil`. The `WriteGate` is built with category `.groups`,
   `tryAgainDelay` (400 ms by default) and `report: { errorCenter.report($0) }`, `isExpected` left at its default,
   so every failed write logs at error; the gate repeats one `TRY_AGAIN` through `LostRace.attemptTwice`, which is
@@ -91,6 +110,16 @@ dropped there, so no screen keeps a busy flag of its own, and a starter is one s
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`,
   `[lily/Core/Networking/WriteGate.swift:WriteGate.run]`, `[lily/Config/AppConfig.swift:AppConfig.API.tryAgainDelay]`.
 - All three classes are main-actor isolated by the target's default.
+- `ConversationStarter.start(with:)` and the caller (2026-12-18, the fixes before the merge): the place is taken
+  before the gate runs (`places.stand()`, after the single-flight check), and inside the gate, straight after
+  `repository.startConversation(with:)` answers, `places.isStillCaller(at:orDrop:)` is asked, naming "Conversation
+  <id>". For a caller whose session ended meanwhile (a sign-out, another account, the same person in a new session)
+  the gate's work returns there: no `myGroups.add`, no "started" line, and the answer is `nil`, as after a failure,
+  with no popup. Only the caller is asked, not where they stand: whether the chat still opens over the screen that
+  asked is that screen's own check. The check stands on the answered path alone: a start that fails after the caller's
+  session is still reported through the gate
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`,
+  `[lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping.isStillCaller]`.
 
 ## Side Effects
 
@@ -115,6 +144,11 @@ dropped there, so no screen keeps a busy flag of its own, and a starter is one s
   meanwhile is dropped" under `.groups` for a start dropped while another is out, which touches nothing else
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`.
 - No disk, UserDefaults, timers or spawned tasks.
+- `ConversationStarter` (2026-12-18, the fixes before the merge): `places.stand()` and
+  `places.isStillCaller(at:orDrop:)`, one of each per start that is answered; the debug line that says a conversation
+  was dropped is the keeper's (`lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift`). For a previous caller
+  `MyGroupsStore.add`, its recorded change and its snapshot write are not reached
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`.
 
 ## Verification
 
@@ -129,3 +163,7 @@ dropped there, so no screen keeps a busy flag of its own, and a starter is one s
   `AppDependenciesCoachTests.theCoachesPeopleHaveProfilesAndConversations` (a coach and a client have a profile
   under their name, a conversation with a coach is the group mock's direct group for that id, an id nobody names
   still throws `userNotFound`).
+- `ConversationStarter` and the caller (2026-12-18, the fixes before the merge), under `./scripts/ci.sh unit`:
+  `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`, `aConversationAnsweredAfterTheCallersSessionIsNotKept`;
+  `ConversationStarterTests` and `UserProfileViewModelTests` build the starter with the harness's place keeper. Not
+  pinned by a test: a start that fails after the caller's session. The gate: the merge gate of 2026-12-18.

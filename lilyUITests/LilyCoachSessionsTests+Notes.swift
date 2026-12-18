@@ -66,7 +66,7 @@ extension LilyUITestCase {
 
 /// The notes of a finished session as the person who booked reads them, against the mock world. A test in an
 /// extension is discovered only when `@objc`.
-extension LilyCoachBookingTests {
+extension LilyCoachSessionsTests {
     /// Yesterday's session with Marta, which nothing is written about, shows no notes at all. The one of six days
     /// ago carries her notes: its page shows them under where the booking stands, the homework as a block of
     /// its own, and offers the person who booked no way to write. The past sessions stand latest first, so the

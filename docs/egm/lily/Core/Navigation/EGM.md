@@ -40,7 +40,8 @@ a URL one of the app's own and how one is spelled, shared by the group chat invi
 the link to a coach's page (`CoachShareLink`), each of which judges the path and the fragment itself. A coach's
 link is not kept and has no router here: `CoachLinkRouter` (`lily/Features/Coaches/Services/CoachLinkRouter.swift`)
 shows the coach's page through `showCoaches(_:pushing:)`, and the links the app is opened with reach both routers
-through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.swift`), the invite links' first.
+through `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.swift`), the invite links' first
+(since 2026-12-18 once the launch's session check has settled, through `openLink(_:)`; see that date below).
 
 Since 2026-12-15/16 (the improvements round; the owner, after booking a session on the committed build: "When
 I book a session and press 'Done' it teleports me to the 'My sessions' window instead of smoothly hiding the
@@ -51,6 +52,16 @@ A landing may be made for a request (`SentRequest`): it is kept in `coachesLande
 that request's card, once. The sheets of a session request and of "Get a pack", which the Coaches tab
 presents above its stack, yield with the shell's own sheets: `lowerShellSheets()` also calls
 `lowersRequestSheets`, set by the composition root.
+
+Since 2026-12-18 (the fix wave before `staging` was merged into `main`) the directory has two children,
+[Interfaces](./Interfaces/EGM.md) (`PlaceKeeping`, `StandingPlace`) and [Implementations](./Implementations/EGM.md)
+(`ShellPlaceKeeper`, `NoPlace`): the one check around a wait whose answer opens a screen. A landing or a push
+asked for before an `await` is dropped unless the caller, the shell's generation and, for a push, the place
+still stand. Until then every such screen navigated unchecked after its wait, or compared the user id alone, so
+one caller's page could be left on a tab for the next person to sign in. A fifth file of the type,
+`AppNavigation+Place.swift`, holds what the check and the screens over the tabs read of the shell: the stack on
+screen, whether the Coaches root is what the tabs show, and a landing that is made only where it does not
+stand already.
 
 ## Interface
 
@@ -164,6 +175,14 @@ presents above its stack, yield with the shell's own sheets: `lowerShellSheets()
   lowersRequestSheets: () -> Void = {}` [`AppNavigation.swift:AppNavigation.lowersRequestSheets`]. `coachesSegment` gained a
   `didSet`. `SentRequest` is `lily/Features/Coaches/Models/SentRequest.swift:SentRequest` (`.session(id:)`,
   `.pack(id:)`). `showCoaches(_:pushing:)` keeps its signature.
+- **2026-12-18, what the shell shows.** `var shownPath: NavigationPath` (the stack of the tab on screen)
+  [`AppNavigation+Place.swift:AppNavigation.shownPath`]; `var showsCoachesRoot: Bool` and `func showsCoachesRoot(_ segment:
+  CoachesSegment) -> Bool` [`AppNavigation+Place.swift:AppNavigation.showsCoachesRoot`, `AppNavigation.showsCoachesRoot(_:)`];
+  `func showCoachesRootUnlessShown(_ segment: CoachesSegment)` [`AppNavigation+Place.swift:AppNavigation.showCoachesRootUnlessShown(_:)`].
+  Readers: `ShellPlaceKeeper.stand()` (`shownPath`), `CoachDoor` (`showsCoachesRoot`,
+  `lily/Features/Coaches/State/CoachDoor.swift`), the become-a-coach flow's `onCoaching`
+  (`showCoachesRootUnlessShown(.coaching)`, `lily/App/AppDependencies+CoachDoors.swift`).
+- Children (2026-12-18): [Interfaces](./Interfaces/EGM.md), [Implementations](./Implementations/EGM.md).
 
 ## Invariants
 
@@ -276,6 +295,8 @@ presents above its stack, yield with the shell's own sheets: `lowerShellSheets()
   (`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.open(_:)`,
   `MySessionsViewModel.message(_:)`), and the become-a-coach flow's `onSchedule`, which pushes
   `CoachingDestination.schedule` over the Coaching pane for a new coach who leaves the flow's end that way
+  (superseded 2026-12-18: `onSchedule` is `showCoaches(.coaching, pushing: CoachingDestination.schedule)`, a
+  landing, since a link or a notice may have taken the tab under the flow; see that date below)
   (`AppDependencies.makeCoachWizardModel`). Since 2026-12-11 (Phase 2) two more callers are the `onConversation`
   of a session's page and of a coach's page, each of which pushes `ChatDestination(group:)` for the conversation
   the page's Message opens
@@ -479,7 +500,9 @@ presents above its stack, yield with the shell's own sheets: `lowerShellSheets()
   whether that tap leaves the app. A kept link tapped in a chat inside the profile sheet therefore closes that
   sheet (known and accepted). Since 2026-12-11 (Phase 2) the first two call it through
   `AppDependencies.receiveLink(_:)` (`lily/App/AppDependencies+CoachShare.swift`), which is
-  `inviteLinks.receive(url) || coachLinks.receive(url)`: every URL the app is opened with is still asked of this
+  `inviteLinks.receive(url) || coachLinks.receive(url)` (since 2026-12-18 that expression is `openLink(_:)`'s,
+  run after `sessionController.restore()`, and `receiveLink(_:)` starts it in a task and answers nothing; the
+  order of the two routers is unchanged): every URL the app is opened with is still asked of this
   router first, and one it answers `false` for (no invite link, or one in a build without group chats) is offered
   to the coach links, which take a coach's share link and no other (`CoachLinkRouter.receive(_:)`); the answer
   is whether either took it. The path decides between the two kinds (`/join` and `/coach/<id>`), so no URL is
@@ -567,6 +590,37 @@ presents above its stack, yield with the shell's own sheets: `lowerShellSheets()
   hosts' `leadsOnUnderSheet`, inside `withoutAnimation`; `showCoaches(.mySessions, for:)` is their `leadsOn`,
   for a request that went through with no sheet of the host's up. Every other caller of `showCoaches`
   passes no request [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheet(over:logger:)`].
+- **2026-12-18, an answer is for the caller who asked, where they asked.** Nothing in `AppNavigation` checks
+  who calls it: `openInHome`, `openInChat`, `openFromNotification`, `pushOnCoaches` and the landings move the
+  shell for whoever is signed in. A caller that navigates after an `await` therefore takes a `StandingPlace`
+  before the wait and asks `PlaceKeeping` after it ([Interfaces](./Interfaces/EGM.md)): `isStillCaller` before
+  a landing or before keeping what was answered, `stillStands` before a push over the page the caller stood
+  on. The caller's half rests on `shellGeneration`, which `sessionDidEnd()` moves for every ended session, so
+  the same person signed out and in again is another caller
+  [`lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift:ShellPlaceKeeper`,
+  `AppNavigation.swift:AppNavigation.sessionDidEnd()`].
+- **2026-12-18, `shownPath`.** The path of the selected tab: `homePath`, `explorePath`, `coachesPath` or
+  `chatPath`. It is the only stack a place holds, so a page pushed on a tab that is not on screen moves no
+  place [`AppNavigation+Place.swift:AppNavigation.shownPath`].
+- **2026-12-18, `showsCoachesRoot`.** True only while the Coaches tab is selected and `coachesPath` is empty;
+  `showsCoachesRoot(_:)` also asks that `coachesSegment` is the segment. It says nothing of what stands over
+  the tabs: a reader that cares asks that itself (`CoachDoor` adds `!isProfilePresented`)
+  [`AppNavigation+Place.swift:AppNavigation.showsCoachesRoot`, `AppNavigation.showsCoachesRoot(_:)`].
+- **2026-12-18, `showCoachesRootUnlessShown(_:)`.** Lands with `showCoaches(segment)` unless the tabs show just
+  that pane's root already. It is for a screen over the tabs that leaves onto a landing it made earlier,
+  which a link or a notice may have taken since: the become-a-coach flow lands on Coaching when the coach is
+  stored and offers "Open my coaching" on its end page, and that exit must lead where it says whatever landed
+  under the flow meanwhile. A landing that still stands is left as it is, so nothing is made anew under the
+  screen that leaves (no counter moves). The flow's other exit, to the schedule, is
+  `showCoaches(.coaching, pushing: CoachingDestination.schedule)`, which always lands
+  [`AppNavigation+Place.swift:AppNavigation.showCoachesRootUnlessShown(_:)`,
+  `lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel()`].
+- **2026-12-18, a link is routed after the session check.** `InviteLinkRouter.receive(_:)` and the coach
+  links are asked by `AppDependencies.openLink(_:)` only after `sessionController.restore()` has returned: a
+  link can open the app, the first frame then stands on the cached session, and a link routed before the
+  check was swept with a session the pool no longer had, or left under the tab a restored one starts on. The
+  routers themselves are unchanged
+  [`lily/App/AppDependencies+CoachShare.swift:AppDependencies.openLink(_:)`].
 
 ## Side Effects
 
@@ -593,6 +647,10 @@ presents above its stack, yield with the shell's own sheets: `lowerShellSheets()
   `.coaches` when a sheet was up). `landOnCoaches(_:for:)` writes navigation state only and logs nothing;
   `coachesSegment`'s `didSet` clears `coachesLandedFor` on a change of pane
   [`AppNavigation.swift:AppNavigation.lowerShellSheets()`, `AppNavigation+Coaches.swift:AppNavigation.landOnCoaches(_:for:)`].
+- **2026-12-18.** The four readings of `AppNavigation+Place.swift` write nothing except
+  `showCoachesRootUnlessShown(_:)`, which is `showCoaches(_:)` or nothing. The drops of an answer are logged by
+  the keeper, not by this type ([Implementations](./Implementations/EGM.md))
+  [`AppNavigation+Place.swift:AppNavigation.showCoachesRootUnlessShown(_:)`].
 
 ## Verification
 
@@ -749,3 +807,15 @@ presents above its stack, yield with the shell's own sheets: `lowerShellSheets()
   sessions under the sheet before Done (`assertMySessionsStandsUnderTheSheet(leaving:)`,
   `lilyUITests/LilyUITestCase+RequestSent.swift`, `LilyCoachesTests+Packs.swift`). Not pinned by a test here:
   that a landing on a page that already stands, on the same pane, leaves `coachesLandedFor` as it is.
+- **2026-12-18.** `lilyTests/Navigation/ShellPlaceKeeperTests.swift` (the keeper over this navigation, seven
+  tests; [Implementations](./Implementations/EGM.md)) and `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`
+  (ten: an acceptance answered after the caller's session, a tournament's and an event's acceptance left
+  during their second wait, the group behind a notice, the game and the tournament behind a reminder, a
+  conversation and a room not kept, and a room placed for the caller who asked). The become-a-coach flow's
+  exits: `lilyTests/Coaches/CoachWizardExitTests.swift`
+  (`openMyCoachingLandsOnTheCoachingPaneWhateverLandedUnderTheFlow`,
+  `blockSingleDaysLandsOnTheScheduleOverTheCoachingPaneWhateverLandedUnderTheFlow`,
+  `aLandingThatStillStandsIsLeftAsItIs`). A link at a cold launch:
+  `lilyTests/App/AppDependenciesOpenedLinkTests.swift`; `lilyTests/Navigation/LinkHostsRoutingTests.swift` now
+  waits for the check before it reads where a debug launch's link went. The merge gate of 2026-12-18.
+  `showsCoachesRoot` has no test by name: `CoachDoor`'s suites read through it.

@@ -59,11 +59,15 @@ struct BookingWriterPackTests {
     }
 
     /// The frame the booking writer shares with the pack writer keeps its promises: the answer only when the
-    /// write landed, what was read back kept either way, and nothing for a guest.
+    /// write landed, what was read back kept either way, and nothing for a guest. What it keeps is called the
+    /// write's own only when the write's own sending answered it and it shows what the write meant; a write
+    /// that ends with nothing to keep is called lost only when its failure says nothing of the outcome.
     @Test func theSharedFrameAnswersOnlyAWriteThatLanded() async {
         let errorCenter = harness.errorCenter
         let gate = WriteGate(category: .coaches, logger: logger, tryAgainDelay: .zero, report: { errorCenter.report($0) })
         var kept: [String] = []
+        var lost = 0
+        var readBackFails = false
         let frame = AnsweredWrite<String>(
             gate: gate,
             identity: harness.identity,
@@ -72,23 +76,34 @@ struct BookingWriterPackTests {
                 LostAnswer(category: .coaches,
                            logger: logger,
                            leavesOutcomeUnknown: { $0 == .network },
-                           refetch: { "read back" },
+                           refetch: {
+                               if readBackFails { throw AppError.network }
+                               return "read back"
+                           },
                            apply: onFresh)
             },
-            keep: { item, userID in kept.append("\(item) for \(userID)") })
+            keep: { item, isOwn, userID in kept.append("\(item)\(isOwn ? ", its own," : "") for \(userID)") },
+            lost: { lost += 1 })
 
         let answered = await frame.run("Writing w1", landedWhen: { _ in true }, { "answered" })
         let found = await frame.run("Writing w2", landedWhen: { $0 == "read back" }, { throw AppError.network })
         let missed = await frame.run("Writing w3", landedWhen: { _ in false }, { throw AppError.network })
         let refused = await frame.run("Writing w4", landedWhen: { _ in true }, { throw AppError.unknown })
+        let overtaken = await frame.run("Writing w5", landedWhen: { _ in false }, { "as someone left it" })
 
         #expect(answered == "answered" && found == "read back" && missed == nil && refused == nil)
+        #expect(overtaken == "as someone left it", "answered, though not as the write meant")
         let caller = TestFixtures.user.id
-        #expect(kept == ["answered for \(caller)", "read back for \(caller)", "read back for \(caller)"])
-        #expect(errorCenter.current?.error == .unknown)
+        #expect(kept == ["answered, its own, for \(caller)", "read back for \(caller)", "read back for \(caller)",
+                         "as someone left it for \(caller)"])
+        #expect(errorCenter.current?.error == .unknown && lost == 0, "a refusal is an outcome")
+
+        readBackFails = true
+        let unknown = await frame.run("Writing w6", landedWhen: { _ in true }, { throw AppError.network })
+        #expect(unknown == nil && kept.count == 4 && lost == 1, "nobody learnt what became of it")
 
         harness.identity.currentUserID = nil
-        let guest = await frame.run("Writing w5", landedWhen: { _ in true }, { "answered" })
-        #expect(guest == nil && kept.count == 3)
+        let guest = await frame.run("Writing w7", landedWhen: { _ in true }, { "answered" })
+        #expect(guest == nil && kept.count == 4 && lost == 1)
     }
 }

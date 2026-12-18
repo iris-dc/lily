@@ -26,7 +26,7 @@ extension AppDependencies {
                                        onChange: @escaping @MainActor (Tournament) -> Void) -> TournamentDetailViewModel {
         TournamentDetailViewModel(destination: destination,
                                   repository: tournamentRepository,
-                                  groupRepository: groupRepository,
+                                  roomOpener: makeRoomChatOpener(),
                                   myGroups: myGroups,
                                   identity: identity,
                                   changes: tournamentChanges,

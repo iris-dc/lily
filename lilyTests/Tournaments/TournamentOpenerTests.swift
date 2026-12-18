@@ -14,6 +14,7 @@ struct TournamentOpenerTests {
         errorCenter = ErrorCenter(logger: logger)
         opener = TournamentOpener(tournaments: tournaments,
                                   navigation: navigation,
+                                  places: ShellPlaceKeeper(over: navigation, logger: logger),
                                   errorCenter: errorCenter,
                                   logger: logger)
     }

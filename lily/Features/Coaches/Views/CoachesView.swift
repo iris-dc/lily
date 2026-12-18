@@ -10,7 +10,9 @@ import SwiftUI
 /// fresh: the caller's bookings and own coach whenever the caller or anything of coaches changed (and with them
 /// a coach's bookings, quietly, and the packs asked of the coach, for the Coaching pane's title, while that pane
 /// is not the one on screen), and Find's list only while Find is the pane on screen, so a booking made or
-/// answered on another pane costs no read of a list nobody is looking at. The titles' numbers are read off
+/// answered on another pane costs no read of a list nobody is looking at. The caller's task also runs each
+/// time the app comes back to the root: a request that arrived while the app was away reaches it by no notice,
+/// and the stores read only what is stale by their own rules. The titles' numbers are read off
 /// those lists; nothing more is asked for them. Find draws the way into coaching where the tab's door places it
 /// (`CoachDoor`); the flow and the sign-in sheet behind it are the tab's to present, since a landing makes this
 /// root again.
@@ -26,6 +28,7 @@ struct CoachesView: View {
     /// Find's filter form: the toolbar's button and the section that says the filter is on both show it, and
     /// it goes with the pane.
     @State private var filterForm = FindFilterForm()
+    @Environment(\.scenePhase) private var scenePhase
 
     init(dependencies: AppDependencies, door: CoachDoor) {
         self.dependencies = dependencies
@@ -39,10 +42,12 @@ struct CoachesView: View {
     /// What waits on each pane, for its title.
     private var counts: CoachPaneCounts { dependencies.makeCoachPaneCounts(coaching: coaching) }
 
-    /// What one run of the caller's loads is for; a new caller or a change to anything of coaches starts another.
+    /// What one run of the caller's loads is for; a new caller, a change to anything of coaches or the app
+    /// coming back to the root starts another.
     private struct CallerKey: Hashable {
         let userID: String?
         let version: Int
+        let isActive: Bool
     }
 
     /// What one run of the list's load is for: Find coming on screen, a change to anything of coaches while it
@@ -54,7 +59,9 @@ struct CoachesView: View {
     }
 
     private var callerKey: CallerKey {
-        CallerKey(userID: dependencies.sessionController.state.user?.id, version: dependencies.coachChanges.version)
+        CallerKey(userID: dependencies.sessionController.state.user?.id,
+                  version: dependencies.coachChanges.version,
+                  isActive: scenePhase == .active)
     }
 
     private var listKey: ListKey {
@@ -65,7 +72,8 @@ struct CoachesView: View {
 
     var body: some View {
         @Bindable var navigation = dependencies.navigation
-        ContentScreen {
+        let callerKey = callerKey
+        return ContentScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     if segments.count > 1 {
@@ -106,13 +114,22 @@ struct CoachesView: View {
             }
         }
         // The form's presenter stands on Find alone: with another pane on screen none is left up, or pending.
-        .onChange(of: navigation.coachesSegment) { _, pane in filterForm.paneChanged(to: pane) }
+        // So does what the Coaching pane presents on that pane alone.
+        .onChange(of: navigation.coachesSegment) { _, pane in
+            filterForm.paneChanged(to: pane)
+            if pane != .coaching { coaching.paneLeft() }
+        }
+        // A landing shows the root anew, whatever pane it names: what a pane presented does not stand over it.
+        .onChange(of: navigation.coachesLanding) { coaching.paneLeft() }
         // A segment that is no longer offered (a sign-out while on it) must not leave the root without a pane.
         .onChange(of: segments) { _, segments in
             if !segments.contains(navigation.coachesSegment) { navigation.coachesSegment = .find }
         }
         .task(id: listKey) { await loadListIfStale() }
-        .task(id: callerKey) { await loadCallerIfStale() }
+        .task(id: callerKey) {
+            guard callerKey.isActive else { return }
+            await loadCallerIfStale()
+        }
     }
 
     @ViewBuilder

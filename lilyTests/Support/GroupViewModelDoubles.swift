@@ -73,21 +73,28 @@ final class GroupHarness {
         logger.messages(in: .tournaments, at: level)
     }
 
+    /// The shell's place check over the harness's navigation and its caller, whom a test moves.
+    var places: ShellPlaceKeeper {
+        ShellPlaceKeeper(over: navigation, identity: identity, logger: logger)
+    }
+
     func makeInboxViewModel() -> InboxViewModel {
-        InboxViewModel(store: inbox,
-                       repository: inboxRepository,
-                       opener: EventOpener(events: events, navigation: navigation, errorCenter: errorCenter, logger: logger),
-                       myGroups: store,
-                       groupRepository: repository,
-                       tournamentChanges: tournamentChanges,
-                       eventChanges: eventChanges,
-                       bookingNotices: bookingNotices,
-                       packNotices: packNotices,
-                       identity: identity,
-                       navigation: navigation,
-                       errorCenter: errorCenter,
-                       logger: logger,
-                       tryAgainDelay: .zero)
+        let opener = EventOpener(events: events, navigation: navigation, places: places, errorCenter: errorCenter, logger: logger)
+        return InboxViewModel(store: inbox,
+                              repository: inboxRepository,
+                              opener: opener,
+                              myGroups: store,
+                              groupRepository: repository,
+                              tournamentChanges: tournamentChanges,
+                              eventChanges: eventChanges,
+                              bookingNotices: bookingNotices,
+                              packNotices: packNotices,
+                              identity: identity,
+                              places: places,
+                              navigation: navigation,
+                              errorCenter: errorCenter,
+                              logger: logger,
+                              tryAgainDelay: .zero)
     }
 
     /// An `InboxViewModel` over an inbox holding `items`, already appeared.

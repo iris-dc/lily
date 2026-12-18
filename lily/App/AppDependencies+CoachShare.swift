@@ -14,11 +14,22 @@ extension AppDependencies {
         coachSharing.makeViewModel(for: coach)
     }
 
-    /// A link the app was opened with, as a universal link or by a debug launch's `-open-url`: a group chat's
-    /// invite link is its own router's, which is asked first; any other URL is offered to the coach links.
-    /// Answers whether either took it.
+    /// A link the app was opened with, as a universal link or by a debug launch's `-open-url`, handed over by
+    /// a caller that cannot wait for it: it is opened in a task of its own.
+    func receiveLink(_ url: URL) {
+        Task { await openLink(url) }
+    }
+
+    /// Opens a link once the launch's session check has settled, whichever way. A link can open the app, and
+    /// the first frame then stands on the cached session, which that check may yet end or replace: a link
+    /// routed before it is swept with the cached session, or left under the tab a restored one starts on. So a
+    /// link joins the check, as every load made for a user does, and is routed after it, once: for whoever is
+    /// signed in then, or under the landing for whoever comes in. With the check answered nothing is waited
+    /// for. A group chat's invite link is its own router's, which is asked first; any other URL is offered to
+    /// the coach links. Answers whether either took it.
     @discardableResult
-    func receiveLink(_ url: URL) -> Bool {
-        inviteLinks.receive(url) || coachLinks.receive(url)
+    func openLink(_ url: URL) async -> Bool {
+        await sessionController.restore()
+        return inviteLinks.receive(url) || coachLinks.receive(url)
     }
 }

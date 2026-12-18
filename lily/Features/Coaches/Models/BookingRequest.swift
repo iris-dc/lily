@@ -2,10 +2,14 @@ import Foundation
 
 /// One request for a session, as the request sheet fills it. `clientBookingId` is chosen once and stays whatever is
 /// edited afterwards: it becomes the booking's id, so a repeat after a lost answer finds the stored request instead
-/// of making a second one, and a repeat with other details is refused rather than booked twice. The offer's length
+/// of making a second one, and a repeat with other details is refused rather than booked twice. Only a request
+/// whose earlier sending the backend holds as ended goes out under another (`askedAnew()`). The offer's length
 /// and price travel as the person saw them: the backend refuses a request for an offer the coach has since changed.
-nonisolated struct BookingRequest: Hashable, Sendable {
-    let clientBookingId: String
+nonisolated struct BookingRequest: Hashable, Sendable, Identifiable {
+    /// What names the request on its sheet and in the page's memory, whatever id it goes out under: the id
+    /// it was first given.
+    let id: String
+    private(set) var clientBookingId: String
     let coachID: String
     let offerID: String
     /// The offer's length as the sheet showed it.
@@ -23,6 +27,7 @@ nonisolated struct BookingRequest: Hashable, Sendable {
          note: String = "",
          clientBookingId: String = CoachOffer.newID(),
          packID: String? = nil) {
+        id = clientBookingId
         self.clientBookingId = clientBookingId
         self.coachID = coachID
         offerID = offer.id
@@ -42,6 +47,14 @@ nonisolated struct BookingRequest: Hashable, Sendable {
         offer.id == offerID && offer.minutes == minutes && offer.price == price
     }
 
+    /// The same request under an id of its own: the backend holds the one it went out under before as a
+    /// booking that has ended, which a repeat would only be answered with again.
+    func askedAnew() -> BookingRequest {
+        var copy = self
+        copy.clientBookingId = CoachOffer.newID()
+        return copy
+    }
+
     /// Whether `booking` is this request as the backend stored it: how a replay is told from a reused id. A
     /// session that moved to a proposed time since is still the request for `askedStart`, the start it was
     /// first asked for. The pack is part of what was asked: the same session from another pack, or paid for
@@ -50,11 +63,6 @@ nonisolated struct BookingRequest: Hashable, Sendable {
         booking.id == clientBookingId && booking.coachId == coachID && agrees(with: booking.offer)
             && (askedStart ?? booking.startsAt) == startsAt && booking.note == trimmedNote && booking.packId == packID
     }
-}
-
-/// A request is one sheet's item: the id it was given at the start names it whatever is typed into it.
-nonisolated extension BookingRequest: Identifiable {
-    var id: String { clientBookingId }
 }
 
 /// A review as its sheet fills it: the stars are required, the tags and the text are not.

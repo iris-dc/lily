@@ -16,14 +16,25 @@ holds no copy of the items; they live in
 Since 2026-12-12 (Phase 4, session packs) it also opens what a notice about a pack of sessions speaks of: the
 pane of the Coaches root the pack stands on for the caller, Coaching for the pack's coach and My sessions for
 the person who asked, and nothing over it, since a pack has no page of its own. The three members for it
-(`pane(for:)`, `openLabel(for:)`, `openPack(for:)`) are an extension in the same file, under the type-body
-limit, and go through a second opener the model is handed, `PackNoticeOpening`
+(`pane(for:)`, `openLabel(for:)`, `openPack(for:)`) are an extension in the same file (superseded 2026-12-18, the
+fixes before the merge: in `InboxViewModel+Notices.swift`, with `openBooking(for:)` and `openGroup(for:)`), under the
+type-body limit, and go through a second opener the model is handed, `PackNoticeOpening`
 ([Interfaces](../Interfaces/EGM.md)).
+
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/inbox-people-and-push.md`, the entry of that
+date; the entries above that the fixes changed say so with the date). What an answer leads to is for the caller who
+tapped. An acceptance, or the reload behind an ownership notice, that answered after the caller's session used to put
+a private room into the emptied Mine, select Chats and push the room's chat for whoever entered next; the model is now
+handed the shell's place check (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`) and an answer for a previous caller
+changes no card, places no room, opens nothing and reports nothing of a missing group. The directory holds two files:
+the notices that lead somewhere without an answer (a booking's, a pack's, a group's change of owner) moved to
+`InboxViewModel+Notices.swift`, the main file being at the type-body limit, and the members they read went internal
+for it.
 
 ## Interface
 
 - `@Observable final class InboxViewModel` `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel]`;
-  `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), bookingNotices: any BookingNoticeOpening (2026-12-07), identity: any IdentityProvider (2026-12-12, Phase 3: whose inbox it is), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })`.
+  `init(store: InboxStore, repository: any InboxRepository, opener: EventOpener, myGroups: MyGroupsStore, groupRepository: any GroupRepository (2026-11-15), tournamentChanges: ChangeTracker, eventChanges: ChangeTracker (2026-11-15), bookingNotices: any BookingNoticeOpening (2026-12-07), identity: any IdentityProvider (2026-12-12, Phase 3: whose inbox it is), navigation: AppNavigation, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping () -> Date = { .now })` (since 2026-12-18, the fixes before the merge, also `places: any PlaceKeeping`, after `identity`; the entry of that date).
 - State: `store`, `busyItemIDs: Set<String>` (answers in flight), `openingItemID: String?` (the reminder whose game
   is being fetched, the ownership notice or the booking notice being opened), `now`; derived `rows: [InboxTimelineRow]` (`InboxTimeline.rows(store.items)`), `hasOlder`,
   `isLoadingOlder`, `loadFailed`, `isInitialLoad` (`!store.hasLoaded && !store.loadFailed`), `listState: ListState`
@@ -33,8 +44,11 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   `noteNewItems() async`,
   `accept(_:) async`, `decline(_:) async`, `openEvent(for:) async`, `openTournament(for:)`, `openGroup(for:) async`,
   `openBooking(for:) async` (2026-12-07).
-- Pack notices (2026-12-12, Phase 4), in `extension InboxViewModel` of the same file. The `init` gained
-  `packNotices: any PackNoticeOpening` after `bookingNotices` (stored private; the composition root passes
+- Pack notices (2026-12-12, Phase 4), in `extension InboxViewModel` of the same file (superseded 2026-12-18, the fixes
+  before the merge: of `InboxViewModel+Notices.swift`, where every citation of `pane`, `openLabel`, `openPack`,
+  `openBooking` and `openGroup` under `InboxViewModel.swift` now reads; the entry of that date). The `init` gained
+  `packNotices: any PackNoticeOpening` after `bookingNotices` (stored private, internal since 2026-12-18, the fixes
+  before the merge, for the `+Notices` file; the composition root passes
   `AppDependencies.packNotices`, `lily/App/AppDependencies+Inbox.swift:AppDependencies.makeInboxViewModel`).
   `pane(for pack: PackNoticePayload) -> CoachesSegment`
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.pane]`,
@@ -43,10 +57,32 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   `openPack(for item: InboxItem) async`
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openPack]`. `openingItemID` is also the
   pack notice being opened.
-- Private: `answer(_:verb:wanting:_:)`, `noteLanded(_:of:)`, `syncRoom(forEvent:)` (2026-11-15),
+- Private: `answer(_:verb:wanting:_:)`, `noteLanded(_:of:)`, `syncRoom(forEvent:)` (2026-11-15;
+  `syncRoom(forEvent:while:)` since 2026-12-18, the fixes before the merge),
   `inviteReadBack: LostAnswer<[InboxItem]>`,
   `restated(_:for:)`, `AppError.isInviteVerdict` (`inviteNotPending` or `inviteExpired`)
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:isInviteVerdict]`.
+- `init` (2026-12-18, the fixes before the merge): `places: any PlaceKeeping` stands after `identity` and before
+  `navigation`; the composition root passes `AppDependencies.places`
+  `[lily/App/AppDependencies+Inbox.swift:AppDependencies.makeInboxViewModel]`,
+  `[lily/App/AppDependencies+Places.swift:AppDependencies.places]`,
+  `[lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping]`.
+- `extension InboxViewModel` in `InboxViewModel+Notices.swift` (2026-12-18, the fixes before the merge; a new file,
+  the members moved out of the main one unchanged in signature): `openBooking(for item: InboxItem) async`
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openBooking]`, `openGroup(for item:
+  InboxItem) async` `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openGroup]`,
+  `pane(for pack: PackNoticePayload) -> CoachesSegment`
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.pane]`, `openLabel(for pack:
+  PackNoticePayload) -> String`
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openLabel]` and `openPack(for item:
+  InboxItem) async` `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openPack]`. `accept`,
+  `decline`, `openEvent(for:)` and `openTournament(for:)` stay in the main file.
+- Access (2026-12-18, the fixes before the merge), for that file: `openingItemID` is `var` (it was `private(set)`),
+  and `myGroups`, `bookingNotices`, `packNotices`, `identity`, `places`, `navigation`, `errorCenter` and `logger` are
+  internal `let`s (they were private). Still private: `repository`, `opener`, `groupRepository`, `tournamentChanges`,
+  `eventChanges`, `tryAgainDelay`, and `syncRoom(forEvent eventID: String, while isStillTheirs: () -> Bool) async`,
+  which gained its second parameter `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel]`,
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:syncRoom]`.
 
 ## Invariants
 
@@ -82,12 +118,15 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   transaction), runs `syncRoom(forEvent:)` — Mine reloads, then the room fetched by the event's id is placed only
   when it answers with the membership, else a debug line and Mine's reload stands (the event detail's join recipe) —
   and opens the event's detail on Home (2026-11-15); an acceptance
-  naming none reloads Mine, opens nothing and shows no popup `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`.
+  naming none reloads Mine, opens nothing and shows no popup (since 2026-12-18, the fixes before the merge, all of it
+  only for the caller who accepted: answered after their session it changes no card, puts no room into Mine and opens
+  nothing; the entry of that date) `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`.
 - `openEvent(for:)` and `openGroup(for:)` run one at a time (`openingItemID`) and only for an item with their payload;
   `openTournament(for:)` needs a `matchReminder` and fetches nothing. `openGroup` finds the group in Mine (reloading it
   once when not yet held — the caller owns the group now, so Mine is where it surfaces) and opens it on Home; a group
-  Mine never learns logs a warning and reports `AppError.groupNotFound`
-  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openEvent]`,
+  Mine never learns logs a warning and reports `AppError.groupNotFound` (since 2026-12-18, the fixes before the merge,
+  neither the group nor that popup is for anyone but the caller who tapped, and a game fetched for a reminder opens
+  only for them; the entry of that date) `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openEvent]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openTournament]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:openGroup]`.
 - `openBooking(for:)` (2026-12-07) runs only for an item with a `booking` payload and one at a time
@@ -142,6 +181,28 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.pane]`,
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:InboxViewModel.openLabel]`.
 - Main-actor isolated by the target's default.
+- `accept` (2026-12-18, the fixes before the merge) is the word of the caller who tapped. The place is taken before
+  the request (`places.stand()`) and `places.isStillCaller(at:orDrop:)` is asked, naming "The acceptance of invite
+  <id>", each time something would be kept or opened after a wait. Straight after `repository.accept` answers: for a
+  caller whose session ended since (a sign-out, another account, the same person in a new session) the card is not
+  replaced, no group goes into Mine, no change is recorded and nothing opens. A tournament's acceptance asks again
+  after Mine's reload, before the tournament opens; an event's asks inside `syncRoom(forEvent:while:)`, where the room
+  fetched after Mine's reload is placed only while the caller is still theirs, and again before the event opens. Only
+  the caller is asked, not where they stand: an acceptance is a landing and takes the caller from wherever they are.
+  The check stands on the answered path alone: an accept that fails after the caller's session still goes through the
+  read-back and the popup as before `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`,
+  `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:syncRoom]`,
+  `[lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping.isStillCaller]`.
+- `openGroup(for:)` (2026-12-18, the fixes before the merge) takes the place before Mine's reload and asks
+  `isStillCaller`, naming "Group <group id> behind notice <item id>", before it looks the group up: for a caller whose
+  session ended during the reload the group is not opened, and a group Mine does not hold is neither logged as missing
+  nor reported, since that popup would be the next person's. For the caller who tapped it reads as before
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openGroup]`.
+- The other ways out (2026-12-18, the fixes before the merge): `openEvent(for:)` hands the reminder to `EventOpener`,
+  which now holds the same check, so a game fetched for a reminder opens, and a game that is gone is reported, only
+  for the caller who tapped (`lily/Features/Events/Services/EventOpener.swift:open`); `openBooking(for:)` and
+  `openPack(for:)` hand on to the notices' opener, which checks the landing it makes after a wait
+  (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`); `openTournament(for:)` waits for nothing.
 
 ## Side Effects
 
@@ -180,6 +241,16 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   <error>; nothing to report", warning "Could not read back after Invite <id> <verb>: <error>"
   `[lily/Features/Inbox/ViewModels/InboxViewModel.swift]`, `[lily/Core/Networking/LostAnswer.swift:LostAnswer]`.
 - No disk, timers or tasks of its own (the views wrap its async methods in `Task`).
+- The place check (2026-12-18, the fixes before the merge): `places.stand()` once per `accept` and per `openGroup`,
+  and `places.isStillCaller(at:orDrop:)` up to three times in an `accept` and once in `openGroup`; the debug line that
+  says an answer was dropped is the keeper's (`lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift`), not this
+  model's. For a caller whose session had ended when the acceptance answered, `store.replace(_:)`, `myGroups.add(_:)`,
+  the change counters and every `navigation.open` are not reached; for one who left during a later wait (Mine's
+  reload, the room's fetch) the room is not placed and nothing opens, the counter having been moved while they were
+  still the caller. In `openGroup` neither the warning nor `errorCenter.report` is reached for them. A
+  `myGroups.reload()` that is out by then is Mine's own, whose loader drops an answer for a caller who left
+  (`lily/Core/Changes/StoreLoader.swift`) `[lily/Features/Inbox/ViewModels/InboxViewModel.swift:accept]`,
+  `[lily/Features/Inbox/ViewModels/InboxViewModel+Notices.swift:InboxViewModel.openGroup]`.
 
 ## Verification
 
@@ -255,3 +326,13 @@ limit, and go through a second opener the model is handed, `PackNoticeOpening`
   request taken back lands on the Coaching pane), `aLiveNoticeIsUnreadAndIsHandedOn` in the same suite, and
   `BookingWithdrawnNoticeTests.aTapOpensTheSessionForTheCoachAndThePushRoutesAsEveryCoachingUpdate`
   (`lilyTests/Inbox/BookingWithdrawnNoticeTests.swift`). No run of these is recorded here.
+- The caller behind an answer (2026-12-18, the fixes before the merge), under `./scripts/ci.sh unit`:
+  `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`, suite `AwaitedAnswerCallerTests`.
+  `anAcceptanceAnsweredAfterTheCallersSessionKeepsAndOpensNothing`,
+  `aTournamentsAcceptanceOpensNothingOnceTheCallerLeftDuringMinesReload`,
+  `anEventsAcceptancePlacesNoRoomAndOpensNothingOnceTheCallerLeftDuringTheRoomsFetch` and
+  `theGroupBehindANoticeIsNotOpenedNorMissedForTheNextCaller` are this model's;
+  `aGameFetchedForAReminderOpensOnlyForTheCallerWhoTapped` and `aGameThatIsGoneIsNotReportedToTheNextCaller` pin the
+  game opener a reminder goes through. The suites named above build the model with a place keeper. Not pinned by a
+  test: an accept that fails after the caller's session (the read-back and the popup are not guarded). The gate:
+  the merge gate of 2026-12-18.

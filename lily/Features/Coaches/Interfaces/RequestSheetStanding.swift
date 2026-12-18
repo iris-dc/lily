@@ -8,6 +8,9 @@ protocol RequestSheetStanding: Identifiable {
 
     /// The request as a log line names it: its kind and the id it goes out under.
     var logName: String { get }
+    /// Whether the request is out, or about to go out: its answer is still to come, whatever becomes of
+    /// its sheet.
+    var isOut: Bool { get }
     /// The request once it went through, as My sessions shows it: what a landing made for it carries.
     func sentRequest(of sent: Sent) -> SentRequest
     /// The sheet went down with the request still to send.

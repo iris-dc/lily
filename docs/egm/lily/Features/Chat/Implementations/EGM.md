@@ -387,3 +387,12 @@ Citations are `[file:symbol]`, files relative to the repository root.
   `LilyCoachBookingTests.testAWithdrawnRequestLeavesItsCardInTheConversationWithTheCoach`
   (`lilyUITests/LilyCoachBookingTests+Withdrawal.swift`). Not walked by a UI test: a lapse's row (no walk moves
   the world's clock past a request's start). No run of these is recorded here.
+- The mock world's unread flag after a send (2026-12-18, the fixes before the merge; no file of this directory
+  changed): `lilyTests/Chat/MockChatRepositoryRoomTests.swift`,
+  `aSendLeavesTheRoomUnreadToItsSenderUntilTheirMarkerReachesIt`. `MockChatRepository.send` tells the mock groups of
+  the line (`groups.noteMessage`), and the group then reads unread to the caller until `markRead(groupID:messageID:)`
+  reaches the line, whoever sent it, in a new conversation and in a room they had read: the backend judges the flag by
+  the two ids alone and moves no marker for a sender's own plain send
+  [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`send(groupID:_:)`, `markRead(groupID:messageID:)`;
+  `lily/Features/Groups/Implementations/MockGroupRepository.swift`:`noteMessage(_:in:)`]. It is what
+  `RoomMessageSender`'s read marker rule is tested against ([Services](../Services/EGM.md)).

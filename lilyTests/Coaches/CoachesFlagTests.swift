@@ -28,7 +28,11 @@ struct CoachesFlagTests {
     @Test func aNoticeOpensNothingAndAsksNothing() async {
         let (coach, changes) = (SpyCoachProfileStore(), ChangeTracker())
         coach.coach = .fixture(id: TestFixtures.user.id)
-        let opener = BookingNoticeOpener(coach: coach, changes: changes, navigation: withoutCoaches, logger: logger)
+        let opener = BookingNoticeOpener(coach: coach,
+                                         changes: changes,
+                                         places: ShellPlaceKeeper(over: withoutCoaches, logger: logger),
+                                         navigation: withoutCoaches,
+                                         logger: logger)
 
         await opener.open(for: .coach, bookingID: "b1", from: "notice i1")
 

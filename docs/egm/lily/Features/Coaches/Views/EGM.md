@@ -347,6 +347,19 @@ swipe is then the sheet's leaving over My sessions, and My sessions shows the re
 Coaching's "Recent sessions", whose "Show more" still changes its rows in one frame, and the coach profile's sport
 picker.
 
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/coaches.md`, the section of that date; the
+findings they answer are in the reviews folder `2026-12-16-max-review`; the entries above that the round changed say so
+with the date, and its own entries end each section). No file is new, 75 as before; seven changed. The app's return:
+what reaches the backend while the app is in the background reaches a screen by no notice, so the session's page
+(`SessionPageView`), the root's loads for the caller (`CoachesView`) and My sessions' packs (`MySessionsView`) run
+their task again when the scene is active again, and their models and stores decide whether that run reads; the app's
+stays are counted at its root view, not by these views (`lily/Core/Changes/AppStays.swift:StayCounter`). What the
+Coaching pane presents goes with the pane: the root tells the pane's model when the pane leaves the screen. The
+schedule's bar holds Continue back, and says why, while the page's request is still out with its sheet down
+(`CoachScheduleBar.isHeldBack`, `CoachScheduleView.barNote`). A pack that turned out to be the caller's already is not
+told as a request sent (`PackRequestSentPage.Words`, over the new `title` and `doneTitle` of `RequestSentFrame`). The
+coach UI classes were split in two each for the CI shards, with no walk renamed; Verification has the map.
+
 ## Interface
 
 - `[lily/Features/Coaches/Views/CoachesTab.swift:CoachesTab]`: `init(dependencies: AppDependencies)` (written
@@ -403,8 +416,10 @@ picker.
   `CoachFilterButton(viewModel:errorCenter:)` at `.topBarTrailing` (since 2026-12-13
   `CoachFilterButton(viewModel:errorCenter:isPresented: $filterForm.isPresented)`, over the root's new
   `@State filterForm = FindFilterForm()`, `lily/Features/Coaches/Models/FindFilterForm.swift:FindFilterForm`,
-  and the screen wears `.onChange(of: navigation.coachesSegment) { _, pane in filterForm.paneChanged(to: pane)
-  }`). The scroll view wears
+  and the screen wears `.onChange(of: navigation.coachesSegment) { _, pane in filterForm.paneChanged(to: pane) }`;
+  since 2026-12-18, the fixes before the merge, the same change also calls `coaching.paneLeft()` for a pane other than
+  Coaching, a second `.onChange(of: navigation.coachesLanding)` calls it at every landing, and the view reads
+  `\.scenePhase`: the entry of that date). The scroll view wears
   `.scrollDismissesKeyboard(.immediately)`, `.refreshable` and, since 2026-12-07,
   `.id(navigation.coachesLanding)`; since slice Y5, before that identity, `.onScrollPhaseChange`, which calls
   `navigation.letTabBarMinimize()`. From slice Y4 until 2026-12-11 the screen wore `.wizardPresenter(item:
@@ -1435,8 +1450,9 @@ picker.
   (`lily/Core/UI/Components/LoaderScreen.swift:LoaderScreen`, [Components](../../../Core/UI/Components/EGM.md))
   whose content, for `viewModel.booking`, is a `TimelineView(.everyMinute)` around
   `SessionPageContent(booking:viewModel:moment: minute.date, onAddToCalendar:onRate:)` (since 2026-12-12,
-  Phase 3, with `dependencies: dependencies` after the moment). It wears `.task(id:
-  dependencies.coachChanges.version)`, until 2026-12-11 (Phase 2) the shared `chatDestination(item:
+  Phase 3, with `dependencies: dependencies` after the moment). It wears `.task(id: dependencies.coachChanges.version)`
+  (superseded 2026-12-18, the fixes before the merge: `.task(id: occasion)`, the coach-changes version with whether the
+  scene is active; the entry of that date), until 2026-12-11 (Phase 2) the shared `chatDestination(item:
   $viewModel.openedConversation, dependencies:)` (`lily/Features/Chat/Views/ChatDestinations.swift`; removed
   then with `openedConversation`, the page's chat being a value on the Coaches path since: Invariants), a
   `.sheet(isPresented:
@@ -1690,8 +1706,10 @@ picker.
   `lily/Config/AppBranding+PlayerPacks.swift:AppBranding.Coaches.PlayerPacks`].
 - `[lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage]` (2026-12-12, Phase 4):
   `PackRequestSentPage(pack: SessionPack, onDone: () -> Void)`; what "Get a pack" turns into once the request
-  went through. `RequestSentFrame(caption: PlayerPacks.approval(pack.shownCoachName), identifier:
-  packRequestSent, onDone:)` around the private `summary`: a `GlassCard`, a container under
+  went through. `RequestSentFrame(caption: PlayerPacks.approval(pack.shownCoachName), identifier: packRequestSent,
+  onDone:)` (superseded 2026-12-18, the fixes before the merge: `RequestSentFrame(title:caption:identifier:
+  packRequestSent, doneTitle:onDone:)` over the page's `Words(for: pack)`; the entry of that date) around the private
+  `summary`: a `GlassCard`, a container under
   `packRequestSentSummary`, with `InitialsBeside(name: pack.shownCoachName)` beside the name in
   `LilyTheme.Fonts.itemTitle` over `PackFactLines(offerLine: MyPackListing.offerLine(of: pack), countLine:
   pack.terms.termsLine)` (`pack.terms.requestLine` until 2026-12-13), then the private `standing`, one
@@ -1706,7 +1724,9 @@ picker.
   `CoachingPackRequestCard` and `CoachingPackCard`
   [`lily/Features/Coaches/Views/PackRequestSentPage.swift:PackFactLines.countLabel`].
 - `[lily/Features/Coaches/Views/RequestSentPage.swift:RequestSentFrame]` (2026-12-12, Phase 4): `struct
-  RequestSentFrame<Content: View>: View` with `caption: String`, `identifier: String`, `onDone: () -> Void`
+  RequestSentFrame<Content: View>: View` with `caption: String`, `identifier: String`, `onDone: () -> Void` (since
+  2026-12-18, the fixes before the merge, also `var title = AppBranding.Coaches.RequestSent.title` and `var doneTitle =
+  AppBranding.done`, which the header and the button read: the entry of that date)
   and `@ViewBuilder content: () -> Content`; the frame a session's and a pack's "Request sent" share. A
   `ScrollView` whose column, in the screen's margin and a `readableColumn()`, holds the private `header` (the
   `DesignTokens.Symbols.requestSent` glyph at `DesignTokens.Layout.requestSentGlyph` in `Color.lilyAccent`,
@@ -1752,7 +1772,9 @@ picker.
   for the column). The private `paneState` is `packs.paneState(over: viewModel.state)` and is what
   `content` switches on and what `.arrivalFade(on:)` is keyed by; `content` in the `.overview` case also wears
   `.packQuestion(of: packs)` and `.task(id: packsKey) { await loadPacks() }`, `packsKey` being the private
-  `PacksKey(userID:version:)` of the signed-in user's id and `dependencies.coachChanges.version`. In the
+  `PacksKey(userID:version:)` of the signed-in user's id and `dependencies.coachChanges.version` (superseded
+  2026-12-18, the fixes before the merge: `PacksKey(userID:version:isActive:)`, a private type of the file, and the
+  task returns unless the scene is active; the entry of that date). In the
   agenda, between the next session's card and the four sections, stands `MyPacksSection(viewModel: packs)`
   with `.transition(.opacity)` while `hasPacks`; the column wears `.animation(motion.allowsMovement ?
   .arrival : nil, value: packs.phase)` (until 2026-12-13: `MyPacksViewModel.phase` is gone, and the column
@@ -1783,8 +1805,9 @@ picker.
   `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView]` (2026-12-12, Phase 4): the bar has
   one more property with a default, `var note: String?`, drawn as a third line under the chosen session's
   hours (`LilyTheme.Fonts.caption`, `.secondary`) inside the element that carries `selectionIdentifier`. The
-  schedule passes `note: packNote`, the private `viewModel.chosenSessionPack.map {
-  PlayerPacks.fromYourPack(left: $0.remaining) }`; the New time page passes none.
+  schedule passes `note: packNote`, the private `viewModel.chosenSessionPack.map { PlayerPacks.fromYourPack(left:
+  $0.remaining) }` (superseded 2026-12-18, the fixes before the merge: `note: barNote` and `isHeldBack:
+  viewModel.awaitsItsRequest`, the bar's new property; the entry of that date); the New time page passes none.
 - `[lily/Features/Coaches/Views/SessionCard.swift:SessionFacts]` (2026-12-12, Phase 4): one more property
   with a default, `var reader: BookingRole?`. Since 2026-12-13 the first line is `booking.offerFact` and a
   session taken from a pack has a second under it, `booking.packLine(for: reader ?? proposalReader ??
@@ -2345,6 +2368,54 @@ picker.
   `lily/Core/Navigation/AppNavigation+Coaches.swift:coachesRequestShown`,
   [`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md))
   [`lily/Features/Coaches/Views/SessionsLandingReveal.swift:SessionsLandingReveal`].
+- `[lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView]` (2026-12-18, the fixes before the merge):
+  `init(viewModel:dependencies:)` is unchanged. The view reads `\.scenePhase` and has a private `struct Occasion:
+  Hashable` (`version: Int`, `isActive: Bool`) with the private `occasion`, made of `dependencies.coachChanges.version`
+  and `scenePhase == .active`. `body` takes the occasion once and wears `.task(id: occasion) { guard occasion.isActive
+  else { return }; await viewModel.loadIfStale() }` in the place of `.task(id: dependencies.coachChanges.version)`. The
+  sheets, the alert and the content are as they were
+  [`lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.occasion`,
+  `lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.body`].
+- `[lily/Features/Coaches/Views/CoachesView.swift:CoachesView]` (2026-12-18, the fixes before the merge): the view
+  reads `\.scenePhase`. The private `CallerKey` has a third property, `isActive: Bool`, which `callerKey` sets from
+  `scenePhase == .active`; `body` takes the key once and wears `.task(id: callerKey) { guard callerKey.isActive else {
+  return }; await loadCallerIfStale() }`. The change of pane is `.onChange(of: navigation.coachesSegment) { _, pane in
+  filterForm.paneChanged(to: pane); if pane != .coaching { coaching.paneLeft() } }`, and a new `.onChange(of:
+  navigation.coachesLanding) { coaching.paneLeft() }` stands beside it. `init`, the toolbar, the list's task and
+  `loadCallerIfStale()` itself are unchanged [`lily/Features/Coaches/Views/CoachesView.swift:CoachesView.callerKey`,
+  `lily/Features/Coaches/Views/CoachesView.swift:CoachesView.body`].
+- `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView]` (2026-12-18, the fixes before the merge): the
+  view reads `\.scenePhase`. `PacksKey` is a private type of the file, declared after the view, with `userID: String?`,
+  `version: Int` and the new `isActive: Bool` (it was nested in the view, with the first two); `packsKey` sets
+  `isActive` from `scenePhase == .active`, `body` takes the key once, and the overview's content wears `.task(id:
+  packsKey) { guard packsKey.isActive else { return }; await loadPacks() }`
+  [`lily/Features/Coaches/Views/MySessionsView.swift:PacksKey`,
+  `lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.packsKey`].
+- `[lily/Features/Coaches/Views/CoachScheduleBar.swift:CoachScheduleBar]` and
+  `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView]` (2026-12-18, the fixes before the merge):
+  the bar has one more property with a default, `var isHeldBack = false`, and its button is `.disabled(start == nil ||
+  isHeldBack)`. The schedule passes `note: barNote` and `isHeldBack: viewModel.awaitsItsRequest`. `barNote`, private,
+  replaces `packNote`: `AppBranding.Coaches.Schedule.requestOut` ("Your request is still being sent") while
+  `viewModel.awaitsItsRequest`, else the pack's line as before. The New time page passes neither
+  [`lily/Features/Coaches/Views/CoachScheduleBar.swift:CoachScheduleBar.proceed`,
+  `lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.barNote`,
+  `lily/Config/AppBranding+CoachBooking.swift:AppBranding.Coaches.Schedule.requestOut`].
+- `[lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage.Words]` (2026-12-18, the fixes before
+  the merge): `nonisolated struct Words: Equatable` with `title`, `caption` and `done`, made by `init(for pack:
+  SessionPack)`. For a pack the person who asked can close (`pack.canClose(as: .booker)`): `PlayerPacks.alreadyYours`
+  ("You already have this pack"), `PlayerPacks.left(pack.remaining, of: pack.sessions)` (since the same day, after the
+  last review: `MyPackListing(pack)?.countLine`, which is that line while a session is left and
+  `PlayerPacks.noneLeft`, "No sessions left", when none is) and `PlayerPacks.sectionTitle` ("My packs"). For any
+  other: `AppBranding.Coaches.RequestSent.title`, `PlayerPacks.approval(pack.shownCoachName)` and `AppBranding.done`.
+  The page's `body` is `RequestSentFrame(title: words.title, caption: words.caption, identifier: packRequestSent,
+  doneTitle: words.done, onDone: onDone) { summary }`; `init(pack:onDone:)`, `summary` and `standing` are unchanged
+  [`lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage.body`,
+  `lily/Config/AppBranding+PlayerPacks.swift:AppBranding.Coaches.PlayerPacks.alreadyYours`].
+- `[lily/Features/Coaches/Views/RequestSentPage.swift:RequestSentFrame]` (2026-12-18, the fixes before the merge): two
+  more properties with defaults, `var title = AppBranding.Coaches.RequestSent.title`, before `caption`, and `var
+  doneTitle = AppBranding.done`, before `onDone`. The header is `DetailTitle(title: title, caption: caption)` and the
+  button `Button(doneTitle, action: onDone)`, under `requestSentDone` as before. A session's `RequestSentPage` passes
+  neither.
 
 ## Invariants
 
@@ -2462,8 +2533,10 @@ picker.
 - `[lily/Features/Coaches/Views/CoachesView.swift:CoachesView.loadCallerIfStale]`: since 2026-12-08 (slice Y7)
   the root keeps fresh through two tasks, each with a key of its own; until then one task, keyed by one
   `LoadKey` (the user's id, the coach-changes version, the filter's sport), ran one `loadIfStale()` for the
-  list, the bookings and the own coach together. The caller's task runs once per `CallerKey` (the signed-in
-  user's id, `dependencies.coachChanges.version`): a new caller or a change to anything of coaches starts
+  list, the bookings and the own coach together. The caller's task runs once per `CallerKey` (the signed-in user's id,
+  `dependencies.coachChanges.version`; since 2026-12-18, the fixes before the merge, also whether the scene is active,
+  and the run returns at once while it is not: the entry of that date): a new caller or a change to anything of coaches
+  starts
   another. The caller's bookings and own coach are theirs alone, so they wait for
   `dependencies.sessionController.restore()` and then load side by side (`myBookings.loadIfStale()`,
   `myCoach.loadIfStale()`), skipped when the task was cancelled meanwhile; whether either then asks the backend
@@ -3541,8 +3614,10 @@ picker.
   stands only once the coach is stored (`CoachWizardStep.done`, which the model appends after a save that
   stored a coach), and nothing leads back from it: the back button is hidden, the page is no
   `WizardStepScaffold` and so has no Cancel and no Next, and nothing typed is left to lose, so the shell asks
-  no question and the sheet may be swiped away. Either way out ends on the Coaching pane, which the model's
-  `onDone` already landed on under the flow. The bar's one button calls `wizard.finish(.coaching)`; the row
+  no question and the sheet may be swiped away. Either way out ends on the Coaching pane, which the model's `onDone`
+  already landed on under the flow (since 2026-12-18, the fixes before the merge, each way lands there itself, since a
+  link or a notice may have taken the tab under the flow meanwhile: the entry of that date). The bar's one button calls
+  `wizard.finish(.coaching)`; the row
   "Block single days" calls `wizard.finish(.schedule)`, which also opens the coach's schedule over the pane
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). The notifications row draws only while
   `wizard.offersNotifications` (the permission is not granted, once the system said how it stands), and comes
@@ -4730,8 +4805,10 @@ picker.
   meanwhile; one they can take back (`canWithdraw(as: .booker)`) reads "Waiting for approval" (since the
   corrections round of 2026-12-13 as `SessionMark(standing: .waiting(…))`, the hourglass before the words);
   any other draws
-  no mark. The mark is one combined element under `packRequestSentStatus`. The page offers no "Say hello"
-  and no further write: Done, or a swipe, closes the sheet.
+  no mark. The mark is one combined element under `packRequestSentStatus`. The page offers no "Say hello" and no
+  further write: Done, or a swipe, closes the sheet (since 2026-12-18, the fixes before the merge, a pack that is
+  approved is the caller's already, and the page says that in the place of "Request sent", its button named "My packs":
+  the entry of that date).
 - `[lily/Features/Coaches/Views/RequestSentPage.swift:RequestSentFrame]` (2026-12-12, Phase 4): one frame for
   both pages, so a session's and a pack's "Request sent" keep one look; the accent is on the mark, never on
   the words, and Done is never disabled or dimmed by the frame: a tap the page's model has reason to drop (a
@@ -4794,8 +4871,9 @@ picker.
   about to arrive, and a caller with packs and no session sees the packs, not the empty state. The pane's
   first fade is keyed on that state.
 - `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.loadPacks]` (2026-12-12, Phase 4): the
-  packs are read with the pane and again whenever the caller or anything of coaches changed (the task's id
-  is the user's id and the coach-changes version), after `sessionController.restore()`, as the root's read of
+  packs are read with the pane and again whenever the caller or anything of coaches changed (the task's id is the
+  user's id and the coach-changes version; since 2026-12-18, the fixes before the merge, also whether the scene is
+  active, so the app's return to the pane runs it again), after `sessionController.restore()`, as the root's read of
   the bookings waits for the pool to confirm the cached user; a cancelled task reads nothing. The read is
   `MyPacksViewModel.load()`, the store's `loadIfStale(as: .booker)`, which tells a failure to the popup. A
   pack the backend no longer has leaves with that read.
@@ -4835,7 +4913,9 @@ picker.
   sheet holds, a sheet that opens with the choice offers `.large` alone, and one that came to hold it later
   keeps both detents and is not lowered: a drag to half while the choice is held is not followed, and the
   sheet offers no lower height from then on.)
-- `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.packNote]` (2026-12-12, Phase 4):
+- `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.packNote]` (2026-12-12, Phase 4; since
+  2026-12-18, the fixes before the merge, the property is `barNote`, which says first why Continue is off while the
+  page's request is still out: the entry of that date):
   the pinned bar says of the chosen session that it would be taken from the caller's pack and what the pack
   has left, in the words the request's sheet says it in, and nothing for a session paid for by itself
   (`chosenSessionPack`: no start chosen, no bookable pack of the offer, or a request for this session the
@@ -5485,12 +5565,93 @@ picker.
   room for the card, where things may move, and cuts where they may not. An ordinary visit asks for nothing:
   `landedSection(in:)` is `nil`, the page starts where the root does and stays the folds' and the settle's alone. The
   names of the two places lie behind their sections, so each section stays its column's own.
+- `[lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.body]` (2026-12-18, the fixes before the merge):
+  the page's task runs at its first appearance, at every change to anything of coaches and each time the scene is
+  active again; a run started while the scene is not active returns before it asks. Whether a run reads is the model's
+  rule (`SessionPageViewModel.loadIfStale()`: the booking was not read at this count of the changes, or the copy on
+  screen is from before the app was last in the background; [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). So a scene
+  that was only inactive (Control Centre, a system alert, the app switcher's peek) starts a run that reads nothing, and
+  a return from the background reads the booking once. Until this round the task ran for the first appearance and a
+  change alone: a page left on screen while the app was away kept the booking it had, with that booking's buttons,
+  whatever the other side had done meanwhile
+  [`lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.occasion`].
+- `[lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.body]` (2026-12-18, the fixes before the merge),
+  a finding the wiring rests on: SwiftUI runs no `onChange` for a page that stands under a pushed one. A session's page
+  under its chat while the app goes to the background and comes back hears nothing of the scene's phase from its own
+  view, so a stay counted by the page would be missed on the commonest way out and back (Message, another app, back to
+  the chat, Back). The app's stays are therefore counted at the root view, where the scene's phase is read for the
+  app's whole life (`countsStays(_:)`, worn by `AppRootView`;
+  [`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)), and the page does not count: its task starts again
+  when the page shows again, the model finds its copy older than the app's return, and reads then, once
+  [`lily/Core/Changes/AppStays.swift:StayCounter`, `lily/Core/Changes/AppStays.swift:View.countsStays(_:)`].
+- `[lily/Features/Coaches/Views/CoachesView.swift:CoachesView.loadCallerIfStale]` (2026-12-18, the fixes before the
+  merge): the caller's loads also run when the app comes back to the root. The task's key carries whether the scene is
+  active, and a run started while it is not returns at once. The run is the one it was (the session's check, the
+  caller's bookings and own coach side by side, then for a coach whose pane is off screen the pane's list and the packs
+  asked of them, quietly), and each store asks the backend only for what is stale by its own rules: nothing reads while
+  the app stays on the root with nothing of coaches changed, and nothing while it is away. Until this round a request
+  that reached the backend while the app was away showed in the Coaching title's count only once something else
+  recorded a change [`lily/Features/Coaches/Views/CoachesView.swift:CoachesView.callerKey`].
+- `[lily/Features/Coaches/Views/CoachesView.swift:CoachesView.body]` (2026-12-18, the fixes before the merge): what the
+  Coaching pane presents goes with the pane. The root keeps the pane's model across panes, and the invitation's sheet
+  is presented over an item of that model; a sheet's item outlives the presenter a change of pane or a landing takes
+  away, so until this round the sheet presented itself again, unasked, when the pane came back, and over a page a
+  landing had put on the pane. The root now calls `coaching.paneLeft()` when the segment changes to any pane but
+  Coaching and at every landing (`navigation.coachesLanding`), which shows the root anew whatever pane it names;
+  `paneLeft()` clears the invitation and the pane's two questions ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). The
+  questions are alerts: the system takes one down with the pane and its item goes with it, the pack's question
+  included, which `paneLeft()` does not touch. The form of Find's filter is told of the same change as before
+  (`filterForm.paneChanged(to:)`).
+- `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.loadPacks]` (2026-12-18, the fixes before the
+  merge): the caller's packs are asked for again when the app comes back to the pane, as the root's loads are:
+  `PacksKey` carries whether the scene is active, a run started while it is not returns at once, and `packs.load()`
+  reads only what the packs store finds stale ([`../State/EGM.md`](../State/EGM.md)).
+- `[lily/Features/Coaches/Views/CoachScheduleBar.swift:CoachScheduleBar.proceed]` and
+  `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.barNote]` (2026-12-18, the fixes before the
+  merge): Continue is off while the page's request is still out with its sheet down (`viewModel.awaitsItsRequest`: the
+  sheet went down while the request was out, as when it yields to a screen shown under it), whatever is chosen, and the
+  bar says why: "Your request is still being sent" stands where the pack's line stands, under the chosen session's
+  hours, so it shows while a start is chosen; with none chosen the button is off as ever. The line is part of the
+  element under `coachScheduleSelection`. Once the request is answered the button and the pack's line are back, and a
+  start chosen meanwhile is still the choice ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Until this round
+  Continue stayed on during that wait.
+- `[lily/Features/Coaches/Views/CoachRequestSheet.swift:CoachRequestSheet.body]` (2026-12-18, the fixes before the
+  merge; the view did not change): the sheet's lock covers the whole sending, which begins with the wait for the
+  caller's packs where they have not answered in this launch. Cancel is `.disabled(viewModel.isRequesting)` and the
+  swipe is locked by `lilyFormSheet(errorCenter:lockedWhile: viewModel.isRequesting || host.isHeld)`, and the model
+  sets `isRequesting` before that wait, so the request that goes out after it is the one Send was tapped on, on the
+  sheet it was tapped on ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `CoachScheduleViewModel.submitRequest`).
+- `[lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage.Words]` (2026-12-18, the fixes before
+  the merge): what the page says follows the pack's own rules, as its mark does. A pack the caller can close is
+  approved, and it was approved before it was asked for here: nothing was asked, so the page is titled "You already
+  have this pack", says what the pack has left ("2 of 5 left"; since the same day, after the last review, "No sessions
+  left" where it has none, the line My packs says of it,
+  `lily/Features/Coaches/Models/MyPackListing.swift:MyPackListing.countLine`) and names its button for where it leads,
+  "My packs". The button is `onDone` like Done: the sheet's leaving over My sessions, where the caller was led on
+  under the sheet as after any answer ([`../State/EGM.md`](../State/EGM.md)). Any other pack is the request that was
+  sent: "Request sent", that the coach approves each pack, and Done. The mark on the card is unchanged, "Approved" for
+  the first. Until this round a request taken up under a kept id whose pack had been approved meanwhile said "Request
+  sent" though nothing was asked [`lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage.body`].
+- `[lily/Features/Coaches/Views/RequestSentPage.swift:RequestSentFrame]` (2026-12-18, the fixes before the merge): the
+  frame is still one look for both pages; a page with something else to say hands in its own title and names its
+  button, and one that hands in neither reads "Request sent" and Done. The button carries `requestSentDone` whatever it
+  says, and the frame still never disables it.
+- `[lily/Features/Coaches/Views/CoachWizardEndPage.swift:CoachWizardEndPage.body]` (2026-12-18, the fixes before the
+  merge; the view did not change): each way out of the end lands where it says, whatever came to stand under the flow
+  since the submit. "Open my coaching" lands on the Coaching pane's root unless that is what the tabs show already, so
+  a landing that still stands is left as it is and nothing is made anew under the flow as it leaves; "Block single
+  days" lands on the coach's schedule over the Coaching pane. Until this round both relied on the landing the submit
+  had made, so after a link or a notice had landed under the flow the first left onto that screen and the second pushed
+  the schedule onto whatever stood there ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `CoachWizardModel.finish`).
+  Left open: "Block single days" always lands again, and the motion under the leaving flow was not filmed on this tree.
 
 ## Side Effects
 
 - `[lily/Features/Coaches/Views/CoachesView.swift:CoachesView.body]`: since 2026-12-08 (slice Y7) two tasks:
   `.task(id: listKey) { await loadListIfStale() }`, which calls `coaches.loadIfStaleNearTheUser()` only while
-  `AppNavigation.coachesSegment` is `.find`, and `.task(id: callerKey) { await loadCallerIfStale() }`, which
+  `AppNavigation.coachesSegment` is `.find`, and `.task(id: callerKey) { await loadCallerIfStale() }` (since
+  2026-12-18, the fixes before the merge, guarded by `callerKey.isActive`, so it also runs when the app comes back to
+  the root), which
   calls `dependencies.sessionController.restore()` and then `dependencies.myBookings.loadIfStale()` and
   `dependencies.myCoach.loadIfStale()` (one task until then, `.task(id: loadKey) { await loadIfStale() }`,
   which made all four calls on every run, whichever pane showed); pull to refresh calls
@@ -5693,9 +5854,12 @@ picker.
 - `[lily/Features/Coaches/Views/CoachWizardEndPage.swift:CoachWizardEndPage.body]` (2026-12-11): `.task` and
   every return of the scene to `.active` call `wizard.notifications?.refresh()`, which asks the system how
   the notification permission stands. "Open my coaching" calls `wizard.finish(.coaching)` and "Block single
-  days" `wizard.finish(.schedule)`: either closes the flow (the model's `isLeaving`), the second after the
-  model's `onSchedule` pushed `CoachingDestination.schedule` on `AppNavigation.coachesPath`
-  (`lily/App/AppDependencies+Coaches.swift:makeCoachWizardModel`), and the model logs the exit. "Turn
+  days" `wizard.finish(.schedule)`: either closes the flow (the model's `isLeaving`), the second after the model's
+  `onSchedule` pushed `CoachingDestination.schedule` on `AppNavigation.coachesPath`
+  (`lily/App/AppDependencies+Coaches.swift:makeCoachWizardModel`; superseded 2026-12-18, the fixes before the merge:
+  the first through the model's `onCoaching`, `navigation.showCoachesRootUnlessShown(.coaching)`, the second through
+  `onSchedule`, `navigation.showCoaches(.coaching, pushing: CoachingDestination.schedule)`, both wired in
+  `lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel`), and the model logs the exit. "Turn
   notifications on" calls `wizard.notifications?.enable()` in a `Task` (the system's prompt; a grant registers
   the device for pushes, [Profile ViewModels](../../Profile/ViewModels/EGM.md)) or, once the permission was
   declined, opens the
@@ -5785,9 +5949,11 @@ picker.
   nothing and so requests nothing, since 2026-12-11 also when the landing left its one page on the path
   [`lily/Features/Coaches/Views/CoachDestinationsModifier.swift:CoachDestinations.page`].
 - `[lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.body]` (2026-12-11): `.task(id:
-  dependencies.coachChanges.version) { await viewModel.loadIfStale() }`, so the first appearance and every
-  change to anything of coaches read the booking (`GET /api/bookings/{id}`) unless it was read at that version
-  already; the minute's redraw (`TimelineView(.everyMinute)`) reads nothing. "Try again" calls
+  dependencies.coachChanges.version) { await viewModel.loadIfStale() }`, so the first appearance and every change to
+  anything of coaches read the booking (`GET /api/bookings/{id}`) unless it was read at that version already
+  (superseded 2026-12-18, the fixes before the merge: `.task(id: occasion)`, which also runs when the scene is active
+  again, and the view model then reads once for each return of the app from the background; the entry of that date);
+  the minute's redraw (`TimelineView(.everyMinute)`) reads nothing. "Try again" calls
   `viewModel.retry()` in a `Task`. Since 2026-12-11 (Phase 2) Approve calls `viewModel.askToApprove()`
   (`viewModel.approve()` until then): that sets `viewModel.inviting`, which presents `ApproveInviteSheet`
   over a view model built by `dependencies.makeApproveInviteViewModel(for:approval:)`, and either of the
@@ -5876,8 +6042,9 @@ picker.
   proposal's card and the notes' sheet lead to writes of their view models alone, and the rows and lines of
   the lists only navigate.
 - `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.body]` (2026-12-12, Phase 4): `init` makes
-  one `MyPacksViewModel` beside the sessions' model (`dependencies.makeMyPacksViewModel()`). `.task(id:
-  packsKey)` runs `loadPacks()` once per signed-in user and coach-changes version:
+  one `MyPacksViewModel` beside the sessions' model (`dependencies.makeMyPacksViewModel()`). `.task(id: packsKey)` runs
+  `loadPacks()` once per signed-in user and coach-changes version (since 2026-12-18, the fixes before the merge, and
+  once more each time the scene is active again, the run returning while it is not):
   `dependencies.sessionController.restore()`, then `packs.load()`, which reads the caller's packs through
   the packs store unless it holds an answer that is still good and reports a failure to the shared popup
   ([`../State/EGM.md`](../State/EGM.md), [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). A guest's pane
@@ -6029,6 +6196,25 @@ picker.
   `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.body]` presents nothing and writes nothing
   new; `[lily/Features/Coaches/Views/CoachesTab.swift:CoachesTab.body]` presents the two sheets and reads the two
   hosts through the presenter alone.
+- `[lily/Features/Coaches/Views/SessionPageView.swift:SessionPageView.body]` (2026-12-18, the fixes before the merge):
+  `.task(id: occasion)` runs once per appearance, per count of the changes to coaches and per change of the scene's
+  being active; a run started while the scene is not active does nothing. Through the model a return of the app from
+  the background costs one `GET /api/bookings/{id}`, and a scene that was only inactive costs none. The view counts no
+  stay, records no change and writes no log line.
+- `[lily/Features/Coaches/Views/CoachesView.swift:CoachesView.body]` (2026-12-18, the fixes before the merge): one more
+  run of `.task(id: callerKey)` each time the scene is active again: `dependencies.sessionController.restore()`,
+  `dependencies.myBookings.loadIfStale()` and `dependencies.myCoach.loadIfStale()`, then for a coach whose pane is off
+  screen `coaching.preload()` and `dependencies.myPacks.loadIfStale(as: .coach, quietly: true)`; requests only where
+  the stores and the pane's model find their lists stale. `coaching.paneLeft()`, on a change of pane away from Coaching
+  and at every landing, sets three properties of the pane's model: no request, no log line.
+- `[lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.body]` (2026-12-18, the fixes before the merge):
+  one more run of `.task(id: packsKey)` each time the scene is active again:
+  `dependencies.sessionController.restore()`, then `packs.load()`, which asks the backend only for a side the packs
+  store finds stale.
+- `[lily/Features/Coaches/Views/CoachScheduleView.swift:CoachScheduleView.barNote]` and
+  `[lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage.Words]` (2026-12-18, the fixes before the
+  merge): neither has an effect of its own. The bar reads `viewModel.awaitsItsRequest` and one line of copy; the page
+  reads the pack and its copy, and its button runs the `onDone` it was handed, whatever the button says.
 
 ## Verification
 
@@ -7262,3 +7448,51 @@ picker.
   a regular width the page behind the form sheet changes in one frame, dimmed; VoiceOver and the keyboard shortcuts
   under the sheet were not checked; and the raising interfaces still name the two view models (`RequestSheetRaising`,
   `PackSheetRaising`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md)).
+- The fixes before the merge (2026-12-18), under `./scripts/ci.sh unit`; this entry names what pins each fact and
+  claims no run and no numbers. The gate is the merge gate of 2026-12-18.
+  - The session's page across the app's leaving and coming back, hosted on a phone's screen in the Coaches stack
+    (`CoachesRootHost`, `lilyTests/Support/CoachesRootHost.swift`, which hands the scene's phase in and counts the
+    stays under it as the root view does): `SessionPageReturnHostedTests`
+    (`lilyTests/Coaches/SessionPageReturnHostedTests.swift`), `thePageReadsOnceWhenTheAppComesBackFromTheBackground`
+    (no read and no stay for a scene that was only inactive; none while the app is away; one for the return and no
+    second) and `aPageUnderAChatWhileTheAppWasAwayReadsOnceForThatReturn` (the chat covers the page, two pages on the
+    path; one read by the time the page shows again, one stay counted). The model's rule under them is
+    `SessionPageReturnTests`' ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - The root: `CoachesRootReturnHostedTests.theCallersLoadsRunAgainWhenTheAppComesBackToTheRoot`
+    (`lilyTests/Coaches/CoachesRootReturnHostedTests.swift`: the own coach, changed at the backend and marked stale, is
+    not read while the app stays on the root nor while it is away, and is read at the return, behind Find, with nothing
+    raised). What the pane presents: `CoachingPaneQuestionsHostedTests`
+    (`lilyTests/Coaches/CoachingPaneQuestionsHostedTests.swift`),
+    `theInvitationDoesNotComeBackAfterALandingTookThePane`, `theInvitationDoesNotStandOverAPageLandedOnItsOwnPane` and
+    `aQuestionGoesWithThePaneAndDoesNotComeBack`; the model's half is
+    `CoachingDashboardWordTests.whatThePanePresentsGoesWhenThePaneLeaves`.
+  - The pack's sent page: `PackRequestSentPageTests` (`lilyTests/Coaches/PackRequestSentPageTests.swift`), on `Words`
+    alone: `aRequestThatWaitsWasSent` and `aPackFoundApprovedIsTheCallersAlready` ("You already have this pack", "2 of
+    5 left", the button "My packs"). The schedule's bar: the model's `awaitsItsRequest` is pinned by
+    `RequestSheetYieldTests.noSecondRequestIsBegunWhileTheFirstIsOut`. The wizard's ways out: `CoachWizardExitTests`
+    (`openMyCoachingLandsOnTheCoachingPaneWhateverLandedUnderTheFlow`,
+    `blockSingleDaysLandsOnTheScheduleOverTheCoachingPaneWhateverLandedUnderTheFlow`,
+    `aLandingThatStillStandsIsLeftAsItIs`). Since the same day, after the last review:
+    `PackRequestSentPageTests.aPackFoundApprovedWithNothingLeftSaysSoAsMyPacksDoes` ("No sessions left" under "You
+    already have this pack"); and the bar's line going when a Send is lost to a lowered sheet is pinned at the model
+    (`CoachScheduleUnreadPacksTests.aSheetLoweredDuringTheWaitLeavesItsRequestUnsentAndSaysSo`).
+  - Not pinned by a test: `PacksKey.isActive` on My sessions (the hosted root stands on Find, and no suite hosts My
+    sessions across a return); the bar's button being off and its line as drawn (no hosted test and no walk raises a
+    sheet, yields it and looks at the bar); that `RequestSentFrame` draws the title and the button's words it is
+    handed; and the lock of the request's sheet during the wait for the packs as drawn (`CoachScheduleUnreadPacksTests`
+    pins the model's side, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)). The hosted suites build the tab's stack by
+    hand in `CoachesRootHost`, so a change to `CoachesTab`'s wiring is not theirs to notice.
+  - On screen (`./scripts/ci.sh ui`): the round added no walk for these views. The coach UI classes were split in two
+    each for the CI shards, and no walk was renamed, so the citations above of the moved files and classes (twenty-one
+    of files, seven of tests) read by this map. `LilyCoachSetupTests` (`lilyUITests/LilyCoachSetupTests.swift`) took
+    from `LilyCoachingTests` the files `+Becoming`, `+Packs`, `+Share`, `+Sports`, `+SystemShare` and `+Venue`, each
+    under its new class's name, and four walks of the class's own file: `testBecomingACoachLandsOnCoaching`,
+    `testAHalfHourIsClosedAndTheDayReset`, `testAGapOnTheGridDrawsItsHoursToOpen` and `testAnOfferIsAdded`.
+    `LilyCoachSessionsTests` (`lilyUITests/LilyCoachSessionsTests.swift`) took from `LilyCoachBookingTests` the files
+    `+Cards`, `+ChatCards`, `+MeetingPoint`, `+NewTime`, `+NewTimeTold`, `+Notes`, `+Session` and `+ToAnswer`, and two
+    walks of the class's own file: `testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` and
+    `testAGuestIsAskedToSignInOnMySessions`. What stayed: `LilyCoachingTests` with
+    `testARequestIsApprovedAndAnotherDeclined` and its other files, `LilyCoachBookingTests` with
+    `testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`, `testATakenStartCannotBeChosen` and its other files. The
+    helpers both booking classes reach My sessions by are in `lilyUITests/LilyUITestCase+MySessions.swift`
+    (`openMySessions()`, `session(with:in:)`, `calledOffSession(with:)`, `cancelButton(of:)`).

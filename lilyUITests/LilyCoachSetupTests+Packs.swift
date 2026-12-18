@@ -29,7 +29,7 @@ enum CoachingPackIDs {
 /// The coach's side of session packs against the mock coach's world: a request for a pack answered on the
 /// Coaching pane, the packs clients hold, and a pack added to an offer in its editor. A test in an extension is
 /// discovered only when `@objc`.
-extension LilyCoachingTests {
+extension LilyCoachSetupTests {
     /// The pack Piotr asks for waits inside "To answer" and is counted there and in the pane's title. Decline
     /// asks first and, kept, changes nothing; approved, the request leaves "To answer", the count follows, and
     /// the pack stands under "Packs" with all of its sessions left.

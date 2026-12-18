@@ -14,6 +14,7 @@ struct UserProfileViewModelTests {
                              identity: harness.identity,
                              conversations: ConversationStarter(repository: users,
                                                                 myGroups: harness.store,
+                                                                places: harness.places,
                                                                 errorCenter: harness.errorCenter,
                                                                 logger: harness.logger,
                                                                 tryAgainDelay: .zero),

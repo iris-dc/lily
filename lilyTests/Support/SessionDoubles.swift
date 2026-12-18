@@ -136,6 +136,7 @@ struct SessionPageHarness {
     }
 
     var repository: FakeBookingRepository { coaches.bookings }
+    var navigation: AppNavigation { coaches.navigation }
     var presentedError: AppError? { coaches.errorCenter.current?.error }
 
     /// A booking the caller made with the fixture coach, stored as the backend would hold it.
@@ -191,9 +192,11 @@ struct SessionPageHarness {
                              messaging: SessionMessenger(conversations: conversations, logger: coaches.logger, chatIsOn: true),
                              identity: coaches.identity,
                              changes: coaches.changes,
+                             words: coaches.words,
                              errorCenter: coaches.errorCenter,
                              logger: coaches.logger,
                              now: { [clock] in clock.now },
+                             places: coaches.places,
                              onConversation: opened.record,
                              onNewTime: newTimes.record)
     }

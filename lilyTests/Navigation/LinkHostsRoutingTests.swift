@@ -112,10 +112,11 @@ struct LinkHostsRoutingTests {
 
     /// `-open-url` takes a link of either host, as the system hands a universal link of either over.
     @Test(arguments: hosts)
-    func aDebugLaunchOpensALinkOfEitherHost(host: String) {
+    func aDebugLaunchOpensALinkOfEitherHost(host: String) async {
         let flag = AppConfig.LaunchArguments.openURL
         let invited = makeMockDependencies(extraArguments: [flag, "https://\(host)/join#\(token)"])
         let coached = makeMockDependencies(extraArguments: [flag, "https://\(host)/coach/mock-coach-marta"])
+        await settle(until: { invited.inviteLinks.pending != nil && !coached.navigation.coachesPath.isEmpty })
 
         #expect(invited.inviteLinks.pending?.link.token == token && invited.navigation.coachesPath.isEmpty)
         #expect(coached.navigation.selectedTab == .coaches && coached.inviteLinks.pending == nil)

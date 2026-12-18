@@ -18,7 +18,9 @@ directly in this directory.
   forward lookup; since 2026-12-13 also `localityName(for:)`, the town a spot lies in, which throws as the forward
   lookup does).
 - Models: [./Models/EGM.md](./Models/EGM.md) - `Coordinate` (haversine distance, the backend's `coarse` rounding;
-  since 2026-12-13 `distance(from:)`, the cards' one distance rule, and `isWithinGrain(ofDecimals:from:)`),
+  since 2026-12-13 `distance(from:)`, the cards' one distance rule, and `isWithinGrain(ofDecimals:from:)`, which since
+  2026-12-18, the fixes before the merge, holds a spot to half a step of its rounding, so the cell beside it is
+  another spot),
   `LocationFix`, `PlaceSuggestion` (since 2026-12-13 with `isVenue`), the CoreLocation bridge, the mock-fixture
   offset and road-style distance text.
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `CoreLocationService` (first fix or timeout in

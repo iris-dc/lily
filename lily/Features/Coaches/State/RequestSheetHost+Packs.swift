@@ -17,4 +17,8 @@ extension RequestSheetHost: PackSheetRaising where Standing == PackRequestViewMo
         guard let presented, presented.coach.id == id else { return }
         takeDown(unsent: presented.id)
     }
+
+    func cameToNothing(_ request: PackRequestViewModel) {
+        forget(yielded: request.id)
+    }
 }

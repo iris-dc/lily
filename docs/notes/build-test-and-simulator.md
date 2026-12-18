@@ -335,7 +335,8 @@ the first CI run on `main` would fail that a Mac cannot show.
 ratio, plus about eight minutes of setup (the 2026-10-15 figure, from before the warm-up test session). The four
 shards of 1,274 to 1,403 s were jobs of 50.5 to 54.8 minutes at twice a Mac's time and of 61.1 to 66.5 at two and
 a half times, against the 60-minute limit, and no arrangement over four shards goes below their mean, 1,337 s. So
-`UI_SHARDS` is five shards and the workflow's matrix lists `5`. Six classes moved: `LilyPeopleTests` from shard 4
+`UI_SHARDS` is five shards and the workflow's matrix lists `5`. (Superseded 2026-12-18, see that section:
+nine shards.) Six classes moved: `LilyPeopleTests` from shard 4
 to shard 1, and `LilyProfileTests` and the four coaches classes to the new shard 5.
 
 | Shard | Classes | Mac s | Job at 2x | Job at 2.5x |
@@ -966,3 +967,111 @@ Nothing is committed by this entry. Verification: the round's gate of 2026-12-16
   My sessions showing, the request's section in the page's visible room or the page at its own top when all
   fits, never where Find was left, and the tab bar whole. The fixer's own runs had covered only the two "sent"
   walks before the simulator service was lost: a whole-class run on the final tree is what found it.
+
+## 2026-12-18 (the fix wave before `staging` was merged into `main`): nine phone shards, two coach classes split, and what the wave's tests taught
+
+The max review of everything `main` lacked found fifteen things to fix before the merge; this entry is the
+build and test side of that wave. Its folder is
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-16-max-review/` (`MERGE-FIX-BRIEF.md`, `STATE.md`, the
+two second-look reviews, `gate/`). Nothing is committed by this entry. Verification:
+the merge gate of 2026-12-18.
+
+- **Why the shards were regrouped.** The merge gate on `5db53a9` timed every UI class on a Mac: shard 5
+  (profile and the four coach classes) held 89 walks and took 68 minutes, with `LilyCoachingTests` alone at
+  29.4 and `LilyCoachBookingTests` at 21.9. A shard is meant to carry about 18 Mac minutes; the runner is two
+  to three times slower and its job ends at 60 minutes, so that shard would have been cancelled on CI. Per
+  class, Mac minutes of that gate: Coaching 29.4, CoachBooking 21.9, Chat 14.9, Smoke 13.1, Tournament 10.8,
+  EventEdit 8.5, SignIn 7.1, Coaches 7.1, Groups 6.9, Profile 6.8, iPad 6.6, GroupChat 5.8, Settings 3.6,
+  Roster 2.9, CoachReview 2.9, People 2.0, Discover 1.7, State 1.2, Language 0.5.
+- **Two classes split, because a shard is whole classes.** `LilyCoachSetupTests` took from `LilyCoachingTests`
+  what a coach sets up (becoming a coach, hours, offers and packs, sports, venue, share; the files
+  `+Becoming`, `+Packs`, `+Share`, `+Sports`, `+SystemShare`, `+Venue` moved with it), and `LilyCoachingTests`
+  keeps the Coaching pane's requests and sessions. `LilyCoachSessionsTests` took from `LilyCoachBookingTests`
+  the player's sessions (My sessions, a session's own page, the cards a session leaves; `+Cards`,
+  `+ChatCards`, `+MeetingPoint`, `+NewTime`, `+NewTimeTold`, `+Notes`, `+Session`, `+ToAnswer`), and
+  `LilyCoachBookingTests` keeps booking one. What both halves of a pair need moved to the base:
+  `LilyUITestCase+MySessions.swift` (new: `openMySessions()`, `session(with:in:)`, `calledOffSession(with:)`)
+  and `LilyUITestCase+CoachPanes.swift`. The four classes hold 16, 15, 16 and 14 walks (Coaching, Setup,
+  Sessions, Booking); on a Mac the two new ones took 15.8 minutes (Setup) and 10.4 (Sessions). The rule, now
+  in `scripts/ci.sh`'s comment: a class that outgrows about 16 Mac minutes is split in two.
+- **Nine phone shards.** `UI_SHARDS`: 1 `LilyChatTests LilyPeopleTests`; 2 `LilyTournamentTests
+  LilyGroupChatTests`; 3 `LilyEventEditTests LilySignInTests LilyLanguageTests`; 4 `LilySmokeTests
+  LilySettingsTests`; 5 `LilyGroupsTests LilyProfileTests LilyCoachReviewTests`; 6 `LilyCoachSetupTests`;
+  7 `LilyCoachingTests LilyDiscoverTests`; 8 `LilyCoachSessionsTests LilyCoachesTests`; 9
+  `LilyCoachBookingTests LilyRosterTests LilyStateTests`. By the minutes above each carries between about 15
+  and 17.5 (the remainders of the two split classes by subtraction, not measured on their own). The
+  workflow's matrix is `shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, ipad]`, `ui-shard` takes `1..9`, and `ci.sh lint`
+  (`check_ui_shards`) still holds every class to exactly one shard and the matrix to every shard. The
+  workflow's comment now says what happens otherwise: a shard that outgrows the job's limit is cancelled, so
+  the array is regrouped, or a class split, before one does. `scripts/EGM.md` and `AGENTS.md`'s `ui-shard`
+  line say nine. The nine shards have not run on the GitHub runner yet.
+- **Lesson: SwiftUI runs no `onChange` for a page under a pushed page.** A session's page listened to the
+  scene's phase to learn that the app had been away. With a chat pushed over it (Message, leave the app, come
+  back, Back) its `onChange` never ran, so the page came back believing its copy fresh. Unit tests that
+  called the model's method themselves could not see this. What settled it was a hosted test on a real
+  window with a page pushed over the page (`SessionPageReturnHostedTests`), and the fix moved the count to
+  the root view (`AppStays`, `countsStays`), where the phase is read for the app's whole life. A wiring in a
+  view is pinned by a hosted test or by nothing.
+- **A host for the Coaches root.** `lilyTests/Support/CoachesRootHost.swift` puts the mock coach's Coaches
+  root on a phone-sized window in the stack the tab builds for it (`coachDestinations`, the stack keyed on
+  `coachesStack`, `countsStays`), with a scene phase the test sets (`move(through:)`): a window a test puts up
+  is in no scene of the app's own. It takes the root's pane models out of the first root built, by `Mirror`
+  (`_coaching`, `_coachingPacks`; a renamed property fails loudly at `#require`). Its limits: the stack is
+  rebuilt by hand, so a change to `CoachesTab`'s wiring is not followed by itself; a landing that replaces
+  the stack leaves the host's models off screen; and `comes(within:)` waits on the wall clock, three seconds
+  for each condition that must not come. Suites over it: `SessionPageReturnHostedTests`,
+  `CoachesRootReturnHostedTests`, `CoachingPaneQuestionsHostedTests`.
+- **The root's stay counting is pinned on the root itself.** The hosts above move the stays themselves or
+  wear `countsStays` on a stack of their own, so none of them would notice the line gone from
+  `AppRootView`, the one line every screen that holds a copy against a stay depends on.
+  `AppRootStaysHostedTests` (`lilyTests/App`) puts the whole `AppRootView` on a window, on the mock world
+  (`makeMockDependencies`, the aurora frozen), under a scene phase the test overrides
+  (`.environment(\.scenePhase, …)` over `CoachesRootHost.Phase`) and moves it one step at a time:
+  `.inactive` to `.active` counts nothing, `.inactive` to `.background` counts one stay, the return and a
+  flicker after it nothing, the next background a second. It fails with the root's `.countsStays` line
+  removed.
+- **A language for one test's task.** `AppLocale.scoped` is a `@TaskLocal` context read before the
+  process's, so a test reads the app's own copy functions in Polish or Russian while the suites beside it
+  read English (`PackPluralCatalogTests`, `SessionAwaitedCatalogTests`). It replaces a look-up in a bundle of
+  the test's own with keys the test spelled, which pinned the catalog and not the key the app builds
+  (`localization.md`, same date).
+- **Tests that passed for the wrong reason, re-pinned.** A carousel's tile "filtered out" that only stood
+  beyond the lazy row's edge (`LilySmokeTests+Filter.swift` now swipes the carousel to its end, before and
+  after). The two approve buttons of the invitation, whose actions could be swapped with every test green:
+  `LilyCoachingTests+ApproveInvite.swift` now opens the conversation and reads that "Approve and send" left
+  the coach's words there and "Approve without a message" left none. A catalog test that spelled its own
+  keys (above).
+- **Held answers, and a place that moves.** The suites of the navigation fix hold a request
+  (`holdsRequests`, `holdsFetches`), end the session or move the shell, then release and compare the shell
+  before and after (`AwaitedAnswerCallerTests`, `CoachesAwaitedPlaceTests`, `SystemRowTapPlaceTests`). They
+  build the app's own keeper through `ShellPlaceKeeper.init(over:identity:logger:)`
+  (`lilyTests/Support/PlaceDoubles.swift`), never a fake: the rule under test is the keeper's.
+- **New suites and walks.** Unit: `ShellPlaceKeeperTests`, `AwaitedAnswerCallerTests` (`lilyTests/Navigation`),
+  `AppDependenciesOpenedLinkTests`, `PushTapAtLaunchTests`, `HomeLoadsTests`, `SystemRowTapPlaceTests`,
+  `RoomMessageSenderReadMarkerTests`, `SessionAwaitedCatalogTests`, and the coaches' suites listed in
+  `coaches.md` and `folder-layout.md`, same date. UI: `LilySmokeTests.testThePanelKeepsItsGameWhenTheFilterIsLifted`
+  (`lilyUITests/LilySmokeTests+MapPagesFilter.swift`). Each behaviour change came with a test that fails
+  without it, run with the change removed in a copy of the tree under `/tmp`, never by breaking the shared
+  tree.
+- **The gate while docs are written.** The gate's script (`gate/gate.sh` in the round's folder) stamps its
+  first and last line with a fingerprint of everything but the docs, so notes and contracts can be written
+  while it runs and the commit is the gated tree only if the fingerprint still matches. It reads the shards
+  from `scripts/ci.sh`.
+- **Lesson: nothing else builds while UI shards run (2026-12-18).** The merge gate's first run that day
+  passed lint, the build, the unit tests and the release build, and was stopped in its UI stage: three
+  other builds ran beside it. The Mac's load average passed 300 and every UI lane failed on accessibility
+  timeouts (`kAXErrorServerNotFound`, "Timed out while evaluating UI query"); a hosted unit test timed out
+  under the same load (those wait on the wall clock). None of it said anything about the tree. The rule:
+  a gate's UI stage runs alone, on its own simulators, and whatever else needs a build waits for it or goes
+  first. A lane full of accessibility timeouts is read as load before it is read as a failure.
+- **Lesson: a gate's script and results live in the reviews folder (2026-12-18).** `/tmp` is emptied by a
+  reboot, and a reboot is what a broken simulator service asks for: a gate kept there loses its script, its
+  logs and its summary in the middle of a round. This round's are in `gate/` of its folder under
+  `~/.claude/projects/-Users-makshr-lily/reviews/` (`gate.sh`, the stage logs, `summary.txt`). A throwaway
+  copy of the tree for proving that a test fails without its fix may still stand under `/tmp`: losing it
+  costs a copy.
+- **The merge gate's numbers (2026-12-18, run alone, 18:04 to 19:06).** Lint OK; the test build with no app
+  warning; 5,445 unit tests in 760 suites; the release build; the nine phone shards on three simulators, in
+  Mac minutes and tests: 1 16 (29), 2 16 (24), 3 16 (30), 4 18 (38), 5 17 (27), 6 15 (15), 7 16 (19), 8 17
+  (30), 9 16 (23), 235 walks in all; the iPad's 15 in 7 minutes. The minutes are with three lanes side by
+  side, so a shard alone is shorter; none has run on the GitHub runner yet.

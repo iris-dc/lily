@@ -96,12 +96,14 @@ struct CoachDependencies {
     init(repositories: CoachRepositories,
          identity: any IdentityProvider,
          navigation: AppNavigation,
+         stays: AppStays,
          errorCenter: ErrorCenter,
          logger: any Logging,
          snapshots: any ListSnapshotStore = NoOpListSnapshotStore()) {
         let myBookings = MyBookingsStore(repository: repositories.bookings,
                                          identity: identity,
                                          changes: changes,
+                                         stays: stays,
                                          errorCenter: errorCenter,
                                          logger: logger)
         self.myBookings = myBookings
@@ -133,12 +135,23 @@ struct CoachDependencies {
                                     probe: WindowPresentationProbe(),
                                     raisesPrompt: repositories.raisesReviewPrompt && navigation.shows(.coaches),
                                     logger: logger)
-        bookingNotices = BookingNoticeOpener(coach: myCoach, changes: changes, navigation: navigation, logger: logger)
+        bookingNotices = Self.makeNotices(of: myCoach, changes: changes, identity: identity, over: navigation, logger: logger)
         let ahead = Self.makeFetchAhead(of: repositories.coaches, identity: identity, changes: changes, logger: logger)
         (cache, preloader) = (ahead.cache, ahead.preloader)
         (requestSheet, packSheet) = Self.makeRequestSheets(over: navigation, logger: logger)
         // The review is the shell's second sheet: a route that lowers the profile sheet lowers it too.
         navigation.lowersReviewSheet = { [reviewPrompt] in reviewPrompt.lower() }
+    }
+
+    /// Where a notice about a booking or a pack leads, with the check that its landing is still the caller's
+    /// once the coach's read it waited for has answered.
+    private static func makeNotices(of coach: MyCoachStore,
+                                    changes: ChangeTracker,
+                                    identity: any IdentityProvider,
+                                    over navigation: AppNavigation,
+                                    logger: any Logging) -> BookingNoticeOpener {
+        let places = AppDependencies.makePlaces(identity: identity, navigation: navigation, logger: logger)
+        return BookingNoticeOpener(coach: coach, changes: changes, places: places, navigation: navigation, logger: logger)
     }
 
     /// The session's cache of coaches and the fetch-ahead that fills it.
@@ -193,6 +206,7 @@ extension AppDependencies {
         CoachDependencies(repositories: coachRepositories,
                           identity: identity,
                           navigation: navigation,
+                          stays: stays,
                           errorCenter: errorCenter,
                           logger: logger,
                           snapshots: listSnapshots)
@@ -230,6 +244,7 @@ extension AppDependencies {
                            cache: coachCache,
                            geocoder: geocoder,
                            onChange: lists.coaches.replace,
+                           places: places,
                            onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) })
     }
 
@@ -254,10 +269,11 @@ extension AppDependencies {
     func makeMySessionsViewModel() -> MySessionsViewModel {
         MySessionsViewModel(store: myBookings,
                             writer: bookingWriter,
+                            words: bookingWords,
                             logger: logger,
                             preloader: coachPreloader,
                             routes: MySessionsViewModel.Routes(messaging: makeSessionMessenger(),
-                                                               identity: identity,
+                                                               places: places,
                                                                navigation: navigation))
     }
 
@@ -269,17 +285,6 @@ extension AppDependencies {
                                                    geocoder: geocoder,
                                                    currencyCode: { currency.currencyCode })
         return CoachProfileEditor(store: myCoach, names: profile, services: services, errorCenter: errorCenter, logger: logger)
-    }
-
-    /// The become-a-coach flow. With the coach stored the caller lands on the Coaching pane, at the tab's root,
-    /// under the flow's end, which offers the notification permission and leads on to the pane or to the
-    /// schedule over it, where single days are blocked.
-    func makeCoachWizardModel() -> CoachWizardModel {
-        CoachWizardModel(editor: makeCoachProfileEditor(),
-                         logger: logger,
-                         notifications: makeNotificationsViewModel(),
-                         onDone: { [navigation] _ in navigation.showCoaches(.coaching) },
-                         onSchedule: { [navigation] in navigation.pushOnCoaches(CoachingDestination.schedule) })
     }
 
     /// Find's filter as last set, forgotten on a fresh start (`-reset-session`) like Explore's.

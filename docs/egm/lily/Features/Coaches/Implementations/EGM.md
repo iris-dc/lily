@@ -104,6 +104,8 @@ is known to have landed, so the same ask made from a later sheet is a repeat the
 second request. `BookingWriter` takes the caller's packs (`PacksStore`, the app's one is `MyPacksStore`,
 [`../State/EGM.md`](../State/EGM.md)): every booking a write answered moves the count of the pack it is a
 session of, at once and without a read, and a request refused for its pack marks the lists stale.
+(Superseded 2026-12-18, the fixes before the merge: only a booking the write itself is known to have made so moves the
+count; any other leaves the pack to its next read. The paragraph of that date below.)
 `MockCoachRepository` is now one world behind four boundaries: `+Packs` is its `PackRepository` in Laurel's
 order of refusals, `+PackRules` what a row reads as (its count taken from the bookings on every read, the
 finished pack closed by the read that meets it, the row that lapsed), the session a booking request takes from
@@ -124,6 +126,18 @@ it by the other mocks, on its own clock: the notices of a request that lapsed an
 took back (`MockCoachingNotices`, [`../../Inbox/Implementations/EGM.md`](../../Inbox/Implementations/EGM.md))
 and the conversation's `expired` and `withdrawn` rows
 ([`../../Chat/Implementations/EGM.md`](../../Chat/Implementations/EGM.md)).
+
+The fixes before the merge (2026-12-18, what the review of everything `main` lacked found; `docs/notes/coaches.md`,
+same date) added one file, 29 in all, and changed three. `BookingWordGate` is the one `BookingWordGating`
+([`../Interfaces/EGM.md`](../Interfaces/EGM.md)): over the app's stays it decides whether a screen's copy of a booking
+is too old to write on, has it read first, answers how it stands for the caller's word, and says what a cancel's
+question comes to once its booking moved. `AnsweredWrite` tells its `keep` whether what it keeps is the write's own
+doing, and tells `lost` when a write ended with nothing to keep and nothing known of its outcome. `BookingWriter`
+counts a pack's session only where its own write is known to have made the booking so: it notes the packs' list
+answers as each write is sent (`sentMark(for:)`), remembers the bookings a write of its own may have changed with
+nobody the wiser (`unsettled`), and leaves the pack to its next read wherever it cannot tell. A pack's count was one
+off after a request answered again or a cancel answered as the other side had left it. `PackWriter` took the frame's
+new `keep` and nothing else, and the mock world did not change.
 
 ## Interface
 
@@ -205,6 +219,8 @@ and the conversation's `expired` and `withdrawn` rows
   nil`, the caller's packs whose counts follow the sessions written here (a writer built without them moves
   none), and the private `keep` is `keep(_ booking: Booking, from started: Booking?, for userID: String)` (it
   was `keep(_:for:)`).
+  (Superseded 2026-12-18, the fixes before the merge: `keep(_ booking: Booking, from started: Booking?, for userID:
+  String, sentAfter answers: Int?)`; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/Implementations/CoachSideBookingWriter.swift:CoachSideBookingWriter]` (2026-12-12,
   Phase 3): `final class CoachSideBookingWriter: BookingWriting`. `init(writer: any BookingWriting, answers: any
   CoachSideAnswers, identity: any IdentityProvider, changes: ChangeTracker)` and the protocol's eleven
@@ -240,7 +256,10 @@ and the conversation's `expired` and `withdrawn` rows
   AnsweredWrite<Item>` with five stored members, `gate: WriteGate`, `identity: any IdentityProvider`, `logger:
   any Logging`, `readBack: (@escaping (Item) -> Void) -> LostAnswer<Item>` (the read-back for the thing written
   to, handed where to put what it reads) and `keep: (Item, String) -> Void` (the thing as the backend now
-  holds it, and the caller it is kept for). One method: `run(_ what: String, landedWhen intent: (Item) -> Bool,
+  holds it, and the caller it is kept for).
+  (Superseded 2026-12-18, the fixes before the merge: six stored members; `keep` is `(_ item: Item, _ isOwn: Bool, _
+  userID: String) -> Void`, and `var lost: () -> Void = {}` is new; the item of that date at the end of this section.)
+  One method: `run(_ what: String, landedWhen intent: (Item) -> Bool,
   _ send: () async throws -> Item) async -> Item?`. Used with `Booking` by `BookingWriter.write` and with
   `SessionPack` by `PackWriter.write`.
 - `[lily/Features/Coaches/Implementations/RemotePackRepository.swift:RemotePackRepository]` (2026-12-12, Phase
@@ -290,6 +309,33 @@ and the conversation's `expired` and `withdrawn` rows
   latitude: Double, _ longitude: Double) -> Coordinate`. No signature of `MockCoachRepository` changed; its
   `storedBookings`, `storedPacks`, `endedProposals`, `withdrawnAt` and `now` are what the mock inbox reads
   the world by since this round (`lily/Features/Inbox/Implementations/MockInboxRepository.swift`).
+- `[lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate]` (2026-12-18, the fixes before the
+  merge: a word is given only on what was asked): `struct BookingWordGate: BookingWordGating`, with the memberwise
+  init over `let stays: AppStays`, `let errorCenter: ErrorCenter` and `let logger: any Logging`. `var stay: Int`;
+  `func standing(of asked: Booking, about word: BookingWord, in holder: any BookingHolding) async -> BookingStanding`;
+  `func asksAgain(toCancel fresh: Booking, after asked: Booking, at moment: Date) -> Bool`. Same file: `private enum
+  MovedCancel: String` (`askedAgain`, `told`, `dropped`, whose raw values are the words of a log line) with `init(of
+  asked: Booking, movedTo fresh: Booking, at moment: Date)`. `AppStays` is `lily/Core/Changes/AppStays.swift`
+  ([`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)). The composition root hands one out wherever it is
+  asked (`lily/App/AppDependencies+Sessions.swift:AppDependencies.bookingWords`), over the app's one `AppStays`
+  [`lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.standing(of:about:in:)`,
+  `lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.asksAgain(toCancel:after:at:)`,
+  `lily/Features/Coaches/Implementations/BookingWordGate.swift:MovedCancel`].
+- `[lily/Features/Coaches/Implementations/AnsweredWrite.swift:AnsweredWrite]` (2026-12-18, the fixes before the merge:
+  requests and packs): six stored members. `keep` is `let keep: (_ item: Item, _ isOwn: Bool, _ userID: String) ->
+  Void` (it took the item and the caller), and `var lost: () -> Void = {}` is new. `run(_:landedWhen:_:)` keeps its
+  signature [`lily/Features/Coaches/Implementations/AnsweredWrite.swift:AnsweredWrite.keep`,
+  `lily/Features/Coaches/Implementations/AnsweredWrite.swift:AnsweredWrite.lost`].
+- `[lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter]` (2026-12-18, the fixes before the merge:
+  requests and packs): no signature a caller sees changed. One private stored property more, `private var unsettled:
+  Set<String>`; a private helper, `sentMark(for booking: Booking) -> Int?`; and the private `keep` is `keep(_ booking:
+  Booking, from started: Booking?, for userID: String, sentAfter answers: Int?)`.
+  `write(_:_:landedWhen:repeatedAs:_:)` is as it was, internal for `BookingWriter+SessionChanges.swift`
+  [`lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.keep`,
+  `lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.sentMark(for:)`].
+- `[lily/Features/Coaches/Implementations/PackWriter.swift:PackWriter]` (2026-12-18, the fixes before the merge): no
+  signature changed; the frame its writes run in is built with the three-argument `keep`, of which it uses the pack
+  alone.
 
 ## Invariants
 
@@ -904,6 +950,9 @@ and the conversation's `expired` and `withdrawn` rows
   nothing to keep. This is `BookingWriter.write` as it stood until Phase 4, moved here unchanged; the booking
   writer's `write` now builds the frame with its own gate, `bookingReadBack` and `keep(_:from:for:)`
   [`lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.write`].
+  (Since 2026-12-18, the fixes before the merge: `keep` is also told whether the thing is the write's own doing, a
+  write that ends with nothing to keep and an outcome nobody learnt tells `lost`, and the writer's `keep` is
+  `keep(_:from:for:sentAfter:)`; the items of that date at the end of this section.)
 - `[lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.keep]` (2026-12-12, Phase 4; it
   was `keep(_:for:)`): as before the booking goes into the caller's bookings when they booked it (which records
   the change), else the change is recorded alone. Then, when the writer was built with packs,
@@ -917,6 +966,10 @@ and the conversation's `expired` and `withdrawn` rows
   not hold (one the caller coaches, a request just made) was as the write started from it, `started`, which is
   `nil` for a request (`request` keeps with `from: nil`; a review with the booking it was given). A writer
   built without packs (`packs: nil`, the default) moves no count.
+  (Superseded 2026-12-18, the fixes before the merge: the pack counts the session only where this write is known to
+  have made the booking so. A booking read back, looked up, answered as someone else left it, or answered after a
+  write on it whose outcome nobody learnt leaves the pack to its next read, and `countSession` is told the packs' list
+  answers as the write was sent; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.noteRefusal]` (2026-12-12, Phase
   4): a request refused as `.packNotFound`, `.packNotActive` or `.packExhausted` records a change, as
   `.slotUnavailable` and the offer's refusals do: the caller's packs are behind a pack that has ended or has no
@@ -1139,6 +1192,82 @@ and the conversation's `expired` and `withdrawn` rows
   [`../../Chat/Implementations/EGM.md`](../../Chat/Implementations/EGM.md), `MockBookingRows`). Still not
   mirrored: a notice or a row arriving live at the moment something moves, and the other person's inbox,
   which no run shows.
+- `[lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.standing(of:about:in:)]` (2026-12-18,
+  the fixes before the merge: a word is given only on what was asked): the one place that decides whether a copy is
+  too old to write on. `stay` is `AppStays.current`. Where the holder holds a copy of `asked` from another stay than
+  the app is in (superseded the same day, after the last review: from before the stay the word is given in, or with no
+  stay at all; the next entry), the holder is asked to read the booking once (`BookingHolding.read(_:)`, which reads
+  aloud); a copy of this stay is judged as it is held, and nothing is read. Then, in this order: a holder with no copy
+  answers `.gone`; a copy still from another stay (since the same day: still older than the stay the word was given
+  in; the read failed, which the holder reported, or the holder kept what it had) answers `.unread`; otherwise the
+  copy stands as the caller saw it or it does not (`Booking.standsAs(_:about:)`,
+  [`../Models/EGM.md`](../Models/EGM.md)): `.stands(copy)` or `.moved(copy)`, each with the booking as the holder now
+  holds it, so a caller writes on the fresh copy and never on `asked`. The gate sends nothing and reports nothing
+  itself. What was wrong: what happens to a booking while the app is in the background reaches a screen by no notice,
+  so a session's page left open kept the booking it had read and a cancel there called off the session the coach had
+  confirmed meanwhile; and every screen compared its own copy without a thought for its age
+  [`lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.stay`].
+- `[lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.standing(of:about:in:)]` (2026-12-18,
+  after the last review of the fixes before the merge): the copy is held against the stay the word is given in, noted
+  once as the call begins (`asking`), and no longer against the stay the app is in once the read has answered.
+  Compared with the app's stay after the read, a scene that reached the background while the pre-read was out moved
+  the count: the copy just read counted as old, and the word was dropped as `.unread` with nothing wrong. A copy read
+  once the word was given is no older than the word, wherever the scene went meanwhile
+  (`BookingCopy.isNoOlder(than:)`, [`../Models/EGM.md`](../Models/EGM.md)). A copy with no stay, one the screen was
+  handed and has not read itself, is older than any: the holder reads first, and where that read fails the answer is
+  `.unread`. The three log lines are unchanged.
+- `[lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.asksAgain(toCancel:after:at:)]`
+  (2026-12-18, the fixes before the merge): what a cancel's question comes to once its booking moved behind it
+  (`MovedCancel`). Nothing is left to cancel (`fresh.canCancel(now: moment)` is false): `dropped`, and the screen
+  already shows why. The booking can still be cancelled and kept its status: it moved in time, `told`, and
+  `AppError.tryAgain` is reported to the shared popup, since the question's words would be the same for another time;
+  a cancel of the moved session is a new tap on what the screen then shows. It can still be cancelled under another
+  status, a request that became a session: `askedAgain`, the one case that answers `true`, where the caller is asked
+  in the session's words. Until this date the question was put again whenever anything was left to cancel: after a
+  session only moved in time the same alert stood again word for word, which read as a tap that did not register, and
+  the second tap cancelled the moved session
+  [`lily/Features/Coaches/Implementations/BookingWordGate.swift:MovedCancel`].
+- `[lily/Features/Coaches/Implementations/AnsweredWrite.swift:AnsweredWrite.run]` (2026-12-18, the fixes before the
+  merge: requests and packs): what the frame keeps comes with the word whether it is the write's own doing. `isOwn` is
+  true only when the write's own sending answered the thing (a thing read back is never the write's own) and `intent`
+  says it shows what the write meant to do: this write made it so. A thing read back, or answered as someone else left
+  it, says how it stands and not since when; it is kept all the same, and the answer is still the thing whenever the
+  sending was answered. `lost` is called when the write ends with nothing to keep after a failure that says nothing of
+  its outcome (`LostAnswer.leavesOutcomeUnknown`, any error that is no `AppError`, a cancellation among them): it may
+  have landed all the same. A refusal is an outcome and calls nothing. `lost` is called before the caller is asked
+  about, `keep` after, as before [`lily/Features/Coaches/Implementations/AnsweredWrite.swift:AnsweredWrite.keep`,
+  `lily/Features/Coaches/Implementations/AnsweredWrite.swift:AnsweredWrite.lost`].
+- `[lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.keep]` (2026-12-18, the fixes before the
+  merge: requests and packs): the booking goes into the caller's bookings when they booked it, else the change is
+  recorded alone, as before. The pack it is a session of counts the difference to the booking as it was, and stays
+  fresh for the one change recorded here, only when this write is known to have made the booking so: `answers` is
+  given (the packs' list answers as the write was sent) and no earlier write on the booking went unanswered. `answers`
+  is `nil` for a booking read back, looked up or answered as someone else left it: `request` passes its mark unless
+  the look-up found the booking (`isFound`); `write` passes it when the frame says the booking is the write's own
+  (`isOwn`); `review` passes it when nothing was read back. `sentMark(for:)` is `PacksStore.listAnswers(as:)` for the
+  side the caller is on, taken before the write is sent; `nil` for a writer without packs and for someone who is no
+  party to the booking. Any other booking says how it stands and not since when, and the packs' lists are read apart
+  from the bookings': the pack may count it already, so `countSession` is not called, the side is left stale for the
+  change recorded here and reads again. "As it was" is what the caller's bookings hold of it, which an answer repeated
+  to them has in already, else what the write started from, which is nothing for a request. What was wrong: a request
+  answered again after the packs were read (its first answer lost, the session already in the list) was counted once
+  more, and a cancel answered as the other side had left the booking gave a session back that the list had given back
+  already [`lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.sentMark(for:)`,
+  `lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.request`,
+  `lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.write`,
+  `lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.review`].
+- `[lily/Features/Coaches/Implementations/BookingWriter.swift:BookingWriter.unsettled]` (2026-12-18, the fixes before
+  the merge): the bookings a write from here may have changed with nobody the wiser. An id joins when a request ends
+  with no booking after a look-up that failed otherwise than with `.bookingNotFound`, or with no refusal at all (a
+  sending that was cancelled), and when the frame of any other write calls `lost`. What is answered under such an id
+  next may be that earlier write's doing: the next `keep` of the booking takes the id out and counts nothing. Known
+  and left: an id nobody follows with another write stays in the set for the writer's lifetime; it holds ids alone.
+- (2026-12-18, the fixes before the merge) Known and left for the owner's list, each older than the wave or narrow
+  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-16-max-review/STATE.md`): on the coach's side "as it was" is
+  the screen's copy, since the caller's bookings hold only what they booked, so a second cancel or decline of one
+  booking answered from a page that was stale can still give a session back twice; and a request whose id is reused
+  with other details over a booking that has ended is told "Request already sent" before it is asked anew
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
 
 ## Side Effects
 
@@ -1316,6 +1445,9 @@ and the conversation's `expired` and `withdrawn` rows
   time and of the notes, landed or refused with a booking read back), and reads `BookingsStore.booking(id:)`
   and `ChangeTracker.version` before it applies the answer. It makes no request for a pack and logs nothing
   more.
+  (Superseded 2026-12-18, the fixes before the merge: `countSession(_:was:sentAfter:recordedAfter:)` is called only
+  for a booking the write itself is known to have made so, `PacksStore.listAnswers(as:)` is read as each write is
+  sent, and one debug line is new; the item of that date below.)
 - `SnapshotPackRequestLedger` (2026-12-12, Phase 4) reads and writes one snapshot file per caller through the
   injected `ListSnapshotStore` (a read for each `request`, `keep` and `settle`, a write for a `keep` that adds
   an entry and a `settle` that removes one), reads `PacksStore.pack(id:)` and makes no request. Log lines:
@@ -1347,6 +1479,19 @@ and the conversation's `expired` and `withdrawn` rows
   made; a save without a venue is one `PUT /api/me/coach` whose body has no `locationName` key
   [`lily/Features/Inbox/Implementations/MockInboxRepository.swift:MockInboxRepository.fileCoachingNotices`,
   `lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift:MockChatRepository.addBookingRows(to:)`].
+- `BookingWordGate` (2026-12-18, the fixes before the merge) makes no request of its own: for a copy from an earlier
+  stay it asks the holder to read, which is one `GET /api/bookings/{id}` by the holder, aloud; a copy of this stay
+  costs nothing. It reads `AppStays.current` and writes nothing. Log lines, `.coaches`, ids only: at debug `Booking
+  <id> was read before the app's last return; it is read before the word on it`; at warning `Booking <id> is held by
+  its screen no more; nothing is written on it` and `Booking <id> was not read since the app's return; nothing is
+  written on it`; and from `asksAgain`, at warning, `Booking <id> changed behind its cancel's question: ` followed by
+  `the question is put again`, `it moved in time, and the caller is told to look again` or `nothing is left to
+  cancel`. The second of those three also reports `AppError.tryAgain` to `ErrorCenter`, the one popup the gate raises.
+- `BookingWriter` (2026-12-18, the fixes before the merge) reads `PacksStore.listAnswers(as:)` once as each write is
+  sent, calls `PacksStore.countSession(_:was:sentAfter:recordedAfter:)` only for a booking the write itself is known
+  to have made so, and keeps `unsettled` in memory. One log line is new, `.cache` at debug, for a booking of a pack it
+  does not count: `Booking <id> may not be this write's doing; its pack is left to the next read`. `AnsweredWrite` has
+  no effect of its own beyond calling `keep` or `lost`, each once at most per run; `PackWriter` does what it did.
 
 ## Verification
 
@@ -1818,3 +1963,38 @@ and the conversation's `expired` and `withdrawn` rows
     (`lilyUITests/LilyCoachingTests+Venue.swift`, the mock's save without a venue). No UI test walks a save
     refused for a venue without a spot of its own against the mock, and the remote repositories are not
     rendered. The suites were read, not executed, in this documentation pass.
+- (2026-12-18, the fixes before the merge) Under `./scripts/ci.sh unit`; the suites were read, not executed, in this
+  documentation pass, and the run is the merge gate of 2026-12-18.
+  - `BookingWordGate`: `BookingWordGateTests` (`lilyTests/Coaches`, the gate over a holder of the test's own and a
+    `SpyLogger`): `aCopyOfThisStayIsJudgedAsItIsHeldAndNothingIsRead`,
+    `aCopyFromBeforeTheAppWasAwayIsReadOnceAndJudgedAsItThenStands`, `aCopyThatCouldNotBeReadIsNotWrittenOn`,
+    `aBookingTheScreenHoldsNoMoreIsNotWrittenOn`, `aWordAboutAProposalIsHeldAgainstTheProposal` and
+    `aCancelsQuestionIsPutAgainOnlyWhereItsWordsChange`. Through the three screens that hold a booking:
+    `SessionPageReturnTests`, `SessionPageWordTests`, `SessionPageCancelQuestionTests`
+    (`aSessionMovedBehindItsQuestionIsToldAndNotAskedAboutAgain`), `MySessionsCancelQuestionTests` (the same name, and
+    `aCancelOnACopyFromBeforeTheAppWasAwayReadsTheBookingFirst`) and `CoachingDashboardWordTests`
+    ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Since the same day, after the last review:
+    `aCopyReadAfterTheWordIsNoOlderThanTheWordWhereverTheSceneWentMeanwhile` and
+    `aCopyTheScreenWasHandedIsReadBeforeAWordOnIt`, and through the session's page `SessionPageOpenerCopyTests`.
+  - `AnsweredWrite`: `BookingWriterPackTests.theSharedFrameAnswersOnlyAWriteThatLanded`, re-pinned: what the frame
+    keeps is called the write's own only when the write's own sending answered it and it shows what the write meant, a
+    thing answered as someone else left it is kept and answered without that word, and `lost` is told only after a
+    failure that says nothing of the outcome.
+  - `BookingWriter` and the packs: `BookingWriterPackReplayTests`
+    (`aRequestAnsweredAgainAfterThePacksWereReadIsNotCountedTwice`,
+    `aListTakenInWhileTheRequestWasOutIsNotCountedOnTopOf`,
+    `aCancelAnsweredAsTheOtherSideLeftItGivesNothingBackTwice`,
+    `aCancelAnsweredAgainAfterNobodyLearntItsOutcomeGivesNothingBackTwice`, the last for `unsettled`) and
+    `BookingWriterPackCountTests`, where `aRefusedWriteThatReadTheBookingBackMovesTheCountToo` is re-pinned as
+    `aRefusedWriteThatReadTheBookingBackLeavesThePackToItsNextRead` and the other seven stand.
+  - The mock world, whose sources did not change:
+    `MockPackBackendRulesTests.anotherPackOfTheKindIsAskedForWhileOneIsApproved` pins that a pack of the kind the
+    caller holds approved is asked for like any other, as the backend takes it, which is why "Get a pack" for a pack
+    found approved asks for nothing and says so ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - On screen: the coach UI classes were split for the CI's shards. The walks this file cites under
+    `LilyCoachingTests+Packs`, `+Share` and `+Venue` are `LilyCoachSetupTests`' now, in files of the same suffix, and
+    those under `LilyCoachBookingTests+MeetingPoint`, `+NewTime` and `+Notes` are `LilyCoachSessionsTests`'; the test
+    names are as they were, and the entries above name the classes of their dates.
+  - Not pinned: that `unsettled` is ever emptied of an id nobody writes on again (it is not); `PackWriter` with the
+    new `keep`, beyond its suite passing as it did; the gate's log lines by more than the fragments the suites above
+    count.

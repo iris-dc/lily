@@ -5,15 +5,19 @@ import Foundation
 /// followed, an answer that never came is settled by a read of the room before anything is reported, and a room the
 /// caller turns out to have lost is dropped everywhere. It carries those rules for a sender that has no transcript
 /// on screen, so no bubble stands for the message meanwhile; a chat keeps its own send, built around its bubble.
-/// Two of the chat's rules are left to the screen that sends through here: the pause after a message refused as
-/// one too many (the outcome names the failure and the screen keeps its controls off for it), and the read marker, which
-/// stays where it is, because the caller has not seen the room.
+/// One of the chat's rules is left to the screen that sends through here: the pause after a message refused as
+/// one too many (the outcome names the failure and the screen keeps its controls off for it). The read marker
+/// follows the message only where it is the room's one piece of news: a room that held nothing unread when the
+/// message was sent reads as read up to it, here at once and on the backend by one request, since the backend
+/// moves no marker for a sender's own send and would flag the room for it. A room with a line the caller has
+/// not seen keeps its marker: they have not seen the room.
 final class RoomMessageSender: RoomMessageSending {
     private let repository: any ChatRepository
     private let cache: any ChatHistoryCache
     private let activity: any RoomActivityRecorder
     private let catchUp: ChatCatchUp
     private let realtime: RealtimeSessionController
+    private let unread: UnreadCenter
     private let errorCenter: ErrorCenter
     private let logger: any Logging
     private let tryAgainDelay: Duration
@@ -23,6 +27,7 @@ final class RoomMessageSender: RoomMessageSending {
          activity: any RoomActivityRecorder,
          catchUp: ChatCatchUp,
          realtime: RealtimeSessionController,
+         unread: UnreadCenter,
          errorCenter: ErrorCenter,
          logger: any Logging,
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay) {
@@ -31,6 +36,7 @@ final class RoomMessageSender: RoomMessageSending {
         self.activity = activity
         self.catchUp = catchUp
         self.realtime = realtime
+        self.unread = unread
         self.errorCenter = errorCenter
         self.logger = logger
         self.tryAgainDelay = tryAgainDelay
@@ -38,6 +44,9 @@ final class RoomMessageSender: RoomMessageSending {
 
     func send(_ draft: MessageDraft, to group: SportGroup) async -> MessageSendOutcome {
         var failure: AppError?
+        var storedID: String?
+        // Asked before the send: once the message is stored, a list read meanwhile flags the room for it.
+        let hadNothingUnread = !group.hasUnread && !unread.hasUnread(groupID: group.id)
         let what = "Sending message \(draft.clientMessageID) in group \(group.id)"
         let gate = WriteGate(category: .chat,
                              logger: logger,
@@ -50,9 +59,34 @@ final class RoomMessageSender: RoomMessageSending {
         let went = await gate.run(what, settling: { error in await landed(draft, in: group, what: what, despite: error) }, {
             let sent = try await repository.send(groupID: group.id, draft)
             store(sent, in: group.id)
+            storedID = sent.message.id
         })
-        if went { return .sent }
-        return failure.map(MessageSendOutcome.failed) ?? .dropped
+        guard went else { return failure.map(MessageSendOutcome.failed) ?? .dropped }
+        // A message settled by a read of the room stands in the cached room under the draft's id.
+        let messageID = storedID ?? cache.room(for: group.id)?.message(clientMessageID: draft.clientMessageID)?.id
+        if hadNothingUnread, let messageID { followWithReadMarker(messageID, in: group.id) }
+        return .sent
+    }
+
+    /// The caller's own message is no news to them: the room reads as read up to it at once, and the backend
+    /// hears in one request of its own, which the send does not wait for, so the screen that sent is held no
+    /// longer than its message. A line that reached the room live meanwhile keeps the room unread and the
+    /// marker where it is. A refused request is a warning, never the popup: the room still reads as read here,
+    /// by what the unread set noted, and only a later launch's list flags it for the caller's own line.
+    private func followWithReadMarker(_ messageID: String, in groupID: String) {
+        guard unread.followOwnMessage(groupID: groupID, messageID: messageID) else {
+            logger.debug(.chat, "Read marker kept for group \(groupID): a line arrived while message \(messageID) was sent")
+            return
+        }
+        Task { [repository, logger] in
+            do {
+                _ = try await repository.markRead(groupID: groupID, messageID: messageID)
+                logger.debug(.chat, "Read marker of group \(groupID) follows the caller's own message \(messageID)")
+            } catch {
+                guard !AppError.isCancellation(error) else { return }
+                logger.warning(.chat, "Read marker failed for group \(groupID): \(error)")
+            }
+        }
     }
 
     /// The stored message goes where a chat's own send puts it. A room that is not cached has no rows to add to

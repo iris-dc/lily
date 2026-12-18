@@ -55,7 +55,8 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   root and overview, and the two app-lifetime services behind them: `ShellLists` (owns the Home and Explore list view
   models and, since 2026-12-06, Find's coaches) and `ShellSync` (the ordered per-user sync chain, which since
   2026-12-06 also loads the caller's bookings and own coach). Since 2026-12-07 `MainTabView` presents the shell's
-  second sheet, the review of a finished session, bound to `ReviewPrompt.presented`. The screens
+  second sheet, the review of a finished session, bound to `ReviewPrompt.presented`. Since 2026-12-18 a third
+  service, `HomeLoads`, runs Home's reads in a task of their own, once per occasion. The screens
   inside the tabs belong to other features.
 - Events: [`./Events/EGM.md`](./Events/EGM.md) - finding sport events near the user, joining and leaving them, creating
   and editing one's own, over `/api/events`; `EventListViewModel` owns a list and its freshness, `EventDetailViewModel`
@@ -213,3 +214,13 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 - Moderation: removed 2026-11-08 (owner decision: the app never prompts to accept terms) — the folder held only
   the terms gate (`TermsSheet`, `TermsViewModel`); reporting and blocking live in Groups, the sign-up agreement
   footnote in SignIn, the legal reading screens in Profile.
+
+Since 2026-12-18 (the fix wave before `staging` was merged into `main`) a feature that navigates after an
+`await` asks the shell's place check first (`PlaceKeeping`, [`../Core/Navigation/Interfaces/EGM.md`](../Core/Navigation/Interfaces/EGM.md)):
+a landing or something kept asks whether the caller is still in the session they asked in (`EventOpener`,
+`TournamentOpener`, `BookingNoticeOpener`, the inbox's accepted invite and the group behind a notice,
+`ConversationStarter`, `RoomChatOpener`), and a push over the page the caller stands on also asks whether they
+still look at it (the coach's page, a session's page, My sessions, the packs, the Coaching pane, Home's next
+session, a chat's tapped system row). An answer that fails the check opens nothing and keeps nothing, so no
+page waits on a tab, and no room in Mine, for the next person to sign in. The list view models of Events and
+Tournaments drop a failure that lands after its caller signed out, as they dropped the answer.

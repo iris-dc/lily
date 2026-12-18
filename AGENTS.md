@@ -38,13 +38,13 @@ pulled from a build in one line. The Staging configuration (`STAGING`, its schem
 ```sh
 ./scripts/ci.sh lint            # SwiftLint (strict), the l10n check, the UI-shard check, the test-gate self-check
 ./scripts/ci.sh build           # xcodebuild build, the app alone; build-and-unit and all build for testing
-./scripts/ci.sh unit            # lilyTests (Swift Testing; about 5,200 tests in about a minute)
+./scripts/ci.sh unit            # lilyTests (Swift Testing; about 5,400 tests in about a minute)
 ./scripts/ci.sh release-build   # the Release configuration for the simulator platform, unsigned (release paths compile)
 ./scripts/ci.sh ui              # lilyUITests on an iPhone simulator (about 90 minutes on a Mac)
 ./scripts/ci.sh ui-ipad         # LilyIPadTests on an iPad simulator
 ./scripts/ci.sh all             # what CI runs: lint, build, unit, release-build, ui, ui-ipad
 ./scripts/ci.sh build-and-unit  # CI's first job: lint, build for testing, unit (the workflow then runs release-build and archive-products)
-./scripts/ci.sh ui-shard 2      # one CI UI shard (1..5 or ipad) from archived products, no rebuild
+./scripts/ci.sh ui-shard 2      # one CI UI shard (1..9 or ipad) from archived products, no rebuild
 ./scripts/ci.sh release-archive <n>  # Release archive for a device, build number n (a workflow's run number, or git rev-list --count HEAD)
 ```
 
@@ -119,21 +119,21 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
 - `lily/Config/`: `AppConfig` (API paths and base URLs, limits, `LaunchArguments`, `FeatureFlags`, `Cognito`),
   `AppBranding` (every string, through `localized`), `DesignTokens`, `AccessibilityIdentifiers`; each extension
   file is a `nonisolated extension` (see Conventions).
-- `lily/Core/`: `Networking` (`APIClient`, `APIRequest`, `URLSessionAPIClient`, `send(_:failingWith:)`, `WriteGate`,
-  `CreateFlow`, `LostRace`, `LostAnswer`), `Auth`, `Realtime`, `Navigation` (`AppNavigation`, `AssociatedLink`, the tab
-  paths), `Changes` (`ContentFreshness`, `StoreLoader`, `ChangeTracker`, `ListSnapshotStore`), `Concurrency` (`SingleFlight`,
+- `lily/Core/`: `Networking` (`APIClient`, `APIRequest`, `URLSessionAPIClient`, `send(_:failingWith:)`, `WriteGate`, `CreateFlow`,
+  `LostRace`, `LostAnswer`), `Auth`, `Realtime`, `Navigation` (`AppNavigation`, `PlaceKeeping`, `AssociatedLink`, the tab paths),
+  `Changes` (`ContentFreshness`, `StoreLoader`, `ChangeTracker`, `ListSnapshotStore`, `AppStays`), `Concurrency` (`SingleFlight`,
   `Deadline`, `HeadStart`, `SlotGate`, `DetachedWork`, `Sleep`, `MomentaryFlag`), `Localization` (`localized(_:)`, `AppLocale`,
   `LanguageStore`), `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Errors` (`AppError`, `ErrorCenter`,
   `ErrorMessageMapper` + its per-area files), `Logging`, `Validation` (`CredentialsValidator`, `String.wireLength`,
   `String.codePointCount`, `String.matchesWhole`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
-  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `CalendarEditing`), `Foundation` (`String.trimmed` and `nonBlankTrimmed`,
-  how every typed field is read; `String.unbroken`, a fact kept on one line), `UI` (`Components`, `Layout`, `Effects`,
-  `Theme`, `Interfaces`, `Implementations`).
+  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `CalendarEditing`), `Foundation` (`String.trimmed` and
+  `nonBlankTrimmed`, how every typed field is read; `String.unbroken`, a fact kept on one line), `UI` (`Components`, `Layout`,
+  `Effects`, `Theme`, `Interfaces`, `Implementations`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
   `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Coaches`, `Profile`, `Interests`, `Feedback`.
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
   `StubBackend`, `GroupHarness`, `RealtimeHarness`, `TournamentHarness`, `PushHarness`, `SpyLogger`, `HeldSleep`,
-  `DateClock`, `RequestHold`).
+  `DateClock`, `RequestHold`, `CoachesRootHost`).
 - `lilyUITests/`: one class per area over `LilyUITestCase` (launch and primitives), `+Screens`, `+Elements` and `MockIDs`
   (screens, elements, fixture row ids); it cannot import the app, so it mirrors its identifier and launch-argument literals.
 - `scripts/`: `ci.sh`, `l10n-check.py` (+ its unittest), `make-app-icon.swift`.

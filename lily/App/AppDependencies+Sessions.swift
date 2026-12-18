@@ -2,6 +2,12 @@ import Foundation
 
 /// What a session's own page and the cards that open it take from the composition root.
 extension AppDependencies {
+    /// The rule every write that is the caller's word on a booking goes by, from a session's page, My sessions
+    /// and the Coaching pane alike, over the app's stays.
+    var bookingWords: any BookingWordGating {
+        BookingWordGate(stays: stays, errorCenter: errorCenter, logger: logger)
+    }
+
     /// The system's calendar editor, which a page presents as a sheet for a session's "Add to calendar".
     var calendarEditor: some CalendarEditing { SystemCalendarEditor(logger: logger) }
 
@@ -11,14 +17,15 @@ extension AppDependencies {
         SessionMessenger(conversations: makeConversationStarter(), sender: makeRoomMessageSender(), logger: logger)
     }
 
-    /// What sends a message into a room for a screen that is not the room's chat, into the cache, the list and
-    /// the subscriptions a chat's own sends reach.
+    /// What sends a message into a room for a screen that is not the room's chat, into the cache, the list, the
+    /// unread set and the subscriptions a chat's own sends reach.
     func makeRoomMessageSender() -> any RoomMessageSending {
         RoomMessageSender(repository: chatRepository,
                           cache: chatHistory,
                           activity: myGroups,
                           catchUp: groups.catchUp,
                           realtime: realtime,
+                          unread: unreadCenter,
                           errorCenter: errorCenter,
                           logger: logger)
     }
@@ -36,8 +43,10 @@ extension AppDependencies {
                              messaging: makeSessionMessenger(),
                              identity: identity,
                              changes: coachChanges,
+                             words: bookingWords,
                              errorCenter: errorCenter,
                              logger: logger,
+                             places: places,
                              onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) },
                              onNewTime: { [navigation] in navigation.pushOnCoaches($0) })
     }

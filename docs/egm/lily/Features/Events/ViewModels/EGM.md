@@ -43,8 +43,10 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   stored `recorder` and `now` are internal for these extensions; `logger` is private (no extension reads it).
 - `EventDetailViewModel` (`lily/Features/Events/ViewModels/EventDetailViewModel.swift`):
   `init(event:repository:identity:myGroups: MyGroupsStore, groupRepository: any GroupRepository,
-  errorCenter:recorder:logger:tryAgainDelay: = AppConfig.API.tryAgainDelay,
-  now:pushOptIn: = NoPushOptIn(), onChange: @MainActor (SportEvent) -> Void)` (the room seams, 2026-11-15). State:
+  roomOpener: RoomChatOpener, context: = .standalone, errorCenter:recorder:logger:tryAgainDelay: =
+  AppConfig.API.tryAgainDelay, now:pushOptIn: = NoPushOptIn(), onChange: @MainActor (SportEvent) -> Void)` (the
+  room seams, 2026-11-15; `roomOpener` since 2026-12-18: the opener is handed in by the composition root
+  with the shell's place check, where the view model built one itself). State:
   `event`, `isBusy`, `participants`, `isLoadingParticipants`, `openedRoom: SportGroup?` (the chat the view pushes in
   place). Derived: `participation: Participation`, `permissions: EventPermissions` (chat behind
   `AppConfig.FeatureFlags.chat`), `panelAction: EventPanelAction` (2026-12-04, what the map's panel offers for
@@ -108,7 +110,8 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - `keep(_:for:)` is the only writer of `events` that also saves its snapshot (`init` seeds `events` from the
   snapshot and `clear()` empties it without writing one): an answer is kept under the caller it was
   requested for, a local change (`replace`, `add`) under `identity.currentUserID`. In `performLoad` a signed-in
-  caller's answer landing after they signed out is dropped; a guest's answer is kept.
+  caller's answer landing after they signed out is dropped; a guest's answer is kept. Since 2026-12-18 a
+  signed-in caller's failure landing after they signed out is dropped too: see that date below.
 - `load()`: dropped while `isLoading`; captures `loadGeneration` and, when `clear()` bumped it meanwhile, returns
   without touching `isLoading` or reloading; a success that left a `stalenessReason` (a change, sign-in or position
   landing mid-flight) reloads once at once.
@@ -222,6 +225,19 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `.filterApplied` [`lily/Features/Events/ViewModels/EventListViewModel+Filter.swift:EventListViewModel.resetFilter`]. The
   filter's sheet session is still booked by `filterPanelOpened()` / `filterPanelClosed()`, now whoever opened
   the sheet: the toolbar's button or the section's words ([Views](../Views/EGM.md)).
+- **2026-12-18, a failed read after a sign-out is told to nobody** (`EventListViewModel.performLoad`). After a
+  failure that is no cancellation, `guard userID == nil || identity.currentUserID == userID`: a signed-in
+  caller who is no longer the caller records no failure, raises no popup and logs one debug line under
+  `.cache`. The list outlives the session, and Home's reads are no longer cancelled with the screen
+  (`HomeLoads`, `docs/egm/lily/Features/Shell/Services/EGM.md`), so a read that failed after its caller
+  signed out reported "no connection" on the landing and left the list marked failed for whoever came next.
+  A guest's failure is still recorded and reported [`lily/Features/Events/ViewModels/EventListViewModel.swift:EventListViewModel.performLoad(near:)`].
+- **2026-12-18, the room behind "Open chat" is for the caller who asked** (`EventDetailViewModel.openChat`).
+  The view model no longer builds a `RoomChatOpener`; the one it is handed carries the place check, and
+  `room(id:whenUnavailable:)` answers `nil` for a room fetched after the caller's session: nothing is placed
+  in Mine, which is by then the next person's, and `openedRoom` stays `nil`. `groupRepository` stays for
+  `syncRoomAfterJoin()` [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.openChat()`,
+  `lily/Features/Chat/Services/RoomChatOpener.swift:RoomChatOpener.room(id:whenUnavailable:)`].
 
 ## Side Effects
 
@@ -242,6 +258,9 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   `pushOptIn.offerReminders()` after a join or a create.
 - Sleep: `HeadStart` on the injected `Sleep` for at most `firstFixWait`; `LostRace` and `WriteGate` wait
   `tryAgainDelay` (400 ms) before their one retry.
+- **2026-12-18.** `EventListViewModel` logs, at debug under `.cache`, `Events for scope <scope> failed for a
+  caller who signed out; dropped`; nothing is recorded or reported for that failure
+  [`lily/Features/Events/ViewModels/EventListViewModel.swift:EventListViewModel.performLoad(near:)`].
 
 ## Verification
 
@@ -270,3 +289,9 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   (`aLoadSplitsHostingFromGoingAndMarksTheCallersRow`, `theEventsOwnHostStandsInUntilAFetchAnswers`,
   `aDeletedHostsFallbackRowWearsThePlaceholder`, `anEventWithoutAHostIdWaitsForTheList`).
 - **2026-12-13.** `lilyTests/Events/EventListNarrowingTests.swift`: `resetWithNoFilterOnReportsNothing`.
+- **2026-12-18.** `HomeLoadsTests.aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`
+  (`lilyTests/Shell/HomeLoadsTests.swift`: no popup, neither list marked failed, the debug line once per
+  list, and the next caller reads for themselves); `AwaitedAnswerCallerTests.aRoomAnsweredAfterTheCallersSessionIsNotKept`
+  and `aRoomAnsweredForTheCallerWhoAskedIsPlacedAndHandedBack` (`lilyTests/Navigation`) for the room opener
+  the detail is handed; `lilyTests/Support/EventDetailHarness.swift` builds the detail with one.
+  The merge gate of 2026-12-18.

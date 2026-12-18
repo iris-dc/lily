@@ -40,7 +40,8 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   `distanceText(for:) -> String?`; `start(from shown: TournamentListViewModel)` (2026-11-30), which a list built on
   a push calls once to open on what a list of the same scope already shows (Explore's carousel behind "See all").
 - `[lily/Features/Tournaments/ViewModels/TournamentDetailViewModel.swift:TournamentDetailViewModel.init]`:
-  `init(destination: TournamentDestination, repository:, groupRepository: any GroupRepository, myGroups:
+  `init(destination: TournamentDestination, repository:, groupRepository: any GroupRepository (since
+  2026-12-18 `roomOpener: RoomChatOpener` in its place), myGroups:
   MyGroupsStore, identity:, changes: ChangeTracker, errorCenter: ErrorCenter,
   recorder: any InteractionRecorder, logger:, tryAgainDelay: Duration = AppConfig.API.tryAgainDelay, now: @escaping
   () -> Date = { .now }, pushOptIn: any PushOptIn = NoPushOptIn(), cache: any TournamentDetailCache =
@@ -84,7 +85,8 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   whose one expected refusal is `.tournamentChatUnavailable`, logged at warning — `isTournamentRefusal` feeds the
   entries refetch and stays untouched); `extension AppError { var isTournamentRefusal: Bool; var leavesTournamentWriteOutcomeUnknown: Bool }` is
   internal, the second shared by the `+Entries` and `+Matches` files; `repository`, `myGroups`, `identity`, `logger`
-  and `pushOptIn` are internal `let`s for the `+Actions`, `+Entries` and `+Matches` files, `groupRepository` for the
+  and `pushOptIn` are internal `let`s for the `+Actions`, `+Entries` and `+Matches` files, `groupRepository`
+  (`roomOpener` since 2026-12-18) for the
   `+Actions` file (`AppNavigation` left the dependencies 2026-11-15: the chat opens in place), and `now` joined the
   internal `let`s 2026-11-29 (`isRegistrationOpen` reads it in `+Entries`, `participation` and `permissions` in
   `+Standing`, which also reads `identity`); `errorCenter`, `cache` and `hasFreshAnswer` (both 2026-11-29),
@@ -157,7 +159,9 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   touching `isLoading`; after a successful answer a non-nil `stalenessReason` triggers a further `load()`, bounded
   because only a landing between request and answer makes a fresh answer stale;
   a signed-in caller's answer is dropped when `identity.currentUserID` changed in flight; cancellations are swallowed;
-  other failures record a failure, log at error and reach `errorCenter` only when `reportsFailures`. Every answer
+  other failures record a failure, log at error and reach `errorCenter` only when `reportsFailures` (since
+  2026-12-18 not for a signed-in caller who signed out meanwhile: that failure is dropped, see that date
+  below). Every answer
   that is kept — never a dropped or a failed one — is handed whole to `preloader.preload(_:)` right after `keep`
   (2026-11-29); what is fetched ahead is the preloader's rule
   ([`../Implementations/EGM.md`](../Implementations/EGM.md)), and the call returns at once
@@ -268,6 +272,18 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   !isSubmitting && hasChanges && issues.isEmpty` with `hasChanges = draft != TournamentDraft(editing: original)`
   under `Rules.editing`; after the start the form is locked and structure never changes; the gate repeats one
   `TRY_AGAIN` and reports other failures.
+- **2026-12-18, a failed read after a sign-out is told to nobody**
+  [`lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel`]: after a failure that is no
+  cancellation, a signed-in caller who is no longer the caller records no failure and reports nothing, with
+  one debug line under `.cache`; a guest's failure is handled as before. The same rule and the same reason
+  as the events list's (`docs/egm/lily/Features/Events/ViewModels/EGM.md`, same date): the list outlives the
+  session and Home's reads are no longer cancelled with the screen.
+- **2026-12-18, the room behind "Open chat" is for the caller who asked**
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Actions.swift:TournamentDetailViewModel.openChat`]: the view
+  model is handed its `RoomChatOpener` (`roomOpener`, an internal `let`) where it held `groupRepository` and
+  built one. The opener carries the shell's place check and answers `nil` for a room fetched after the
+  caller's session: nothing is placed in Mine and `openedRoom` stays `nil`
+  [`lily/Features/Chat/Services/RoomChatOpener.swift:RoomChatOpener.room(id:whenUnavailable:)`].
 
 ## Side Effects
 
@@ -320,6 +336,9 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   `repository.update(id:_:)` through the gate; `onChange(detail)`; info log "Tournament ... updated (...)".
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.init]`: the injected
   `ListSnapshotStore` is the only disk access in the directory; no UserDefaults, timers or notifications.
+- **2026-12-18.** `TournamentListViewModel` logs, at debug under `.cache`, `Tournaments for scope <scope>
+  failed for a caller who signed out; dropped`
+  [`lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel`].
 
 ## Verification
 
@@ -335,3 +354,8 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   `TournamentPanelActionTests.throughTheViewModel` pins `panelAction` (a listed tournament offers `.join`, the
   list's entered copy `.entered`) and `show(_:)` (the sink hears nothing, another tournament's copy is not
   taken, a loaded detail keeps its entries).
+- **2026-12-18.** `HomeLoadsTests.aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`
+  (`lilyTests/Shell/HomeLoadsTests.swift`) for the list's dropped failure;
+  `AwaitedAnswerCallerTests.aRoomAnsweredAfterTheCallersSessionIsNotKept` (`lilyTests/Navigation`) for the
+  room opener; `lilyTests/Support/TournamentHarness.swift` builds the detail with one.
+  The merge gate of 2026-12-18.

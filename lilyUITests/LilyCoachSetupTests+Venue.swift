@@ -2,7 +2,7 @@ import XCTest
 
 /// Becoming a coach without a venue, against the mock world: the flow asks for the area alone. A test in an
 /// extension is discovered only when `@objc`.
-extension LilyCoachingTests {
+extension LilyCoachSetupTests {
     /// The place page holds Next until an area is chosen. A town picked from its suggestion is the area and names
     /// no venue: the venue's field stays empty, no meeting point is asked for, and Next is on. The last look says
     /// that the place is to be agreed, as a player will read it, and the profile is sent as it stands.

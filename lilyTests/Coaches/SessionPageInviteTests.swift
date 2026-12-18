@@ -68,6 +68,7 @@ struct SessionPageInviteTests {
                                              messaging: NoChatMessaging(),
                                              identity: harness.coaches.identity,
                                              changes: harness.coaches.changes,
+                                             words: harness.coaches.words,
                                              errorCenter: harness.coaches.errorCenter,
                                              logger: harness.coaches.logger,
                                              now: { [clock = harness.clock] in clock.now })

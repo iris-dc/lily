@@ -12,6 +12,8 @@ final class MyPacksStore: PacksStore, SessionObserver {
     private static let sides: [(role: BookingRole, noun: String)] = [(.booker, "packs asked for"), (.coach, "packs to coach")]
 
     private var packsBySide: [BookingRole: [SessionPack]] = [:]
+    /// The list answers each side has taken in, sign-outs notwithstanding: a count only ever compared.
+    @ObservationIgnored private var answersBySide: [BookingRole: Int] = [:]
     private let loaders: [BookingRole: StoreLoader]
 
     private let repository: any PackRepository
@@ -55,6 +57,8 @@ final class MyPacksStore: PacksStore, SessionObserver {
     func isLoading(as role: BookingRole) -> Bool { loaders[role]?.isLoading ?? false }
     func loadFailed(as role: BookingRole) -> Bool { loaders[role]?.loadFailed ?? false }
     func hasLoaded(as role: BookingRole) -> Bool { loaders[role]?.hasLoaded ?? false }
+
+    func listAnswers(as role: BookingRole) -> Int { answersBySide[role] ?? 0 }
 
     func pack(id: String) -> SessionPack? {
         for side in packsBySide.values {
@@ -103,16 +107,21 @@ final class MyPacksStore: PacksStore, SessionObserver {
     /// The pack's count follows the booking: one more when the session now holds its place and did not before,
     /// one fewer the other way round, as the backend counts a pack's sessions. A read off the backend's index
     /// just after the write could still miss it, so the side is acknowledged for the write's own change instead
-    /// of being read for it; a change it had not read before is still owed a read. A pack the side does not
-    /// hold is left to the next read.
-    func countSession(_ booking: Booking, was before: Booking?, recordedAfter previous: Int) {
+    /// of being read for it; a change it had not read before is still owed a read. A side that took in a list
+    /// since the write was sent may hold the session already, or not yet: nothing is counted, and it owes a
+    /// read. A pack the side does not hold is left to the next read.
+    func countSession(_ booking: Booking, was before: Booking?, sentAfter answers: Int, recordedAfter previous: Int) {
         guard let role = booking.role(of: identity.currentUserID), let loader = loaders[role],
               let index = packs(as: role).firstIndex(where: { $0.holds(booking) && $0.coachId == booking.coachId }) else {
             return
         }
+        let pack = packs(as: role)[index]
+        guard listAnswers(as: role) == answers else {
+            logger.debug(.cache, "Pack \(pack.id) was read while booking \(booking.id) was written; left to the next read")
+            return
+        }
         let moment = now()
         let counted = before.map { $0.packId == booking.packId && $0.holdsTime(now: moment) } ?? false
-        let pack = packs(as: role)[index]
         if booking.holdsTime(now: moment) != counted {
             packsBySide[role]?[index] = pack.counting(used: pack.used + (counted ? -1 : 1))
             logger.debug(.cache, "Pack \(pack.id) counts one session \(counted ? "fewer" : "more") with booking \(booking.id)")
@@ -147,6 +156,7 @@ final class MyPacksStore: PacksStore, SessionObserver {
 
     private func place(_ loaded: [SessionPack], as role: BookingRole) {
         packsBySide[role] = loaded
+        answersBySide[role, default: 0] += 1
         logger.info(.coaches, "Loaded \(loaded.count) packs as the \(role.wireName)")
     }
 

@@ -7,13 +7,29 @@ import SwiftUI
 /// cancel leave when the session's start passes. This hosts what the page presents: its two sheets, one at a
 /// time (the system's calendar editor and the invitation a coach approves a request on), and the question before
 /// a cancel, a decline, or a proposed time's decline or withdrawal. The chat and the page of free starts for a
-/// new time are not the page's to present: the view model hands them on to the tab's path.
+/// new time are not the page's to present: the view model hands them on to the tab's path. The booking is read
+/// on the first appearance, whenever anything of coaches changed and each time the app is on the page again
+/// after it was in the background: what happened to the booking meanwhile reaches the page by no notice. The
+/// root view counts the app's stays (`AppStays`), so a page that was covered while the app was away finds its
+/// copy old when it appears again, and reads then.
 struct SessionPageView: View {
     @State private var viewModel: SessionPageViewModel
     @State private var isAddingToCalendar = false
+    @Environment(\.scenePhase) private var scenePhase
     private let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.Coaches.SessionPage
+
+    /// What one run of the page's task is for: a change to anything of coaches, or the scene active again. The
+    /// model decides whether the run reads.
+    private struct Occasion: Hashable {
+        let version: Int
+        let isActive: Bool
+    }
+
+    private var occasion: Occasion {
+        Occasion(version: dependencies.coachChanges.version, isActive: scenePhase == .active)
+    }
 
     init(viewModel: SessionPageViewModel, dependencies: AppDependencies) {
         _viewModel = State(initialValue: viewModel)
@@ -22,6 +38,7 @@ struct SessionPageView: View {
 
     var body: some View {
         @Bindable var viewModel = viewModel
+        let occasion = occasion
         return LoaderScreen(title: Copy.title, phase: viewModel.phase, gone: gone, failed: failed) {
             if let booking = viewModel.booking {
                 // The system redraws the page at the start of each minute; the page runs no timer of its own.
@@ -35,8 +52,10 @@ struct SessionPageView: View {
                 }
             }
         }
-        // The first appearance and every change to anything of coaches read the booking again.
-        .task(id: dependencies.coachChanges.version) { await viewModel.loadIfStale() }
+        .task(id: occasion) {
+            guard occasion.isActive else { return }
+            await viewModel.loadIfStale()
+        }
         .sheet(isPresented: $isAddingToCalendar) {
             if let draft = viewModel.calendarDraft {
                 dependencies.calendarEditor.editor(for: draft)

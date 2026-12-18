@@ -60,6 +60,8 @@ struct AppRootView: View {
         }
         .onAppear { LaunchAnimations.resumeAfterFirstFrame() }
         .task { await sync.restore() }
+        // What a screen read before the app was in the background is old once it is back.
+        .countsStays(dependencies.stays)
         // Going to the background is the last moment a small batch is sure to be sent.
         .onChange(of: scenePhase) {
             if scenePhase == .background { Task { await dependencies.interactionRecorder.flush() } }

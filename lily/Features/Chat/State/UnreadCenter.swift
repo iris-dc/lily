@@ -39,6 +39,16 @@ final class UnreadCenter: SessionObserver {
         if let messageID { readIDs[groupID] = max(readIDs[groupID] ?? "", messageID) }
     }
 
+    /// The caller's own message went into a room they had read, sent from a screen that is not the room's chat:
+    /// it is no news to its sender, so the room reads as read up to it, and a Mine snapshot that flags the room
+    /// for that message alone is not taken. A line that arrived live meanwhile is one they have not seen: its
+    /// mark stays, and the answer is `false`.
+    func followOwnMessage(groupID: String, messageID: String) -> Bool {
+        guard liveUnreadIDs[groupID] == nil else { return false }
+        markRead(groupID: groupID, upTo: messageID)
+        return true
+    }
+
     func sessionDidEnd() {
         unreadGroupIDs.removeAll()
         liveUnreadIDs.removeAll()

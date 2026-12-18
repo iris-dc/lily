@@ -19,12 +19,14 @@ struct MySessionsViewModelTests {
 
     private func makeViewModel() -> MySessionsViewModel {
         let messenger = SessionMessenger(conversations: conversations, logger: harness.logger, chatIsOn: true)
+        let places = ShellPlaceKeeper(identity: harness.identity, navigation: navigation, logger: harness.logger)
         return MySessionsViewModel(store: harness.myBookings,
                                    writer: harness.writer,
+                                   words: harness.words,
                                    logger: harness.logger,
                                    now: { [clock] in clock.now },
                                    routes: MySessionsViewModel.Routes(messaging: messenger,
-                                                                      identity: harness.identity,
+                                                                      places: places,
                                                                       navigation: navigation))
     }
 
@@ -225,7 +227,10 @@ struct MySessionsViewModelTests {
         await viewModel.message(session)
         #expect(conversations.startedWith == [session.coachId] && navigation.coachesPath.isEmpty)
 
-        let bare = MySessionsViewModel(store: harness.myBookings, writer: harness.writer, logger: harness.logger)
+        let bare = MySessionsViewModel(store: harness.myBookings,
+                                       writer: harness.writer,
+                                       words: harness.words,
+                                       logger: harness.logger)
         #expect(!bare.offersMessage(for: session))
     }
 

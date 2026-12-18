@@ -67,7 +67,9 @@ road-style distance text.
   `distance(to:)` and answers nothing without an origin; `Coach.distance(from:)` reads it directly since this date
   (`Coordinate.swift:distance(from:)`, `CoordinateTests.theDistanceFromAnOriginIsInMetersAndNothingWithoutOne`,
   which also pins that `EventLocation.distance(from:)` answers the same). `isWithinGrain` is true when both
-  components lie less than one step of `decimals` places (`pow(10, -decimals)`) from the other's: how a spot kept
+  components lie less than one step of `decimals` places (`pow(10, -decimals)`) from the other's (superseded
+  2026-12-18, the fixes before the merge: within half a step, plus a slack for the arithmetic; the section of that
+  date): how a spot kept
   rounded is recognised as the one it was rounded from, whichever way a half went, since this device and the
   backend part ways on a next decimal of exactly five (`Coordinate.swift:isWithinGrain`,
   `CoordinateTests.aRoundedSpotLiesWithinTheGrainOfTheOneItCameFrom`; its one caller is
@@ -77,3 +79,26 @@ road-style distance text.
 - Side Effects: none.
 - Verification: `./scripts/ci.sh unit`; `lilyTests/Location/CoordinateTests.swift` (the two tests named above) and
   `lilyTests/Location/PlaceSuggestionTests.swift` (`theMockTellsAVenueFromATown`).
+
+### The fixes before the merge (2026-12-18)
+
+- Interface: `isWithinGrain(ofDecimals decimals: Int, from other: Coordinate) -> Bool` keeps its signature;
+  `Coordinate` gained the private constant `grainSlack` (`1e-6`, a fraction of the step)
+  `[lily/Core/Location/Models/Coordinate.swift:Coordinate.isWithinGrain]`,
+  `[lily/Core/Location/Models/Coordinate.swift:Coordinate.grainSlack]`.
+- Invariants: `isWithinGrain` is true when both components lie within half a step of `decimals` places from the
+  other's: `abs(difference) <= pow(10, -decimals) * (0.5 + grainSlack)`. Rounding moves a component by half a step at
+  most, so a spot kept rounded is still recognised as the one it was rounded from, whichever way a half went (this
+  device and the backend part ways on a next decimal of exactly five), and the neighbouring cell is another spot. The
+  slack is for the arithmetic alone: far above what binary arithmetic adds to a half, far below anything a map can
+  show. What was wrong: the check accepted anything less than a whole step away, so an area moved into the cell beside
+  the stored one passed for the stored one, and a save whose answer was lost could pass for one that landed
+  (`Coordinate.swift:isWithinGrain`; its one caller is still
+  `lily/Features/Coaches/Models/CoachDraft+Spot.swift:CoachDraft.isStored`).
+- Side Effects: none.
+- Verification: `./scripts/ci.sh unit`; `lilyTests/Location/CoordinateTests.swift`,
+  `aRoundedSpotLiesWithinTheGrainOfTheOneItCameFrom` (re-pinned: both ways a half can go are within the grain, the
+  cells beside them are not) and `aHalfLiesWithinTheGrainOfBothItsNeighbours` (four halves, on both sides of zero and
+  at 0, 2 and 4 places: half a step either way is within, six tenths of a step is not); through its caller,
+  `lilyTests/Coaches/CoachStoredSpotTests.swift`, `theCellBesideIsAnotherArea`. The gate:
+  the merge gate of 2026-12-18.

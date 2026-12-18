@@ -4,7 +4,7 @@ import Testing
 
 /// A message sent into a room from outside its chat: where the stored message goes, what an answer that never
 /// came costs, and what a refusal does. The rules are the open chat's own (`ChatViewModelSendTests`), without
-/// its bubble and its read marker.
+/// its bubble; where the read marker goes is `RoomMessageSenderReadMarkerTests`'.
 @MainActor
 struct RoomMessageSenderTests {
     private let harness = RealtimeHarness()
@@ -17,6 +17,7 @@ struct RoomMessageSenderTests {
                                    activity: harness.store,
                                    catchUp: harness.catchUp,
                                    realtime: harness.controller,
+                                   unread: harness.unread,
                                    errorCenter: harness.errorCenter,
                                    logger: harness.logger,
                                    tryAgainDelay: .zero)
@@ -42,15 +43,17 @@ struct RoomMessageSenderTests {
     }
 
     /// A room nobody opened holds no rows to add to: Mine hears of the message and moves the room, and the
-    /// room's first open will read it with its first page. The read marker stays: the caller has not seen the room.
-    @Test func aMessageIntoARoomNeverOpenedMovesItUpMineAndMovesNoReadMarker() async {
+    /// room's first open will read it with its first page. The room held nothing unread, so the read marker
+    /// follows the caller's own message, once.
+    @Test func aMessageIntoARoomNeverOpenedMovesItUpMineAndTheReadMarkerFollowsIt() async {
         await seedMine()
 
         #expect(await sender.send(draft(), to: conversation).isSent)
+        await drain()
 
         #expect(harness.chat.sentDrafts.map(\.text) == ["Hello"] && harness.chat.sentDrafts.first?.clientMessageID == "c-1")
         #expect(harness.cache.room(for: "c") == nil && harness.store.groups.first?.lastMessageId == "sent-1")
-        #expect(harness.chat.readMarks.isEmpty && !harness.unread.hasUnread(groupID: "c"))
+        #expect(harness.chat.readMarks.map(\.messageID) == ["sent-1"] && !harness.unread.hasUnread(groupID: "c"))
         #expect(harness.chatLogs(.info).mentioning("Message sent sent-1", "group c").count == 1)
         #expect(presentedError == nil && !harness.logger.entries.contains { $0.message.contains("Hello") })
     }

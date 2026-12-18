@@ -5,7 +5,11 @@ extension AppDependencies {
 
     /// What opens a direct conversation, one at a time: a profile's "Message", a coach's chat circle, a session's.
     func makeConversationStarter() -> any ConversationStarting {
-        ConversationStarter(repository: userRepository, myGroups: myGroups, errorCenter: errorCenter, logger: logger)
+        ConversationStarter(repository: userRepository,
+                            myGroups: myGroups,
+                            places: places,
+                            errorCenter: errorCenter,
+                            logger: logger)
     }
 
     /// A person's profile screen; the name in `destination` shows until the profile answers.

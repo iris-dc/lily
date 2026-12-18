@@ -31,6 +31,12 @@ extension AppDependencies {
                           coaches: makeCoachListViewModel(snapshots: listSnapshots))
     }
 
+    /// Home's reads over the lists and stores built here; one for the app's lifetime, so an occasion that follows
+    /// another finds the reads the first one asked for.
+    func makeHomeLoads() -> HomeLoads {
+        HomeLoads(session: sessionController, lists: lists, myGroups: myGroups, bookings: myBookings)
+    }
+
     /// Where the tabs' lists keep their last answer: files under `Caches/` for a run against a backend, cleared on a
     /// fresh start (`-reset-session`, decided and logged once by `makeDefault`) like the session and the choices;
     /// nothing for a mock run (`-mock-events`), which stays in memory throughout and must never start from a real

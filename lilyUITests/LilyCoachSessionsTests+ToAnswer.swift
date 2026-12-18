@@ -19,7 +19,7 @@ enum SessionProposalIDs {
 
 /// The player's side of a proposed time in the lists, against the mock world: Marta would rather start the
 /// caller's confirmed session an hour later. A test in an extension is discovered only when `@objc`.
-extension LilyCoachBookingTests {
+extension LilyCoachSessionsTests {
     /// My sessions opens on what the caller must answer: "To answer" with its count stands first, over the next
     /// session, and the pane's title counts it. Its row says who proposes which time instead of which, for which
     /// session, and offers no answer of its own. The session still stands under Upcoming, where its card says

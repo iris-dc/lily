@@ -22,7 +22,12 @@ image, cached per count and colour (the in-bar capsule overlay was reverted 2026
 badge on every width, and `TabBarBareCircle` keeps the minimized circle's mirror plain by `isComposite` identity).
 
 Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Services/ShellSync.swift`,
-`lily/Features/Shell/Services/TabBadgeRenderer.swift`.
+`lily/Features/Shell/Services/TabBadgeRenderer.swift` and, since 2026-12-18,
+`lily/Features/Shell/Services/HomeLoads.swift`.
+
+Since 2026-12-18 (the fix wave before `staging` was merged into `main`) a third app-lifetime service,
+`HomeLoads`: what Home reads when it shows, run in a task of its own so that an occasion which follows another
+takes none of the first one's reads down.
 
 ## Interface
 
@@ -63,6 +68,11 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   UIImage?) -> Bool` (2026-11-22) — whether an image is one of the cached composites, by instance or by backing
   `CGImage` (bridging may rewrap): the circle guard's identity rule (`TabBarBareCircle`), never matching a plain
   or foreign glyph, which is what keeps its re-apply from looping.
+- `[HomeLoads.swift:HomeLoads]` (2026-12-18): `final class HomeLoads`; `init(session: SessionController, lists:
+  ShellLists, myGroups: MyGroupsStore, bookings: any BookingsStore)`; `func loadIfStale(for occasion: some
+  Hashable) async`. One for the app's lifetime, `AppDependencies.homeLoads`
+  (`lily/App/AppDependencies+Shell.swift:AppDependencies.makeHomeLoads()`); one caller, `HomeView`'s
+  `.task(id: loadKey)` ([Views](../Views/EGM.md)).
 
 ## Invariants
 
@@ -129,7 +139,30 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
   the template one sits; the composite is `.alwaysOriginal` (a template would tint the badge with the glyph); one
   image per `(symbol, text, colours)` is rendered, then answered from the cache, which the count cap bounds. (The
   2026-11-17 pinned-right-edge growth and circle-fit scan were reverted 2026-11-19 with the owner-tuned offset.)
-
+- `[HomeLoads.swift:HomeLoads.loadIfStale(for:)]` (2026-12-18): the reads run through a `SingleFlight` keyed
+  by the occasion, then the position is asked in the caller's own task. Asked again for the same occasion
+  while its reads are out, the call shares them; asked for another, it waits them out and reads for that one
+  after, each list and store deciding by its own rules what is stale by then. Why: Home asks on every
+  occasion it has (a new caller, a game, a tournament or a booking changed elsewhere), and one occasion often
+  follows another before the first one's reads have answered. Run in the view's own task, a list's read was
+  cancelled with its occasion and ended with nothing, and the read the next occasion asked for was dropped
+  while the cancelled one was still on its way out: the list kept its old rows, or its wait, until some
+  later occasion [`lily/Features/Shell/Services/HomeLoads.swift:HomeLoads.loadIfStale(for:)`].
+- `[HomeLoads.swift:HomeLoads.load]` (2026-12-18): `session.restore()` first, then `guard HomeContent(for:
+  session.state) == .overview`: a guest asks for nothing, and nothing is asked before the pool confirmed the
+  cached user. The four reads are `async let` children: `lists.homeEvents.loadIfStale()`,
+  `myGroups.loadIfStale()` behind `AppConfig.FeatureFlags.groups`, `lists.homeTournaments.loadIfStale()` behind
+  `.tournaments` and `bookings.loadIfStale()` behind `.coaches`, so the screen's wait lasts one round trip
+  and not four. They are what `HomeView.loadIfStale` ran until then [`lily/Features/Shell/Services/HomeLoads.swift:HomeLoads.load()`].
+- `[HomeLoads.swift:HomeLoads.loadPositions]` (2026-12-18): the position the cards say their distance from is
+  asked after the reads and outside their flight, guarded by `!Task.isCancelled` and by the overview. It may
+  wait on a first fix, or on the permission's prompt, for seconds; inside the flight it held the next
+  occasion's reads back that long. In the caller's task it ends with the occasion that asked
+  [`lily/Features/Shell/Services/HomeLoads.swift:HomeLoads.loadPositions()`].
+- A read that outlives its caller tells nobody of its failure (2026-12-18). The reads are no longer cancelled
+  with the view, so one can fail after its caller signed out; the two list view models drop that failure
+  (`docs/egm/lily/Features/Events/ViewModels/EGM.md`, `docs/egm/lily/Features/Tournaments/ViewModels/EGM.md`,
+  same date), and their answers for a departed caller were dropped already.
 
 ## Side Effects
 
@@ -155,9 +188,21 @@ Files: `lily/Features/Shell/Services/ShellLists.swift`, `lily/Features/Shell/Ser
 - `[TabBadgeRenderer.swift:TabBadgeRenderer.composite]`:
   UIKit drawing only (`UIGraphicsImageRenderer`, `UIImage(systemName:)`); no network, disk or `UserDefaults` access.
 - No logging is done in these files.
+- `[HomeLoads.swift:HomeLoads.loadIfStale(for:)]` (2026-12-18): `SingleFlight.run` runs the reads in a task of
+  its own (`lily/Core/Concurrency/SingleFlight.swift`); the requests are the lists' and the stores'
+  (`GET /api/events?scope=joined`, the caller's groups, their tournaments, `GET /api/me/bookings`, each only
+  when stale); `loadUserLocation()` on the two Home lists may raise the system's location prompt. The class
+  logs nothing and keeps no state but the flight [`lily/Features/Shell/Services/HomeLoads.swift:HomeLoads`].
 
 ## Verification
 
+- `HomeLoads` (2026-12-18): `lilyTests/Shell/HomeLoadsTests.swift` (suite `HomeLoadsTests`):
+  `anOccasionReadsTheCallersListsAfterTheSessionCheck`, `anOccasionThatFollowsAnotherTakesDownNoReadThatIsOut`
+  (the games being read still answer by the one request made for them, and the bookings are read again for
+  the change), `aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`,
+  `anOccasionDoesNotWaitForThePositionOfTheOneBefore`, `theSameOccasionAskedAgainSharesTheReads`. Not pinned: a
+  caller who changes while the reads are out and then answers successfully (the lists' own suites pin that a
+  departed caller's answer is dropped). The merge gate of 2026-12-18.
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites are `lilyTests/Shell/ShellListsTests.swift`,
   `lilyTests/Shell/ShellSyncTests.swift`, `lilyTests/Shell/ShellSyncExploreTests.swift`,
   `lilyTests/Shell/ShellSyncInterestsTests.swift` (a landing registration's check waited for before the account, a

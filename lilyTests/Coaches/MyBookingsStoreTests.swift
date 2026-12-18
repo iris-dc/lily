@@ -24,6 +24,7 @@ struct MyBookingsStoreTests {
         let store = MyBookingsStore(repository: repository,
                                     identity: harness.identity,
                                     changes: harness.changes,
+                                    stays: harness.stays,
                                     errorCenter: harness.errorCenter,
                                     logger: harness.logger,
                                     now: { clock })

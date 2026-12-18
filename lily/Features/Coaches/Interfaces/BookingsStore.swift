@@ -3,8 +3,9 @@ import Observation
 
 /// The caller's bookings as the person who booked, kept for the app's lifetime: the one source for My sessions, the
 /// review prompt and "Write a review" on a coach's page. Observable, so a screen redraws when a load or a write
-/// changes it; cleared when the session ends.
-protocol BookingsStore: AnyObject, Observable {
+/// changes it; cleared when the session ends. It holds each copy with the stay of the app it was read in and
+/// reads one again where a word on it asks (`BookingHolding`).
+protocol BookingsStore: AnyObject, Observable, BookingHolding {
     /// By start, earliest first, as the backend answers them.
     var bookings: [Booking] { get }
     /// What My sessions shows: nothing before the first answer, the content, or why there is none.

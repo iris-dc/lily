@@ -123,7 +123,8 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   unhides) the pair's conversation; `registerRoom` and `admitToRoom` are no-ops when already done; a pending invite for
   the same target and user is replayed [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.create`]
   [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteLedger.isInvited`].
-- Mock bookkeeping: `markRead` keeps a monotonic marker and recomputes `hasUnread`; banning a live member drops the
+- Mock bookkeeping (since 2026-12-18 `noteMessage` recomputes `hasUnread` too; see that date below): `markRead`
+  keeps a monotonic marker and recomputes `hasUnread`; banning a live member drops the
   count through `dropping(_:)` before the roster row changes; only direct conversations can be hidden
   [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.markRead`].
 - Mock invite refusals, in order: no user `.sessionExpired`; invisible group `.groupNotFound`; not `canChat`
@@ -157,6 +158,16 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   [`lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`MockCoachRepository.holdsReview`].
 - Mock state is built once in `init` from one `now()` read and lives in instance properties; it resets only with a
   new instance [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.init`].
+- **2026-12-18, a new line leaves the mock room unread until the marker reaches it.**
+  `MockGroupRepository.noteMessage(_:in:)` moves the group's last message to the line, as before, and for a
+  group the caller is in also sets the membership's `hasUnread` to `lastMessageId > lastReadMessageId`
+  (role, `joinedAt` and the marker kept). The backend judges unread by the two ids alone, whoever sent the
+  line: a sender's own plain send moves no marker. Until then the mock left `hasUnread` as it stood after a
+  send, so it could not show what the app must do for the sender's own line: a hello written from a session's
+  page left an unread dot and a tab badge on the sender's own conversation, and the fix (the sender follows
+  its own message with the read marker, `RoomMessageSender`, `docs/egm/lily/Features/Chat/EGM.md`) had
+  nothing to be tested against. A group with no membership is stored with the last message alone
+  [`lily/Features/Groups/Implementations/MockGroupRepository.swift:MockGroupRepository.noteMessage(_:in:)`].
 
 ## Side Effects
 
@@ -209,3 +220,7 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   model `lilyTests/App/AppDependenciesCoachNoticeTests.swift`,
   `AppDependenciesCoachNoticeTests.aReviewIsReportedThroughTheExistingFlow` (the gone review reaches the popup as
   `.reviewNotFound`). The malformed-id branch (`.reportFailed`) has no test.
+- **2026-12-18.** `MockChatRepositoryRoomTests.aSendLeavesTheRoomUnreadToItsSenderUntilTheirMarkerReachesIt`
+  (`lilyTests/Chat/MockChatRepositoryRoomTests.swift`) for the mock's rule;
+  `RoomMessageSenderReadMarkerTests` (`lilyTests/Chat`) for the sender that follows its own line.
+  The merge gate of 2026-12-18.

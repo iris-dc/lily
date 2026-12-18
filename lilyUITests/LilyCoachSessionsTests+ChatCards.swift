@@ -2,7 +2,7 @@ import XCTest
 
 /// The player's side of a confirmed session's card in the conversation with the coach, against the mock world.
 /// A test in an extension is discovered only when `@objc`.
-extension LilyCoachBookingTests {
+extension LilyCoachSessionsTests {
     /// The conversation with Aylin, opened from the next session's card, carries her approval of the caller's
     /// session as a card: confirmed, the offer, the place, and the way there and the calendar as controls of
     /// their own. No button opens the session: a tap on the card itself does, over My sessions. Message on that

@@ -266,7 +266,10 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   tab's circle, and another tab's glyph is never touched (the revert films sit in
   `item2-badge-ride-fix2/fix13-revert/`, the circle films in `fix14-bare-circle/`). The drawn badge is no accessibility element; the tab's
   `accessibilityValue` (`AppBranding.Chats.unreadChats`) stays the one VoiceOver and test seam.
-- `[HomeView.swift:HomeView.loadIfStale]`: `await dependencies.sessionController.restore()` first, then `guard
+- `[HomeView.swift:HomeView.loadIfStale]` (superseded 2026-12-18: the method and its three static helpers are
+  gone; the task calls `dependencies.homeLoads.loadIfStale(for: loadKey)`, and the reads, their order and
+  their flags are `HomeLoads`'s, [Services](../Services/EGM.md); see that date at the end of this section):
+  `await dependencies.sessionController.restore()` first, then `guard
   !Task.isCancelled, content == .overview else { return }`: a guest asks for nothing and nothing is requested before the
   pool confirmed the cached user. The four loads (`events.loadIfStale()`, `myGroups.loadIfStale()` behind
   `AppConfig.FeatureFlags.groups`, `tournaments.loadIfStale()` behind `AppConfig.FeatureFlags.tournaments` and,
@@ -327,10 +330,17 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 - `[ChatTab.swift:ChatTab.showsSplitView]`: `layoutMode.isRegular && HomeContent(for:
   dependencies.sessionController.state) == .overview`; a guest gets the full-width stack on every width.
 - `[HomeView.swift:HomeView.body]`: the one `SportEvent` navigation destination on the Home stack is declared here.
+- **2026-12-18, Home's task asks, it no longer reads.** `HomeView.body` ends in `.task(id: loadKey) { await
+  dependencies.homeLoads.loadIfStale(for: loadKey) }`. The key is what it was (the user id and the three
+  change versions), and a new key still restarts the task; but the task that is cancelled takes no read
+  down, because the reads run in `HomeLoads`' own task, and the new one waits for them and then reads what
+  is stale. The view keeps no load code of its own
+  [`lily/Features/Shell/Views/HomeView.swift:HomeView.body`, `lily/Features/Shell/Services/HomeLoads.swift:HomeLoads.loadIfStale(for:)`].
 
 ## Side Effects
 
-- Loads: `[HomeView.swift:HomeView.loadIfStale]` calls `sessionController.restore()`, `events.loadIfStale()`,
+- Loads (since 2026-12-18 through `dependencies.homeLoads`, which makes the same calls in a task of its own;
+  [Services](../Services/EGM.md)): `[HomeView.swift:HomeView.loadIfStale]` calls `sessionController.restore()`, `events.loadIfStale()`,
   `myGroups.loadIfStale()`, `tournaments.loadIfStale()` and, since 2026-12-11, `myBookings.loadIfStale()` (flag;
   `GET /api/me/bookings` for the caller as the person who booked, when the store's answer is stale), then
   `events.loadUserLocation()` and (flag)
@@ -440,3 +450,6 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   the same sheet) and `testWriteAReviewOpensTheSheetAndAReviewCanBeReported` ("Write a review" opens it);
   `LilyCoachBookingTests.testARequestedSessionWaitsForApprovalAndCanBeWithdrawn` asserts that a request sent
   lands on My sessions "over the whole tab bar" (the Home tab's button hittable).
+- **2026-12-18.** `lilyTests/Shell/HomeLoadsTests.swift` pins the reads; that `HomeView` hands its key to
+  `homeLoads` is read in the source and walked by every UI test that opens Home.
+  The merge gate of 2026-12-18.

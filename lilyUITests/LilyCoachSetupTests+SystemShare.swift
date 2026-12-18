@@ -3,7 +3,7 @@ import XCTest
 /// The two ways a coach passes their page on from the coaching side, tapped through to the system's share: the
 /// Coaching pane's chip, whose sheet holds the QR code, and the row at the end of the become-a-coach flow. A test
 /// in an extension is discovered only when `@objc`.
-extension LilyCoachingTests {
+extension LilyCoachSetupTests {
     /// Mirrors `AccessibilityIdentifiers.coachingShare`.
     private static let shareChip = "coaching-share"
 

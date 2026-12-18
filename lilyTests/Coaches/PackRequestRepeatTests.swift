@@ -112,4 +112,70 @@ struct PackRequestRepeatTests {
         #expect(harness.logger.count(in: .ui, at: .info, mentioning: "Presenting error") == 1, "nothing is reported for it")
         #expect(harness.makeRequestViewModel().request.clientPackId != sent.id, "the new request was seen to land")
     }
+
+    /// The request landed unseen and the coach approved it since, and the caller's packs were not read in this
+    /// launch, so the kept id is taken up: the repeat finds a pack that is theirs already. Nothing is asked on
+    /// that tap: the sheet is told the pack, which it shows as theirs, and the id is spent, so a sheet opened
+    /// after it asks for another pack under an id of its own.
+    @Test func aRepeatThatFindsThePackApprovedAsksForNothingAndSaysItIsTheirs() async throws {
+        let id = await askAndLearnNothing()
+        let stored = try #require(packs.stored[id])
+        packs.stored[id] = stored.approving(at: .now)
+
+        let again = harness.makeRaisedRequest()
+        #expect(again.request.clientPackId == id, "unread, the caller's packs say nothing of the kept id")
+        await again.submit()
+
+        let held = try #require(again.sent)
+        #expect(held.id == id && held.status == .active && harness.sheet.sent == held && !again.isRequesting)
+        #expect(harness.held.replays == [id] && packs.requests.count == 1 && packs.stored.count == 1, "no second pack")
+        #expect(PackRequestSentPage.Words(for: held).title == AppBranding.Coaches.PlayerPacks.alreadyYours)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "Pack \(id) is the caller's already") == 1)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "went through") == 0)
+        await harness.letTheSheetStandWhole()
+        #expect(harness.ledOnUnderSheet.values == [.pack(id: id)], "the way to it: My sessions, with the pack in view")
+
+        let next = harness.makeRequestViewModel()
+        #expect(next.request.clientPackId != id, "another pack of the kind is a new request")
+    }
+
+    /// The kept id is taken up without a connection: the first tap never reaches the backend. The next one
+    /// finds the pack approved. A tap that failed makes nothing this sheet's own: the pack is the caller's
+    /// already, and nothing is asked.
+    @Test func aFailedTapMakesNoPackThisSheetsRequest() async throws {
+        let id = await askAndLearnNothing()
+        let stored = try #require(packs.stored[id])
+        packs.stored[id] = stored.approving(at: .now)
+        let again = harness.makeRaisedRequest()
+        harness.held.unsentErrors = [.network]
+        packs.lookupError = AppError.network
+        await again.submit()
+        #expect(again.sent == nil && again.request.clientPackId == id && harness.held.replays.isEmpty)
+
+        packs.lookupError = nil
+        await again.submit()
+
+        #expect(again.sent?.id == id && again.sent?.status == .active && packs.requests.count == 1 && packs.stored.count == 1)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "Pack \(id) is the caller's already") == 1)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "went through") == 0)
+    }
+
+    /// The same sheet asks twice: its first request landed unseen and the coach approved it before the second
+    /// try. The caller holds that pack: the sheet says so, as for any pack found approved, and asks for no other.
+    @Test func aPackThisSheetAskedForAndFindsApprovedIsTheirsToo() async throws {
+        let sheet = harness.makeRaisedRequest()
+        packs.lostAnswerError = AppError.network
+        packs.lookupError = AppError.network
+        await sheet.submit()
+        packs.lookupError = nil
+        let id = sheet.request.clientPackId
+        let stored = try #require(packs.stored[id])
+        packs.stored[id] = stored.approving(at: .now)
+
+        await sheet.submit()
+
+        #expect(sheet.sent?.id == id && sheet.sent?.status == .active && sheet.request.clientPackId == id)
+        #expect(harness.held.replays == [id] && packs.requests.count == 1 && packs.stored.count == 1)
+        #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "Pack \(id) is the caller's already") == 1)
+    }
 }

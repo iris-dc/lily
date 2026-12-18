@@ -6,7 +6,8 @@ import Foundation
 /// lost answer, and after a refusal a stale screen earned, so the screen agrees with the backend). Every booking
 /// the backend answered reaches the caller's bookings when they booked it, and the change counter either way;
 /// one that is a pack's session also moves that pack's count in the caller's packs, on whichever side they
-/// hold it. The writes about a new time and the notes are in `+SessionChanges`; the frame one write runs in is
+/// hold it, where the write is known to have made the booking so (`keep`); any other leaves the pack to be
+/// read. The writes about a new time and the notes are in `+SessionChanges`; the frame one write runs in is
 /// `AnsweredWrite`, which the pack writer runs its writes in too.
 final class BookingWriter: BookingWriting {
     /// Internal, not private, with `identity` and `logger`: the `+SessionChanges` file reaches them.
@@ -21,6 +22,9 @@ final class BookingWriter: BookingWriting {
     let logger: any Logging
     private let tryAgainDelay: Duration
     private let gate: WriteGate
+    /// The bookings a write from here may have changed with nobody the wiser: its answer was lost, and so
+    /// was the look for what became of it. What is answered under such an id next may be that write's doing.
+    private var unsettled: Set<String> = []
 
     init(repository: any BookingRepository,
          store: any BookingsStore,
@@ -47,7 +51,10 @@ final class BookingWriter: BookingWriting {
 
     func request(_ request: BookingRequest) async -> Booking? {
         guard let userID = identity.currentUserID else { return nil }
+        let sent = packs?.listAnswers(as: .booker)
         var refusal: AppError?
+        var isFound = false
+        var isOpen = false
         let flow = CreateFlow<Booking>(noun: "booking",
                                        category: .coaches,
                                        logger: logger,
@@ -59,7 +66,16 @@ final class BookingWriter: BookingWriting {
                                        isExpected: { $0.isBookingRefusal },
                                        leavesOutcomeUnknown: { $0 == .network || $0 == .bookingRequestFailed },
                                        notFound: .bookingNotFound,
-                                       lookup: { [repository] in try await repository.booking(id: $0) },
+                                       lookup: { [repository] id in
+                                           do {
+                                               let found = try await repository.booking(id: id)
+                                               isFound = true
+                                               return found
+                                           } catch {
+                                               isOpen = error as? AppError != .bookingNotFound
+                                               throw error
+                                           }
+                                       },
                                        isOurs: { $0.bookerId == userID })
         let booking = await flow.submit(clientID: request.clientBookingId,
                                         describing: { "(requested of coach \($0.coachId), offer \($0.offer.id))" },
@@ -67,7 +83,12 @@ final class BookingWriter: BookingWriting {
                                         // A booking has no update; the route never answers `.createIdReused`.
                                         update: { throw AppError.bookingAlreadyRequested })
         guard identity.isStillCaller(userID, orDrop: "Booking request answer", logger: logger) else { return nil }
-        if let booking { keep(booking, from: nil, for: userID) }
+        if let booking {
+            keep(booking, from: nil, for: userID, sentAfter: isFound ? nil : sent)
+        } else if isOpen || refusal == nil {
+            // A look that failed, or a sending that was cancelled: the request may stand all the same.
+            unsettled.insert(request.clientBookingId)
+        }
         await noteRefusal(refusal)
         return booking
     }
@@ -113,6 +134,7 @@ final class BookingWriter: BookingWriting {
 
     func review(_ booking: Booking, _ draft: ReviewDraft) async -> Bool {
         guard let userID = identity.currentUserID else { return false }
+        let sent = sentMark(for: booking)
         var fresh: Booking?
         let what = "Reviewing booking \(booking.id)"
         let readBack = bookingReadBack(of: booking) { fresh = $0 }
@@ -120,7 +142,9 @@ final class BookingWriter: BookingWriting {
                                     settling: { error in await readBack.settle(what, despite: error) { $0.reviewed }.isLanded },
                                     { [repository] in _ = try await repository.review(bookingID: booking.id, draft) })
         guard identity.isStillCaller(userID, orDrop: "Review answer", logger: logger) else { return false }
-        if let kept = fresh ?? (posted ? booking.markingReviewed() : nil) { keep(kept, from: booking, for: userID) }
+        if let kept = fresh ?? (posted ? booking.markingReviewed() : nil) {
+            keep(kept, from: booking, for: userID, sentAfter: fresh == nil ? sent : nil)
+        }
         if posted {
             logger.info(.coaches, "Review posted for booking \(booking.id) of coach \(booking.coachId)")
         }
@@ -136,12 +160,14 @@ final class BookingWriter: BookingWriting {
                landedWhen intent: (Booking) -> Bool,
                repeatedAs repeatRefusal: AppError? = nil,
                _ send: () async throws -> Booking) async -> Booking? {
+        let sent = sentMark(for: booking)
         let frame = AnsweredWrite<Booking>(
             gate: gate,
             identity: identity,
             logger: logger,
             readBack: { [self] in bookingReadBack(of: booking, repeatRefusal: repeatRefusal, onFresh: $0) },
-            keep: { [self] in keep($0, from: booking, for: $1) })
+            keep: { [self] fresh, isOwn, userID in keep(fresh, from: booking, for: userID, sentAfter: isOwn ? sent : nil) },
+            lost: { [self] in unsettled.insert(booking.id) })
         return await frame.run("\(verb) booking \(booking.id)", landedWhen: intent, send)
     }
 
@@ -160,14 +186,23 @@ final class BookingWriter: BookingWriting {
                    apply: onFresh)
     }
 
+    /// What the caller's side of the packs had been answered as a write on `booking` is sent; `nil` for a
+    /// writer without packs, and for someone who is no party to the booking.
+    private func sentMark(for booking: Booking) -> Int? {
+        booking.role(of: identity.currentUserID).flatMap { packs?.listAnswers(as: $0) }
+    }
+
     /// The booking as the backend now holds it: into the caller's bookings when they booked it (which tells the
     /// siblings), else the siblings alone (the coach's dashboard and schedule reload on the counter). The pack
     /// it is a session of counts the difference to the booking as it was, and stays fresh for the one change
-    /// recorded here. As it was is what the caller's bookings hold of it, since their packs were read with
-    /// them: a list read while the write was out has the session already, and it is not counted twice. A
-    /// booking they do not hold (one the caller coaches, a request just made) was as the write started from
-    /// it, `started`, which is nothing for a request.
-    private func keep(_ booking: Booking, from started: Booking?, for userID: String) {
+    /// recorded here, when this write is known to have made the booking so: its own sending answered it
+    /// (`answers`, the packs' list answers as it was sent, `nil` for a booking read back, looked up, or
+    /// answered as someone else left it) and no earlier write on it went unanswered. Any other booking says
+    /// how it stands and not since when, and the packs' lists are read apart from the bookings': the pack may
+    /// count it already, so its side is left stale for the change recorded here and reads again. As it was
+    /// is what the caller's bookings hold of it, which an answer repeated to them has in already, else what
+    /// the write started from, `started`, which is nothing for a request.
+    private func keep(_ booking: Booking, from started: Booking?, for userID: String, sentAfter answers: Int?) {
         let previous = changes.version
         let before = store.booking(id: booking.id) ?? started
         if booking.bookerId == userID {
@@ -175,7 +210,14 @@ final class BookingWriter: BookingWriting {
         } else {
             changes.recordChange()
         }
-        packs?.countSession(booking, was: before, recordedAfter: previous)
+        let wasOpen = unsettled.remove(booking.id) != nil
+        guard let answers, !wasOpen else {
+            if booking.packId != nil {
+                logger.debug(.cache, "Booking \(booking.id) may not be this write's doing; its pack is left to the next read")
+            }
+            return
+        }
+        packs?.countSession(booking, was: before, sentAfter: answers, recordedAfter: previous)
     }
 
     /// What a refused request leaves stale: the grid behind a start that was just taken, the coach and the grid

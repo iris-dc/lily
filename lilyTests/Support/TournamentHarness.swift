@@ -68,9 +68,11 @@ final class TournamentHarness: LoadsGroups {
                              onChange: (@MainActor (Tournament) -> Void)? = nil) -> TournamentDetailViewModel {
         let recorded = recordedTournaments
         let changes = self.changes
+        let places = ShellPlaceKeeper(over: navigation, identity: identity, logger: logger)
+        let roomOpener = RoomChatOpener(groupRepository: groupRepository, myGroups: groups, places: places)
         return TournamentDetailViewModel(destination: destination,
                                          repository: repository,
-                                         groupRepository: groupRepository,
+                                         roomOpener: roomOpener,
                                          myGroups: groups,
                                          identity: identity,
                                          changes: changes,

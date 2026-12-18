@@ -20,6 +20,9 @@ nonisolated extension AppBranding.Coaches {
         static var payment: String { localized("You pay the coach directly. The app takes no payment.") }
         static var goesBack: String { localized("A session cancelled before its start goes back into the pack.") }
         static var submit: String { localized("Ask for this pack") }
+        /// What the sheet says in "Request sent"'s place when the pack asked for turns out to be the
+        /// caller's already: nothing was asked.
+        static var alreadyYours: String { localized("You already have this pack") }
 
         /// "My packs" on My sessions.
         static var sectionTitle: String { localized("My packs") }

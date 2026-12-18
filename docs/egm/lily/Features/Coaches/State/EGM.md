@@ -20,7 +20,8 @@ shared counter). The same slice made a save answer how it ended (`CoachSaveOutco
 [`../Models/EGM.md`](../Models/EGM.md)): a coach is listed under the account's display name, and a save the
 backend refuses for want of one is a state the screens lead on from. Since 2026-12-11 (Phase 2) `MyCoachStore`
 has one more write, the text the coach usually sends with an approval (`saveInvitation(_:)`, in
-`MyCoachStore+Invitation.swift`, the store's one extension file). That text is on the caller's own coach and
+`MyCoachStore+Invitation.swift`, the store's one extension file; two since 2026-12-18, the fixes before the merge, with
+`MyCoachStore+Hours.swift`). That text is on the caller's own coach and
 shows on the coach's own screens alone, so it is the one write the store does not tell the shared counter of:
 it moves `ownChanges` and the store's coach, and no list or page of coaches reads again for it.
 
@@ -75,7 +76,9 @@ count in the pane's title). Each side is one list and one `StoreLoader` over `GE
 a session booked from a pack or cancelled anywhere, and any notice, makes both sides stale: what a pack has left
 is the backend's count of its bookings, and the store never derives it from the bookings it does not hold. Two
 things reach it without a read: a pack write's answer (`apply(_:)`, from `PackWriter`) and a booking write's
-answer (`countSession(_:was:recordedAfter:)`, from `BookingWriter`), which moves the count of the pack that
+answer (`countSession(_:was:recordedAfter:)`, from `BookingWriter`; superseded 2026-12-18, the fixes before the merge:
+`countSession(_:was:sentAfter:recordedAfter:)`, called only for a write known to be its own doing and counted only on a
+side no list answer replaced since), which moves the count of the pack that
 session came from at once ([`../Implementations/EGM.md`](../Implementations/EGM.md)). A read may be quiet
 (`quietly: true`): its failure is logged and kept, and told by that side's next read that is not quiet
 (`lily/Core/Changes/StoreLoader.swift:StoreLoader`, [`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)).
@@ -105,10 +108,28 @@ asked where they should be after Done, they chose My sessions, uncovered by the 
 went through leads the caller on under its sheet, and Done and a swipe are from then on the sheet's leaving
 alone. The host reads no store, makes no request and keeps nothing on the device.
 
+The fixes before the merge (2026-12-18; `docs/notes/coaches.md`, the section of that date) changed five of the models
+here and added none. One file is new, `MyCoachStore+Hours.swift`, which holds the hours writes the own-coach store had
+in its main file. `MyBookingsStore` holds each copy with the stay of the app it was asked for in (`AppStays`,
+[`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)) and reads one booking again where the caller's word on
+it asks (`BookingHolding`, `BookingWordGating`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md)): what happens to a
+booking while the app is in the background reaches no screen by a notice, and a cancel given on a copy from before the
+app's last return called off a session the coach had confirmed meanwhile. `MyCoachStore` counts its own save as a
+change and drops a read's answer that was asked before a change made here: a read that left before a save and answered
+after it put the coach as it was back into the store and onto the device. `MyPacksStore` counts the list answers each
+side took in, so a booking's write moves a pack's count only on a list no answer replaced since the write was sent: the
+packs' lists are read apart from the bookings', and a session a list already counted was counted a second time.
+`RequestSheetHost` remembers each request whose sheet yielded by itself, under the request's own id, until it is
+answered or comes to nothing: the one slot it had was taken by a second sheet that yielded and emptied by any sheet
+raised, so the first request's answer led the caller on after all. `CoachDoor` asks the navigation's one answer whether
+the Coaches root is what the tabs show.
+
 ## Interface
 
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore]`: `final class MyBookingsStore: BookingsStore,
-  SessionObserver`. `init(repository:identity:changes:errorCenter:logger:now:)`. `private(set) var bookings`;
+  SessionObserver`. `init(repository:identity:changes:errorCenter:logger:now:)` (superseded 2026-12-18, the fixes
+  before the merge: `init(repository:identity:changes:stays:errorCenter:logger:now:)`, and `copy(of:)` and `read(_:)`
+  joined the members; the entry of that date). `private(set) var bookings`;
   `isLoading`, `loadFailed`, `hasLoaded`, `listState`; `booking(id:)`, `bookingToReview(coachID:)`,
   `loadIfStale()`, `reload()`, `apply(_:)`, `sessionDidEnd()`. Since 2026-12-13 the two reads the class
   implements are `loadIfStale(quietly: Bool) async` and `reload(quietly: Bool) async`; the parameterless
@@ -124,12 +145,14 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   `markStale()` (2026-12-08, slice Y7), `create(_:after:) -> CoachSaveOutcome` (2026-12-07, slice Y6a, as
   `create(_:)`; since 2026-12-08, slice Y7, it takes `after prepare: () async -> Bool`),
   `save(_:) -> CoachSaveOutcome` (both answered `Coach?` until slice Y7;
-  `lily/Features/Coaches/Models/CoachSaveOutcome.swift:CoachSaveOutcome`), `setHours(_:on:) -> Bool`,
-  `resetHours(on:) -> Bool`, `sessionDidEnd()`. Since 2026-12-11 (Phase 2) `saveInvitation(_ text: String?)
+  `lily/Features/Coaches/Models/CoachSaveOutcome.swift:CoachSaveOutcome`), `setHours(_:on:) -> Bool`, `resetHours(on:)
+  -> Bool` (both declared in `MyCoachStore+Hours.swift` since 2026-12-18, the fixes before the merge),
+  `sessionDidEnd()`. Since 2026-12-11 (Phase 2) `saveInvitation(_ text: String?)
   async -> Bool`, declared in an extension file
   (`[lily/Features/Coaches/State/MyCoachStore+Invitation.swift:MyCoachStore.saveInvitation]`); for that file
-  the store's `loader`, `repository`, `identity`, `ownChanges` and `logger` are internal (they were private
-  until then), and so are `keep(_ loaded: Coach?, for userID: String)` and the gate's maker, which gained a
+  the store's `loader`, `repository`, `identity`, `ownChanges` and `logger` are internal (they were private until then;
+  since 2026-12-18, the fixes before the merge, `changes` is internal too, for `MyCoachStore+Hours.swift`), and so are
+  `keep(_ loaded: Coach?, for userID: String)` and the gate's maker, which gained a
   parameter: `writeGate(_ note: @escaping (AppError?) -> Void = { _ in }, expecting isExpected: @escaping
   (AppError) -> Bool = { $0 == .displayNameRequired }) -> WriteGate` (it was the private `writeGate(_:)`; since
   2026-12-12, Phase 4, the default expects `.offerHasPacks` as well, see below). The
@@ -167,7 +190,9 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   SessionPack?`; `bookablePack(coachID:offerID:) -> SessionPack?`; `loadIfStale(as:quietly:) async`,
   `reload(as:quietly:) async` (the protocol's extension adds both without `quietly`, which read aloud:
   `lily/Features/Coaches/Interfaces/PacksStore.swift:PacksStore.loadIfStale`); `apply(_ pack: SessionPack)`;
-  `countSession(_ booking: Booking, was before: Booking?, recordedAfter previous: Int)`; `sessionDidEnd()`. The
+  `countSession(_ booking: Booking, was before: Booking?, recordedAfter previous: Int)` (superseded 2026-12-18, the
+  fixes before the merge: `countSession(_ booking: Booking, was before: Booking?, sentAfter answers: Int, recordedAfter
+  previous: Int)`, beside the new `listAnswers(as:)`); `sessionDidEnd()`. The
   two lists (`packsBySide`) and the two loaders are private; the loaders' nouns, which their log lines carry,
   are `packs asked for` (the booker's side) and `packs to coach` (the coach's).
 - `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save]` (2026-12-12, Phase 4): the signature is
@@ -204,7 +229,8 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   `func say(_ sent: Standing.Sent, of standing: Standing)`, `func leadOn(sheetDownFor id: Standing.ID, named
   name: String, showing request: SentRequest)`, `func finish()`, `func dismissed()`, `func yield()`, `func
   sheetGone()` and `func sessionDidEnd()`. Private and unobserved: `hasLedOn`, `owed: (name: String, request:
-  SentRequest)?`, `yielded: Standing?`, `isOver`, the tasks `growth` and `leaving`, and the functions
+  SentRequest)?`, `yielded: Standing?` (superseded 2026-12-18, the fixes before the merge: `yielded: [Standing.ID:
+  Standing]`, and the host gained `forget(yielded:)`), `isOver`, the tasks `growth` and `leaving`, and the functions
   `close(yielding:)` and `leadOnUnderSheet()`
   [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.init`,
   `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.presented`,
@@ -213,12 +239,15 @@ alone. The host reads no store, makes no request and keeps nothing on the device
 - `[lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding]` (2026-12-16, the
   improvements round: the request's sheet): `struct SessionRequestStanding: RequestSheetStanding`, a session's
   request on the tab's sheet: `let request: BookingRequest` (as it stood when the sheet was raised for it) and
-  `let form: CoachScheduleViewModel` (the page's model its form is filled on); `id` is
-  `request.clientBookingId`, `logName` is "request <clientBookingId>", and `Sent` is `RequestSentModel`.
+  `let form: CoachScheduleViewModel` (the page's model its form is filled on); `id` is `request.clientBookingId`
+  (superseded 2026-12-18, the fixes before the merge: `request.id`, the id the request was first given), `logName` is
+  "request <clientBookingId>", and `Sent` is `RequestSentModel`.
   `typealias SessionRequestSheetHost = RequestSheetHost<SessionRequestStanding>`. `extension RequestSheetHost:
   RequestSheetRaising where Standing == SessionRequestStanding`: `raise(_ request: BookingRequest, on form:
   CoachScheduleViewModel) -> Bool`, `takeDown(_ request: BookingRequest)`, `say(_ sent: RequestSentModel, of
-  request: BookingRequest, on form: CoachScheduleViewModel)` and `leadOn(with booking: Booking)`
+  request: BookingRequest, on form: CoachScheduleViewModel)` and `leadOn(with booking: Booking)` (superseded
+  2026-12-18, the fixes before the merge: `leadOn(with booking: Booking, of request: BookingRequest)`, and
+  `cameToNothing(_ request: BookingRequest)` beside it)
   [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestSheetHost`,
   `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.raise(_:on:)`].
 - `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:PackRequestSheetHost]` (2026-12-16, the
@@ -229,6 +258,54 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   takeDown(goneCoach id: String)`, which the coach's page calls ([`../Views/EGM.md`](../Views/EGM.md))
   [`lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(outdatedBy:)`,
   `lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(goneCoach:)`].
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore]` (2026-12-18, the fixes before the merge):
+  `init(repository: any BookingRepository, identity: any IdentityProvider, changes: ChangeTracker, stays: AppStays,
+  errorCenter: ErrorCenter, logger: any Logging, now: @escaping () -> Date = { .now })`; `stays` is the app's count of
+  its times in the background (`lily/Core/Changes/AppStays.swift:AppStays`), handed in by `CoachDependencies.init`
+  (`lily/App/AppDependencies+Coaches.swift`). `BookingsStore` now inherits `BookingHolding`
+  ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)), so the class has `func copy(of bookingID: String) -> BookingCopy?`
+  and `func read(_ bookingID: String) async`. Private: `stamps: BookingStamps` (the stay each copy was read in),
+  `reread: BookingReread` (made in `init` over the store's repository, identity, popup and logger;
+  [`../Services/EGM.md`](../Services/EGM.md)) and `stays`; `fetchMine()` answers a `BookingsRead` (the list with the
+  stay it was asked for in) and `applyMine(_:)` takes one (`BookingCopy`, `BookingStamps` and `BookingsRead` are in
+  [`../Models/EGM.md`](../Models/EGM.md))
+  [`lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.copy(of:)`,
+  `lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.read(_:)`,
+  `lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.fetchMine`].
+- `[lily/Features/Coaches/State/MyCoachStore+Hours.swift:MyCoachStore.setHours]` (2026-12-18, the fixes before the
+  merge): a second extension file of the store. `setHours(_ hours: [HoursInterval], on day: CalendarDay) async -> Bool`
+  and `resetHours(on day: CalendarDay) async -> Bool` moved there unchanged, with the private `HoursWrite` and
+  `writeHours(_:on:_:)`; for that file `changes`, the coach-changes counter, is internal (it was private). In the main
+  file a private `struct Answer` (`coach: Coach?`, `askedAt: Int`) is what `fetchMine()` answers and `applyMine(_:)`
+  takes; no signature another type calls changed
+  [`lily/Features/Coaches/State/MyCoachStore+Hours.swift:MyCoachStore.resetHours`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.changes`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.fetchMine`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.applyMine`].
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.countSession]` (2026-12-18, the fixes before the
+  merge): `func listAnswers(as role: BookingRole) -> Int` and `func countSession(_ booking: Booking, was before:
+  Booking?, sentAfter answers: Int, recordedAfter previous: Int)` (it was `countSession(_:was:recordedAfter:)`), both
+  the protocol's ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)). Private and unobserved: `answersBySide:
+  [BookingRole: Int]` [`lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.listAnswers(as:)`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.forget(yielded:)]` (2026-12-18, the fixes
+  before the merge): `func forget(yielded id: Standing.ID)`. The private, unobserved `yielded` is `[Standing.ID:
+  Standing]` (it was one `Standing?`). No other member's signature changed.
+- `[lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding]` (2026-12-18, the fixes before
+  the merge): `id` is `request.id`, the id the request was first given
+  (`lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest.id`), which stays when the request goes out under
+  another `clientBookingId`; `logName` is still "request <clientBookingId>". The conformance to `RequestSheetRaising`
+  has `leadOn(with booking: Booking, of request: BookingRequest)` in the place of `leadOn(with:)`, and the new
+  `cameToNothing(_ request: BookingRequest)`; `takeDown(_ request: BookingRequest)` takes the sheet down by
+  `request.id` [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.id`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.leadOn(with:of:)`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.cameToNothing`].
+- `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.cameToNothing]` (2026-12-18, the fixes
+  before the merge): the conformance to `PackSheetRaising` has `cameToNothing(_ request: PackRequestViewModel)`, the
+  protocol's new requirement.
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.isOnRoot]` (2026-12-18, the fixes before the merge): nothing
+  of the door's interface changed. The private `isOnRoot` reads `navigation.showsCoachesRoot &&
+  !navigation.isProfilePresented` (`lily/Core/Navigation/AppNavigation+Place.swift:AppNavigation.showsCoachesRoot`),
+  where it spelled the tab and the empty path out itself.
 
 ## Invariants
 
@@ -292,8 +369,10 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   (`StoreLoader.acknowledge(version:)`): the answer is the whole coach as the backend held it then, so it stands
   for every change recorded until that moment, a `markStale()` the store never read included, and a change
   recorded while the save was out is still read by the next `loadIfStale`. The coach-changes counter is then
-  bumped for the lists and the coach's page behind; this store does not listen to it, so its own save costs it
-  no read. (From slice Y6a to slice Y7 the store bumped the shared counter and acknowledged it through
+  bumped for the lists and the coach's page behind; this store does not listen to it, so its own save costs it no read
+  (since 2026-12-18, the fixes before the merge, the save also counts as a change of the store's own, so a read that
+  was out across it runs once more: the entries of that date at the end of this section). (From slice Y6a to slice Y7
+  the store bumped the shared counter and acknowledged it through
   `acknowledge(version:after:)`, as `MyBookingsStore.apply` does.) Not landed: the popup has the failure, and
   the answer is `.nameRequired` when the failure was `AppError.displayNameRequired` (the backend's
   `DISPLAY_NAME_REQUIRED`: the account is still under its default name) and `.notStored` for any other; a
@@ -326,7 +405,8 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   slice Y6a): true for a guest (who signs in first), and for a signed-in caller only when `hasLoaded`, not
   `loadFailed` and not `isCoach`. While the own-coach read is out or failed the way in is not offered: the caller
   may be a coach this device has not heard of.
-- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.setHours]`: a lost answer (`.network`,
+- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.setHours]` (since 2026-12-18, the fixes before the
+  merge, in `lily/Features/Coaches/State/MyCoachStore+Hours.swift`, the rule unchanged): a lost answer (`.network`,
   `.availabilityUpdateFailed`) is settled by reading that one date's schedule: landed when the date is overridden
   with the same merged hours. `resetHours` is landed when the date is no longer overridden. A landed write bumps
   the coach-changes counter, which is how the siblings learn that the slots behind the date changed. Since
@@ -550,7 +630,9 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   (a confirmed session whenever it is, a request until its start); whether it counted before is the same
   question of `before`, and only when `before` names the same pack (`nil` counts as not). When the two differ
   `used` moves by one (`SessionPack.counting(used:)`, which keeps `used` at nothing or above and `remaining`
-  between nothing and `sessions`); when they agree nothing moves. Either way the side is then acknowledged for
+  between nothing and `sessions`); when they agree nothing moves. Either way the side is then acknowledged (superseded
+  2026-12-18, the fixes before the merge: only on a side that took in no list answer since the write was sent; any
+  other is counted nothing and acknowledged nothing, the entry of that date) for
   the one change from `previous` to the counter's present value: the writer recorded that change for this
   very booking, and a read off the backend's index just after the write could still miss it and put the old
   count back; a change the side had not read before `previous` is still owed a read. The store records no
@@ -612,8 +694,10 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land`].
 - `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.raise]` (2026-12-16, the improvements
   round: the request's sheet): one sheet stands at a time on a host. `raise(_:)` with a sheet up writes one
-  warning, changes nothing and answers `false`; else it forgets what the last sheet said and owed (`sent`,
-  `hasLedOn`, `owed`, `yielded`, `isOver`), sets `presented` and answers `true`. So what one sheet owed is never
+  warning, changes nothing and answers `false`; else it forgets what the last sheet said and owed (`sent`, `hasLedOn`,
+  `owed`, `yielded`, `isOver`; superseded 2026-12-18, the fixes before the merge for `yielded`: a sheet raised forgets
+  only what yielded under its own id, the entry of that date), sets `presented` and answers `true`. So what one sheet
+  owed is never
   paid by the next, and a host raised again after a session's end serves the next caller. `takeDown(unsent:)`
   clears `presented` only while nothing was sent and the ids match: a page takes down the form it raised, never
   another's and never a sheet that says "Request sent"; the standing is told nothing, since the page that takes
@@ -672,10 +756,13 @@ alone. The host reads no store, makes no request and keeps nothing on the device
 - `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOn(sheetDownFor:named:showing:)]`
   (2026-12-16, the improvements round: the request's sheet): a request that went through with its sheet down.
   Three cases, asked in this order. The session the sheet was last raised in has ended (`isOver`): one info line
-  and nobody is led. The sheet had yielded with this request still to answer (`yielded` has the id): `yielded`
-  is cleared, one info line, and the standing is told `ledNowhere()`. Any other (the page took the sheet down:
+  and nobody is led. The sheet had yielded with this request still to answer (`yielded` has the id): `yielded` is
+  cleared (since 2026-12-18, the fixes before the merge, that id's entry alone is taken out), one info line, and the
+  standing is told `ledNowhere()`. Any other (the page took the sheet down:
   the start was taken, the offer changed, the coach is gone): one info line and `leadsOn(request)` at once. For
-  a session's request the id is the booking's, the one its request went out under (`leadOn(with:)`, below).
+  a session's request the id is the booking's, the one its request went out under (`leadOn(with:)`, below; superseded
+  2026-12-18, the fixes before the merge: the id is the request's own, `BookingRequest.id`, which stays when the
+  request goes out under another, `leadOn(with:of:)`).
 - `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.sessionDidEnd]` (2026-12-16, the
   improvements round: the request's sheet): the sheet goes with the session. Both tasks are cancelled,
   `presented`, `sent`, `owed`, `yielded` and `hasLedOn` are cleared, and `isOver` is set until the next `raise`:
@@ -683,16 +770,20 @@ alone. The host reads no store, makes no request and keeps nothing on the device
 - `[lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding]` (2026-12-16, the
   improvements round: the request's sheet): what a session's request tells its page. `sheetClosedUnsent()` is
   `form.requestSheetClosed()` (the page keeps the request for the next Continue on the same session),
-  `ledNowhere()` is `form.requestLedNowhere()` (the page stands again and reads anew), `holdsSheet(saying:)` is
+  `ledNowhere()` is `form.requestLedNowhere()` (the page stands again and reads anew; superseded 2026-12-18, the fixes
+  before the merge: `form.requestLedNowhere(after: request)`), `holdsSheet(saying:)` is
   `sent.isSending` (a first message written on the sent page is on its way) and `sentRequest(of:)` is
   `.session(id: sent.booking.id)`. The conformance to `RequestSheetRaising` makes a standing from the request
   and the page at each call: `raise`, `say` (which finds the sheet by the request's `clientBookingId`),
-  `takeDown(_:)` (by the same id) and `leadOn(with:)`, which is `leadOn(sheetDownFor: booking.id, named:
-  "request <id>", showing: .session(id: booking.id))` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  `takeDown(_:)` (by the same id) and `leadOn(with:)`, which is `leadOn(sheetDownFor: booking.id, named: "request
+  <id>", showing: .session(id: booking.id))` (superseded 2026-12-18, the fixes before the merge: the sheet is found by
+  the request's own `id`, and `leadOn(with:of:)` is `leadOn(sheetDownFor: request.id, …)`; the entry of that date)
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
   [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.sheetClosedUnsent`,
   `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.ledNowhere`,
   `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.holdsSheet(saying:)`,
-  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.leadOn(with:)`].
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.leadOn(with:)`; since 2026-12-18
+  `RequestSheetHost.leadOn(with:of:)`].
 - `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(outdatedBy:)]`
   (2026-12-16, the improvements round: the request's sheet): "Get a pack" goes down with what it asks for.
   `takeDown(outdatedBy:)` takes the form down when its model says that the coach, as their page now reads them,
@@ -701,10 +792,112 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   itself, its coach gone, and for no other coach's page. Both go through `takeDown(unsent:)`: a sheet that says
   the request was sent stays, to lead on
   [`lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.takeDown(goneCoach:)`].
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.copy(of:)]` (2026-12-18, the fixes before the
+  merge): every copy has an age, the stay of the app it was asked for in. A list's answer stamps all its bookings with
+  the stay the list was asked for in, noted before the request is sent (`fetchMine`), so a list asked for before the
+  app left and answered after its return is a copy of the earlier stay; it forgets the stamps of single bookings. A
+  write's answer (`apply`) stamps its booking with the stay it is placed in, and a booking read again with the stay its
+  read was asked in. `copy(of:)` answers the booking with that stay, and `nil` for one the store does not hold; the
+  session's end forgets the stamps with the list. Nothing is read for a return of the app: the store reads its list by
+  the rules it had, and one booking only where a word on it asks
+  (`lily/Features/Coaches/Implementations/BookingWordGate.swift:BookingWordGate.standing`). Before this round a copy
+  had no age: after an absence shorter than the lists' TTL a cancel was judged against the copy from before it and sent
+  [`lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.applyMine`,
+  `lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.apply`].
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.read(_:)]` (2026-12-18, the fixes before the
+  merge): one booking read again for a word on it, aloud
+  (`lily/Features/Coaches/Services/BookingReread.swift:BookingReread.read`: `GET /api/bookings/{id}`), never the list.
+  An answer that differs from the copy held is placed as a write's answer is (`apply`: a change recorded for the
+  sibling screens and acknowledged), and is stamped only when the store then holds it, so a booking the store left out
+  stays as old as it was. The same booking only becomes a copy of the stay the read was asked in, and no change is
+  recorded. A booking the backend no longer has for the caller leaves the list and one change is recorded, which the
+  store does not acknowledge, so its next `loadIfStale` reads the list. With no answer to go by (the read failed, which
+  was reported; it was cancelled; the caller is a guest, or left meanwhile) nothing changes: the copy stays as old as
+  it was, and the gate then writes nothing on it.
+- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save]` (2026-12-18, the fixes before the merge): a save
+  is a change of the store's own. After the answer is kept and the loader acknowledged for the `ownChanges` version
+  read before the save was sent, the store records one change on `ownChanges` and acknowledges it with
+  `acknowledge(version:after:)`. A store that was current stays current, so its own save still costs no read; a
+  `markStale()` recorded while the save was out is still owed one; and a read of the own coach that was out across the
+  save finds the counter moved, so the loader runs it once more. The coach-changes counter is bumped after that, as
+  before.
+- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.applyMine]` (private, 2026-12-18, the fixes before the
+  merge): an answer asked before a change made here is never put over it. `fetchMine()` notes `ownChanges.version` as
+  it asks; `applyMine(_:)` drops an answer whose `askedAt` is no longer the counter's value, with one debug line, and
+  keeps nothing of it, in the store or in the snapshot on the device. That holds for whatever moves `ownChanges` while
+  a read is out: a save, a write of the usual invitation, `markStale()`. The loader saw the counter move and reads once
+  more; what the store holds stands meanwhile, and stands if that read fails, which is told as any failed read is.
+  Before this round the loader applied the old answer first and then repeated: until the repeat answered every screen
+  drew the coach as it was before the save and an editor opened then started from it, and when the repeat failed the
+  old coach stayed in the store and on the device
+  [`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.fetchMine`].
+- `[lily/Features/Coaches/State/MyCoachStore+Hours.swift:MyCoachStore.setHours]` (2026-12-18, the fixes before the
+  merge): the hours writes are as the `setHours` entry above says; only their file changed. `writeHours` records its
+  change on the coach-changes counter and leaves `ownChanges` alone, so an hours write still costs the store no read
+  and drops no read's answer [`lily/Features/Coaches/State/MyCoachStore+Hours.swift:MyCoachStore.writeHours`].
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.countSession]` (2026-12-18, the fixes before the
+  merge): a pack's count moves with a booking only on a list that no answer replaced since the booking's write was
+  sent. `listAnswers(as:)` is how many list answers the side has taken in (`place` adds one for each; a sign-out does
+  not reset it, since the count is only ever compared), and a writer notes it before it sends. `countSession` finds the
+  side and the pack as before; when the side's count of answers is no longer `answers` it writes one debug line, counts
+  nothing and acknowledges nothing, so the side owes a read for the change the writer recorded: the list taken in
+  meanwhile may hold the session already, or not yet, and the store cannot tell. Else the rule of the Phase 4 entry
+  above holds. The writer calls it only for a booking its own sending answered, with no earlier write on that booking
+  left unanswered; any other booking it leaves to the side's next read
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md), `BookingWriter.keep`). Before this round a booking
+  answered again, or answered while the packs were read, was counted on top of a list that had it
+  [`lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.listAnswers(as:)`,
+  `lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.place`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.forget(yielded:)]` (2026-12-18, the fixes
+  before the merge): each request that is out with its sheet yielded is remembered by itself. A form that closes for a
+  screen shown under it is kept in `yielded` under its id (`close(yielding: true)`). (Since the same day, after the
+  last review: only while its request is out, `standing.isOut`; the entry so dated.) A sheet raised for another
+  request leaves those entries alone: `raise` takes out only the entry of the id it is raised for, the same request on
+  its sheet again. `leadOn(sheetDownFor:named:showing:)` takes out the entry of the request that went through and
+  tells that standing `ledNowhere()`. `forget(yielded:)` takes out the entry of a request that came to nothing
+  (refused, or never sent), so the host lets go of what stood on that sheet and, for a session's request, of the
+  page's model. The session's end empties it. Before this round `yielded` was one slot: a second request that yielded
+  while the first was out took it, and a sheet raised for another request emptied it, so the first request's answer
+  found nothing and led the caller on, over the sheet that stood by then; and a yielded request that was refused kept
+  its page's model until the same id was raised again or the session ended
+  [`lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.raise`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.close`,
+  `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOn(sheetDownFor:named:showing:)`].
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.close(yielding:)]` (2026-12-18, after the last
+  review of the fixes before the merge): the host keeps a form that yields only while its request is out
+  (`RequestSheetStanding.isOut`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md): for a session's request the page's
+  `isRequesting`, for a pack's the model's own). A form that yields with nothing out is owed no answer: it is told
+  that it closed unsent, as on Cancel, and the host keeps nothing of it, nor, for a session's request, of the page's
+  model. Kept regardless, such a form stayed in `yielded` until the same id was raised again or the session ended: no
+  answer and no refusal would ever come to take it out
+  [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.isOut`].
+- `[lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.id]` (2026-12-18, the fixes
+  before the merge): a session's request is named on its sheet by the id it was first given, whatever id it goes out
+  under. A request whose earlier sending the backend holds as ended is asked anew under another `clientBookingId`
+  (`BookingRequest.askedAnew()`, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)) and is still the same sheet's: `say`,
+  `takeDown(_:)`, `leadOn(with:of:)` and `cameToNothing(_:)` all go by `request.id`. `leadOn(with:of:)` is
+  `leadOn(sheetDownFor: request.id, named: "request <booking.id>", showing: .session(id: booking.id))`: the log and the
+  landing name the booking, the sheet is found by the request. `ledNowhere()` is `form.requestLedNowhere(after:
+  request)`: the page stands again and lets go of its chosen start only where that is still the one this request asked
+  for. `cameToNothing(_:)` is `forget(yielded: request.id)`; the page calls it for a request that was refused and for
+  one whose sheet went down before it was sent
+  [`lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:SessionRequestStanding.ledNowhere`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.leadOn(with:of:)`,
+  `lily/Features/Coaches/State/RequestSheetHost+Sessions.swift:RequestSheetHost.cameToNothing`].
+- `[lily/Features/Coaches/State/RequestSheetHost+Packs.swift:RequestSheetHost.cameToNothing]` (2026-12-18, the fixes
+  before the merge): for "Get a pack" `cameToNothing(_:)` is `forget(yielded: request.id)` too, called by the request's
+  model when its sending ended with no pack, or with one that has ended
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+- `[lily/Features/Coaches/State/CoachDoor.swift:CoachDoor.isOnRoot]` (private, 2026-12-18, the fixes before the merge):
+  the rule is the one it was (the Coaches tab selected, nothing on its stack, the profile sheet not over it); the first
+  two are now `AppNavigation.showsCoachesRoot`, the one answer for every screen that asks whether the root is what the
+  tabs show, and the profile sheet stays the door's own condition.
 
 ## Side Effects
 
-- Network, through the injected repositories: `MyBookingsStore` calls `BookingRepository.bookings(as: .booker)`;
+- Network, through the injected repositories: `MyBookingsStore` calls `BookingRepository.bookings(as: .booker)` (since
+  2026-12-18, the fixes before the merge, also `booking(id:)`, for one booking read again before a word on it: the
+  entry of that date);
   `MyCoachStore` calls `MyCoachRepository.coach()`, `save(_:)`, `setHours(_:on:)`, `resetHours(on:)` and, to settle
   a lost hours write, `schedule(from:days: 1)`. `MyCoachStore.create` costs one `coach()` read before its save,
   and no save at all when that read fails or answers a coach, or (slice Y7) when its `prepare` answers
@@ -724,11 +917,13 @@ alone. The host reads no store, makes no request and keeps nothing on the device
 - `ReviewPrompt` makes no request and reports nothing to `ErrorCenter`; it reads the windows through the injected
   probe (`lily/Core/UI/Layout/WindowPresentationProbe.swift:WindowPresentationProbe` in the app) and sleeps
   through the injected `Sleep` between looks.
-- `ChangeTracker.recordChange()` on the coach-changes counter: `MyBookingsStore.apply`, a landed
-  `MyCoachStore.save` and a landed hours write. `MyCoachStore.markStale()` (2026-12-08, slice Y7) bumps the
+- `ChangeTracker.recordChange()` on the coach-changes counter: `MyBookingsStore.apply`, a landed `MyCoachStore.save`
+  and a landed hours write (since 2026-12-18, the fixes before the merge, also `MyBookingsStore.read(_:)` for a booking
+  read again that moved or is gone). `MyCoachStore.markStale()` (2026-12-08, slice Y7) bumps the
   store's own `ownChanges` alone, which nothing outside the store reads (private until 2026-12-11, Phase 2;
   internal since, for the store's extension file). Since 2026-12-11 (Phase 2) a landed
-  `MyCoachStore.saveInvitation` bumps `ownChanges` too, and not the coach-changes counter.
+  `MyCoachStore.saveInvitation` bumps `ownChanges` too, and not the coach-changes counter (since 2026-12-18, the fixes
+  before the merge, a landed `save` bumps `ownChanges` as well, beside the coach-changes counter).
 - `ErrorCenter`: load failures (through `StoreLoader`) and write failures (through `WriteGate`), a save refused
   as `.displayNameRequired` among them and, since 2026-12-11 (Phase 2), a usual invitation refused as
   `.contentRejected` or `.coachNotFound`.
@@ -757,8 +952,9 @@ alone. The host reads no store, makes no request and keeps nothing on the device
 - `CoachDoor` (2026-12-11) makes no request, records no change and reports nothing to `ErrorCenter`; the
   own-coach read it waits for is the store's. Disk, through the injected `CoachDoorHints`: one read per door
   and caller (`recall()`), one write per "Not now". Navigation: it sets `AppNavigation.coachesSegment` to
-  `.coaching` for a coach who asked, clears `pendingCoachWizard` by taking it, and reads `selectedTab`,
-  `coachesPath` and `isProfilePresented`. It reads the windows through the injected probe
+  `.coaching` for a coach who asked, clears `pendingCoachWizard` by taking it, and reads `selectedTab`, `coachesPath`
+  and `isProfilePresented` (since 2026-12-18, the fixes before the merge, the first two through
+  `AppNavigation.showsCoachesRoot`). It reads the windows through the injected probe
   (`WindowPresentationProbe` in the app), only for an ask whose answer is in. It makes one `CoachWizardModel`
   per presentation of the flow through `makeWizard` (whose init logs the flow's begin) and books its close.
   One unstructured `Task` at most, the wait, sleeping through the injected `Sleep`. Log lines, ids never:
@@ -829,6 +1025,29 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOnUnderSheet`,
   `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.yield`,
   `lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.leadOn(sheetDownFor:named:showing:)`].
+- `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore.read(_:)]` (2026-12-18, the fixes before the
+  merge): network, one `BookingRepository.booking(id:)` per call for a signed-in caller and none for a guest.
+  `ErrorCenter`: a failed read is reported once by `BookingReread`, not for a cancellation and not for a caller who
+  left. `ChangeTracker.recordChange()` on the coach-changes counter: once for an answer that differs (through `apply`)
+  and once for a booking that is gone; none for the same booking or for no answer. Disk: none. Log lines, the booking's
+  id only, written by `BookingReread`: under `.coaches` at info `Read booking <id> again for the word on it`, at
+  warning `Booking <id> is gone; its list drops it`, at error `Reading booking <id> again failed: <error>`; under
+  `.cache` at debug `Booking read again for a previous caller dropped`. A placed answer adds `apply`'s own debug line.
+  `copy(of:)` asks nothing and writes nothing.
+- `[lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.save]` (2026-12-18, the fixes before the merge): a
+  landed save records one change on `ownChanges` beside the one on the coach-changes counter. It costs no request by
+  itself; a read of the own coach that was out across it costs one more `MyCoachRepository.coach()`. A dropped answer
+  writes no snapshot and one line at debug under `.cache`: `An answer for the caller's coach was asked before a change
+  made here; dropped` [`lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.applyMine`].
+- `[lily/Features/Coaches/State/MyPacksStore.swift:MyPacksStore.countSession]` (2026-12-18, the fixes before the
+  merge): on a side that took in a list since the write was sent, no request, no change and no acknowledgement, and one
+  line at debug under `.cache`: `Pack <id> was read while booking <id> was written; left to the next read`. The read
+  that side then owes is its next `loadIfStale(as:)`. `listAnswers(as:)` asks nothing and writes nothing.
+- `[lily/Features/Coaches/State/RequestSheetHost.swift:RequestSheetHost.forget(yielded:)]` (2026-12-18, the fixes
+  before the merge): no log line and no effect but letting go of what stood on a yielded sheet. An entry of `yielded`
+  holds its standing, and for a session's request the page's model, from the yield until the request is answered, comes
+  to nothing or the session ends. The lines of `leadOn(sheetDownFor:named:showing:)` are as they were; for a session's
+  request the name in them is "request <booking.id>".
 
 ## Verification
 
@@ -955,7 +1174,9 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   `testAGuestWhoSignsInAtTheDoorGoesStraightOnIntoTheFlow`; the profile's row,
   `LilyProfileTests.testTheCoachingRowOnProfileStartsTheCoachFlow`
   (`lilyUITests/LilyProfileTests+Coaching.swift`); and the flow behind the door,
-  `LilyCoachingTests.testBecomingACoachLandsOnCoaching`. The five-second wait is not walked on a simulator:
+  `LilyCoachingTests.testBecomingACoachLandsOnCoaching` (since 2026-12-18, the fixes before the merge,
+  `LilyCoachSetupTests.testBecomingACoachLandsOnCoaching`: the coach UI classes were split). The five-second wait is
+  not walked on a simulator:
   the mock's own-coach read answers at once.
 - `CoachAnswerLedger` (2026-12-12, Phase 3), under `./scripts/ci.sh unit`: `CoachSideAnswersTests` in
   `lilyTests/Coaches/CoachSideAnswersTests.swift`, four tests over `CoachingDashboardHarness`
@@ -998,7 +1219,9 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   `BookingWriterPackCountTests` in `lilyTests/Coaches/BookingWriterPackCountTests.swift`
   (`aSessionAskedFromAPackIsOneFewerLeftAtOnce`, `aChangeMadeElsewhereStillEarnsARead`,
   `aSessionTheListsReadWhileTheRequestWasOutIsNotCountedTwice`, `aCancelledSessionIsBackInThePack`,
-  `theCoachsAnswersMoveTheClientsPack`, `aRefusedWriteThatReadTheBookingBackMovesTheCountToo`,
+  `theCoachsAnswersMoveTheClientsPack`, `aRefusedWriteThatReadTheBookingBackMovesTheCountToo` (superseded 2026-12-18,
+  the fixes before the merge: re-pinned as `aRefusedWriteThatReadTheBookingBackLeavesThePackToItsNextRead`, a booking
+  read back moves no count),
   `aSessionOfNoPackTheSideHoldsLeavesThePacksToTheirNextRead` and, on the store alone,
   `aSessionCountsAsTheBackendCountsIt`: a request whose start has passed counts neither before nor after, and
   a guest's store moves nothing); the writer's side is in
@@ -1016,13 +1239,16 @@ alone. The host reads no store, makes no request and keeps nothing on the device
   [`../Models/EGM.md`](../Models/EGM.md)); that `MyPacksStore` is among the composition root's session
   observers (`theSessionsEndClearsBothSides` calls `sessionDidEnd()` itself). On the coach's side a pack's
   count can be one off when the packs are read between the backend's commit of a booking and its answer; the
-  next read heals it, and no test holds that window open (`docs/notes/coaches.md`, Phase 4, Known gaps).
+  next read heals it, and no test holds that window open (`docs/notes/coaches.md`, Phase 4, Known gaps). (Superseded
+  2026-12-18, the fixes before the merge: a side that took in a list while the write was out is counted nothing and
+  reads again, which `BookingWriterPackReplayTests` holds open on the booker's side; the entry of that date.)
 - Phase 4 as run (2026-12-12): after the review's fixes of that evening nothing could be run on a simulator
   (`xcodebuild` had lost the simulator service system-wide; `docs/notes/build-test-and-simulator.md`, same
   date). The tree compiles for all three targets and lints; the unit and UI numbers of the suites named in the
   Phase 4 bullets above are owed after a reboot. The packs as rendered are walked by
   `lilyUITests/LilyCoachBookingTests+Packs.swift`, `+PackCards.swift`, `LilyCoachesTests+Packs.swift` and
-  `LilyCoachingTests+Packs.swift`, `+PackCards.swift` ([`../Views/EGM.md`](../Views/EGM.md)), over the real
+  `LilyCoachingTests+Packs.swift` (since 2026-12-18, the fixes before the merge, `LilyCoachSetupTests+Packs.swift`),
+  `+PackCards.swift` ([`../Views/EGM.md`](../Views/EGM.md)), over the real
   store and the mock repository.
 - The corrections round (2026-12-13), under `./scripts/ci.sh unit`; this entry names what pins each fact
   and claims no run. `MyBookingsStoreTests` (`lilyTests/Coaches/MyBookingsStoreTests.swift`):
@@ -1069,7 +1295,8 @@ alone. The host reads no store, makes no request and keeps nothing on the device
     `aSwipeAfterTheCallerWasLedOnLeadsNowhereElse`, `aScreenShownUnderTheSheetLowersIt` (a form kept for the
     next Continue, a sent page leading nowhere, two `lowered for a screen shown under it` lines and none with no
     sheet up), `aSecondRequestStandsOnTheSameSheet` and `theSheetGoesWithTheSession`.
-  - `RequestSheetYieldTests` (`lilyTests/Coaches/RequestSheetYieldTests.swift`, six, the same harness):
+  - `RequestSheetYieldTests` (`lilyTests/Coaches/RequestSheetYieldTests.swift`, six, ten since 2026-12-18, the fixes
+    before the merge, the same harness):
     `aRequestAnsweredAfterItsSheetYieldedLeadsNowhereAndItsPageStandsAgain` (one `had yielded to another screen`
     line), `aRefusalAfterItsSheetYieldedIsStillToldOnce` (one popup, nobody led),
     `aSentPageThatYieldsBeforeTheCallerWasLedOnLeavesAPageThatWorks`,
@@ -1111,3 +1338,56 @@ alone. The host reads no store, makes no request and keeps nothing on the device
     main-thread turn before its finishing animation; on a regular width the page behind the form sheet changes
     in one frame, dimmed; VoiceOver and the keyboard shortcuts under the sheet were not checked; and the raising
     interfaces still name the two view models.
+- The fixes before the merge (2026-12-18), under `./scripts/ci.sh unit`; this entry names what pins each fact and
+  claims no run and no numbers. The gate is the merge gate of 2026-12-18.
+  - `MyBookingsStoreRereadTests` (`lilyTests/Coaches/MyBookingsStoreRereadTests.swift`, the real store of
+    `CoachHarness` over its `AppStays`): `aCopyCarriesTheStayItsListWasAskedForIn` (a list asked for before the app
+    left is a copy of that stay whenever it answers), `aBookingReadAgainUnchangedIsNoNewsAndIsOfThisStay` (one booking
+    looked up, not the list; the others as old as they were; the counter unmoved),
+    `aBookingReadAgainChangedTakesItsPlaceAndTheSiblingScreensAreTold` (one change, and no read of the list for it),
+    `aBookingThatCannotBeReadStaysAsOldAsItWasAndThePopupSaysWhy` (the popup, one error line mentioning the id and
+    `again failed`), `aBookingTheBackendNoLongerHasLeavesTheList` (one change, one warning mentioning `gone`),
+    `aWritesAnswerIsACopyOfTheStayItLandedIn` and `aBookingReadForACallerWhoLeftIsDropped` (on `BookingReread` itself:
+    `.unanswered`, one debug line mentioning `Booking read again` and `previous caller`). The rule that asks for the
+    read is pinned in `BookingWordGateTests` ([`../Implementations/EGM.md`](../Implementations/EGM.md)), and My
+    sessions' cancel through this store in the view model's suites ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - `MyCoachStoreFreshnessTests` (`lilyTests/Coaches/MyCoachStoreFreshnessTests.swift`), over
+    `EarlyReadMyCoachRepository`, whose read answers what the backend held when it was asked:
+    `anAnswerAskedBeforeASaveIsNeverPutOverIt` (while the repeated read is held the store and a store made anew from
+    the snapshot show the saved headline; three reads in all; one debug line mentioning `asked before a change made
+    here` and `dropped`; current from then on), `theSavedCoachStandsWhenTheRepeatedReadFails` (the saved coach in the
+    store and on the device, `loadFailed`, the failure on the popup) and
+    `aSaveCostsNoReadUnlessTheCoachChangedElsewhereMeanwhile` (its own save costs no read; a `markStale()` made while
+    the save was held costs one). The hours writes after their move are pinned by the tests that pinned them:
+    `MyCoachStoreTests.aDatesHoursAreSetAndResetAndALostAnswerIsReadBack`, `anHoursWriteThatDidNotLandIsReported` and
+    `MyCoachStoreFreshnessTests.anHoursWriteCostsNoReadOfTheCoach`. New in `MyCoachStoreTests`:
+    `aLostAnswerOfAnAreaMovedIntoTheCellBesideIsNotTakenForLanded`, the store's side of the grain rule
+    ([`../../../Core/Location/Models/EGM.md`](../../../Core/Location/Models/EGM.md)).
+  - `MyPacksStore.countSession`, through the real `BookingWriter`: `BookingWriterPackReplayTests`
+    (`lilyTests/Coaches/BookingWriterPackReplayTests.swift`:
+    `aRequestAnsweredAgainAfterThePacksWereReadIsNotCountedTwice`,
+    `aListTakenInWhileTheRequestWasOutIsNotCountedOnTopOf`, `aCancelAnsweredAsTheOtherSideLeftItGivesNothingBackTwice`,
+    `aCancelAnsweredAgainAfterNobodyLearntItsOutcomeGivesNothingBackTwice`) and the re-pinned
+    `BookingWriterPackCountTests` (`aRefusedWriteThatReadTheBookingBackLeavesThePackToItsNextRead` in the place of
+    `aRefusedWriteThatReadTheBookingBackMovesTheCountToo`; `aSessionCountsAsTheBackendCountsIt` calls the store with
+    `listAnswers(as:)` as it stands).
+  - `RequestSheetYieldTests` (`lilyTests/Coaches/RequestSheetYieldTests.swift`, ten), four of them new:
+    `noSecondRequestIsBegunWhileTheFirstIsOut` (the page's rule, [`../ViewModels/EGM.md`](../ViewModels/EGM.md)),
+    `aYieldedRequestsAnswerLeavesAnotherPagesSheetAlone` (a sheet raised for another page's request stands when the
+    first request's answer comes, and nobody is led), `twoRequestsThatYieldedAreEachOwedTheirOwnAnswer` (two `had
+    yielded to another screen` lines, nobody led) and `aYieldedRequestThatIsRefusedIsLetGo` (the popup once, and the
+    page's model is released). Since the same day, after the last review: `aFormThatYieldsWithNothingOutIsLetGo`, in
+    `RequestSheetYieldTests` for a session's request (the page's model is released) and in `PackSheetHostTests` for a
+    pack's.
+  - `CoachDoor`: no test changed. The root rule is pinned as it was, by
+    `CoachDoorTests.theAskIsDroppedWhenTheCallerLeavesTheRootBeforeTheAnswer` (another tab, a pushed page, the
+    profile).
+  - Not pinned by a unit test: the debug line of a count left to the next read; that `listAnswers(as:)` outlives a
+    sign-out; that a booking found gone leaves the store owing a read of its list; that a read out across `markStale()`
+    is dropped the way one out across a save is; and `cameToNothing(_:)` on the pack's host (`PackSheetHostTests`
+    yields with a request that then goes through, never one that is refused).
+  - On screen (`./scripts/ci.sh ui`): the round added no walk of these stores. The coach UI classes were split for the
+    CI shards, with no test renamed: `LilyCoachSetupTests` took the becoming, hours, offer, packs, share, sports and
+    venue walks of `LilyCoachingTests`, and `LilyCoachSessionsTests` the My sessions and session-page walks of
+    `LilyCoachBookingTests`; the two citations above that the move touched say so
+    ([`../Views/EGM.md`](../Views/EGM.md), the entry of this date, has the whole map).

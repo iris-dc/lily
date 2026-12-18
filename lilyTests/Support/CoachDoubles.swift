@@ -201,6 +201,10 @@ final class FakeBookingRepository: BookingRepository, HoldsRequests {
     func request(_ request: BookingRequest) async throws -> Booking {
         requests.append(request)
         try throwIfScripted()
+        // A request under an id whose booking has ended is answered that booking, as the backend answers a repeat.
+        if let ended = stored[request.clientBookingId], ended.status == .declined || ended.status == .cancelled {
+            return ended
+        }
         let offer = CoachOffer.fixture(id: request.offerID, minutes: request.minutes, euros: request.price?.amount)
         let coach = Coach.fixture(id: request.coachID, offers: [offer])
         let asked = Booking.fixture(id: request.clientBookingId,

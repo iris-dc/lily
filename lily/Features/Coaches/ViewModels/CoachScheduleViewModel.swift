@@ -47,7 +47,7 @@ final class CoachScheduleViewModel: CoachStartsPicking {
     }
     var isRequesting = false
     /// What the sheet says once its request went through, handed to the sheet's host. The page is left after
-    /// it, or stands again without it (`requestLedNowhere()`).
+    /// it, or stands again without it (`requestLedNowhere(after:)`).
     var sent: RequestSentModel?
     /// The coach is gone or takes no bookings any more: the page closes, and nothing here is read again.
     private(set) var isClosed = false
@@ -249,14 +249,14 @@ extension CoachScheduleViewModel {
         isClosed = true
     }
 
-    /// The request went through and the caller was led nowhere: its sheet had yielded to a screen they asked
+    /// `asked` went through and the caller was led nowhere: its sheet had yielded to a screen they asked
     /// for, and this page is where they find themselves when they come back. It stands as before a request
-    /// and reads again, so the start just asked for shows as taken.
-    func requestLedNowhere() {
+    /// and reads again, so the start just asked for shows as taken; one chosen since stays the choice.
+    func requestLedNowhere(after asked: BookingRequest) {
         guard hasBooked else { return }
         hasBooked = false
         sent = nil
-        selectedStart = nil
+        if selectedStart == asked.startsAt { selectedStart = nil }
         request = nil
         lastRequest = nil
         returns += 1

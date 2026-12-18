@@ -3,8 +3,9 @@ import Testing
 @testable import lily
 
 /// The cancel's question on a session's page holds for the booking it named. One that the coach answered, or
-/// that moved, while the question stood is not called off on the caller's word: the question is put again in
-/// the words of what the booking now is, or dropped where nothing is left to cancel.
+/// that moved, while the question stood is not called off on the caller's word. The question is put again only
+/// where its words change, a request that became a session; where the session moved in time the caller is
+/// told and the page shows the new time; where nothing is left to cancel the question is dropped.
 @MainActor
 struct SessionPageCancelQuestionTests {
     private let harness = SessionPageHarness()
@@ -60,9 +61,11 @@ struct SessionPageCancelQuestionTests {
         #expect(repository.cancelledIDs.isEmpty, "a second word on a question that was dropped sends nothing either")
     }
 
-    /// A confirmed session that moved to another start behind "Cancel this session?" is asked about again:
-    /// the word was for the session at the time the question named.
-    @Test func aSessionMovedBehindItsQuestionIsAskedAboutAgain() async {
+    /// A confirmed session that moved to another start behind "Cancel this session?" is not cancelled: the
+    /// word was for the session at the time the question named. The same question again would read as a tap
+    /// that did not register, so the caller is told to look again, the page shows the new time, and a cancel
+    /// of that is a new tap.
+    @Test func aSessionMovedBehindItsQuestionIsToldAndNotAskedAboutAgain() async {
         let session = harness.seed(approved: true)
         let viewModel = harness.makeViewModel(for: session)
         await viewModel.loadIfStale()
@@ -73,10 +76,14 @@ struct SessionPageCancelQuestionTests {
         #expect(moved.startsAt != session.startsAt && moved.status == .approved, "the premise: the same session, moved")
         await lands(moved, on: viewModel)
         await viewModel.confirm(.cancelSession)
-        #expect(repository.cancelledIDs.isEmpty && viewModel.confirmation == .cancelSession, "asked again, of the moved one")
 
+        #expect(repository.cancelledIDs.isEmpty && viewModel.confirmation == nil, "not sent, and not asked again")
+        #expect(harness.presentedError == .tryAgain && changedBehindTheQuestion("moved in time") == 1)
+        #expect(viewModel.booking?.startsAt == moved.startsAt, "the page shows the new time")
+
+        viewModel.askToCancel()
         await viewModel.confirm(.cancelSession)
-        #expect(repository.cancelledIDs == ["session"] && viewModel.booking?.status == .cancelled)
+        #expect(repository.cancelledIDs == ["session"] && viewModel.booking?.status == .cancelled, "a new tap cancels")
     }
 
     /// What changed behind the question without answering or moving the booking leaves the word standing: a

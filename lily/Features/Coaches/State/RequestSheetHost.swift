@@ -17,8 +17,10 @@ import Observation
 /// A sheet that yields to a screen shown under it (`yield()`) leads nowhere, whatever it holds: the caller
 /// goes where that screen is. A request still out then is answered into the lists alone, a refusal told as
 /// ever, and what a request that went through was made on is told so (`ledNowhere()`), to stand again. A
-/// request that went through with its sheet down for any other reason leads on at once. The sheet goes with
-/// the session, and an answer that comes after it moves nobody.
+/// request that went through with its sheet down for any other reason leads on at once. A sheet raised
+/// meanwhile for another request changes none of that, and neither does one that yields in its turn: each
+/// request that is out is remembered by itself, until it is answered or comes to nothing (`forget(yielded:)`).
+/// The sheet goes with the session, and an answer that comes after it moves nobody.
 @Observable
 final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
     /// What the sheet is up for: the tab presents the sheet while this is set, and tells `dismissed()` when
@@ -33,8 +35,9 @@ final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
     /// The request whose caller is led on once the sheet has gone: as the log names it, and as the landing
     /// shows it.
     @ObservationIgnored private var owed: (name: String, request: SentRequest)?
-    /// What stood on the sheet when it yielded with its request still to answer.
-    @ObservationIgnored private var yielded: Standing?
+    /// What stood on the sheets that yielded with their requests still to answer, by id. A form that yields
+    /// with nothing out is owed no answer, and is not kept.
+    @ObservationIgnored private var yielded: [Standing.ID: Standing] = [:]
     /// The session the sheet was last raised in has ended.
     @ObservationIgnored private var isOver = false
     /// The wait for the sheet to stand whole.
@@ -78,7 +81,8 @@ final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
         sent = nil
         hasLedOn = false
         owed = nil
-        yielded = nil
+        // Another request's sheet that yielded with its request out is still owed that request's answer.
+        yielded[standing.id] = nil
         isOver = false
         presented = standing
         return true
@@ -111,10 +115,9 @@ final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
     func leadOn(sheetDownFor id: Standing.ID, named name: String, showing request: SentRequest) {
         if isOver {
             logger.info(.coaches, "The session had ended when \(name) went through; leading nowhere")
-        } else if let yielded, yielded.id == id {
-            self.yielded = nil
+        } else if let standing = yielded.removeValue(forKey: id) {
             logger.info(.coaches, "The sheet of \(name) had yielded to another screen when it went through; leading nowhere")
-            yielded.ledNowhere()
+            standing.ledNowhere()
         } else {
             logger.info(.coaches, "The sheet of \(name) was down when it went through; leading on")
             leadsOn(request)
@@ -150,6 +153,12 @@ final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
         close(yielding: true)
     }
 
+    /// The request under `id` came to nothing (refused, or never sent): a sheet that yielded while it was
+    /// out waits for no answer of it, and lets go of what stood on it.
+    func forget(yielded id: Standing.ID) {
+        yielded[id] = nil
+    }
+
     /// The view's word that the sheet has gone from the screen: a caller who waits to be led on is, when this
     /// call has returned, not within it.
     func sheetGone() {
@@ -167,7 +176,7 @@ final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
         presented = nil
         sent = nil
         owed = nil
-        yielded = nil
+        yielded = [:]
         hasLedOn = false
         isOver = true
     }
@@ -183,7 +192,7 @@ final class RequestSheetHost<Standing: RequestSheetStanding>: SessionObserver {
         leaving?.cancel()
         leaving = nil
         guard let sent else {
-            if yielding { yielded = standing }
+            if yielding, standing.isOut { yielded[standing.id] = standing }
             return standing.sheetClosedUnsent()
         }
         logger.info(.coaches, "The sent page of \(standing.logName) closed")

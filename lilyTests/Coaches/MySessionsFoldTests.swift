@@ -16,6 +16,7 @@ struct MySessionsFoldTests {
     private func makeViewModel() -> MySessionsViewModel {
         MySessionsViewModel(store: harness.myBookings,
                             writer: harness.writer,
+                            words: harness.words,
                             logger: harness.logger,
                             now: { [clock] in clock.now })
     }

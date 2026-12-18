@@ -35,9 +35,4 @@ extension TournamentDetailViewModel {
             logger.debug(.cache, "Tournament \(destination.id) opens with no cached detail to show")
         }
     }
-
-    /// The chat opener shared with the event detail: fetch, remap a missing room, place a member room in Mine.
-    private var roomOpener: RoomChatOpener {
-        RoomChatOpener(groupRepository: groupRepository, myGroups: myGroups)
-    }
 }

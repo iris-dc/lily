@@ -34,6 +34,7 @@ struct CoordinateTests {
 
     /// A spot kept rounded is recognised as the one it was rounded from whichever way a half went: 18.615 is
     /// 18.61 by this device's arithmetic and 18.62 by the backend's, and both lie within the grain of it.
+    /// Rounding moves a component half a step at most, so the cell beside either is another spot.
     @Test func aRoundedSpotLiesWithinTheGrainOfTheOneItCameFrom() {
         let sent = Coordinate(latitude: 54.3521, longitude: 18.615)
         #expect(sent.rounded(toDecimals: 2) == Coordinate(latitude: 54.35, longitude: 18.61))
@@ -41,7 +42,23 @@ struct CoordinateTests {
         #expect(Coordinate(latitude: 54.35, longitude: 18.62).isWithinGrain(ofDecimals: 2, from: sent))
         #expect(sent.isWithinGrain(ofDecimals: 2, from: sent))
         #expect(!Coordinate(latitude: 54.35, longitude: 18.63).isWithinGrain(ofDecimals: 2, from: sent))
-        #expect(!Coordinate(latitude: 54.37, longitude: 18.62).isWithinGrain(ofDecimals: 2, from: sent))
+        #expect(!Coordinate(latitude: 54.35, longitude: 18.60).isWithinGrain(ofDecimals: 2, from: sent))
+        #expect(!Coordinate(latitude: 54.36, longitude: 18.62).isWithinGrain(ofDecimals: 2, from: sent), "0.0079 of a degree")
+        #expect(!Coordinate(latitude: 54.34, longitude: 18.61).isWithinGrain(ofDecimals: 2, from: sent))
+    }
+
+    /// Halves on both sides of zero and at every place: each is within the grain of its two neighbours and of
+    /// nothing further.
+    @Test(arguments: [(0.125, 2), (-0.125, 2), (-33.86785, 4), (179.5, 0)])
+    func aHalfLiesWithinTheGrainOfBothItsNeighbours(half: Double, decimals: Int) {
+        let step = pow(10.0, -Double(decimals))
+        let sent = Coordinate(latitude: half, longitude: half)
+        func stored(_ steps: Double) -> Coordinate { Coordinate(latitude: half + steps * step, longitude: half) }
+
+        #expect(stored(0.5).isWithinGrain(ofDecimals: decimals, from: sent))
+        #expect(stored(-0.5).isWithinGrain(ofDecimals: decimals, from: sent))
+        #expect(!stored(0.6).isWithinGrain(ofDecimals: decimals, from: sent))
+        #expect(!stored(-0.6).isWithinGrain(ofDecimals: decimals, from: sent))
     }
 
     /// The cards' one distance rule: meters from the user's position, and nothing while that is unknown.

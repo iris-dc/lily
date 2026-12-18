@@ -30,7 +30,9 @@ source files live at this level; the five subdirectories below hold them.
   2026-12-06, of the people the mock coaches world names (the shared
   history from the event and tournament mocks, the bios from `MockUserFixtures`) and conversations as its direct groups;
   `ConversationStarter` (2026-12-06), which sends `startConversation` through a `WriteGate`, repeats one
-  `TRY_AGAIN`, puts the conversation into `MyGroupsStore` and reports a failure to the popup.
+  `TRY_AGAIN`, puts the conversation into `MyGroupsStore` and reports a failure to the popup; since 2026-12-18, the
+  fixes before the merge, it keeps nothing of a conversation answered after the caller's session (no insert into Mine,
+  `nil` back), by the shell's place check (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`).
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `UserProfileViewModel`: `State` (loading, loaded, failed),
   `canMessage` (chat on, signed in, not yourself, standalone context), single-flight `message()` through
   `ConversationStarting` (its own `WriteGate` until 2026-12-06),

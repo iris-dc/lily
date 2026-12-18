@@ -167,10 +167,21 @@ final class MockGroupRepository: GroupRepository {
         return marker
     }
 
-    /// A new line in the room: the group's last message moves to it, as the backend's bookkeeping does after a send.
+    /// A new line in the room: the group's last message moves to it, as the backend's bookkeeping does after a
+    /// send, and the room reads unread for the caller until their marker reaches it. The backend judges that by
+    /// the two ids alone, whoever sent the line: a sender's own plain send moves no marker.
     func noteMessage(_ message: ChatMessage, in groupID: String) {
         guard let moved = find(groupID)?.noting(message) else { return }
-        _ = store(moved)
+        guard let membership = moved.membership else {
+            _ = store(moved)
+            return
+        }
+        let unread = (moved.lastMessageId ?? "") > (membership.lastReadMessageId ?? "")
+        let judged = GroupMembership(role: membership.role,
+                                     joinedAt: membership.joinedAt,
+                                     lastReadMessageId: membership.lastReadMessageId,
+                                     hasUnread: unread)
+        _ = store(moved.updatingMembership(judged, memberCount: moved.memberCount))
     }
 
     private func admit(_ group: SportGroup, via: String) throws -> SportGroup {

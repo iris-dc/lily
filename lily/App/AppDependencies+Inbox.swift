@@ -18,6 +18,7 @@ extension AppDependencies {
                        bookingNotices: bookingNotices,
                        packNotices: packNotices,
                        identity: identity,
+                       places: places,
                        navigation: navigation,
                        errorCenter: errorCenter,
                        logger: logger)

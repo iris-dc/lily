@@ -14,7 +14,10 @@ protocol RequestSheetRaising: AnyObject {
     /// `request`, sent from `form`, went through: its sheet says so with `sent`, and the caller is led on from
     /// there. With that sheet down, see `leadOn(with:)`.
     func say(_ sent: RequestSentModel, of request: BookingRequest, on form: CoachScheduleViewModel)
-    /// A request went through whose sheet was down by then: the caller is led on at once, unless the sheet
-    /// had yielded to a screen they asked for, which leads nowhere and has the page told so.
-    func leadOn(with booking: Booking)
+    /// `request` went through, as `booking`, with its sheet down by then: the caller is led on at once, unless
+    /// the sheet had yielded to a screen they asked for, which leads nowhere and has the page told so.
+    func leadOn(with booking: Booking, of request: BookingRequest)
+    /// `request` came to nothing: it was refused, or its sheet went down before it was sent. A sheet that
+    /// yielded while it was out waits for no answer of it.
+    func cameToNothing(_ request: BookingRequest)
 }

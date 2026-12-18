@@ -17,8 +17,9 @@ typed failure; `BackendErrorCode.appError` and `APIClient.send(_:failingWith:)` 
 `LostRace`, `WriteGate` and `CreateFlow` (Networking) are the rules every backend
 call follows; `ContentFreshness`, `ChangeTracker` and `StoreLoader` (Changes) decide when a cached answer is reused;
 `RealtimeSessionController` (Realtime) is the one realtime connection; `AppNavigation` (Navigation) the one navigation
-state; `AppLocale` and `localized(_:)` (Localization) the one way copy is read; `LayoutMode` (UI/Layout) how every
-adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
+state, with `PlaceKeeping` the one check around a wait whose answer opens a screen (2026-12-18); `AppLocale`
+and `localized(_:)` (Localization) the one way copy is read; `LayoutMode` (UI/Layout) how every adaptive view
+decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
 
 ## Subdirectories & Boundaries
 
@@ -38,7 +39,9 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   the coaches contact plan) a load may be made `quietly` (`loadIfStale(quietly:fetch:apply:)`,
   `reload(quietly:fetch:apply:)`): its failure is logged and kept, and told by the next call that is not quiet,
   unless a load succeeded first; the packs of sessions are read that way for a title's count and beside a
-  screen that shows something else.
+  screen that shows something else. Since 2026-12-18 `AppStays` counts the times the app went to the
+  background, told by the root view: a copy read in an earlier stay is older than the app's last return, so
+  a screen that writes on a copy holds the stay it read in against the stay it is in.
 - Concurrency: [`./Concurrency/EGM.md`](./Concurrency/EGM.md) - seven helpers (six until 2026-12-11, Phase 2)
   giving async code its cancellation and ordering rules: `Deadline`, `HeadStart`, `SingleFlight`, `SlotGate`,
   `DetachedWork`, the injectable `Sleep`, and `MomentaryFlag` (2026-12-11, Phase 2), a flag that comes down by
@@ -64,7 +67,14 @@ adaptive view decides. The unit suites live under `lilyTests/<Area>` (`./scripts
   depend on, framework-free coordinate types, and the CoreLocation, cached and mock services.
 - Logging: [`./Logging/EGM.md`](./Logging/EGM.md) - the one log facade (`Logging`, `LogCategory`) and the `os`
   conformer the composition root installs; ids only, never secrets.
-- Navigation: [`./Navigation/EGM.md`](./Navigation/EGM.md) - `AppNavigation`: the selected tab, the Home and Chats
+- Navigation: [`./Navigation/EGM.md`](./Navigation/EGM.md) - since 2026-12-18 with two children,
+  [`./Navigation/Interfaces/EGM.md`](./Navigation/Interfaces/EGM.md) (`PlaceKeeping`, `StandingPlace`: who asked
+  for a screen and what they were looking at, taken before a wait and held against what stands once it
+  answers) and [`./Navigation/Implementations/EGM.md`](./Navigation/Implementations/EGM.md) (`ShellPlaceKeeper`
+  over the identity and the shell's generation, tab, stack, pane and profile sheet; `NoPlace`, the fail-closed
+  default, which opens nothing and logs it); `AppNavigation+Place.swift` holds what they read of the shell
+  (`shownPath`, `showsCoachesRoot`) and `showCoachesRootUnlessShown(_:)`.
+  `AppNavigation`: the selected tab, the Home and Chats
   paths (and, bound by their roots for the tab bar's fade, Explore's and, since 2026-12-06, the Coaches stack's,
   with the pane the Coaches root shows and, since 2026-12-07, the landing on that root from elsewhere,
   `showCoaches(_:)`, which starts a new stack when pages were pushed and keeps the tab bar whole until the root

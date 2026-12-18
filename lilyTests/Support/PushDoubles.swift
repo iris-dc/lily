@@ -76,6 +76,8 @@ final class PushHarness {
     let clock = DateClock(PushHarness.now)
     /// What the coordinator registers as the device's language; a test changes it to see a registration repeated.
     var languageCode = "en"
+    /// The session check a tap waits for; answered already unless a test hands in a session's own.
+    var confirmSession: () async -> Void = {}
     let errorCenter: ErrorCenter
     /// Built with the harness, so the relay's tap handler is set before a test taps.
     private(set) lazy var coordinator: PushCoordinator = makeCoordinator()
@@ -100,6 +102,7 @@ final class PushHarness {
                         devices: devices ?? self.devices,
                         preferences: preferences,
                         identity: identity,
+                        confirmSession: { [weak self] in await self?.confirmSession() },
                         opener: makeOpener(),
                         tournamentOpener: makeTournamentOpener(),
                         relay: relay ?? self.relay,
@@ -114,6 +117,7 @@ final class PushHarness {
     func makeOpener() -> EventOpener {
         EventOpener(events: events,
                     navigation: navigation,
+                    places: ShellPlaceKeeper(over: navigation, identity: identity, logger: logger),
                     errorCenter: errorCenter,
                     logger: logger)
     }
@@ -121,6 +125,7 @@ final class PushHarness {
     func makeTournamentOpener() -> TournamentOpener {
         TournamentOpener(tournaments: tournaments,
                          navigation: navigation,
+                         places: ShellPlaceKeeper(over: navigation, identity: identity, logger: logger),
                          errorCenter: errorCenter,
                          logger: logger)
     }

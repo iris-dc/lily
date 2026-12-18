@@ -78,7 +78,7 @@ struct CoachLinkRouterTests {
         let dependencies = makeMockDependencies()
         dependencies.sessionController.continueAsGuest()
 
-        #expect(dependencies.receiveLink(Self.marta))
+        #expect(await dependencies.openLink(Self.marta))
 
         #expect(dependencies.navigation.selectedTab == .coaches && dependencies.navigation.coachesSegment == .find)
         #expect(dependencies.navigation.coachesPath == NavigationPath([Self.martaPage]))
@@ -94,11 +94,11 @@ struct CoachLinkRouterTests {
     @Test func aSignedInCallerIsShownTheCoachAndAnInviteLinkKeepsItsRouter() async {
         let dependencies = await makeSignedInMockDependencies()
 
-        #expect(dependencies.receiveLink(Self.invite))
+        #expect(await dependencies.openLink(Self.invite))
         #expect(dependencies.inviteLinks.pending?.link.token == "abcdefghijklmnopqrstuv")
         #expect(dependencies.navigation.coachesPath.isEmpty, "an invite link is no coach link")
 
-        #expect(dependencies.receiveLink(Self.marta))
+        #expect(await dependencies.openLink(Self.marta))
         #expect(dependencies.navigation.selectedTab == .coaches)
         #expect(dependencies.navigation.coachesPath == NavigationPath([Self.martaPage]))
         #expect(dependencies.inviteLinks.pending != nil, "the waiting invite link keeps its sheet")
@@ -107,10 +107,13 @@ struct CoachLinkRouterTests {
         #expect(page.coach?.id == MockCoachFixtures.martaID && page.booking == .open)
     }
 
-    /// `-open-url` hands the link over as a universal link would: the launch stands on the coach's page.
-    @Test func aDebugLaunchOpensTheCoachsPage() {
+    /// `-open-url` hands the link over as a universal link would: once the session check has answered, the
+    /// launch stands on the coach's page.
+    @Test func aDebugLaunchOpensTheCoachsPage() async {
         let dependencies = makeMockDependencies(extraArguments: [AppConfig.LaunchArguments.openURL,
                                                                  Self.marta.absoluteString])
+        #expect(dependencies.navigation.coachesPath.isEmpty, "the link waits for the session check")
+        await settle(until: { !dependencies.navigation.coachesPath.isEmpty })
 
         #expect(dependencies.navigation.selectedTab == .coaches)
         #expect(dependencies.navigation.coachesPath == NavigationPath([Self.martaPage]))
@@ -122,7 +125,7 @@ struct CoachLinkRouterTests {
         let dependencies = await makeSignedInMockDependencies()
         let nobody = try #require(URL(string: "https://iskra.red/coach/nobody"))
 
-        #expect(dependencies.receiveLink(nobody))
+        #expect(await dependencies.openLink(nobody))
         let page = dependencies.makeCoachPageViewModel(for: CoachDestination(id: "nobody"))
         await page.load()
 

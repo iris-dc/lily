@@ -19,6 +19,8 @@ struct CoachScheduleBar: View {
     var buttonIdentifier = AccessibilityIdentifiers.coachScheduleContinue
     /// What the page says of the chosen session under its hours; `nil` says nothing.
     var note: String?
+    /// The page cannot go on yet, whatever is chosen, and says why in its note: the button is off.
+    var isHeldBack = false
     let onContinue: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -63,7 +65,7 @@ struct CoachScheduleBar: View {
     private var proceed: some View {
         Button(title, action: onContinue)
             .lilyProminentButton()
-            .disabled(start == nil)
+            .disabled(start == nil || isHeldBack)
             .accessibilityIdentifier(buttonIdentifier)
     }
 }

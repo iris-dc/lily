@@ -38,6 +38,8 @@ final class AppDependencies {
     /// The currency prices are typed in and the price cap is judged in; see `AppDependencies+Currency.swift`.
     let currency: CurrencyStore
     let eventChanges = ChangeTracker()
+    /// Counts the app's stays in the foreground; the root view tells it. See `AppStays`.
+    let stays = AppStays()
     /// Groups, chat, inbox and moderation collaborators; see `AppDependencies+Groups.swift`.
     let groups: GroupDependencies
     /// The coaches, own-coach and bookings boundaries; see `AppDependencies+Coaches.swift`.
@@ -61,6 +63,8 @@ final class AppDependencies {
     /// The Home and Explore lists, kept for the app's lifetime (`ShellLists`); lazy because the factories read the
     /// stores above, built at the end of `init`, where it registers as a session observer.
     private(set) lazy var lists: ShellLists = makeShellLists()
+    /// What Home reads when it shows, in a task of its own; see `AppDependencies+Shell.swift`.
+    private(set) lazy var homeLoads = makeHomeLoads()
     /// What puts the system's share sheet up for every share control: one for the app's lifetime, so the
     /// environment it is handed down in never changes.
     private(set) lazy var sharePresenter: any SharePresenting = SharePresenter(stage: WindowShareStage(), logger: logger)
@@ -124,6 +128,7 @@ final class AppDependencies {
                                      events: eventRepository,
                                      tournaments: groupRepositories.tournaments,
                                      identity: identity,
+                                     confirmSession: { [sessionController] in await sessionController.restore() },
                                      navigation: navigation,
                                      errorCenter: errorCenter,
                                      defaults: defaults,

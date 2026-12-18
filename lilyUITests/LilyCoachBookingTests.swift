@@ -24,10 +24,11 @@ enum CoachBookingIDs {
     static let messagePrefix = "session-message-"
 }
 
-/// Booking a session against the mock world: the schedule page with its week grid, the request sheet and the page
-/// it turns into once the request was sent, My sessions with its next session, its sections and the two ways a
-/// booking is cancelled, and a session's own page. "Called off" and "Past" stand folded to their headings: a walk
-/// opens one (`openSessionsFold`) before it looks for a card there.
+/// Booking against the mock world: the schedule page with its week grid, the request sheet and the page it turns
+/// into once the request was sent, a request withdrawn, a coach without a venue, and the session packs a player
+/// asks for and holds. What was booked is walked in `LilyCoachSessionsTests`: two classes, so that each fits a
+/// CI shard (`UI_SHARDS` in `scripts/ci.sh`). "Called off" stands folded to its heading: a walk opens it
+/// (`calledOffSession(with:)`) before it looks for a card there.
 final class LilyCoachBookingTests: LilyUITestCase {
     /// A free start is chosen on the grid and asked for with a note; the sheet says the request was sent, and
     /// after Done it stands under "Waiting for approval" on the tab's root; withdrawing the request, which asks
@@ -100,69 +101,6 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(waitUntil(offer, holds: "label CONTAINS %@", "Extended session"), "the picked offer is on the control")
     }
 
-    /// My sessions shows the next confirmed session on a card of its own over what waits, what is confirmed and
-    /// what is over; a confirmed session asks before it is cancelled, the one after it then takes the card, a
-    /// finished one offers Rate, and a card opens the session's own page, whose header leads on to the coach's.
-    /// What stands over that card, the new time to answer, is another test's (`LilyCoachBookingTests+ToAnswer.swift`).
-    @MainActor
-    func testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling() {
-        tapSignInWithApple()
-        openMySessions()
-        for section in [CoachBookingIDs.waiting, CoachBookingIDs.upcoming, CoachBookingIDs.past] {
-            XCTAssertTrue(app.descendants(matching: .any)[section].waitForExistence(timeout: 10), "\(section) is shown")
-        }
-        XCTAssertTrue(session(with: "Marta Kowalska", in: CoachBookingIDs.waiting).exists, "the request with Marta waits")
-        let next = app.buttons[SessionPageIDs.nextOpen]
-        XCTAssertTrue(next.waitForExistence(timeout: 5), "the next confirmed session stands on a card of its own")
-        XCTAssertTrue(next.label.contains("Aylin Demir"), "naming its coach: \(next.label)")
-        let waiting = app.descendants(matching: .any)[CoachBookingIDs.waiting]
-        XCTAssertLessThan(next.frame.minY, waiting.frame.minY, "over the agenda's sections")
-
-        let confirmed = session(with: "Aylin Demir", in: CoachBookingIDs.upcoming)
-        XCTAssertTrue(confirmed.waitForExistence(timeout: 5), "the confirmed session is ahead")
-        let cancel = cancelButton(of: confirmed)
-        scrollUntilHittable(cancel, maxSwipes: 4)
-        XCTAssertEqual(cancel.label, "Cancel session")
-        cancel.tap()
-        confirm("Keep session")
-        XCTAssertTrue(confirmed.waitForExistence(timeout: 5), "kept: the session stays")
-        cancel.tap()
-        confirm("Cancel session")
-        XCTAssertTrue(confirmed.waitForNonExistence(timeout: 10), "a cancelled session is no longer ahead")
-        XCTAssertTrue(waitUntil(next, holds: "label CONTAINS %@", "Marta Kowalska"),
-                      "nor the next one: the confirmed session after it takes its card")
-        let cancelled = calledOffSession(with: "Aylin Demir")
-        scrollUntilHittable(cancelled, maxSwipes: 6)
-        openSessionsFold(SessionFoldIDs.past)
-        XCTAssertFalse(session(with: "Aylin Demir", in: CoachBookingIDs.past).exists, "next Saturday is not past")
-
-        let rate = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", CoachBookingIDs.ratePrefix)).firstMatch
-        scrollUntilHittable(rate, maxSwipes: 6)
-        rate.tap()
-        let star = app.buttons[CoachReviewIDs.star(1)]
-        XCTAssertTrue(star.waitForExistence(timeout: 5), "Rate opens the review sheet")
-        app.buttons[CoachReviewIDs.notNow].tap()
-        XCTAssertTrue(star.waitForNonExistence(timeout: 5), "Not now closes it")
-
-        XCTAssertTrue(cancelled.waitForExistence(timeout: 5))
-        scrollUntilHittable(cancelled, direction: .down, maxSwipes: 6)
-        cancelled.tap()
-        assertTheSessionsPageLeadsOnToItsCoach(named: "Aylin Demir", standing: "Cancelled")
-    }
-
-    /// A guest is offered My sessions and asked to sign in there; signed in, their sessions show.
-    @MainActor
-    func testAGuestIsAskedToSignInOnMySessions() {
-        relaunchAsGuest()
-        openMySessions()
-        XCTAssertTrue(app.staticTexts["You're browsing as a guest"].waitForExistence(timeout: 5), "a guest has no sessions")
-        XCTAssertFalse(app.descendants(matching: .any)[CoachBookingIDs.waiting].exists)
-
-        tapSignInWithApple()
-        XCTAssertTrue(app.descendants(matching: .any)[CoachBookingIDs.waiting].waitForExistence(timeout: 10),
-                      "signed in, the sessions load in place")
-    }
-
     /// Opens the Coaches tab, a coach's page from their card and the schedule behind "Book a session".
     @MainActor
     func openSchedule(of row: String, named name: String) {
@@ -213,33 +151,10 @@ final class LilyCoachBookingTests: LilyUITestCase {
         XCTAssertTrue(waitUntil(app.tabBars.buttons["Home"], holds: "isHittable == true"), "and over the whole tab bar")
     }
 
-    /// Opens the Coaches tab on My sessions. The pane's title counts what waits for the caller's answer once
-    /// their bookings are read ("My sessions · 1"), so the segment is found by the pane, not by one label.
-    @MainActor
-    func openMySessions() {
-        openCoachesTab()
-        showCoachPane(.mySessions)
-    }
-
     /// The grid's cells of one kind, in reading order.
     @MainActor
     private func slots(_ prefix: String, of type: XCUIElement.ElementType) -> XCUIElementQuery {
         app.descendants(matching: type).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
-    }
-
-    /// The card of the session with `coach` in one of the agenda's sections: the part of it that opens the session.
-    @MainActor
-    func session(with coach: String, in section: String) -> XCUIElement {
-        let cards = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", CoachBookingIDs.openPrefix, coach)
-        return app.descendants(matching: .any)[section].buttons.matching(cards).firstMatch
-    }
-
-    /// The card of the session with `coach` among the ones called off, whose section is opened by its heading
-    /// first: it stands folded until then.
-    @MainActor
-    func calledOffSession(with coach: String) -> XCUIElement {
-        openSessionsFold(SessionFoldIDs.calledOff)
-        return session(with: coach, in: CoachBookingIDs.calledOff)
     }
 
     /// The card of a request withdraws it only after the question, which names the request: kept, the request
@@ -257,12 +172,5 @@ final class LilyCoachBookingTests: LilyUITestCase {
         cancel.tap()
         confirm("Cancel request")
         XCTAssertTrue(request.waitForNonExistence(timeout: 10), "a withdrawn request no longer waits")
-    }
-
-    /// The cancel of the booking whose card `session` is: the two carry the booking's id.
-    @MainActor
-    private func cancelButton(of session: XCUIElement) -> XCUIElement {
-        let id = session.identifier.replacingOccurrences(of: CoachBookingIDs.openPrefix, with: "")
-        return app.buttons[CoachBookingIDs.cancelPrefix + id]
     }
 }

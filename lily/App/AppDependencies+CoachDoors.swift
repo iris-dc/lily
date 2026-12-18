@@ -21,4 +21,19 @@ extension AppDependencies {
                   logger: logger,
                   makeWizard: makeCoachWizardModel)
     }
+
+    /// The become-a-coach flow. With the coach stored the caller lands on the Coaching pane, at the tab's root,
+    /// under the flow's end, which offers the notification permission and leads on to the pane or to the
+    /// schedule over it, where single days are blocked. Each way out lands where it says: a link or a notice
+    /// may have taken the tab under the flow since the submit.
+    func makeCoachWizardModel() -> CoachWizardModel {
+        CoachWizardModel(editor: makeCoachProfileEditor(),
+                         logger: logger,
+                         notifications: makeNotificationsViewModel(),
+                         onDone: { [navigation] _ in navigation.showCoaches(.coaching) },
+                         onCoaching: { [navigation] in navigation.showCoachesRootUnlessShown(.coaching) },
+                         onSchedule: { [navigation] in
+                             navigation.showCoaches(.coaching, pushing: CoachingDestination.schedule)
+                         })
+    }
 }

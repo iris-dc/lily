@@ -79,9 +79,13 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   review sheet's one presentation (2026-12-06 and 2026-12-07); since 2026-12-12 (Phase 4) `MyPacksStore` of the
   caller's packs of sessions, one list per side (the packs asked for, the packs to coach), and `PackWriter` the one
   place a pack is written from; `AppNavigation` the
-  one navigation state; `AppLocale` the one process-wide locale.
+  one navigation state, and since 2026-12-18 `PlaceKeeping` (`ShellPlaceKeeper`, one built by the composition
+  root) the one check around a wait whose answer opens a screen: the answer is dropped unless the caller,
+  the shell's generation and, for a push, the place still stand; `AppLocale` the one process-wide locale.
 - **Session first.** The first frame shows the cached session from `SessionStore`; `restore()` verifies it with Cognito
-  once per process, and `ShellSync.run` and the tab loads join that check before loading anything for a user.
+  once per process, and `ShellSync.run` and the tab loads join that check before loading anything for a user;
+  since 2026-12-18 a link the app is opened with (`AppDependencies.openLink(_:)`) and a tapped notification
+  (`PushCoordinator.handleTap(_:)`) join it too before they open anything.
   Sign-out clears every `SessionObserver` (stores, caches, paths, snapshots) before the pool is told. A refresh token
   the pool refuses mid-session ends it like a sign-out (`CognitoAuthService.onSessionExpired` ->
   `SessionController.endExpiredSession()`), once, with the shared popup.

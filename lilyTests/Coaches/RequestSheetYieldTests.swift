@@ -60,6 +60,108 @@ struct RequestSheetYieldTests {
         #expect(sheet.presented?.form === viewModel && viewModel.request?.startsAt == Harness.saturdayAtNine)
     }
 
+    /// The request is out and its sheet has yielded when the caller comes back and continues with another
+    /// start: no second request is begun while the first is still to answer, so that answer finds no other
+    /// request's sheet to speak on. Once it has answered, the start chosen since is still the choice, and
+    /// Continue asks for it.
+    @Test func noSecondRequestIsBegunWhileTheFirstIsOut() async throws {
+        let viewModel = await makeRequesting()
+        let first = try #require(viewModel.request?.clientBookingId)
+        let submit = await send(viewModel)
+        sheet.yield()
+        sheet.sheetGone()
+
+        viewModel.tap(Harness.saturdayAtNine)
+        viewModel.beginRequest()
+        #expect(viewModel.request == nil && sheet.presented == nil, "the answer still to come is the first request's")
+        #expect(viewModel.awaitsItsRequest, "Continue is off, and the bar says why")
+
+        harness.writes.requestHold.release()
+        await submit.value
+        await drain()
+        #expect(sheet.sent == nil && viewModel.sent == nil && !viewModel.hasBooked && harness.booked.values.isEmpty)
+        #expect(harness.coaching.myBookings.booking(id: first)?.startsAt == Harness.tuesdayAtFour)
+        #expect(viewModel.selectedStart == Harness.saturdayAtNine && !viewModel.awaitsItsRequest, "the choice stays")
+
+        viewModel.beginRequest()
+        let second = try #require(viewModel.request)
+        #expect(second.clientBookingId != first && second.startsAt == Harness.saturdayAtNine)
+        #expect(sheet.presented?.form === viewModel && harness.bookings.requests.count == 1, "one request went out")
+    }
+
+    /// The request is out and its sheet has yielded when a request is begun on another page: the first
+    /// request's answer still leads nowhere, and leaves the sheet that stands by then alone.
+    @Test func aYieldedRequestsAnswerLeavesAnotherPagesSheetAlone() async {
+        let first = await makeRequesting()
+        let submit = await send(first)
+        sheet.yield()
+        sheet.sheetGone()
+        let other = await makeRequesting(Harness.saturdayAtNine)
+        #expect(sheet.presented?.form === other)
+
+        harness.writes.requestHold.release()
+        await submit.value
+        await drain()
+        #expect(harness.booked.values.isEmpty && harness.ledOnUnderSheet.values.isEmpty, "the caller stays where they are")
+        #expect(sheet.presented?.form === other && sheet.sent == nil && !first.hasBooked && other.request != nil)
+    }
+
+    /// Two pages each have a request out whose sheet yielded: each is remembered by itself, and neither
+    /// answer leads the caller anywhere.
+    @Test func twoRequestsThatYieldedAreEachOwedTheirOwnAnswer() async {
+        let first = await makeRequesting()
+        let submitFirst = await send(first)
+        sheet.yield()
+        let second = await makeRequesting(Harness.saturdayAtNine)
+        let submitSecond = Task { await second.submitRequest() }
+        await settle { second.isRequesting }
+        sheet.yield()
+        #expect(sheet.presented == nil && first.request == nil && second.request == nil)
+
+        harness.writes.requestHold.isEnabled = false
+        harness.writes.requestHold.release()
+        await submitFirst.value
+        await submitSecond.value
+        await drain()
+
+        #expect(harness.booked.values.isEmpty && harness.ledOnUnderSheet.values.isEmpty, "the caller stays where they went")
+        #expect(!first.hasBooked && !second.hasBooked && harness.bookings.requests.count == 2)
+        #expect(logger.count(in: .coaches, at: .info, mentioning: "had yielded to another screen") == 2)
+    }
+
+    /// A request that is refused after its sheet yielded is owed no answer any more: the host lets go of what
+    /// stood on that sheet, and with it of the page's model.
+    @Test func aYieldedRequestThatIsRefusedIsLetGo() async {
+        weak var page: CoachScheduleViewModel?
+        do {
+            let viewModel = await makeRequesting()
+            page = viewModel
+            harness.bookings.writeError = AppError.bookingLimit
+            let submit = await send(viewModel)
+            sheet.yield()
+            harness.writes.requestHold.release()
+            await submit.value
+            await drain()
+            #expect(harness.presentedError == .bookingLimit && !viewModel.isRequesting)
+        }
+        await drain()
+        #expect(page == nil, "nothing keeps the page whose request came to nothing")
+    }
+
+    /// A form that yields with nothing out is owed no answer: the host keeps nothing of it, nor of its page.
+    @Test func aFormThatYieldsWithNothingOutIsLetGo() async {
+        weak var page: CoachScheduleViewModel?
+        do {
+            let viewModel = await makeRequesting()
+            page = viewModel
+            sheet.yield()
+            sheet.sheetGone()
+            #expect(sheet.presented == nil && viewModel.request == nil && !viewModel.isRequesting)
+        }
+        await drain()
+        #expect(page == nil, "nothing keeps the page of a request that was never sent")
+    }
+
     /// A refusal that comes after the sheet yielded is still the popup's, once, and moves nobody either.
     @Test func aRefusalAfterItsSheetYieldedIsStillToldOnce() async {
         let viewModel = await makeRequesting()

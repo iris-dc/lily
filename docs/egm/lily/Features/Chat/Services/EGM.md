@@ -4,9 +4,19 @@ Source: `lily/Features/Chat/Services/`
 
 ## Overview
 
-Five main-actor service classes (four until 2026-12-11, Phase 2) between the chat screens, the realtime controller and the data layer, each depending on the protocols in [Interfaces](../Interfaces/EGM.md) (`ChatRepository`, `ChatHistoryCache`, `AttachmentCache`) and a `Logging` facade, never on a concrete repository, and `ImageFile`, the `nonisolated` enum that is the one decode of a picture file for a view (the tiles, the viewer, the preload and a draft's local file) and the one ImageIO downsampling recipe the upload side (`ImageEncoding`, [Implementations](../Implementations/EGM.md)) shares. `AttachmentLoader` turns a stored attachment into bytes on the device through the cache, refreshing expired presigned links and downloading each object once; `ChatCatchUp` brings cached rooms up to date over REST pages anchored on each room's `restWatermark` and refreshes polls when a page names a newer revision; `ChatHistoryClearer` runs the caller-only history clear and seats or drops the cached room on the backend's verdict; `ReadMarkerFlusher` pushes one room's read marker to the backend at a coalesced pace; `RoomMessageSender` (2026-12-11, Phase 2), the one `RoomMessageSending`, sends a message into a room for a screen that is not the room's chat, by the rules a chat on screen sends by. The types they move are in [Models](../Models/EGM.md); the repositories and caches they call in [Implementations](../Implementations/EGM.md). Only the clearer and, since 2026-12-11 (Phase 2), `RoomMessageSender` report a failure to the shared `ErrorCenter`; the others log. `RoomChatOpener` (2026-11-17) is the small value helper beside them, built inline by the event and tournament detail view models to open the room behind their surface: it fetches the room, remaps a `.groupNotFound` to the surface's own error and places a member room Mine lacks into Mine (a concrete `MyGroupsStore`, like the clearer's concrete collaborators). `MessageLinkOpener` (2026-12-03) is a second value helper (the other one until 2026-12-12), built by the transcript: it says where a link tapped in a message leads, the app's own invite link to its join sheet through the concrete `InviteLinkRouter`, since 2026-12-11 (Phase 2) a coach's share link to that coach's page through `CoachLinkOpening` (`lily/Features/Coaches/Interfaces`), any other address to the browser. `BookingSideReader` (2026-12-12, Phase 3) is the third, built by the composition root on each asking (`AppDependencies.bookingSides`): it says which side of a booking the caller reads one of its rows from, for the tap that opens the session over that side's pane, by the conversation's rows where one of them says and otherwise by what the app already holds of the caller's own bookings and coach (the `BookingsStore` and `CoachProfileStore` protocols of `lily/Features/Coaches/Interfaces`), with nothing asked of the backend.
+Five main-actor service classes (four until 2026-12-11, Phase 2) between the chat screens, the realtime controller and the data layer, each depending on the protocols in [Interfaces](../Interfaces/EGM.md) (`ChatRepository`, `ChatHistoryCache`, `AttachmentCache`) and a `Logging` facade, never on a concrete repository, and `ImageFile`, the `nonisolated` enum that is the one decode of a picture file for a view (the tiles, the viewer, the preload and a draft's local file) and the one ImageIO downsampling recipe the upload side (`ImageEncoding`, [Implementations](../Implementations/EGM.md)) shares. `AttachmentLoader` turns a stored attachment into bytes on the device through the cache, refreshing expired presigned links and downloading each object once; `ChatCatchUp` brings cached rooms up to date over REST pages anchored on each room's `restWatermark` and refreshes polls when a page names a newer revision; `ChatHistoryClearer` runs the caller-only history clear and seats or drops the cached room on the backend's verdict; `ReadMarkerFlusher` pushes one room's read marker to the backend at a coalesced pace; `RoomMessageSender` (2026-12-11, Phase 2), the one `RoomMessageSending`, sends a message into a room for a screen that is not the room's chat, by the rules a chat on screen sends by. The types they move are in [Models](../Models/EGM.md); the repositories and caches they call in [Implementations](../Implementations/EGM.md). Only the clearer and, since 2026-12-11 (Phase 2), `RoomMessageSender` report a failure to the shared `ErrorCenter`; the others log. `RoomChatOpener` (2026-11-17) is the small value helper beside them, built inline by the event and tournament detail view models (superseded 2026-12-18, the fixes before the merge: built by the composition root, `AppDependencies.makeRoomChatOpener()`, with the shell's place check, and handed to both) to open the room behind their surface: it fetches the room, remaps a `.groupNotFound` to the surface's own error and places a member room Mine lacks into Mine (a concrete `MyGroupsStore`, like the clearer's concrete collaborators). `MessageLinkOpener` (2026-12-03) is a second value helper (the other one until 2026-12-12), built by the transcript: it says where a link tapped in a message leads, the app's own invite link to its join sheet through the concrete `InviteLinkRouter`, since 2026-12-11 (Phase 2) a coach's share link to that coach's page through `CoachLinkOpening` (`lily/Features/Coaches/Interfaces`), any other address to the browser. `BookingSideReader` (2026-12-12, Phase 3) is the third, built by the composition root on each asking (`AppDependencies.bookingSides`): it says which side of a booking the caller reads one of its rows from, for the tap that opens the session over that side's pane, by the conversation's rows where one of them says and otherwise by what the app already holds of the caller's own bookings and coach (the `BookingsStore` and `CoachProfileStore` protocols of `lily/Features/Coaches/Interfaces`), with nothing asked of the backend.
 
 Citations are `[file:symbol]`, files relative to the repository root.
+
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/chat.md` and
+`docs/notes/inbox-people-and-push.md`, the entries of that date; the entries above that the fixes changed say so with
+the date). Two things were wrong. A message sent through `RoomMessageSender` (a first hello from "Request sent", a
+line from a session's page) left an unread dot on its own sender's room and a badge on the Chats tab, since the
+backend moves no marker for a sender's own send and flags the room for it: the read marker now follows the caller's
+own message into a room that held nothing unread, and stays where it is in a room with a line they have not seen. And
+`RoomChatOpener` placed the room it fetched into Mine for whoever was signed in by then: it is now built by the
+composition root with the shell's place check (`PlaceKeeping`, `lily/Core/Navigation/Interfaces`), and a room that
+answers after the caller's session is neither placed nor handed back. No file was added.
 
 ## Interface
 
@@ -17,12 +27,14 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `ChatHistoryClearer` (`final class`): `init(repository: any ChatRepository, cache: any ChatHistoryCache, outbox: ChatOutbox, realtime: RealtimeSessionController, unread: UnreadCenter, errorCenter: ErrorCenter, logger: any Logging)` (outbox, realtime, unread and errorCenter are concrete types); `clear(_ group: SportGroup) async -> ClearedHistory?` (the backend's verdict, or `nil` on failure or cancellation) [`lily/Features/Chat/Services/ChatHistoryClearer.swift`:`ChatHistoryClearer`, `clear(_:)`].
 - `ReadMarkerFlusher` (`final class`): `init(groupID: String, repository: any ChatRepository, cache: any ChatHistoryCache, unread: UnreadCenter, logger: any Logging, interval: TimeInterval = readMarkFlushInterval, now: () -> Date = { .now }, sleep: Sleep = systemSleep)`; `private(set) lastFlushedID: String?`, `private(set) lastFlushAt: Date?`, `onEpoch: ((Int) async -> Void)?`; `opened() async`, `noteRead()`, `flush() async`, `reset()` [`lily/Features/Chat/Services/ReadMarkerFlusher.swift`:`ReadMarkerFlusher`, `opened()`, `noteRead()`, `flush()`, `reset()`; `lily/Config/AppConfig+Chat.swift`:`readMarkFlushInterval`].
 - `ImageFile` (`nonisolated enum`): `Refusal: Error, Equatable, Sendable` (`notAPicture`, `overThePixelCap(width:height:)`); `static func load(_ url: URL, maxDimension: Int) async throws -> UIImage`; `static func declaredSize(of: CGImageSource) -> (width: Int, height: Int)?`; `static func downsampled(_ source: CGImageSource, maxDimension: Int) -> CGImage?`; `static func isWithinPixelCap(width: Int, height: Int) -> Bool` [`lily/Features/Chat/Services/ImageFile.swift`:`ImageFile`].
-- `RoomChatOpener` (`struct`, 2026-11-17): `init(groupRepository: any GroupRepository, myGroups: MyGroupsStore)`; `room(id: String, whenUnavailable: AppError) async throws -> SportGroup` [`lily/Features/Chat/Services/RoomChatOpener.swift`:`RoomChatOpener`].
+- `RoomChatOpener` (`struct`, 2026-11-17): `init(groupRepository: any GroupRepository, myGroups: MyGroupsStore)`; `room(id: String, whenUnavailable: AppError) async throws -> SportGroup` (superseded 2026-12-18, the fixes before the merge: the memberwise `init` is `RoomChatOpener(groupRepository:myGroups:places:)` and `room(id:whenUnavailable:)` answers `SportGroup?`; the entry of that date) [`lily/Features/Chat/Services/RoomChatOpener.swift`:`RoomChatOpener`].
 - `MessageLinkOpener` (`struct`, 2026-12-03): `let inviteLinks: InviteLinkRouter`, `var coachLinks: (any CoachLinkOpening)?` (2026-12-11, Phase 2: where a coach's share link leads, `nil` unless handed over; the memberwise `init` is `MessageLinkOpener(inviteLinks:coachLinks:logger:)` with `coachLinks` defaulting to `nil`), `let logger: any Logging`; `func takes(_ url: URL) -> Bool`, whether the app took the URL itself, `false` leaving it to the system [`lily/Features/Chat/Services/MessageLinkOpener.swift`:`MessageLinkOpener`, `takes(_:)`; `lily/Features/Coaches/Interfaces/CoachLinkOpening.swift`:`CoachLinkOpening`].
 - `RoomMessageSender` (`final class`, `RoomMessageSending`, 2026-12-11, Phase 2): `init(repository: any ChatRepository,
   cache: any ChatHistoryCache, activity: any RoomActivityRecorder, catchUp: ChatCatchUp, realtime:
   RealtimeSessionController, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration =
-  AppConfig.API.tryAgainDelay)` (`catchUp`, `realtime` and `errorCenter` are concrete types); `send(_ draft:
+  AppConfig.API.tryAgainDelay)` (`catchUp`, `realtime` and `errorCenter` are concrete types; superseded 2026-12-18,
+  the fixes before the merge: `unread: UnreadCenter`, concrete too, stands between `realtime` and `errorCenter`, the
+  entry of that date); `send(_ draft:
   MessageDraft, to group: SportGroup) async -> MessageSendOutcome`. The composition root builds one per asking,
   `AppDependencies.makeRoomMessageSender()`, with `myGroups` as `activity`
   [`lily/Features/Chat/Services/RoomMessageSender.swift`:`RoomMessageSender`, `send(_:to:)`;
@@ -37,6 +49,22 @@ Citations are `[file:symbol]`, files relative to the repository root.
   `lily/App/AppDependencies+BookingSide.swift`:`bookingSides`;
   `lily/Features/Coaches/Interfaces/BookingsStore.swift`:`BookingsStore`;
   `lily/Features/Coaches/Interfaces/CoachProfileStore.swift`:`CoachProfileStore`].
+- `RoomChatOpener` (2026-12-18, the fixes before the merge): `let groupRepository: any GroupRepository`, `let
+  myGroups: MyGroupsStore`, `let places: any PlaceKeeping`; the memberwise `init` is
+  `RoomChatOpener(groupRepository:myGroups:places:)`; `room(id: String, whenUnavailable: AppError) async throws ->
+  SportGroup?`, `nil` for a room that is no longer the caller's to open. The composition root builds one on each
+  asking, `AppDependencies.makeRoomChatOpener()`, over `groupRepository`, `myGroups` and `places`, and hands it to the
+  event's and the tournament's detail view models as `roomOpener`; neither builds it itself any more
+  [`lily/Features/Chat/Services/RoomChatOpener.swift`:`RoomChatOpener`, `room(id:whenUnavailable:)`;
+  `lily/App/AppDependencies+Events.swift`:`makeRoomChatOpener()`;
+  `lily/Core/Navigation/Interfaces/PlaceKeeping.swift`:`PlaceKeeping`].
+- `RoomMessageSender` (2026-12-18, the fixes before the merge): `init(repository: any ChatRepository, cache: any
+  ChatHistoryCache, activity: any RoomActivityRecorder, catchUp: ChatCatchUp, realtime: RealtimeSessionController,
+  unread: UnreadCenter, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration =
+  AppConfig.API.tryAgainDelay)`; `unread` is the app's one unread set, a concrete type ([State](../State/EGM.md)).
+  `send(_:to:)` keeps its signature and its three outcomes. `AppDependencies.makeRoomMessageSender()` passes
+  `unreadCenter` [`lily/Features/Chat/Services/RoomMessageSender.swift`:`RoomMessageSender`, `send(_:to:)`;
+  `lily/App/AppDependencies+Sessions.swift`:`makeRoomMessageSender()`].
 
 ## Invariants
 
@@ -52,7 +80,7 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `preloadRooms` warms the first `limit` of the groups handed to it (callers pass Mine's order, most recently active first) whose cached room's `hasHistory` is not true, one `loadNewest` each, at most `maxConcurrent` in flight; a room in `preloading` is never asked twice at once, a cancellation stays quiet and earns no wait, and a failure is stamped in `failedPreloads` so the room is not re-asked before `AppConfig.Chat.preloadRetryInterval` has passed by `now()`; nothing ever polls, and a warmed or opened room costs nothing on a later call. `ChatCatchUp: SessionObserver` only for this bookkeeping: `sessionDidEnd()` clears `preloading` and `failedPreloads` (the rooms themselves are the cache's to clear), registered in `GroupDependencies.sessionObservers` [`lily/Features/Chat/Services/ChatCatchUp.swift`:`preloadRooms(_:limit:maxConcurrent:)`, `isDueForPreload`, `preloadQuietly`, `sessionDidEnd()`; `lily/Config/AppConfig+Chat.swift`:`preloadedRoomCount`, `preloadRetryInterval`].
 - `ChatHistoryClearer.clear` calls the backend first and changes nothing locally when it throws (cancellation returns `nil` quietly, any other error is reported); on success it discards the room's outbox, then follows `cleared.hidden`: a hidden conversation is removed locally from realtime, any other room is seated at `historyFloor` and `channelEpoch` (a stub stored first when uncached) and marked read [`lily/Features/Chat/Services/ChatHistoryClearer.swift`:`clear(_:)`, `storeClearedRoom`].
 - `ReadMarkerFlusher` keeps at most one waiting task; `noteRead` schedules nothing when the shown id equals `lastFlushedID` and waits `max(interval - (now - lastFlushAt), 0)` (no earlier flush waits 0); a flush sends only the cache's `displayMaxID` at that moment (ids read in between are dropped) and skips a nil or already flushed id; `lastFlushAt` is stamped before the request and kept on failure, so the interval runs from the last attempt, while `lastFlushedID` is restored so the next attempt carries the id; a refusal is a warning log, never a popup; the deferred task clears its own slot before flushing, so the flush does not cancel the task running it [`lily/Features/Chat/Services/ReadMarkerFlusher.swift`:`noteRead()`, `flush()`].
-- `RoomChatOpener.room` rethrows exactly the fetch's `.groupNotFound` — the room gone, or private and the caller not in it — as the caller's `whenUnavailable` error; every other failure passes through unchanged; a room answered without membership is returned but never placed into Mine, and a member room enters Mine before the caller sees it only when Mine lacks it (its by-user index may still miss a room just entered; a held copy is never replaced and no change is recorded — opening a chat is a read, 2026-11-23) [`lily/Features/Chat/Services/RoomChatOpener.swift`:`room(id:whenUnavailable:)`].
+- `RoomChatOpener.room` rethrows exactly the fetch's `.groupNotFound` — the room gone, or private and the caller not in it — as the caller's `whenUnavailable` error; every other failure passes through unchanged; a room answered without membership is returned but never placed into Mine, and a member room enters Mine before the caller sees it only when Mine lacks it (its by-user index may still miss a room just entered; a held copy is never replaced and no change is recorded — opening a chat is a read, 2026-11-23; since 2026-12-18, the fixes before the merge, only for the caller who asked: a room that answers after their session is neither placed nor handed back, the entry of that date) [`lily/Features/Chat/Services/RoomChatOpener.swift`:`room(id:whenUnavailable:)`].
 - `MessageLinkOpener.takes` answers `true` for two links of the app's own, asked in this order since 2026-12-11 (Phase 2; until then only for the first). First the invite link that the router keeps: `GroupChatInviteLink(url:)` reads the URL and `InviteLinkRouter.receive(_:)` answers `true` (the system never hands an app its own universal link back, it would open the browser, so the app takes the tap and the root presents the join sheet); a URL that does not read as an invite link never reaches that router. Then, when `coachLinks` was handed over, whatever the invite router did not take is offered to `coachLinks.receive(_:)`, which answers `true` for a coach's share link in a build with coaches and shows that coach's page on the Coaches tab (`CoachLinkRouter`, `lily/Features/Coaches/Services`); an invite link the router did not keep is offered there too and left alone, being no coach's link. Everything else answers `false` after one info line: any other address, an invite link the router does not keep (a build without group chats), a coach's link in a build without coaches or where no `coachLinks` were handed over. No line names the address: an invite link's token is a secret. Known and accepted: a kept link clears `navigation.isProfilePresented`, so an invite link tapped in a chat shown inside the profile sheet closes that sheet, the root's join sheet taking its place [`lily/Features/Chat/Services/MessageLinkOpener.swift`:`takes(_:)`; `lily/Core/Navigation/InviteLinkRouter.swift`:`receive(_:)`; `lily/Features/Coaches/Services/CoachLinkRouter.swift`:`receive(_:)`].
 - `RoomMessageSender.send` (2026-12-11, Phase 2) carries the rules a chat on screen sends by (`ChatViewModel.perform`,
   `lily/Features/Chat/ViewModels/ChatViewModel+Send.swift`) for a sender with no transcript on screen. The two are
@@ -83,8 +111,11 @@ Citations are `[file:symbol]`, files relative to the repository root.
   message refused as one too many (the chat sets its `cooldownUntil`; the sender keeps no state between sends,
   answers `.failed(.rateLimited(retryAfter:))` and takes the next send as any other, so the outcome names the
   failure and the screen keeps its controls off for it), and the read marker, which it does not move, because
-  the caller has not seen the room (the chat's send calls `noteRead()`; the sender calls no `markRead` and writes
-  no `UnreadCenter`). No bubble stands for the message meanwhile: it writes no `ChatOutbox`. Outcomes: `.sent`
+  the caller has not seen the room (the chat's send calls `noteRead()`; the sender calls no `markRead` and writes no
+  `UnreadCenter`) (superseded 2026-12-18, the fixes before the merge: the marker follows the caller's own message into
+  a room that held nothing unread, where the sender writes `UnreadCenter` and asks one `markRead`; it stays where it
+  is in a room with a line the caller has not seen; the entry of that date). No bubble stands for the message
+  meanwhile: it writes no `ChatOutbox`. Outcomes: `.sent`
   when the gate's work went through or the read-back found the message; `.failed(AppError.wrapping(error))` when
   a failure was reported; `.dropped` when the gate ended on a cancellation, which is neither logged nor reported
   [`lily/Features/Chat/Services/RoomMessageSender.swift`:`RoomMessageSender`, `send(_:to:)`;
@@ -109,6 +140,44 @@ Citations are `[file:symbol]`, files relative to the repository root.
   `lily/Features/Chat/Models/ChatMessage+BookingSide.swift`:`bookingSide(of:reading:)`;
   `lily/Features/Coaches/Interfaces/BookingsStore.swift`:`booking(id:)`;
   `lily/Features/Coaches/Interfaces/CoachProfileStore.swift`:`isCoach`].
+- `RoomMessageSender` and the read marker (2026-12-18, the fixes before the merge). The sender's own message never
+  counts as unread to them. Before the send, `hadNothingUnread` is asked: the group as handed in is not flagged
+  (`!group.hasUnread`) and the unread set holds nothing for it (`!unread.hasUnread(groupID:)`). It is asked before,
+  since once the message is stored a list read meanwhile flags the room for it. After a send that went, and only then,
+  the message's id is the stored answer's, or, for a send settled by a read of the room, that of the cached room's
+  message under the draft's `clientMessageID`. With `hadNothingUnread` and an id, `followWithReadMarker(_:in:)` asks
+  `unread.followOwnMessage(groupID:messageID:)` ([State](../State/EGM.md)): on `true` the room reads as read up to the
+  message at once, and one `repository.markRead(groupID:messageID:)` goes out in a `Task` of its own, which the send
+  does not wait for, so the screen that sent is held no longer than its message; on `false` (a line reached the room
+  live while the message was on its way) the dot and the backend's marker stay where they are. A room with a line the
+  caller has not seen, by the list's flag or by the unread set, keeps its marker: they have not seen the room. A
+  marker request the backend refuses is a warning, never the popup, and changes no outcome; a cancelled one is quiet.
+  The backend's marker then stays behind and its list goes on flagging the room for the caller's own line, a flag this
+  device does not take while it remembers the message as read (`readIDs` in `UnreadCenter`, in memory, until the
+  session ends or the app is started again). (Since the last review of the same day the comment over
+  `followWithReadMarker` says the same: the room still reads as read here, by what the unread set noted, and only a
+  later launch's list flags it for the caller's own line. It said the next answer of the list would flag the room.) A
+  send that did not go moves no marker [`lily/Features/Chat/Services/RoomMessageSender.swift`:`send(_:to:)`,
+  `followWithReadMarker(_:in:)`; `lily/Features/Chat/State/UnreadCenter.swift`:`followOwnMessage(groupID:messageID:)`,
+  `isUnread`].
+- Open, and not built (2026-12-18, the fixes before the merge): the marker is moved by a plain `markRead` on the
+  device's word. `hadNothingUnread` knows only what this device was told, by its last list and by the live lines it
+  heard; a line that reached the room unseen by the device (realtime down, no list read since) is marked read by the
+  caller's next message from such a screen. The durable rule is the backend's: it follows an own post with the marker
+  only for a sender who had read up to the message before it. That is Laurel's to build; until then this stands. Not
+  confirmed on a device: it needs realtime to miss a line
+  [`lily/Features/Chat/Services/RoomMessageSender.swift`:`send(_:to:)`, `followWithReadMarker(_:in:)`].
+- `RoomChatOpener.room` (2026-12-18, the fixes before the merge) takes the place before the fetch (`places.stand()`)
+  and asks `places.isStillCaller(at:orDrop:)` after it, naming "Room <id>" as what is dropped: a room that answers
+  after the caller's session (a sign-out, another account, the same person in a new session) is nobody's here, Mine
+  being by then the next person's, so nothing is placed and `nil` is answered, for which both callers push nothing
+  (`openedRoom` stays `nil`). Only the caller is asked, not where they stand: what is pushed is the detail page's own
+  item, which goes with the page. The check stands after the fetch alone: a fetch that fails is thrown to the caller's
+  gate as before, `.groupNotFound` as `whenUnavailable`, whoever is signed in by then
+  [`lily/Features/Chat/Services/RoomChatOpener.swift`:`room(id:whenUnavailable:)`;
+  `lily/Core/Navigation/Interfaces/PlaceKeeping.swift`:`stand()`, `isStillCaller(at:orDrop:)`;
+  `lily/Features/Events/ViewModels/EventDetailViewModel.swift`:`openChat()`;
+  `lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Actions.swift`:`openChat()`].
 
 ## Side Effects
 
@@ -119,7 +188,7 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `ChatHistoryClearer`: `repository.clearHistory(groupID:)`; `outbox.discardAll(in:)`; `realtime.removeGroupLocally(_:reason:)` when hidden, else `cache.store` and `cache.update` with `applyCleared(floor:epoch:)` and `unread.markRead(groupID:)`; logs `.chat` at info ("Chat history cleared for group <id> (hidden: <bool>)") and a failure at `AppError.chatLogLevel(for:)`, which it also hands to `errorCenter.report(error)` [`lily/Features/Chat/Services/ChatHistoryClearer.swift`:`clear(_:)`].
 - `ReadMarkerFlusher`: `repository.markRead(groupID:messageID:)`, then `onEpoch?(marker.channelEpoch)`; `unread.markRead(groupID:upTo:)` on `opened()` and every `noteRead()`; reads `cache.room(for:)?.displayMaxID` and `now()`; spawns one `Task` that awaits `sleep(.seconds(wait))`, cancelled by `flush()`; logs `.chat` at debug ("Read marker flushed") and warning ("Read marker failed") [`lily/Features/Chat/Services/ReadMarkerFlusher.swift`:`flush()`, `noteRead()`, `shownID`].
 - `ImageFile`: reads the file at `url` through `CGImageSourceCreateWithURL` (`kCGImageSourceShouldCache: false`) on a detached task; no logging of its own (the caller, `AttachmentImageLoad` in [Views](../Views/EGM.md), logs a header refused over the cap) [`lily/Features/Chat/Services/ImageFile.swift`:`ImageFile.load`].
-- `RoomChatOpener`: `groupRepository.group(id:)` and `myGroups.add(_:)`; no logging of its own (the callers' gates log and report) [`lily/Features/Chat/Services/RoomChatOpener.swift`:`room(id:whenUnavailable:)`].
+- `RoomChatOpener`: `groupRepository.group(id:)` and `myGroups.add(_:)`; no logging of its own (the callers' gates log and report; since 2026-12-18, the fixes before the merge, also `places.stand()` before the fetch and `places.isStillCaller(at:orDrop:)` after it, whose keeper logs a drop) [`lily/Features/Chat/Services/RoomChatOpener.swift`:`room(id:whenUnavailable:)`].
 - `MessageLinkOpener`: `inviteLinks.receive(_:)` for an invite link (the router's own state, its `.groups` lines and the profile sheet's flag); since 2026-12-11 (Phase 2) `coachLinks.receive(_:)` for whatever the invite router did not take (the coach router's own: `AppNavigation.showCoaches(.find, pushing: CoachDestination(id:))` and a `.coaches` info line, "Link to coach <id> opened their page", or "... ignored: coaches are switched off in this build"); and for everything it does not take one `.chat` info line, "A link in a message was opened in the browser"; the opening itself is the caller's (`messageLinkOpening` answers `.systemAction`) [`lily/Features/Chat/Services/MessageLinkOpener.swift`:`takes(_:)`; `lily/Features/Coaches/Services/CoachLinkRouter.swift`:`receive(_:)`].
 - `RoomMessageSender` (2026-12-11, Phase 2): `repository.send(groupID:_:)` (`POST /api/groups/{id}/messages` behind
   the remote repository; a second time only after a `TRY_AGAIN`); `cache.update(groupID:_:)` with `insert` and
@@ -130,7 +199,9 @@ Citations are `[file:symbol]`, files relative to the repository root.
   `WriteGate`, "Sending message <client message id> in group <group id> failed: <error>" at warning for a chat
   refusal, else at error; through `LostAnswer`, warning "... outcome unknown (<error>); reading back", info
   "... landed despite <error>; nothing to report" and warning "Could not read back after ...". Ids only: no
-  line carries the message's words. It holds no task and no state between sends
+  line carries the message's words. It holds no task and no state between sends (superseded 2026-12-18, the fixes
+  before the merge: it starts one unstructured `Task` for the read marker's request, which no send waits for, and
+  three more lines under `.chat`; still no state between sends; the entry of that date)
   [`lily/Features/Chat/Services/RoomMessageSender.swift`:`send(_:to:)`, `store(_:in:)`, `landed(_:in:what:despite:)`,
   `report(_:in:)`].
 - `BookingSideReader` (2026-12-12, Phase 3): reads `identity.currentUserID`, and for a row the conversation does
@@ -139,10 +210,22 @@ Citations are `[file:symbol]`, files relative to the repository root.
   debug, once per side settled past the room: "Booking <booking id> names no side in its conversation; read as
   the <booker | coach>", the booking's id and the side only
   [`lily/Features/Chat/Services/BookingSideReader.swift`:`side(reading:among:)`, `side(ofUntold:)`].
+- `RoomMessageSender` (2026-12-18, the fixes before the merge): beside what it did, it reads `group.hasUnread` and
+  `unread.hasUnread(groupID:)` before the send and `cache.room(for:)` after a send settled by a read;
+  `unread.followOwnMessage(groupID:messageID:)`, which writes the observed unread set the badge and the row dots read;
+  and `repository.markRead(groupID:messageID:)` (`PUT /api/groups/{id}/read` behind the remote repository) from one
+  unstructured `Task` that captures the repository and the logger, not the sender. Three more lines under `.chat`, ids
+  only: debug "Read marker of group <group id> follows the caller's own message <message id>", debug "Read marker kept
+  for group <group id>: a line arrived while message <message id> was sent", and warning "Read marker failed for group
+  <group id>: <error>". Nothing of the marker reaches `errorCenter`
+  [`lily/Features/Chat/Services/RoomMessageSender.swift`:`send(_:to:)`, `followWithReadMarker(_:in:)`].
+- `RoomChatOpener` (2026-12-18, the fixes before the merge): `places.stand()` and `places.isStillCaller(at:orDrop:)`;
+  the drop's line is the keeper's (`lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift`), the opener still
+  logs nothing itself [`lily/Features/Chat/Services/RoomChatOpener.swift`:`room(id:whenUnavailable:)`].
 
 ## Verification
 
-- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Chat`, `ImageFileTests` and `AttachmentLoaderSessionTests` included; `RoomChatOpener` is pinned through its callers in `lilyTests/Events/EventDetailRoomTests.swift` and `lilyTests/Tournaments/TournamentDetailLoadTests.swift`; `MessageLinkOpener` by `lilyTests/Chat/MessageLinkOpenerTests.swift`, 2026-12-03: `aWebAddressIsLeftToTheBrowserAndLoggedWithoutIt` (one `.chat` info line holding "opened in the browser", no line naming the address), `theAppsInviteLinkOpensItsJoinSheet` (the link pending, no `.chat` line, the token in no line) and `anInviteLinkInABuildWithoutGroupChatsGoesToTheBrowser`)
+- Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Chat`, `ImageFileTests` and `AttachmentLoaderSessionTests` included; `RoomChatOpener` is pinned through its callers in `lilyTests/Events/EventDetailRoomTests.swift` and `lilyTests/Tournaments/TournamentDetailLoadTests.swift` (and since 2026-12-18, the fixes before the merge, by itself in `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`, the entry of that date); `MessageLinkOpener` by `lilyTests/Chat/MessageLinkOpenerTests.swift`, 2026-12-03: `aWebAddressIsLeftToTheBrowserAndLoggedWithoutIt` (one `.chat` info line holding "opened in the browser", no line naming the address), `theAppsInviteLinkOpensItsJoinSheet` (the link pending, no `.chat` line, the token in no line) and `anInviteLinkInABuildWithoutGroupChatsGoesToTheBrowser`)
 - `MessageLinkOpener`'s coach links (2026-12-11, Phase 2), same suite, with a `CoachLinkRouter` handed over:
   `aCoachsShareLinkOpensTheirPageInTheApp` (from the Chats tab: the Coaches tab on Find with the coach's page as
   its path, nothing pending on the invite router, no `.chat` line, one `.coaches` info line naming the coach),
@@ -154,7 +237,9 @@ Citations are `[file:symbol]`, files relative to the repository root.
   `RoomMessageSenderTests`, over `RealtimeHarness` with `tryAgainDelay: .zero`.
   `aMessageIntoARoomNeverOpenedMovesItUpMineAndMovesNoReadMarker` (one send under the draft's id; no room cached
   afterwards, Mine's `lastMessageId` moved; no `markRead` and nothing unread; one info line holding "Message
-  sent" and the group; no popup, the words in no line), `aMessageIntoACachedRoomStandsInItsRows` (the row after
+  sent" and the group; no popup, the words in no line; superseded 2026-12-18, the fixes before the merge: the test is
+  `aMessageIntoARoomNeverOpenedMovesItUpMineAndTheReadMarkerFollowsIt` and expects one `markRead`, for the stored
+  message, and nothing unread), `aMessageIntoACachedRoomStandsInItsRows` (the row after
   the room's own, the watermark where it was), `aLostRaceIsRepeatedOnce` (two sends under one id, no popup),
   `anAnswerThatNeverCameIsSettledByTheFirstPageOfARoomNeverOpened` (`.network`, then one `newest`, the message
   found under the draft's id, one send, no popup, one info line holding "landed despite"),
@@ -187,3 +272,22 @@ Citations are `[file:symbol]`, files relative to the repository root.
   coach's side as its path). Not pinned by a test: the composition root's `bookingSides` (no unit test builds
   the reader through `AppDependencies`), and the log line's wording past that fragment. On screen the reader is
   walked only where a room's rows already say the side ([Views](../Views/EGM.md)).
+- `RoomMessageSender` and the read marker (2026-12-18, the fixes before the merge):
+  `lilyTests/Chat/RoomMessageSenderReadMarkerTests.swift`, suite `RoomMessageSenderReadMarkerTests`, over
+  `RealtimeHarness` with `tryAgainDelay: .zero` and the harness's unread set. `theSendersOwnMessageLeavesNoUnreadDot`
+  (one `markRead`, for the one message; one debug line holding "Read marker of group c follows"; a list read that
+  still flags the room for that line puts no dot on it and nothing in the unread set; no popup),
+  `aRoomWithALineTheCallerHasNotSeenKeepsItsMarkerAndItsDot` (by the word of the unread set, and, with no list read
+  yet, by the word of the conversation handed in: no `markRead`),
+  `aLineThatArrivedWhileTheMessageWasOnItsWayKeepsTheRoomUnread` (no `markRead`, the room unread, one debug line
+  holding "Read marker kept for group c"), `aListReadWhileTheMessageWasOnItsWayFlagsNothing` (the snapshot's flag goes
+  with the caller's own line), `theMarkerFollowsAMessageSettledByAReadOfTheRoom` (`.network`, then the room read: the
+  marker names the message found under the draft's id), `aRefusedMarkerIsAWarningAndTheMessageStillWent` (`.sent`, no
+  popup, one warning line holding "Read marker failed for group c") and `aMessageThatDidNotGoMovesNoMarker`. In
+  `RoomMessageSenderTests` the first case is re-pinned as
+  `aMessageIntoARoomNeverOpenedMovesItUpMineAndTheReadMarkerFollowsIt`. What the backend's flag is in the mock world:
+  `lilyTests/Chat/MockChatRepositoryRoomTests.swift`, `aSendLeavesTheRoomUnreadToItsSenderUntilTheirMarkerReachesIt`.
+  Not pinned by a test: the open point above (a line the device never heard of), and a cancelled marker request.
+- `RoomChatOpener` (2026-12-18, the fixes before the merge): `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`,
+  `aRoomAnsweredAfterTheCallersSessionIsNotKept` and `aRoomAnsweredForTheCallerWhoAskedIsPlacedAndHandedBack`; the
+  callers' suites named in the first entry build it with a place keeper. The gate: the merge gate of 2026-12-18.

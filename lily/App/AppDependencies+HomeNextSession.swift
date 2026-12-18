@@ -7,6 +7,7 @@ extension AppDependencies {
         HomeNextSessionViewModel(store: myBookings,
                                  identity: identity,
                                  messaging: makeSessionMessenger(),
+                                 places: places,
                                  navigation: navigation,
                                  logger: logger)
     }

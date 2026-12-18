@@ -97,6 +97,20 @@ changed: `RequestSheetRaising` and `PackSheetRaising`, through which the schedul
 the 'My sessions' window instead of smoothly hiding the panel" is why: the sheet has to outlive the page the
 request was made on, so that page cannot be what presents it.
 
+Since 2026-12-18 (the fixes before the merge, what the review of everything `main` lacked found;
+`docs/notes/coaches.md`, same date) one file is added, 23 in all, with two protocols, and four protocols changed.
+`BookingWordGating.swift` declares the one rule for a write that is the caller's word on a booking
+(`BookingWordGating`: a cancel, a decline, an approval, an answer to a proposed time, from a session's page and from
+the lists alike) and what the rule asks of the screen that holds the booking (`BookingHolding`: its copy with the stay
+of the app it was read in, and a read of that one booking). A page left open while the app was in the background wrote
+on the booking it had read before; now a copy from before the app's last return is read first, and nothing is written
+on one that could not be read or no longer stands as the caller saw it. `BookingsStore` is a `BookingHolding`.
+`PacksStore` counts the list answers a side has taken in (`listAnswers(as:)`) and `countSession` is told that count as
+the write was sent, so a session a list already holds is not counted on top of it. `RequestSheetRaising.leadOn` names
+the request beside its booking, since a request asked anew goes out under another id than the one its sheet knows it
+by, and both raising protocols have `cameToNothing(_:)`, by which a sheet that yielded while its request was out stops
+waiting for an answer that will not come.
+
 ## Interface
 
 - `[lily/Features/Coaches/Interfaces/CoachRepository.swift:CoachRepository]`: four `async throws` reads.
@@ -153,6 +167,8 @@ func moveSlots(bookingID: String, from day: CalendarDay, days: Int) async throws
 ```
 
 - `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore]`: `protocol BookingsStore: AnyObject, Observable`.
+  (Since 2026-12-18, the fixes before the merge: `protocol BookingsStore: AnyObject, Observable, BookingHolding`; the
+  item of that date at the end of this section.)
   Since 2026-12-13 (the corrections round) the two reads take `quietly:` (`loadIfStale()` and `reload()`
   until then), and an extension in the same file keeps the two spellings without it, which read aloud
   [`lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore.loadIfStale(quietly:)`,
@@ -472,6 +488,9 @@ func loadIfStale(as role: BookingRole, quietly: Bool) async
 func reload(as role: BookingRole, quietly: Bool) async
 func apply(_ pack: SessionPack)
 func countSession(_ booking: Booking, was before: Booking?, recordedAfter previous: Int)
+// superseded 2026-12-18, the fixes before the merge:
+//   func listAnswers(as role: BookingRole) -> Int
+//   func countSession(_ booking: Booking, was before: Booking?, sentAfter answers: Int, recordedAfter previous: Int)
 
 // extension PacksStore
 func loadIfStale(as role: BookingRole) async   // quietly: false
@@ -542,7 +561,11 @@ func openCard(for role: BookingRole, bookingID: String) async
   session request stands. Four requirements, none `async` and none throwing: `func raise(_ request:
   BookingRequest, on form: CoachScheduleViewModel) -> Bool`, `func takeDown(_ request: BookingRequest)`, `func
   say(_ sent: RequestSentModel, of request: BookingRequest, on form: CoachScheduleViewModel)` and `func
-  leadOn(with booking: Booking)`. Conformer: `RequestSheetHost` where `Standing == SessionRequestStanding`
+  leadOn(with booking: Booking)`.
+  (Superseded 2026-12-18, the fixes before the merge: five requirements; the fourth is `func leadOn(with booking:
+  Booking, of request: BookingRequest)` and the fifth `func cameToNothing(_ request: BookingRequest)`, so the citation
+  of `leadOn(with:)` below is superseded too; the item of that date at the end of this section.)
+  Conformer: `RequestSheetHost` where `Standing == SessionRequestStanding`
   ([`../State/EGM.md`](../State/EGM.md)); caller: `CoachScheduleViewModel`, which holds it as `sheet`
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). No extension gives a default
   [`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.raise(_:on:)`,
@@ -551,24 +574,72 @@ func openCard(for role: BookingRole, bookingID: String) async
   `lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.leadOn(with:)`].
 - `[lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising]` (2026-12-16, the improvements
   round: the request's sheet): `protocol PackSheetRaising: AnyObject`, where "Get a pack" stands, with one
-  requirement: `func say(_ pack: SessionPack, of request: PackRequestViewModel)`. Conformer: `RequestSheetHost`
+  requirement: `func say(_ pack: SessionPack, of request: PackRequestViewModel)`.
+  (Since 2026-12-18, the fixes before the merge, a second: `func cameToNothing(_ request: PackRequestViewModel)`; the
+  item of that date at the end of this section.)
+  Conformer: `RequestSheetHost`
   where `Standing == PackRequestViewModel` ([`../State/EGM.md`](../State/EGM.md)); caller:
   `PackRequestViewModel.submit()` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). Raising the sheet and taking
   it down are not behind the protocol: the coach's page calls the host itself
   ([`../Views/EGM.md`](../Views/EGM.md))
   [`lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.say(_:of:)`].
-- `[lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding]` (2026-12-16, the
-  improvements round: the request's sheet): `protocol RequestSheetStanding: Identifiable`, with `associatedtype
-  Sent`, what the sheet says once the request went through. Requirements: `var logName: String { get }`, `func
-  sentRequest(of sent: Sent) -> SentRequest` ([`../Models/EGM.md`](../Models/EGM.md)), `func
-  sheetClosedUnsent()`, `func ledNowhere()` and `func holdsSheet(saying sent: Sent) -> Bool`; one extension
-  gives `holdsSheet(saying:)` a default, `false`. Conformers: `SessionRequestStanding`
-  ([`../State/EGM.md`](../State/EGM.md); `Sent` is `RequestSentModel`) and `PackRequestViewModel`
-  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md); `Sent` is `SessionPack`). The one generic user is
-  `RequestSheetHost<Standing: RequestSheetStanding>`, with the view modifier that presents it
+- `[lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding]` (2026-12-16, the improvements
+  round: the request's sheet): `protocol RequestSheetStanding: Identifiable`, with `associatedtype Sent`, what the
+  sheet says once the request went through. Requirements: `var logName: String { get }`, `func sentRequest(of sent:
+  Sent) -> SentRequest` ([`../Models/EGM.md`](../Models/EGM.md)), `func sheetClosedUnsent()`, `func ledNowhere()` and
+  `func holdsSheet(saying sent: Sent) -> Bool`; one extension gives `holdsSheet(saying:)` a default, `false`.
+  Conformers: `SessionRequestStanding` ([`../State/EGM.md`](../State/EGM.md); `Sent` is `RequestSentModel`) and
+  `PackRequestViewModel` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md); `Sent` is `SessionPack`). The one generic
+  user is `RequestSheetHost<Standing: RequestSheetStanding>`, with the view modifier that presents it
   [`lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.logName`,
   `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.sentRequest(of:)`,
-  `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.holdsSheet(saying:)`].
+  `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.holdsSheet(saying:)`]. Since
+  2026-12-18, after the last review of the fixes before the merge, the protocol also asks `var isOut: Bool { get }`:
+  whether the request is out, or about to go out, so that its answer is still to come whatever becomes of its sheet.
+  `SessionRequestStanding` answers the page's `isRequesting`, `PackRequestViewModel` its own; the host keeps a form
+  that yields only while it holds ([`../State/EGM.md`](../State/EGM.md))
+  [`lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.isOut`].
+- `[lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingHolding]` (2026-12-18, the fixes before the merge:
+  a word is given only on what was asked): `@MainActor protocol BookingHolding: AnyObject`, a screen's own copy of a
+  booking as the rule asks for it. Two requirements: `func copy(of bookingID: String) -> BookingCopy?` and `func
+  read(_ bookingID: String) async`. On the main actor by name, since the bookings store's interface inherits it and is
+  conformed to outside the app's module. Conformers: `MyBookingsStore`, through `BookingsStore`
+  ([`../State/EGM.md`](../State/EGM.md)); `SessionPageViewModel` and `CoachingDashboardViewModel`, each by an
+  extension in its own file ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)); and in the tests `SpyBookingsStore`
+  (`lilyTests/Support/CoachScreenDoubles.swift`) and `BookingWordGateTests.Screen`. `BookingCopy` is
+  [`../Models/EGM.md`](../Models/EGM.md)'s
+  [`lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingHolding.copy(of:)`,
+  `lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingHolding.read(_:)`].
+- `[lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating]` (2026-12-18, the fixes before the
+  merge): `protocol BookingWordGating`. `var stay: Int { get }`; `func standing(of asked: Booking, about word:
+  BookingWord, in holder: any BookingHolding) async -> BookingStanding`; `func asksAgain(toCancel fresh: Booking,
+  after asked: Booking, at moment: Date) -> Bool`. No extension gives a default. Conformer: `BookingWordGate`
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)), handed out by the composition root as
+  `AppDependencies.bookingWords` (`lily/App/AppDependencies+Sessions.swift`); callers: `SessionPageViewModel`,
+  `MySessionsViewModel` and `CoachingDashboardViewModel`, each of which holds it as `words`. `BookingWord` and
+  `BookingStanding` are [`../Models/EGM.md`](../Models/EGM.md)'s
+  [`lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating.stay`,
+  `lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating.standing(of:about:in:)`,
+  `lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating.asksAgain(toCancel:after:at:)`].
+- `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore]` (2026-12-18, the fixes before the merge):
+  `protocol BookingsStore: AnyObject, Observable, BookingHolding`. No requirement of its own was added or changed; a
+  conformer now also answers `copy(of:)` and `read(_:)`.
+- `[lily/Features/Coaches/Interfaces/PacksStore.swift:PacksStore.listAnswers(as:)]` (2026-12-18, the fixes before the
+  merge: requests and packs): one requirement more, `func listAnswers(as role: BookingRole) -> Int`, and
+  `countSession` takes a fourth argument: `func countSession(_ booking: Booking, was before: Booking?, sentAfter
+  answers: Int, recordedAfter previous: Int)`. The other requirements and the extension's two reads are as they were.
+  Conformer: `MyPacksStore` ([`../State/EGM.md`](../State/EGM.md)); both are called by `BookingWriter` alone
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md))
+  [`lily/Features/Coaches/Interfaces/PacksStore.swift:PacksStore.countSession(_:was:sentAfter:recordedAfter:)`].
+- `[lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.leadOn(with:of:)]` (2026-12-18, the
+  fixes before the merge: requests and packs): five requirements. `func leadOn(with booking: Booking, of request:
+  BookingRequest)` stands where `leadOn(with:)` stood, and `func cameToNothing(_ request: BookingRequest)` is new;
+  `raise(_:on:)`, `takeDown(_:)` and `say(_:of:on:)` are as they were. On `PackSheetRaising`, `func cameToNothing(_
+  request: PackRequestViewModel)` is new beside `say(_:of:)`. Conformers and callers as before: `RequestSheetHost`
+  ([`../State/EGM.md`](../State/EGM.md)), `CoachScheduleViewModel.submitRequest()` and `PackRequestViewModel.submit()`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.cameToNothing`,
+  `lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.cameToNothing`].
 
 ## Invariants
 
@@ -977,6 +1048,9 @@ func openCard(for role: BookingRole, bookingID: String) async
   the side stays fresh for that one change, so its own booking costs it no read, and a read that could
   still miss the write cannot put the old count back. Its one caller is `BookingWriter`
   ([`../Implementations/EGM.md`](../Implementations/EGM.md)).
+  (Superseded 2026-12-18, the fixes before the merge: the booking is one its own write just made, the call carries the
+  side's `listAnswers` as the write was sent, and a side that took in a list since counts nothing and owes a read; the
+  item of that date at the end of this section.)
 - `[lily/Features/Coaches/Interfaces/PackWriting.swift:PackWriting]` (2026-12-12, Phase 4): every pack write a
   screen makes goes through here and is run as a booking write is: a `TRY_AGAIN` repeated once, an answer
   that was lost read back before anything is reported, the key event logged with ids only, the caller's packs
@@ -1091,6 +1165,8 @@ func openCard(for role: BookingRole, bookingID: String) async
   down: the caller is led on at once, unless the sheet had yielded to a screen they asked for, which leads
   nowhere and has the page told so. When the caller is led on, and that it is once, is the conformer's to keep
   ([`../State/EGM.md`](../State/EGM.md)).
+  (Since 2026-12-18, the fixes before the merge: `leadOn(with:of:)` names the request beside the booking, and a
+  request that came to nothing is told with `cameToNothing(_:)`; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.say(_:of:)]` (2026-12-16, the
   improvements round: the request's sheet): `request` went through: its sheet says so with `pack`, and the
   caller is led on from there; with that sheet down they are led on at once, unless it had yielded to a screen
@@ -1099,7 +1175,10 @@ func openCard(for role: BookingRole, bookingID: String) async
 - `[lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding]` (2026-12-16, the
   improvements round: the request's sheet): `id` is how the host knows whose sheet stands: a session's request
   by its `clientBookingId`, "Get a pack" by its model's own id, one per sheet whatever id its request goes out
-  under. `logName` names the request in a log line by its kind and the id it goes out under, and by nothing
+  under.
+  (Superseded 2026-12-18, the fixes before the merge, for a session's request: by the request's own `id`, which stays
+  when it is asked anew under another `clientBookingId`; `logName` still names the id it goes out under.)
+  `logName` names the request in a log line by its kind and the id it goes out under, and by nothing
   else. `sentRequest(of:)` is the request once it went through, as My sessions shows it: what a landing made for
   it carries. `sheetClosedUnsent()`: the sheet went down with the request still to send. `ledNowhere()`: the
   request went through and the caller is led nowhere, its sheet having yielded to a screen they asked for; what
@@ -1107,6 +1186,57 @@ func openCard(for role: BookingRole, bookingID: String) async
   cannot close yet, something written on it being on its way; `false` unless a conformer says otherwise
   [`lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.sheetClosedUnsent`,
   `lily/Features/Coaches/Interfaces/RequestSheetStanding.swift:RequestSheetStanding.ledNowhere`].
+- `[lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating]` (2026-12-18, the fixes before the
+  merge: a word is given only on what was asked): the one rule for a write that is the caller's word on a booking. The
+  word is for the booking as the caller saw it. What happened to it while the app was in the background reached the
+  screen by no notice, so a copy from before the app's last return is read first, and nothing is written when that
+  read fails; nor on a booking that no longer stands as the caller saw it. Nothing is read on the return itself: only
+  a word asks. `stay` is the stay the app is in, what a screen stamps a copy with as it asks the backend for it.
+  `standing(of:about:in:)` answers how `asked`, the booking as the caller saw it at the tap or when the question they
+  answered was raised, stands in `holder` for a word `about` it. `asksAgain(toCancel:after:at:)` answers what becomes
+  of a cancel's question whose booking moved behind it, to `fresh`: the question is put again only where its words
+  change, a request that became a session (`true`); where the same words would name another time the caller is told to
+  look again, through the popup, and where nothing is left to cancel the screen already shows why (`false` for both,
+  and a cancel is a new tap on what the screen then shows). Before this date the rule was a cancel's alone, each
+  screen compared its own copy with no thought for its age, and a question was put again word for word after a session
+  only moved in time, which read as a tap that did not register and whose second tap cancelled the moved session
+  [`lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating.standing(of:about:in:)`,
+  `lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating.asksAgain(toCancel:after:at:)`].
+- `[lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingHolding]` (2026-12-18, the fixes before the
+  merge): `copy(of:)` is the copy held now, with the stay of the app it was read in, and `nil` where none is held: a
+  page whose booking is gone, a list that no longer holds it. `read(_:)` reads the booking again (`GET
+  /api/bookings/{id}`), aloud, and takes the answer in place of the copy; it answers nothing, and the rule looks at
+  `copy(of:)` again to learn what came of it. A holder is the screen's own copy and nothing shared: the session's page
+  holds one booking, the bookings store the caller's as the person who booked, the Coaching pane's model the caller's
+  as the coach [`lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingHolding.copy(of:)`,
+  `lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingHolding.read(_:)`].
+- `[lily/Features/Coaches/Interfaces/BookingsStore.swift:BookingsStore]` (2026-12-18, the fixes before the merge): the
+  store holds each copy with the stay of the app it was read in and reads one again where a word on it asks
+  (`BookingHolding`). The staleness rules of its lists are as they were: nothing is read because the app came back.
+- `[lily/Features/Coaches/Interfaces/PacksStore.swift:PacksStore.countSession(_:was:sentAfter:recordedAfter:)]`
+  (2026-12-18, the fixes before the merge: requests and packs): what a pack has left is still the backend's count of
+  its sessions, but a write moves it here only where this device knows the booking to be that write's own doing; a
+  side is read again whenever a booking changed anywhere else, or changed here in a way the device cannot tell the
+  list from. `listAnswers(as:)` is how many list answers that side has taken in: what a write on a session notes
+  before it is sent. `countSession` is handed a booking as its own write just made it, beside the booking as it was
+  (`nil` for a request the caller's bookings did not hold), and counts the session as the booking now stands.
+  `answers` is that side's `listAnswers` when the write was sent: a list taken in since may hold the session already,
+  so the count is left alone and the side owes a read. `previous` is the change counter before the write's answer was
+  recorded; a side whose count was settled here stays fresh for that one change, so its own booking costs it no read.
+  What was wrong: a request answered again after the packs were read, and a list taken in while a request was out,
+  were each counted on top of a count that already held the session, so a pack's count was one off until its next read
+  [`lily/Features/Coaches/Interfaces/PacksStore.swift:PacksStore.listAnswers(as:)`].
+- `[lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.leadOn(with:of:)]` (2026-12-18, the
+  fixes before the merge: requests and packs): `leadOn(with:of:)` is for `request` that went through, as `booking`,
+  with its sheet down by then: the caller is led on at once, unless the sheet had yielded to a screen they asked for,
+  which leads nowhere and has the page told so. The request is named because its sheet is known by the request's own
+  `id`, which is no longer the booking's once a request was asked anew under another id
+  ([`../Models/EGM.md`](../Models/EGM.md), `BookingRequest`). `cameToNothing(_:)`: `request` came to nothing: it was
+  refused, or its sheet went down before it was sent; a sheet that yielded while it was out waits for no answer of it.
+  `PackSheetRaising.cameToNothing(_:)` is the same for a pack's request that was refused. Without the word a sheet
+  that yielded kept what stood on it, and through it the page's model, until the same id was raised again or the
+  session ended [`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.cameToNothing`,
+  `lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.cameToNothing`].
 
 ## Side Effects
 
@@ -1120,6 +1250,10 @@ func openCard(for role: BookingRole, bookingID: String) async
 - (2026-12-16, the improvements round: the request's sheet) Still none. The three protocols name effects of
   their conformers (a sheet raised and lowered, a landing made, a page told) and perform nothing here; the
   default of `RequestSheetStanding.holdsSheet(saying:)` answers `false` and does nothing.
+- (2026-12-18, the fixes before the merge) Still none. `BookingHolding.read(_:)` names a request and a report its
+  conformer makes, `BookingWordGating.asksAgain(toCancel:after:at:)` a popup its conformer raises,
+  `PacksStore.listAnswers(as:)` a count its conformer keeps, and `cameToNothing(_:)` something a host lets go of;
+  nothing is performed here.
 
 ## Verification
 
@@ -1404,3 +1538,32 @@ func openCard(for role: BookingRole, bookingID: String) async
     (`PackSheetHostTests.doneIsThenTheSheetsLeavingAlone`).
   - Known and left: both raising protocols name the view models themselves (`CoachScheduleViewModel`,
     `PackRequestViewModel`), not a protocol of the page.
+- (2026-12-18, the fixes before the merge) Under `./scripts/ci.sh unit`; the suites were read, not executed, in this
+  documentation pass, and the run is the merge gate of 2026-12-18.
+  - `BookingWordGating` and `BookingHolding`: `BookingWordGateTests` (`lilyTests/Coaches`, the real gate over a holder
+    of its own, `Screen`: `aCopyOfThisStayIsJudgedAsItIsHeldAndNothingIsRead`,
+    `aCopyFromBeforeTheAppWasAwayIsReadOnceAndJudgedAsItThenStands`, `aCopyThatCouldNotBeReadIsNotWrittenOn`,
+    `aBookingTheScreenHoldsNoMoreIsNotWrittenOn`, `aWordAboutAProposalIsHeldAgainstTheProposal`,
+    `aCancelsQuestionIsPutAgainOnlyWhereItsWordsChange`); and with the three real holders,
+    `MyBookingsStoreRereadTests` and `MySessionsCancelQuestionTests` (the store), `SessionPageReturnTests` and
+    `SessionPageWordTests` (the page), `CoachingDashboardWordTests` (the pane) ([`../State/EGM.md`](../State/EGM.md),
+    [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - `PacksStore.listAnswers(as:)` and `countSession(_:was:sentAfter:recordedAfter:)`: `BookingWriterPackReplayTests`
+    (`aRequestAnsweredAgainAfterThePacksWereReadIsNotCountedTwice`,
+    `aListTakenInWhileTheRequestWasOutIsNotCountedOnTopOf`,
+    `aCancelAnsweredAsTheOtherSideLeftItGivesNothingBackTwice`,
+    `aCancelAnsweredAgainAfterNobodyLearntItsOutcomeGivesNothingBackTwice`) and `BookingWriterPackCountTests`, whose
+    `aRefusedWriteThatReadTheBookingBackMovesTheCountToo` is re-pinned as
+    `aRefusedWriteThatReadTheBookingBackLeavesThePackToItsNextRead`.
+  - `RequestSheetRaising.leadOn(with:of:)` and `cameToNothing(_:)`, with the real host: `RequestSheetYieldTests`
+    (`aYieldedRequestThatIsRefusedIsLetGo`, `aYieldedRequestsAnswerLeavesAnotherPagesSheetAlone`,
+    `twoRequestsThatYieldedAreEachOwedTheirOwnAnswer`, `noSecondRequestIsBegunWhileTheFirstIsOut`),
+    `CoachScheduleRepeatTests` and `CoachScheduleUnreadPacksTests` ([`../State/EGM.md`](../State/EGM.md),
+    [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - On screen: the coach UI classes were split for the CI's shards. The walks this file cites under
+    `LilyCoachingTests+Packs` are `LilyCoachSetupTests`' now, in a file of the same suffix, and those under
+    `LilyCoachBookingTests+ChatCards`, `+NewTime` and `+Notes` are `LilyCoachSessionsTests`'; the test names are as
+    they were, and the entries above name the classes of their dates.
+  - Not pinned: `PackSheetRaising.cameToNothing(_:)` by a test that names it (no test of `PackSheetHostTests` refuses
+    a pack's request after its sheet yielded); `BookingsStore`'s two inherited requirements on the double
+    `SpyBookingsStore`, which answers a copy and reads nothing.

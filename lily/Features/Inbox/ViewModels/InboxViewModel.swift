@@ -10,25 +10,28 @@ final class InboxViewModel {
     let store: InboxStore
     /// Invites with an answer in flight; their buttons disable themselves.
     private(set) var busyItemIDs: Set<String> = []
-    /// The card whose destination is being opened (a reminder's game, a notice's group or pane).
-    private(set) var openingItemID: String?
+    /// The card whose destination is being opened (a reminder's game, a notice's group or pane); set by the
+    /// `+Notices` file too.
+    var openingItemID: String?
 
     private let repository: any InboxRepository
     private let opener: EventOpener
-    private let myGroups: MyGroupsStore
+    let myGroups: MyGroupsStore
     /// An accepted event invite fetches the game's room directly (`syncRoom`), the event detail's join recipe.
     private let groupRepository: any GroupRepository
     private let tournamentChanges: ChangeTracker
     private let eventChanges: ChangeTracker
     /// Where a notice about a booking leads: the session's page, over the Coaching pane or My sessions.
-    private let bookingNotices: any BookingNoticeOpening
+    let bookingNotices: any BookingNoticeOpening
     /// Where a notice about a pack of sessions leads: the Coaching pane or My sessions.
-    private let packNotices: any PackNoticeOpening
+    let packNotices: any PackNoticeOpening
     /// Whose inbox it is: a booking's notice and a pack's open on that person's side of it.
-    private let identity: any IdentityProvider
-    private let navigation: AppNavigation
-    private let errorCenter: ErrorCenter
-    private let logger: any Logging
+    let identity: any IdentityProvider
+    /// Whether what an answer leads to is still the caller's: one that comes after their session keeps nothing.
+    let places: any PlaceKeeping
+    let navigation: AppNavigation
+    let errorCenter: ErrorCenter
+    let logger: any Logging
     private let tryAgainDelay: Duration
     let now: () -> Date
 
@@ -42,6 +45,7 @@ final class InboxViewModel {
          bookingNotices: any BookingNoticeOpening,
          packNotices: any PackNoticeOpening,
          identity: any IdentityProvider,
+         places: any PlaceKeeping,
          navigation: AppNavigation,
          errorCenter: ErrorCenter,
          logger: any Logging,
@@ -56,7 +60,7 @@ final class InboxViewModel {
         self.eventChanges = eventChanges
         self.bookingNotices = bookingNotices
         self.packNotices = packNotices
-        self.identity = identity
+        (self.identity, self.places) = (identity, places)
         self.navigation = navigation
         self.errorCenter = errorCenter
         self.logger = logger
@@ -112,9 +116,14 @@ final class InboxViewModel {
     /// Home, Mine reloaded and the fetchable room placed (`syncRoom`). An acceptance naming none of them (contract
     /// drift) still admitted the caller
     /// somewhere, so Mine is reloaded, the one place a new room can surface; nothing opens and no popup shows.
+    /// The acceptance is the caller's who tapped: answered after their session, it changes no card, puts no room
+    /// into Mine and opens nothing, where it would stand for whoever signs in next.
     func accept(_ item: InboxItem) async {
+        let asked = places.stand()
+        let isStillTheirs = { [places] in places.isStillCaller(at: asked, orDrop: "The acceptance of invite \(item.id)") }
         await answer(item, verb: "accept", wanting: .accepted) {
             let acceptance = try await repository.accept(itemID: item.id)
+            guard isStillTheirs() else { return }
             store.replace(acceptance.item)
             if let group = acceptance.group {
                 myGroups.add(group)
@@ -125,12 +134,12 @@ final class InboxViewModel {
                 let entry = tournament.myEntryId.map { " as entry \($0)" } ?? ""
                 logger.info(.inbox, "Invite \(item.id) accepted into tournament \(tournament.id)\(entry)")
                 if tournament.hasEntered { await myGroups.reload() }
-                navigation.open(tournament: tournament.destination)
+                if isStillTheirs() { navigation.open(tournament: tournament.destination) }
             } else if let event = acceptance.event {
                 eventChanges.recordChange()
                 logger.info(.inbox, "Invite \(item.id) accepted into event \(event.id)")
-                if event.participates { await syncRoom(forEvent: event.id) }
-                navigation.open(event: event)
+                if event.participates { await syncRoom(forEvent: event.id, while: isStillTheirs) }
+                if isStillTheirs() { navigation.open(event: event) }
             } else {
                 logger.warning(.inbox, "Invite \(item.id) accepted into nothing this build knows; reloading Mine")
                 await myGroups.reload()
@@ -147,14 +156,15 @@ final class InboxViewModel {
 
     /// The accept entered the caller into the game's room: Mine reloads (its by-user index may lag), and the room is
     /// placed directly when the backend already serves it with the membership (the event detail's join recipe); a
-    /// room not yet fetchable stays quiet, Mine's reload the fallback.
-    private func syncRoom(forEvent eventID: String) async {
+    /// room not yet fetchable stays quiet, Mine's reload the fallback. The room is placed only `while` the
+    /// caller who accepted is still the one signed in.
+    private func syncRoom(forEvent eventID: String, while isStillTheirs: () -> Bool) async {
         await myGroups.reload()
         guard let room = try? await groupRepository.group(id: eventID), room.isMember else {
             logger.debug(.inbox, "Event \(eventID) has no fetchable room yet; Mine's reload stands")
             return
         }
-        myGroups.add(room)
+        if isStillTheirs() { myGroups.add(room) }
     }
 
     /// The game a reminder points at, pushed on the Chats stack; a game that is gone or unreachable reaches the popup.
@@ -172,36 +182,6 @@ final class InboxViewModel {
         guard let reminder = item.matchReminder else { return }
         logger.info(.inbox, "Reminder \(item.id) opened match \(reminder.matchId) of tournament \(reminder.tournamentId)")
         navigation.openInChat(reminder.destination)
-    }
-
-    /// The session a booking notice speaks of, on the Coaches tab, over the pane of the caller's side of the
-    /// booking: Coaching for its coach, My sessions for the person who booked. The side is read off the notice's
-    /// two parties (`BookingNoticePayload.side(of:)`), never off its kind: a new time is proposed and answered by
-    /// either side. Nothing is fetched here: the pane reads its list again and the session's page its booking.
-    func openBooking(for item: InboxItem) async {
-        guard let booking = item.booking, openingItemID == nil else { return }
-        openingItemID = item.id
-        defer { openingItemID = nil }
-        let role = booking.side(of: identity.currentUserID)
-        await bookingNotices.open(for: role, bookingID: booking.bookingId, from: "notice \(item.id)")
-    }
-
-    /// The group an ownership notice names, on Home: the caller owns it now, so Mine holds it — reloaded once when the
-    /// notice is newer than the list; a group Mine never learns reaches the popup.
-    func openGroup(for item: InboxItem) async {
-        guard let payload = item.groupOwnershipTransferred, openingItemID == nil else { return }
-        openingItemID = item.id
-        defer { openingItemID = nil }
-        if !myGroups.groups.contains(where: { $0.id == payload.groupId }) {
-            await myGroups.reload()
-        }
-        guard let group = myGroups.groups.first(where: { $0.id == payload.groupId }) else {
-            logger.warning(.inbox, "Notice \(item.id) names group \(payload.groupId), which Mine does not hold")
-            errorCenter.report(AppError.groupNotFound)
-            return
-        }
-        logger.info(.inbox, "Notice \(item.id) opened group \(group.id)")
-        navigation.open(group: group)
     }
 
     /// One answer per invite at a time; `TRY_AGAIN` is repeated once. An outcome left unknown (a lost connection, a
@@ -266,29 +246,6 @@ final class InboxViewModel {
     private static func restated(_ error: any Error, for item: InboxItem) -> any Error {
         guard item.kind == .tournamentInvite, error as? AppError == .membershipLimitReached else { return error }
         return AppError.tournamentMembershipLimit
-    }
-}
-
-/// Notices about a pack of sessions; in an extension of this file, under the type-body limit.
-extension InboxViewModel {
-    /// The pane a pack's notice lands on for the caller, as the opener would land it now: Coaching for the
-    /// pack's coach while the caller is one, My sessions for the person who asked (`PackNoticePayload.side(of:)`).
-    func pane(for pack: PackNoticePayload) -> CoachesSegment {
-        packNotices.pane(for: pack.side(of: identity.currentUserID))
-    }
-
-    /// What the notice's card says of its tap, for VoiceOver: that pane, in words.
-    func openLabel(for pack: PackNoticePayload) -> String {
-        packNotices.openLabel(for: pack.side(of: identity.currentUserID))
-    }
-
-    /// The pane the pack a notice speaks of stands on, on the Coaches tab; a pack has no page of its own.
-    /// Nothing is fetched here: the pane reads its packs again.
-    func openPack(for item: InboxItem) async {
-        guard let pack = item.pack, openingItemID == nil else { return }
-        openingItemID = item.id
-        defer { openingItemID = nil }
-        await packNotices.open(for: pack.side(of: identity.currentUserID), packID: pack.packId, from: "notice \(item.id)")
     }
 }
 

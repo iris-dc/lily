@@ -182,6 +182,11 @@ final class TournamentListViewModel {
                 logger.debug(.tournaments, "Loading tournaments cancelled for scope \(scope)")
                 return false
             }
+            // A failure is as much one caller's as an answer: whoever signed out meanwhile is told nothing.
+            guard userID == nil || identity.currentUserID == userID else {
+                logger.debug(.cache, "Tournaments for scope \(scope) failed for a caller who signed out; dropped")
+                return false
+            }
             freshness.recordFailure(at: now(), version: version, userID: userID)
             logger.error(.tournaments, "Loading tournaments failed for scope \(scope): \(error)")
             if reportsFailures { errorCenter.report(error) }

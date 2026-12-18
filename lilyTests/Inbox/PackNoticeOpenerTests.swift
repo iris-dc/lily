@@ -14,7 +14,11 @@ struct PackNoticeOpenerTests {
     private let logger = SpyLogger()
 
     private func makeOpener(_ navigation: AppNavigation) -> any PackNoticeOpening {
-        BookingNoticeOpener(coach: coach, changes: changes, navigation: navigation, logger: logger)
+        BookingNoticeOpener(coach: coach,
+                            changes: changes,
+                            places: ShellPlaceKeeper(over: navigation, logger: logger),
+                            navigation: navigation,
+                            logger: logger)
     }
 
     @Test func aPlayersNoticeLandsOnMySessionsAtTheRootAndMarksTheListsStale() async {

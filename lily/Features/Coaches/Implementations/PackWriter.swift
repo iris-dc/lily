@@ -118,7 +118,7 @@ final class PackWriter: PackWriting {
             identity: identity,
             logger: logger,
             readBack: { [self] in packReadBack(of: pack, onFresh: $0) },
-            keep: { [store] fresh, _ in store.apply(fresh) })
+            keep: { [store] fresh, _, _ in store.apply(fresh) })
         let answer = await frame.run("\(verb) pack \(pack.id)", landedWhen: intent, send)
         if refusal == .packNotFound {
             changes.recordChange()

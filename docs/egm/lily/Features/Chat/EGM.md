@@ -16,7 +16,9 @@ types (`ChatMessage`, `MessagePage`, `Attachment`, polls, pins, `MessageKind`, `
 kinds), the drafts, the per-room `ChatRoomState` and the pure presentation rules; `Services` the five main-actor
 services between the screens, the realtime controller and the data layer (four until 2026-12-11, Phase 2, when
 `RoomMessageSender` joined them), `ImageFile`, the one decode of a picture
-file for a view, `RoomChatOpener`, the event and tournament details' chat opener (2026-11-17), and, since
+file for a view, `RoomChatOpener`, the event and tournament details' chat opener (2026-11-17; since 2026-12-18, the
+fixes before the merge, built by the composition root with the shell's place check, so a room that answers after the
+caller's session is neither placed in Mine nor opened), and, since
 2026-12-12 (Phase 3), `BookingSideReader`, which says which side of a booking the caller reads one of its rows
 from; `State` the observable objects that
 outlive a room (`ChatOutbox`, `UnreadCenter`) or are shared between a chat and its viewer (`ViewerHero`,
@@ -92,12 +94,16 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   other address to the browser with one `.chat` info line that never names it; 2026-12-03), `RoomMessageSender`
   (2026-12-11, Phase 2: the chat's send rules for a sender with no transcript on screen, the one repeat of a
   `TRY_AGAIN`, the cached room and Mine, the epoch, the read-back of a lost answer and the popup; it leaves the
-  cooldown to the screen that sends, the outcome naming the failure, and does not move the read marker),
+  cooldown to the screen that sends, the outcome naming the failure, and does not move the read marker; superseded
+  2026-12-18, the fixes before the merge: the marker follows the caller's own message into a room that held nothing
+  unread, so their own line never counts as unread to them, and stays in a room with a line they have not seen),
   `BookingSideReader` (2026-12-12, Phase 3: the side the caller reads a booking's row from, for the tap that
   opens the session: the conversation's rows where one says, else the caller's own bookings and coach as the
   stores hold them, the booker's side last, with nothing asked of the backend).
 - State: [`./State/EGM.md`](./State/EGM.md) - `ChatOutbox` (unsent and failed messages per room) and `UnreadCenter`
-  (rooms with unseen messages, feeding the tab badge), both `SessionObserver`s cleared on sign-out; `FirstPageReveal`,
+  (rooms with unseen messages, feeding the tab badge; since 2026-12-18, the fixes before the merge,
+  `followOwnMessage(groupID:messageID:)` for a message sent from outside the room's chat), both `SessionObserver`s
+  cleared on sign-out; `FirstPageReveal`,
   `ViewerHero` and `ViewerMoveDriver`, which runs the viewer's open and close move one frame at a time on one
   `FrameClock` so both hierarchies draw the same frame; `ComposerGiveBack`, what a room's composer tells its
   transcript a sent draft gives back.

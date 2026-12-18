@@ -6,13 +6,21 @@ Source: `lily/Core/Foundation/`
 
 How every typed field is read: two `nonisolated` extensions, on `String` and on `String?`, that trim surrounding
 whitespace and newlines and collapse blank input to `nil`; and (2026-12-02) how a long token is shown so it wraps
-wherever the line ends. Two files, Foundation only (three since 2026-12-12, see below).
+wherever the line ends. Two files, Foundation only (three since 2026-12-12, four since 2026-12-18, the fixes before
+the merge, see below).
 
 Since 2026-12-12 (Phase 4 of the coaches round, session packs) a third file holds the opposite of
 `breakingAnywhere`: `String.unbroken`, how a fact that must keep to one line (a number with its unit, a price with
 its currency) is shown, so that a wrapped line breaks before or after the fact and never inside it. The lines of
 the Coaching pane's cards and of a pack's rows are built with it
 ([`../../Features/Coaches/Models/EGM.md`](../../Features/Coaches/Models/EGM.md)).
+
+Since 2026-12-18, the fixes before the merge (the record: `docs/notes/coaches.md`, the entry of that date) a fourth
+file, `String+Word.swift`, says what a text's words are: its runs of letters and digits. It is how a first name is
+looked for in a line written by hand as a word of its own, where a search for the name's letters found "Tim" in "on
+time" (`WrittenName`, [`../../Features/Coaches/Models/EGM.md`](../../Features/Coaches/Models/EGM.md)).
+Amended the same day, after the last review: an apostrophe between two letters stays in its word
+(`Character.isApostrophe`); the entries so dated.
 
 ## Interface
 
@@ -26,6 +34,12 @@ the Coaching pane's cards and of a pack's rows are built with it
   the text with a zero-width space (U+200B) between its characters; for display only.
 - `String.unbroken: String` (`lily/Core/Foundation/String+Unbroken.swift:String.unbroken`, 2026-12-12, Phase 4):
   the text with every space a no-break space (U+00A0); for display only.
+- `StringProtocol.words: [SubSequence]` (`lily/Core/Foundation/String+Word.swift:StringProtocol.words`, 2026-12-18,
+  the fixes before the merge): the text's words in order, on `String` and `Substring` alike. Since the same day, after
+  the last review, the file also holds `Character.isApostrophe: Bool`
+  (`lily/Core/Foundation/String+Word.swift:Character.isApostrophe`), in a `nonisolated extension Character`: true for
+  the three marks an apostrophe is typed as, the keyboard's straight one (U+0027), the typographic one (U+2019) and
+  the modifier letter (U+02BC).
 
 ## Invariants
 
@@ -65,6 +79,22 @@ the Coaching pane's cards and of a pack's rows are built with it
   proposed time on a coach's card can still break there (`docs/notes/coaches.md`, 2026-12-13, Left). A
   text built this way is not equal to the same words typed with spaces: a UI test that matches such a label
   writes `\u{00A0}` where the fact's spaces stand (`docs/notes/build-test-and-simulator.md`, 2026-12-12).
+- `words` (2026-12-18, the fixes before the merge) splits the text wherever a character is neither a letter nor a
+  digit (`Character.isLetter`, `isNumber`) and drops the empty runs, so whatever else stands between two ends a word,
+  an apostrophe and a hyphen too: "Anna-Maria's" is three words (superseded the same day, after the last review: an
+  apostrophe between two letters stays in its word, so "Anna-Maria's" is two; the next entry). Letters of any script
+  and letters with diacritics are letters; an empty text, and one of punctuation alone, has no words. The words are
+  slices of the text, in its own letter case; folding case and diacritics is the caller's. It is a `nonisolated
+  extension` like the others (`String+Word.swift:StringProtocol.words`). Its one caller is
+  `lily/Features/Coaches/Models/WrittenName.swift:WrittenName`.
+- `words` (2026-12-18, after the last review of the fixes before the merge) keeps an apostrophe that stands between
+  two letters in the word around it, whichever of the three marks it was typed as (`Character.isApostrophe`):
+  "O'Brien", "В'ячеслав" and "don't" are one word each. An apostrophe at a word's edge, or beside a digit, ends the
+  word as any other mark does ("'tis", "players'", "5'10"), and so does a hyphen. What was wrong: a name with an
+  apostrophe was cut at it, so the name's first letter stood as a word of its own and was searched for as the name.
+  The three marks are not folded here; a caller that compares words folds them
+  (`lily/Features/Coaches/Models/WrittenName.swift:WrittenName.folded`)
+  [`lily/Core/Foundation/String+Word.swift:StringProtocol.isInAWord(at:)`].
 
 ## Side Effects
 
@@ -80,3 +110,10 @@ the Coaching pane's cards and of a pack's rows are built with it
   [`../../Features/Coaches/Models/EGM.md`](../../Features/Coaches/Models/EGM.md)). After the review fixes of the
   evening of 2026-12-12 nothing could be run on a simulator (`docs/notes/build-test-and-simulator.md`, same
   date): the tree compiles for all three targets and lints, and the unit and UI numbers of Phase 4 are owed.
+- `words` (2026-12-18, the fixes before the merge) has no suite under `lilyTests/Foundation`: it is pinned beside its
+  caller, `lilyTests/Coaches/WrittenNameTests.swift`, `aTextsWordsAreItsRunsOfLettersAndDigits` ("Anna-Maria's 2
+  rackets: être là, Іване!" is eight words (seven since the same day, after the last review, "Maria's" being one); the
+  empty text and one of punctuation alone have none). The gate: the merge gate of 2026-12-18. Since the same day the
+  case's second text holds an apostrophe at a word's edge, beside a digit and inside a name, and the case pins the
+  three marks of `Character.isApostrophe`; through the name, `aNameWithAnApostropheIsOneName` and
+  `theLettersAroundAnApostropheNameNobody`.

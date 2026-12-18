@@ -45,8 +45,23 @@ struct CoachStoredSpotTests {
         #expect(here.coordinate == Coordinate(latitude: 54.35, longitude: 18.61), "this device's rounding")
         #expect(there.coordinate == Coordinate(latitude: 54.35, longitude: 18.62), "the backend's")
         #expect(free.matches(here) && free.matches(there), "never judged by equality")
-        #expect(!free.matches(elsewhere), "two steps away is another area")
+        #expect(!free.matches(elsewhere), "a step and a half away is another area")
         #expect(free.isStored(half, as: half), "a backend that does not round yet stores it as sent")
+    }
+
+    /// An area moved by less than a step lands in the cell beside the one stored. The coach as it was is then
+    /// not what a save of the draft keeps, or a save whose answer was lost would pass for one that landed.
+    @Test func theCellBesideIsAnotherArea() {
+        let before = Coordinate(latitude: 54.35, longitude: 18.60)
+        let moved = Coordinate(latitude: 54.3562, longitude: 18.6031)
+        var free = Self.free()
+        free.area.pickSpot(moved)
+        let base = Coach.fixture(id: "u-1")
+
+        #expect(free.storedSpot(moved) == Coordinate(latitude: 54.36, longitude: 18.60))
+        #expect(free.matches(base.saving(free, at: moved)))
+        #expect(!free.matches(base.saving(free, at: before)), "0.0062 of a degree from the spot: the old cell")
+        #expect(!free.isStored(moved, as: before) && free.isStored(moved, as: free.storedSpot(moved)))
     }
 
     /// A venue's spot is the pin: only the very spot is the one that was saved.

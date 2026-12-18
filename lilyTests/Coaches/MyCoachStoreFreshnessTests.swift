@@ -108,6 +108,100 @@ struct MyCoachStoreFreshnessTests {
         #expect(again == .existing(created.coach ?? own) && prepared == 2 && repository.savedDrafts.count == 1)
     }
 
+    /// A store with a read out across a save: the read, and the backend that holds its answer back.
+    @MainActor
+    private struct ReadAcrossASave {
+        let store: MyCoachStore
+        let read: Task<Void, Never>
+        let backend: EarlyReadMyCoachRepository
+    }
+
+    /// A store over a backend whose reads answer what it held when they arrived, loaded; a read of it is out,
+    /// its answer taken and on its way, and a save with another headline has landed meanwhile.
+    private func makeStoreWithAReadOutAcrossASave() async -> ReadAcrossASave {
+        repository.stored = own
+        let backend = EarlyReadMyCoachRepository(backend: repository)
+        let store = MyCoachStore(repository: backend,
+                                 identity: harness.identity,
+                                 changes: harness.changes,
+                                 errorCenter: harness.errorCenter,
+                                 logger: harness.logger,
+                                 snapshots: harness.snapshots,
+                                 tryAgainDelay: .zero)
+        await store.loadIfStale()
+        var edited = CoachDraft.fixture()
+        edited.headline = "Another headline"
+
+        backend.answerHold.isEnabled = true
+        let read = Task { await store.reload() }
+        await settle(until: { backend.answerHold.isHolding })
+        #expect(await store.save(edited).coach?.headline == "Another headline")
+        return ReadAcrossASave(store: store, read: read, backend: backend)
+    }
+
+    /// A read of the own coach left before a save and answers after it, with the coach as it was. That answer
+    /// is never put over the save: not for the moment the read takes to run once more, and not on the device,
+    /// so no screen draws the old coach and no editor starts from it.
+    @Test func anAnswerAskedBeforeASaveIsNeverPutOverIt() async {
+        let out = await makeStoreWithAReadOutAcrossASave()
+        let store = out.store
+
+        // The read runs once more; held, so what stands meanwhile can be looked at.
+        repository.holdsRequests = true
+        out.backend.answerHold.release()
+        await settle(until: { repository.isHolding })
+        #expect(store.coach?.headline == "Another headline", "the old answer was dropped, not shown meanwhile")
+        #expect(harness.makeMyCoachStore().coach?.headline == "Another headline", "nor kept for the next launch")
+        #expect(repository.loadCount == 3 && store.isLoading, "the read that was out, and one more")
+        #expect(harness.logger.count(in: .cache, at: .debug, mentioning: "asked before a change made here", "dropped") == 1)
+
+        repository.releaseRequests()
+        await out.read.value
+        #expect(store.coach?.headline == "Another headline")
+        await store.loadIfStale()
+        #expect(repository.loadCount == 3 && harness.errorCenter.current == nil, "current from then on")
+    }
+
+    /// If the read that runs once more fails, the saved coach still stands, in the store and on the device;
+    /// the failure is told as any read's.
+    @Test func theSavedCoachStandsWhenTheRepeatedReadFails() async {
+        let out = await makeStoreWithAReadOutAcrossASave()
+        let store = out.store
+
+        repository.loadError = AppError.coachesUnavailable
+        out.backend.answerHold.release()
+        await out.read.value
+
+        #expect(store.coach?.headline == "Another headline" && store.loadFailed && repository.loadCount == 3)
+        #expect(harness.makeMyCoachStore().coach?.headline == "Another headline")
+        #expect(harness.errorCenter.current?.error == .coachesUnavailable)
+    }
+
+    /// With no read out, a save's answer is the store's coach: the save starts no read and the next occasion
+    /// costs none; a change made elsewhere while the save was out is still owed one. What this guards is how
+    /// the save's own count is acknowledged: left unacknowledged, the next occasion reads; acknowledged
+    /// whatever the store was current for, the change made elsewhere is never read.
+    @Test func aSaveCostsNoReadUnlessTheCoachChangedElsewhereMeanwhile() async {
+        repository.stored = own
+        let store = harness.makeMyCoachStore()
+        await store.loadIfStale()
+
+        #expect(await store.save(.fixture()).coach != nil)
+        await drain()
+        #expect(repository.loadCount == 1 && !store.isLoading, "the save itself starts no read")
+        await store.loadIfStale()
+        #expect(repository.loadCount == 1, "and the next occasion costs none")
+
+        repository.saveHold.isEnabled = true
+        let save = Task { await store.save(.fixture()) }
+        await settle(until: { repository.saveHold.isHolding })
+        store.markStale()
+        repository.saveHold.release()
+        #expect(await save.value.coach != nil)
+        await store.loadIfStale()
+        #expect(repository.loadCount == 2, "the rename the save's answer may predate is read")
+    }
+
     /// A date's hours are no part of the coach the store holds: writing them tells the lists and reads nothing.
     @Test func anHoursWriteCostsNoReadOfTheCoach() async {
         repository.stored = own

@@ -23,7 +23,9 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
 - `[lily/Features/Chat/State/UnreadCenter.swift:UnreadCenter]` `@Observable final class UnreadCenter: SessionObserver`.
   `private(set) var unreadGroupIDs: Set<String>`; `count: Int` (what the tab badge shows); `hasUnread(groupID:) -> Bool`;
   `apply(groups: [SportGroup])` (a Mine load, merged, not copied); `markUnread(groupID:messageID:)`;
-  `markRead(groupID:upTo messageID: String? = nil)`; `sessionDidEnd()`. Private `liveUnreadIDs` and `readIDs`
+  `markRead(groupID:upTo messageID: String? = nil)`; since 2026-12-18, the fixes before the merge,
+  `followOwnMessage(groupID:messageID:) -> Bool` (the entry of that date); `sessionDidEnd()`. Private `liveUnreadIDs`
+  and `readIDs`
   (newest live-unread and newest read message id per room).
 - `[lily/Features/Chat/State/FirstPageReveal.swift:FirstPageReveal]` `@Observable @MainActor final class FirstPageReveal`.
   `init(isShown: Bool, sleep: @escaping Sleep = systemSleep)`; `private(set) var isShown: Bool`;
@@ -51,6 +53,11 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   (not observable). `measured(_ height: CGFloat, isAtRest: Bool)`, `draftSent(at date: Date = .now)`,
   `claims(_ fall: CGFloat, at date: Date = .now, lasting: TimeInterval) -> Bool`. Private `height`,
   `restingHeight: CGFloat?` and `expected` (a height and when it was announced).
+- `[lily/Features/Chat/State/UnreadCenter.swift:UnreadCenter.followOwnMessage]` (2026-12-18, the fixes before the
+  merge) `func followOwnMessage(groupID: String, messageID: String) -> Bool`: the caller's own message went into a
+  room they had read, sent from a screen that is not the room's chat. `true` when the room now reads as read up to the
+  message, `false` when a line that arrived live meanwhile keeps it unread. Its one caller is `RoomMessageSender`
+  (`../Services/EGM.md`); an open chat keeps marking its own room through `markRead(groupID:upTo:)`.
 
 ## Invariants
 
@@ -107,6 +114,16 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   send that announced it; a claim drops the expectation, so a fall is claimed once, and a fall refused (another
   size: the keyboard's going, which the system animates itself; or a late one) leaves it as it was. Nothing draws
   from the object: it is held by reference and never observed.
+- `[UnreadCenter.swift:UnreadCenter.followOwnMessage]` (2026-12-18, the fixes before the merge) The sender's own line
+  is no news to them. With no live mark standing for the room (`liveUnreadIDs[groupID] == nil`) it is
+  `markRead(groupID:upTo: messageID)` and answers `true`: the room leaves `unreadGroupIDs` and `readIDs` remembers the
+  message, so a Mine snapshot that flags the room for that message alone is not taken (`isUnread`: the flag counts
+  only while `group.lastMessageId` is newer than the newest id read here). With a live mark standing, a line the
+  caller has not seen arrived while the message was on its way: nothing is written and the answer is `false`. A
+  snapshot flag taken before the call (a list read while the message was out) goes with the call, being for the
+  caller's own line. What was wrong before: the backend moves no read marker for a sender's own send and flags the
+  room for it, so a hello sent from a screen that is not the chat left a dot on its sender's room and a badge on the
+  Chats tab.
 
 ## Side Effects
 
@@ -125,6 +142,9 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   once.
 - `[ComposerGiveBack.swift:ComposerGiveBack]` In-memory only; reads `Date.now` as the default `date` of `draftSent`
   and `claims`. No network, disk or logging.
+- `[UnreadCenter.swift:UnreadCenter.followOwnMessage]` (2026-12-18, the fixes before the merge) In memory only,
+  through `markRead`: it removes the room from the observed `unreadGroupIDs` and raises `readIDs`. No network (the
+  backend's marker is the sender's request, `../Services/EGM.md`), no disk, no logging.
 
 ## Verification
 
@@ -133,3 +153,9 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   `ViewerMoveDriverTests`, `ComposerGiveBackTests` (`theFallThatMatchesTheSentDraftIsClaimedOnce`,
   `anotherFallOrALateOneIsNotTheComposers`, `nothingIsExpectedWithoutSomethingToGiveBack`,
   `theRestIsTheLastEmptyHeight`).
+- `followOwnMessage` (2026-12-18, the fixes before the merge) is pinned through its caller, under `./scripts/ci.sh
+  unit`: `lilyTests/Chat/RoomMessageSenderReadMarkerTests.swift`, `theSendersOwnMessageLeavesNoUnreadDot` (a list read
+  that still flags the room for the caller's line leaves `unreadGroupIDs` empty),
+  `aLineThatArrivedWhileTheMessageWasOnItsWayKeepsTheRoomUnread` (a live mark set while the send was held: the room
+  stays unread) and `aListReadWhileTheMessageWasOnItsWayFlagsNothing` (the snapshot's flag, taken before the answer,
+  goes with it). `UnreadCenterTests` has no case of its own for it. The gate: the merge gate of 2026-12-18.

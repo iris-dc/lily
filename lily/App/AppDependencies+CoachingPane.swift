@@ -16,8 +16,10 @@ extension AppDependencies {
                                    messaging: makeSessionMessenger(),
                                    changes: coachChanges,
                                    answers: coaches.coachAnswers,
+                                   words: bookingWords,
                                    errorCenter: errorCenter,
                                    logger: logger,
+                                   places: places,
                                    onConversation: { [navigation] in navigation.pushOnCoaches(ChatDestination(group: $0)) },
                                    onSession: { [navigation] in navigation.pushOnCoaches($0) })
     }

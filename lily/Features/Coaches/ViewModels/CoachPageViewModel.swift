@@ -5,9 +5,9 @@ import Observation
 /// backend answers, with the newest reviews beside. An opener that holds no copy hands over what it knows of the
 /// coach, which the header draws until a coach is held; the cache is read whenever the coach is, so one fetched
 /// ahead while the page is open shows at once. Decides what the pinned bar offers (the chat, the booking) and
-/// opens the direct conversation, whose chat the view pushes on the page's own stack. Every appearance reads both
-/// again, so the page is right on the way back from a booking or a review; what it already shows stays while the
-/// request runs and when it fails.
+/// opens the direct conversation, which goes on the tab's path over the page while the page still stands for the
+/// caller who asked (`PlaceKeeping`). Every appearance reads both again, so the page is right on the way back
+/// from a booking or a review; what it already shows stays while the request runs and when it fails.
 @Observable
 final class CoachPageViewModel {
     let destination: CoachDestination
@@ -45,6 +45,8 @@ final class CoachPageViewModel {
     private let onChange: @MainActor (Coach) -> Void
     /// Where the conversation with the coach goes: a page on the tab's path, so the path says what covers this one.
     private let onConversation: (SportGroup) -> Void
+    /// Whether a conversation that was waited for may still open: for the caller who asked, over this page.
+    private let places: any PlaceKeeping
     /// Roughly where a coach without a venue works, in words, as the reader's device names it (`+Area`).
     let area: CoachPageArea
 
@@ -61,8 +63,10 @@ final class CoachPageViewModel {
          cache: any CoachCache = NoOpCoachCache(),
          geocoder: any GeocodingService = MockGeocodingService(),
          onChange: @escaping @MainActor (Coach) -> Void = { _ in },
+         places: (any PlaceKeeping)? = nil,
          onConversation: @escaping (SportGroup) -> Void = { _ in }) {
         self.onConversation = onConversation
+        self.places = places ?? NoPlace(logger: logger)
         self.destination = destination
         self.repository = repository
         self.bookings = bookings
@@ -185,9 +189,13 @@ final class CoachPageViewModel {
 
     /// Opens (or reopens) the direct conversation with the coach and hands it on to be pushed over the page, so
     /// Back returns here. The starter opens one at a time, so a second tap while one is opening is dropped there.
+    /// A conversation that answers after the page was left, or after the caller's session, opens nothing.
     func message() async {
         guard chat == .open else { return }
-        if let conversation = await conversations.start(with: coachID) { onConversation(conversation) }
+        let asked = places.stand()
+        guard let conversation = await conversations.start(with: coachID),
+              places.stillStands(asked, orDrop: "The conversation with coach \(coachID)") else { return }
+        onConversation(conversation)
     }
 
     private var offerForCaller: CoachPageOffer {

@@ -116,4 +116,27 @@ struct EventMapStackTests {
         #expect(stack.index(ofShown: "event:gone") == 0, "the chosen one has left the spot")
         #expect(stack.index(ofShown: "tournament:e2") == 0, "a tournament's id is not a game's")
     }
+
+    /// A panel keeps the member it opened on by its id from its first frame. A filter that is lifted puts other
+    /// games before it on the spot, and the page stays the game it showed, with its own join.
+    @Test func thePageAPanelOpenedOnDoesNotChangeHandsWhenOthersComeBeforeIt() {
+        let events = (0..<3).map { SportEvent.fixture(id: "e\($0)") }
+        func spot(_ members: [SportEvent]) -> EventMapStack {
+            EventMapStack(id: "spot", coordinate: events[0].location.coordinate, entries: members.map(MapEntry.event))
+        }
+        let narrowed = spot([events[2]])
+        let whole = spot(events)
+
+        var selection = MapPanelSelection(openingOn: narrowed)
+        #expect(selection.index(in: narrowed) == 0 && selection.shownID == "event:e2")
+        #expect(selection.index(in: whole) == 2, "the game it showed, now the third on the spot")
+
+        selection.show(1, in: whole)
+        #expect(selection.index(in: whole) == 1 && selection.index(in: spot([events[1], events[0]])) == 0)
+        selection.show(7, in: whole)
+        #expect(selection.index(in: whole) == 2, "held to the last")
+        selection.show(-1, in: whole)
+        #expect(selection.index(in: whole) == 0, "and to the first")
+        #expect(selection.index(in: spot([events[1]])) == 0, "a member that left gives way to the first")
+    }
 }

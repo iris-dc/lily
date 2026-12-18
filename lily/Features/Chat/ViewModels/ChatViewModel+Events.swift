@@ -22,6 +22,16 @@ extension ChatViewModel {
         }
     }
 
+    /// The same for a tap: the page behind the row is for the caller who tapped, while they still look at the
+    /// chat they tapped in. One that answers after their session would wait on the stack for whoever signs in
+    /// next, and one that answers after they went back would be pushed over the list.
+    func destination(for message: ChatMessage, heldBy places: any PlaceKeeping) async -> SystemRowDestination? {
+        let asked = places.stand()
+        guard let destination = await destination(for: message),
+              places.stillStands(asked, orDrop: "The page behind system row \(message.id)") else { return nil }
+        return destination
+    }
+
     func copy(_ message: ChatMessage) {
         guard let text = message.text else { return }
         pasteboard.copy(text)

@@ -6,9 +6,27 @@ import XCTest
 extension LilyCoachingTests {
     private static let usualText = "We meet at the clubhouse door. Bring water and flat shoes."
 
+    /// The coach's words for Piotr as a line of the conversation on screen.
+    @MainActor
+    private var piotrsInvitation: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hi Piotr, see you on ")).firstMatch
+    }
+
+    /// Opens the conversation with Piotr from his confirmed session's card on the Coaching pane and waits for
+    /// the approval's card in it, which stands there whether or not words went with the approval.
+    @MainActor
+    private func openTheConversationWithPiotr() {
+        tapAfterScrolling(app.buttons[BookingCardIDs.coachingChatPrefix + CoachingIDs.piotrRequest],
+                          "Piotr's confirmed session offers the conversation")
+        XCTAssertTrue(app.descendants(matching: .any)[BookingCardIDs.composer].waitForExistence(timeout: 10),
+                      "the conversation with Piotr opens")
+        let approval = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", BookingCardIDs.updatePrefix))
+        XCTAssertTrue(approval.firstMatch.waitForExistence(timeout: 10), "and carries the approval as a card")
+    }
+
     /// Approve on a request's card opens the invitation: who asks, and a field that starts with a line written
     /// for the person and goes on with the coach's usual text. Sent as it stands, the request leaves "To
-    /// answer" and stands with the confirmed sessions.
+    /// answer" and stands with the confirmed sessions, and the conversation with the person carries the words.
     @objc @MainActor
     func testTheCoachApprovesWithThePrefilledInvitation() {
         openCoaching()
@@ -36,10 +54,15 @@ extension LilyCoachingTests {
         let confirmed = app.descendants(matching: .any)[CoachingIDs.sessionPrefix + CoachingIDs.piotrRequest]
         scrollUntilHittable(confirmed, maxSwipes: 6)
         XCTAssertTrue(confirmed.exists, "it stands with the confirmed sessions")
+
+        openTheConversationWithPiotr()
+        XCTAssertTrue(piotrsInvitation.waitForExistence(timeout: 5), "\"Approve and send\" sent the invitation")
+        XCTAssertTrue(piotrsInvitation.label.hasSuffix(Self.usualText), "as the field held it: \(piotrsInvitation.label)")
     }
 
     /// Approve on a request's own page opens the same invitation; approved without a message, the page reads
-    /// Confirmed and offers no answer, and behind it the request has left "To answer".
+    /// Confirmed and offers no answer, behind it the request has left "To answer", and the conversation with
+    /// the person carries the approval and no words of the coach's.
     @objc @MainActor
     func testARequestIsApprovedWithoutAMessageFromItsPage() {
         openCoaching()
@@ -61,6 +84,9 @@ extension LilyCoachingTests {
         XCTAssertTrue(piotr.waitForNonExistence(timeout: 10), "where the request has left To answer")
         XCTAssertTrue(waitUntil(app.staticTexts[CoachingPaneIDs.requestsCount], holds: "label == %@", "3"),
                       "and what still waits is counted: Sara's request, the pack Piotr asks for and Felix's new time")
+
+        openTheConversationWithPiotr()
+        XCTAssertFalse(piotrsInvitation.waitForExistence(timeout: 2), "\"Approve without a message\" sent none")
     }
 
     /// Words of the coach's own, added to the usual text, can be kept: the switch appears with them, and with

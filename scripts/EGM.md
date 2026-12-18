@@ -5,7 +5,7 @@ Source: `scripts/`
 ## Overview
 
 Three standalone scripts and the unittest of one of them, with no package manifest. `ci.sh` (bash) is the one entry point for local runs and GitHub
-Actions: lint, build, unit, UI and iPad UI stages over the `lily` scheme, with the UI test classes split into five
+Actions: lint, build, unit, UI and iPad UI stages over the `lily` scheme, with the UI test classes split into nine
 shards that CI runs from archived build-for-testing products, an unsigned Release build for the simulator platform
 (`release-build`, inside `all` and CI's first job, so a `#if DEBUG`-only symbol used from release code fails the gate
 instead of an archive) and the Release archive for a device
@@ -32,7 +32,7 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 | `build-and-unit` | `run_lint`, `run_xcodebuild build build-for-testing`, `run_unit_tests test-without-building` |
 | `archive-products` | `tar -czf "$PRODUCTS_ARCHIVE"` of `$PRODUCTS_DIR/Debug-iphonesimulator` and `*.xctestrun` (`COPYFILE_DISABLE=1`) |
 | `restore-products` | `mkdir -p "$PRODUCTS_DIR"`, `tar -xzf "$PRODUCTS_ARCHIVE" -C "$PRODUCTS_DIR"` |
-| `ui-shard <1..5 or ipad>` | `use_software_keyboard`, then `run_prebuilt_tests` on the shard's classes, or on `LilyIPadTests` for `ipad` |
+| `ui-shard <1..9 or ipad>` | `use_software_keyboard`, then `run_prebuilt_tests` on the shard's classes, or on `LilyIPadTests` for `ipad` |
 | `release-build` | `run_release_build`: `build -configuration Release -destination 'generic/platform=iOS Simulator'` through `run_logged` (unsigned; no simulator runtime needed) |
 | `release-archive <build-number>` | `run_release_archive`: refuses a missing or non-integer argument (usage line, `exit 2`); `xcodebuild archive -scheme lily -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" -derivedDataPath "$DERIVED_DATA" -allowProvisioningUpdates CURRENT_PROJECT_VERSION=<n>` through `xcodebuild_logged` (no `CODE_SIGNING_ALLOWED=NO`); fails unless the archive's `CFBundleVersion` equals `<n>` |
 | `all` | `run_lint`, build-for-testing, then unit as `test-without-building`, `run_release_build`, then ui and ui-ipad as `test-without-building` |
@@ -51,16 +51,22 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   `WARM_UP_TEST_SECONDS=300`, `APP_FOLDER="lily"`, `PRIVACY_MANIFEST="lily/PrivacyInfo.xcprivacy"`, `CONSOLE_FILTER`
   (the `grep -E` shown on the console:
   `error:|/lily/.*: warning:|Test Suite .* (passed|failed)|Test Case .* (passed|failed)|Executed|Test case .* (passed|failed)|\*\* .* (SUCCEEDED|FAILED) \*\*`).
-- `UI_SHARDS` (`scripts/ci.sh:UI_SHARDS`), five entries: 1 `LilyChatTests LilyDiscoverTests LilyPeopleTests`;
-  2 `LilyTournamentTests LilySignInTests LilyStateTests`; 3 `LilyEventEditTests LilyRosterTests LilyLanguageTests
-  LilyGroupChatTests`; 4 `LilySmokeTests LilyGroupsTests LilySettingsTests`; 5 `LilyProfileTests` and the four
-  classes of the coaches feature (the placement is by measured running time; the array is the truth, and
-  `check_ui_shards` holds every class to exactly one entry):
+- `UI_SHARDS` (`scripts/ci.sh:UI_SHARDS`), nine entries: 1 `LilyChatTests LilyPeopleTests`;
+  2 `LilyTournamentTests LilyGroupChatTests`; 3 `LilyEventEditTests LilySignInTests LilyLanguageTests`;
+  4 `LilySmokeTests LilySettingsTests`; 5 `LilyGroupsTests LilyProfileTests LilyCoachReviewTests`;
+  6 `LilyCoachSetupTests`; 7 `LilyCoachingTests LilyDiscoverTests`; 8 `LilyCoachSessionsTests LilyCoachesTests`;
+  9 `LilyCoachBookingTests LilyRosterTests LilyStateTests` (the placement is by measured running time, at most
+  about 18 minutes of tests a shard on a Mac; the array is the truth, and `check_ui_shards` holds every class to
+  exactly one entry). The six classes of the coaches feature:
   `LilyCoachesTests` (since 2026-12-06, the Coaches tab's class), `LilyCoachBookingTests` (since 2026-12-07,
-  booking a session and My sessions), `LilyCoachingTests` (since 2026-12-07, the coach's side: becoming a coach,
-  the Coaching pane, the coach's schedule and offers) and `LilyCoachReviewTests` (since 2026-12-07, slice Y5 of
+  booking a session: the schedule, the request, its withdrawal, the packs a player asks for),
+  `LilyCoachSessionsTests` (since 2026-12-16, split from it: My sessions, a session's own page and the cards a
+  session leaves), `LilyCoachingTests` (since 2026-12-07, the coach's side on the Coaching pane: requests, the
+  sessions and their pages), `LilyCoachSetupTests` (since 2026-12-16, split from it: becoming a coach, the
+  coach's hours, offers and packs, profile and share) and `LilyCoachReviewTests` (since 2026-12-07, slice Y5 of
   the coaches plan: the review prompt and a posted review, "Write a review" and a review's report, and a
-  request's notice opening Coaching and the conversation that shows the request).
+  request's notice opening Coaching and the conversation that shows the request). A shard is whole classes, so
+  a class that outgrows about 16 Mac minutes is split in two, as these two were.
 - Functions: `pick_device <family> <preferred>` (last available device matching `preferred`, else the family's last),
   `device_name <udid>`, `destination_udid <destination>`, `show_xcode_version`, `resolve_iphone_destination`
   (prefers `iPhone 17 Pro (`), `resolve_ipad_destination` (prefers `iPad Pro 13-inch`), `warm_up_simulator <udid>`,
@@ -117,7 +123,7 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 - Every UI test class found by `ui_test_classes` except `LilyIPadTests` must be in exactly one `UI_SHARDS` entry
   (`lilyUITests/<class> is in <n> UI shards; it must be in exactly one UI_SHARDS entry of scripts/ci.sh`); every name
   in `UI_SHARDS` must be declared under `lilyUITests/`; `LilyIPadTests` must be declared and in no shard;
-  `.github/workflows/ci.yml` must contain `shard: [1, 2, 3, 4, 5, ipad]` (`scripts/ci.sh:check_ui_shards`).
+  `.github/workflows/ci.yml` must contain `shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, ipad]` (`scripts/ci.sh:check_ui_shards`).
 - A test action passes only if its log matches `Test [Cc]ase '.*' passed|Test run with [1-9][0-9]* tests? in .* passed`;
   otherwise `exit 1` with `every test was skipped` or `no tests were executed` (`scripts/ci.sh:require_executed_tests`).
   `check_executed_tests_gate` self-tests the gate and `report_retried_tests` on six fixture logs, and
@@ -127,7 +133,7 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 - `swiftlint` must be installed and, when `SWIFTLINT_VERSION` is set, `swiftlint version` must equal it; the script
   runs under `set -euo pipefail`, so one violation of `swiftlint --strict` fails `lint` (`scripts/ci.sh:require_swiftlint`).
 - A `ui-shard` run needs a `*.xctestrun` directly under `$PRODUCTS_DIR` (`scripts/ci.sh:run_prebuilt_tests`); `SHARD`
-  must be `ipad` or an integer in `1..5`, else `exit 2` (`scripts/ci.sh:ui_shard_only_testing`). A non-zero xcodebuild
+  must be `ipad` or an integer in `1..9`, else `exit 2` (`scripts/ci.sh:ui_shard_only_testing`). A non-zero xcodebuild
   exit aborts the script with that code after printing the log's last 40 lines (`scripts/ci.sh:xcodebuild_logged`).
 - `release-archive` needs an integer build number, else `exit 2` with its usage line; it fails (`exit 1`) when the
   archive's `CFBundleVersion` differs from the number (`scripts/ci.sh:run_release_archive`).

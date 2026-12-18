@@ -32,11 +32,32 @@ nonisolated extension SessionCancelQuestion {
     }
 }
 
+/// What the caller's word on a booking is about.
+nonisolated enum BookingWord: Equatable, Sendable {
+    /// The booking itself: its cancel, a request's approval or decline.
+    case booking
+    /// The new time proposed for it: its accept, its decline or its withdrawal.
+    case proposal
+}
+
+nonisolated extension SessionConfirmation {
+    /// What the question's yes is about.
+    var word: BookingWord {
+        switch self {
+        case .cancelSession, .cancelRequest, .declineRequest: .booking
+        case .declineProposal, .withdrawProposal: .proposal
+        }
+    }
+}
+
 nonisolated extension Booking {
-    /// Whether the booking still stands as `asked` did when a question about it was raised: the same booking,
-    /// answered no further and at the same start. The caller's word on a question holds for what the question
-    /// named, so one that was approved, called off or moved behind it is asked about again.
-    func standsAs(_ asked: Booking) -> Bool {
-        id == asked.id && status == asked.status && startsAt == asked.startsAt
+    /// Whether the booking still stands as `asked` did when the caller gave their word about it, at a tap or
+    /// when a question was raised: the same booking, answered no further and at the same start. The word holds
+    /// for what the caller saw, so a booking that was approved, called off or moved behind it is not written
+    /// on that word. A word about the new time proposed for it holds for that proposal alone: the other side
+    /// may take theirs back and propose another behind the question.
+    func standsAs(_ asked: Booking, about word: BookingWord = .booking) -> Bool {
+        guard id == asked.id, status == asked.status, startsAt == asked.startsAt else { return false }
+        return word == .booking || proposal?.id == asked.proposal?.id
     }
 }

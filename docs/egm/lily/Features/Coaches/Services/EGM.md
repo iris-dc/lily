@@ -100,11 +100,25 @@ The round's last wave (2026-12-15) gave `BookingNoticeOpener` the protocol's sec
 showed (a session the caller gave is in no store). And the read of the caller's coach behind a landing that
 is no news is quiet.
 
+The fixes before the merge (2026-12-18, what the review of everything `main` lacked found; `docs/notes/coaches.md`,
+same date) added a seventh file and type, `BookingReread`: one booking read again for a list that holds it, before a
+word is written on a copy from before the app's last return (`BookingWordGating`,
+[`../Interfaces/EGM.md`](../Interfaces/EGM.md)). The bookings store and the Coaching pane's model each make their own;
+it is no service of the composition root's. `BookingNoticeOpener` takes the shell's check of who asked
+(`lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping`): a landing that waited for the coach's read is
+made only for the caller who was told, in the session they were told in, where a sign-out inside the wait left the
+session's page on the Coaches tab for whoever came next. `CoachLinkRouter` did not change but for its comment: the
+composition root hands it a link the app was opened with once the launch's session check has settled.
+
 ## Interface
 
 - `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener]`: `final class
   BookingNoticeOpener: BookingNoticeOpening`. `init(coach: any CoachProfileStore, changes: ChangeTracker,
-  navigation: AppNavigation, logger: any Logging)`; since 2026-12-11 (Phase 2) `open(for role: BookingRole,
+  navigation: AppNavigation, logger: any Logging)`;
+  (superseded 2026-12-18, the fixes before the merge: `init(coach: any CoachProfileStore, changes: ChangeTracker,
+  places: any PlaceKeeping, navigation: AppNavigation, logger: any Logging)`; the item of that date at the end of this
+  section)
+  since 2026-12-11 (Phase 2) `open(for role: BookingRole,
   bookingID: String, from source: String, tellingTheLists: Bool) async` (until then `open(for:bookingID:from:)`,
   which the protocol's extension still offers and answers with `tellingTheLists: true`:
   `lily/Features/Coaches/Interfaces/BookingNoticeOpening.swift:BookingNoticeOpening.open`). `changes` is the
@@ -172,6 +186,22 @@ is no news is quiet.
   through the private `land(…)` with `tellingTheLists: false`, as the two `open` functions do, and its
   landing pushes `SessionDestination(booking: booking, role: role)` where a booking's `open` pushes
   `SessionDestination(bookingID:role:)`. `land` itself keeps its signature.
+- `[lily/Features/Coaches/Services/BookingReread.swift:BookingReread]` (2026-12-18, the fixes before the merge: a word
+  is given only on what was asked): `struct BookingReread`, with the memberwise init over `let repository: any
+  BookingRepository`, `let identity: any IdentityProvider`, `let errorCenter: ErrorCenter` and `let logger: any
+  Logging`. Nested `enum Answer: Equatable` with `case fresh(Booking)`, `case gone` and `case unanswered`. One method:
+  `func read(_ bookingID: String) async -> Answer`. Used as the concrete type by its two owners, each of which builds
+  it in its own init: `MyBookingsStore` ([`../State/EGM.md`](../State/EGM.md)) and `CoachingDashboardViewModel`
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/Services/BookingReread.swift:BookingReread.Answer`,
+  `lily/Features/Coaches/Services/BookingReread.swift:BookingReread.read(_:)`].
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener]` (2026-12-18, the fixes before the
+  merge: navigation after a wait): the init is `init(coach: any CoachProfileStore, changes: ChangeTracker, places: any
+  PlaceKeeping, navigation: AppNavigation, logger: any Logging)`, `places` kept as a private `let`. No other signature
+  changed, the private `land(…)` included. The composition root builds it with the shell's keeper, made before the
+  root itself stands (`lily/App/AppDependencies+Coaches.swift:CoachDependencies.makeNotices`,
+  `lily/App/AppDependencies+Places.swift:AppDependencies.makePlaces`;
+  [`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)).
 
 ## Invariants
 
@@ -291,7 +321,11 @@ is no news is quiet.
   coach's page stands alone over it, so Back leads to the other coaches
   ([`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)). The router asks nobody who the caller
   is: a coach's page is a public read, so the link is honoured for a guest as for an account, and under the
-  landing the page waits on the tab for whoever comes in. It fetches nothing and judges no coach: the page reads
+  landing the page waits on the tab for whoever comes in.
+  (Since 2026-12-18, the fixes before the merge: the router is handed a link the app was opened with only once the
+  launch's session check has settled, so that landing is not swept with a cached session the check ends; the router's
+  code did not change. The item of that date at the end of this section.)
+  It fetches nothing and judges no coach: the page reads
   the coach itself and says so when there is none, a link to an id nobody has included. A link to the coach
   whose page already stands alone over Find shows it and pushes nothing (the sheets go down, the tab is
   selected, no second landing, no new stack), since the system may hand one
@@ -403,6 +437,40 @@ is no news is quiet.
   ([`../State/EGM.md`](../State/EGM.md)). The reads before a landing (`settleCoach()`, for news and where
   the store holds no coach) are aloud, as before
   [`lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.settleCoach`].
+- `[lily/Features/Coaches/Services/BookingReread.swift:BookingReread.read(_:)]` (2026-12-18, the fixes before the
+  merge: a word is given only on what was asked): one booking read again (`GET /api/bookings/{id}`,
+  `BookingRepository.booking(id:)`) for a list that holds it, before a word is written on a copy from before the app's
+  last return. A guest reads nothing and is answered `.unanswered`. The backend's booking is `.fresh(booking)`.
+  `AppError.bookingNotFound` is `.gone`: the backend no longer has the booking for the caller. Any other failure is
+  `.unanswered` and, unless it is a cancellation, is logged at error and reported to the shared popup: the read is
+  aloud, since the caller's tap comes to nothing because of it. An answer of any kind for a caller who left meanwhile
+  is nobody's and reads `.unanswered` (`IdentityProvider.isStillCaller`, the dropped answer named `Booking read
+  again`). What becomes of each answer is its owner's: the store places a changed booking as a write's is placed and
+  drops one that is gone, the pane tells the sibling screens ([`../State/EGM.md`](../State/EGM.md),
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/Services/BookingReread.swift:BookingReread.Answer`].
+- `[lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.land]` (2026-12-18, the fixes before
+  the merge: navigation after a wait): a landing that waited is made only for the caller who was told, in the session
+  they were told in. Where the coach must be read before the pane is known (the coach's side of news, and of what is
+  no news while the store holds no coach), the place is taken before the read (`places.stand()`) and asked about after
+  it (`places.isStillCaller(at:orDrop:)`): after a sign-out, another account, or the same person signing in again,
+  nothing lands and nothing is logged as opened; the keeper's debug line names what was dropped. Only the caller half
+  of the place is asked, not where they stood: a landing takes the caller from wherever they are. The paths that do
+  not wait ask nothing: the booker's side, and what is no news where the store holds a coach, land at once as before.
+  A change that news records is still recorded before the wait, as it was: it moves a counter and names nobody. The
+  refusal in a build without the tab still comes first. What was wrong: the landing was written over the reset a
+  sign-out makes, so Coaches was selected and the session's page stood on its stack for whoever came next, a guest
+  included [`lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping.isStillCaller(at:orDrop:)`,
+  `lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.settleCoach`].
+- `[lily/Features/Coaches/Services/CoachLinkRouter.swift:CoachLinkRouter.receive]` (2026-12-18, the fixes before the
+  merge: links at a cold launch): the router's rules are as they were, and it still honours a link as soon as it is
+  handed over. What changed is when that is: the composition root opens a link in a task of its own that first joins
+  the launch's check of the cached session (`lily/App/AppDependencies+CoachShare.swift:AppDependencies.openLink`,
+  `sessionController.restore()`), and routes it after the check, once, for whoever is signed in then or under the
+  landing for whoever comes in; with the check answered nothing is waited for. Before, a coach's link that
+  cold-launched the app with a cached session the pool no longer had was routed at once and swept with that session,
+  and opened nothing. A group chat's invite link goes the same way and is asked first
+  ([`../../../App/EGM.md`](../../../App/EGM.md)).
 
 ## Side Effects
 
@@ -476,6 +544,17 @@ is no news is quiet.
   `AppNavigation.showCoaches(_:pushing:)`, the info line "Booking <id> opened from <source> on <pane>", then
   for the coach's side with a coach in the store one `CoachProfileStore.loadIfStale(quietly: true)`); no
   change is recorded. The quiet read reports nothing to the shared popup.
+- `[lily/Features/Coaches/Services/BookingReread.swift:BookingReread.read(_:)]` (2026-12-18, the fixes before the
+  merge): one `GET /api/bookings/{id}` per call for a signed-in caller, none for a guest. Log lines, `.coaches`, ids
+  only: at info `Read booking <id> again for the word on it`; at warning `Booking <id> is gone; its list drops it`; at
+  error `Reading booking <id> again failed: <error>`, with the error reported to `ErrorCenter`; and the caller check's
+  own line for an answer dropped under `Booking read again`. It records no change and keeps nothing: both are its
+  owner's.
+- `BookingNoticeOpener` (2026-12-18, the fixes before the merge): around the coach's read on the path that waits, one
+  `PlaceKeeping.stand()` before and one `isStillCaller(at:orDrop:)` after. A landing that is dropped makes no
+  navigation call and writes no `opened from` line; the keeper logs, at debug under `.cache`, `<subject> announced
+  from <source> for a previous caller dropped` or `… for a session that ended dropped`, where the subject is `Booking
+  <id>` or `Pack <id>`. No new effect on the other paths; `CoachLinkRouter` does what it did.
 
 ## Verification
 
@@ -696,3 +775,31 @@ is no news is quiet.
   nowhere: `AppNavigationRequestSheetTests`, `RequestSheetYieldTests`,
   `AppDependenciesRequestSentTests.aNoticeTappedWhileTheRequestsSheetStandsLowersIt`;
   [`../State/EGM.md`](../State/EGM.md). It is still not filmed. No source of this directory changed.)
+- (2026-12-18, the fixes before the merge) Under `./scripts/ci.sh unit`; the suites were read, not executed, in this
+  documentation pass, and the run is the merge gate of 2026-12-18.
+  - `BookingReread` has no suite of its own. Through the store, `MyBookingsStoreRereadTests` (`lilyTests/Coaches`):
+    `aBookingReadAgainUnchangedIsNoNewsAndIsOfThisStay`,
+    `aBookingReadAgainChangedTakesItsPlaceAndTheSiblingScreensAreTold`,
+    `aBookingThatCannotBeReadStaysAsOldAsItWasAndThePopupSaysWhy`, `aBookingTheBackendNoLongerHasLeavesTheList` and
+    `aBookingReadForACallerWhoLeftIsDropped`; through the pane, `CoachingDashboardWordTests`
+    (`aWordOnACopyFromBeforeTheAppWasAwayReadsTheBookingFirst`,
+    `aWordWhoseBookingCannotBeReadAfterTheAppWasAwaySendsNothing`).
+  - `BookingNoticeOpener`: `BookingNoticeOpenerReadTests` has five tests now. The two new ones:
+    `aLandingThatWaitedThroughASignOutIsNotMade` (the tab, the pane and the stack are as the sign-out left them, one
+    `previous caller dropped` line, no `opened from` line) and
+    `aLandingThatWaitedThroughASignOutAndTheSamePersonsSignInIsNotMade` (a booking's notice and a pack's, each dropped
+    with `session that ended dropped`, and a notice tapped in the new session lands). The keeper itself:
+    `ShellPlaceKeeperTests` (`lilyTests/Navigation`,
+    [`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)). The older suites of the opener stand
+    (`BookingNoticeOpenerTests`, `PackNoticeOpenerTests`).
+  - `CoachLinkRouter` behind the session check: `AppDependenciesOpenedLinkTests` (`lilyTests/App`):
+    `aCoachLinkOutlivesACachedSessionThePoolNoLongerHas`, `aCoachLinkIsRoutedAfterARestoredSessionTookItsStartTab`,
+    `aCoachLinkIsRoutedOnceForAVerifiedSession`, `aLinkAfterTheCheckIsRoutedAtOnce`, and for an invite link
+    `anInviteLinkOutlivesACachedSessionThePoolNoLongerHas`. `CoachLinkRouterTests` stands as it was.
+  - On screen: the coach UI classes were split for the CI's shards. The walks this file cites under
+    `LilyCoachingTests+Share` are `LilyCoachSetupTests`' now, in a file of the same suffix, and those under
+    `LilyCoachBookingTests+ChatCards` and `+Session` are `LilyCoachSessionsTests`'; the test names are as they were,
+    and the entries above name the classes of their dates.
+  - Not pinned: `BookingReread` by a test of its own (a guest's read, a cancelled read); a dropped landing on the path
+    of what is no news while the store holds no coach, which waits the same way; and, at the composition root, two
+    links handed over before the check answers, which are routed in the order their tasks wake in.

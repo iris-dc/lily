@@ -132,10 +132,13 @@ struct SessionPageWriteTests {
         #expect(harness.coaches.logger.count(in: .ui, at: .info, mentioning: "Presenting error") == 1, "one popup")
     }
 
-    /// The page's first read was sent before the cancel and answers the booking as it stood then: it must not
-    /// bring the cancelled session back.
+    /// A read of the page was sent before the cancel and answers the booking as it stood then: it must not
+    /// bring the cancelled session back. The page has read the booking once, so the word goes at once; on the
+    /// opener's copy it would wait for the first read (`SessionPageOpenerCopyTests`).
     @Test func anAnswerSentBeforeAWriteLandedDoesNotUndoIt() async {
         let viewModel = harness.makeViewModel(for: harness.seed())
+        await viewModel.loadIfStale()
+        harness.coaches.changes.recordChange()
         harness.reads.holdsRequests = true
         let load = Task { await viewModel.loadIfStale() }
         await settle { harness.reads.isHolding }
@@ -149,7 +152,7 @@ struct SessionPageWriteTests {
         #expect(viewModel.booking?.status == .cancelled, "the older answer is dropped")
 
         await viewModel.loadIfStale()
-        #expect(repository.lookedUpIDs.count == 2 && viewModel.booking?.status == .cancelled, "and the read is made again")
+        #expect(repository.lookedUpIDs.count == 3 && viewModel.booking?.status == .cancelled, "and the read is made again")
     }
 
     @Test func theCoachApprovesARequestFromThePage() async {

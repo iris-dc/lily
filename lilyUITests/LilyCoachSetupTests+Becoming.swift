@@ -2,8 +2,8 @@ import XCTest
 
 /// The pages of the become-a-coach walk that `testBecomingACoachLandsOnCoaching` steps through besides the ones
 /// that fill the offers, the place and the hours: the two that ask for a sport and a name, the last look and the
-/// flow's end. In their own file because the class is at its length limit.
-extension LilyCoachingTests {
+/// flow's end. In a file of their own: the flow's other walks begin with the first of them too.
+extension LilyCoachSetupTests {
     /// The flow's first two steps that ask something: a sport, and the name with a headline. An account without a
     /// name of its own cannot go on without one, nor under the name every account starts with.
     @MainActor

@@ -16,6 +16,8 @@ extension ShellSync {
         answered.profileResult = .success(.fixture(interests: []))
         let interests = interests
             ?? InterestsPrompt.make(profiles: answered, identity: realtime.identity, logger: realtime.logger)
+        // As the root wires it: a tapped notification joins the session's own check.
+        push.confirmSession = { await session.restore() }
         return ShellSync(session: session,
                          me: realtime.me,
                          realtime: realtime.controller,

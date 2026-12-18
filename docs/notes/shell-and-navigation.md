@@ -487,7 +487,9 @@
   the minute: the card is judged against it (`HomeNextSessionViewModel.booking(at:)`, over the bookings store),
   so a session that ended gives way to the next one and at midnight tomorrow's reads as today's, with nothing
   read. Home's `LoadKey` gained the coaches' change version, and `loadIfStale()` joins the bookings store's load
-  beside the three lists (four at once, behind `AppConfig.FeatureFlags.coaches`); `ShellSync` loads the same
+  beside the three lists (four at once, behind `AppConfig.FeatureFlags.coaches`; superseded 2026-12-18 in where:
+  the four reads are `HomeLoads.loadIfStale(for:)`, in a task of their own, see the entry of that date);
+  `ShellSync` loads the same
   store after launch, and the store keeps a fresh answer, so a return to Home costs no request. The card's body
   is `showCoaches(.mySessions, pushing:)` with the session's page (above). Its Message opens the conversation
   with the coach as a page on Home's own stack (`openInHome`), and only while the caller still looks at Home's
@@ -531,6 +533,8 @@
   three now end in one call: the root's `onOpenURL` and its `onContinueUserActivity(NSUserActivityTypeBrowsingWeb)`
   (`InviteLinkPresenter`, which called the invite link router itself until now) and a debug launch's
   `-open-url` (`openingLaunchURL(from:)`). `receiveLink` asks the group chat invite link router first
+  (superseded 2026-12-18 in when: the routers are asked by `openLink(_:)` once the launch's session check
+  has settled, and `receiveLink` starts that in a task; the order of the routers is unchanged)
   (`InviteLinkRouter.receive`, unchanged) and offers any URL it did not take to the coach links
   (`AppDependencies.coachLinks`, a `CoachLinkRouter` made where it is asked for, since it keeps no state); it
   answers whether either took it. The two kinds of link share what makes a URL one of the app's
@@ -768,3 +772,95 @@
   checked. The raising interfaces still name the two view models (`RequestSheetRaising` takes a
   `CoachScheduleViewModel`, `PackSheetRaising` a `PackRequestViewModel`). The measures are in
   `design-and-ui.md`, same round.
+- **An answer that opens a screen is for the caller who asked, where they asked (2026-12-18, the fix wave
+  before `staging` was merged into `main`; the review of everything `main` lacked found screens that navigate
+  after a wait with nobody asked whether the caller still stood there).** Nothing is committed by this entry.
+  Verification: the merge gate of 2026-12-18.
+  **What was wrong.** `AppNavigation` moves the shell for whoever is signed in; it does not know who called
+  it. A screen that asks the backend and then pushes a page or lands on a tab does so after an `await`. If
+  the person signed out inside that wait, the landing was written over the reset the session's end had just
+  made, and the next guest or account started on that tab with that page: a conversation, a session, a
+  private room placed in their Chats. If they only moved on (went back, changed tab), the page was pushed
+  over where they now stood. Some screens compared the user id, which the same person signing in again
+  passes.
+  **The rule now: one check, taken before the wait.** `PlaceKeeping` (`Core/Navigation/Interfaces`) has
+  `stand()`, which answers a `StandingPlace` (the user id, the shell's generation, the tab, that tab's stack,
+  the pane of the Coaches root for a caller on that tab, whether the profile sheet is up), and two
+  questions. `isStillCaller(at:orDrop:)` asks only that the user and the shell's generation are the ones
+  that asked: what a landing needs, since a landing takes the caller from wherever they are, and what is
+  asked before anything of the answer is kept. `stillStands(_:orDrop:)` also asks that the place is equal:
+  what a push over the caller's page needs. The app's conformer is `ShellPlaceKeeper`
+  (`Core/Navigation/Implementations`), built in one place (`AppDependencies.makePlaces`, the root's `places`).
+  The generation is `AppNavigation.shellGeneration`, which every ended session moves, so a person who signed
+  out and in again is the same user in another shell and not the caller who asked. A dropped answer is
+  logged at debug, with ids only: "for a previous caller dropped", "for a session that ended dropped" (both
+  `.cache`), "answered after the caller moved on; not opened" (`.ui`).
+  **Fail closed.** A view model built without a keeper gets `NoPlace`, for which nothing stands: the route
+  opens nothing rather than opening unchecked, and each drop is a warning in the log ("built without its
+  place check"), where a button that does nothing is looked for.
+  **Who asks what.** By `isStillCaller`: `EventOpener` and `TournamentOpener` (a reminder's card, a tapped
+  notification; the popup for a game that is gone is the caller's too), `BookingNoticeOpener` after the
+  coach's read it waits for, the inbox's accepted invite and the group behind an ownership notice,
+  `ConversationStarter` and `RoomChatOpener`, which keep nothing of an answer for a previous caller (no room
+  added to Mine, `nil` back). By `stillStands`: the chat circle of a coach's page, a session's page, My
+  sessions, the Coaching pane's two conversations, the packs' way to a coach's schedule, Home's next
+  session, and the page behind a chat's tapped system row.
+  **What the place is and is not.** Only the stack on screen counts, and the pane of the Coaches root only
+  for a caller on that tab (under another tab the root may change pane by itself). A place left and come
+  back to stands again. Of the sheets over the tabs only the profile's is part of it.
+  **What the shell tells of itself.** `AppNavigation+Place.swift`: `shownPath`, `showsCoachesRoot` and
+  `showsCoachesRoot(_:)` (one answer for every screen that asks whether the Coaches root is what the tabs
+  show), and `showCoachesRootUnlessShown(_:)`.
+  **The become-a-coach flow's exits lead where they say.** The flow lands on Coaching when the coach is
+  stored and then offers two ways out on its end page. A link or a notice may take the tab under the flow
+  meanwhile, and the exits then left onto whatever stood there. "Open my coaching" is now
+  `showCoachesRootUnlessShown(.coaching)`: a landing only where the pane's root no longer stands, so nothing
+  is made anew under the leaving flow when it does. The way to the schedule is
+  `showCoaches(.coaching, pushing: CoachingDestination.schedule)`, where it pushed on whatever the tab held.
+  **Tests.** `ShellPlaceKeeperTests` (seven: nothing dropped while nothing moved; another caller; the same
+  person in a new session; each way of leaving a place; the stack that is not on screen; `NoPlace`; the pane
+  only on its tab), `AwaitedAnswerCallerTests` (ten, outside Coaches), `SystemRowTapPlaceTests` (two),
+  `CoachesAwaitedPlaceTests` and `BookingNoticeOpenerReadTests` (`lilyTests/Coaches`), `CoachWizardExitTests`
+  (three).
+  **Left open.** A sheet or cover other than the profile's that comes up during the wait is no part of the
+  place: the page is pushed under it and found when it closes. The create flows' landing on a created game
+  or tournament is not checked by the shell's generation; under a modal flow only an expired session can
+  end the session inside that wait. The flow's schedule exit always lands again,
+  which makes the root's scroll view anew under the leaving flow: owed a film.
+- **A link and a tapped notification wait for the launch's session check (2026-12-18, same wave).** Nothing
+  is committed by this entry. Verification: the merge gate of 2026-12-18.
+  A link or a tap can open the app. Its first frame stands on the cached session, which `restore()` may
+  yet end (the pool no longer has it) or replace. Routed before that check, a coach's link that cold-launched
+  the app with an expired session opened nothing: the page was pushed and then swept with the session; with
+  a restored session it could be left under the tab that session starts on. A tapped notification read its
+  screen for a session about to end. Both now join the check, as every load made for a user does:
+  `AppDependencies.receiveLink(_:)` starts `openLink(_:)`, which awaits `sessionController.restore()` and then
+  asks the invite links and the coach links, once; `PushCoordinator.handleTap(_:)` keeps the tap, awaits
+  `confirmSession` (the same `restore()`, handed in by the root) and then opens what is pending for whoever
+  is signed in, or keeps it where nobody is. With the check answered nothing is waited for, so a link or a
+  tap in a running app opens as before. `AppDependenciesOpenedLinkTests` (five: a coach's and an invite
+  link outlive a cached session the pool no longer has; a link is routed after a restored session took its
+  start tab; once for a verified session; at once after the check), `PushTapAtLaunchTests` (four).
+  Unconfirmed: two different links handed over before the check answers are routed in the order their
+  tasks wake; no test hands over two.
+- **The app's stays are counted at the root, and Home's reads run in a task of their own (2026-12-18, same
+  wave).** Nothing is committed by this entry. Verification: the merge gate of 2026-12-18.
+  **Stays.** `AppStays` (`Core/Changes`) counts the times the app went to the background; `AppRootView` tells
+  it (`countsStays`), and the coaches' screens that write on a copy hold the stay they read in against it
+  (`coaches.md`, same date). It stands on the root for a reason found while fixing a session's page that
+  acted on what it had read before the app was away: SwiftUI runs no `onChange` for a page under a pushed
+  chat or under a sheet, so a page that listened to the scene's phase itself heard nothing on the commonest
+  path (Message, leave the app, come back, Back). Only the background counts: while the scene is merely
+  inactive (Control Centre, a system alert, the app switcher's peek) the app keeps its realtime connection
+  and hears what changes; counting those would cost one request per flicker and, offline, one popup each.
+  `SessionPageReturnHostedTests`, `CoachesRootReturnHostedTests` (`lilyTests/Coaches`, on a real window).
+  **Home's reads.** Home asks on every occasion it has (a new caller, a game, a tournament or a booking
+  changed elsewhere), and one often follows another before the first one's reads answered. In the view's
+  own task a read was cancelled with its occasion and ended with nothing, and the next occasion's read was
+  dropped while the cancelled one was on its way out: the list kept its old rows, or its wait. `HomeLoads`
+  (`Features/Shell/Services`, one for the app's lifetime, `AppDependencies.homeLoads`) runs them through a
+  `SingleFlight` keyed by the occasion: the same occasion shares the reads, another waits them out and then
+  reads what is stale. The position is asked after, outside the flight, since a first fix or the permission
+  prompt can take seconds. Reads that outlive the view can fail after their caller signed out; the two list
+  view models now drop that failure as they dropped the answer (no popup on the landing, no list marked
+  failed for the next caller). `HomeLoadsTests` (five).

@@ -15,7 +15,8 @@ remote set over one `URLSessionAPIClient` or the in-memory mock set, `AuthWiring
 `CoachDependencies` and (2026-12-07) `MockCoachOptions`, the two filters' `FilterStores` (2026-12-06), the
 preview root `makeMock`, one
 `make*ViewModel` factory per screen and, since 2026-12-11 (Phase 2), `receiveLink(_:)`, which hands a link the app
-was opened with to the two link routers in turn. Since 2026-12-12 (Phase 3) four more extension files hold what
+was opened with to the two link routers in turn (since 2026-12-18 once the launch's session check has settled,
+through `openLink(_:)`; see that date at the end of each section). Since 2026-12-12 (Phase 3) four more extension files hold what
 the page of a session's new time, the notes' sheet, a conversation's booking cards and the coach's side of the
 Coaches tab take from the root (`+NewTime`, `+SessionNotes`, `+BookingSide`, `+CoachingPane`), and the booking
 writer every screen is handed is a `CoachSideBookingWriter` over the one `BookingWriter`, so what a write answers
@@ -36,6 +37,12 @@ Coaches tab's request sheets, one for a session's request and one for "Get a pac
 the shell's sheets, and each leads a request that went through on to My sessions: under its own sheet by the
 landing that lowers nothing, or, with no sheet of its own up, by the landing every other route makes. The
 schedule page's and the pack request's view models are handed their host in place of a closure that landed.
+
+Since 2026-12-18 (the fix wave before `staging` was merged into `main`) the root also hands every screen whose
+answer opens another the one check for it (`places`, `AppDependencies+Places.swift`, new), counts the app's
+stays in the foreground for the screens that write on a copy (`stays`, told by `AppRootView`), keeps Home's
+reads in a task of their own (`homeLoads`), and opens a link or a tapped notification only once the launch's
+session check has settled.
 
 ## Interface
 
@@ -268,7 +275,9 @@ schedule page's and the pack request's view models are handed their host in plac
   Coaching showing, under the flow's end page, which stands until the caller leaves it (2026-12-11); since
   that date also `notifications: makeNotificationsViewModel()`, the permission the end page offers while it is
   not granted, and `onSchedule: { [navigation] in navigation.pushOnCoaches(CoachingDestination.schedule) }`,
-  which opens the coach's schedule over the Coaching pane for a new coach who leaves the end that way; the
+  which opens the coach's schedule over the Coaching pane for a new coach who leaves the end that way
+  (superseded 2026-12-18: the factory stands in `AppDependencies+CoachDoors.swift`, `onSchedule` is a landing,
+  `showCoaches(.coaching, pushing:)`, and there is an `onCoaching` beside it; see that date); the
   Coaches tab's door makes one per presentation, through `makeCoachDoor()` below, which hands this factory on
   as `makeWizard`); `makeCoachingDashboardViewModel() ->
   CoachingDashboardViewModel` (the Coaching pane: `repository: bookingRepository`, `identity`, `writer:
@@ -374,7 +383,8 @@ schedule page's and the pack request's view models are handed their host in plac
   page has no link to hand out, an account that is gone or an id no link carries; called by a coach page's
   share action) and `@discardableResult receiveLink(_ url: URL) -> Bool` (`inviteLinks.receive(url) ||
   coachLinks.receive(url)`: a link the app was opened with, as a universal link or by a debug launch's
-  `-open-url`; answers whether either router took it)
+  `-open-url`; answers whether either router took it; superseded 2026-12-18: `receiveLink(_ url: URL)` answers
+  nothing and starts `openLink(_ url: URL) async -> Bool`, which joins the session check first)
   (`lily/App/AppDependencies+CoachShare.swift:AppDependencies.coachLinks`, `AppDependencies.coachSharing`,
   `AppDependencies.makeCoachShareViewModel`, `AppDependencies.receiveLink`).
   Since 2026-12-12 (Phase 3) three more extension files hold what a session's new time, its notes and a
@@ -586,6 +596,44 @@ schedule page's and the pack request's view models are handed their host in plac
   [`lily/App/AppDependencies+Coaches.swift:CoachDependencies.sessionObservers`]. The hosts, their protocols and the sheets they stand under are
   [Coaches State](../Features/Coaches/State/EGM.md), [Interfaces](../Features/Coaches/Interfaces/EGM.md) and
   [Views](../Features/Coaches/Views/EGM.md).
+- **2026-12-18, the place check.** `var places: any PlaceKeeping` and `static func makePlaces(identity: any
+  IdentityProvider, navigation: AppNavigation, logger: any Logging) -> any PlaceKeeping`
+  [`lily/App/AppDependencies+Places.swift:AppDependencies.places`, `AppDependencies.makePlaces(identity:navigation:logger:)`]:
+  a `ShellPlaceKeeper` (`docs/egm/lily/Core/Navigation/Implementations/EGM.md`). Handed as `places:` by
+  `makeCoachPageViewModel`, `makeSessionPageViewModel`, `makeCoachingDashboardViewModel`,
+  `makeHomeNextSessionViewModel`, `makeInboxViewModel`, `makeConversationStarter`, `makeRoomChatOpener`, and
+  inside `MySessionsViewModel.Routes(messaging:places:navigation:)` and `MyPacksViewModel.Routes(coaches:cache:
+  places:navigation:)`, where each took `identity:` before. Built through `makePlaces` where the root does not
+  stand yet: `PushDependencies.init` (for `EventOpener` and `TournamentOpener`) and
+  `CoachDependencies.makeNotices(of:changes:identity:over:logger:)` (for `BookingNoticeOpener`, which gained
+  `places:`) [`lily/App/AppDependencies+Push.swift:PushDependencies.init`,
+  `lily/App/AppDependencies+Coaches.swift:CoachDependencies.makeNotices(of:changes:identity:over:logger:)`].
+- **2026-12-18, stays and words.** `let stays = AppStays()` [`lily/App/AppDependencies.swift:AppDependencies.stays`]
+  (`docs/egm/lily/Core/Changes/EGM.md`), handed to `CoachDependencies.init(repositories:identity:navigation:
+  stays:errorCenter:logger:snapshots:)` for `MyBookingsStore`; `var bookingWords: any BookingWordGating` (a
+  `BookingWordGate(stays:errorCenter:logger:)` per read) [`lily/App/AppDependencies+Sessions.swift:AppDependencies.bookingWords`],
+  handed as `words:` by `makeSessionPageViewModel`, `makeMySessionsViewModel` and
+  `makeCoachingDashboardViewModel`. `AppRootView.body` wears `.countsStays(dependencies.stays)`
+  [`lily/App/AppRootView.swift:AppRootView.body`].
+- **2026-12-18, Home's reads.** `private(set) lazy var homeLoads = makeHomeLoads()` and `func makeHomeLoads() ->
+  HomeLoads` (`session: sessionController`, `lists`, `myGroups`, `bookings: myBookings`)
+  [`lily/App/AppDependencies.swift:AppDependencies.homeLoads`, `lily/App/AppDependencies+Shell.swift:AppDependencies.makeHomeLoads()`]
+  (`docs/egm/lily/Features/Shell/Services/EGM.md`).
+- **2026-12-18, links and taps.** `func receiveLink(_ url: URL)` (starts a task) and `@discardableResult func
+  openLink(_ url: URL) async -> Bool` [`lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)`,
+  `AppDependencies.openLink(_:)`]. `PushDependencies.init` gained `confirmSession: @escaping () async -> Void`
+  after `identity:`, which `AppDependencies.init` gives as `{ [sessionController] in await
+  sessionController.restore() }` and `PushCoordinator` takes under the same name
+  [`lily/App/AppDependencies+Push.swift:PushDependencies.init`, `lily/App/AppDependencies.swift:AppDependencies.init`].
+- **2026-12-18, smaller.** `func makeRoomChatOpener() -> RoomChatOpener` (`groupRepository`, `myGroups`,
+  `places`), handed as `roomOpener:` by `makeEventDetailViewModel` (beside `groupRepository:`) and by
+  `makeTournamentDetailViewModel` (in `groupRepository:`'s place)
+  [`lily/App/AppDependencies+Events.swift:AppDependencies.makeRoomChatOpener()`]; `makeRoomMessageSender()` passes
+  `unread: unreadCenter` [`lily/App/AppDependencies+Sessions.swift:AppDependencies.makeRoomMessageSender()`];
+  `makeCoachWizardModel()` moved to `AppDependencies+CoachDoors.swift` and passes `onCoaching: { [navigation]
+  in navigation.showCoachesRootUnlessShown(.coaching) }` and `onSchedule: { [navigation] in
+  navigation.showCoaches(.coaching, pushing: CoachingDestination.schedule) }`
+  [`lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel()`].
 
 ## Invariants
 
@@ -858,7 +906,9 @@ schedule page's and the pack request's view models are handed their host in plac
 - `makeDefault` ends in `.openingLaunchURL(from: arguments)`: a release build's argument list is empty, so the link
   can only arrive as a universal link there (`lily/App/AppDependencies+GroupChats.swift:AppDependencies.openingLaunchURL(from:)`).
 - A link the app is opened with is offered to the group chat invite link router first and to the coach link
-  router second (2026-12-11, Phase 2): `receiveLink(_:)` is `inviteLinks.receive(url) || coachLinks.receive(url)`,
+  router second (2026-12-11, Phase 2): `receiveLink(_:)` is `inviteLinks.receive(url) || coachLinks.receive(url)`
+  (since 2026-12-18 that is `openLink(_:)`'s last line, after `await sessionController.restore()`; the order
+  of the routers is unchanged),
   so the coach links are asked only about a URL the invite router did not keep, and the answer is `true` when
   either took it. The two kinds of link do not overlap (`/join` with the token in the fragment, `/coach/<id>`),
   so the order decides no link's fate: a coach's link leaves a waiting invite link and its sheet as they are,
@@ -986,6 +1036,40 @@ schedule page's and the pack request's view models are handed their host in plac
   hold it weakly: neither keeps the other alive. Both hosts are session observers, so a session's end takes
   the sheet down and an answer that comes after it lands nobody
   [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`, `lily/App/AppDependencies+Coaches.swift:CoachDependencies.sessionObservers`].
+- **2026-12-18, one check, built in one place.** `places` and `makePlaces` both answer a `ShellPlaceKeeper`
+  over the root's `identity`, `navigation` and `logger`; `places` makes one per read, which is sound because
+  the keeper holds no state and reads the identity and the navigation at each call. A factory that hands a
+  screen no keeper leaves it with `NoPlace` where the view model has that default, which opens nothing and
+  logs a warning: fail closed. The seven Coaches sites, Home's next session, the inbox, the two openers, the
+  conversation starter and the room opener are all handed the shell's
+  [`lily/App/AppDependencies+Places.swift:AppDependencies.makePlaces(identity:navigation:logger:)`].
+- **2026-12-18, a link is opened after the session check, once.** `receiveLink(_:)` is for a caller that
+  cannot wait (`onOpenURL`, a continued browsing activity, `openingLaunchURL(from:)`): it starts
+  `openLink(_:)` in a task of its own. `openLink` awaits `sessionController.restore()` and then asks the invite
+  links and, if they did not keep it, the coach links. A link can open the app, and the first frame then
+  stands on the cached session, which the check may yet end or replace: routed before it, the link was swept
+  with a session the pool no longer had, or left under the tab a restored session starts on. After the check
+  it is routed for whoever is signed in then, or under the landing for whoever comes in; with the check
+  answered nothing is waited for (`restore()` verifies once per process)
+  [`lily/App/AppDependencies+CoachShare.swift:AppDependencies.openLink(_:)`].
+- **2026-12-18, a tapped notification joins the same check.** `PushCoordinator.handleTap(_:)` keeps the tap,
+  awaits `confirmSession` and then opens what is pending; the root's closure is `sessionController.restore()`.
+  The openers behind it then drop an answer whose caller left during the fetch (`places`)
+  [`lily/App/AppDependencies.swift:AppDependencies.init`, `lily/Core/Push/PushCoordinator.swift:PushCoordinator.handleTap(_:)`].
+- **2026-12-18, the stay is counted at the root.** `countsStays` stands on `AppRootView`, where the scene's
+  phase is read for the app's whole life, and counts only `.background`. SwiftUI runs no `onChange` for a
+  page under a pushed one or under a sheet, so a page that counted its own returns heard nothing while a
+  chat stood over it; and while the scene is merely inactive (Control Centre, a system alert) the app keeps
+  its realtime connection, so that is no stay [`lily/App/AppRootView.swift:AppRootView.body`,
+  `lily/Core/Changes/AppStays.swift:AppStays`].
+- **2026-12-18, Home's reads live as long as the app.** `homeLoads` is lazy and made once, so an occasion that
+  follows another finds the reads the first one asked for and takes none of them down
+  [`lily/App/AppDependencies+Shell.swift:AppDependencies.makeHomeLoads()`].
+- **2026-12-18, the become-a-coach flow's exits lead where they say.** `onDone` still lands on Coaching when
+  the coach is stored. `onCoaching` lands there again only if the tabs no longer show that pane's root (a
+  link or a notice may have taken the tab under the flow since the submit); `onSchedule` always lands on
+  Coaching with the schedule the one page over it, where it pushed on whatever stood on the tab
+  [`lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel()`].
 
 ## Side Effects
 
@@ -1116,6 +1200,11 @@ schedule page's and the pack request's view models are handed their host in plac
   `navigation.lowersRequestSheets`, beside `lowersReviewSheet`, and registers the two hosts with the session
   controller among `coaches.sessionObservers`. The hosts log under `.coaches`; the root's closures log
   nothing [`lily/App/AppDependencies+CoachRequest.swift:CoachDependencies.makeRequestSheets(over:logger:)`, `lily/App/AppDependencies+Coaches.swift:CoachDependencies.init`].
+- **2026-12-18.** `receiveLink(_:)` spawns one unstructured `Task` per link; `openLink(_:)` suspends on the
+  session check. `AppRootView` writes `stays.current` through `appWentToBackground()` each time the scene
+  reaches the background. Building `PushDependencies` and `CoachDependencies` each makes a keeper of its own
+  over the same identity and navigation. The root's new closures log nothing
+  [`lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)`, `lily/App/AppRootView.swift:AppRootView.body`].
 
 ## Verification
 
@@ -1451,3 +1540,23 @@ schedule page's and the pack request's view models are handed their host in plac
   (`lilyTests/Navigation`) builds the hosts with `makeRequestSheets`. Not pinned through the root: that the
   two hosts are told of the session's end by the session controller (the hosts' own suites pin what they do
   then: `RequestSheetHostTests.theSheetGoesWithTheSession`, `PackSheetHostTests.theSheetGoesWithTheSession`).
+- **2026-12-18.** `lilyTests/App/AppDependenciesOpenedLinkTests.swift` (the root over a held session check):
+  `aCoachLinkOutlivesACachedSessionThePoolNoLongerHas`, `aCoachLinkIsRoutedAfterARestoredSessionTookItsStartTab`,
+  `aCoachLinkIsRoutedOnceForAVerifiedSession`, `anInviteLinkOutlivesACachedSessionThePoolNoLongerHas`,
+  `aLinkAfterTheCheckIsRoutedAtOnce`; nothing is routed while the check is out.
+  `lilyTests/Push/PushTapAtLaunchTests.swift`: `aTapAtLaunchOpensNothingForASessionTheCheckEnds`,
+  `aTapAtLaunchOpensAfterARestoredSessionTookItsStartTab`, `aTapAtLaunchOpensOnceForAVerifiedSession`,
+  `aTapAfterTheCheckOpensAtOnceAndWaitsWhereNobodyIsSignedIn`. `lilyTests/Shell/HomeLoadsTests.swift` for
+  `HomeLoads`; `lilyTests/Coaches/CoachWizardExitTests.swift` for the flow's exits through the root;
+  `lilyTests/Navigation/AwaitedAnswerCallerTests.swift` and `lilyTests/Coaches/CoachesAwaitedPlaceTests.swift`
+  for the screens the root hands its keeper; the hosted `SessionPageReturnHostedTests` and
+  `CoachesRootReturnHostedTests` (`lilyTests/Coaches`, over `lilyTests/Support/CoachesRootHost.swift`) for the
+  stay as the screens hear it. Changed with the wave: `AppDependenciesGroupChatTests` and
+  `LinkHostsRoutingTests` (a debug launch's link is read once the check has answered).
+  That `AppRootView` wears `countsStays` is pinned by `lilyTests/App/AppRootStaysHostedTests.swift`
+  (`theRootCountsAStayWhenTheSceneReachesTheBackgroundAndNoneWhileItIsOnlyInactive`): the whole root on a
+  window, on the mock world, under a scene phase the test overrides (`CoachesRootHost.Phase`); `.inactive`
+  to `.background` counts one stay, `.inactive` to `.active` none, a return and a flicker after it none;
+  it fails with the root's `.countsStays(dependencies.stays)` line removed
+  [`lily/App/AppRootView.swift:AppRootView.body`].
+  The merge gate of 2026-12-18.

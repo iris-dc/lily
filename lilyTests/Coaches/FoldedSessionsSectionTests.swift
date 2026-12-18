@@ -56,6 +56,7 @@ struct FoldedSessionsSectionTests {
         }
         let viewModel = MySessionsViewModel(store: harness.myBookings,
                                             writer: harness.writer,
+                                            words: harness.words,
                                             logger: harness.logger,
                                             now: { [clock] in clock.now })
         await viewModel.reload()

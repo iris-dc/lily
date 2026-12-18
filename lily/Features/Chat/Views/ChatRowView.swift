@@ -92,7 +92,10 @@ struct ChatRowView: View, Equatable {
         } else if message.kind.isPackNote, let pack = message.pack {
             PackRowView(message: message, pack: pack, viewModel: viewModel, dependencies: dependencies)
         } else {
-            SystemMessageRow(message: message, viewModel: viewModel, onTap: pinnedMessageTap(for: message)) {
+            SystemMessageRow(message: message,
+                             viewModel: viewModel,
+                             onTap: pinnedMessageTap(for: message),
+                             places: dependencies.places) {
                 $0.open(through: dependencies.navigation)
             }
         }

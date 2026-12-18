@@ -127,6 +127,13 @@ final class SpyBookingsStore: BookingsStore {
         bookings.removeAll { $0.id == booking.id }
         bookings.append(booking)
     }
+
+    /// Every copy is of the stay a test starts in, and nothing is read again.
+    func copy(of bookingID: String) -> BookingCopy? {
+        booking(id: bookingID).map { BookingCopy(booking: $0, stay: 0) }
+    }
+
+    func read(_ bookingID: String) async {}
 }
 
 /// A `CoachProfileStore` that only counts its loads; `coach` is what the test set.

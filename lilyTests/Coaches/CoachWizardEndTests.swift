@@ -12,6 +12,7 @@ struct CoachWizardEndTests {
     private var store: MyCoachStore { flow.store }
     private var registrar: FakePushRegistrar { flow.registrar }
     private var done: Recorded<Coach> { flow.done }
+    private var coachings: Recorded<Bool> { flow.coachings }
     private var schedules: Recorded<Bool> { flow.schedules }
 
     private func makeModel() -> CoachWizardModel { flow.makeModel() }
@@ -51,17 +52,19 @@ struct CoachWizardEndTests {
         #expect(harness.ownCoach.savedDrafts.count == 1 && done.values.count == 1)
     }
 
-    /// The end's button leaves onto the pane the caller was led to; it leaves once.
-    @Test func theEndLeavesOnce() async {
+    /// The end's button leaves onto the Coaching pane, which it asks for itself: what the submit led to may
+    /// have been taken by a link or a notice under the flow. It leaves once.
+    @Test func theEndLeavesOnceOntoTheCoachingPane() async {
         let model = makeFilledModel()
         model.finish(.coaching)
-        #expect(!model.isLeaving, "there is no end to leave before the coach is stored")
+        #expect(!model.isLeaving && coachings.values.isEmpty, "there is no end to leave before the coach is stored")
         await model.submit()
+        #expect(coachings.values.isEmpty, "the submit leads on by its own way")
 
         model.finish(.coaching)
         model.finish(.schedule)
 
-        #expect(model.isLeaving && schedules.values.isEmpty, "a second way on is not taken")
+        #expect(model.isLeaving && coachings.values.count == 1 && schedules.values.isEmpty, "a second way on is not taken")
         #expect(harness.logger.count(in: .coaches, at: .info, mentioning: "wizard left") == 1)
     }
 
@@ -72,7 +75,7 @@ struct CoachWizardEndTests {
 
         model.finish(.schedule)
 
-        #expect(model.isLeaving && schedules.values.count == 1 && done.values.count == 1)
+        #expect(model.isLeaving && schedules.values.count == 1 && done.values.count == 1 && coachings.values.isEmpty)
     }
 
     /// The end offers the notification permission while it is not granted, once the system said how it stands;

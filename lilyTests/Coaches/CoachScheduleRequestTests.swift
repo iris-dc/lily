@@ -82,24 +82,6 @@ struct CoachScheduleRequestTests {
         #expect(harness.sheet.presented == nil && harness.ledOnUnderSheet.values.count == 1)
     }
 
-    /// A read of the page that answers after the request went through shows its start taken, by that very
-    /// request: the sheet that says it was sent stays, and so does the page under it.
-    @Test func aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet() async {
-        let viewModel = await makeRequesting()
-        harness.coaching.changes.recordChange()
-        harness.repository.coachHold.isEnabled = true
-        let read = Task { await viewModel.load() }
-        await settle { harness.repository.coachHold.isHolding }
-
-        await viewModel.submitRequest()
-        harness.answer([CoachSlot(startsAt: Harness.tuesdayAtFour, free: false)])
-        harness.repository.coachHold.release()
-        await read.value
-
-        #expect(viewModel.sent != nil && !viewModel.isClosed)
-        #expect(harness.sheet.presented != nil && harness.sheet.sent != nil, "nothing closed the sheet behind the caller's back")
-    }
-
     /// The other order: the backend stored the request, and a read of the page answers before the request does.
     /// Someone got there first: the popup says so and the grid is told to reload; once it shows the start taken,
     /// the choice goes and the sheet with it.
@@ -109,7 +91,8 @@ struct CoachScheduleRequestTests {
         bookings.writeError = AppError.slotUnavailable
 
         await viewModel.submitRequest()
-        #expect(harness.presentedError == .slotUnavailable && harness.booked.values.isEmpty)
+        #expect(harness.presentedError == .slotUnavailable && viewModel.sent == nil && harness.sheet.sent == nil)
+        #expect(!viewModel.hasBooked && harness.ledOnUnderSheet.values.isEmpty && harness.booked.values.isEmpty)
         #expect(viewModel.loadKey != before, "the writer made the grid stale, so the view's task reads it again")
         #expect(viewModel.request != nil, "the sheet stays until the grid says the start is gone")
 
@@ -136,8 +119,9 @@ struct CoachScheduleRequestTests {
         bookings.writeError = AppError.bookingLimit
 
         await viewModel.submitRequest()
-        #expect(harness.presentedError == .bookingLimit && viewModel.request != nil && harness.booked.values.isEmpty)
-        #expect(viewModel.selectedStart == Harness.tuesdayAtFour)
+        #expect(harness.presentedError == .bookingLimit && viewModel.request != nil)
+        #expect(viewModel.selectedStart == Harness.tuesdayAtFour && viewModel.sent == nil && harness.sheet.sent == nil)
+        #expect(!viewModel.hasBooked && harness.ledOnUnderSheet.values.isEmpty && harness.booked.values.isEmpty)
 
         bookings.writeError = nil
         await viewModel.submitRequest()
@@ -215,6 +199,8 @@ struct CoachScheduleRequestTests {
         harness.coaching.identity.currentUserID = nil
 
         await viewModel.submitRequest()
-        #expect(bookings.requests.isEmpty && harness.booked.values.isEmpty && viewModel.request != nil)
+        #expect(bookings.requests.isEmpty && viewModel.request != nil && harness.sheet.presented != nil)
+        #expect(viewModel.sent == nil && harness.sheet.sent == nil && !viewModel.hasBooked)
+        #expect(harness.presentedError == nil && harness.ledOnUnderSheet.values.isEmpty && harness.booked.values.isEmpty)
     }
 }

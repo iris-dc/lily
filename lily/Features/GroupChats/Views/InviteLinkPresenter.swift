@@ -4,7 +4,8 @@ import SwiftUI
 /// waiting link asks for (`InviteLinkRouter`), the sign-in for a caller who is not signed in and the join sheet once
 /// one is, presented over whatever the shell or the landing shows. A sheet or cover a screen already has up gives
 /// way: the system takes it down for the one here. A link that is no invite link is offered to the coach links,
-/// which present nothing here: a coach's page is shown on its tab (`AppDependencies.receiveLink(_:)`).
+/// which present nothing here: a coach's page is shown on its tab. Either is opened once the launch's session
+/// check has settled (`AppDependencies.openLink(_:)`).
 private struct InviteLinkPresenter: ViewModifier {
     let dependencies: AppDependencies
 

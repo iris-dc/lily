@@ -3,17 +3,20 @@ import SwiftUI
 /// A centred note about the group or the tournament: "Marta created Sunday 5-a-side", "The bracket is out",
 /// "Marta 3–1 Noor", "Jonas pinned «Bring the balls»". Tapping it opens the game, or the tournament with the match
 /// selected when the row names one; `onTap`, when given, is the tap instead (a pin's note leads to the message).
+/// What the row leads to is fetched first, so it opens only for the caller who tapped, on the chat they tapped in
+/// (`places`).
 struct SystemMessageRow: View {
     let message: ChatMessage
     let viewModel: ChatViewModel
     var onTap: (() -> Void)?
+    let places: any PlaceKeeping
     let onOpen: (SystemRowDestination) -> Void
 
     var body: some View {
         Button {
             if let onTap { return onTap() }
             Task {
-                if let destination = await viewModel.destination(for: message) { onOpen(destination) }
+                if let destination = await viewModel.destination(for: message, heldBy: places) { onOpen(destination) }
             }
         } label: {
             SystemMessageLine(message: message, viewModel: viewModel)

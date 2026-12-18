@@ -38,6 +38,11 @@ write itself before.
   the caller reports nothing itself. Since 2026-12-11 the implementation drops a second start while one is out,
   so a caller keeps no busy flag of its own; it pushes the chat the answer names
   `[lily/Features/People/Interfaces/ConversationStarting.swift:ConversationStarting.start(with:)]`.
+- `ConversationStarting.start(with:)` (2026-12-18, the fixes before the merge; the protocol's file did not change):
+  its conformer answers `nil` in one more case, a conversation the backend answered after the caller's session, which
+  is then not in Mine either ([Implementations](../Implementations/EGM.md)). A caller treats it as every other `nil`
+  and opens nothing
+  `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`.
 
 ## Side Effects
 

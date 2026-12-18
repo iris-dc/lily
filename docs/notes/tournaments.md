@@ -351,3 +351,31 @@ folder). Older than this round and now more visible: after a first load's 404 ov
 re-run of the screen's task (a tab switch and back, any tournament change) puts the stale copy back before
 asking again, so the copy fades in and "no longer available" fades back; `load()` resets the state whenever no
 detail is loaded.
+
+## 2026-12-18: a reminder's tournament opens only for whoever tapped, and a failed read after a sign-out is told to nobody
+
+The fix wave before `staging` was merged into `main`; the mechanism and the reasons are in
+`shell-and-navigation.md`, same date. Nothing is committed by this entry. Verification:
+the merge gate of 2026-12-18.
+
+- **`TournamentOpener` asks who is there before it lands.** A tapped match reminder fetches the tournament and
+  then pushes its detail through `openFromNotification`. A caller who signed out inside the fetch left the
+  page on a tab for whoever signed in next, and a tournament that was gone raised its popup for them. The
+  opener takes a `PlaceKeeping` (the shell's, built with the push collaborators), stands before the fetch and
+  asks `isStillCaller` before the landing and before the warning and the popup: an answer after the caller's
+  session opens nothing and says nothing. Only the caller is asked, not the place, since a landing takes the
+  caller from wherever they are. `AwaitedAnswerCallerTests.aTournamentFetchedForAReminderOpensOnlyForTheCallerWhoTapped`;
+  `TournamentOpenerTests` builds the opener over the shell's keeper.
+- **An accepted tournament invite leads on only for the caller.** The inbox's acceptance reads Mine again
+  before it opens the tournament, a second wait the caller may leave in; the page is not opened for whoever
+  comes next (`AwaitedAnswerCallerTests.aTournamentsAcceptanceOpensNothingOnceTheCallerLeftDuringMinesReload`;
+  the inbox's side is in `inbox-people-and-push.md`).
+- **The chat behind a tournament.** `TournamentDetailViewModel` is handed its `RoomChatOpener` by the root
+  (`roomOpener`, where it held the group repository and built one), with the same check: a room fetched
+  after the caller's session is not placed in Mine and nothing is pushed
+  (`AwaitedAnswerCallerTests.aRoomAnsweredAfterTheCallersSessionIsNotKept`).
+- **A failed read after a sign-out.** `TournamentListViewModel` dropped a signed-in caller's answer that
+  landed after they signed out; it now drops a failure that lands then too (nothing recorded, nothing
+  reported, one debug line under `.cache`). Home's reads are no longer cancelled with the screen
+  (`HomeLoads`), so such a failure was reported on the landing and left the list failed for the next caller.
+  `HomeLoadsTests.aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`.

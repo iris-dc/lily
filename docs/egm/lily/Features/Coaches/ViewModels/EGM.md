@@ -95,7 +95,9 @@ hours to the general ones; since 2026-12-12 (Phase 3) a half hour a proposed new
 tap on it leads to the booking it is proposed for, as a requested one leads to its request.
 `SessionPageViewModel` (2026-12-11) owns a session's own page, for the person who
 booked and for the coach: it draws at once the booking its opener or the caller's bookings hold, reads `GET
-/api/bookings/{id}` behind that once per change to anything of coaches, says what the page offers at the
+/api/bookings/{id}` behind that once per change to anything of coaches,
+(since 2026-12-18, the fixes before the merge, also once each time the app comes back to the page from the background)
+says what the page offers at the
 minute its view names (the grid's actions, "Where it stands", the coach's two answers, the cancel) and sends
 the cancel, the approval and the decline; since 2026-12-11 (Phase 2) its Approve raises the invitation's sheet
 as the pane's does (`inviting`), and the conversation with the other side is handed to an `onConversation`
@@ -326,7 +328,11 @@ The round's last wave (2026-12-15, after the second-look reviews; `docs/notes/co
 what four models do and added no type. A cancel's question holds for the booking it named: `MySessionsViewModel`
 and `SessionPageViewModel` send the cancel only while the booking still stands as it stood when asked
 (`Booking.standsAs(_:)`), and otherwise put the question again in the words of what the booking now is, or
-drop it. On the two pages of starts a tap never keeps a start the newest answer holds as taken. The schedule
+drop it.
+(Superseded in part 2026-12-18, the fixes before the merge: the question is put again only where its words change, a
+request that became a session; a session that only moved in time drops it with a word to the caller. The paragraph of
+that date below.)
+On the two pages of starts a tap never keeps a start the newest answer holds as taken. The schedule
 page's landing never waits for a sheet's word that cannot come.
 (Superseded 2026-12-16, the improvements round: the landing is no longer the page's; the paragraph below.)
 And the area's search field does not keep the
@@ -338,6 +344,28 @@ page's or the coach's page's: `CoachScheduleViewModel` and `PackRequestViewModel
 tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`](../Interfaces/EGM.md);
 `RequestSheetHost`, [`../State/EGM.md`](../State/EGM.md)), which leads the caller on under the sheet;
 `onBooked`, `onDone` and everything that waited for a sheet to go are gone from both.
+The fixes before the merge (2026-12-18, what the review of everything `main` lacked found; `docs/notes/coaches.md`,
+the section of that date) changed what nine models do, added two files and no model. Where a sentence above says
+otherwise, the items of that date at the end of Interface, Invariants and Side Effects are the truth. Three rules,
+each with one mechanism. A screen that an answer opens after a wait belongs to whoever asked, where they asked:
+`CoachPageViewModel`, `SessionPageViewModel`, `MySessionsViewModel`, `MyPacksViewModel`, `CoachingDashboardViewModel`
+and `HomeNextSessionViewModel` take the caller's place before the wait and open nothing unless it still stands
+(`PlaceKeeping`, [`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)); a model built without the
+shell's keeper holds `NoPlace` and opens nothing. A write that is the caller's word on a booking (a cancel, a decline,
+an approval, an answer to a proposed time) is sent only on a copy no older than the app's last return from the
+background, which is read first where it is older, and only while the booking still stands as the caller saw it:
+`SessionPageViewModel.write(for:about:_:)`, `MySessionsViewModel.cancel(_:)` and the Coaching pane's
+`give(_:while:_:)` all ask `BookingWordGating` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)); the session's page
+also reads once on each return, and a cancel's question is put again only where its words change. And a request is one
+tap's: `CoachScheduleViewModel` begins none while one is out, reads the caller's packs first where they have not
+answered, sends the request that was tapped or none, and asks anew under an id of its own where the earlier sending
+has ended; `PackRequestViewModel` asks for nothing where the pack turns out to be the caller's already and has the
+sheet say so. Beside these, `CoachingDashboardViewModel.paneLeft()` takes down what the pane presents when the pane
+leaves, and `CoachWizardModel.finish(_:)` leads each of the end's two ways itself. The new files are
+`CoachingDashboardViewModel+Agenda.swift` and `SessionPageViewModel+Offers.swift`, members moved out of their main
+files. Left open on purpose: a sheet other than the profile's is no part of a place, so a conversation asked for
+before a sheet was raised opens under it; and packs read earlier in the launch, made stale since and failing quietly,
+still let a request go out at the price.
 
 ## Interface
 
@@ -376,6 +404,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   the logger to the page's `CoachPageArea`); the initializer reads nothing:
   `coach` is computed. `bookings` (2026-12-07, slice Y5) is the
   caller's bookings store, private like every other collaborator.
+  (Since 2026-12-18, the fixes before the merge: one more parameter, `places: (any PlaceKeeping)? = nil`, between
+  `onChange` and `onConversation`; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.coach]`: state `destination`,
   `private(set) isGone`, `private(set) reviews:
   [CoachReview]`, `private(set) hasLoadedReviews`, `private(set) reviewsFailed` (2026-12-07, slice Y6a).
@@ -494,7 +524,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   = NoOpCoachPreloader(), now: @escaping () -> Date = { .now }, routes: Routes? = nil)` (`preloader` since
   2026-12-10; `routes` since 2026-12-11: the nested `Routes { messaging: any SessionMessaging; identity: any
   IdentityProvider; navigation: AppNavigation }`, what the cards' ways out run on, `nil` for a list that leads
-  nowhere) [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.Routes`]; state `var
+  nowhere)
+  (superseded 2026-12-18, the fixes before the merge: the initializer takes `words: any BookingWordGating` after
+  `writer`, and `Routes` holds `places: any PlaceKeeping` where `identity` stood; the item of that date at the end of
+  this section)
+  [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.Routes`]; state `var
   confirmation: Booking?` (a plain `var`: the confirmed session whose cancel waits for the
   caller's word, the alert's item; since 2026-12-13 also a request whose withdrawal waits for it),
   `private(set) cancelling: Set<String>` (the ids of the bookings a cancel is out
@@ -541,7 +575,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `init(editor: CoachProfileEditor, logger: any Logging, notifications: NotificationsViewModel? = nil, onDone:
   @escaping @MainActor (Coach) -> Void, onSchedule: @escaping @MainActor () -> Void = {})` (`notifications` and
   `onSchedule` since 2026-12-11: the permission the end offers, `nil` where there is none to offer, and what
-  opens the coach's schedule for a new coach who leaves the end that way); the
+  opens the coach's schedule for a new coach who leaves the end that way);
+  (since 2026-12-18, the fixes before the merge, also `onCoaching: @escaping @MainActor () -> Void = {}`, between
+  `onDone` and `onSchedule` and private like them: what leads a new coach to the Coaching pane from the end's other
+  way)
+  the
   class conforms to `WizardControlling` (`lily/Features/Create/Interfaces/WizardControlling.swift`) with
   `CoachWizardStep` as its `Step`. State `let editor: CoachProfileEditor`, since 2026-12-11 `let notifications:
   NotificationsViewModel?`, `var path: [CoachWizardStep]` (a plain
@@ -585,6 +623,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   (`lily/Features/Coaches/Interfaces/CoachSideAnswers.swift:CoachSideAnswers`); `nil` for a pane that stands
   alone. The composition root passes the app's `CoachAnswerLedger`
   [`lily/App/AppDependencies+CoachingPane.swift:AppDependencies.makeCoachingDashboardViewModel`].
+  (Since 2026-12-18, the fixes before the merge: two more parameters, `words: any BookingWordGating` after `answers`
+  and `places: (any PlaceKeeping)? = nil` after `now`; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.bookings]`
   (2026-12-07): `bookings: [Booking]`, the coach's bookings by start: stored state, `private(set)`, until
   2026-12-12 (Phase 3); since then computed, read-only, over the private `list: [Booking]` (the bookings as
@@ -628,6 +668,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   and is not for a view to call: the `let`s `writer`, `messaging`, `now` and `onConversation` and
   `@discardableResult write(on booking: Booking, _ send: () async -> Booking?) async -> Bool` (it answers
   whether the write landed since 2026-12-11 (Phase 2); it answered nothing until then).
+  (Superseded in part 2026-12-18, the fixes before the merge: `rating`, `ownCoach`, `isPaused`, `calendar`,
+  `isOnAnotherClock(at:)`, `agenda(at:)`, `agenda`, `waitingCount(at:)` and `waitingCount` stand in the new file
+  `CoachingDashboardViewModel+Agenda.swift`, so the citations above that name the main file for them are that file's;
+  `busy` is a plain `var`; and `store`, `logger`, `deviceCalendar`, `words` and `places` are internal for the two
+  extension files. The items of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.approve]`
   (2026-12-11: a file of its own; the members are of 2026-12-07): what a card of the pane does. `canAnswer(_
   booking: Booking) -> Bool`, `canCancel(_ booking: Booking) -> Bool`, `approve(_ booking: Booking) async`,
@@ -646,6 +691,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.offersChat(with:)`,
   `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.openChat(with:)`].
   The extension holds no stored property.
+  (Since 2026-12-18, the fixes before the merge: also `paneLeft()` and the private `give(_:while:_:)` with its nested
+  `Given`; `approve(_:message:)`, `decline(_:)` and `cancel(_:)` keep their signatures and read their argument as the
+  booking the coach gave their word on. The items of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachingScheduleViewModel.swift:CoachingScheduleViewModel.init]`
   (2026-12-07, slice Y4): `init(repository: any MyCoachRepository, store: any CoachProfileStore, changes:
   ChangeTracker, errorCenter: ErrorCenter, logger: any Logging, calendar: Calendar = .current, now: @escaping ()
@@ -684,6 +732,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   Void = { _ in }`, where the page of free starts for a new time goes; the composition root passes
   `navigation.pushOnCoaches(_:)`, the tab's path
   [`lily/App/AppDependencies+Sessions.swift:AppDependencies.makeSessionPageViewModel`].
+  (Since 2026-12-18, the fixes before the merge: two more parameters, `words: any BookingWordGating` after `changes`
+  and `places: (any PlaceKeeping)? = nil` after `now`; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.booking]` (2026-12-11):
   state `let destination: SessionDestination`, `private(set) booking: Booking?` (the booking on screen), `var
   confirmation: SessionConfirmation?` (a plain `var`: the write that waits for the caller's word, the alert's
@@ -724,6 +774,12 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   internal here, not private, and is not for a view to call: the `let`s `writer`, `logger`, `now` and
   `onNewTime`, and `@discardableResult write(_ send: (Booking) async -> Booking?) async -> Bool`, the page's
   one write path (private until then).
+  (Superseded 2026-12-18, the fixes before the merge: the write path is `write(for:about:_:)`, which answers a
+  `WriteOutcome`; `readingAt` is gone, `readsOut` holds the reads that are out by their occasion, `isGone` is
+  `private(set)` and `shownInStay` is new; `message()`, the four offers and `calendarDraft` stand in the new file
+  `SessionPageViewModel+Offers.swift`, and `askToApprove()`, `approve()` and `approve(message:)` in `+Confirmations`,
+  so the citations above that name the main file for them are those files'. The items of that date at the end of this
+  section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.proposedTime(at:)]`
   (2026-12-12, Phase 3: a file of its own): a new time for the session on its page. `proposedTime(at moment:
   Date) -> ProposedTime?` (the proposal that stands at the moment the view names, as the caller's side reads
@@ -733,7 +789,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `withdrawsProposal: Bool`, by the page's own clock; computed `newTimeDestination: NewTimeDestination?`
   (what "New time" leads on to, `nil` for a side that may not propose); `pickNewTime()`; `acceptProposal()
   async`; `askToDeclineProposal()`; `askToWithdrawProposal()`; `withdrawProposal() async`, which
-  `confirm(.withdrawProposal)` calls and no view does; `saysNewTimeWasTaken(at moment: Date) -> Bool`
+  `confirm(.withdrawProposal)` calls and no view does;
+  (since 2026-12-18 `withdrawProposal(_ asked: Booking) async`: it is handed the booking its question was raised over)
+  `saysNewTimeWasTaken(at moment: Date) -> Bool`
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.pickNewTime`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.acceptProposal`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.withdrawProposal`,
@@ -747,11 +805,16 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `.cancelSession`; `askToCancel()` is synchronous since that date;
   the private `cancelNow()` (gone since 2026-12-15: the private `cancelAsAsked()` in its place, and on the
   main type `var cancelAsked: Booking?`; the item of that date at the end of this section)
+  (both gone since 2026-12-18, the fixes before the merge: `var asked: Booking?`, `raise(_:)`, `send(_:on:_:)` and the
+  private `callOff(_:)` stand in their place; the items of that date at the end of this section)
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.askToDecline`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.askToCancel`].
 - `[lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.init]` (2026-12-11):
   `init(store: any BookingsStore, identity: any IdentityProvider, messaging: any SessionMessaging, navigation:
-  AppNavigation, logger: any Logging)`. No state of its own and not `@Observable`: what it answers is read from
+  AppNavigation, logger: any Logging)`.
+  (Superseded 2026-12-18, the fixes before the merge: `places: any PlaceKeeping` stands between `messaging` and
+  `navigation`, with no default.)
+  No state of its own and not `@Observable`: what it answers is read from
   the bookings store, the identity and the navigation at the call. `booking(at moment: Date) -> Booking?`,
   `offersMessage(for booking: Booking) -> Bool`, `open(_ booking: Booking)`, `message(_ booking: Booking)
   async`; every collaborator is private.
@@ -884,6 +947,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   [`lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.makeMyPacksViewModel`] over `myPacks`,
   `packWriter`, the coach-changes counter and routes of `coachRepository`, `coachCache`, `identity` and
   `navigation`.
+  (Superseded 2026-12-18, the fixes before the merge: `Routes` holds `places: any PlaceKeeping` where `identity: any
+  IdentityProvider` stood, and the root hands it `places`.)
 - `[lily/Features/Coaches/ViewModels/CoachingPacksViewModel.swift:CoachingPacksViewModel]` (2026-12-12, Phase
   4): `@Observable final class CoachingPacksViewModel`. `init(store: any PacksStore, writer: any PackWriting,
   logger: any Logging)`. `var declining: SessionPack?` and `var closing: SessionPack?` (settable: the pane's
@@ -906,7 +971,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   (2026-12-12, Phase 4; the model's third file): a session booked from a pack. Computed `bookablePack:
   SessionPack?`, `awaitsPacks: Bool`, `requestPack: SessionPack?`, `offersPackChoice: Bool`, `var paysSingly:
   Bool` (read and written: the sheet's switch binds it) and `chosenSessionPack: SessionPack?`; `loadPacks()
-  async` and `settleRequestPack()`. The extension holds no stored property; on the main type, internal for
+  async` and `settleRequestPack()`.
+  (Since 2026-12-18, the fixes before the merge, also `paysAsShown() async -> Bool` and `holdRequestToPacks()`; the
+  item of that date at the end of this section.)
+  The extension holds no stored property; on the main type, internal for
   it, are `var singlyPaidRequestID: String?` (the request the caller chose to pay for by itself), `var
   packReadsOut = 0` (the reads of the caller's packs that are out) and `let packs: (any PacksStore)?` (`nil`
   books every session by itself)
@@ -1068,6 +1136,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `cancelAsAsked()`
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.cancelAsked`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.askToCancel`].
+  (Superseded 2026-12-18, the fixes before the merge: `cancelAsAsked()` and `cancelAsked` are gone; the items of that
+  date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachProfileEditor+Area.swift:CoachProfileEditor.nameArea]` (2026-12-15,
   the last wave): the private `showAreaName(over held: String, or last: String?)` (it was
   `showAreaName(over:)`); `nameArea() async`, `settleAreaSearch()` and `areaSearchQuery` keep their
@@ -1082,6 +1152,7 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   RequestSheetRaising`, with no default, where `onBooked` stood; it is kept as `let sheet`, internal, since the
   `+Request` file calls it. `LoadKey` is `{ offerID: String?; week: CalendarDay; version: Int; returns: Int }`,
   `returns` being a private stored count on the main type. New: `func requestLedNowhere()`, in the main file.
+  (since 2026-12-18 `func requestLedNowhere(after asked: BookingRequest)`)
   Changed: `func requestSheetClosed()` takes no argument. Gone: `onBooked`, `requestSheetStands`, `landing`,
   `requestSheetGone()`, `finishRequest()`, `isSayingHello` and the private `leadOn(with:)`. `request`, `sent`,
   `lastRequest`, `hasBooked`, `beginRequest()` and `submitRequest()` keep their names and types; what they do
@@ -1104,6 +1175,117 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   raises it there [`lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.init`,
   `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.logName`,
   `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sentRequest(of:)`].
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.write(for:about:_:)]`
+  (2026-12-18, the fixes before the merge): the initializer is `init(destination: SessionDestination, starting:
+  Booking?, repository: any BookingRepository, writer: any BookingWriting, messaging: any SessionMessaging, identity:
+  any IdentityProvider, changes: ChangeTracker, words: any BookingWordGating, errorCenter: ErrorCenter, logger: any
+  Logging, now: @escaping () -> Date = { .now }, places: (any PlaceKeeping)? = nil, onConversation: @escaping
+  (SportGroup) -> Void = { _ in }, onNewTime: @escaping (NewTimeDestination) -> Void = { _ in })`. `words` (no
+  default) is the rule every write on the booking goes by and the stay of the app a read is stamped with
+  (`lily/Features/Coaches/Interfaces/BookingWordGating.swift:BookingWordGating`); `places` is whether a conversation
+  that was waited for may still open (`lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping`), `NoPlace`
+  where none is handed; both are internal `let`s. New: the nested `enum WriteOutcome: Equatable { landed, refused,
+  moved, unsent }` and the one write path, `@discardableResult func write(for asked: Booking, about word: BookingWord
+  = .booking, _ send: (Booking) async -> Booking?) async -> WriteOutcome`, in the place of `write(_:)`, which answered
+  `Bool`; `var asked: Booking?` (observed and internal: the booking as it stood when the question on screen was
+  raised), in the place of `cancelAsked`. `isGone` is `private(set)`, and `messaging`, `onConversation` and
+  `bookingID` are internal, for the extension files. Private: the nested `Occasion: Hashable { version: Int; stay: Int
+  }` (what a read was sent for), `shownInStay: Int` (the stay the booking on screen was asked in; superseded the same
+  day, after the last review: `Int?`, `nil` for the opener's copy), `readsOut: [Occasion: Task<Void, Never>]` (a count
+  until now) and `readOnce(for:quietly:)`; `readingAt` is gone, and `put` is `put(_ fresh: Booking, askedIn stay:
+  Int)`. The class conforms to `BookingHolding` in an extension of the main file: `func copy(of bookingID: String) ->
+  BookingCopy?` and `func read(_ bookingID: String) async`. The composition root passes `bookingWords` and `places`
+  (`lily/App/AppDependencies+Sessions.swift:AppDependencies.makeSessionPageViewModel`)
+  [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.WriteOutcome`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.asked`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.copy(of:)`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.init`].
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel+Offers.swift:SessionPageViewModel.message]` (2026-12-18, the
+  fixes before the merge: a file of its own): what the page offers at a moment, and the conversation. `actions(at:)`,
+  `steps(at:)`, `offersAnswer(at:)`, `cancel(at:)`, the same four by the page's own clock (`actions`, `steps`,
+  `offersAnswer`, `cancel`), `calendarDraft` and `message() async` stand here with the signatures they had in the main
+  file; the file holds no stored property. In `+Confirmations` since the same date, moved from the main file with
+  their signatures: `askToApprove() async`, `approve() async` and `approve(message: String?) async -> Bool`. New
+  there: `func raise(_ question: SessionConfirmation)`, `@discardableResult func send(_ confirmation:
+  SessionConfirmation, on asked: Booking, _ write: (Booking) async -> Booking?) async -> WriteOutcome` and the private
+  `callOff(_ asked: Booking) async`; the private `cancelAsAsked()` is gone. In `+NewTime`, `withdrawProposal(_ asked:
+  Booking) async` takes the booking its question was raised over, where it took nothing
+  [`lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.raise`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.send(_:on:_:)`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.approve(message:)`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.withdrawProposal`].
+- `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.init]` (2026-12-18,
+  the fixes before the merge): `init(repository: any BookingRepository, identity: any IdentityProvider, writer: any
+  BookingWriting, store: any CoachProfileStore, messaging: any SessionMessaging, changes: ChangeTracker, answers: (any
+  CoachSideAnswers)? = nil, words: any BookingWordGating, errorCenter: ErrorCenter, logger: any Logging, calendar:
+  Calendar = .current, now: @escaping () -> Date = { .now }, places: (any PlaceKeeping)? = nil, onConversation:
+  @escaping @MainActor (SportGroup) -> Void = { _ in }, onSession: @escaping @MainActor (SessionDestination) -> Void =
+  { _ in })`: `words` has no default, and `places` is `NoPlace` where none is handed. Internal now, for the two
+  extension files: the `let`s `words`, `places`, `store`, `logger` and `deviceCalendar`, and `var busy: Set<String>`
+  (it was `private(set)`), the bookings a word is out for, read or written. Private and new: `stamps =
+  BookingStamps()` (the stay of the app each copy was read in,
+  `lily/Features/Coaches/Models/BookingStanding.swift:BookingStamps`), `reread: BookingReread`
+  (`lily/Features/Coaches/Services/BookingReread.swift:BookingReread`) and `place(_ fresh: Booking, readIn stay:
+  Int)`. The class conforms to `BookingHolding` in an extension of the main file: `copy(of:)` and `read(_:)`. The
+  composition root passes `bookingWords` and `places`
+  (`lily/App/AppDependencies+CoachingPane.swift:AppDependencies.makeCoachingDashboardViewModel`)
+  [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.copy(of:)`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.read`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.busy`].
+- `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Agenda.swift:CoachingDashboardViewModel.agenda(at:)]`
+  (2026-12-18, the fixes before the merge: a file of its own, the main file being at the type-body limit): the pane as
+  it reads at a moment. `rating`, `ownCoach`, `isPaused`, `calendar`, `isOnAnotherClock(at:)`, `agenda(at:)`,
+  `agenda`, `waitingCount(at:)` and `waitingCount` stand here with the signatures they had in the main file; the file
+  holds no stored property, and nothing of what they answer changed. In `+Answers` since the same date: `func
+  paneLeft()`, and the private `give(_ asked: Booking, while mayStill: (Booking) -> Bool, _ send: @escaping (Booking)
+  async -> Booking?) async -> Given` with the private nested `enum Given: Equatable { landed, refused, moved(Booking),
+  unsent }`. `approve(_:message:)`, `decline(_:)` and `cancel(_:)` keep their signatures; their argument is named
+  `asked`
+  [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.paneLeft`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.give`].
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.init]` (2026-12-18, the fixes
+  before the merge): `init(store: any BookingsStore, writer: any BookingWriting, words: any BookingWordGating, logger:
+  any Logging, preloader: any CoachPreloading = NoOpCoachPreloader(), now: @escaping () -> Date = { .now }, routes:
+  Routes? = nil)`, `words` a private `let` with no default; `Routes` is `{ messaging: any SessionMessaging; places:
+  any PlaceKeeping; navigation: AppNavigation }`. `MyPacksViewModel.Routes` is `{ coaches: any CoachRepository; cache:
+  any CoachCache; places: any PlaceKeeping; navigation: AppNavigation }`. In both, `places` stands where `identity:
+  any IdentityProvider` stood. `CoachPageViewModel.init` gained `places: (any PlaceKeeping)? = nil`, between
+  `onChange` and `onConversation`, a private `let` that is `NoPlace` where none is handed.
+  `HomeNextSessionViewModel.init` is `init(store: any BookingsStore, identity: any IdentityProvider, messaging: any
+  SessionMessaging, places: any PlaceKeeping, navigation: AppNavigation, logger: any Logging)`, and its private
+  `showsHomeRoot` is gone. The composition root hands all four the app's `places`
+  (`lily/App/AppDependencies+Places.swift:AppDependencies.places`) and My sessions `bookingWords` as well
+  (`lily/App/AppDependencies+Coaches.swift:AppDependencies.makeMySessionsViewModel`,
+  `lily/App/AppDependencies+Coaches.swift:AppDependencies.makeCoachPageViewModel`,
+  `lily/App/AppDependencies+PlayerPacks.swift:AppDependencies.makeMyPacksViewModel`,
+  `lily/App/AppDependencies+HomeNextSession.swift:AppDependencies.makeHomeNextSessionViewModel`)
+  [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.Routes`,
+  `lily/Features/Coaches/ViewModels/MyPacksViewModel.swift:MyPacksViewModel.Routes`,
+  `lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.init`,
+  `lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.init`].
+- `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.init]` (2026-12-18, the fixes before the
+  merge): `init(editor: CoachProfileEditor, logger: any Logging, notifications: NotificationsViewModel? = nil, onDone:
+  @escaping @MainActor (Coach) -> Void, onCoaching: @escaping @MainActor () -> Void = {}, onSchedule: @escaping
+  @MainActor () -> Void = {})`; `onCoaching` is a private `let` like the other two, and `finish(_:)` keeps its
+  signature. The composition root makes the flow in
+  `lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel`, moved there from
+  `AppDependencies+Coaches.swift`.
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.awaitsItsRequest]`
+  (2026-12-18, the fixes before the merge): computed `awaitsItsRequest: Bool`, which the pinned bar reads
+  ([`../Views/EGM.md`](../Views/EGM.md)); private `send(_ request: BookingRequest) async -> Booking?`, `asItStands(_
+  request: BookingRequest) -> BookingRequest?` and `carryOn(as anew: BookingRequest)`. In `+Pack`: `func paysAsShown()
+  async -> Bool` and `func holdRequestToPacks()`, internal for `submitRequest()` and not for a view to call. In the
+  main file, `func requestLedNowhere(after asked: BookingRequest)`, where `requestLedNowhere()` took nothing.
+  `beginRequest()`, `submitRequest()`, `requestSheetClosed()`, `settleRequestPack()`, `canSubmitRequest` and `LoadKey`
+  keep their signatures. What names a request on the page is `BookingRequest.id`
+  ([`../Models/EGM.md`](../Models/EGM.md)), the id it was first given, which stays when the request goes out under
+  another `clientBookingId`: `singlyPaidRequestID` holds it. Of the sheet's interface the page now calls
+  `leadOn(with:of:)` and `cameToNothing(_:)` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)). `PackRequestViewModel`
+  changed no signature: `sent` is also the pack the caller turns out to hold already
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.paysAsShown`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.holdRequestToPacks`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere(after:)`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sent`].
 
 ## Invariants
 
@@ -1254,7 +1436,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   A conversation that `conversations.start(with:)` answers, which is then already in Mine
   ([`../../People/Implementations/EGM.md`](../../People/Implementations/EGM.md)), is handed to
   `onConversation` (2026-12-11, Phase 2) and not kept; after a failure, which the starter reported, nothing
-  is handed on. Until then it was kept in `openedConversation` for the view to push by item. The composition
+  is handed on.
+  (Since 2026-12-18, the fixes before the merge, it is handed on only while the page still stands for the caller who
+  asked, `PlaceKeeping`; the item of that date at the end of this section.)
+  Until then it was kept in `openedConversation` for the view to push by item. The composition
   root passes `navigation.pushOnCoaches(ChatDestination(group:))`
   [`lily/App/AppDependencies+Coaches.swift:AppDependencies.makeCoachPageViewModel`], so the page's chat is a
   page on the Coaches path, as the Coaching pane's is, and the path says what covers the page: a landing on
@@ -1461,7 +1646,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   (2026-12-07): needs an offer, a chosen start and no request up; an open request is never replaced. Since
   2026-12-11 (Phase 2) it also needs `sent == nil`: a page whose sheet said its request was sent is being
   left and asks for no other (since 2026-12-15 the guard is `!hasBooked`, which is set before `sent` and also
-  where a request went through with no sheet to say it on). The
+  where a request went through with no sheet to say it on).
+  (Since 2026-12-18, the fixes before the merge, also `!isRequesting`: no request is begun while the page's request is
+  out; the item of that date at the end of this section.)
+  The
   `didSet` of `request` remembers the request as its sheet last closed (`lastRequest`, set whenever `request`
   goes from a value to `nil`; since 2026-12-11 (Phase 2) through `requestSheetClosed(holding:)`, and only
   while `sent` is `nil`, below).
@@ -1483,7 +1671,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.canSubmitRequest`].
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest]`
   (2026-12-07): single flight (`guard let request, canSubmitRequest`; `isRequesting` is set for the length of
-  `writer.request(_:)`). With the booking in hand, from the writer's answer or, when the writer answered `nil`,
+  `writer.request(_:)`).
+  (Superseded 2026-12-18, the fixes before the merge: `isRequesting` is set from the tap, over the wait on the
+  caller's packs too; what goes out is the request that was tapped, still standing, or nothing; and a booking found
+  under the id that has ended is asked anew. The item of that date at the end of this section.)
+  With the booking in hand, from the writer's answer or, when the writer answered `nil`,
   from `bookings.booking(id: request.clientBookingId)` (the earlier request under this id stands and the writer
   read the caller's bookings again), since 2026-12-11 (Phase 2) the sheet stays and turns into "Request sent":
   `sent` becomes `RequestSentModel(booking:moment:messaging:logger:now:)`, its moment `now()` and its
@@ -1575,7 +1767,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   is over is sent (superseded 2026-12-15: the cancel is the caller's word on a question, judged by the booking
   the question named and no longer by the clock; one that still stands as asked is sent also past its start,
   and one that changed behind the question is not sent on that word: the item of that date at the end of this
-  section). The id stands in `cancelling` for the length of `writer.cancel(_:)` (removed by `defer`). The
+  section).
+  (Since 2026-12-18, the fixes before the merge, the word goes by the rule every word on a booking goes by,
+  `BookingWordGating`, and the id stands in `cancelling` from before the gate's look until after the write; the item
+  of that date at the end of this section.)
+  The id stands in `cancelling` for the length of `writer.cancel(_:)` (removed by `defer`). The
   row moves because the writer puts the answer into the store; nothing is reloaded. A `nil` answer is logged at
   debug and changes nothing here: the writer reported the failure and, for a refusal a stale row earned, put the
   booking as the backend now holds it into the store
@@ -1595,7 +1791,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   offered, while another is opening and after a failure, which the starter reported. A conversation that
   answers is pushed on the Coaches path as `ChatDestination(group:)`, where a landing must find it, and only
   while the caller is still the one who asked (`IdentityProvider.isStillCaller`): one that answers after a
-  sign-out is dropped, with one debug line, so nothing waits on the stack for whoever comes next. The view
+  sign-out is dropped, with one debug line, so nothing waits on the stack for whoever comes next.
+  (Superseded 2026-12-18, the fixes before the merge: the caller's place is taken before the start,
+  `routes.places.stand()`, and the conversation is pushed only while it still stands, `stillStands(_:orDrop:)`: the
+  same caller, in the same session, still on the pane. The item of that date at the end of this section.)
+  The view
   model keeps no flag and reports no error of a conversation itself.
 - `[lily/Features/Coaches/ViewModels/CoachReviewViewModel.swift:CoachReviewViewModel.title]` (2026-12-07, slice
   Y5): `AppBranding.Coaches.Review.title(coach:)` over `booking.shownCoachName` (the tombstone's name for a
@@ -1829,7 +2029,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   that is already leaving do nothing. It sets `isLeaving`, which is what the shell reads as the flow being over
   (the view hands `isLeaving`, not `isDone`, to the shell, [`../Views/EGM.md`](../Views/EGM.md)), writes one
   info line naming the exit and, for `.schedule`, calls `onSchedule()`; `.coaching` calls nothing more, since
-  `onDone` already led to the pane under the flow. `isDone` and `isLeaving` are never reset
+  `onDone` already led to the pane under the flow.
+  (Superseded 2026-12-18, the fixes before the merge: `.coaching` calls `onCoaching()`, since a link or a notice may
+  have landed under the flow after the submit; the item of that date at the end of this section.)
+  `isDone` and `isLeaving` are never reset
   [`lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.isLeaving`].
 - `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.shareLink]` (2026-12-11, Phase 2):
   the link to the new coach's page, for the end's share row: `CoachShareLink(coachID: storedCoach.id).url`
@@ -1975,7 +2178,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
 - `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.approve]`
   (2026-12-07; in the `+Answers` file since 2026-12-11, each judged by the clock at the tap, whatever the card
   still shows): `decline(_:)` runs only while `canAnswer(_:)`, `cancel(_:)` only while
-  `canCancel(_:)`, so a second tap while a write is out is dropped and nothing whose start passed is sent. So
+  `canCancel(_:)`, so a second tap while a write is out is dropped and nothing whose start passed is sent.
+  (Since 2026-12-18, the fixes before the merge, each is the coach's word on the booking its question named and goes
+  through `give(_:while:_:)`; the item of that date at the end of this section.)
+  So
   did `approve(_:)` until 2026-12-11 (Phase 2); since then it is `approve(_:message:)` without a message, its
   answer dropped, and is judged as that is (the entry after next): by no write being out for the booking and
   by the list's own copy of the request at `now()`.
@@ -2007,6 +2213,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   write failed) keeps `inviting`: the popup says why and the sheet stays for another wording. `inviting` is
   otherwise cleared by whoever presents it (the sheet's binding), never elsewhere in this type
   [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.isStillToAnswer`].
+  (Superseded in part 2026-12-18, the fixes before the merge: the approval is the coach's word on the request the
+  sheet was raised for, held against the pane's copy by `give(_:while:_:)`; a request that moved behind the sheet is
+  not approved, which one warning line says and no popup; `isStillToAnswer` reads the pane's copy through `copy(of:)`
+  and only decides whether the sheet closes; and `paneLeft()` clears `inviting` too. The items of that date at the end
+  of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.write]`
   (2026-12-07): every write goes through the booking writer with the booking's id in `busy` for its length (removed
   by `defer`). The writer's answer is the booking as the backend now holds it: it takes the place of the held
@@ -2029,6 +2240,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   ([`../Implementations/EGM.md`](../Implementations/EGM.md)), so the pane's own answer is kept in the ledger
   as well: it is the same booking the list now holds and changes nothing on screen, and the next list read
   after a later change is the newer word, whatever was kept.
+  (Since 2026-12-18, the fixes before the merge, the answer goes into `list` through the private `place(_:readIn:)`,
+  which stamps it with the stay of the app it was answered in, and the id stands in `busy` from the gate's look on.)
 - `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.openChat(with:)]`
   (2026-12-07; through the messenger since 2026-12-11): the view model keeps no flag of its own (`isOpeningChat`,
   removed 2026-12-11): a second tap while a conversation is opening is dropped by the messenger, which also
@@ -2048,6 +2261,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   Since 2026-12-13 a card about a person with no booking on it, the request for a pack, takes the same way:
   `offersChat(with: person)` is `messaging.offersChat(with:)`, the rule a session's card has, and
   `openChat(with: person)` hands what `messaging.conversation(with:)` answers to the same `onConversation`.
+  (Since 2026-12-18, the fixes before the merge, both hand the conversation on only while the pane still stands for
+  the coach who asked, `places.stillStands(_:orDrop:)`; the item of that date at the end of this section.)
   Both go through the pane's one messenger, so a tap on a pack request's circle while a session's
   conversation is opening is dropped, and the other way round; the pack request's card is handed this view
   model for it beside the packs' own ([`../Views/EGM.md`](../Views/EGM.md), `CoachingPackRequestCard`)
@@ -2204,6 +2419,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   (`readingAt`), so an appearance beside a read starts no second one. `retry()` ("Try again") starts nothing
   beside a read that is out (`readsOut`); otherwise it clears the failure, so `phase` goes from `.failed` back
   to `.waiting`, and reads [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.retry`].
+  (Superseded 2026-12-18, the fixes before the merge: an occasion is one version of those changes in one stay of the
+  app, so the task also reads once after each return from the background; `readingAt` is gone, a call made while a
+  read for its occasion is out joins that one, and `readsOut` holds the reads that are out by their occasion. The item
+  of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.read]` (private;
   2026-12-11): `repository.booking(id:)`, `GET /api/bookings/{id}`. A guest reads nothing. The caller, the
   counter's version and the count of the writes that landed are taken before the request. An answer for a
@@ -2216,6 +2435,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   marked failed and offers the retry. The quiet read (`quietly: true`, the one that follows a refused write)
   reports nothing and records no change: the writer reported the refusal and told the lists of the booking it
   read back.
+  (Since 2026-12-18, the fixes before the merge: the request runs in a task of the page's own, the private
+  `readOnce(for:quietly:)`, one per occasion; an answer is also dropped when it was asked in a stay before the one the
+  booking on screen was asked in, and the debug line reads "was read before what is on screen". The item of that date
+  at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.show]` (private;
   2026-12-11): the booking a read answered takes the page, clears the failure and is good for the version the
   read was sent at (`readAt`). The page's first read is judged against the copy the page opened on: a booking
@@ -2230,6 +2453,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `tookNewTimeFirst` is cleared whenever the new booking differs from the one on screen, and kept for the
   same booking read again
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.put`].
+  (Superseded in part 2026-12-18, the fixes before the merge: a read after the app's return is judged against the copy
+  from before it, as the first read is against the opener's, so it may record the change too; and `put(_:askedIn:)`
+  also notes the stay the booking was asked in. The item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.markGone]` (private;
   2026-12-11): the backend has no such booking for the caller (`AppError.bookingNotFound`; a booking of other
   people reads the same). Once per instance: `isGone` is set, which is `phase == .gone` and stops `loadIfStale()` for
@@ -2279,6 +2505,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   still holds at `now()`, and `.withdrawProposal` runs `withdrawProposal()`, which is guarded the same way by
   `withdrawsProposal`; so neither sends anything for a question left open past the session's start or the
   proposed one, nor for a side whose part it is not.
+  (Since 2026-12-18, the fixes before the merge, each of the five questions keeps the booking it was raised over,
+  `asked`, and its yes is sent through `write(for:about:_:)`, which holds the page's copy against it; the items of
+  that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.askToApprove]` (2026-12-11,
   Phase 2): Approve on the page. It does nothing without a booking, while the page does not offer the answer
   (`offersAnswer`: the caller is the coach and the request can still be answered at `now()`) and while a
@@ -2299,6 +2528,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   refusal that leaves the request waiting (the word filter refused the message, `AppError.contentRejected`,
   or the write failed) keeps `inviting`: the popup says why and the sheet stays for another wording.
   `inviting` is otherwise cleared by whoever presents it (the sheet's binding), never elsewhere in this type.
+  (Superseded in part 2026-12-18, the fixes before the merge: the approval is the coach's word on the request the
+  sheet was raised for, `inviting`, sent through `write(for:about:_:)`, which hands the writer the page's copy only
+  while it still stands as that request did; one that moved behind the sheet is not approved, which one warning line
+  says and no popup. The method stands in the `+Confirmations` file. The items of that date at the end of this
+  section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.write]` (2026-12-11;
   private until 2026-12-12, Phase 3): every write goes through the booking writer (`writer.cancel`, `approve`,
   `decline`), needs a
@@ -2321,6 +2555,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   the quiet read that follows shows the booking as it stands: without the card where the proposal was taken
   back, with the newer card where another one stands in its place. The answer takes the page through
   `put(_:)`; the withdrawal uses the answer `write` gives to tell an accept that came first (`withdrawProposal`).
+  (Superseded 2026-12-18, the fixes before the merge: the method is `write(for:about:_:)`. It answers a `WriteOutcome`
+  and is the caller's word on the booking as they saw it, sent only on a copy no older than the app's last return and
+  only while that still stands as asked. The items of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.proposedTime(at:)]`
   (2026-12-12, Phase 3): the proposal that stands, as the caller's side reads it:
   `booking.proposedTime(for: role, now: moment)`, `nil` without a booking and while none stands. The rules
@@ -2352,7 +2589,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.acceptProposal]`
   (2026-12-12, Phase 3): Accept asks nothing first. It runs only while `answersProposal` holds at `now()`,
   so the side that proposed accepts nothing and nothing is sent once the proposal lapsed; then
-  `writer.acceptProposal(_:)` through `write`, one write at a time, a second tap being dropped. The answer
+  `writer.acceptProposal(_:)` through `write`, one write at a time, a second tap being dropped.
+  (Since 2026-12-18, the fixes before the merge, as the caller's word on the proposal the card showed,
+  `write(for:about:_:)` about `.proposal`: one taken back and replaced behind the tap is not accepted, with one
+  warning line.)
+  The answer
   is the session at its new time and takes the page; for a request the coach proposed another time for, the
   accept of the person who booked is its approval, and the page reads confirmed at the new time. What the
   page draws of the session follows that booking with no second read: its time, the calendar's draft, the
@@ -2365,7 +2606,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.askToWithdrawProposal`].
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.withdrawProposal]`
   (2026-12-12, Phase 3): the caller's word on the withdrawal. It runs only while `withdrawsProposal` holds at
-  `now()` and remembers the booking it asked about; then `writer.withdrawProposal(_:)` through `write`. The
+  `now()` and remembers the booking it asked about; then `writer.withdrawProposal(_:)` through `write`.
+  (Since 2026-12-18, the fixes before the merge, the booking asked about is the one the question was raised over,
+  handed in as `asked`, and a proposal that is another by then is not taken back.)
+  The
   other side's accept may have come first: the backend then answers the session where it moved, the writer
   counts that as landed (no proposal is left to take back) and reports nothing. Only when the write landed
   and the booking now on screen starts at another time than the one asked about is `tookNewTimeFirst` set,
@@ -2391,6 +2635,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   [`lily/Core/Navigation/AppNavigation+Coaches.swift:AppNavigation.showCoaches(_:pushing:)`]
   ([`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)). The view model holds no
   conversation, knows no navigation and is asked nothing by a landing.
+  (Since 2026-12-18, the fixes before the merge, the conversation is handed on only while the page still stands for
+  the caller who asked, `places.stillStands(_:orDrop:)`, and `message()` stands in the `+Offers` file; the item of
+  that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.booking(at:)]`
   (2026-12-11): the session Home's card shows at the moment Home names; `nil` hides the card. `nil` in a build
   without the Coaches tab (`navigation.shows(.coaches)`) and for a guest; otherwise
@@ -2416,6 +2663,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   tab, its path is empty and the profile sheet is not up): otherwise opening it would pull them back to Home
   and lower the sheet they opened; it is dropped with one debug line and stands in Chats, since the starter
   put it into Mine. The view model keeps no flag and reports no error itself.
+  (Superseded 2026-12-18, the fixes before the merge: both checks are the shell's place keeper's, `places.stand()`
+  before the start and `stillStands(_:orDrop:)` after it; `showsHomeRoot` is gone, and the line that says a
+  conversation was not opened is the keeper's. The item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/RequestSentModel.swift:RequestSentModel.offersHello]` (2026-12-11,
   Phase 2): whether the coach can be written to: `messaging?.offersChat(for: booking, as: .booker) ?? false`,
   so `false` for a model made without a `messaging`, in a build without chat and for a coach whose account is
@@ -2746,6 +2996,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   the writer reported the refusal (the day's cap, `.rateLimited`, among them), the sheet stays and the next
   try goes out under the same id, which the ledger still keeps. The view model reports no error itself
   [`lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.canSubmit`].
+  (Since 2026-12-18, the fixes before the merge: a pack found approved is told to the sheet as the caller's already,
+  with nothing asked, and a `submit()` that ends with no pack to say tells the sheet's host,
+  `sheet.cameToNothing(self)`; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sheetClosed]` (2026-12-12,
   Phase 4)
   (superseded 2026-12-16, the improvements round: `sheetClosed()`, `hasLedOn` and `onDone` are gone; the sheet's
@@ -2803,7 +3056,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   failed read is reported to `ErrorCenter` and opens nothing (a cancellation is silent; `.coachNotFound` is
   logged at warning and records one change on the coach-changes counter, since a coach who is gone takes
   their packs along; anything else is logged at error). An answer for a caller who left meanwhile is dropped
-  (`IdentityProvider.isStillCaller`). The coach is stored in the cache; one who takes no bookings any more
+  (`IdentityProvider.isStillCaller`).
+  (Superseded 2026-12-18, the fixes before the merge: the caller's place is taken before the read,
+  `routes.places.stand()`, and the schedule opens only while it still stands, so neither for a caller who moved on
+  from the pane; the item of that date at the end of this section.)
+  The coach is stored in the cache; one who takes no bookings any more
   gets their page pushed (`CoachDestination`), which says so, and otherwise the schedule is pushed on the
   Coaches path as `CoachScheduleDestination(coach:offerID:)` with the pack's offer. Left open: the
   destination names the offer and not the pack, and the schedule takes a session from
@@ -2889,7 +3146,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   the switch is flipped and after a refused request. So a pack read after the request was begun is its
   default all the same, and a request whose pack ended or has none left goes on to the caller's next pack
   of the offer, or to the price. A request that is out or went through is left as it was sent (`sent ==
-  nil`, `!isRequesting`). Two info lines, ids only: `Request <id> for coach <id> is taken from pack <id>`
+  nil`, `!isRequesting`).
+  (Since 2026-12-18, the fixes before the merge, the hold itself is `holdRequestToPacks()`, which `paysAsShown()` also
+  runs once the sending has begun and before anything went out; the item of that date at the end of this section.)
+  Two info lines, ids only: `Request <id> for coach <id> is taken from pack <id>`
   when a pack is set, and `Pack <id> gives no session any more; the request for coach <id> falls back to the
   price` (or `goes on to the caller's next pack`) when the pack a request named gives way without the
   caller's choosing the price
@@ -2898,7 +3158,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.paysSingly]`
   (2026-12-12, Phase 4): the sheet's switch "Pay for this one instead". It reads `request?.packID == nil`;
   set, it names the request as paid singly (`singlyPaidRequestID` is the request's `clientBookingId`, or
-  `nil` again) and settles the pack, and it does nothing while the request is out or once it went through.
+  `nil` again)
+  (since 2026-12-18 the request's own `id`, which stays when the request goes out under another `clientBookingId`)
+  and settles the pack, and it does nothing while the request is out or once it went through.
   The choice stays with the request, also while its sheet is closed: `resumableRequest` takes the request
   up under its id. `offersPackChoice` (the switch is shown) is a request up, not sent, and a pack to take
   the session from; `requestPack` is the pack the sheet names in the price's place, only while the request's
@@ -2925,6 +3187,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   refusal that is not the pack's keeps the pack on the request. A refused request that named none is held
   to the packs as they stand, with no read. The sheet stays for another try either way, and says what the
   request is now paid from.
+  (Since 2026-12-18, the fixes before the merge: a caller whose packs have not answered in this launch has them read
+  first, aloud, and a session is not asked for at the price on a tap made before its pack was shown, `paysAsShown()`;
+  the item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.packs]` (2026-12-12, Phase 4):
   a pack is asked of whom a session is, by the same people: `packs` is `booking`, so the rows of an offer's
   packs lead on to "Get a pack" for a signed-in caller (`.open`), to the sign-in for a guest (`.signIn`), and
@@ -3137,6 +3402,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   word (N4). A second answer while the cancel is out is still dropped (`cancelling`)
   [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.askToCancel`,
   `lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:)`].
+  (Superseded in part 2026-12-18, the fixes before the merge: a booking the store no longer holds is not cancelled on
+  the question's own copy; a copy from before the app's last return is read first; and the question is put again only
+  where its words change, a request that became a session, while a session that only moved in time drops it with the
+  "try again" popup. The item of that date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.cancelAsAsked]`
   (2026-12-15, the last wave): the same rule on the session's page. `askToCancel()` keeps the booking on the
   page as `cancelAsked` beside raising the question; the caller's yes (`confirm(.cancelSession)` or
@@ -3151,6 +3420,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   (`offersAnswer`, `answersProposal`)
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.confirm`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.cancelAsked`].
+  (Superseded 2026-12-18, the fixes before the merge: `cancelAsAsked()` and `cancelAsked` are gone. Every question
+  keeps the booking it was raised over, `asked`; the decline and the two questions about a proposed time are held
+  against it as the cancel is; and a cancel's question is put again only where its words change. The items of that
+  date at the end of this section.)
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.select]` (2026-12-15,
   the last wave): a tap never keeps a start the newest answer holds as taken. A page draws an answer only
   once the pages stand ([`../Views/EGM.md`](../Views/EGM.md), 2026-12-14), so a tap can land on a start the
@@ -3235,6 +3508,9 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   had yielded or the session has ended. The page calls `say` or `leadOn` once per request that went through
   (`canSubmitRequest` is false once `sent` is set, and `beginRequest()` refuses once `hasBooked`), and that the
   caller is led on at most once is the host's to keep. What a refusal leaves and reads is unchanged.
+  (Since 2026-12-18, the fixes before the merge: the call is `sheet.leadOn(with: booking, of: request)`, and a request
+  that was refused or not sent is told to the host, `sheet.cameToNothing(_:)`; the item of that date at the end of
+  this section.)
 - `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere]`
   (2026-12-16, the improvements round: the request's sheet): a request that went through and led nowhere leaves
   a page that works. Its sheet yielded to a screen the caller asked for (a notice's page, an invite link's
@@ -3242,6 +3518,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   come back; `hasBooked` was set on it, which stops every read and every request. `requestLedNowhere()`, which
   the host calls through `SessionRequestStanding.ledNowhere()`, does nothing unless `hasBooked`; else it clears
   `hasBooked`, `sent`, `selectedStart`, `request` and `lastRequest`, raises `returns` and writes one info line.
+  (Since 2026-12-18, the fixes before the merge, the method is `requestLedNowhere(after asked:)` and clears
+  `selectedStart` only while it is still the start that was asked for: one chosen since stays the choice.)
   `returns` is part of `loadKey`, so the view's task restarts and the page reads again while it is on screen:
   the start just asked for shows as taken, and Continue takes another request. `sent` is therefore no longer set
   once and never cleared, and `hasBooked` is the one mark of a page that is being left (`load()`, `close()`,
@@ -3252,7 +3530,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
 - `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.submit]` (2026-12-16, the
   improvements round: the request's sheet): "Get a pack" stands on the tab's sheet too, and the model is what
   stands on it (`RequestSheetStanding`). `submit()` is as it was up to the pack in hand; then `sent` is set, one
-  info line is written and the host is told, `sheet.say(landed, of: self)`: with this model's sheet up the host
+  info line is written and the host is told, `sheet.say(landed, of: self)`:
+  (since 2026-12-18 also for a pack found approved, which is the caller's already and was not asked for; the item of
+  that date at the end of this section)
+  with this model's sheet up the host
   says "Request sent" and leads on under it, with it down it leads on at once, or nowhere where the sheet had
   yielded or the session has ended ([`../State/EGM.md`](../State/EGM.md)). The model keeps no record of its
   sheet (`isClosed` and `hasLedOn` are gone), and that the caller is led on once is the host's to keep.
@@ -3265,6 +3546,219 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   of this one [`lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.isOutdated`,
   `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sheetClosedUnsent`,
   `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.ledNowhere`].
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel+Offers.swift:SessionPageViewModel.message]` (2026-12-18, the
+  fixes before the merge): a screen that an answer opens after a wait belongs to whoever asked, where they asked.
+  Seven ways out of these models wait for the backend and then open a screen: the conversation from a coach's page
+  (`CoachPageViewModel.message()`), from a session's page (`message()`), from a card of My sessions
+  (`MySessionsViewModel.message(_:)`), from a card of the Coaching pane, for a booking and for a person (the two
+  `CoachingDashboardViewModel.openChat(with:)`), from Home's next session (`HomeNextSessionViewModel.message(_:)`),
+  and the schedule of a pack's coach (`MyPacksViewModel.book(_:)`). Until this date Home's alone asked both who the
+  caller was and what they looked at; My sessions' and My packs' asked only whether the caller was still the one
+  signed in; the others asked nothing. So an answer that came after a sign-out could leave a conversation or a page on
+  the stack for whoever signed in next, and one that came after the caller had gone on was pushed over what they had
+  opened meanwhile. Each now takes the caller's place before the wait (`places.stand()`: the user, the shell's
+  generation, the tab and its stack, the pane of the Coaches root, the profile sheet up or down) and opens only while
+  it still stands (`places.stillStands(_:orDrop:)`), through the one `PlaceKeeping` the composition root hands them
+  ([`../../../Core/Navigation/EGM.md`](../../../Core/Navigation/EGM.md)). A guest starts nothing where the model asked
+  for a caller before (`asked.userID != nil` on My sessions, My packs and Home). For the same caller what was started
+  is not undone: the conversation stands in Chats, since the starter put it into Mine. `CoachPageViewModel`,
+  `SessionPageViewModel` and `CoachingDashboardViewModel` hold `NoPlace` unless they are handed a keeper, and
+  `NoPlace` answers that nothing stands: a model wired without the shell's keeper opens nothing and says so at
+  warning. The two `Routes` and Home's model take the keeper with no default. Known and left: a sheet other than the
+  profile's is no part of the place, so a conversation asked for before a sheet was raised is pushed under that sheet
+  [`lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.message`,
+  `lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.message`,
+  `lily/Features/Coaches/ViewModels/MyPacksViewModel.swift:MyPacksViewModel.book`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.openChat(with:)`,
+  `lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.message`].
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.loadIfStale]` (2026-12-18, the
+  fixes before the merge): the page reads once each time the app comes back to it from the background. What happens to
+  a booking while the app is away reaches the page by no notice, and until this date a page left open across an
+  absence kept the old booking, showed it and wrote on it. The app counts its stays (`AppStays`, told by the root view
+  when the scene reaches the background; a scene that was only inactive kept its connection and counts nothing,
+  [`../../../Core/Changes/EGM.md`](../../../Core/Changes/EGM.md)); the model reads the stay through `words.stay` and
+  notes the stay the booking on screen was asked in (`shownInStay`, set by `put(_:askedIn:)`: at `init` the stay the
+  page was made in (superseded the same day, after the last review: none at `init`, the opener's copy is unstamped;
+  the entry so dated), for a read the stay it was sent in, for a write's answer the stay the write was sent in, for a
+  booking handed back the stay it arrives in). `loadIfStale()` reads unless the booking is gone, or it is good for the
+  counter's version and no older than the app's last return. A read is sent for an occasion, the counter's version in
+  one stay (`Occasion`): `read(quietly:)` runs it in a task of the page's own, kept in `readsOut` under that occasion
+  until it ends, and a call made for an occasion a read is out for waits for that one, the view's task and a write's
+  read alike; one for another occasion is sent beside it. So a return costs one request however often the view's task
+  runs, a restarted task takes no request down with it, and `retry()` starts nothing while any read is out. An answer
+  is dropped when a write landed since it was sent, as before, and when it was asked in a stay before the one the
+  booking on screen was asked in. `show(_:readFor:tellingTheLists:)` judges a read after a return against the copy
+  from before it, as it judges the first read against the opener's copy: a booking that differs is news to the lists
+  behind the page, which one recorded change tells them. A read that fails after a return is reported and leaves the
+  old booking on screen with its old buttons; nothing reads again until the next occasion, and no write goes out on
+  that copy (the next item) [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.read`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.show`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.put`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.take`].
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.write(for:about:_:)]`
+  (2026-12-18, the fixes before the merge): every write of the page is the caller's word on the booking as they saw
+  it. Until this date only the cancel's question was held against the booking it named; a decline, an approval and the
+  answers to a proposed time were sent on whatever the page held by then, so a yes could decline a time the caller
+  never saw proposed, and a page that came back from the background wrote on a copy from before it. `write(for: asked,
+  about: word)` runs one write at a time (`isWriting`, which also covers the read below; a call beside it answers
+  `.unsent`) and asks the one rule, `words.standing(of: asked, about: word, in: self)` (`BookingWordGating`,
+  [`../Interfaces/EGM.md`](../Interfaces/EGM.md); the page is the `BookingHolding`: `copy(of:)` is the booking on
+  screen with `shownInStay`, none once the booking is gone or for another id, and `read(_:)` is the page's read,
+  aloud). A copy older than the app's last return is read first; when that read fails, which it reported, nothing is
+  sent (`.unsent`). A copy that no longer stands as `asked` did sends nothing (`.moved`): the same booking, status and
+  start for a word about the booking, and the same proposal as well for a word about the proposed time
+  (`Booking.standsAs(_:about:)`, [`../Models/EGM.md`](../Models/EGM.md)). Otherwise the writer is handed the page's
+  copy, never `asked`; its answer takes the page (`.landed`), and without one the booking is read again quietly
+  (`.refused`), as before. What `asked` is: for a question, the booking on screen when it was raised (`raise(_:)` sets
+  `asked` beside `confirmation`, and `confirm(_:)` takes it once, so a second yes sends nothing); for the approval,
+  the request the invitation's sheet was raised for (`inviting`, else the booking on screen); for Accept, which asks
+  nothing first, the booking on screen at the tap. `confirm(_:)` still asks the page's clock for a decline and for the
+  two questions about a proposed time (`offersAnswer`, `answersProposal`, `withdrawsProposal`), then sends through
+  `send(_:on:_:)`, which writes one warning line when the booking moved behind the question; the approval and the
+  accept write their own. A cancel that still stands as asked is sent, also past its start. One that moved clears
+  `confirmation`, and the question is raised again only where `words.asksAgain(toCancel:after:at:)` says its words
+  changed, a request that became a session. Where the session only moved in time the caller is told to look again,
+  through the popup, and the page shows the new time, so a cancel of that is a new tap; where nothing is left to
+  cancel the page already shows why. Until this date a moved session's question was put again word for word, which
+  read as a tap that had not registered
+  [`lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.confirm`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.raise`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.send(_:on:_:)`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+Confirmations.swift:SessionPageViewModel.approve(message:)`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+NewTime.swift:SessionPageViewModel.acceptProposal`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.copy(of:)`].
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.copy(of:)]` (2026-12-18, after
+  the last review of the fixes before the merge): the copy a page opens on is its opener's (a card of My sessions,
+  Home's next session, a card of the Coaching pane), read by that list in a stay the page does not know, so it may be
+  from before the app's last return. Stamped at `init` with the stay the page was made in, it passed for a copy of
+  this stay, and a word given before the page's own read had answered was written on it. `shownInStay` is optional and
+  `nil` until a read or a write of the page's own has answered (`put(_:askedIn:)`); `copy(of:)` hands the rule a
+  `BookingCopy` with no stay, which is older than any ([`../Models/EGM.md`](../Models/EGM.md)), so the rule asks for
+  the page's read first. A word given while the first read is out joins it (the same occasion in `readsOut`); where
+  that read failed, the word repeats it, aloud; nothing is sent until one has answered, and then only on a booking
+  that still stands as the caller saw it. `loadIfStale()` reads on the first appearance as before (a copy with no stay
+  is older than the return), and no answer is dropped for the stay of an unstamped copy
+  [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.shownInStay`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.readOnce(for:quietly:)`].
+- `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.give]`
+  (2026-12-18, the fixes before the merge): the coach's word on a card goes by the same rule. Until this date the
+  pane's decline and cancel were judged by the clock alone and its approval by the list's copy as it stood at the tap,
+  so a yes to the cancel's question cancelled a session that had moved to a time the client took behind the question,
+  and after an absence the pane wrote on a list from before it. `give(_:while:_:)` is the one way: one word on a
+  booking at a time (`busy`, from before the gate's look until the write ended; a second answers `.unsent`);
+  `words.standing(of: asked, about: .booking, in: self)`, with the pane as the `BookingHolding`; then, on a copy that
+  stands as asked, the clock (`canAnswer(now:)` for an approval and a decline, `canCancel(now:)` for a cancel, else
+  `.unsent`) and the pane's `write(on:_:)`, which is handed the pane's copy. `approve(_:message:)`, `decline(_:)` and
+  `cancel(_:)` are the coach's word on `asked`: the request the invitation's sheet was raised for, or the booking a
+  question was raised over. One that moved is not written on: the approval and the decline write one warning line and
+  report nothing, the pane showing how the booking stands; the cancel clears `cancelling` and, by
+  `words.asksAgain(toCancel:after:at:)`, raises the question again on the booking as the pane now holds it only where
+  its words changed. One the pane holds no more, or could not read after a return, sends nothing. The pane's copies
+  carry the stay they were read in (`stamps`: the list's own, set when a list answer is kept, and a booking's own, set
+  when a write's answer or a booking read again is put in place, `place(_:readIn:)`); nothing is read on a return for
+  them, only a word asks. `read(_:)` is the one booking read again (`BookingReread`, `GET /api/bookings/{id}`, aloud,
+  [`../Services/EGM.md`](../Services/EGM.md)): an answer equal to the pane's copy only becomes a copy of this stay;
+  one that differs records a change, is kept for the coach's side (`answers?.keep(_:at:)`) and takes the copy's place,
+  and the change has the pane's own list read again; a booking the backend no longer has records the change and stays
+  as old as it was, so nothing is written on it, until that list read drops it; no answer changes nothing.
+  `isStillToAnswer(_:)` reads the pane's copy (`copy(of:)`) and only decides whether the invitation's sheet closes
+  [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.approve(_:message:)`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.decline`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.cancel`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.copy(of:)`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.read`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.place`].
+- `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.paneLeft]`
+  (2026-12-18, the fixes before the merge): what the pane presents goes with the pane. The root keeps this model
+  across panes, and an item that outlived its presenter presented its sheet again, unasked, when the pane came back,
+  or over a page a landing had put on it. `paneLeft()` clears `inviting`, `declining` and `cancelling`; the root calls
+  it when another pane is selected and on every landing ([`../Views/EGM.md`](../Views/EGM.md)). The two questions
+  about a pack are `CoachingPacksViewModel`'s and are not touched here.
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.cancel]` (2026-12-18, the fixes
+  before the merge): the card's cancel goes by the same rule, over the bookings store. `cancel(_ asked:)` drops a
+  second answer while one is out (`cancelling`, from before the gate's look until after the write) and asks
+  `words.standing(of: asked, about: .booking, in: store)`: the store is the `BookingHolding`, its copies stamped with
+  the stay they were read in ([`../State/EGM.md`](../State/EGM.md)). A copy from before the app's last return is read
+  first; one that stands as asked is cancelled through the writer, also past its start; one the store holds no more,
+  or could not read, sends nothing; one that moved clears `confirmation` and is asked about again only where the
+  question's words changed (`words.asksAgain(toCancel:after:at:)`), a request that became a session, while a session
+  that only moved in time is told through the popup and shows on its card. Until this date a booking the store did not
+  list was cancelled on the question's own copy, a copy read before an absence was written on, and a session that
+  moved was asked about again in the same words
+  [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.askToCancel`].
+- `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.finish]` (2026-12-18, the fixes before
+  the merge): each of the end's two ways leads where it says. `onDone` led to the Coaching pane at the submit, but the
+  end stands for as long as the new coach leaves it, and a link or a notice may land under the flow meanwhile; until
+  this date the first way then left onto whatever stood there, and the second pushed the schedule over it.
+  `finish(.coaching)` calls `onCoaching()` and `finish(.schedule)` calls `onSchedule()`, still only from the end and
+  once. The composition root passes `navigation.showCoachesRootUnlessShown(.coaching)`, which leaves a landing that
+  still stands as it is, and `navigation.showCoaches(.coaching, pushing: CoachingDestination.schedule)`
+  (`lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel`). Known and left: the schedule's
+  way always lands anew, so the root is made again under the flow as it leaves; that motion is owed a film.
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest]`
+  (2026-12-18, the fixes before the merge): a request is one tap's. Three things were wrong. A second request could be
+  begun while the first was out with its sheet lowered for another screen. A caller whose packs had not answered
+  (their quiet read beside the page failed) was asked for the price of a session their pack would have given. And a
+  request found under its id as a booking that had ended (declined or cancelled since, the answer never seen here)
+  said "Request sent". Now `beginRequest()` also needs `!isRequesting`, and while the page's request is out with its
+  sheet down (`awaitsItsRequest`: `isRequesting && request == nil`) the bar's Continue is off and says why
+  ([`../Views/EGM.md`](../Views/EGM.md)). `submitRequest()` notes the request that was tapped, sets `isRequesting`,
+  which is what the sheet locks its Cancel and its swipe on, and waits on `paysAsShown()`; only when that holds, the
+  request on the sheet is still the one tapped (`request.id`) and its note is within the limit, does anything go out.
+  Otherwise `isRequesting` is cleared and the host is told the request came to nothing (`sheet.cameToNothing(_:)`)
+  (since the same day, after the last review, a request whose sheet went down during the wait is also told to the
+  caller; the entry so dated), so a sheet that yielded meanwhile waits for no answer of it, and a request that came to
+  stand on a sheet raised during the wait is not sent on a tap it never had. `paysAsShown()` answers `true` at once
+  where the page reads no packs or the caller's side has answered in this launch (`packs.hasLoaded(as: .booker)`).
+  Else it reads the packs, aloud (`packs.reload(as: .booker)`, counted in `packReadsOut`, so `awaitsPacks` holds
+  meanwhile): without an answer nothing is sent, with one warning line, the failure having been told; with one the
+  request is held to the packs (`holdRequestToPacks()`, which unlike `settleRequestPack()` runs while `isRequesting`),
+  and the answer is whether the request still names the pack it named at the tap. (Since the same day, after the last
+  review: only of the request that was shown as the read began; one whose sheet went down meanwhile answers `true`,
+  and its sender says what became of it.) One that now takes the session from a pack is not sent on a tap made before
+  the sheet said so, and the sheet stands with the pack and its switch for the next tap. One sending (`send(_:)`) is
+  the writer's answer or, where that is `nil`, the caller's booking under the request's `clientBookingId`. A booking
+  in hand that holds no time any more (`Booking.holdsTime(now:)`) is no request sent: one info line, the request as it
+  stands by then (`asItStands(_:)`: what was typed meanwhile is in it) is given an id of its own
+  (`BookingRequest.askedAnew()`), put back where it stands (`carryOn(as:)`: on its sheet, or kept for the next
+  Continue) and sent once more. With a booking the page goes on as before, calling `sheet.leadOn(with:of:)` where its
+  sheet is down; without one it tells the host the request came to nothing and then, as before, reads the caller's
+  packs again where the request named one, else holds it to them. `requestLedNowhere(after:)` clears the choice only
+  while it is still the start that was asked for. Known and left: packs read earlier in this launch and made stale
+  since, whose quiet read fails, still let a request go out at the price; and an id reused with other details whose
+  booking has ended still raises the popup of a request already sent before it is asked anew
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.beginRequest`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.awaitsItsRequest`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.paysAsShown`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.holdRequestToPacks`,
+  `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere(after:)`].
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestToSend(for:)]`
+  (2026-12-18, after the last review of the fixes before the merge): a Send whose sheet was lowered for another screen
+  while it waited on the packs is not sent, and says so. Such a request was dropped without a word: the caller had
+  tapped Send, the sheet was gone, and nothing told them that nothing went out. `requestToSend(for: submitted)`,
+  private, answers what `submitRequest()` sends, or `nil`: once `paysAsShown()` holds, the request still standing on
+  the sheet under the id that was tapped, with its note within the limit. Where no such request stands (the sheet went
+  down for a screen shown under it, or because the grid showed its start taken) it logs one warning and reports
+  `AppError.bookingRequestFailed` ("Couldn't send your request") to the shared popup. `submitRequest()` then clears
+  `isRequesting`, so `awaitsItsRequest` no longer holds and the bar's "Your request is still being sent" goes at that
+  moment, and tells the host the request came to nothing; the request is kept for the next Continue on the same
+  session (`lastRequest`). `paysAsShown()` notes the request shown as its read begins and judges the pack of that one
+  alone: a request whose sheet went down during the read has nothing shown to differ from, whatever it was paid from,
+  so the word that it was not sent is its sender's in every case. `PackRequestViewModel.isOut` (`isRequesting`) is
+  what the sheet's host asks of a form that yields ([`../State/EGM.md`](../State/EGM.md))
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.paysAsShown`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.isOut`].
+- `[lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.submit]` (2026-12-18, the fixes
+  before the merge): a pack found approved asks for nothing. A kept id taken up on a later sheet while the caller's
+  packs were unread could find its pack approved since, and the sheet then said "Request sent" over a pack nobody had
+  asked for on that tap. The pack in hand after a sending is told apart by `SessionPack.canWithdraw(as: .booker)`: one
+  that still waits for the coach is the request that went through, as before; any other that has not ended is the
+  caller's already. Either way the id is spent, `sent` is the pack and the sheet's host is told the same way
+  (`sheet.say(_:of:)`); the sheet's page says which it is, with what the pack has left and a button that names My
+  packs ([`../Views/EGM.md`](../Views/EGM.md)), and the caller is led on as for a request. Nothing more is sent on
+  that tap: whoever wants another pack of the kind asks on a new sheet, which the ledger gives a new id. A `submit()`
+  that ends with no pack in hand, or with an ended one, tells the host the request came to nothing
+  (`sheet.cameToNothing(self)`), so a sheet that yielded while it was out waits for no answer of it.
 
 ## Side Effects
 
@@ -3372,6 +3866,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   start; one more log line, under `.cache` at debug: "The conversation with a session's coach for a previous
   caller dropped" (`IdentityProvider.isStillCaller`). It records no change
   [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.message`].
+  (Superseded in part 2026-12-18, the fixes before the merge: the model reads no identity; `routes.places.stand()` and
+  `stillStands(_:orDrop:)` stand around the start, the line about a conversation that was dropped is the keeper's, and
+  a cancel first asks `words.standing(of:about:in:)` over the store. The item of that date at the end of this
+  section.)
 - `[lily/Features/Coaches/ViewModels/CoachReviewViewModel.swift:CoachReviewViewModel.post]` (2026-12-07, slice
   Y5): `writer.review(_:_:)`, which posts the review, reads the booking back after a lost answer and after a
   refusal a stale screen earned, reports a failure, puts the booking into the caller's bookings and so records
@@ -3409,7 +3907,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   passes `navigation.showCoaches(.coaching)`, [`../../../App/EGM.md`](../../../App/EGM.md)); `editor.prepare()`
   from `prepare()`. Since 2026-12-11: `onSchedule()` from `finish(.schedule)`, at most once (the composition
   root passes `navigation.pushOnCoaches(CoachingDestination.schedule)`, the schedule over the pane `onDone` led
-  to); a read of `notifications?.authorization` per `offersNotifications` and
+  to);
+  (superseded 2026-12-18, the fixes before the merge: `finish(.coaching)` runs `onCoaching()`, for which the root
+  passes `navigation.showCoachesRootUnlessShown(.coaching)`, and for `onSchedule` it passes
+  `navigation.showCoaches(.coaching, pushing: CoachingDestination.schedule)`; each at most once)
+  a read of `notifications?.authorization` per `offersNotifications` and
   `notificationsNeedSystemSettings`, which asks the system for nothing; `editor.draft.preview(at:)` per
   `preview(at:)`, which builds a coach in memory and sends nothing. Logs under `.coaches`: info "Coach wizard
   begun" from `init`, "Coach wizard submitted", since 2026-12-11 "Coach wizard left for <exit>" from
@@ -3438,7 +3940,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   and, with a conversation, `onConversation(_:)` (the composition root pushes the chat on the Coaches path,
   [`../../../App/EGM.md`](../../../App/EGM.md)); reads of `store.coach` for the rating, the pause and, since
   2026-12-11, the pane's clock. It reads
-  `changes.version` and records no change itself. Since 2026-12-11 one unstructured `Task` per run of reads,
+  `changes.version` and records no change itself.
+  (Superseded 2026-12-18, the fixes before the merge: the one booking read again for the coach's word, `read(_:)`,
+  records a change when its answer differs from the pane's copy or the booking is gone; the item of that date at the
+  end of this section.)
+  Since 2026-12-11 one unstructured `Task` per run of reads,
   the `SingleFlight`'s, which holds the view model for its length. Logs under `.coaches`: info "Loaded N
   bookings of the caller's
   coach", warning "The caller's coach is gone; reading the own coach again", error "Loading the coach's bookings
@@ -3492,7 +3998,12 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   once when the booking is gone
   [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.show`,
   `lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.markGone`]. No timer and no
-  spawned task: the minute the page is drawn at is its view's. Logs under `.coaches`: info "Session <id>
+  spawned task: the minute the page is drawn at is its view's.
+  (Superseded 2026-12-18, the fixes before the merge: one unstructured `Task` per read, the page's own; one more read
+  per return of the app from the background, which may record the change of a booking that moved meanwhile; and the
+  debug line of a dropped answer reads "was read before what is on screen". The item of that date at the end of this
+  section.)
+  Logs under `.coaches`: info "Session <id>
   opened as the <role>, booking known: <true|false>" once per instance, however often the view's task
   restarts, and "Loaded booking <id>"; warning "Booking <id> is gone; its page says so"; error "Loading booking
   <id> failed: <error>"; debug "Booking <id> was read before a write landed; the answer is dropped" and
@@ -3532,6 +4043,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   "Conversation <id> answered after the caller moved on from Home; not opened"; under `.cache` at debug "The
   conversation with a session's coach for a previous caller dropped" (`IdentityProvider.isStillCaller`)
   [`lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.message`].
+  (Superseded 2026-12-18, the fixes before the merge: the lines about a conversation that was not opened are the place
+  keeper's, by the booking's id; the model writes neither.)
 - `[lily/Features/Coaches/ViewModels/RequestSentModel.swift:RequestSentModel.deliver]` (2026-12-11, Phase 2):
   `messaging.send(_:about:as:)` per message that goes out, as the person who booked, which opens or reuses
   the direct conversation with the coach, sends the words there as one ordinary chat message and reports a
@@ -3651,6 +4164,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   <id>`; at warning `Coach <id> of pack <id> is gone`; at error `Reading coach <id> for pack <id> failed:
   <error>`; and the identity's own line for an answer that found the caller gone (`The schedule of a pack's
   coach`, `lily/Core/Auth/Interfaces/IdentityProvider.swift:IdentityProvider.isStillCaller`).
+  (Superseded 2026-12-18, the fixes before the merge: the place keeper's lines, which name the answer `The schedule of
+  the coach of pack <id>`.)
 - `[lily/Features/Coaches/ViewModels/CoachingPacksViewModel.swift:CoachingPacksViewModel.approve]`
   (2026-12-12, Phase 4): `PacksStore.loadIfStale(as: .coach, quietly:)` and `reload(as: .coach, quietly:)`;
   `PackWriting.approve(_:)`, `decline(_:)` and `close(_:)`, one write per pack at a time; reads of
@@ -3752,7 +4267,11 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
 - `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.cancel]` (2026-12-15, the
   last wave): a cancel that meets a booking changed behind its question sends nothing and writes one line
   under `.coaches` at warning, "Booking <id> changed behind its cancel's question: the question is put
-  again" or "… nothing is left to cancel"; `SessionPageViewModel.cancelAsAsked()` writes the same line. A
+  again" or "… nothing is left to cancel"; `SessionPageViewModel.cancelAsAsked()` writes the same line.
+  (Superseded 2026-12-18, the fixes before the merge: the line is the gate's, `BookingWordGate.asksAgain`, with a
+  third ending, "it moved in time, and the caller is told to look again", beside which it reports `AppError.tryAgain`;
+  `cancelAsAsked()` is gone.)
+  A
   cancel that stands as asked is one `writer.cancel(_:)` as before, past the start too, where the backend's
   refusal is the writer's to report. `CoachScheduleViewModel.select(_:)` and `NewTimeViewModel.select(_:)`
   may now write the info line of a choice dropped because its start is no longer free, at the tap;
@@ -3768,7 +4287,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   (2026-12-16, the improvements round: the request's sheet): through `sheet`, and nothing else new:
   `raise(_:on:)` once per `beginRequest()` that opens a request; `takeDown(_:)` each time `request` goes from a
   value to `nil`, also where the host closed the sheet itself and finds nothing to take down; `say(_:of:on:)` or
-  `leadOn(with:)` once per request that went through. The page navigates nowhere and starts no `Task` for a
+  `leadOn(with:)` once per request that went through.
+  (Since 2026-12-18, the fixes before the merge: `leadOn(with:of:)`, and `cameToNothing(_:)` once per request that was
+  refused or not sent.)
+  The page navigates nowhere and starts no `Task` for a
   landing. Lines under `.coaches`, at info: "Request <id> went through; its sheet says so", unchanged, and the
   new "The request made of coach <id> led nowhere; the schedule stands again", by the coach's id. "Request <id>
   went through after its sheet closed", "The sent page of request <id> closed" and "The sheet of request <id>
@@ -3783,6 +4305,69 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   asked again; asking anew`, unchanged, and `Pack request <id> went through`, which lost its tail; `The sent
   page of pack request <id> closed; leading on` is gone, the host writes its own. `sheetClosedUnsent()` and
   `ledNowhere()` have no effect.
+  (Since 2026-12-18, the fixes before the merge, also `sheet.cameToNothing(self)` once per `submit()` that ends with
+  no pack to say, and a second info line for a pack found approved; the item of that date at the end of this section.)
+- `[lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.read]` (2026-12-18, the fixes
+  before the merge): `repository.booking(id:)` once more per return of the app from the background to the page, and
+  before a write on a copy older than that return; each read in an unstructured `Task` of the page's own, kept until
+  it ends. `words.standing(of:about:in:)` per write, and `words.asksAgain(toCancel:after:at:)` per cancel that met a
+  moved booking, which may report `AppError.tryAgain` on the shared popup
+  ([`../Implementations/EGM.md`](../Implementations/EGM.md)); `places.stand()` and `places.stillStands(_:orDrop:)`
+  around `message()`. A read after a return that finds the booking moved records one change, as the first read does,
+  so the changes the page records itself are no longer two at most per instance: one per return that finds news,
+  beside the first read's and the gone booking's. Lines under `.coaches`: debug "Booking <id> was read before what is
+  on screen; the answer is dropped", in the place of "was read before a write landed"; warning "Booking <id> changed
+  behind its approval; nothing is sent", "Booking <id> changed behind the question <case>; nothing is sent" (the
+  confirmation's case name) and "Booking <id> changed behind its new time's accept; nothing is sent". The gate's lines
+  (a copy read before the word on it, one held no more, one not read since the return, a cancel's question whose
+  booking moved) and the keeper's (an answer dropped for a previous caller, for a session that ended, or after the
+  caller moved on, named "The conversation about booking <id>") are theirs, not this type's
+  [`lily/Features/Coaches/ViewModels/SessionPageViewModel.swift:SessionPageViewModel.write(for:about:_:)`,
+  `lily/Features/Coaches/ViewModels/SessionPageViewModel+Offers.swift:SessionPageViewModel.message`].
+- `[lily/Features/Coaches/ViewModels/CoachingDashboardViewModel.swift:CoachingDashboardViewModel.read]` (2026-12-18,
+  the fixes before the merge): `BookingReread.read(_:)` (`GET /api/bookings/{id}`, which reports a failure and writes
+  its own lines, [`../Services/EGM.md`](../Services/EGM.md)) before a word on a copy from before the app's last
+  return; with an answer that differs from the pane's copy, or a booking that is gone, `changes.recordChange()` and
+  one line under `.cache` at debug, "Booking <id> moved behind the Coaching pane; sibling screens invalidated", and
+  for a booking that differs `answers?.keep(_:at:)`. So the pane records a change itself, where it recorded none.
+  `words.standing(of:about:in:)` per word and `words.asksAgain(toCancel:after:at:)` per cancel that met a moved
+  booking; `places.stand()` and `stillStands(_:orDrop:)` around each `openChat`. Two more lines under `.coaches` at
+  warning: "Booking <id> changed behind its approval; nothing is sent" and "Booking <id> changed behind its decline's
+  question; nothing is sent". `paneLeft()` clears three items and does nothing else. The keeper names the
+  conversations "The conversation about booking <id>" and "The conversation with user <id>"
+  [`lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.give`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.paneLeft`,
+  `lily/Features/Coaches/ViewModels/CoachingDashboardViewModel+Answers.swift:CoachingDashboardViewModel.openChat(with:)`].
+- `[lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.cancel]` (2026-12-18, the fixes
+  before the merge): `words.standing(of:about:in:)` over the bookings store per cancel, which has the store read the
+  one booking again where its copy is from before the app's last return ([`../State/EGM.md`](../State/EGM.md));
+  `writer.cancel(_:)` only for a booking that stands as asked; `words.asksAgain(toCancel:after:at:)` for one that
+  moved. The line "Booking <id> changed behind its cancel's question: …" is the gate's now. `message(_:)`,
+  `MyPacksViewModel.book(_:)`, `CoachPageViewModel.message()` and `HomeNextSessionViewModel.message(_:)` call
+  `places.stand()` before their wait and `stillStands(_:orDrop:)` after it, and read no identity for it; what the
+  keeper logs is named "The conversation about booking <id>", "The schedule of the coach of pack <id>" and "The
+  conversation with coach <id>". `HomeNextSessionViewModel` no longer writes "Conversation <id> answered after the
+  caller moved on from Home; not opened". `CoachWizardModel.finish(_:)` runs `onCoaching()` or `onSchedule()`, one of
+  them, once [`lily/Features/Coaches/ViewModels/MySessionsViewModel.swift:MySessionsViewModel.message`,
+  `lily/Features/Coaches/ViewModels/MyPacksViewModel.swift:MyPacksViewModel.book`,
+  `lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.message`,
+  `lily/Features/Coaches/ViewModels/HomeNextSessionViewModel.swift:HomeNextSessionViewModel.message`,
+  `lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.finish`].
+- `[lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.paysAsShown]`
+  (2026-12-18, the fixes before the merge): `packs.reload(as: .booker)`, aloud, at most once per `submitRequest()` and
+  only while the caller's side has not answered in this launch; `writer.request(_:)` twice at most per tap, the second
+  under a new id after an earlier booking found ended; `sheet.cameToNothing(_:)` once per request that was refused or
+  not sent, and `sheet.leadOn(with:of:)` in the place of `leadOn(with:)`. Lines under `.coaches`: warning "The
+  caller's packs did not answer; the request for coach <id> is not sent"; info "Request <id> had ended before it was
+  asked again; asking anew". `PackRequestViewModel.submit()`: `sheet.cameToNothing(self)` once per `submit()` that
+  ends with no pack to say; info "Pack <id> is the caller's already; nothing was asked", in the place of "Pack request
+  <id> went through", for a pack found approved
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.submitRequest`,
+  `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.submit`]. Since the same day,
+  after the last review: one warning under `.coaches`, "Request <id> was not sent: its sheet went down while the
+  caller's packs were read" (the id it would have gone out under), and `AppError.bookingRequestFailed` to the shared
+  popup, once per Send lost to a lowered sheet
+  [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestToSend(for:)`].
 
 ## Verification
 
@@ -3942,7 +4527,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `theGridIsBuiltOncePerScheduleHoweverManyCellsAsk` (through `gridBuilds`) and
   `aChangeThatArrivedWhileAWriteWasOutIsStillRead`. No unit test calls `expand(_:)` on the view model: the rows
   it asks for are pinned on the model (`WeekGridLinesTests.aGapTheCoachAskedToSeeIsDrawnAsRows`) and the tap by
-  `LilyCoachingTests.testAGapOnTheGridDrawsItsHoursToOpen`. The Coaching pane:
+  `LilyCoachingTests.testAGapOnTheGridDrawsItsHoursToOpen` (since 2026-12-18 in `LilyCoachSetupTests`). The Coaching
+  pane:
   `CoachesFreshStampTests.theCoachingPaneStillReadsAChangeThatArrivedWhileItsWriteWasOut` (the conditional stamp)
   and `AppNavigationCoachesTests.theCoachingPanesChatIsPushedOnThePath`
   (`lilyTests/Navigation/AppNavigationCoachesTests.swift`: `onConversation` as the composition root wires it).
@@ -3987,7 +4573,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   world: `MockCoachNameTests` (`lilyTests/Coaches/CoachNameTests.swift`):
   `theMockCallerWhoIsACoachHasAName`, `theFlowNamesTheAccountAndListsTheCoachUnderIt` and
   `aNameTheBackendNoLongerHoldsIsAskedForAgain`. On screen:
-  `LilyCoachingTests.testBecomingACoachLandsOnCoaching` (no way on without a name or under the name every
+  `LilyCoachingTests.testBecomingACoachLandsOnCoaching` (since 2026-12-18 in `LilyCoachSetupTests`) (no way on without
+  a name or under the name every
   account starts with, and Find listing the new coach under the typed one). No unit test pins a cancelled
   rename (silent, nothing sent), a typed name left in the field after `.nameRequired`, or a rename that landed
   before a save that failed.
@@ -3995,7 +4582,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   sessions `lilyUITests/LilyCoachBookingTests`, for the coach's side (2026-12-07, slice Y4)
   `lilyUITests/LilyCoachingTests` (`testBecomingACoachLandsOnCoaching`,
   `testARequestIsApprovedAndAnotherDeclined`, `testAHalfHourIsClosedAndTheDayReset`,
-  `testAGapOnTheGridDrawsItsHoursToOpen`, `testAnOfferIsAdded`) and,
+  `testAGapOnTheGridDrawsItsHoursToOpen`, `testAnOfferIsAdded`)
+  (since 2026-12-18 all but `testARequestIsApprovedAndAnotherDeclined` are `lilyUITests/LilyCoachSetupTests`': the
+  coach UI classes were split for the CI shards, the item of that date at the end of this section)
+  and,
   for the review sheet and a review's report (2026-12-07, slice Y5), `lilyUITests/LilyCoachReviewTests`
   (`testThePromptAsksOnceAndAPostedReviewShowsOnTheCoachsPage`,
   `testWriteAReviewOpensTheSheetAndAReviewCanBeReported` and, since slice Y6a,
@@ -4004,14 +4594,15 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   notice began to open the session's page over the pane)
   (`./scripts/ci.sh ui`). Since 2026-12-11 also: `lilyUITests/LilyCoachingTests+Pane.swift`
   (`testThePaneReadsTopDownAndARequestOpensItsSession`, `testTheToolChipsOpenTheirPages`),
-  `lilyUITests/LilyCoachBookingTests+Session.swift`
+  `lilyUITests/LilyCoachBookingTests+Session.swift` (since 2026-12-18 `LilyCoachSessionsTests+Session.swift`)
   (`testAConfirmedSessionsPageShowsThePlaceTheActionsAndWhereItStandsAndIsCancelledThere`,
   `testARequestsPageOffersItsWithdrawalAndACardsMessageOpensTheChat`),
   `lilyUITests/LilySmokeTests+NextSession.swift`
   (`testHomeShowsTheNextSessionAndItsBodyOpensTheSessionsPage`) and
   `lilyUITests/LilyProfileTests+Coaching.swift` (`testTheCoachingRowOnProfileStartsTheCoachFlow`);
   `testBecomingACoachLandsOnCoaching` now walks the seven steps and the end, its helpers in
-  `lilyUITests/LilyCoachingTests+Becoming.swift`. Since 2026-12-11 (Phase 2) a test that books passes the
+  `lilyUITests/LilyCoachingTests+Becoming.swift` (since 2026-12-18 `LilyCoachSetupTests+Becoming.swift`). Since
+  2026-12-11 (Phase 2) a test that books passes the
   page its request's sheet turns into (`passRequestSent(with:sayingHello:)`,
   `lilyUITests/LilyUITestCase+RequestSent.swift`: `testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`)
   and a test that approves passes the invitation (`approveOnTheInvitation(sendingTheMessage:)`,
@@ -4036,7 +4627,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   snapshot alone) and `aListAnswerForACallerWhoLeftIsNotCached`; `CoachPreloaderTests`
   (`lilyTests/Coaches/CoachPreloaderTests.swift`): `mySessionsOffersItsCoachesInTheCardsOrder` and
   `mySessionsFetchesEachCoachOfItsCardsOnce` (two coaches over three bookings, offered twice: two reads). On
-  screen: `LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` now
+  screen: `LilyCoachBookingTests.testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` (since
+  2026-12-18 in `LilyCoachSessionsTests`) now
   ends on the coach's page with its numbers drawn (since 2026-12-11 one tap further: the card opens the
   session's page, whose header leads on to the coach's). Through the composition root:
   `AppDependenciesCoachTests.theCoachCacheIsFilledByFindAndTheFetchAheadAndEmptiedWithTheSession`
@@ -4060,7 +4652,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `submitSavesTheDraftLeadsOnAndStandsOnTheEnd` (`isDone` without `isLeaving`, `.done` last on the path, one
   `onDone`, one info line mentioning `wizard submitted`, the dirty flag cleared and staying so, a second submit
   sending nothing), `theEndLeavesOnce` (nothing to leave before the coach is stored, a second way on not
-  taken, one info line mentioning `wizard left`), `theEndsScheduleRowOpensTheSchedule`,
+  taken, one info line mentioning `wizard left`),
+  (renamed 2026-12-18 `theEndLeavesOnceOntoTheCoachingPane`, with what it pins: the way on runs `onCoaching` once, and
+  the submit does not)
+  `theEndsScheduleRowOpensTheSchedule`,
   `theEndOffersNotificationsWhileTheyAreNotGranted` (nothing before the system answered, the row while not
   determined and while denied, the settings only when denied, gone once granted),
   `aFlowWithoutAPermissionToOfferOffersNone`, `aDraftWithAnIssueIsNotSent`, `aFailedSaveKeepsTheFlowOpen` (on
@@ -4165,6 +4760,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   one info line mentioning `sent page of request`), `aSwipeDownOnRequestSentLeadsOnToo` (and `beginRequest()`
   then opens none), `doneWaitsForAFirstMessageThatIsOnItsWay`,
   `aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`
+  (gone since 2026-12-18: its case is
+  `CoachScheduleSentReadsTests.aReadThatShowsTheStartTakenLeavesTheSheetAndItsRequest`)
   and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` (one info line mentioning `went through after
   its sheet closed`, none mentioning `sent page of request`, and nothing leading on a second time; since 2026-12-14 `aSwipeDownOnRequestSentLeadsOnToo` and `aRequestThatWentThroughAfterItsSheetClosedLeadsOnAtOnce` live in `CoachScheduleLandingTests`, see the items of that date); the
   suite's earlier tests of a request that lands now end on `sent` and lead on through `finishRequest()`
@@ -4235,18 +4832,22 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `aCoachWithoutALinkHasNoSheet`), `CoachingDashboardViewModel.ownCoach`, a sheet raised while the save of a
   usual text is still out, a typed meeting point latching the flow's dirty flag, or a `load()` already out
   that finds the coach paused or gone after the request went through (the start found taken is:
-  `aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`). On screen (`./scripts/ci.sh ui`):
+  `aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`).
+  (Since 2026-12-18 the start found taken, the offer found changed and the coach found paused are pinned by
+  `CoachScheduleSentReadsTests`, which took that test's place.)
+  On screen (`./scripts/ci.sh ui`):
   `lilyUITests/LilyCoachBookingTests+RequestSent.swift`
   (`testARequestSentSaysHelloAndTheMessagesStandInTheConversationWithTheCoach`,
   `testAHelloThatDoesNotGoShowsThePopupOnTheSheetAndKeepsItsWords`),
   `lilyUITests/LilyCoachingTests+ApproveInvite.swift` (`testTheCoachApprovesWithThePrefilledInvitation`,
   `testARequestIsApprovedWithoutAMessageFromItsPage`, `testATextOfTheCoachsOwnIsKeptForTheNextInvitation`),
-  `lilyUITests/LilyCoachingTests+Share.swift`
+  `lilyUITests/LilyCoachingTests+Share.swift` (since 2026-12-18 `LilyCoachSetupTests+Share.swift`)
   (`testACoachChangesTheMeetingPointAndTheirOwnPageOffersItsQRCode`,
   `testTheFlowTakesAMeetingPointAndItsEndOffersToShareThePage`),
-  `lilyUITests/LilyCoachBookingTests+MeetingPoint.swift`
+  `lilyUITests/LilyCoachBookingTests+MeetingPoint.swift` (since 2026-12-18
+  `LilyCoachSessionsTests+MeetingPoint.swift`)
   (`testASessionsPageSaysWhereExactlyTheTwoMeetAndSoDoesTheCoachsPage`) and
-  `lilyUITests/LilyCoachBookingTests+ChatCards.swift`
+  `lilyUITests/LilyCoachBookingTests+ChatCards.swift` (since 2026-12-18 `LilyCoachSessionsTests+ChatCards.swift`)
   (`testAConfirmedSessionsCardInTheConversationOpensTheSession`: the card tapped in the conversation a
   session's page opened shows the session again, the conversation gone). The pause after a message refused
   as one too many, the removal
@@ -4395,7 +4996,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   phase: `CoachScheduleViewModelTests` (`theWeeksStopAtThisWeekAndAtTheHorizon`, `onlyAFreeStartCanBeChosen`,
   `theZoneIsNamedOnlyWhenTheClocksDiffer`) still pins the week's arrows, the choice with `isSelected(_:)`
   and the zone note, now through `WeekSpan` and the protocol's extension.
-  On screen (`./scripts/ci.sh ui`): `lilyUITests/LilyCoachBookingTests+NewTime.swift`
+  On screen (`./scripts/ci.sh ui`): `lilyUITests/LilyCoachBookingTests+NewTime.swift` (since 2026-12-18
+  `LilyCoachSessionsTests+NewTime.swift`)
   (`testACoachsProposedTimeIsAcceptedOnTheSessionsPageWhichThenShowsIt`,
   `testACoachsProposedTimeIsDeclinedAfterAQuestionAndTheSessionKeepsItsTime`,
   `testTheNextSessionIsMovedByHalfAnHourOverItsOwnTime`: on the page of starts the start the session has
@@ -4403,7 +5005,7 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   at once whom the new time waits for), `lilyUITests/LilyCoachingTests+NewTime.swift`
   (`testTheCoachProposesANewTimeFromASessionsPageAndWaitsForTheAnswer`: the bar's button off until a start
   is chosen, the proposal leading back to the session, no second "New time", Withdraw after its question),
-  `lilyUITests/LilyCoachBookingTests+ToAnswer.swift`
+  `lilyUITests/LilyCoachBookingTests+ToAnswer.swift` (since 2026-12-18 `LilyCoachSessionsTests+ToAnswer.swift`)
   (`testMySessionsOpensOnWhatIsToAnswerAndItsRowOpensTheSession`: the pane's title counting one, before and
   after the row's page), `lilyUITests/LilyCoachingTests+Pane.swift`
   (`testThePaneReadsTopDownAndARequestOpensItsSession`: the heading and the title counting three, the new
@@ -4414,7 +5016,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   request and that proposal), `lilyUITests/LilyCoachingTests+Notes.swift`
   (`testTheCoachWritesTheNotesOfAFinishedSessionAndEditsThem`,
   `testTheCoachRemovesTheNotesAfterTheQuestionAndTheInvitationStandsAgain`),
-  `lilyUITests/LilyCoachBookingTests+Notes.swift` (`testAFinishedSessionsPageShowsTheCoachsNotesAndHomework`)
+  `lilyUITests/LilyCoachBookingTests+Notes.swift` (since 2026-12-18 `LilyCoachSessionsTests+Notes.swift`)
+  (`testAFinishedSessionsPageShowsTheCoachsNotesAndHomework`)
   and `lilyUITests/LilyCoachingTests+Recent.swift` (`testTheCoachOpensAFinishedSessionFromRecentSessions`).
   The tests find a pane by `lilyUITests/LilyUITestCase+CoachPanes.swift` (`coachPane(_:)`,
   `assertCoachPane(_:counts:_:)`: a title that is the pane's name alone or its name and a count), never by
@@ -4529,6 +5132,7 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `testARequestForAPackIsWithdrawnAfterTheQuestion`), `lilyUITests/LilyCoachBookingTests+PackCards.swift`
   (`testAPackConfirmedStandsInTheConversationAndItsCardLandsOnMySessions`,
   `testTheInboxTellsOfAPackConfirmedAndItsNoticeLandsOnMySessions`), `lilyUITests/LilyCoachingTests+Packs.swift`
+  (since 2026-12-18 `LilyCoachSetupTests+Packs.swift`)
   (`testTheCoachApprovesAPackRequestAndTheCountFollows`,
   `testAClientsPackStandsUnderPacksAndIsClosedAfterTheQuestion`,
   `testTheCoachAddsAPackToAnOfferAndSeesItOnTheirPage`) and `lilyUITests/LilyCoachingTests+PackCards.swift`
@@ -4577,7 +5181,8 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `CoachingDashboardAnswerTests.aCardOpensItsSessionsPageAsTheCoach` and
   `MyPacksStaleCardTests.theCardsFollowWhichPacksAreListed`. Not pinned by a unit test: that a fold's
   change offers the coaches of the cards that came into view to the fetch-ahead. On screen
-  (`./scripts/ci.sh ui`): `lilyUITests/LilyCoachBookingTests+Cards.swift`
+  (`./scripts/ci.sh ui`): `lilyUITests/LilyCoachBookingTests+Cards.swift` (since 2026-12-18
+  `LilyCoachSessionsTests+Cards.swift`)
   (`testPastStandsFoldedAndACardsActionsAreOneFamily`,
   `testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules`),
   `lilyUITests/LilyCoachBookingTests+Withdrawal.swift`
@@ -4610,7 +5215,7 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
   `testACoachsOwnPageRaisesItsSheetOnTheFirstTapAndTheSheetSharesTheLink`),
   `lilyUITests/LilyCoachBookingTests+Venue.swift`
   (`testACoachWithoutAVenueIsFoundWithADistanceBookedAndOffersNoWayThere`) and
-  `lilyUITests/LilyCoachingTests+Venue.swift`
+  `lilyUITests/LilyCoachingTests+Venue.swift` (since 2026-12-18 `LilyCoachSetupTests+Venue.swift`)
   (`testTheFlowIsFinishedWithoutAVenueAndTheLastLookSaysSo`). The share button's lost tap was found by
   reading and cannot be proven on the simulator; it is unverified on a phone.
 - (2026-12-14, after the judges looked) Under `./scripts/ci.sh unit`. When a request leads on
@@ -4642,6 +5247,10 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
     a yes to that one cancelling; `aRequestDeclinedBehindItsQuestionDropsTheQuestion`;
     `aSessionMovedBehindItsQuestionIsAskedAboutAgain`; `aConfirmAfterTheStartIsToldByTheBackendsRefusal`;
     `aBookingTheStoreDoesNotListIsSentAsAsked`) and `SessionPageCancelQuestionTests`
+    (superseded 2026-12-18, the fixes before the merge: the two are
+    `aSessionMovedBehindItsQuestionIsToldAndNotAskedAboutAgain`, in both suites, and
+    `aBookingTheStoreDoesNotHoldIsNotCancelled`, each renamed with what it pins; the item of that date at the end of
+    this section)
     (`aRequestApprovedBehindItsQuestionIsNotCancelledOnIt`, `aRequestDeclinedBehindItsQuestionDropsTheQuestion`,
     `aSessionMovedBehindItsQuestionIsAskedAboutAgain`, `aBookingThatStillStandsAsAskedIsCancelledOnTheCallersWord`,
     `aBookingStandsAsAskedWhileItsStatusAndStartHold`), with
@@ -4733,3 +5342,86 @@ tab's stack (`RequestSheetRaising`, `PackSheetRaising`, [`../Interfaces/EGM.md`]
     its settle (read from the view). Known and left: the two raising interfaces name the view models themselves
     (`CoachScheduleViewModel`, `PackRequestViewModel`), so the pages are not behind a protocol of their own
     there. Nothing of the round is recorded here as seen on a phone.
+- (2026-12-18, the fixes before the merge) Under `./scripts/ci.sh unit`; the suites were read for this entry, not run
+  by it. The run is the merge gate of 2026-12-18.
+  - A screen opened after a wait: `CoachesAwaitedPlaceTests` (`lilyTests/Coaches/CoachesAwaitedPlaceTests.swift`:
+    `aCoachPagesConversationOpensOnlyOverThePageItWasAskedOn`,
+    `aSessionPagesConversationOpensOnlyOverThePageItWasAskedOn`,
+    `aSessionCardsConversationOpensOnlyOnThePaneItWasAskedOn`, `aPacksScheduleOpensOnlyOnThePaneItWasAskedOn`,
+    `theCoachingPanesConversationsOpenOnlyOnThePaneTheyWereAskedOn`) and
+    `HomeNextSessionViewModelTests.aConversationThatAnswersAfterTheCallerMovedOnOpensNothing`, re-pinned to the
+    keeper's line under `.ui` (it counted "moved on from Home" under `.coaches`). The keeper's own rule and `NoPlace`
+    are pinned in `ShellPlaceKeeperTests` (`lilyTests/Navigation/ShellPlaceKeeperTests.swift`;
+    `whatLeadsNowhereHoldsNoPlaceAndSaysSo`).
+  - The session's page after a return: `SessionPageReturnTests` (`aReturnReadsTheBookingOnceHoweverOftenTheTaskRuns`,
+    `whatHappenedWhileTheAppWasAwayShowsAtTheReturnAndTheListsAreTold`, `noCancelIsSentOnACopyOlderThanTheReturn`,
+    `aWordOnWhatStillStandsIsSentOnceTheReturnWasRead`, `aWordGivenWhileTheBookingCannotBeReadSendsNothing`,
+    `anAnswerGivenAfterTheReturnIsJudgedOnAFreshCopy`, `aReadSentBeforeTheAppLeftDoesNotStandForTheReturn`) and,
+    hosted on `CoachesRootHost` (`lilyTests/Support/CoachesRootHost.swift`), `SessionPageReturnHostedTests`
+    (`thePageReadsOnceWhenTheAppComesBackFromTheBackground`,
+    `aPageUnderAChatWhileTheAppWasAwayReadsOnceForThatReturn`). Since the same day, after the last review, the
+    opener's copy: `SessionPageOpenerCopyTests`
+    (`aWordOnTheOpenersCopyWaitsForThePagesFirstReadAndIsNotSentOnWhatItShows`,
+    `aWordOnTheOpenersCopyIsNotSentWhileThePagesFirstReadFails`,
+    `aWordOnAnOpenersCopyThatStillStandsIsSentOnceThePageHasReadIt`).
+  - A word on what was asked: the rule itself in `BookingWordGateTests`
+    (`aCopyOfThisStayIsJudgedAsItIsHeldAndNothingIsRead`,
+    `aCopyFromBeforeTheAppWasAwayIsReadOnceAndJudgedAsItThenStands`, `aCopyThatCouldNotBeReadIsNotWrittenOn`,
+    `aBookingTheScreenHoldsNoMoreIsNotWrittenOn`, `aWordAboutAProposalIsHeldAgainstTheProposal`,
+    `aCancelsQuestionIsPutAgainOnlyWhereItsWordsChange`). On the page: `SessionPageWordTests`
+    (`aNewTimeProposedBehindTheDeclinesQuestionIsNotDeclinedOnIt`,
+    `aWithdrawalWhoseProposalWasReplacedBehindItsQuestionSendsNothing`, `aWordOnAProposalThatStillStandsIsSent`,
+    `aWordWithoutAQuestionSendsNothing`, `aWordAboutANewTimeHoldsForThatProposalAlone`) and
+    `SessionPageCancelQuestionTests.aSessionMovedBehindItsQuestionIsToldAndNotAskedAboutAgain` (renamed from
+    `…IsAskedAboutAgain`, with what it pins). On My sessions: `MySessionsCancelQuestionTests`, eight now: the same
+    rename, `aBookingTheStoreDoesNotHoldIsNotCancelled` in the place of `aBookingTheStoreDoesNotListIsSentAsAsked`,
+    and the new `aCancelOnACopyFromBeforeTheAppWasAwayReadsTheBookingFirst`,
+    `aCancelOnWhatStillStandsAfterTheAppWasAwayIsSentOnceItWasRead` and
+    `aCancelWhoseBookingCannotBeReadAfterTheAppWasAwaySendsNothing`. On the Coaching pane:
+    `CoachingDashboardWordTests` (`aSessionMovedBehindItsCancelsQuestionIsNotCancelledAndTheCoachIsTold`,
+    `aSessionCalledOffBehindItsCancelsQuestionDropsTheQuestion`,
+    `aRequestConfirmedBehindItsDeclinesQuestionIsNotDeclinedOnIt`,
+    `aBookingThatStillStandsAsAskedIsWrittenOnTheCoachsWord`,
+    `aWordOnACopyFromBeforeTheAppWasAwayReadsTheBookingFirst`,
+    `aWordOnWhatStillStandsAfterTheAppWasAwayIsSentOnceItWasRead`,
+    `aWordWhoseBookingCannotBeReadAfterTheAppWasAwaySendsNothing`, `aBookingThePaneDoesNotHoldIsNotWrittenOn`,
+    `whatThePanePresentsGoesWhenThePaneLeaves`) and, hosted, `CoachingPaneQuestionsHostedTests`
+    (`theInvitationDoesNotComeBackAfterALandingTookThePane`, `theInvitationDoesNotStandOverAPageLandedOnItsOwnPane`,
+    `aQuestionGoesWithThePaneAndDoesNotComeBack`). `SessionPageInviteTests`, `SessionPageProposalTests` and
+    `SessionPageProposalOutcomeTests` keep their names over the new write path.
+  - Requests and packs: `RequestSheetYieldTests`, ten now, with the new `noSecondRequestIsBegunWhileTheFirstIsOut`
+    (also `awaitsItsRequest`, and the choice that stays), `aYieldedRequestsAnswerLeavesAnotherPagesSheetAlone`,
+    `twoRequestsThatYieldedAreEachOwedTheirOwnAnswer` and `aYieldedRequestThatIsRefusedIsLetGo`;
+    `CoachScheduleUnreadPacksTests` (`aPackHoldersSessionIsNotAskedForAtThePriceWhileTheirPacksAreUnread`,
+    `withoutAnAnswerFromThePacksNothingIsSentAndTheFailureIsTold`, `aCallerWhoHoldsNoPackSendsOnTheSameTap`,
+    `aSendThatWaitsOnThePacksSendsItsOwnRequestOrNone`, `aRequestThatCameToStandDuringTheWaitIsNotSent`);
+    `CoachScheduleRepeatTests` (`aRepeatThatFindsTheEarlierRequestDeclinedAsksAnew`,
+    `aRequestAskedAnewKeepsItsNewIdAndTheChoiceOfThePrice`,
+    `whatWasTypedWhileTheFirstSendingWasOutGoesWithTheRequestAskedAnew`); `CoachScheduleSentReadsTests`
+    (`aReadThatShowsTheStartTakenLeavesTheSheetAndItsRequest`,
+    `aReadThatShowsTheOfferChangedLeavesTheSheetAndItsRequest`,
+    `aReadThatShowsTheCoachPausedLeavesThePageItsSheetStandsOn`), which took the place of
+    `CoachScheduleRequestTests.aReadThatAnswersAfterTheRequestWentThroughLeavesItsSheet`; and
+    `PackRequestRepeatTests`, eight now, with the new
+    `aRepeatThatFindsThePackApprovedAsksForNothingAndSaysItIsTheirs`, `aFailedTapMakesNoPackThisSheetsRequest` and
+    `aPackThisSheetAskedForAndFindsApprovedIsTheirsToo`. The page's words for a pack found approved are the view's
+    (`PackRequestSentPageTests`, [`../Views/EGM.md`](../Views/EGM.md)). Since the same day, after the last review:
+    `CoachScheduleUnreadPacksTests` (`aSheetLoweredDuringTheWaitLeavesItsRequestUnsentAndSaysSo`: nothing sent, the
+    popup, one warning, `awaitsItsRequest` gone, the same request taken up by the next Continue;
+    `aSheetLoweredDuringTheWaitSaysSoWhateverItsRequestIsPaidFrom`, for a request that showed a pack).
+  - The flow's two ways out: `CoachWizardExitTests` (`openMyCoachingLandsOnTheCoachingPaneWhateverLandedUnderTheFlow`,
+    `blockSingleDaysLandsOnTheScheduleOverTheCoachingPaneWhateverLandedUnderTheFlow`,
+    `aLandingThatStillStandsIsLeftAsItIs`) and `CoachWizardEndTests.theEndLeavesOnceOntoTheCoachingPane` (renamed from
+    `theEndLeavesOnce`).
+  - On screen (`./scripts/ci.sh ui`): the coach UI classes were split for the CI shards, and the walks this section
+    names moved with their files, their names unchanged. Of `LilyCoachBookingTests`, the files `+Cards`, `+ChatCards`,
+    `+MeetingPoint`, `+NewTime`, `+Notes`, `+Session` and `+ToAnswer` are `LilyCoachSessionsTests`' files of the same
+    names, and `testMySessionsShowsItsSectionsAndAConfirmedSessionAsksBeforeCancelling` is that class's. Of
+    `LilyCoachingTests`, `+Becoming`, `+Packs`, `+Share` and `+Venue` are `LilyCoachSetupTests`', with
+    `testBecomingACoachLandsOnCoaching`, `testAHalfHourIsClosedAndTheDayReset`, `testAGapOnTheGridDrawsItsHoursToOpen`
+    and `testAnOfferIsAdded`.
+  - Read from the code and pinned by no suite of its own: that `CoachPageViewModel`, `SessionPageViewModel` and
+    `CoachingDashboardViewModel` hold `NoPlace` unless they are handed a keeper (`NoPlace` is named by
+    `ShellPlaceKeeperTests` alone). Known and left, as under Invariants: a sheet other than the profile's is no part
+    of a place; packs made stale since their last read, whose quiet read fails, still let a request go out at the
+    price; and the schedule's way out of the flow lands anew, which is owed a film.

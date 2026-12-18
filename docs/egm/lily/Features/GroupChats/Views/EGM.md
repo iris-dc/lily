@@ -193,7 +193,8 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` to `dependencies.receiveLink(_:)` since 2026-12-11
   (Phase 2), until then to `dependencies.inviteLinks.receive(_:)`: the invite links' router is still asked
   first, and a URL it does not take is offered to the coach links, which present nothing here (a coach's page
-  is shown on its tab; `lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)`). It presents
+  is shown on its tab; `lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)`; since
+  2026-12-18 either is asked only once the launch's session check has settled, see that date below). It presents
   `SignInSheet` while `router.needsSignIn(in: session.state)` and `JoinGroupChatSheet` for
   `router.joinable(in: session.state)`, keyed on the pending link's count. The sign-in binding's setter calls
   `router.signInDismissed(in:)` with the state read at that moment (closed by a sign-in, the link stays; closed by
@@ -217,6 +218,17 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   is `ShareButton`, which asks the app's presenter (`\.sharePresenter`) for the system's sheet instead of
   presenting through a `ShareLink`. The sheet's texts, identifiers, Copy and the owner's Reset are unchanged
   [`lily/Features/GroupChats/Views/GroupChatInviteLinkSheet.swift:GroupChatInviteLinkSheet.content`, `GroupChatInviteLinkSheet.loaded(_:)`].
+- **2026-12-18, a link waits for the session check.** The presenter's two hand-overs are unchanged in the
+  view (`dependencies.receiveLink(_:)` from `.onOpenURL` and from the continued browsing activity), but
+  `receiveLink` no longer routes at once: it starts `AppDependencies.openLink(_:)`, which joins
+  `sessionController.restore()` and then asks the invite links and the coach links. A link can open the
+  app; its first frame stands on the cached session, and a link routed before the check was swept with a
+  cached session the pool no longer had, or was left under the tab a restored session starts on. Routed
+  after the check, the link is kept for whoever is signed in then, or waits under the landing for the
+  sign-in sheet. With the check answered nothing is waited for, so a link opened in a running app is routed
+  as before
+  [`lily/Features/GroupChats/Views/InviteLinkPresenter.swift:InviteLinkPresenter`,
+  `lily/App/AppDependencies+CoachShare.swift:AppDependencies.openLink(_:)`].
 
 ## Side Effects
 
@@ -280,3 +292,8 @@ to the coach links; the root's modifier also hands down what makes a coach's sha
   (`lilyUITests/LilyGroupChatTests+FormerHostLink.swift`); the walks of `LilyGroupChatTests+Invites.swift` read
   and open `https://iskra.red/join#…` links. The sheet's Share is asserted to exist and is not tapped by a
   walk; the presenter behind it is walked on the coach screens.
+- **2026-12-18.** `AppDependenciesOpenedLinkTests.anInviteLinkOutlivesACachedSessionThePoolNoLongerHas` and
+  `aLinkAfterTheCheckIsRoutedAtOnce` (`lilyTests/App/AppDependenciesOpenedLinkTests.swift`), over the root
+  with the pool's answer held; `AppDependenciesGroupChatTests.openURLKeepsAnInviteLinkAndIgnoresAnythingElse`
+  now reads the kept link once the check has answered. The view's two hand-overs are still reached by no
+  test. The merge gate of 2026-12-18.

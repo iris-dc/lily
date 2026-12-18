@@ -244,7 +244,10 @@ All of it is `nonisolated` values, without I/O. The knobs are `AppConfig.Coaches
 (`lily/Config/AppBranding+SessionCards.swift`).
 The round's last wave (2026-12-15, after the second-look reviews; `docs/notes/coaches.md`, same date) added
 three small rules, all values without I/O: whether a booking still stands as it stood when a question about
-it was raised (`Booking.standsAs(_:)`, beside `SessionCancelQuestion`), so a yes to "Cancel this request?"
+it was raised (`Booking.standsAs(_:)`, beside `SessionCancelQuestion`),
+(since 2026-12-18, the fixes before the merge, `standsAs(_:about:)`, the rule of every word on a booking: the
+paragraph of that date below)
+so a yes to "Cancel this request?"
 never calls off the session a coach confirmed behind the question; whose words a draft's meeting point is
 (`CoachDraft.storedMeetingPoint`, `meetingPointIsTyped`), so a tapped venue that replaces the venue takes the
 replaced one's meeting point with it; and a third argument to `RequestSheetHeight.dragged`, `held`, so
@@ -256,6 +259,22 @@ sessions (the session's booking, or the pack), which a landing made for a reques
 `SessionsLandingSection`, the section of My sessions such a landing brings to the top of the page. No other
 model changed; `RequestSheetHeight` is as it was, read now with the sheet host's `isHeld`
 ([`../State/EGM.md`](../State/EGM.md)).
+
+The fixes before the merge (2026-12-18, what the review of everything `main` lacked found; `docs/notes/coaches.md`,
+same date) added two files, 84 in all, and changed four; all of it is `nonisolated` values without I/O.
+`BookingStanding.swift` holds what the rule for a word on a booking is told in (`BookingWordGating`,
+[`../Interfaces/EGM.md`](../Interfaces/EGM.md)): `BookingCopy`, a screen's copy of a booking with the stay of the app
+it was read in; `BookingStanding`, how that copy stands for a word the caller gave on it; and `BookingsRead` and
+`BookingStamps`, by which a list knows the stay each of its copies is from. With them `Booking.standsAs` takes what
+the word is about (`BookingWord`: the booking itself, or the new time proposed for it), and a `SessionConfirmation`
+says which its yes is about (`word`). `WrittenName.swift` is a first name as someone writes it by hand in a line,
+whole or with the ending a language gives a name it speaks to; `ApproveInvitation` finds the line written for the
+person by it (`name`, beside `when`), where a substring of its `particulars` took "Tim" in "on time" for the name.
+`BookingRequest` has an `id` of its own, which stays when the request goes out under another `clientBookingId`
+(`askedAnew()`). And "Where it stands" says whose answer a request waits for (`SessionStep.Kind.awaitingBooker`) and
+names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWholeUpTo` and `nameEndingLimit`
+(`lily/Config/AppConfig+CoachInvitation.swift`); the copy is `AppBranding.Coaches.SessionPage.awaitingClient(_:)`
+(`lily/Config/AppBranding+Session.swift`), a role key of its own.
 
 ## Interface
 
@@ -421,7 +440,11 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   setStart(_ time: ClockTime)`. Same file: `static WeeklyHours.firstOffered: WeeklyHours`
   [`lily/Features/Coaches/Models/HoursRuleDraft.swift:WeeklyHours.firstOffered`].
 - `[lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest]`: `Hashable, Sendable` and, since
-  2026-12-07 (slice Y3), `Identifiable` through an extension in the same file (`id: String`). `clientBookingId`
+  2026-12-07 (slice Y3), `Identifiable` through an extension in the same file (`id: String`).
+  (Superseded 2026-12-18, the fixes before the merge: `Identifiable` is declared on the struct, `id` is a stored `let`
+  of its own and `clientBookingId` a `private(set) var`, so the sentence below that lists `clientBookingId` among the
+  `let`s is superseded too; the item of that date at the end of this section.)
+  `clientBookingId`
   (chosen once), `coachID`, `offerID`, `startsAt`, `note`; `trimmedNote`, `isNoteTooLong`, `describes(_:)`.
   Since 2026-12-07 (slice Y5): `let minutes: Int` and `let price: Price?` (the offer's length and price as the
   sheet showed them, no price for a free offer); the one `init(coachID: String, offer: CoachOffer, startsAt:
@@ -680,7 +703,10 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   enum` with `static steps(for booking: Booking, role: BookingRole, now: Date) -> [SessionStep]`. Same file:
   `SessionStep`, `Equatable, Identifiable, Sendable`, with `let kind: Kind`, `let isDone: Bool`, `let date:
   Date?` and `id: Kind`; its nested `Kind` (`Hashable, Sendable`, `requested | awaitingAnswer | confirmed |
-  reminder | review | ended(Ending)`) and `Ending` (`Hashable, Sendable`, `finished | declined | cancelled(by:
+  reminder | review | ended(Ending)`)
+  (since 2026-12-18, the fixes before the merge, also `awaitingBooker`, between `awaitingAnswer` and `confirmed`; the
+  item of that date at the end of this section)
+  and `Ending` (`Hashable, Sendable`, `finished | declined | cancelled(by:
   BookingRole?) | expired | other(String)`); `SessionStep.title(for booking: Booking, role: BookingRole) ->
   String` and `SessionStep.Ending.title(for role: BookingRole) -> String`; and, on `SessionTimeFormat`,
   `moment(_ date: Date, relativeTo now: Date) -> String`
@@ -691,6 +717,9 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
 - `[lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation]` (2026-12-11, Phase 2): a
   `nonisolated struct`, `Equatable, Sendable`. `let greeting: String`, `let particulars: [String]`, `let
   usualText: String?`, `var text: String`; `init(greeting: String, particulars: [String], usualText: String?)`
+  (superseded 2026-12-18, the fixes before the merge: `particulars` is gone, `let name: String?` and `let when:
+  [String]` stand in its place, and the init is `init(greeting: String, name: String?, when: [String], usualText:
+  String?)`; the item of that date at the end of this section)
   and, through a `nonisolated extension` in the same file, `init(booking: Booking, usualText: String?, format:
   SessionTimeFormat)`; `message: String?`, `isTooLong: Bool`, `canSend: Bool`, `usualPart: String?`,
   `offersSavingUsual: Bool`, `removesUsual: Bool`. Same file: a `nonisolated extension Booking` with
@@ -925,6 +954,8 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   confirmTitle`, `let keepTitle` (each a `String`); `init(for cancel: SessionCancel, as role: BookingRole)` and
   `init(for booking: Booking)` (since 2026-12-15 the same file also holds `Booking.standsAs(_:)`, the item of
   that date at the end of this section)
+  (and since 2026-12-18, the fixes before the merge, `BookingWord` and `SessionConfirmation.word`, with
+  `standsAs(_:about:)` in place of `standsAs(_:)`; the item of that date)
   [`lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion.init(for:as:)`,
   `lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionCancelQuestion.init(for:)`].
 - `[lily/Features/Coaches/Models/SessionsAgenda.swift:FoldedSessions]` (2026-12-13, the corrections round): a
@@ -947,6 +978,8 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
 - `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:)]` (2026-12-15, the last
   wave): in a `nonisolated extension Booking` of the question's file, `func standsAs(_ asked: Booking) ->
   Bool`.
+  (Superseded 2026-12-18, the fixes before the merge: `func standsAs(_ asked: Booking, about word: BookingWord =
+  .booking) -> Bool`; a call without the word still compiles and means `.booking`.)
 - `[lily/Features/Coaches/Models/CoachDraft.swift:CoachDraft.storedMeetingPoint]` (2026-12-15, the last wave):
   `var storedMeetingPoint: String?`, set by `init(coach:)` to the stored coach's meeting point and never on
   the wire; in the editing extension, computed `meetingPointIsTyped: Bool`
@@ -966,6 +999,63 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   ([`../Views/EGM.md`](../Views/EGM.md))
   [`lily/Features/Coaches/Models/SentRequest.swift:SentRequest.section(waiting:packs:)`,
   `lily/Features/Coaches/Models/SentRequest.swift:SessionsLandingSection`].
+- `[lily/Features/Coaches/Models/BookingStanding.swift:BookingCopy]` (2026-12-18, the fixes before the merge: a word
+  is given only on what was asked): four `nonisolated` values, each `Equatable, Sendable`. `struct BookingCopy` with
+  `let booking: Booking` and `let stay: Int` (superseded the same day, after the last review: `let stay: Int?`, `nil`
+  for a copy the screen was handed and has not read itself, and `func isNoOlder(than stay: Int) -> Bool`; the entry so
+  dated under Invariants). `enum BookingStanding` with `case stands(Booking)`, `case moved(Booking)`, `case gone` and
+  `case unread`. `struct BookingsRead` with `let bookings: [Booking]` and `let stay: Int`. `struct BookingStamps`,
+  made empty (`BookingStamps()`), with `mutating func listRead(in stay: Int)`, `mutating func bookingRead(_ bookingID:
+  String, in stay: Int)` and `func stay(of bookingID: String) -> Int`; what it keeps is private. Read and made by the
+  rule's two protocols and their conformers ([`../Interfaces/EGM.md`](../Interfaces/EGM.md), `BookingHolding` and
+  `BookingWordGating`; [`../Implementations/EGM.md`](../Implementations/EGM.md), `BookingWordGate`), by the bookings
+  store ([`../State/EGM.md`](../State/EGM.md)) and by the session page's and the Coaching pane's models
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
+  [`lily/Features/Coaches/Models/BookingStanding.swift:BookingStanding`,
+  `lily/Features/Coaches/Models/BookingStanding.swift:BookingsRead`,
+  `lily/Features/Coaches/Models/BookingStanding.swift:BookingStamps`].
+- `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:BookingWord]` (2026-12-18, the fixes before the merge):
+  `nonisolated enum BookingWord: Equatable, Sendable` with `case booking` and `case proposal`. In a `nonisolated
+  extension SessionConfirmation` of the same file, `var word: BookingWord`. And in the file's `nonisolated extension
+  Booking`, `func standsAs(_ asked: Booking, about word: BookingWord = .booking) -> Bool`, in place of `standsAs(_:)`
+  [`lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionConfirmation.word`,
+  `lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:about:)`].
+- `[lily/Features/Coaches/Models/WrittenName.swift:WrittenName]` (2026-12-18, the fixes before the merge: the approve
+  invitation's usual text): `nonisolated struct WrittenName: Equatable, Sendable`. `init?(_ name: String)`, `nil` for
+  a name with no letter or digit to go by (since the same day, after the last review, also for one whose first part is
+  a single letter), and `func stands(in line: some StringProtocol) -> Bool`; what it keeps (the name whole and its
+  stem, both folded) is private. It reads a text's words through `StringProtocol.words`
+  (`lily/Core/Foundation/String+Word.swift`, [`../../../Core/Foundation/EGM.md`](../../../Core/Foundation/EGM.md)) and
+  two knobs, `static let nameStemsWholeUpTo = 3` and `static let nameEndingLimit = 3`, in a `nonisolated extension
+  AppConfig.Coaches` [`lily/Features/Coaches/Models/WrittenName.swift:WrittenName.stands(in:)`,
+  `lily/Config/AppConfig+CoachInvitation.swift:nameStemsWholeUpTo`,
+  `lily/Config/AppConfig+CoachInvitation.swift:nameEndingLimit`].
+- `[lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation]` (2026-12-18, the fixes before the merge):
+  `let name: String?` and `let when: [String]` stand where `let particulars: [String]` stood, and the memberwise init
+  is `init(greeting: String, name: String?, when: [String], usualText: String?)`. `init(booking:usualText:format:)`
+  keeps its signature and hands on the booker's first name as `name` and the spelled day and the time as `when`.
+  `usualPart` and the other five computed members keep their signatures. Private: `ownLines(of written: String) ->
+  [String]`, `withoutGreeting(_ line: Substring) -> String?` and `saysWhomOrWhen(_ line: String) -> Bool` (it took a
+  `Substring`)
+  [`lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.init(greeting:name:when:usualText:)`,
+  `lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.ownLines(of:)`].
+- `[lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest]` (2026-12-18, the fixes before the merge:
+  requests and packs): `nonisolated struct BookingRequest: Hashable, Sendable, Identifiable`, the conformance on the
+  declaration, with `let id: String` and `private(set) var clientBookingId: String`; the extension that made a request
+  `Identifiable` by its `clientBookingId` is gone. The one init keeps its signature
+  (`init(coachID:offer:startsAt:note:clientBookingId:packID:)`) and gives `id` the `clientBookingId` it is handed.
+  New: `func askedAnew() -> BookingRequest` [`lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest.id`,
+  `lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest.askedAnew()`].
+- `[lily/Features/Coaches/Models/SessionTimeline.swift:SessionStep.Kind]` (2026-12-18, the fixes before the merge: the
+  timeline's wording): `case awaitingBooker`, between `awaitingAnswer` and `confirmed`.
+  `SessionTimeline.steps(for:role:now:)` and `SessionStep.title(for:role:)` keep their signatures; one private helper
+  is new, `static func awaited(for booking: Booking, now: Date) -> SessionStep.Kind`. The copy:
+  `AppBranding.Coaches.SessionPage.awaitingClient(_ client: String) -> String` is new (the key `Waiting for %@'s
+  answer (client)`), and `confirmed(by:)` and `confirmedByYou` are gone from `lily/Config/AppBranding+Session.swift`
+  with the catalog's keys "Confirmed by %@" and "Confirmed by you". Both waiting steps carry the identifier
+  `session-step-waiting` [`lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline.awaited(for:now:)`,
+  `lily/Config/AppBranding+Session.swift:awaitingClient`,
+  `lily/Config/AccessibilityIdentifiers+Session.swift:sessionPageStep`].
 
 ## Invariants
 
@@ -1961,7 +2051,10 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
 - `[lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline.steps(for:role:now:)]` (2026-12-11):
   "Where it stands": what has happened to a booking and what is still to come, in order, judged at one moment
   by `status(now:)`, as My sessions judges it. Every booking begins with `requested`, done, at `createdAt`. A
-  pending one adds `awaitingAnswer`, ahead, without a date. An approved one adds `confirmed`, done, at
+  pending one adds `awaitingAnswer`, ahead, without a date.
+  (Since 2026-12-18, the fixes before the merge: `awaitingBooker` instead, while a time the coach proposed for the
+  request stands; the item of that date at the end of this section.)
+  An approved one adds `confirmed`, done, at
   `answeredAt`; then, while it has not ended, `reminder`, ahead, at the start less
   `AppConfig.Coaches.reminderLead` (an hour, the backend's `reminders.lead`), and only while that moment is
   still to come, so a session under way has nothing ahead; and once it `hasEnded(now:)`, `ended(.finished)` at
@@ -1972,14 +2065,20 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   the cancel. A request whose start passed unanswered ends on `ended(.expired)` at `startsAt`, whatever the
   booking loaded earlier still says, and a status this build cannot name on `ended(.other(_:))` with its raw
   name and no date. The steps are the same for both sides but for `review`; `isDone` is false for
-  `awaitingAnswer`, `reminder` and `review` alone. A step's `id` is its `kind`, and no list holds a kind twice
+  `awaitingAnswer`, `reminder` and `review` alone.
+  (Since 2026-12-18, the fixes before the merge, for `awaitingBooker` too.)
+  A step's `id` is its `kind`, and no list holds a kind twice
   [`lily/Config/AppConfig+Session.swift:reminderLead`,
   `lily/Features/Coaches/Models/SessionTimeline.swift:SessionStep.Kind`,
   `lily/Features/Coaches/Models/SessionTimeline.swift:SessionStep.Ending`].
 - `[lily/Features/Coaches/Models/SessionTimeline.swift:SessionStep.title(for:role:)]` (2026-12-11): a line's
   words for the side `role` is on, from `AppBranding.Coaches.SessionPage`: the coach reads "you" where the
   person who booked reads the coach's name (`awaitingYou` against `awaiting(_:)`, `confirmedByYou` against
-  `confirmed(by:)`, both over `shownCoachName`); `requested`, `reminder` and `rate` read the same for both. An
+  `confirmed(by:)`, both over `shownCoachName`);
+  (superseded 2026-12-18, the fixes before the merge: a confirmed step reads the status's own word for both sides and
+  names nobody, `confirmedByYou` and `confirmed(by:)` are gone, and whoever is waited for reads "you" where the other
+  side reads their name; the item of that date at the end of this section)
+  `requested`, `reminder` and `rate` read the same for both. An
   end is `Ending.title(for:)`: `AppBranding.Coaches.Sessions.finished`, the `displayName` of
   `BookingStatus.declined` and of `.expired` (the words the booking's chip uses), the raw name of `.other`, and
   for a cancel `SessionPage.cancelled(by:for:)`, which says who called it off as the reader's side reads it:
@@ -1994,7 +2093,10 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
 - `[lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation]` (2026-12-11, Phase 2): the text a
   coach sends with an approval, as the sheet's field holds it. `init(greeting:particulars:usualText:)` keeps
   the generated line as given, the particulars trimmed with the blank ones dropped, and the stored usual text
-  trimmed, `nil` for a blank one or none. `text` then opens on the generated line alone or, with a usual text,
+  trimmed, `nil` for a blank one or none.
+  (Superseded 2026-12-18, the fixes before the merge: the init is `init(greeting:name:when:usualText:)`; it keeps the
+  name trimmed, `nil` for a blank one, and the day and the time trimmed with the blank ones dropped.)
+  `text` then opens on the generated line alone or, with a usual text,
   on the line, `AppBranding.Coaches.ApproveInvite.lineBreak` (one line break) and the usual text. `text` is
   the one `var`: the field writes it, and everything else is judged of it. `message` is what is sent: `text`
   trimmed at its two ends, what stands between them as written, and `nil` when nothing but whitespace is left.
@@ -2014,7 +2116,10 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   (since 2026-12-13, the corrections round, `place` is `String?` and is the booking's `venueName`: for a
   session without a venue the line is the key "Hi %@, see you on %@ at %@." and names no place).
   `particulars` are the name, the day and the time as the line words them, each whole, and not the place: what
-  the line says of this person and this session alone. The day and the time are worded in the locale and on
+  the line says of this person and this session alone.
+  (Superseded 2026-12-18, the fixes before the merge: the name is handed on as `name`, the day and the time as `when`;
+  they are told apart because a name is looked for as a word and a day or a time anywhere in a line.)
+  The day and the time are worded in the locale and on
   the clock of `format`, which the sheet makes the app's language and the coach's zone
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). `bookerFirstName` is the first word of `shownBookerName`,
   cut at whitespace, since an account has one display name and no first name of its own; a name that holds no
@@ -2038,6 +2143,9 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   with none of that is the coach's own from its first word and is kept whole (`nil` for a blank field). A
   nickname in place of the name leaves the day and the time, so the third step still knows the line; a first
   line that names the place alone is not known by it, the place being the coach's own to write about.
+  (The third step is superseded 2026-12-18, the fixes before the merge: the generated line is left out wherever it
+  stands, every line down to the first that says neither whom nor when goes with it, and a name counts as a word of
+  its own or with a short ending, never inside another word; the item of that date at the end of this section.)
 - `[lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.offersSavingUsual]` (2026-12-11,
   Phase 2): whether the switch under the field is worth offering. Never while `usualPart` equals `usualText`,
   both `nil` included: there is nothing to change. With a usual part that differs from what is stored, only
@@ -2656,7 +2764,12 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   of the booking is compared: a time the coach proposed for a request behind the question, notes, a price,
   leave the word standing. The two screens that ask judge by it
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `MySessionsViewModel.cancel(_:)` and
-  `SessionPageViewModel.cancelAsAsked()`). Whether a booking can still be cancelled at all is not this
+  `SessionPageViewModel.cancelAsAsked()`).
+  (Superseded 2026-12-18, the fixes before the merge: the rule takes what the word is about, every word on a booking
+  is held against it through `BookingWordGating` and not a cancel's alone, a booking that moved behind a cancel's
+  question is asked about again only where the question's words change, and `cancelAsAsked()` is gone; the items of
+  that date at the end of this section.)
+  Whether a booking can still be cancelled at all is not this
   rule's (`Booking.canCancel(now:)`): a booking that stands as asked past its start is sent, and the
   backend's refusal says what happened.
 - `[lily/Features/Coaches/Models/CoachDraft+Editing.swift:CoachDraft.meetingPointIsTyped]` (2026-12-15, the
@@ -2700,6 +2813,128 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   of the booking or the pack: the lists are the truth, and a request whose card does not stand in its section
   moves nothing. `SessionsLandingSection` is also the name of a section's place on the page
   ([`../Views/EGM.md`](../Views/EGM.md)).
+- `[lily/Features/Coaches/Models/BookingStanding.swift:BookingStanding]` (2026-12-18, the fixes before the merge: a
+  word is given only on what was asked). What happens to a booking while the app is in the background reaches a screen
+  by no notice: a session's page left open while the app was away kept the booking it had read and wrote on it, so a
+  "Cancel request" there called off the session the coach had confirmed meanwhile. A copy is therefore held with the
+  stay of the app it was asked for in (`BookingCopy.stay`, a count of `lily/Core/Changes/AppStays.swift:AppStays`):
+  one from another stay than the app is in is older than the app's last return (superseded the same day, after the
+  last review: the copy is held against the stay the word was given in, and a copy the screen was handed has no stay
+  and is older than any; the next entry). `BookingStanding` is the rule's answer for a word on a booking.
+  `.stands(booking)`: as the caller saw it; the word is written on this copy, which is no older than the app's last
+  return. `.moved(booking)`: otherwise than the caller saw it, as given; nothing is written on their word. `.gone`:
+  the screen holds no copy any more, so there is nothing to judge the word against and nothing is written. `.unread`:
+  the copy is older than the app's last return and could not be read, which was reported; nothing is written on it.
+  Who decides which is the gate ([`../Implementations/EGM.md`](../Implementations/EGM.md), `BookingWordGate.standing`)
+  [`lily/Features/Coaches/Models/BookingStanding.swift:BookingCopy`].
+- `[lily/Features/Coaches/Models/BookingStanding.swift:BookingCopy.isNoOlder(than:)]` (2026-12-18, after the last
+  review of the fixes before the merge): `stay` is optional. A copy the screen was handed and has not read itself (the
+  booking a session's page opens on, read by its opener's list in a stay the page does not know) carries `nil` and
+  counts as older than any stay, so a word on it has the booking read first. `isNoOlder(than:)` answers whether the
+  copy was read in the given stay or after it; the gate asks it of the stay the word was given in, so a copy read once
+  the word was given stands for that word wherever the scene went while the read was out. A list's copies always carry
+  a stay (`BookingStamps.stay(of:)`). `BookingStanding` is worded by the word accordingly: `.stands` is a copy no
+  older than the word, `.unread` one older than the word that could not be read
+  [`lily/Features/Coaches/Models/BookingStanding.swift:BookingCopy.stay`].
+- `[lily/Features/Coaches/Models/BookingStanding.swift:BookingStamps]` (2026-12-18, the fixes before the merge): the
+  stay each copy of a list was read in. `listRead(in:)` stamps the whole list and forgets every single stamp, since
+  the list just read holds every copy anew; `bookingRead(_:in:)` stamps one booking, read or answered by a write
+  since; `stay(of:)` is the booking's own stamp where it has one and the list's otherwise. A new value answers 0, the
+  stay an app that never left is in. `BookingsRead` carries a list with the stay it was asked for in from the fetch to
+  the place that keeps it: the stay is noted as the list is asked for, not as it answers, so an answer that crosses a
+  stay in the background is as old as its question
+  [`lily/Features/Coaches/Models/BookingStanding.swift:BookingStamps.listRead(in:)`,
+  `lily/Features/Coaches/Models/BookingStanding.swift:BookingStamps.bookingRead(_:in:)`,
+  `lily/Features/Coaches/Models/BookingStanding.swift:BookingStamps.stay(of:)`,
+  `lily/Features/Coaches/Models/BookingStanding.swift:BookingsRead`].
+- `[lily/Features/Coaches/Models/SessionCancelQuestion.swift:Booking.standsAs(_:about:)]` (2026-12-18, the fixes
+  before the merge): whether the booking still stands as `asked` did when the caller gave their word about it, at a
+  tap or when a question was raised. As before: the same booking (`id`), answered no further (`status`) and at the
+  same start (`startsAt`). New: a word `about: .proposal` also holds the proposal's id against the one `asked` carried
+  (`proposal?.id`), since the other side may take theirs back and propose another behind the question: a decline
+  confirmed for Thursday must not decline Friday. A word `about: .booking`, the default, compares nothing of the
+  proposal, so a time proposed for a request behind its cancel's question leaves that word standing; notes and a price
+  are compared for neither. `SessionConfirmation.word` says which a question's yes is about: `.cancelSession`,
+  `.cancelRequest` and `.declineRequest` the booking, `.declineProposal` and `.withdrawProposal` the proposal; the
+  accept of a proposed time asks no question and is handed `.proposal` by its caller
+  ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). The rule no longer serves the cancel's question alone: the
+  approval, the decline and the three answers to a proposed time on a session's page are held against it too, and so
+  are the cancel of My sessions and the approval, the decline and the cancel of the Coaching pane, all through
+  `BookingWordGating` [`lily/Features/Coaches/Models/SessionCancelQuestion.swift:BookingWord`,
+  `lily/Features/Coaches/Models/SessionCancelQuestion.swift:SessionConfirmation.word`].
+- `[lily/Features/Coaches/Models/WrittenName.swift:WrittenName]` (2026-12-18, the fixes before the merge: the approve
+  invitation's usual text): a person's first name as someone writes it by hand in a line to them. A word of the line
+  (`words`: a run of letters and digits; an apostrophe and a hyphen end one; superseded the same day, after the last
+  review: an apostrophe between two letters stays in its word, the next entry) is the name when, with letter case and
+  diacritics folded, it is the name whole; or when it begins with a capital letter, begins with the name's stem and
+  goes on for at most `AppConfig.Coaches.nameEndingLimit` (3) letters after it: the ending a language gives a name it
+  speaks to ("Piotrze", "Іване", "Marto"). The stem is the name without its last letter, which an ending often
+  replaces; a name of `nameStemsWholeUpTo` (3) letters or fewer is its own stem, or little would be left to go by. A
+  name of several parts goes by its first, and a name with no letter or digit makes no value (nor, since the same day,
+  one whose first part is a single letter). The capital keeps an ordinary word apart ("on time" for Tim, "sali" for
+  Ala). What it does not tell apart, known and left: a capitalised word that opens a sentence and shares a short
+  name's letters ("Time to go" for Tim) reads as the name, and a name that is also an ordinary word ("Will", "May")
+  marks a line of the coach's own where that word opens a sentence
+  [`lily/Features/Coaches/Models/WrittenName.swift:WrittenName.init(_:)`,
+  `lily/Features/Coaches/Models/WrittenName.swift:WrittenName.stands(in:)`].
+- `[lily/Features/Coaches/Models/WrittenName.swift:WrittenName.init(_:)]` (2026-12-18, after the last review of the
+  fixes before the merge): two rules more. An apostrophe inside a name is part of it, whichever of the three marks it
+  was typed as (U+0027, U+2019, U+02BC): `words` keeps an apostrophe between two letters in its word
+  ([`../../../Core/Foundation/EGM.md`](../../../Core/Foundation/EGM.md)) and `folded` compares the three marks as one,
+  so "В'ячеслав" is found whole and with its ending. Cut at the apostrophe, such a name went by its first letter, "В",
+  which is a word of Ukrainian, and every line that held it was taken for the line written for the person. And a first
+  part of one letter is an initial ("W. Nowak"), which half the small words of a language would match: `init` answers
+  `nil`, the name marks no line, and what the coach wrote is kept as written (`ApproveInvitation.saysWhomOrWhen` reads
+  a `nil` name as naming nobody). Known and open: the letters before an apostrophe are part of the word now, so
+  "d'Anna" no longer names Anna; and a capitalised ordinary word that is also a name, or opens a sentence on a short
+  name's letters, still reads as the name ("Will", "May", "Then" for Theo)
+  [`lily/Features/Coaches/Models/WrittenName.swift:WrittenName.folded`,
+  `lily/Features/Coaches/Models/WrittenName.swift:WrittenName.isWritten(as:)`].
+- `[lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.usualPart]` (2026-12-18, the fixes before
+  the merge): what "Save as my usual text" would keep still never holds the line for this person, and is judged of
+  `text` trimmed by the first of three steps that applies. The first two stand as they were: what follows the
+  generated line while the text starts with it, and the stored usual text while the text still ends with it. The third
+  replaces the old third and fourth (`ownLines(of:)`): the text is cut at every line break; the generated line is
+  taken out of each line that holds it, and a line that held nothing else is dropped; then every line from the top is
+  dropped while it is blank or says whom or when (`saysWhomOrWhen`: the first name as `WrittenName` finds it, or the
+  day or the time anywhere in the line, whatever the letter case and the diacritics); what is left is joined with
+  `AppBranding.Coaches.ApproveInvite.lineBreak` and trimmed, `nil` when that is nothing. So a text with none of that
+  is still the coach's own from its first word and kept whole. What was wrong, in three cases: the text was cut at its
+  first line break alone, so a generated line the coach broke in two with Return left its second half, the day and the
+  time, in the usual text; the generated line below a line of the coach's own was kept with it; and the name was
+  looked for as a substring, so "Tim" in "Please be on time" marked the coach's own line as the person's and dropped
+  it, while a whole-word match alone would miss "Cześć Piotrze," and store the name and the day for the next person
+  [`lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.ownLines(of:)`,
+  `lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.withoutGreeting(_:)`,
+  `lily/Features/Coaches/Models/ApproveInvitation.swift:ApproveInvitation.saysWhomOrWhen(_:)`].
+- `[lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest.askedAnew()]` (2026-12-18, the fixes before the
+  merge: requests and packs): a request has two ids. `id` names it on its sheet and in the page's memory and never
+  changes: it is the `clientBookingId` the request was first given. `clientBookingId` is the id it goes out under,
+  which becomes the booking's, and changes only through `askedAnew()`: the same request, the same `id`, under a new
+  `CoachOffer.newID()`. That is for one case: the backend holds the request's earlier sending as a booking that has
+  ended (declined or cancelled since, its answer never seen here), which a repeat under the same id would only be
+  answered with again, and the sheet then said "Request sent" over a booking that was over. The schedule page asks
+  anew and the sheet's host knows the request by `id` throughout ([`../ViewModels/EGM.md`](../ViewModels/EGM.md),
+  [`../State/EGM.md`](../State/EGM.md)). `describes(_:askedFor:)` still compares the booking's id with
+  `clientBookingId` [`lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest.id`,
+  `lily/Features/Coaches/Models/BookingRequest.swift:BookingRequest.describes(_:askedFor:)`].
+- `[lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline.steps(for:role:now:)]` (2026-12-18, the fixes
+  before the merge: the timeline's wording): a request waits for the coach's answer, or for the booker's while a time
+  the coach proposed for it stands, which is theirs to accept or decline: a pending booking adds `awaitingBooker`
+  where `mustAnswerProposal(as: .booker, now:)` holds (`lily/Features/Coaches/Models/BookingProposal.swift`),
+  `awaitingAnswer` otherwise, either ahead and without a date. `title(for:role:)`: whoever is waited for reads
+  `awaitingYou` where the other side reads their name: `awaitingAnswer` is "you" for the coach and
+  `awaiting(shownCoachName)` for the booker; `awaitingBooker` is "you" for the booker and
+  `awaitingClient(shownBookerName)` for the coach. A confirmed step reads `BookingStatus.approved.displayName` for
+  both sides: a session is agreed by the coach's approval or by the taking of a time the coach proposed for the
+  request, the booking does not say which, and "Confirmed by <coach>" was untrue of the second. The coach's line has a
+  role key, `Waiting for %@'s answer (client)`, with an explicit `en` value: the shared key's Russian, Ukrainian and
+  Polish values name the coach's part, so given the client's name they told a coach they waited for "coach <client>".
+  Known and left: a request that carries the coach's own proposal is still one the coach may answer
+  (`Booking.canAnswer(now:)`), so the page offers Approve and Decline under a line that names the client's answer
+  [`lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline.awaited(for:now:)`,
+  `lily/Features/Coaches/Models/SessionTimeline.swift:SessionStep.title(for:role:)`,
+  `lily/Config/AppBranding+Session.swift:awaitingClient`].
 
 ## Side Effects
 
@@ -2794,6 +3029,14 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   cancel that met a changed booking is the view models' ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
 - (2026-12-16, the improvements round: the request's sheet) Still none: `SentRequest` and
   `SessionsLandingSection` are values, and `section(waiting:packs:)` reads the two lists it is handed.
+- (2026-12-18, the fixes before the merge) None added. `BookingCopy`, `BookingStanding`, `BookingsRead`,
+  `BookingStamps` and `BookingWord` are values; `standsAs(_:about:)`, `WrittenName` and
+  `ApproveInvitation.ownLines(of:)` compare and choose and perform nothing (`WrittenName` folds strings through
+  Foundation and reads two constants); `askedAnew()` answers a copy under a new id and sends nothing.
+  `SessionStep.title(for:role:)` reads the string catalog through `AppBranding` as before, one key more and two fewer.
+  The read before a word, the popup of a session that moved behind its cancel's question and every log line of the
+  rule are the gate's and the screens' ([`../Implementations/EGM.md`](../Implementations/EGM.md),
+  [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
 
 ## Verification
 
@@ -3319,3 +3562,46 @@ model changed; `RequestSheetHeight` is as it was, read now with the sheet host's
   `.session(id:)` and `.pack(id:)` is pinned in `RequestSheetHostTests` and `PackSheetHostTests`
   ([`../State/EGM.md`](../State/EGM.md)), and that the landing keeps the request until the pane showed it, in
   `AppNavigationRequestSheetTests` (`lilyTests/Navigation`). `RequestSheetHeightTests` is unchanged.
+- (2026-12-18, the fixes before the merge) Under `./scripts/ci.sh unit`; the suites were read, not executed, in this
+  documentation pass, and the run is the merge gate of 2026-12-18.
+  - `Booking.standsAs(_:about:)`, `BookingWord`, `SessionConfirmation.word`:
+    `SessionPageCancelQuestionTests.aBookingStandsAsAskedWhileItsStatusAndStartHold` (the word about the booking, as
+    before), `SessionPageWordTests.aWordAboutANewTimeHoldsForThatProposalAlone` (the word about a proposal: the same
+    one, another by now, none any more, one that was taken) and, through the gate,
+    `BookingWordGateTests.aWordAboutAProposalIsHeldAgainstTheProposal` (`lilyTests/Coaches`).
+  - `BookingStanding` and `BookingCopy`: `BookingWordGateTests` (`aCopyOfThisStayIsJudgedAsItIsHeldAndNothingIsRead`,
+    `aCopyFromBeforeTheAppWasAwayIsReadOnceAndJudgedAsItThenStands`, `aCopyThatCouldNotBeReadIsNotWrittenOn`,
+    `aBookingTheScreenHoldsNoMoreIsNotWrittenOn`). `BookingStamps` and `BookingsRead` have no suite of their own: they
+    are read through `MyBookingsStoreRereadTests` (`aCopyCarriesTheStayItsListWasAskedForIn`,
+    `aWritesAnswerIsACopyOfTheStayItLandedIn`, `aBookingReadAgainUnchangedIsNoNewsAndIsOfThisStay`) and, on the
+    Coaching pane, `CoachingDashboardWordTests`. Since the same day, after the last review: `BookingWordGateTests`
+    (`aCopyReadAfterTheWordIsNoOlderThanTheWordWhereverTheSceneWentMeanwhile`,
+    `aCopyTheScreenWasHandedIsReadBeforeAWordOnIt`) and, for the page that is handed a copy,
+    `SessionPageOpenerCopyTests`.
+  - `WrittenName`: `WrittenNameTests` (`theNameWholeIsTheNameInAnyCase`, `theNameWithAShortEndingIsTheName`,
+    `anOrdinaryWordWithTheNamesLettersNamesNobody`, `aCapitalisedWordOnAShortNamesLettersReadsAsTheName`, which pins
+    what is known and left, `aNameGoesByItsFirstPart`, `theEndingIsHeldToThreeLettersAfterTheStem`, and
+    `aTextsWordsAreItsRunsOfLettersAndDigits` for `words`). Since the same day, after the last review:
+    `aNameWithAnApostropheIsOneName`, `theLettersAroundAnApostropheNameNobody`, `anInitialIsNoNameToSearchFor` and
+    `anEmptyOrBlankNameIsNoName`. No test pins that "d'Anna" names nobody for Anna.
+  - `ApproveInvitation`: `ApproveInvitationTests`, with four cases more: `aNameInsideAnotherWordNamesNobody`,
+    `aNameWithItsEndingStillMarksTheLineAsThePersons`, `theGeneratedLineBrokenInTwoIsNeverKept` and
+    `theGeneratedLineIsLeftOutWhereverItStands`. Since the same day, after the last review,
+    `aNameWithItsEndingStillMarksTheLineAsThePersons` stands in `ApproveInvitationNameTests` (`lilyTests/Coaches`),
+    beside `aLetterOfTheNameAloneMarksNoLine` (an initial, and a name with an apostrophe, mark no line by one letter).
+  - `BookingRequest.id` and `askedAnew()`: no test of the value alone; through the schedule page,
+    `CoachScheduleRepeatTests` (`aRepeatThatFindsTheEarlierRequestDeclinedAsksAnew`,
+    `aRequestAskedAnewKeepsItsNewIdAndTheChoiceOfThePrice`,
+    `whatWasTypedWhileTheFirstSendingWasOutGoesWithTheRequestAskedAnew`;
+    [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+  - The timeline: `SessionTimelineTests.aRequestWithATimeTheCoachProposedWaitsForThePersonWhoBooked` and
+    `aSessionConfirmedByATakenTimeNamesNobody`, beside `eachSideReadsTheStepsInItsOwnWords`; and
+    `SessionAwaitedCatalogTests.theCoachReadsOfTheClientsAnswerNeverOfACoachs` (`lilyTests/Localization`), which reads
+    the coach's line in Russian, Ukrainian and Polish through `AppLocale.scoped` and finds the client's name without
+    the word for a coach.
+  - On screen: the coach UI classes were split for the CI's shards. The walks this file cites under
+    `LilyCoachingTests+Becoming`, `+Packs` and `+Share` are `LilyCoachSetupTests`' now, in files of the same suffix,
+    and those under `LilyCoachBookingTests+MeetingPoint`, `+NewTime`, `+Notes`, `+Session` and `+ToAnswer` are
+    `LilyCoachSessionsTests`'; the test names are as they were, and the entries above name the classes of their dates.
+  - Not pinned: `BookingStamps` by a test of its own; a name that is also an ordinary word ("Will", "May"), which no
+    test names; that the page offers the coach's two answers under the line that names the client's.

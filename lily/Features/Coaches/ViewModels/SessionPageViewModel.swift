@@ -2,21 +2,46 @@ import Foundation
 import Observation
 
 /// A session's own page, for the person who booked and for the coach. It draws at once the booking its opener or
-/// the caller's bookings hold and reads `GET /api/bookings/{id}` behind that: on its first appearance and again
-/// whenever anything of coaches changed, never on a timer and never twice for one version of those changes. The
-/// first read is judged against the copy the page opened on: a booking that moved since, or is gone, is news to
-/// the lists behind the page, which are told. A read that fails is reported, and with nothing to draw the page
-/// offers a retry. Cancelling, approving and declining go through the booking writer, whose answer takes the
-/// booking's place at once; a refusal was reported by the writer and the booking is read again quietly, so the
-/// page shows it as it stands. An approval is asked for on the invitation's sheet wherever the person who booked
-/// can be written to. The writes that ask first, and the cancel, are in `SessionPageViewModel+Confirmations.swift`;
-/// a new time for the session (the way to the page of free starts, and the answers to a proposal that stands) is
-/// in `SessionPageViewModel+NewTime.swift`; both write the same way. A page pushed over this one hands back the
-/// booking as its own write left it (`take`). What the page offers is judged at the moment its view hands in,
-/// the minute it is drawn at, so the controls leave when the start passes; a tap is judged by the page's own
-/// clock.
+/// the caller's bookings hold and reads `GET /api/bookings/{id}` behind that: on its first appearance, again
+/// whenever anything of coaches changed, and once each time the app comes back from the background to it, since
+/// nothing tells a page what happened to its booking while the app was away (`AppStays`; a scene that was only
+/// inactive kept its connection and reads nothing); never on a timer and never twice for one of those
+/// occasions. The first read is judged against the copy the page opened on, and a read after a return
+/// against the copy from before it: a booking that moved since, or is gone, is news to the lists behind the
+/// page, which are told. A read that fails is reported, and with nothing to draw the page offers a retry.
+/// Cancelling, approving and declining go through the booking writer, whose answer takes the booking's place at
+/// once; a refusal was reported by the writer and the booking is read again quietly, so the page shows it as it
+/// stands. Every write is the caller's word on the booking as they saw it (`write(for:about:_:)`), by the rule
+/// every such word goes by (`BookingWordGating`): it is sent only on a copy the page read itself, no older
+/// than the app's last return, and only while that still stands as the caller saw it. The opener's copy is
+/// none: a word on it waits for the page's first read, or repeats it aloud where it failed.
+/// An approval is asked for on the invitation's sheet wherever the person who booked can be written to. The
+/// writes that ask first, the approval and the cancel are in `SessionPageViewModel+Confirmations.swift`; a new
+/// time for the session (the way to the page of free starts, and the answers to a proposal that stands) is in
+/// `SessionPageViewModel+NewTime.swift`; what the page offers at a moment, and the conversation, in
+/// `SessionPageViewModel+Offers.swift`. A page pushed over this one hands back the booking as its own write
+/// left it (`take`).
 @Observable
 final class SessionPageViewModel {
+    /// How a write meant for the booking as the caller saw it ended.
+    enum WriteOutcome: Equatable {
+        /// The backend took it; its answer is on screen.
+        case landed
+        /// The writer reported why not, and the booking was read again quietly.
+        case refused
+        /// Not sent: the booking no longer stands as the caller saw it.
+        case moved
+        /// Not sent: the page's copy is older than the app's last return and could not be read, which was
+        /// reported; or another write is out.
+        case unsent
+    }
+
+    /// What a read was sent for: a count of the changes to coaches, in one stay of the app.
+    private struct Occasion: Hashable {
+        let version: Int
+        let stay: Int
+    }
+
     let destination: SessionDestination
     /// The booking on screen; `nil` while nothing is known of it.
     private(set) var booking: Booking?
@@ -25,29 +50,32 @@ final class SessionPageViewModel {
     var tookNewTimeFirst = false
     /// The write that waits for the caller's word.
     var confirmation: SessionConfirmation?
-    /// The booking as it stood when the cancel's question was raised: the caller's word is for that one.
-    var cancelAsked: Booking?
+    /// The booking as it stood when the question on screen was raised: the caller's word is for that one.
+    var asked: Booking?
     /// The request whose approval waits on the invitation's sheet.
     var inviting: Booking?
     /// A write is out. The buttons stay as they are; a second tap is dropped.
     private(set) var isWriting = false
     /// The backend no longer has the booking for the caller.
-    private var isGone = false
+    private(set) var isGone = false
     /// The last read failed with nothing to draw.
     private var readFailed = false
     /// The coach-changes version the booking on screen is good for.
     private var readAt: Int?
-    /// The version a read that is out was sent at: the view's task starts no second one beside it.
-    private var readingAt: Int?
-    /// How many reads are out: a retry starts none beside one.
-    private var readsOut = 0
+    /// The stay of the app the booking on screen was asked for in. One from an earlier stay is older than the
+    /// app's last return: it is owed a read, and nothing is written on it. `nil` for the opener's copy, which
+    /// the page has not read: the card that handed it over may have read it before that return.
+    private var shownInStay: Int?
+    /// The reads that are out, by what each was sent for. One asked for on an occasion a read is out for
+    /// joins it, the view's task and a write alike; one for another occasion is sent beside it.
+    private var readsOut: [Occasion: Task<Void, Never>] = [:]
     /// Counts the writes that landed: a read sent before one answers an older booking and is dropped.
     private var writesLanded = 0
     private var hasLoggedOpen = false
 
     private let repository: any BookingRepository
     let writer: any BookingWriting
-    private let messaging: any SessionMessaging
+    let messaging: any SessionMessaging
     private let identity: any IdentityProvider
     private let changes: ChangeTracker
     private let errorCenter: ErrorCenter
@@ -55,9 +83,13 @@ final class SessionPageViewModel {
     let now: () -> Date
     /// Where the conversation with the other side goes: a page on the tab's path, so the path says what covers
     /// this one.
-    private let onConversation: (SportGroup) -> Void
+    let onConversation: (SportGroup) -> Void
     /// Where the page of free starts for a new time goes: on the tab's path too.
     let onNewTime: (NewTimeDestination) -> Void
+    /// Whether a conversation that was waited for may still open: for the caller who asked, over this page.
+    let places: any PlaceKeeping
+    /// The rule every write on the booking goes by, and the stay of the app a read is stamped with.
+    let words: any BookingWordGating
 
     init(destination: SessionDestination,
          starting: Booking?,
@@ -66,11 +98,15 @@ final class SessionPageViewModel {
          messaging: any SessionMessaging,
          identity: any IdentityProvider,
          changes: ChangeTracker,
+         words: any BookingWordGating,
          errorCenter: ErrorCenter,
          logger: any Logging,
          now: @escaping () -> Date = { .now },
+         places: (any PlaceKeeping)? = nil,
          onConversation: @escaping (SportGroup) -> Void = { _ in },
          onNewTime: @escaping (NewTimeDestination) -> Void = { _ in }) {
+        self.places = places ?? NoPlace(logger: logger)
+        self.words = words
         self.onConversation = onConversation
         self.onNewTime = onNewTime
         self.destination = destination
@@ -85,7 +121,7 @@ final class SessionPageViewModel {
         self.now = now
     }
 
-    private var bookingID: String { destination.bookingID }
+    var bookingID: String { destination.bookingID }
 
     /// How far the page has come, as its fades are keyed: a booking read again in place is no new arrival.
     var phase: LoadPhase {
@@ -97,80 +133,26 @@ final class SessionPageViewModel {
     /// The side the caller is on: what the booking says once it is known, else what the opener said.
     var role: BookingRole { booking?.role(of: identity.currentUserID) ?? destination.role }
 
-    /// The grid's actions at `moment`, the conversation among them only where one can be offered and a new
-    /// time only for a side that may propose one.
-    func actions(at moment: Date) -> [SessionAction] {
-        guard let booking else { return [] }
-        return booking.sessionActions(as: role, now: moment, offersChat: messaging.offersChat(for: booking, as: role))
-    }
+    /// The stay the app is in.
+    private var stay: Int { words.stay }
+    /// Whether the booking on screen is from before the app was last in the background.
+    private var isOlderThanReturn: Bool { shownInStay != stay }
 
-    /// "Where it stands" at `moment`.
-    func steps(at moment: Date) -> [SessionStep] {
-        booking.map { SessionTimeline.steps(for: $0, role: role, now: moment) } ?? []
-    }
-
-    /// Whether the page offers the coach's two answers at `moment`.
-    func offersAnswer(at moment: Date) -> Bool { booking?.isAnswerable(by: role, now: moment) ?? false }
-
-    /// What the page's foot calls off at `moment`, if anything.
-    func cancel(at moment: Date) -> SessionCancel? { booking?.sessionCancel(for: role, now: moment) }
-
-    /// The same four by the page's own clock: what a tap is judged by, whatever the screen drew a moment ago.
-    var actions: [SessionAction] { actions(at: now()) }
-    var steps: [SessionStep] { steps(at: now()) }
-    var offersAnswer: Bool { offersAnswer(at: now()) }
-    var cancel: SessionCancel? { cancel(at: now()) }
-
-    /// What the system's calendar editor is filled in with.
-    var calendarDraft: CalendarDraft? { booking?.calendarDraft(for: role) }
-
-    /// The view's task: the first appearance, and every change to anything of coaches, read the booking unless
-    /// it was read at this version already or a read sent at it is still out. A booking that is gone is not
-    /// asked for again.
+    /// The view's task while the app is on the page: the first appearance, every change to anything of coaches
+    /// and every return of the app from the background read the booking, unless it was read for this occasion
+    /// already; a call made while a read for it is out joins that one. A booking that is gone is not asked for
+    /// again.
     func loadIfStale() async {
         logOpenOnce()
-        let version = changes.version
-        guard !isGone, readAt != version, readingAt != version else { return }
+        guard !isGone, readAt != changes.version || isOlderThanReturn else { return }
         await read()
     }
 
     /// "Try again": the retry gives way to the wait, and nothing starts beside a read that is out.
     func retry() async {
-        guard readsOut == 0 else { return }
+        guard readsOut.isEmpty else { return }
         readFailed = false
         await read()
-    }
-
-    /// Opens (or reopens) the conversation with the other side and hands it on to be pushed over the page.
-    func message() async {
-        guard let booking else { return }
-        if let conversation = await messaging.conversation(for: booking, as: role) { onConversation(conversation) }
-    }
-
-    /// Approve on the page: the invitation's sheet where the person who booked can be written to, the approval
-    /// at once where they cannot.
-    func askToApprove() async {
-        guard let booking, offersAnswer, !isWriting else { return }
-        guard messaging.offersChat(for: booking, as: role) else { return await approve() }
-        inviting = booking
-    }
-
-    /// The approval without a message.
-    func approve() async {
-        _ = await approve(message: nil)
-    }
-
-    /// The approval the invitation's sheet sends, with the coach's message or without one; answers whether it
-    /// landed. The sheet closes once the request is no longer one to answer: approved, or moved meanwhile, which
-    /// the popup said, or past its start, where nothing is sent.
-    func approve(message: String?) async -> Bool {
-        guard !isWriting else { return false }
-        var landed = false
-        if offersAnswer {
-            landed = await write { [writer] in await writer.approve($0, message: message) }
-        }
-        if isGone || !offersAnswer { inviting = nil }
-        return landed
     }
 
     /// Takes the booking as a write made on a page pushed over this one left it, the way the answer of the
@@ -179,52 +161,70 @@ final class SessionPageViewModel {
     /// confirmation; whether it answers or fails, what was handed over stands meanwhile.
     func take(_ fresh: Booking?) {
         guard let fresh else { return markGone() }
-        put(fresh)
+        put(fresh, askedIn: stay)
         writesLanded += 1
         logger.debug(.coaches, "Booking \(bookingID) handed back to its page as a write elsewhere left it")
     }
 
-    /// One write through the booking writer; answers whether it landed. Its answer is the booking as the
-    /// backend now holds it and takes the page; no second read follows it. Without an answer the writer reported
-    /// why, and the booking is read again quietly so the page shows it as it stands.
+    /// One write through the booking writer, the caller's word on `asked`: the booking as they saw it at the
+    /// tap, or when the question they answered was raised. The page's copy is held against it by the rule every
+    /// such word goes by (`BookingWordGating`): one older than the app's last return is read first, aloud, and
+    /// nothing is sent when that read fails; nor on a booking that no longer stands as `asked` did, in what
+    /// the word is `about`. The writer's answer is the booking as the backend now holds it and takes the page;
+    /// no second read follows it. Without an answer the writer reported why, and the booking is read again
+    /// quietly so the page shows it as it stands.
     @discardableResult
-    func write(_ send: (Booking) async -> Booking?) async -> Bool {
-        guard let booking, !isWriting else { return false }
+    func write(for asked: Booking,
+               about word: BookingWord = .booking,
+               _ send: (Booking) async -> Booking?) async -> WriteOutcome {
+        guard !isWriting else { return .unsent }
         isWriting = true
         defer { isWriting = false }
-        let before = changes.version
+        let standing = await words.standing(of: asked, about: word, in: self)
+        guard case .stands(let booking) = standing else {
+            if case .moved = standing { return .moved }
+            return .unsent
+        }
+        let (before, sentIn) = (changes.version, stay)
         if let fresh = await send(booking) {
-            put(fresh)
+            put(fresh, askedIn: sentIn)
             writesLanded += 1
             // Good for the version the write itself moved the counter to; a change that arrived while it was out
             // is still owed a read.
             if readAt == before, changes.version == before + 1 { readAt = changes.version }
-            return true
+            return .landed
         }
         logger.debug(.coaches, "Booking \(bookingID) was not changed; the session is read again")
         await read(quietly: true)
-        return false
+        return .refused
     }
 
-    /// Reads the booking. `quietly` is the read that follows a refused write: the writer reported the refusal
-    /// and told the lists of the booking it read back, so this read reports nothing and records no change.
+    /// Reads the booking, once for an occasion: a call made while a read for it is out waits for that one. The
+    /// read is the page's own, not its caller's, so a view's task that is restarted takes no request down with
+    /// it. `quietly` is the read that follows a refused write: the writer reported the refusal and told the
+    /// lists of the booking it read back, so this read reports nothing and records no change.
     private func read(quietly: Bool = false) async {
-        guard let userID = identity.currentUserID else { return }
-        let (version, writes) = (changes.version, writesLanded)
-        readsOut += 1
-        readingAt = version
-        defer {
-            readsOut -= 1
-            if readingAt == version { readingAt = nil }
+        let occasion = Occasion(version: changes.version, stay: stay)
+        if let out = readsOut[occasion] { return await out.value }
+        let sent = Task { [self] in
+            await readOnce(for: occasion, quietly: quietly)
+            readsOut[occasion] = nil
         }
+        readsOut[occasion] = sent
+        await sent.value
+    }
+
+    private func readOnce(for sent: Occasion, quietly: Bool) async {
+        guard let userID = identity.currentUserID else { return }
+        let writes = writesLanded
         do {
             let fresh = try await repository.booking(id: bookingID)
             guard identity.isStillCaller(userID, orDrop: "Session answer", logger: logger) else { return }
-            guard writes == writesLanded else {
-                logger.debug(.coaches, "Booking \(bookingID) was read before a write landed; the answer is dropped")
+            guard writes == writesLanded, sent.stay >= shownInStay ?? sent.stay else {
+                logger.debug(.coaches, "Booking \(bookingID) was read before what is on screen; the answer is dropped")
                 return
             }
-            show(fresh, readAt: version, tellingTheLists: !quietly)
+            show(fresh, readFor: sent, tellingTheLists: !quietly)
             logger.info(.coaches, "Loaded booking \(bookingID)")
         } catch AppError.bookingNotFound {
             markGone()
@@ -237,26 +237,30 @@ final class SessionPageViewModel {
         }
     }
 
-    /// Takes the booking a read sent at `version` answered. The page's first read is judged against the copy it
-    /// opened on: one that differs is news to the lists behind the page, which a change tells them, and the
-    /// page's own task, started again by that change, reads nothing. A later read follows a change somebody
-    /// recorded, which told the lists already, and the same booking is no news, so no read leads to another.
-    private func show(_ fresh: Booking, readAt version: Int, tellingTheLists: Bool) {
-        let isNews = tellingTheLists && readAt == nil && booking != nil && booking != fresh
-        put(fresh)
-        (readFailed, readAt) = (false, version)
+    /// Takes the booking a read sent for `occasion` answered. The page's first read is judged against the copy
+    /// it opened on, and a read after the app's return against the copy from before it: one that differs is
+    /// news to the lists behind the page, which a change tells them, and the page's own task, started again by
+    /// that change, reads nothing. Any other read follows a change somebody recorded, which told the lists
+    /// already, and the same booking is no news, so no read leads to another.
+    private func show(_ fresh: Booking, readFor occasion: Occasion, tellingTheLists: Bool) {
+        let isUntold = readAt == nil || shownInStay != occasion.stay
+        let isNews = tellingTheLists && isUntold && booking != nil && booking != fresh
+        put(fresh, askedIn: occasion.stay)
+        (readFailed, readAt) = (false, occasion.version)
         guard isNews else { return }
         changes.recordChange()
         logger.debug(.cache, "Booking \(bookingID) moved behind its page; sibling screens invalidated")
         // Good for the version this change moved the counter to; one that arrived while the read was out is
         // still owed a read.
-        if changes.version == version + 1 { readAt = changes.version }
+        if changes.version == occasion.version + 1 { readAt = changes.version }
     }
 
-    /// Puts `fresh` on screen. What the page said of the booking it replaces goes with it.
-    private func put(_ fresh: Booking) {
+    /// Puts `fresh`, asked of the backend in `stay`, on screen. What the page said of the booking it replaces
+    /// goes with it.
+    private func put(_ fresh: Booking, askedIn stay: Int) {
         if fresh != booking { tookNewTimeFirst = false }
         booking = fresh
+        shownInStay = stay
     }
 
     /// The backend no longer has the booking for the caller: the page says so, and the lists that still show it
@@ -273,5 +277,16 @@ final class SessionPageViewModel {
         guard !hasLoggedOpen else { return }
         hasLoggedOpen = true
         logger.info(.coaches, "Session \(bookingID) opened as the \(role.wireName), booking known: \(booking != nil)")
+    }
+}
+
+extension SessionPageViewModel: BookingHolding {
+    func copy(of bookingID: String) -> BookingCopy? {
+        guard !isGone, bookingID == self.bookingID, let booking else { return nil }
+        return BookingCopy(booking: booking, stay: shownInStay)
+    }
+
+    func read(_ bookingID: String) async {
+        await read()
     }
 }

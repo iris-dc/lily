@@ -136,7 +136,7 @@ struct SessionPageProposalTests {
         let request = harness.seed().proposed(by: .coach)
         repository.stored[request.id] = request
         let viewModel = harness.makeViewModel(for: request)
-        #expect(viewModel.steps.map(\.kind) == [.requested, .awaitingAnswer] && viewModel.proposedTime?.part == .answers)
+        #expect(viewModel.steps.map(\.kind) == [.requested, .awaitingBooker] && viewModel.proposedTime?.part == .answers)
 
         await viewModel.acceptProposal()
 

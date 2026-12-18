@@ -18,6 +18,8 @@ final class EventDetailViewModel {
     /// room and pushes it in place.
     private let myGroups: MyGroupsStore
     private let groupRepository: any GroupRepository
+    /// The chat opener shared with the tournament detail: fetch, remap a missing room, place a member room in Mine.
+    private let roomOpener: RoomChatOpener
     /// Where the detail was opened from: from the event room's own chat, Open chat is hidden (the path would cycle).
     private let context: GroupDetailContext
     private let errorCenter: ErrorCenter
@@ -35,6 +37,7 @@ final class EventDetailViewModel {
          identity: any IdentityProvider,
          myGroups: MyGroupsStore,
          groupRepository: any GroupRepository,
+         roomOpener: RoomChatOpener,
          context: GroupDetailContext = .standalone,
          errorCenter: ErrorCenter,
          recorder: any InteractionRecorder,
@@ -48,7 +51,7 @@ final class EventDetailViewModel {
         self.repository = repository
         self.identity = identity
         self.myGroups = myGroups
-        self.groupRepository = groupRepository
+        (self.groupRepository, self.roomOpener) = (groupRepository, roomOpener)
         self.context = context
         self.errorCenter = errorCenter
         self.recorder = recorder
@@ -206,11 +209,6 @@ final class EventDetailViewModel {
                   tryAgainDelay: tryAgainDelay,
                   report: { [errorCenter] in errorCenter.report($0) },
                   isExpected: { $0 == .eventChatUnavailable })
-    }
-
-    /// The chat opener shared with the tournament detail: fetch, remap a missing room, place a member room in Mine.
-    private var roomOpener: RoomChatOpener {
-        RoomChatOpener(groupRepository: groupRepository, myGroups: myGroups)
     }
 
     /// The event is read back after every refusal (the screen was stale; the popup still explains it) and after a 500
