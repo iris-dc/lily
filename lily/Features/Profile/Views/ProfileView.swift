@@ -18,7 +18,7 @@ struct ProfileView: View {
 
     private var session: SessionController { dependencies.sessionController }
     private var profile: ProfileStore { dependencies.profile }
-    /// Whether the caller wears the founding member's mark.
+    /// Whether the caller wears the subscriber's mark.
     private var isMember: Bool { AppConfig.FeatureFlags.premium && dependencies.premium.store.isPremium }
 
     var body: some View {
@@ -29,7 +29,8 @@ struct ProfileView: View {
                     VStack(spacing: DesignTokens.Spacing.xl) {
                         if let user = session.state.user {
                             signedIn(user)
-                            if AppConfig.FeatureFlags.premium {
+                            // Once the backend has said who the caller is: a member is never shown "See plans".
+                            if AppConfig.FeatureFlags.premium, dependencies.premium.store.isKnown {
                                 PremiumProfileCard(isMember: isMember) {
                                     Task { await dependencies.openPremiumFromProfile() }
                                 }

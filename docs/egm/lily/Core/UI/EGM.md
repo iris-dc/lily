@@ -90,7 +90,8 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   of the list and the choice; the interests page, the creation flows' type steps, the filter forms, the edit
   forms and Discover's panel all draw it) and `ShareButton` with `shareAnchor(_:)` / `barShareAnchor(_:)` (a
   share control that asks the app's presenter and keeps no presentation of its own; `LinkShareCard`'s Share is
-  one). Every plain glass here is `lilyGlass(in:)`: the
+  one), and, since 2026-12-20, `StatementCard` (a mark, a title and a line on a glass card: the become-a-coach
+  flow's first page and the Premium offer's page of what Premium adds). Every plain glass here is `lilyGlass(in:)`: the
   system's glass
   over the dark underlay of `LilyTheme.glass`, which is also `lilyChip()`'s default; `glassUnderlay(in:)` lays
   the same black under the glass buttons (2026-12-04; a black tint on 2026-12-03).

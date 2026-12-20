@@ -221,7 +221,8 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
   `docs/notes/premium.md`). No new file here; three files changed.
   - `ProfileView` [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`]: a private `isMember`
     (`AppConfig.FeatureFlags.premium && dependencies.premium.store.isPremium`). Signed in, in a build with
-    Premium, `PremiumProfileCard(isMember:action:)` stands under the header and over the name's card, with
+    Premium (and, since the merge review of 2026-12-20, only once `dependencies.premium.store.isKnown`),
+    `PremiumProfileCard(isMember:action:)` stands under the header and over the name's card, with
     `.id(language)`; its action starts `Task { await dependencies.openPremiumFromProfile() }` (identifier
     `profile-premium`). The header's `AvatarCircle` wears `.premiumRing(isMember)` and, for a member,
     `PremiumChip()` stands under the email (`premium-member-chip`), fading in under the header's
@@ -370,15 +371,18 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
   sheet and lands on the Coaches tab; the game and tournament rows still push on the sheet's stack
   [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionsSection.body`, `ActivitySessionRow.body`].
 - **2026-12-19, Premium on the profile.** The card is drawn for a signed-in caller in a build with Premium,
-  member or not; a guest has none. Who is a member is the store's word (`PremiumStore.isPremium`, false until
-  the backend answered in this session), so the ring and the chip arrive with that answer and the card, titled
-  "iskra Premium" either way, reads "Become a founding member" unless that answer says member, and "Manage
-  subscription" once it does. The sheet still presents nothing (one layer of sheets): the offer is
-  the shell's cover, raised once this sheet has gone, and a member's tap raises the store's own page over it.
-  `\.memberMarkOpensOffer` is true for every page pushed on the sheet's stack, so another member's chip on a
-  profile reached from here opens no second sheet: it asks for the offer the way the card does, this sheet down
-  first (`AppNavigation.offerPremium(.memberMark)`, which lets the sheet go before it raises the cover)
-  [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`,
+  member or not (since the merge review of 2026-12-20 only once the backend has answered for them,
+  `dependencies.premium.store.isKnown`: until then there is no card, so a member whose state was not read yet is
+  never shown "See plans"); a guest has none. Who is a member is the store's word (`PremiumStore.isPremium`,
+  false until the backend answered in this session), so the ring and the chip arrive with that answer and the
+  card, titled "iskra Premium" either way, reads "Become a founding member" ("See plans" since 2026-12-20, and
+  its tap leads straight to the plans: someone who asked to subscribe is not first told what Premium adds) unless
+  that answer says member, and "Manage subscription" once it does. The sheet still presents nothing (one layer of
+  sheets): the offer is the shell's cover, raised once this sheet has gone, and a member's tap raises the store's
+  own page over it. `\.memberMarkOpensOffer` is true for every page pushed on the sheet's stack, so another
+  member's chip on a profile reached from here opens no second sheet: it asks for the offer the way the card
+  does, this sheet down first (`AppNavigation.offerPremium(.memberMark)`, which lets the sheet go before it
+  raises the cover) [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`,
   `lily/App/AppDependencies+Premium.swift:AppDependencies.openPremiumFromProfile()`].
 - **2026-12-19, the delete page's note.** Drawn only when the page was handed `onManageSubscription`, which
   the composition root gives for a Premium member alone: Apple bills the subscription and a deleted account
@@ -505,8 +509,9 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
   folder changed for it.
 - **2026-12-19, Premium.** On a simulator (`lilyUITests/LilyPremiumTests.swift`, `./scripts/ci.sh ui`, the shard
   of `LilyCoachSetupTests`): `testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark` (a signed-in caller
-  finds `profile-premium` reading "Become a founding member" and no chip; its tap leads through the offer to a
-  purchase; "See my profile" brings the sheet back with `premium-member-chip`, and the card then reads "Manage
+  finds `profile-premium` reading "Become a founding member" ("See plans" since 2026-12-20, when the walk was
+  rewritten: the tap opens the plans at once, with no `premium-continue`) and no chip; its tap leads through
+  the offer to a purchase; "See my profile" brings the sheet back with `premium-member-chip`, and the card then reads "Manage
   subscription") and `testARegistrationIsFollowedByTheWelcomeOfferOnce` (the card stays on Profile after the
   welcome offer was closed). The wiring behind the card and the note is
   `lilyTests/App/AppDependenciesPremiumTests.swift` (`aMemberIsLedToTheStoresPageAndAnyoneElseToTheOffer`);

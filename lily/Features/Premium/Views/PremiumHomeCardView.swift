@@ -57,7 +57,7 @@ struct PremiumHomeCardView: View {
     private var openTitle: String {
         switch card {
         case .milestone: Copy.seePremium
-        case .lapsed: Copy.comeBack
+        case .lapsed: Copy.seePlans
         }
     }
 }

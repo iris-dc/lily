@@ -1391,7 +1391,10 @@ are in `coaches.md`, same date; the mock-ups the owner chose from are
 - **The door card is set apart by where it stands and by its mark, not by a rim.** `CoachDoorCard` is a plain
   glass card, first on Find: the coaches mark at the title size in the accent beside "Coach on iskra" in the
   card-title font and one `.secondary` line, then a prominent "Start in 2 minutes" and a glass "Not now", side by
-  side while they fit and under each other otherwise (`ViewThatFits`). Once put away it is the quiet glass row
+  side while they fit and under each other otherwise (`ViewThatFits`). (Its words and its layout were replaced
+  2026-12-20 on the owner's word: "Are you a coach?", two sentences and "Become a coach", everything centred, the
+  app's first centred card; `CardButtonsRow(alignment: .center)`. Every other card keeps the leading row, and
+  whether they follow is the owner's call. `docs/notes/coaches.md`, last section.) Once put away it is the quiet glass row
   under the list that Find had before (`GlassNavigationRow`). The card's coming and going moves the search field
   and the list on the arrival curve, under `\.motion`.
 - **The first paged flow that ends on a page.** The creation flows close onto what they made, and the coach

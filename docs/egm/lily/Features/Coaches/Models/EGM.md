@@ -1891,7 +1891,8 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   otherwise `.become` only where `offersBecomingCoach(signedIn: true)` holds, which is the own-coach read
   answered, not failed, and no coach found; and `nil` while that read is out or after it failed, since nobody
   knows then and nothing is guessed. `become` reads `AppBranding.Coaches.Door.title` ("Coach on iskra", Find's
-  `becomeTitle`) over `Door.message`, the card's one line; `coaching` reads `Door.myCoaching` over
+  `becomeTitle`) over `Door.message`, the card's one line (until 2026-12-20; since then the row's alone: the
+  card on Find reads `Door.cardTitle` over `Door.cardMessage`); `coaching` reads `Door.myCoaching` over
   `Door.myCoachingSubtitle`. The value names what the row leads to and does nothing: the profile's view starts
   the become-a-coach flow for `become` and shows the Coaching pane for `coaching`
   ([`../../Profile/Views/EGM.md`](../../Profile/Views/EGM.md))

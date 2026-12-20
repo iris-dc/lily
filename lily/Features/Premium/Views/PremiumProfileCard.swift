@@ -16,7 +16,7 @@ struct PremiumProfileCard: View {
                 Label {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                         Text(Copy.name)
-                        Text(isMember ? Copy.manage : Copy.cardOffer)
+                        Text(isMember ? Copy.manage : Copy.seePlans)
                             .font(.subheadline)
                             .foregroundStyle(quiet)
                     }

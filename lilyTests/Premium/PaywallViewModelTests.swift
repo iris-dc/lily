@@ -21,28 +21,39 @@ struct PaywallViewModelTests {
         PaywallViewModel(offer: offer, store: store, errorCenter: errorCenter, logger: logger)
     }
 
-    @Test func theStoryStepsThroughItsPagesAndEndsOnThePlans() {
-        let viewModel = makeViewModel()
-        #expect(viewModel.story.count == 3 && viewModel.page == .story(0))
+    /// Someone who asked to subscribe, or to come back, pays at once: the plans are the first page.
+    @Test(arguments: [PremiumOffer.profile, .lapsed])
+    func anAskToSubscribeOpensOnThePlans(offer: PremiumOffer) {
+        let viewModel = makeViewModel(offer)
 
-        viewModel.proceed()
-        #expect(viewModel.page == .story(1) && viewModel.storyIndex == 1)
-        viewModel.storyIndex = 2
-        #expect(viewModel.page == .story(2))
-        viewModel.storyIndex = 9
-        #expect(viewModel.page == .story(2), "a page the story does not have is no page")
-        viewModel.proceed()
         #expect(viewModel.page == .plans)
         viewModel.proceed()
-        #expect(viewModel.page == .plans, "the story is over")
+        #expect(viewModel.page == .plans, "there is nothing to step past")
     }
 
-    @Test func skipGoesStraightToThePlans() {
-        let viewModel = makeViewModel()
+    /// Where the app approached the caller, or they asked what the mark is, the page of what Premium adds
+    /// stands first and its button leads to the same plans.
+    @Test(arguments: [PremiumOffer.welcome, .milestone, .memberMark])
+    func anOfferTheCallerDidNotAskForSaysFirstWhatPremiumAdds(offer: PremiumOffer) {
+        let viewModel = makeViewModel(offer)
+        #expect(viewModel.page == .advantages && viewModel.advantages == PremiumAdvantage.all)
 
-        viewModel.skip()
+        viewModel.proceed()
 
         #expect(viewModel.page == .plans)
+    }
+
+    @Test func withNothingToExplainEveryOfferOpensOnThePlans() {
+        let viewModel = PaywallViewModel(offer: .welcome, store: store, errorCenter: errorCenter, logger: logger, advantages: [])
+
+        #expect(viewModel.page == .plans)
+    }
+
+    @Test func everyAdvantageHasAMarkATitleAndALineOfItsOwn() {
+        let advantages = PremiumAdvantage.all
+
+        #expect(Set(advantages.map(\.id)).count == advantages.count)
+        #expect(advantages.allSatisfy { !$0.symbol.isEmpty && !$0.title.isEmpty && !$0.body.isEmpty })
     }
 
     @Test func thePlansOpenOnTheFirstOnOfferAndThePickerStartsWithTheShortest() async {
@@ -79,7 +90,6 @@ struct PaywallViewModelTests {
         repository.claimResult = .success(.premium(until: PremiumSamples.later, memberNumber: 42))
         let viewModel = makeViewModel()
         await viewModel.load()
-        viewModel.skip()
 
         await viewModel.buy()
 
@@ -91,7 +101,6 @@ struct PaywallViewModelTests {
     @Test func aClosedStoreSheetChangesNothingAndAWaitingPurchaseSaysSo() async {
         let viewModel = makeViewModel()
         await viewModel.load()
-        viewModel.skip()
 
         await viewModel.buy()
         #expect(viewModel.page == .plans && !viewModel.isPending && errorCenter.current == nil)
@@ -106,7 +115,6 @@ struct PaywallViewModelTests {
         purchaser.purchaseResult = .success(.bought(PremiumSamples.receipt()))
         let viewModel = makeViewModel()
         await viewModel.load()
-        viewModel.skip()
         repository.holdsRequests = true
 
         let first = Task { await viewModel.buy() }
@@ -121,11 +129,41 @@ struct PaywallViewModelTests {
         #expect(viewModel.page == .welcome && !viewModel.isBuying)
     }
 
+    /// A purchase someone had to approve lands while the offer stands: it ends on its welcome, never on plans a
+    /// member would buy a second time.
+    @Test func aPurchaseThatLandsWhileTheOfferStandsIsWelcomed() async {
+        purchaser.purchaseResult = .success(.pending)
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        await viewModel.buy()
+        #expect(viewModel.isPending && viewModel.memberArrived(), "nobody arrived yet, and the page stays")
+        #expect(viewModel.page == .plans)
+
+        repository.claimResult = .success(.premium(until: PremiumSamples.later, memberNumber: 7))
+        store.listen()
+        purchaser.send(PremiumSamples.receipt(id: 3))
+        await settle(until: { store.isPremium })
+
+        #expect(viewModel.memberArrived())
+        #expect(viewModel.page == .welcome && !viewModel.isPending && viewModel.memberNumber == "0007")
+    }
+
+    /// A member the backend already knew bought nothing here: the offer has nothing for them, and says so to
+    /// whoever closes it.
+    @Test func aMemberTheBackendKnewIsNotWelcomedForAPurchaseTheyNeverMade() async throws {
+        let viewModel = makeViewModel()
+        repository.stateResult = .success(.premium(until: PremiumSamples.later))
+        try await store.load()
+
+        #expect(!viewModel.memberArrived())
+        #expect(viewModel.page == .plans)
+        #expect(logger.count(in: .premium, at: .info, mentioning: "met a member") == 1)
+    }
+
     @Test func aFailedPurchaseReachesThePopupAndThePageStays() async {
         purchaser.purchaseResult = .failure(.premium(.purchaseFailed))
         let viewModel = makeViewModel()
         await viewModel.load()
-        viewModel.skip()
 
         await viewModel.buy()
 
@@ -136,7 +174,6 @@ struct PaywallViewModelTests {
     @Test func restoringWelcomesAMemberBackAndTellsAnyoneElseThereWasNothing() async {
         let viewModel = makeViewModel()
         await viewModel.load()
-        viewModel.skip()
 
         await viewModel.restore()
         #expect(viewModel.page == .plans)
@@ -149,11 +186,12 @@ struct PaywallViewModelTests {
 
     @Test func theCloseIsLoggedWithWhereThePageStood() {
         let viewModel = makeViewModel(.milestone)
+        viewModel.noteClosed()
         viewModel.proceed()
-
         viewModel.noteClosed()
 
-        #expect(logger.count(in: .premium, at: .info, mentioning: "milestone", "closed", "story 2") == 1)
+        #expect(logger.count(in: .premium, at: .info, mentioning: "milestone", "closed", "advantages") == 1)
+        #expect(logger.count(in: .premium, at: .info, mentioning: "milestone", "closed", "plans") == 1)
     }
 }
 

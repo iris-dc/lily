@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The way into coaching as the card that stands first on Find: the coaches mark, what coaching on iskra is in a
-/// line, the start of the flow and "Not now", which puts the card away for the quiet row under the list. The two
-/// buttons are a card's (`CardButtonsRow`): side by side while they fit, one under the other at the largest
-/// type sizes.
+/// The way into coaching as the card that stands first on Find. It speaks to someone who has not thought of
+/// coaching here: a question, what a coach's page does for them in two sentences, the start of the flow and
+/// "Not now", which puts the card away for the quiet row under the list. Everything on it is centred: the mark
+/// beside the question, so the card stays low over the list it stands on, the words, then the buttons, which are
+/// a card's (`CardButtonsRow`): side by side while they fit, one under the other at the largest type sizes.
 struct CoachDoorCard: View {
     let onStart: () -> Void
     let onNotNow: () -> Void
@@ -12,24 +13,26 @@ struct CoachDoorCard: View {
 
     var body: some View {
         GlassCard {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
+            VStack(spacing: DesignTokens.Spacing.md) {
+                VStack(spacing: DesignTokens.Spacing.sm) {
                     // The accent stays on the mark, beside the ink.
-                    Image(systemName: DesignTokens.Symbols.coaches)
-                        .font(.title)
-                        .foregroundStyle(Color.lilyAccent)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        Text(Copy.title)
-                            .font(LilyTheme.Fonts.cardTitle)
-                        Text(Copy.message)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    Label {
+                        Text(Copy.cardTitle)
+                    } icon: {
+                        Image(systemName: DesignTokens.Symbols.coaches)
+                            .foregroundStyle(Color.lilyAccent)
+                            .accessibilityHidden(true)
                     }
+                    .font(LilyTheme.Fonts.cardTitle)
+                    Text(Copy.cardMessage)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                CardButtonsRow { buttons }
+                .multilineTextAlignment(.center)
+                CardButtonsRow(alignment: .center) { buttons }
             }
+            .frame(maxWidth: .infinity)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityIdentifiers.coachDoorCard)

@@ -9,7 +9,7 @@ nonisolated enum MockUserFixtures {
         "Dev": "Basketball since school; ask me about courts in Berlin.",
     ]
 
-    /// The fixture people who are founding members, so a mock walk meets the mark on someone else.
+    /// The fixture people who have Premium, so a mock walk meets the mark on someone else.
     private static let members = ["Marta"]
 
     static func isPremium(_ userID: String) -> Bool {

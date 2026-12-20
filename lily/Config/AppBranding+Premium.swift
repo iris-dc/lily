@@ -1,24 +1,26 @@
 import Foundation
 
 nonisolated extension AppBranding {
-    /// Copy of iskra Premium: the offer's story and plans, the welcome after a purchase, the cards on Profile and
-    /// Home, and the member's mark.
+    /// Copy of iskra Premium: what the offer says Premium adds, its plans, the welcome after a purchase, the cards
+    /// on Profile and Home, and the subscriber's mark.
     enum Premium {
         /// The product's name: the brand, the same in every language.
         static var name: String { "\(AppBranding.name) Premium" }
-        /// What a subscriber is called, on the mark, the cards and the welcome.
-        static var member: String { localized("Founding member") }
+        /// The word on a subscriber's mark: the brand's, the same in every language.
+        static var member: String { "Premium" }
 
-        // The offer's story.
+        // What Premium adds (`PremiumAdvantage.all`): a title and a line each.
         static var welcomeKicker: String { localized("Welcome to iskra") }
-        static var storyMarkTitle: String { localized("Your mark, seen by everyone you play with") }
-        static var storyMarkBody: String { localized("A founding member's mark on your profile.") }
-        static var storyFirstTitle: String { localized("New Premium features first") }
-        static var storyFirstBody: String { localized("Everything we add to Premium is yours as it arrives.") }
-        static var storyGrowTitle: String { localized("You keep iskra growing") }
-        static var storyGrowBody: String { localized("Premium pays for the servers and for what comes next.") }
-        static var proceed: String { AppBranding.Interests.proceed }
-        static var skip: String { AppBranding.Interests.skip }
+        static var advantageMarkTitle: String { localized("A Premium mark on your profile") }
+        static var advantageMarkBody: String {
+            localized("A ring and a mark by your name, seen by everyone you play with.")
+        }
+        static var advantageNewTitle: String { localized("New Premium features first") }
+        static var advantageNewBody: String { localized("Everything we add to Premium is yours as it arrives.") }
+        static var advantageSupportTitle: String { localized("You keep iskra growing") }
+        static var advantageSupportBody: String { localized("Premium pays for the servers and for what comes next.") }
+        /// The way from the advantages, and from Profile's card, to the plans.
+        static var seePlans: String { localized("See plans") }
         static var close: String { AppBranding.Forms.close }
 
         // The plans.
@@ -50,28 +52,26 @@ nonisolated extension AppBranding {
         static var pending: String { localized("Your purchase is waiting for approval.") }
 
         // After a purchase.
-        static var welcomeTitle: String { localized("Welcome, founding member") }
+        static var welcomeTitle: String { localized("Welcome to iskra Premium") }
         static func memberNumber(_ number: String) -> String { localized("You are member № \(number).") }
         static var seeProfile: String { localized("See my profile") }
         static var done: String { AppBranding.done }
 
         // Profile.
-        static var cardOffer: String { localized("Become a founding member") }
         static var manage: String { localized("Manage subscription") }
 
         // Home.
         /// The milestones are 10, 25, 50 and 100, which take one plural form in every language the app ships.
         static func milestoneTitle(_ games: Int) -> String { localized("\(games) games with iskra") }
-        static var milestoneBody: String { localized("Thank you for playing. Founding members keep it growing.") }
+        static var milestoneBody: String { localized("Thank you for playing. See what Premium adds.") }
         static var seePremium: String { localized("See Premium") }
         static var trialEndedTitle: String { localized("Your trial has ended") }
         static var premiumEndedTitle: String { localized("Your Premium has ended") }
-        static var lapsedBody: String { localized("Everything you use stays free. Your mark is waiting.") }
-        static var comeBack: String { localized("Come back") }
+        static var lapsedBody: String { localized("Subscribe again to get Premium back.") }
 
         // Another member's mark.
-        static func isMember(_ name: String) -> String { localized("\(name) is a founding member") }
-        static var membersKeepGrowing: String { localized("Members keep iskra growing.") }
+        static func hasPremium(_ name: String) -> String { localized("\(name) has iskra Premium") }
+        static var whatPremiumIs: String { localized("Premium is iskra's subscription.") }
 
         // Deleting the account.
         static var deletionWarning: String {

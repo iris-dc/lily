@@ -14173,46 +14173,6 @@
         }
       }
     },
-    "No group chats yet. Join a group to start one.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Групповых чатов пока нет. Они появятся, когда вы вступите в группу."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay chats de grupo. Únete a un grupo para empezar."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas encore de discussion de groupe. Rejoignez un groupe pour commencer."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Групових чатів поки немає. Приєднайтеся до групи, щоб почати."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie ma jeszcze czatów grupowych. Dołącz do grupy, aby zacząć."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não há conversas de grupo. Entre num grupo para começar."
-          }
-        }
-      }
-    },
     "No groups in common yet": {
       "localizations": {
         "ru": {
@@ -51253,46 +51213,6 @@
         }
       }
     },
-    "Start in 2 minutes": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Начать за 2 минуты"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empezar en 2 minutos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commencer en 2 minutes"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Почати за 2 хвилини"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zacznij w 2 minuty"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar em 2 minutos"
-          }
-        }
-      }
-    },
     "My coaching": {
       "localizations": {
         "ru": {
@@ -60239,46 +60159,6 @@
         }
       }
     },
-    "Founding member": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Участник-основатель"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Miembro fundador"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Membre fondateur"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Учасник-засновник"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Członek założyciel"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Membro fundador"
-          }
-        }
-      }
-    },
     "Welcome to iskra": {
       "localizations": {
         "ru": {
@@ -60315,86 +60195,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bem-vindo à iskra"
-          }
-        }
-      }
-    },
-    "Your mark, seen by everyone you play with": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ваш знак видят все, с кем вы играете"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu distintivo, a la vista de todos con quienes juegas"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Votre insigne, vu par tous ceux avec qui vous jouez"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ваш знак бачать усі, з ким ви граєте"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój znak widzą wszyscy, z którymi grasz"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A sua marca, vista por todos com quem joga"
-          }
-        }
-      }
-    },
-    "A founding member's mark on your profile.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Знак участника-основателя в вашем профиле."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El distintivo de miembro fundador en tu perfil."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L'insigne de membre fondateur sur votre profil."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Знак учасника-засновника у вашому профілі."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Znak członka założyciela w Twoim profilu."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A marca de membro fundador no seu perfil."
           }
         }
       }
@@ -61119,46 +60919,6 @@
         }
       }
     },
-    "Welcome, founding member": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добро пожаловать, участник-основатель"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Te damos la bienvenida, miembro fundador"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bienvenue, membre fondateur"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ласкаво просимо, учаснику-засновнику"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Witaj, członku założycielu"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bem-vindo, membro fundador"
-          }
-        }
-      }
-    },
     "You are member № %@.": {
       "localizations": {
         "ru": {
@@ -61239,46 +60999,6 @@
         }
       }
     },
-    "Become a founding member": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Станьте участником-основателем"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hazte miembro fundador"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Devenez membre fondateur"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Станьте учасником-засновником"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zostań członkiem założycielem"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Torne-se membro fundador"
-          }
-        }
-      }
-    },
     "Manage subscription": {
       "localizations": {
         "ru": {
@@ -61355,46 +61075,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld jogos com a iskra"
-          }
-        }
-      }
-    },
-    "Thank you for playing. Founding members keep it growing.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Спасибо, что играете. Участники-основатели помогают iskra расти."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gracias por jugar. Los miembros fundadores la hacen crecer."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merci de jouer. Les membres fondateurs la font grandir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дякуємо, що граєте. Учасники-засновники допомагають iskra зростати."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dziękujemy, że grasz. Dzięki członkom założycielom iskra rośnie."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obrigado por jogar. Os membros fundadores fazem-na crescer."
           }
         }
       }
@@ -61515,166 +61195,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "O seu Premium terminou"
-          }
-        }
-      }
-    },
-    "Everything you use stays free. Your mark is waiting.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Всё, чем вы пользуетесь, остаётся бесплатным. Ваш знак ждёт вас."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo lo que usas sigue siendo gratis. Tu distintivo te espera."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tout ce que vous utilisez reste gratuit. Votre insigne vous attend."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Усе, чим ви користуєтеся, залишається безкоштовним. Ваш знак чекає на вас."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wszystko, z czego korzystasz, pozostaje darmowe. Twój znak czeka."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tudo o que utiliza continua gratuito. A sua marca está à espera."
-          }
-        }
-      }
-    },
-    "Come back": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вернуться"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volver"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revenir"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повернутися"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wróć"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voltar"
-          }
-        }
-      }
-    },
-    "%@ is a founding member": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — участник-основатель"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ es miembro fundador"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ est membre fondateur"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — учасник-засновник"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ jest członkiem założycielem"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ é membro fundador"
-          }
-        }
-      }
-    },
-    "Members keep iskra growing.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Участники помогают iskra расти."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los miembros hacen crecer iskra."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les membres font grandir iskra."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Учасники допомагають iskra зростати."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dzięki członkom iskra rośnie."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os membros fazem a iskra crescer."
           }
         }
       }
@@ -62041,6 +61561,446 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ por mês"
+          }
+        }
+      }
+    },
+    "A Premium mark on your profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знак Premium в вашем профиле"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un distintivo Premium en tu perfil"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un insigne Premium sur votre profil"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знак Premium у вашому профілі"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znak Premium w Twoim profilu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma marca Premium no seu perfil"
+          }
+        }
+      }
+    },
+    "A ring and a mark by your name, seen by everyone you play with.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кольцо и знак рядом с вашим именем видят все, с кем вы играете."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un anillo y un distintivo junto a tu nombre, a la vista de todos con quienes juegas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un anneau et un insigne à côté de votre nom, vus par tous ceux avec qui vous jouez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кільце і знак поруч із вашим іменем бачать усі, з ким ви граєте."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pierścień i znak przy Twoim imieniu widzą wszyscy, z którymi grasz."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um anel e uma marca junto ao seu nome, vistos por todos com quem joga."
+          }
+        }
+      }
+    },
+    "See plans": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посмотреть планы"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver planes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les formules"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переглянути плани"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz plany"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver planos"
+          }
+        }
+      }
+    },
+    "Welcome to iskra Premium": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добро пожаловать в iskra Premium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te damos la bienvenida a iskra Premium"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bienvenue dans iskra Premium"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ласкаво просимо до iskra Premium"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Witaj w iskra Premium"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bem-vindo ao iskra Premium"
+          }
+        }
+      }
+    },
+    "Thank you for playing. See what Premium adds.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спасибо, что играете. Посмотрите, что даёт Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gracias por jugar. Mira lo que añade Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merci de jouer. Découvrez ce qu'apporte Premium."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дякуємо, що граєте. Подивіться, що дає Premium."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dziękujemy, że grasz. Zobacz, co daje Premium."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obrigado por jogar. Veja o que o Premium acrescenta."
+          }
+        }
+      }
+    },
+    "Subscribe again to get Premium back.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оформите подписку снова, чтобы вернуть Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suscríbete de nuevo para recuperar Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réabonnez-vous pour retrouver Premium."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оформіть підписку знову, щоб повернути Premium."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zasubskrybuj ponownie, aby odzyskać Premium."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscreva novamente para recuperar o Premium."
+          }
+        }
+      }
+    },
+    "%@ has iskra Premium": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ пользуется iskra Premium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tiene iskra Premium"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a iskra Premium"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ користується iskra Premium"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ma iskra Premium"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tem o iskra Premium"
+          }
+        }
+      }
+    },
+    "Premium is iskra's subscription.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium — это подписка iskra."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium es la suscripción de iskra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium est l'abonnement d'iskra."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium — це підписка iskra."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium to subskrypcja iskra."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Premium é a subscrição da iskra."
+          }
+        }
+      }
+    },
+    "Are you a coach?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы тренер?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eres entrenador?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes coach ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви тренер?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jesteś trenerem?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É treinador?"
+          }
+        }
+      }
+    },
+    "Create your coach page so players nearby can find you and book a session. You set the times and prices, and approve every request.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте страницу тренера, чтобы игроки поблизости могли найти вас и записаться на занятие. Время и цены задаёте вы, и каждую заявку подтверждаете вы."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea tu página de entrenador para que los jugadores cercanos te encuentren y reserven una sesión. Tú pones los horarios y los precios, y apruebas cada solicitud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créez votre page de coach pour que les joueurs à proximité vous trouvent et réservent une séance. Vous fixez les horaires et les tarifs, et validez chaque demande."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Створіть сторінку тренера, щоб гравці поблизу могли знайти вас і записатися на заняття. Час і ціни задаєте ви, і кожну заявку підтверджуєте ви."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwórz stronę trenera, aby gracze w pobliżu mogli Cię znaleźć i zarezerwować trening. Ty ustalasz godziny i ceny i potwierdzasz każdą prośbę."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crie a sua página de treinador para que os jogadores por perto o encontrem e reservem uma sessão. Define os horários e os preços e aprova cada pedido."
+          }
+        }
+      }
+    },
+    "Become a coach": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стать тренером"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazte entrenador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devenir coach"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стати тренером"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostań trenerem"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tornar-se treinador"
           }
         }
       }

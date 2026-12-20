@@ -58,7 +58,7 @@ struct UserProfileView: View {
         .task { await viewModel.load() }
     }
 
-    /// The mark, the name and, for a founding member, the ring and the chip, which fade in with the answer.
+    /// The mark, the name and, for a subscriber, the ring and the chip, which fade in with the answer.
     private var header: some View {
         HStack(spacing: DesignTokens.Spacing.lg) {
             AvatarCircle(initials: viewModel.displayName.initials)
@@ -76,7 +76,7 @@ struct UserProfileView: View {
         .animation(motion.allowsMovement ? .easeInOut(duration: DesignTokens.Duration.fast) : nil, value: isMember)
     }
 
-    /// Whether this person wears the founding member's mark, in a build with Premium: the caller by what the
+    /// Whether this person wears the subscriber's mark, in a build with Premium: the caller by what the
     /// store knows of them, which a purchase turns at once, anyone else by their profile.
     private var isMember: Bool {
         guard AppConfig.FeatureFlags.premium else { return false }
@@ -85,14 +85,14 @@ struct UserProfileView: View {
         return profile.premium
     }
 
-    /// The chip is the way to the offer for a signed-in caller who is no member; a member's own kind needs no
-    /// door, and a guest has no account to subscribe. The button takes taps a little beyond the chip, which is
-    /// lower than a finger, without taking more room in the header.
+    /// The chip is the way to the offer for whom `MemberMarkDoor` opens it, and only a mark for anyone else. The
+    /// button takes taps a little beyond the chip, which is lower than a finger, without taking more room in the
+    /// header.
     @ViewBuilder private var memberChip: some View {
         let room = DesignTokens.Layout.premiumChipTapRoom
-        if dependencies.premium.store.isPremium || viewModel.isSelf || dependencies.sessionController.state.user == nil {
-            PremiumChip()
-        } else {
+        if MemberMarkDoor.isOpen(isSelf: viewModel.isSelf,
+                                 isSignedIn: dependencies.sessionController.state.user != nil,
+                                 viewer: dependencies.premium.store.state) {
             Button(action: openMemberMark) {
                 PremiumChip()
                     .padding(.vertical, room)
@@ -100,6 +100,8 @@ struct UserProfileView: View {
             }
             .buttonStyle(.plain)
             .padding(.vertical, -room)
+        } else {
+            PremiumChip()
         }
     }
 

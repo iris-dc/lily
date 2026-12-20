@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The Premium offer, full screen: the story, the plans, and after a purchase the welcome. The root draws it over
+/// The Premium offer, full screen: what Premium adds where the offer explains it, the plans, and after a
+/// purchase the welcome. The root draws it over
 /// the shell for an account that just registered; everywhere else the shell presents it as its one cover. It holds
 /// its own stack, for the terms and the privacy policy, and closes through `onClose`; `onSeeProfile` closes it and
 /// leads to the profile. Whoever mounts it mounts the error popup above it.
@@ -42,13 +43,16 @@ struct PaywallScreen: View {
             }
         }
         .task { await viewModel.load() }
+        .onChange(of: viewModel.isMember) {
+            if !viewModel.memberArrived() { onClose() }
+        }
         .onDisappear { viewModel.noteClosed() }
     }
 
     @ViewBuilder private var page: some View {
         switch viewModel.page {
-        case .story:
-            PaywallStoryView(viewModel: viewModel)
+        case .advantages:
+            PaywallAdvantagesView(viewModel: viewModel)
                 .transition(.opacity)
         case .plans:
             PaywallPlansView(viewModel: viewModel, onClose: onClose) { legal = $0 }

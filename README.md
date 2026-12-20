@@ -26,10 +26,13 @@ the Xcode project, scheme, module and bundle id (`iris.lily`) keep it; the home 
   first), showing another player what you share with them (groups, games, tournaments); direct conversations,
   group chats of 3 to 50 people started from the Chats tab and joined by an invite link, an inbox for invites,
   reminders and account notices, push notifications once the Apple Developer account exists.
+- **Premium**: a subscription through Apple In-App Purchase (monthly or yearly), with a mark on the subscriber's
+  profile. Nothing is locked behind it yet, and it is switched off in Release builds until the App Store has the
+  products.
 - **Seven languages** (en, ru, es, fr, uk, pl, pt), prices in your currency, iPhone and iPad layouts.
 
-Every configuration ships the full set: groups, chat (with conversations and the inbox) and tournaments are on in
-Release too, now that live delivery has a client. CI builds the Release configuration for the simulator on every run,
+Every configuration ships the full set but Premium: groups, chat (with conversations and the inbox) and tournaments
+are on in Release too, now that live delivery has a client. CI builds the Release configuration for the simulator on every run,
 so the release paths stay compiling.
 
 ## How it fits together
@@ -115,7 +118,7 @@ GitHub Actions runs the same script on every push and pull request to `main`. Lo
 ```
 lily/           the app: App (entry, composition root), Config (constants, copy, tokens), Core (networking,
                 auth, realtime, localisation, UI components), Features (Landing, SignIn, Shell, Events, Create,
-                Groups, GroupChats, Chat, Inbox, People, Tournaments, Coaches, Profile, Interests, Feedback)
+                Groups, GroupChats, Chat, Inbox, People, Tournaments, Coaches, Profile, Interests, Feedback, Premium)
 lilyTests/      unit tests (Swift Testing) with fakes for every interface
 lilyUITests/    end-to-end tests against the real app in a simulator
 scripts/        ci.sh (lint, build, tests), the localisation check, the app-icon renderer

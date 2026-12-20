@@ -21,12 +21,23 @@ struct PremiumStoreTests {
     }
 
     @Test func theStateIsTheBackendsAnswer() async throws {
-        #expect(store.state == nil && !store.isPremium)
+        #expect(store.state == nil && !store.isPremium && !store.isKnown)
         repository.stateResult = .success(.premium(until: PremiumSamples.later))
 
         try await store.load()
 
-        #expect(store.isPremium && store.state == .premium(until: PremiumSamples.later))
+        #expect(store.isPremium && store.isKnown && store.state == .premium(until: PremiumSamples.later))
+    }
+
+    /// A purchase that waits for someone's approval is the caller's own when it lands.
+    @Test func aPurchaseLeftWaitingWasMadeHere() async throws {
+        purchaser.purchaseResult = .success(.cancelled)
+        _ = try await store.buy(PremiumSamples.yearly)
+        #expect(!store.boughtHere, "a closed sheet bought nothing")
+
+        purchaser.purchaseResult = .success(.pending)
+        _ = try await store.buy(PremiumSamples.yearly)
+        #expect(store.boughtHere && repository.claims.isEmpty)
     }
 
     @Test func aGuestIsAskedNothing() async throws {
@@ -128,6 +139,35 @@ struct PremiumStoreTests {
 
         await #expect(throws: AppError.premium(.activationFailed)) { _ = try await store.buy(PremiumSamples.yearly) }
         #expect(purchaser.finished.isEmpty, "it stays open with the store")
+        #expect(repository.stateCount == 1, "the record was read once before anyone was told")
+        #expect(store.boughtHere, "the purchase was made here, whenever it lands")
+    }
+
+    /// The backend commits before it answers: a claim whose answer was lost may have landed, and the record says.
+    @Test func aClaimWhoseAnswerWasLostIsReadBackBeforeAnyoneIsTold() async throws {
+        purchaser.purchaseResult = .success(.bought(PremiumSamples.receipt(id: 6)))
+        repository.claimFailures = [.network]
+        repository.stateResult = .success(.premium(until: PremiumSamples.later))
+
+        let outcome = try await store.buy(PremiumSamples.yearly)
+
+        #expect(outcome == .bought(PremiumSamples.receipt(id: 6)) && store.isPremium)
+        #expect(repository.claims == ["signed-6"] && repository.stateCount == 1)
+        #expect(purchaser.finished == [6], "a purchase on record is done with the store")
+        #expect(logger.count(in: .premium, at: .info, mentioning: "on record", "no answer") == 1)
+    }
+
+    @Test func theSessionsEndForgetsWhatWasRefused() async {
+        purchaser.held = [PremiumSamples.receipt(id: 4)]
+        repository.claimResult = .failure(.premium(.notVerified))
+        await store.settle()
+        await store.settle()
+        #expect(repository.claims == ["signed-4"], "refused for this session")
+
+        store.sessionDidEnd()
+        await store.settle()
+
+        #expect(repository.claims == ["signed-4", "signed-4"], "another session asks for itself")
     }
 
     /// The caller asked: a purchase refused earlier in the launch is claimed again and its own refusal is told.

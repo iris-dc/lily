@@ -372,7 +372,8 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   caller who subscribed under the cover is owed no welcome offer at the next launch. A third way down is the
   navigation's own: `lowerShellSheets()` clears `premiumOffer`, so a page shown under the cover takes it down
   and the same `onDismiss` runs. The view model is made by the cover's content for the offer in the binding, so
-  each showing starts at the story's first page. The view decides nothing about who is offered: the welcome
+  each showing starts at its first page (the story's until 2026-12-20; since then what Premium adds, or the
+  plans at once, by the offer: `PremiumOffer.explainsPremium`). The view decides nothing about who is offered: the welcome
   offer of a new account is the root's, drawn over the shell, not this cover
   [`lily/Features/Shell/Views/MainTabView.swift:MainTabView.body`,
   `lily/App/AppDependencies+Premium.swift:AppDependencies.premiumOfferDidDismiss()`,
@@ -382,7 +383,8 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   rule. Opening the offer closes the card first (`moments.close(card)`), so the card has said its piece and
   does not stand again behind the cover, then starts `Task { await navigation.offerPremium(.milestone) }` or
   `.lapsed` by the card's kind (the navigation's one way up; with no profile sheet over Home the cover is raised
-  at once); the card's second button only closes it. Nothing is drawn for a guest, whose Home is the
+  at once; since 2026-12-20 a milestone's offer opens on what Premium adds and an ended subscription's on the
+  plans); the card's second button only closes it. Nothing is drawn for a guest, whose Home is the
   sign-in prompt and whose record the model does not hold
   [`lily/Features/Shell/Views/HomeOverview.swift:HomeOverview.openPremium`,
   `lily/Features/Premium/State/PremiumMoments.swift:PremiumMoments.card`].

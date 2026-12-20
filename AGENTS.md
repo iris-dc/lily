@@ -16,7 +16,8 @@ SwiftUI components, consistent spacing and typography, no visual clutter.
 
 Feature flags (`AppConfig.FeatureFlags`): groups, chat, tournaments and coaches are on in every configuration (the first
 three since the AppSync realtime transport landed, 2026-11-13); the flags stay as named switches so a feature can be
-pulled from a build in one line. The Staging configuration (`STAGING`, its scheme made locally, see
+pulled from a build in one line; `premium` is the one flag off in Release, until the App Store has its products.
+The Staging configuration (`STAGING`, its scheme made locally, see
 `docs/notes/build-test-and-simulator.md`) remains Release's optimised build for trying the app on a phone.
 
 ## Repositories and backend
@@ -333,6 +334,6 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
 - `ipad.md`: `LayoutMode`, the split Chats view, grids, readable columns, form sheets, the wide landing.
 - `profile-and-feedback.md`: the contact form, the interests page and when it is due.
 - `premium.md`: the subscription through Apple In-App Purchase, the account token, claims and who is Premium, the
-  offer (story, plans, welcome), where it comes up, the mark, the local StoreKit test store, what shipping needs.
+  offer (what Premium adds, plans, welcome), where it comes up, the mark, the local StoreKit test store, what shipping needs.
 - `deep-review-2026-10.md`: the October 2026 review passes, cluster by cluster (what moved where and why).
 - `folder-layout.md`: the full folder tree with a line per file group.

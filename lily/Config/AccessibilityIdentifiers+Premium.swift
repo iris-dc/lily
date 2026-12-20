@@ -6,8 +6,9 @@ nonisolated extension AccessibilityIdentifiers {
     /// The offer's page, on its root container.
     static let premiumOffer = "premium-offer"
     static let premiumClose = "premium-close"
+    /// The list of what Premium adds, and its button to the plans.
+    static let premiumAdvantages = "premium-advantages"
     static let premiumContinue = "premium-continue"
-    static let premiumSkip = "premium-skip"
     static let premiumPlanPicker = "premium-plan-picker"
     static let premiumPrice = "premium-price"
     static let premiumBuy = "premium-buy"

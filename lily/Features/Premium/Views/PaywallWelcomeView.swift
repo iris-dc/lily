@@ -10,6 +10,14 @@ struct PaywallWelcomeView: View {
     private typealias Copy = AppBranding.Premium
 
     var body: some View {
+        // Whole on the page while it fits, scrolling at the type sizes where it does not.
+        ViewThatFits(in: .vertical) {
+            page
+            ScrollView { page }
+        }
+    }
+
+    private var page: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
             Spacer(minLength: 0)
             PremiumMark(size: DesignTokens.Layout.premiumHeroMark)

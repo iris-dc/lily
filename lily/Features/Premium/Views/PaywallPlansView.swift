@@ -17,7 +17,12 @@ struct PaywallPlansView: View {
         Group {
             switch viewModel.plansPhase {
             case .arrived:
-                plans
+                // Whole on the page while it fits; at the type sizes where it does not, it scrolls, so the
+                // billing line and the links under the button are never squeezed away.
+                ViewThatFits(in: .vertical) {
+                    plans
+                    ScrollView { plans }
+                }
             case .failed, .gone:
                 unavailable
             case .waiting:
@@ -108,16 +113,23 @@ struct PaywallPlansView: View {
     }
 
     /// Restore, the terms and the privacy policy: quiet, but each a full-height target.
+    /// Side by side while the three fit on a line; under each other in a longer language or at a large type
+    /// size, where a row would break them inside their words.
     private var links: some View {
-        HStack(spacing: DesignTokens.Spacing.lg) {
-            AsyncButton(Copy.restore) { await viewModel.restore() }
-                .accessibilityIdentifier(AccessibilityIdentifiers.premiumRestore)
-            Button(Copy.terms) { onLegal(.terms) }
-                .accessibilityIdentifier(AccessibilityIdentifiers.premiumTerms)
-            Button(Copy.privacy) { onLegal(.privacy) }
-                .accessibilityIdentifier(AccessibilityIdentifiers.premiumPrivacy)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignTokens.Spacing.lg) { linkButtons }
+            VStack(spacing: DesignTokens.Spacing.xs) { linkButtons }
         }
         .lilyTextButton(font: .footnote, color: .secondary)
+    }
+
+    @ViewBuilder private var linkButtons: some View {
+        AsyncButton(Copy.restore) { await viewModel.restore() }
+            .accessibilityIdentifier(AccessibilityIdentifiers.premiumRestore)
+        Button(Copy.terms) { onLegal(.terms) }
+            .accessibilityIdentifier(AccessibilityIdentifiers.premiumTerms)
+        Button(Copy.privacy) { onLegal(.privacy) }
+            .accessibilityIdentifier(AccessibilityIdentifiers.premiumPrivacy)
     }
 
     private var unavailable: some View {

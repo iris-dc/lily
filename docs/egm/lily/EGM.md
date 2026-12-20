@@ -62,7 +62,8 @@ Everything runs without AWS credentials behind the mock set that
   offers and profile, and reviews and notifications, with the review sheet and its prompt, a review's report and
   a booking's notices in the inbox, as a notification and as a card in a conversation), Profile, Interests,
   Feedback, Premium (2026-12-19: the subscription through the App Store, who is Premium read from Laurel, the
-  offer and where it comes up, the founding member's mark); data flows Views -> ViewModels -> Interfaces -> Implementations ->
+  offer and where it comes up, the founding member's mark, since 2026-12-20 the subscriber's mark, worded
+  "Premium"); data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
   gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag,
   by `TournamentDetailViewModel` and, since 2026-12-06, `CoachPageViewModel` and (2026-12-07)

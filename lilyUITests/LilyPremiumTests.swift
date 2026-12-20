@@ -1,25 +1,26 @@
 import XCTest
 
-/// iskra Premium, over the mock store and the mock backend: Profile's card leads through the offer's story and
-/// plans to a purchase, the welcome and the founding member's mark; a registration is followed by the welcome
-/// offer once (`-mock-premium welcome`); another member's chip opens its small sheet and then the offer; Home
+/// iskra Premium, over the mock store and the mock backend: Profile's card leads straight to the plans, a
+/// purchase, the welcome and the subscriber's mark; a registration is followed once by the offer that says what
+/// Premium adds (`-mock-premium welcome`); another member's chip opens its small sheet and then that offer; Home
 /// thanks the caller at their tenth joined game (`-mock-premium milestone`) and says once that a trial ended
-/// (`-mock-premium lapsed`). Identifiers mirror `AccessibilityIdentifiers+Premium`.
+/// (`-mock-premium lapsed`), which leads back to the plans. Identifiers mirror `AccessibilityIdentifiers+Premium`.
 final class LilyPremiumTests: LilyUITestCase {
     private var offer: XCUIElement { app.descendants(matching: .any)["premium-offer"] }
 
-    /// Steps the story to its end, which is the plans.
+    private var plansButton: XCUIElement { app.buttons["premium-continue"] }
+    private var buyButton: XCUIElement { app.buttons["premium-buy"] }
+
+    /// The offer says what Premium adds, and its one button leads to the plans.
     @MainActor
-    private func walkStoryToPlans() {
-        let proceed = app.buttons["premium-continue"]
-        XCTAssertTrue(proceed.waitForExistence(timeout: 10), "the offer opens on its story")
-        XCTAssertTrue(labelled("Your mark, seen by everyone you play with").waitForExistence(timeout: 5))
-        proceed.tap()
-        XCTAssertTrue(labelled("New Premium features first").waitForExistence(timeout: 5))
-        proceed.tap()
-        XCTAssertTrue(labelled("You keep iskra growing").waitForExistence(timeout: 5))
-        proceed.tap()
-        XCTAssertTrue(labelled("Choose your plan").waitForExistence(timeout: 5), "the story ends on the plans")
+    private func walkAdvantagesToPlans() {
+        XCTAssertTrue(plansButton.waitForExistence(timeout: 10), "the offer opens on what Premium adds")
+        XCTAssertTrue(app.descendants(matching: .any)["premium-advantages"].exists)
+        XCTAssertTrue(labelled("A Premium mark on your profile").waitForExistence(timeout: 5))
+        XCTAssertFalse(buyButton.exists, "nothing is sold on this page")
+        plansButton.tap()
+        XCTAssertTrue(buyButton.waitForExistence(timeout: 5), "its button leads to the plans")
+        XCTAssertTrue(labelled("Choose your plan").exists)
     }
 
     @MainActor
@@ -29,13 +30,14 @@ final class LilyPremiumTests: LilyUITestCase {
         openProfileSheet()
         let card = app.buttons["profile-premium"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertTrue(card.label.contains("Become a founding member"), "the card is the offer's door: \(card.label)")
+        XCTAssertTrue(card.label.contains("See plans"), "the card is the way to the plans: \(card.label)")
         XCTAssertFalse(app.descendants(matching: .any)["premium-member-chip"].exists, "nobody wears the mark yet")
         card.tap()
 
-        walkStoryToPlans()
-        let buy = app.buttons["premium-buy"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 5))
+        let buy = buyButton
+        XCTAssertTrue(buy.waitForExistence(timeout: 10), "someone who asked to subscribe gets the plans at once")
+        XCTAssertFalse(plansButton.exists, "with nothing to read first")
+        XCTAssertTrue(labelled("Choose your plan").waitForExistence(timeout: 5))
         XCTAssertEqual(buy.label, "Start free trial", "the yearly plan leads, with its trial")
         let billed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'a year' AND label CONTAINS 'Save'"))
         XCTAssertTrue(billed.firstMatch.waitForExistence(timeout: 5), "what is billed, and what it saves, lead the page")
@@ -47,7 +49,7 @@ final class LilyPremiumTests: LilyUITestCase {
 
         let welcome = app.descendants(matching: .any)["premium-welcome"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10), "the mock store sells at once")
-        XCTAssertTrue(welcome.label.contains("Welcome, founding member"), welcome.label)
+        XCTAssertTrue(welcome.label.contains("Welcome to iskra Premium"), welcome.label)
         XCTAssertTrue(welcome.label.contains("0001"), "the first member of a mock run: \(welcome.label)")
         app.buttons["premium-see-profile"].tap()
 
@@ -75,10 +77,8 @@ final class LilyPremiumTests: LilyUITestCase {
     @MainActor
     func testSubscribingOnTheWelcomeOfferEndsWithItsWelcome() {
         registerIntoTheWelcomeOffer()
-        app.buttons["premium-skip"].tap()
-        let buy = app.buttons["premium-buy"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 5))
-        buy.tap()
+        walkAdvantagesToPlans()
+        buyButton.tap()
 
         let welcome = app.descendants(matching: .any)["premium-welcome"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10), "the page stays for the welcome of who subscribed on it")
@@ -93,8 +93,7 @@ final class LilyPremiumTests: LilyUITestCase {
         registerIntoTheWelcomeOffer()
         XCTAssertTrue(labelled("Welcome to iskra").waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["profile-corner"].waitForNonExistence(timeout: 2), "the shell is out of reach under it")
-        app.buttons["premium-skip"].tap()
-        XCTAssertTrue(app.buttons["premium-buy"].waitForExistence(timeout: 5), "Skip leads to the plans")
+        walkAdvantagesToPlans()
         app.buttons["premium-close"].tap()
 
         XCTAssertTrue(offer.waitForNonExistence(timeout: 5))
@@ -103,7 +102,7 @@ final class LilyPremiumTests: LilyUITestCase {
         XCTAssertTrue(app.buttons["profile-premium"].waitForExistence(timeout: 5), "the offer stays reachable on Profile")
     }
 
-    /// Marta is a founding member in the fixtures.
+    /// Marta has Premium in the fixtures.
     @MainActor
     func testAnotherMembersMarkOpensItsSheetAndThenTheOffer() {
         tapSignInWithApple()
@@ -118,13 +117,14 @@ final class LilyPremiumTests: LilyUITestCase {
         tapAfterScrolling(marta)
         XCTAssertTrue(app.navigationBars["Marta"].waitForExistence(timeout: 10))
 
-        let chip = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Founding member'")).firstMatch
+        let chip = app.buttons.matching(NSPredicate(format: "label == 'Premium'")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "her mark shows once her profile answered")
         chip.tap()
-        XCTAssertTrue(labelled("Marta is a founding member").waitForExistence(timeout: 5))
+        XCTAssertTrue(labelled("Marta has iskra Premium").waitForExistence(timeout: 5))
         app.buttons["member-mark-open"].tap()
 
         XCTAssertTrue(offer.waitForExistence(timeout: 10), "the sheet's button leads to the offer")
+        walkAdvantagesToPlans()
         app.buttons["premium-close"].tap()
         XCTAssertTrue(app.navigationBars["Marta"].waitForExistence(timeout: 10), "closing it returns to her profile")
     }
@@ -165,6 +165,7 @@ final class LilyPremiumTests: LilyUITestCase {
         app.buttons["home-premium-open"].tap()
 
         XCTAssertTrue(offer.waitForExistence(timeout: 10))
+        XCTAssertTrue(buyButton.waitForExistence(timeout: 5), "coming back leads straight to the plans")
         app.buttons["premium-close"].tap()
         XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 10))
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the card said its piece")

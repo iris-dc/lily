@@ -1,21 +1,24 @@
 import Foundation
 import Observation
 
-/// The Premium offer: a short story, then the plans, then, after a purchase, the welcome. The plans are read from
-/// the store while the story is up; the plan a purchase is made of is the one the page shows. A purchase the caller
+/// The Premium offer: the plans, which are the one page a subscription is bought on wherever the offer was asked
+/// from, and after a purchase the welcome. Where the app approached the caller (`PremiumOffer.explainsPremium`)
+/// a page of what Premium adds stands first; someone who asked to subscribe pays at once. The plans are read from
+/// the store as the offer opens; the plan a purchase is made of is the one the page shows. A purchase the caller
 /// closed changes nothing; one that waits for an approval says so; a failure reaches the popup and the page stays
 /// for another try.
 @Observable
 final class PaywallViewModel {
     enum Page: Equatable {
-        case story(Int)
+        case advantages
         case plans
         case welcome
     }
 
     let offer: PremiumOffer
-    let story = PaywallStoryPage.all
-    private(set) var page: Page = .story(0)
+    /// What Premium adds, as the first page lists it.
+    let advantages: [PremiumAdvantage]
+    private(set) var page: Page
     private(set) var plans: [PremiumPlan] = []
     /// Where the read of the plans stands; `.failed` also when the store has none to sell.
     private(set) var plansPhase: LoadPhase = .waiting
@@ -28,8 +31,15 @@ final class PaywallViewModel {
     private let errorCenter: ErrorCenter
     private let logger: any Logging
 
-    init(offer: PremiumOffer, store: PremiumStore, errorCenter: ErrorCenter, logger: any Logging) {
+    init(offer: PremiumOffer,
+         store: PremiumStore,
+         errorCenter: ErrorCenter,
+         logger: any Logging,
+         advantages: [PremiumAdvantage] = PremiumAdvantage.all) {
         self.offer = offer
+        self.advantages = advantages
+        // With nothing to explain, an offer that would explain opens on the plans like any other.
+        page = offer.explainsPremium && !advantages.isEmpty ? .advantages : .plans
         self.store = store
         self.errorCenter = errorCenter
         self.logger = logger
@@ -53,16 +63,22 @@ final class PaywallViewModel {
     /// The member's number as the welcome names it; `nil` until the backend gave one.
     var memberNumber: String? { store.state?.memberNumberText }
 
-    /// The story's page in view, for the pager; setting it is the caller's own swipe.
-    var storyIndex: Int {
-        get {
-            if case .story(let index) = page { return index }
-            return story.count - 1
+    /// Whether the caller is a member, as the store knows it now.
+    var isMember: Bool { store.isPremium }
+
+    /// The caller turned out a member while the offer stood, by something else than this page's own answer.
+    /// Their own purchase (a claim that landed after its answer was lost, one someone approved) ends the offer on
+    /// its welcome; a member the backend already knew bought nothing here, and the offer has nothing for them.
+    /// Returns whether the offer still has a page to show.
+    func memberArrived() -> Bool {
+        guard isMember, page != .welcome else { return true }
+        guard store.boughtHere else {
+            logger.info(.premium, "Premium offer from \(offer.rawValue) met a member; nothing to offer")
+            return false
         }
-        set {
-            guard case .story = page, story.indices.contains(newValue) else { return }
-            page = .story(newValue)
-        }
+        isPending = false
+        page = .welcome
+        return true
     }
 
     /// The plans, read once; the first on offer is the one the page opens on.
@@ -81,15 +97,9 @@ final class PaywallViewModel {
         }
     }
 
-    /// "Continue": the next page of the story, and after its last the plans.
+    /// The advantages' one button: on to the plans.
     func proceed() {
-        guard case .story(let index) = page else { return }
-        page = index + 1 < story.count ? .story(index + 1) : .plans
-    }
-
-    /// "Skip": straight to the plans.
-    func skip() {
-        guard case .story = page else { return }
+        guard page == .advantages else { return }
         page = .plans
     }
 
@@ -138,7 +148,7 @@ final class PaywallViewModel {
 
     private var pageName: String {
         switch page {
-        case .story(let index): "story \(index + 1)"
+        case .advantages: "advantages"
         case .plans: "plans"
         case .welcome: "welcome"
         }

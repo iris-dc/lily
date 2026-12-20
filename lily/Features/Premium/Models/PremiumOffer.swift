@@ -15,6 +15,16 @@ nonisolated enum PremiumOffer: String, Identifiable, Hashable, Sendable {
     case lapsed
 
     var id: String { rawValue }
+
+    /// Whether the offer first says what Premium adds: where the app approached the caller (after a
+    /// registration, at a milestone) or they asked what the mark is. Someone who asked to subscribe, or to come
+    /// back, gets the plans at once.
+    var explainsPremium: Bool {
+        switch self {
+        case .welcome, .milestone, .memberMark: true
+        case .profile, .lapsed: false
+        }
+    }
 }
 
 /// What Home says about Premium above its lists, one thing at a time.

@@ -15,13 +15,15 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
 ## Interface
 
 - `PremiumStore` (`lily/Features/Premium/State/PremiumStore.swift:PremiumStore`): `@Observable final class`,
-  `PremiumSettling`, `SessionObserver`; `init(repository: any PremiumRepository, purchaser: any PremiumPurchasing,
-  identity: any IdentityProvider, logger: any Logging, sleep: @escaping Sleep = systemSleep, now: @escaping () ->
-  Date = { .now })`; `private(set) var state: PremiumState?`; `private(set) var boughtHere: Bool`; `var isPremium:
-  Bool`; `func manage() async throws`; `func load() async throws`; `func plans() async throws -> [PremiumPlan]`;
-  `func buy(_ plan: PremiumPlan) async throws -> PremiumPurchaseOutcome`; `func restore() async throws`; `func
-  settle() async`; `func listen()`; `func sessionDidEnd()`; private `take(_:)`, `hasRunOut`, `claimAsked(_:for:)`,
-  `claim(_:for:)`, `apply(_:for:)`, `heldReceipts(for:)`, `reflects(_:)`, `isVerdict(_:)`.
+  `PremiumSettling`, `SessionObserver`; `init(repository: any PremiumRepository, purchaser: any
+  PremiumPurchasing, identity: any IdentityProvider, logger: any Logging, sleep: @escaping Sleep = systemSleep,
+  now: @escaping () -> Date = { .now })`; `private(set) var state: PremiumState?`; `private(set) var boughtHere:
+  Bool`; `var isPremium: Bool`; `var isKnown: Bool` (2026-12-20); `func manage() async throws`; `func load()
+  async throws`; `func plans() async throws -> [PremiumPlan]`; `func buy(_ plan: PremiumPlan) async throws ->
+  PremiumPurchaseOutcome`; `func restore() async throws`; `func settle() async`; `func listen()`; `func
+  sessionDidEnd()`; private `take(_:)`, `hasRunOut`, `claimAsked(_:for:)`, `claim(_:for:)`, `apply(_:for:)`,
+  `heldReceipts(for:)`, `reflects(_:)`, `isVerdict(_:)` and, since the merge review of 2026-12-20, `isOwed(_:)`
+  with the two sets it reads, `claiming` and `claimed`.
 - `PremiumWelcome` (`lily/Features/Premium/State/PremiumWelcome.swift:PremiumWelcome`): `@Observable final class`,
   `WelcomeOffering`, `SessionObserver`; `init(store: PremiumStore, identity: any IdentityProvider, snapshots: any
   ListSnapshotStore, logger: any Logging, isEnabled: Bool = AppConfig.FeatureFlags.premium)`; `var isDue: Bool`;
@@ -41,14 +43,20 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
 
 - `state` is the backend's answer and nothing else; `nil` until it was asked and after the session ended. An answer
   that arrives for a previous caller is dropped (`apply`, `IdentityProvider.isStillCaller`). `isPremium` is
-  `state?.premium ?? false`: until the backend answered, nobody is a member.
+  `state?.premium ?? false`: until the backend answered, nobody is a member. `isKnown` (2026-12-20) is `state !=
+  nil`, whether the backend has answered for the caller at all: until it has, nobody is drawn as "no member"
+  either, so a member whose state was not read yet is not offered what they have (Profile's card and another
+  member's chip read it; [Profile Views](../../Profile/Views/EGM.md), `MemberMarkDoor` in
+  [Models](../Models/EGM.md)).
 - `boughtHere` says the caller bought, or restored a purchase, in this session: a member by their own tap just
   now, not one the backend already knew. It is set by `claimAsked(_:for:)`, the claim the caller asked for and
   waits on: in `buy` once the store sold, and in `restore` for each receipt the store holds for the caller, each
-  ahead of the claim, so it stands when the state turns. A purchase closed or left pending does not set it, nor
-  does a restore that found nothing; `sessionDidEnd` clears it
-  (`PremiumStoreTests.aPurchaseOrARestoredOneMadeHereIsKnownUntilTheSessionEnds`). A claim made by `settle()`
-  or by `listen()` does not set it: nobody tapped.
+  ahead of the claim, so it stands when the state turns. A purchase the caller closed does not set it, nor does
+  a restore that found nothing; `sessionDidEnd` clears it
+  (`PremiumStoreTests.aPurchaseOrARestoredOneMadeHereIsKnownUntilTheSessionEnds`). Since 2026-12-20 a purchase
+  left `.pending` sets it too (it did not before): one that waits for someone's approval is the caller's own, so
+  when it lands, by `listen()`, it was made here (`PremiumStoreTests.aPurchaseLeftWaitingWasMadeHere`). A claim
+  made by `settle()` or by `listen()` does not set it by itself: nobody tapped.
 - A purchase is made under `AccountToken.token(for:)` of the caller, and only a receipt that carries that token is
   ever claimed (`buy`, `heldReceipts`, `take`): the store account's subscription never follows another account that
   signs in on the same device. A receipt without a token is nobody's.
@@ -56,27 +64,49 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   (`LostRace.attemptTwice`, after `AppConfig.API.tryAgainDelay` on the injected `sleep`): a claim that lost a
   race is made once more before anyone is told; a second `TRY_AGAIN` is a failure like any other
   (`PremiumStoreTests.aClaimThatLostARaceIsMadeOnceMore`, `aClaimThatLosesTwiceLeavesAPaidPurchaseToBeClaimedLater`).
+- One claim of a purchase at a time, and none by itself for one the backend took (2026-12-20). `claim(_:for:)`
+  keeps the receipt's id in `claiming` while it is out and adds it to `claimed` once the backend took it;
+  `sessionDidEnd` empties `claimed`. `isOwed(_:)` is what `settle()` hands over by itself: a receipt the record
+  does not reflect, with no claim of it out, that the backend did not take in this session. So a purchase the
+  backend took without adopting it (an older one beside a running record, whose answer never runs as long as
+  the receipt) is claimed once a session and not at every run, and the shell's run and the store's own word
+  meeting on one purchase make one claim: `take(_:)` skips a receipt whose claim is out
+  (`PremiumStoreSettleTests.aPurchaseTheBackendTookWithoutAdoptingIsClaimedOnceASession`,
+  `aPurchaseWhoseClaimIsOutIsNotClaimedASecondTime`). `take(_:)` does not ask `claimed`: what the store sends
+  again is claimed again, which the backend answers the same.
 - A receipt is finished with the store once the backend took it or refused it for good (`.premium(.notVerified)`,
   `.premium(.notYours)`); a refused one is remembered and passed over by `settle()` and `listen()` until the
   session ends or the caller restores
-  (`PremiumStoreSettleTests.aPurchaseTheBackendRefusedIsNotOfferedAgainInThisLaunch`). A claim whose outcome is
-  unknown leaves it open.
+  (`PremiumStoreSettleTests.aPurchaseTheBackendRefusedIsNotOfferedAgainInThisLaunch`,
+  `PremiumStoreTests.theSessionsEndForgetsWhatWasRefused`). A claim whose outcome is unknown leaves it open.
 - `buy`: a guest is `.sessionExpired` and the store is not asked; `.pending` and `.cancelled` claim nothing; after
   `.bought` the claim runs through `claimAsked`: a refusal for good is thrown as it is, a cancellation as it is,
-  and any other failure as `.premium(.activationFailed)` whatever it was (the purchase is paid).
+  and any other failure as `.premium(.activationFailed)` whatever it was (the purchase is paid), unless the
+  record says otherwise (next).
+- `claimAsked(_:for:)` reads the record back once after a claim that got no answer (2026-12-20): the backend
+  commits before it answers, so a lost answer may hide a claim that landed. A failure that is neither a verdict
+  nor a cancellation is followed by one `load()`, whose own failure is ignored; when the record then reflects
+  the receipt the claim counts as made, with one info line, and nothing is thrown; otherwise
+  `.premium(.activationFailed)` as before (`PremiumStoreTests.aClaimWhoseAnswerWasLostIsReadBackBeforeAnyoneIsTold`).
+  On that path the receipt is finished with the store and joins `claimed`, like a claim that answered (the
+  same test reads `finished`; before the merge's gate it was left open for the store to offer again).
 - `restore` does nothing for a guest. It asks the store first, and a store failure claims nothing. Then it
   forgets the refusals of the launch (the caller asked, and is owed the answer) and claims each receipt held for
   the caller through `claimAsked`, so a purchase refused earlier is asked about again and its own refusal told,
   and a failure that is no verdict reads `.premium(.activationFailed)` as after a purchase
   (`PremiumStoreTests.restoringAsksAgainAboutAPurchaseRefusedEarlier`). The first failed claim ends the restore.
 - `settle` does nothing for a guest. For a signed-in caller it reads the state when `state` is `nil`, so once a
-  session once the read answered (`PremiumStoreSettleTests.theStateIsReadOnceASessionAndNothingIsClaimedWithoutAPurchase`),
-  and again when the record on file has run out (`hasRunOut`: the record says member, carries a subscription,
-  and that subscription's `expiresAt` is not after `now()`): it was renewed or it ended, and either is news. A
+  session once the read answered (`PremiumStoreSettleTests.theStateIsReadOnceASessionAndNothingIsClaimedWithoutAPurchase`).
+  Then it looks at what the store holds for the caller and is owed (`isOwed(_:)`). A record on file that has
+  run out (`hasRunOut`: the record says member, carries a subscription, and that subscription's `expiresAt` is
+  not after `now()`) is read again only when nothing is owed: it was renewed or it ended, and either is news. A
   record that still runs, and one that says not Premium, is not read again
-  (`PremiumStoreSettleTests.aRecordThatRanOutIsReadAgainAndOneStillRunningIsNot`). Then it claims each receipt the
-  store holds for the caller that the record does not yet reflect. A failed read claims nothing; any failure is
-  one warning and the next run tries again; a cancellation is silent.
+  (`PremiumStoreSettleTests.aRecordThatRanOutIsReadAgainAndOneStillRunningIsNot`). With a renewal the device
+  holds, the claim's answer is the state, and reading first would say "no member" for the length of the claim
+  (2026-12-20; until then a run-out record was read again before anything was claimed;
+  `aRenewalTheDeviceHoldsIsClaimedInsteadOfReadingTheRunOutRecord`). Last it claims each receipt that is still
+  owed when its turn comes. A failed read claims nothing; any failure is one warning and the next run tries
+  again; a cancellation is silent.
 - `reflects(_:)` compares to the second: the record reflects a receipt when its `expiresAt` is less than a second
   short of the receipt's `expires` (the backend keeps whole seconds, a store's date may carry more), so the same
   purchase is not claimed again for a fraction
@@ -86,7 +116,8 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   is cancelled in `deinit`.
 - `manage` hands on to `PremiumPurchasing.manage()` and nothing else; what the store throws when its page cannot
   open is the caller's to report (`PremiumStoreTests.theStoresPageThatCannotOpenIsTold`).
-- `sessionDidEnd` forgets the state, `boughtHere` and the refusals of the launch.
+- `sessionDidEnd` forgets the state, `boughtHere`, the refusals of the launch and, since 2026-12-20, the
+  purchases the backend took (`claimed`): another session asks for itself.
 
 `PremiumWelcome`:
 
@@ -128,7 +159,10 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   state and called `dropIfMember()`; it is then dropped for good. A purchase that arrives by itself
   (`PremiumStore.listen()`) while the page is up lowers `isDue` at once, without the welcome (`boughtHere` is not
   set), and the snapshot stays true until one of the two callers above runs again; a process that ended before
-  that raises the page once more at the next launch, until that launch's run drops it.
+  that raises the page once more at the next launch, until that launch's run drops it. Since 2026-12-20 that
+  holds only for a purchase the caller did not make here: one they left waiting for an approval on this page set
+  `boughtHere`, so when it lands the page stays due and the offer ends on its welcome
+  (`PaywallViewModel.memberArrived()`, [ViewModels](../ViewModels/EGM.md)).
 
 `PremiumMoments`:
 
@@ -174,15 +208,16 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
   A claim repeated after `TRY_AGAIN` waits `AppConfig.API.tryAgainDelay` (400 ms) on the store's `sleep`.
 - Logging (`.premium`), `PremiumStore`: info "Purchase <id> of <product> claimed for <user>; premium <bool>",
   "Purchase of <product> by <user> ended pending|cancelled", "Purchases restored for <user>; premium <bool>",
-  "Purchase <id> from the store is not the caller's to claim; left open", and one line that a claim "lost a
-  race; retrying once" (`LostRace`'s, pinned as count plus "retrying once"); warning "Purchase <id> of <product>
-  refused for <user>", "Premium of <user> not settled", "Purchase <id> from the store not claimed"; error "Purchase
-  <id> of <product> not claimed for <user>"; and `.cache` debug for a state dropped for a previous caller.
-  `PremiumWelcome`: info when the offer is raised at launch, when a registration inside the app leaves it to the
-  next launch, when a registration on the landing raises it, "Welcome offer closed", and that a member's "welcome
-  offer is dropped", ending "for later launches" when the page stays for its welcome. `PremiumMoments`: info
-  "Milestone of <n> joined games reached; Home's card is up" and "Home's Premium card closed". Ids only. Tests
-  pin these as count plus fragment.
+  "Purchase <id> from the store is not the caller's to claim; left open", one line that a claim "lost a race;
+  retrying once" (`LostRace`'s, pinned as count plus "retrying once") and, since 2026-12-20, one that a purchase
+  is "on record" though its claim got "no answer" (pinned as count plus those two fragments); warning "Purchase
+  <id> of <product> refused for <user>", "Premium of <user> not settled", "Purchase <id> from the store not
+  claimed"; error "Purchase <id> of <product> not claimed for <user>"; and `.cache` debug for a state dropped for
+  a previous caller. `PremiumWelcome`: info when the offer is raised at launch, when a registration inside the
+  app leaves it to the next launch, when a registration on the landing raises it, "Welcome offer closed", and
+  that a member's "welcome offer is dropped", ending "for later launches" when the page stays for its welcome.
+  `PremiumMoments`: info "Milestone of <n> joined games reached; Home's card is up" and "Home's Premium card
+  closed". Ids only. Tests pin these as count plus fragment.
 
 ## Verification
 
@@ -199,3 +234,11 @@ the store and keep their own hint with the session's snapshots (`ListSnapshotSto
 - Not pinned by a test: a purchase that arrives by itself while the welcome offer is up; a milestone reached
   before the state was read; the "for later launches" ending of the welcome's log line; that a restore clears
   the refusals only after the store answered.
+- **2026-12-20, the merge review.** New in `PremiumStoreTests`: `aPurchaseLeftWaitingWasMadeHere`,
+  `aClaimWhoseAnswerWasLostIsReadBackBeforeAnyoneIsTold`, `theSessionsEndForgetsWhatWasRefused`; in
+  `PremiumStoreSettleTests`: `aPurchaseTheBackendTookWithoutAdoptingIsClaimedOnceASession`,
+  `aRenewalTheDeviceHoldsIsClaimedInsteadOfReadingTheRunOutRecord`,
+  `aPurchaseWhoseClaimIsOutIsNotClaimedASecondTime`. No test reads `isKnown` by name (its two readers are
+  views; the door's rule is `lilyTests/Premium/MemberMarkDoorTests.swift`), and none pins that the session's end
+  empties `claimed`. This entry was written from the sources: the merge gate was running on the tree, and
+  nothing was built or run for it.

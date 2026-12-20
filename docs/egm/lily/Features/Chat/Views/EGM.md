@@ -269,7 +269,12 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   (2026-12-10; a static, so the rule is tested without the view), a
   `ListState` of `myGroups.isInitialLoad`, `myGroups.groups.isEmpty` and `myGroups.loadFailed`: the rows whenever
   Mine holds a room (the snapshot of the last run included, from the first frame); a `LoadingSpace` only before
-  the first answer with no snapshot; else the "no rooms" lines, which say the load failed when it did. A reload
+  the first answer with no snapshot; else the "no rooms" lines, which say the load failed when it did (until
+  2026-12-20; since the owner's rework an empty list draws nothing under the inbox row, which is then the whole
+  list and needs no words: the line "No group chats yet. Join a group to start one." and its Explore button are
+  gone, with `AppBranding.Chats.noRooms` and `noRoomsAction`; a failed load still says so, the private
+  `loadFailed`, one line of `AppBranding.Home.groupsLoadFailed` in `.subheadline`, `.secondary`, and a pull
+  reloads). A reload
   over an empty or failed answer changes nothing on screen (until 2026-12-10 the place followed
   `myGroups.isLoading` and drew a `ProgressView` through every load over an empty list). The three cross with
   `arrivalFade(on: roomsState)` (`lily/Core/UI/Layout/ArrivalFade.swift`), keyed by the state, never the rooms.
@@ -769,7 +774,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `inbox.loadIfStale()`. Both roots present `NewGroupChatSheet` from the compose button (2026-12-01).
   `[ConversationList.swift:ConversationList]` refresh runs `myGroups.reload()`,
   `inbox.reload()`; the alert runs `makeChatHistoryClearer().clear(group)`; the no-rooms button writes
-  `navigation.selectedTab = .explore`. Navigation: `openInbox()`, `open(chat:)`, `selectedConversation`, the
+  `navigation.selectedTab = .explore` (until 2026-12-20, when the button went: the list writes no tab now).
+  Navigation: `openInbox()`, `open(chat:)`, `selectedConversation`, the
   `chatPath` binding, `NavigationLink` values (profiles, tournament, group info, inbox, event).
 - `[ChatView.swift:ChatView]` `viewModel.appear()` on task, `cancel()` on disappear, `sceneDidEnterBackground()` on
   `.background`, `loadHistory()`; builds `ViewerHero(logger:)` and `ComposerGiveBack()`; `hidesTabBarOnCompact()`;

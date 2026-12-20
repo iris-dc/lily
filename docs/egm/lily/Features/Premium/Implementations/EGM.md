@@ -88,3 +88,8 @@ run, both in memory for previews, UI tests and `-mock-events` runs (`PremiumWiri
   refuses to serve, and runs with a signed build and `TEST_RUNNER_STOREKIT_OUT=<directory>` (the command is in
   `docs/notes/premium.md`).
 - No test calls `StoreKitPremiumPurchaser.manage()`: it needs a window scene and the system's sheet.
+- Since the merge review of 2026-12-20 the same file holds a second suite that runs in every gate,
+  `StoreKitPremiumPurchaserOfflineTests`: what the adapter decides without a store
+  (`aPlanTheStoreWasNeverAskedForCannotBeBought`: a plan the store was never asked for is
+  `.premium(.unavailable)`). The gated suite keeps `theStoreOffersBothPlansInOrderWithTheirTrial` and
+  `aPurchaseCarriesTheAccountsTokenAndIsHeldUntilItEnds`.

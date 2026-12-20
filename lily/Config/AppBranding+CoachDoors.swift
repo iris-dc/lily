@@ -13,9 +13,18 @@ nonisolated extension AppBranding.Coaches {
     /// The ways into coaching: the card that stands first on Find and the row on the profile.
     enum Door {
         static var title: String { Find.becomeTitle }
-        /// The card's one line, and the profile row's.
+        /// The profile row's line.
         static var message: String { localized("Set your sports, prices and hours. You approve every booking.") }
-        static var start: String { localized("Start in 2 minutes") }
+        /// The card on Find, for someone who has not thought of coaching here: a question, and what a coach's
+        /// page does for them.
+        static var cardTitle: String { localized("Are you a coach?") }
+        static var cardMessage: String {
+            localized("""
+            Create your coach page so players nearby can find you and book a session. \
+            You set the times and prices, and approve every request.
+            """)
+        }
+        static var start: String { localized("Become a coach") }
         static var notNow: String { Review.notNow }
         /// The profile's row once the caller is a coach.
         static var myCoaching: String { localized("My coaching") }

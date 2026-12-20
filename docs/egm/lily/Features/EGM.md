@@ -212,19 +212,24 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
 - Feedback: [`./Feedback/EGM.md`](./Feedback/EGM.md) - the contact form (reached from Settings when signed in, from
   the guest profile root otherwise): a question, feedback or bug report posted once to `POST /api/feedback`.
 - Premium: [`./Premium/EGM.md`](./Premium/EGM.md) - the subscription (2026-12-19): bought through the App Store
-  (StoreKit 2) under the caller's account token, claimed with Laurel (`POST /api/me/premium/apple`), who is Premium
-  read from Laurel (`GET /api/me/premium`), once a session at the end of the shell's sync and again once the
-  record on file ran out. Later the same day
-  it got its screens, with nothing locked behind it: the offer (`PaywallScreen` over `PaywallViewModel`: a story
-  of three pages, the plans at the store's own prices, the welcome with the member's number), raised once over
-  the shell for an account that registered on this device, after the interests page (`PremiumWelcome`, drawn by
-  the root), and as the shell's one cover from Profile's card, from Home's card (`PremiumMoments`: an ended
-  subscription once, thanks at the 10th, 25th, 50th and 100th joined game) and from another member's chip; the
-  founding member's mark, a ring and a chip on the caller's profile and on another person's
-  (`UserProfile.premium`); "Manage subscription", which raises the store's own page; and a note on the
-  delete-account page. Behind `AppConfig.FeatureFlags.premium`, off in Release. Other features hold three of
-  its protocols: Shell `PremiumSettling` and `WelcomeOffering` (`ShellSync.Premium`), Events `GameJoinNoting`
-  (`EventDetailViewModel`); Profile, People and Shell mount its views.
+  (StoreKit 2) under the caller's account token, claimed with Laurel (`POST /api/me/premium/apple`), who is
+  Premium read from Laurel (`GET /api/me/premium`), once a session at the end of the shell's sync and again once
+  the record on file ran out with no purchase owed. Later the same day it got its screens, with nothing locked
+  behind it: the offer (`PaywallScreen` over `PaywallViewModel`: a story of three pages, the plans at the store's
+  own prices, the welcome with the member's number), raised once over the shell for an account that registered on
+  this device, after the interests page (`PremiumWelcome`, drawn by the root), and as the shell's one cover from
+  Profile's card, from Home's card (`PremiumMoments`: an ended subscription once, thanks at the 10th, 25th, 50th
+  and 100th joined game) and from another member's chip; the founding member's mark, a ring and a chip on the
+  caller's profile and on another person's (`UserProfile.premium`); "Manage subscription", which raises the
+  store's own page; and a note on the delete-account page. Since the owner's rework of 2026-12-20 the offer is
+  the plans, with one page of what Premium adds ahead of them (`PaywallAdvantagesView` over
+  `PremiumAdvantage.all`) only where the app approached the caller or they asked what the mark is
+  (`PremiumOffer.explainsPremium`: the welcome offer, a milestone, another member's mark); Profile's card and
+  Home's ended-subscription card open on the plans; the story of three pages is gone, and the mark's word is
+  "Premium", nothing saying "Founding member" any more. Behind `AppConfig.FeatureFlags.premium`, off in Release.
+  Other features hold three of its protocols: Shell `PremiumSettling` and `WelcomeOffering`
+  (`ShellSync.Premium`), Events `GameJoinNoting` (`EventDetailViewModel`); Profile, People and Shell mount its
+  views.
 - Moderation: removed 2026-11-08 (owner decision: the app never prompts to accept terms) — the folder held only
   the terms gate (`TermsSheet`, `TermsViewModel`); reporting and blocking live in Groups, the sign-up agreement
   footnote in SignIn, the legal reading screens in Profile.

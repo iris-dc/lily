@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The small sheet behind another member's chip: who is a founding member, one line of why, and the way to the
+/// The small sheet behind another member's chip: who has Premium, one line of what it is, and the way to the
 /// offer. It is as tall as what it says, measured, so no empty glass hangs under the button. Closing it by the
 /// button leads on; a swipe just closes it.
 struct MemberMarkSheet: View {
@@ -16,9 +16,9 @@ struct MemberMarkSheet: View {
             HStack(spacing: DesignTokens.Spacing.md) {
                 PremiumMark()
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    Text(Copy.isMember(name))
+                    Text(Copy.hasPremium(name))
                         .font(LilyTheme.Fonts.cardTitle)
-                    Text(Copy.membersKeepGrowing)
+                    Text(Copy.whatPremiumIs)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

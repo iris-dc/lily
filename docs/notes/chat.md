@@ -957,3 +957,11 @@ status code also settles the last transport checkpoint).
   a row) still reaches the popup, where the next person may meet it; the two notification openers do hold their
   failures back.
   **Verification: the merge gate of 2026-12-18.**
+
+- **Chats with no rooms says nothing (2026-12-20, the owner: "let's remove 'No group chats yet. Join a group to
+  start one' along with the 'Explore' button. It's redundant").** `ConversationList` draws nothing under the inbox
+  row for an empty answer; a load that failed still says so in a line, and a pull reloads. The two strings left
+  `AppBranding.Chats` and the catalog. The Chats tab with rooms was captured after the reboot and is unchanged
+  (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots/round2-1/21-chats.png`); the empty tab has no capture (the mock caller always has rooms), and
+  `LilyChatTests` (25) pass.
+

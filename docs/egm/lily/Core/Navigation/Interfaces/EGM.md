@@ -50,7 +50,8 @@ stands (`PlaceKeeping`). Before the wave each such screen navigated unchecked, o
   looks at [`PlaceKeeping.swift:StandingPlace.pane`].
 - Of the sheets over the tabs only the profile's is part of the place (until 2026-12-20; since then the shell's
   Premium cover is too: `ShellPlaceKeeper.stand()` sets `isUnderProfile` while `navigation.premiumOffer` is not
-  `nil`, so an answer that arrives under the offer opens nothing; the field kept its name and its doc comment).
+  `nil`, so an answer that arrives under the offer opens nothing; the field kept its name, and its doc comment
+  names both: "the profile sheet, or the Premium offer's cover").
   Any other sheet or cover that came up during the wait leaves the place standing, and the page is pushed under
   it: nothing leaks, and the caller finds the page when the sheet closes. Known and left as it is
   [`PlaceKeeping.swift:StandingPlace.isUnderProfile`,

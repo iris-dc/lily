@@ -48,6 +48,18 @@ struct AppNavigationPremiumTests {
         #expect(navigation.premiumOffer == nil)
     }
 
+    /// "See my profile", then a notification's page before the cover has gone: the page wins, and no profile is
+    /// raised over it.
+    @Test func aPageShownWhileTheCoverGoesTakesTheProfilesPlace() async {
+        await navigation.offerPremium(.profile)
+        navigation.closePremiumOffer(showingProfile: true)
+
+        navigation.openFromNotification("page")
+        navigation.premiumOfferDidDismiss()
+
+        #expect(!navigation.isProfilePresented)
+    }
+
     @Test func seeMyProfileRaisesTheProfileOnceTheCoverHasGone() async {
         await navigation.offerPremium(.profile)
 

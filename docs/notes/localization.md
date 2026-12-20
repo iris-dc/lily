@@ -596,3 +596,12 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   calls `AppBranding.Coaches.PlayerPacks.sessionsFor(_:price:)` and `left(_:of:)` under a scoped Polish and
   Spanish and checks the count's form and both arguments' places.
   **Owed.** A native read of the three new keys, with the rest of the round's.
+- **Premium and the rework after it (2026-12-19 and 2026-12-20).** The catalog went from 1,318 to 1,369 keys with
+  the subscription: the offer's plans, what Premium adds, the welcome, the cards on Profile and Home, the sheet
+  behind a subscriber's chip, the delete page's note, the Premium errors, and the coach card's new words ("Are you
+  a coach?", its two sentences, "Become a coach"). Two older keys left ("Start in 2 minutes", "No group chats yet.
+  Join a group to start one."). "iskra" and "Premium" are brand words and stay as they are in every language; the
+  chip's "Premium" is not a key. `%lld days free` carries plural forms; the percent in "Save %@" is worded by the
+  locale outside the key. All of it was written by me in the registers the catalog already keeps (ru, uk, fr
+  formal; es, pl informal; pt European formal) and is **owed a native read** in six languages.
+

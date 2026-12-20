@@ -14,8 +14,6 @@ struct ConversationList: View {
     /// The room awaiting the caller's word on a clear; `nil` while nothing is asked.
     @State private var clearing: SportGroup?
 
-    private typealias Copy = AppBranding.Chats
-
     private var myGroups: MyGroupsStore { dependencies.myGroups }
 
     var body: some View {
@@ -60,8 +58,11 @@ struct ConversationList: View {
             LoadingSpace()
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, DesignTokens.Spacing.lg)
-        case .empty, .failed:
-            noRooms
+        case .failed:
+            loadFailed
+        case .empty:
+            // The inbox row above is the whole list: an empty one needs no words.
+            EmptyView()
         }
     }
 
@@ -77,19 +78,14 @@ struct ConversationList: View {
         }
     }
 
-    /// Nothing to chat in yet: the way out is a group, and groups are found on Explore.
-    private var noRooms: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(myGroups.loadFailed ? AppBranding.Home.groupsLoadFailed : Copy.noRooms)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if !myGroups.loadFailed {
-                Button(Copy.noRoomsAction) { dependencies.navigation.selectedTab = .explore }
-                    .lilyGlassButton(sizing: .fitted, labelColor: .lilyInk)
-            }
-        }
-        .padding(.horizontal, DesignTokens.Layout.screenMargin)
-        .padding(.vertical, DesignTokens.Spacing.lg)
+    /// The rooms could not be read: said in a line, and a pull reloads.
+    private var loadFailed: some View {
+        Text(AppBranding.Home.groupsLoadFailed)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, DesignTokens.Layout.screenMargin)
+            .padding(.vertical, DesignTokens.Spacing.lg)
     }
 }
 

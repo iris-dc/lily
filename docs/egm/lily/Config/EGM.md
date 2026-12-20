@@ -637,8 +637,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   read by `CoachesSegment.title(waiting:)`, `lily/Features/Coaches/Models/CoachesSegment.swift`); with
   `Coaches.Door` (`lily/Config/AppBranding+CoachDoors.swift:AppBranding.Coaches.Door`, the card that stands
   first on Find and the profile's row: `title`, which is `Find.becomeTitle`, `message` "Set your sports, prices
-  and hours. You approve every booking.", the card's line and the row's, `start` "Start in 2 minutes", `notNow`,
-  which is `Review.notNow`, and for a coach's row `myCoaching` "My coaching" with `myCoachingSubtitle`
+  and hours. You approve every booking.", the card's line and the row's, `start` "Start in 2 minutes" (until
+  2026-12-20: since then `message` is the profile row's line alone, the card reads `cardTitle` "Are you a
+  coach?" over `cardMessage`, two sentences on what a coach's page does, and `start` is "Become a coach"),
+  `notNow`, which is `Review.notNow`, and for a coach's row `myCoaching` "My coaching" with `myCoachingSubtitle`
   "Requests, sessions and your hours"); and it extends `Coaches.Become` with the copy of the three pages the
   flow gained: the first, `introTitle` "How coaching works" over four statements, each a title and a line
   (`introOfferTitle` with `introOfferMessage`, `introHoursTitle` with `introHoursMessage`, `introApproveTitle`
@@ -1801,7 +1803,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
     the cards, the mark and the delete page's note. `name` ("iskra Premium": the brand, built from
     `AppBranding.name` and not localized) and `member` ("Founding member"). The story: `welcomeKicker` ("Welcome
     to iskra"), `storyMarkTitle` / `storyMarkBody`, `storyFirstTitle` / `storyFirstBody`, `storyGrowTitle` /
-    `storyGrowBody`. The plans: `plansTitle`, `monthly`, `yearly`, `planPicker`, `perMonth` ("a month"),
+    `storyGrowBody` (this copy as it stood until the rework of 2026-12-20, next entry). The plans:
+    `plansTitle`, `monthly`, `yearly`, `planPicker`, `perMonth` ("a month"),
     `perYear` ("a year"), `byTheMonth(_ price: String)` ("%@ a month"), `saving(_ percent: Int)`, `freeDays(_
     days: Int)`, `startTrial`, `subscribe`, `thenYearly(_:)`, `thenMonthly(_:)`, `billedYearly(_:)`,
     `billedMonthly(_:)`, `restore`, `unavailable`, `tryLater`, `pending`. After a purchase: `welcomeTitle`,
@@ -1819,19 +1822,55 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
     `Layout.premiumHeroMark` 132 (the mark at the head of the story and of the welcome), `premiumCardMark` 44
     (in a card and in the sheet behind a member's chip), `premiumRingWidth` 2 and `premiumRingGap` 4 (the ring a
     member's avatar wears and its distance from the avatar), `premiumGlyphScale` 0.42 (the glyph's share of its
-    mark), `premiumDot` 7 and `premiumDotCurrent` 20 (a dot of the story and the long one of the page in view),
+    mark), `premiumDot` 7 and `premiumDotCurrent` 20 (a dot of the story and the long one of the page in view;
+    the three dot tokens went with the story on 2026-12-20, next entry),
     `memberMarkSheetHeight` 180 (the height the sheet behind a member's chip opens at, until its content has
     been measured) and `premiumChipTapRoom` 9 (how far a member's chip that is a button takes taps above and
     below itself: a chip is lower than a finger).
   - `AccessibilityIdentifiers+Premium.swift`
     [`lily/Config/AccessibilityIdentifiers+Premium.swift:AccessibilityIdentifiers.premiumOffer`], 22 literals:
-    the offer (`premium-offer`, on its root container, `premium-close`, `premium-continue`, `premium-skip`,
-    `premium-plan-picker`, `premium-price`, `premium-buy`, `premium-restore`,
+    the offer (`premium-offer`, on its root container, `premium-close`, `premium-continue`, `premium-skip`
+    until 2026-12-20, `premium-plan-picker`, `premium-price`, `premium-buy`, `premium-restore`,
     `premium-terms`, `premium-privacy`), the welcome (`premium-welcome`, `premium-see-profile`,
     `premium-done`), Profile's card and the chip (`profile-premium`, `premium-member-chip`), Home's card
     (`home-premium-card`, `home-premium-open`, `home-premium-close`), the sheet behind a member's chip
     (`member-mark-sheet`, `member-mark-open`) and the delete page's note (`deletion-premium-note`,
     `deletion-premium-manage`).
+- **2026-12-20, the rework of the Premium offer and three other pieces of copy** (owner's request; no file
+  added or removed here, the directory still holds 163).
+  - `AppBranding.Premium` [`lily/Config/AppBranding+Premium.swift:AppBranding.Premium`], 48 members (47 since
+    the merge review the same day: `comeBack`, "Come back", went, the ended-subscription card on Home opening
+    with `seePlans` like Profile's card). Nothing
+    says "Founding member" any more: `member` is the brand's word "Premium", built in code and not localized,
+    like `name`. The story's six strings gave way to what Premium adds, a title and a line each, read by
+    `PremiumAdvantage.all`: `advantageMarkTitle` ("A Premium mark on your profile") / `advantageMarkBody`,
+    `advantageNewTitle` ("New Premium features first") / `advantageNewBody`, `advantageSupportTitle` ("You keep
+    iskra growing") / `advantageSupportBody`; `welcomeKicker` stays. New: `seePlans` ("See plans", the
+    advantages' button and the line of Profile's card for a caller who is no member), `hasPremium(_ name:
+    String)` ("%@ has iskra Premium") and `whatPremiumIs` ("Premium is iskra's subscription."), the two lines
+    of the sheet behind another member's chip. Reworded: `welcomeTitle` ("Welcome to iskra Premium"),
+    `milestoneBody` ("Thank you for playing. See what Premium adds.") and `lapsedBody` ("Subscribe again to get
+    Premium back."). Removed: `storyMarkTitle` / `storyMarkBody`, `storyFirstTitle` / `storyFirstBody`,
+    `storyGrowTitle` / `storyGrowBody`, `proceed`, `skip`, `cardOffer`, `isMember(_:)` and
+    `membersKeepGrowing`. Five members still read copy that stood: `close`, `terms`, `privacy`, `notNow`, `done`.
+  - `DesignTokens+Premium.swift` [`lily/Config/DesignTokens+Premium.swift:DesignTokens.Symbols.premiumNew`,
+    `DesignTokens.Layout.premiumLeadMark`]: `Symbols.premiumNew = "gift.fill"` and `premiumSupport =
+    "leaf.fill"` (filled like the spark, after the screenshots of 2026-12-20; outlines first), the marks of the
+    second and third advantage beside the spark; `Layout.premiumLeadMark` 96, the mark
+    over the list of what Premium adds, which leaves the page to the list. Gone with the story's dots:
+    `Opacity.premiumDotRest`, `Layout.premiumDot` and `premiumDotCurrent`. `premiumHeroMark` (132) is the mark
+    at the head of the welcome alone now.
+  - `AccessibilityIdentifiers+Premium.swift`
+    [`lily/Config/AccessibilityIdentifiers+Premium.swift:AccessibilityIdentifiers.premiumAdvantages`], still 22
+    literals: `premium-advantages` (the list of what Premium adds) came, `premium-skip` went;
+    `premium-continue` is the advantages' button to the plans.
+  - `AppBranding.Coaches.Door` [`lily/Config/AppBranding+CoachDoors.swift:AppBranding.Coaches.Door`]: new
+    `cardTitle` ("Are you a coach?") and `cardMessage` (two sentences: a coach's page lets players nearby find
+    and book you; you set the times and prices and approve every request), the card on Find; `start` reads
+    "Become a coach" ("Start in 2 minutes" before); `message` is the profile row's line alone.
+  - `AppBranding.Chats` [`lily/Config/AppBranding+Inbox.swift:AppBranding.Chats`]: `noRooms` ("No group chats
+    yet. Join a group to start one.") and `noRoomsAction` are gone: an empty list of rooms says nothing under
+    the inbox row ([Chat Views](../Features/Chat/Views/EGM.md)).
 
 ## Invariants
 
@@ -2478,3 +2517,19 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `ErrorMessageMapper+Premium.swift`; `scripts/l10n-check.py` (in `./scripts/ci.sh lint`) holds every literal to
   one key, and the new strings owe a native read (`docs/notes/premium.md`). Nothing was built or run for this
   entry: it was written from the sources.
+- **2026-12-20, the rework.** The catalog still stands at 1,369 keys: 11 added and 11 removed against `044be1d`,
+  none changed (recounted the same way). Added: the two lines of the first advantage, "See plans", "Welcome to
+  iskra Premium", the two reworded lines of Home's card, the two lines of the member's sheet, and the coach
+  door's "Are you a coach?", its message and "Become a coach". Removed: the six strings that said "founding
+  member" (the mark's word, the card's line, the welcome's title, the sheet's title, the story's first line and
+  Home's milestone line), the story's first title, Home's old lapsed line, "Members keep iskra growing.", "Start
+  in 2 minutes" and "No group chats yet. Join a group to start one.". `PaywallViewModelTests` reads
+  `PremiumAdvantage.all` (so the six advantage strings) without naming a word; the UI walks mirror "A Premium
+  mark on your profile", "Choose your plan", "See plans", "Welcome to iskra Premium", "Marta has iskra Premium"
+  and "Are you a coach?" by hand. No test reads `premiumNew`, `premiumSupport` or `premiumLeadMark` by name.
+  Written from the sources; lint, the unit tests, the walks and the captures followed after a reboot the same
+  day (`docs/notes/premium.md`, last section).
+- **2026-12-20, the merge review.** The catalog stands at 1,368 keys: "Come back" went with
+  `AppBranding.Premium.comeBack`, so against `044be1d` it is 11 added and 12 removed, none changed (recounted
+  with Python's `json` against `git show HEAD:lily/Localizable.xcstrings`). Written from the sources while the
+  merge gate ran on the tree: nothing was built, linted or run for this entry.

@@ -6,8 +6,6 @@ nonisolated extension AppBranding {
 
     /// The Chats tab: the inbox row, the caller's rooms and the states around them.
     enum Chats {
-        static var noRooms: String { localized("No group chats yet. Join a group to start one.") }
-        static var noRoomsAction: String { AppBranding.exploreTitle }
         static var guestMessage: String { localized("Sign in to see your chats, invites and event reminders.") }
         /// The split view's detail before a conversation is chosen (regular widths).
         static var pickConversationTitle: String { localized("Pick a conversation") }

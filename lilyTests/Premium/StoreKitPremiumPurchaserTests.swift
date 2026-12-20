@@ -62,9 +62,13 @@ struct StoreKitPremiumPurchaserTests {
         await purchaser.finish(receipt)
         #expect(try await purchaser.plans().allSatisfy { $0.trial == nil }, "the trial was taken")
     }
+}
 
+/// What the adapter decides without a store, so it runs in every gate.
+@MainActor
+struct StoreKitPremiumPurchaserOfflineTests {
     @Test func aPlanTheStoreWasNeverAskedForCannotBeBought() async {
-        let purchaser = StoreKitPremiumPurchaser(logger: logger)
+        let purchaser = StoreKitPremiumPurchaser(logger: SpyLogger())
 
         await #expect(throws: AppError.premium(.unavailable)) {
             _ = try await purchaser.purchase(PremiumSamples.monthly, for: UUID())

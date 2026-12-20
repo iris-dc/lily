@@ -456,7 +456,12 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   `LilyTheme.Fonts.cardTitle`) over `Door.message` (`.subheadline`, `.secondary`), then the private `buttons`:
   `Door.start` ("Start in 2 minutes"), a fitted `lilyProminentButton` at the regular control size under
   `coachBecome`, and `Door.notNow`, a fitted `lilyGlassButton` in ink under `coachDoorNotNow`
-  [`lily/Config/AccessibilityIdentifiers+CoachDoors.swift:coachDoorCard`].
+  [`lily/Config/AccessibilityIdentifiers+CoachDoors.swift:coachDoorCard`]. Redesigned 2026-12-20 (the owner's
+  rework): the signature and the three identifiers stand, and everything on the card is centred, the glyph beside
+  the question, then the words, then the buttons: `Door.cardTitle` ("Are you a coach?", `LilyTheme.Fonts.cardTitle`) over
+  `Door.cardMessage` (`.subheadline`, `.secondary`, centred), then `CardButtonsRow(alignment: .center)` with
+  `Door.start` ("Become a coach") as `lilyCardButton(.primary)` and `Door.notNow` as `lilyCardButton()`; the
+  column takes the card's width. `Door.title` and `Door.message` are no longer drawn here.
 - `[lily/Features/Coaches/Views/CoachCard.swift:CoachCard]`: `(coach: Coach, distance: String? = nil, now: Date =
   .now)`, reading `\.dynamicTypeSize`; a `GlassCard`: an `AvatarCircle` of the initials of `coach.shownName`
   (`DesignTokens.Layout.coachCardAvatar`, 64) with that name (`LilyTheme.Fonts.cardTitle`), the headline
@@ -1014,7 +1019,11 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   per `CoachIntroStatement.allCases` ([`../Models/EGM.md`](../Models/EGM.md)), the stack one container under
   `coachWizardIntro`; a card is a `GlassCard` with an `.iconColumn` `Label`: the statement's `symbolName` in
   `Color.lilyAccent` beside its `title` (`LilyTheme.Fonts.itemTitle`) over its `message` (`.subheadline`,
-  `.secondary`), one combined element. The file is named for the flow, the type is `CoachIntroPage`.
+  `.secondary`), one combined element. The file is named for the flow, the type is `CoachIntroPage`. Since
+  2026-12-20 the private `CoachIntroCard` is gone: the page draws the shared `StatementCard(symbol:
+  statement.symbolName, title: statement.title, message: statement.message)`
+  (`lily/Core/UI/Components/StatementCard.swift`, the same make, which the Premium offer draws too;
+  [Components](../../../Core/UI/Components/EGM.md)).
 - `[lily/Features/Coaches/Views/CoachWizardPreviewPage.swift:CoachPreviewPage]` (2026-12-11): `(wizard:
   CoachWizardModel, onCancel: () -> Void)`, the flow's last step, `CoachWizardStep.preview`: a
   `WizardStepScaffold(wizard:step:fadesIntoBar: true, onCancel:)` around, for `wizard.preview()`,
@@ -2603,6 +2612,19 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   `coachDoorNotNow`. `.accessibilityElement(children: .contain)` precedes the card's identifier. The card
   decides nothing: it calls `onStart` or `onNotNow`
   [`lily/Features/Coaches/Views/CoachDoorCard.swift:CoachDoorCard.buttons`].
+- `[lily/Features/Coaches/Views/CoachDoorCard.swift:CoachDoorCard.body]` (2026-12-20, the redesign): the card
+  speaks to someone who has not thought of coaching here: a question ("Are you a coach?"), what a coach's page
+  does for them in two sentences, the start of the flow ("Become a coach") and "Not now". Everything is centred:
+  the mark beside the question (a `Label` in the card's title font; over it at first, which made the card 209 pt
+  tall against 145 before, so it moved the same day), the words, then the buttons; the accent stays on the mark,
+  beside the ink, and the mark is hidden from accessibility. The buttons are a card's (`CardButtonsRow(alignment: .center)`, the start
+  `lilyCardButton(.primary)`): side by side while they fit, one under the other, centred, where they do not.
+  What stood on 2026-12-11 still holds: the start keeps `coachBecome`, the card is `coachDoorCard`, "Not now"
+  `coachDoorNotNow`, `.contain` precedes the card's identifier, and the card decides nothing. The quiet row
+  under the list keeps the door's own name ("Coach on iskra", `Find.becomeTitle`) and the profile's row that
+  name over `Door.message`, neither of which this card shows any more
+  [`lily/Config/AppBranding+CoachDoors.swift:AppBranding.Coaches.Door.cardTitle`,
+  `AppBranding.Coaches.Door.cardMessage`].
 - `[lily/Features/Coaches/Views/CoachCard.swift:CoachCard.header]`: the avatar stands beside the name, the
   headline and the rating (an `HStackLayout`), and over them at the accessibility type sizes
   (`typeSize.isAccessibilitySize`: a `VStackLayout`), where a column beside a fixed circle would hold two words a
@@ -3581,7 +3603,10 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   of the walk like the others: the shared chrome, `fadesIntoBar: true`, the step's title
   (`AppBranding.Coaches.Become.introTitle`, "How coaching works") and no caption. `.accessibilityElement(
   children: .contain)` precedes `coachWizardIntro`
-  [`lily/Features/Coaches/Views/CoachWizardIntroPage.swift:CoachIntroCard`].
+  [`lily/Features/Coaches/Views/CoachWizardIntroPage.swift:CoachIntroCard`]. Since 2026-12-20 each card is the
+  shared `StatementCard`, drawn as the private card was (the mark's column, the combined element), so the page
+  reads as before [`lily/Features/Coaches/Views/CoachWizardIntroPage.swift:CoachIntroPage.body`,
+  `lily/Core/UI/Components/StatementCard.swift:StatementCard`].
 - `[lily/Features/Coaches/Views/CoachWizardPreviewPage.swift:CoachPreviewPage.body]` (2026-12-11): the last
   look draws the coach as a player will find them with the views that will draw them: `CoachCard`, Find's own
   card, and `CoachPricesSection`, a coach page's prices, over `wizard.preview()`, the `Coach` the draft would
@@ -6348,8 +6373,9 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   words ("9 reviews", where it read "(9)") and holds the word "Rating" once; the picker opens on Find and
   offers a guest My sessions too, and
   nobody who is no coach Coaching; an unreviewed coach reads "New"; since 2026-12-11 the way into coaching
-  stands first, as a card over the search field that says "Coach on iskra", and no row repeats the door under
-  the list while it does; from slice Y4 until then the walk ended on the last row asking a guest to
+  stands first, as a card over the search field that says "Coach on iskra" ("Are you a coach?" since
+  2026-12-20, when the card was redesigned; the quiet row and the profile's row still read "Coach on iskra"),
+  and no row repeats the door under the list while it does; from slice Y4 until then the walk ended on the last row asking a guest to
   sign in and opening no flow, which the next test walks now), since 2026-12-11
   `testNotNowPutsTheCardAwayForTheRowUnderTheList` ("Not now" puts the card away; the quiet row under the last
   coach is the one door from then on, and a guest who takes it is asked to sign in and gets no flow) and

@@ -110,6 +110,64 @@ struct PremiumStoreSettleTests {
         #expect(repository.claims == ["signed-3", "signed-9"], "the refused one is passed over")
     }
 
+    /// The backend may take a purchase without adopting it (an older one beside a running record): its answer
+    /// never runs as long as the receipt, and asking at every run would earn the same.
+    @Test func aPurchaseTheBackendTookWithoutAdoptingIsClaimedOnceASession() async {
+        repository.stateResult = .success(.premium(until: PremiumSamples.later))
+        repository.claimResult = .success(.premium(until: PremiumSamples.later))
+        purchaser.held = [PremiumSamples.receipt(id: 2, expires: PremiumSamples.muchLater)]
+
+        await store.settle()
+        await store.settle()
+        #expect(repository.claims == ["signed-2"])
+
+        store.sessionDidEnd()
+        await store.settle()
+        #expect(repository.claims == ["signed-2", "signed-2"], "another session asks for itself")
+    }
+
+    /// A record that ran out beside a renewal the device holds: the claim's answer is the state, and the caller
+    /// is never shown as no member in between.
+    @Test func aRenewalTheDeviceHoldsIsClaimedInsteadOfReadingTheRunOutRecord() async {
+        let clock = DateClock(PremiumSamples.now)
+        let store = PremiumStore(repository: repository,
+                                 purchaser: purchaser,
+                                 identity: identity,
+                                 logger: logger,
+                                 now: { clock.now })
+        repository.stateResult = .success(.premium(until: PremiumSamples.later))
+        await store.settle()
+        clock.now = PremiumSamples.later
+        repository.stateResult = .success(.lapsed(at: PremiumSamples.later))
+        repository.claimResult = .success(.premium(until: PremiumSamples.muchLater))
+        purchaser.held = [PremiumSamples.receipt(id: 2, expires: PremiumSamples.muchLater)]
+
+        await store.settle()
+
+        #expect(repository.stateCount == 1 && repository.claims == ["signed-2"])
+        #expect(store.state == .premium(until: PremiumSamples.muchLater))
+    }
+
+    /// The shell's run and the store's own word can meet on one purchase: the claim that is out is the only one.
+    @Test func aPurchaseWhoseClaimIsOutIsNotClaimedASecondTime() async throws {
+        try await store.load()
+        purchaser.held = [PremiumSamples.receipt(id: 7)]
+        store.listen()
+        repository.holdsRequests = true
+
+        let run = Task { await store.settle() }
+        await settle(until: { repository.isHolding })
+        purchaser.send(PremiumSamples.receipt(id: 7))
+        await drain()
+        let again = Task { await store.settle() }
+        await drain()
+        repository.releaseRequests()
+        await run.value
+        await again.value
+
+        #expect(repository.claims == ["signed-7"] && purchaser.finished == [7])
+    }
+
     @Test func aFailureIsLoggedAndTheNextRunTriesAgain() async {
         purchaser.held = [PremiumSamples.receipt()]
         repository.claimResult = .failure(.network)

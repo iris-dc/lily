@@ -1164,8 +1164,9 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
   waited for the entry to clear starts when the last of the two has gone: `.onChange(of: showsEntryPage)` calls
   `sync.interestsDidSettle(active:)`, where `.onChange(of: showsInterests)` did, so the interests page giving
   way to the offer settles nothing yet. The page's failures draw in the root's `.errorPopup`, above it. The
-  page's ways out (the bar's Close, the Close of a store with nothing to sell, Done) call
-  `premium.welcome.settle()`; "See my profile" calls it and raises the profile sheet
+  page's ways out (the bar's Close, the Close of a store with nothing to sell, Done and, since the merge review
+  of 2026-12-20, the screen's own close when the offer meets a member the backend already knew,
+  `PaywallViewModel.memberArrived()`) call `premium.welcome.settle()`; "See my profile" calls it and raises the profile sheet
   (`navigation.isProfilePresented = true`) over the shell that the going page uncovers
   [`lily/App/AppRootView.swift:AppRootView.showsWelcomeOffer`, `AppRootView.showsEntryPage`,
   `AppRootView.showProfileAfterWelcome()`].
@@ -1333,7 +1334,8 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
   session's snapshots once each for a signed-in user (the welcome's pending flag, not read with the flag off; the
   moments' record; a mock run keeps neither). In a build with Premium `finishWiring` starts the store's one
   listening task on the App Store's updates, for the app's lifetime, and every active run of the sync ends with
-  `PremiumStore.settle()`: one `GET /api/me/premium` a session (and again once the record on file ran out) and a
+  `PremiumStore.settle()`: one `GET /api/me/premium` a session (and again once the record on file ran out with
+  no purchase owed) and a
   `POST /api/me/premium/apple` per purchase the record does not reflect. `PremiumWiring.mock` logs under
   `.premium`, at info, the scene a launch asked for; the root's other Premium code logs nothing.
   `premiumDeletionNote` and `openPremiumFromProfile()` may raise the store's subscriptions page, and report to

@@ -184,7 +184,7 @@ before a submission.
 
 ## 2026-12-19, evening: what the screenshots showed
 
-A subagent judged thirteen screenshots of the offer on an iPhone 17 Pro (`/tmp/premium-shots-1`, the throwaway
+A subagent judged thirteen screenshots of the offer on an iPhone 17 Pro (`/tmp/premium-shots-1`, emptied by the reboot of 2026-12-20 and not kept; the throwaway
 `LilyPremiumTests+Shots`); what changed, and why:
 
 - **The billed amount is the large figure.** The plans led with a month of the yearly plan ("8,33 zł") and said
@@ -213,7 +213,7 @@ A subagent judged thirteen screenshots of the offer on an iPhone 17 Pro (`/tmp/p
   guest it is a plain chip, since a guest has no account to subscribe. The profile sheet's
   `\.memberMarkOpensOffer` moved onto the `NavigationStack` itself.
 
-The second set of screenshots (`/tmp/premium-shots-2`) was judged the same way: all six fixes held (the figure at
+The second set of screenshots (`/tmp/premium-shots-2`, lost the same way) was judged the same way: all six fixes held (the figure at
 the same height on both plans, to the pixel; the sheet 190 pt tall, 272 before; the card's icon and words on the
 rows' edges within 1.3 pt).
 
@@ -262,7 +262,8 @@ uninstalling the app: the binary carries its entitlements (`__TEXT,__entitlement
 `storekitd` still answers "iris.lily is not installed for development" and offers no products. Xcode's local test
 store serves an install Xcode itself made: the suite, and the purchase on a simulator, are to be run from Xcode
 (the scheme's Run action names `lilyTests/Premium/Premium.storekit`, on each Mac by hand). Until then `StoreKitPremiumPurchaser`
-is covered by reading and by the one test that needs no store.
+is covered by reading and by the one test that needs no store (which the gated suite held too, so it never ran
+in a gate; since 2026-12-20 it is `StoreKitPremiumPurchaserOfflineTests`, ungated).
 
 **Checks on the tree as it stood that evening** (2026-12-19, iPhone 17 Pro simulator, iOS 26.5): `ci.sh
 build-and-unit` (lint, the test build, 5,538 unit tests, no warning in `lily/`); UI `LilyPremiumTests` (six
@@ -300,7 +301,7 @@ what changed:
 - **The plans name what is sold**: "iskra Premium" over "Choose your plan" (guideline 3.1.2 asks for the
   subscription's name on the page; a Skip from the first story page had not shown it). A trial is spoken of only
   where the page can say its length (`buyTitle`, `billingNote`). Seen on the simulator
-  (`/tmp/premium-shots-4`).
+  (`/tmp/premium-shots-4`, lost with the reboot).
 - The ring and the chip arrive without motion under Reduce Motion; the chip and the delete page's note are one
   accessibility element each; `PremiumFailure` is `CaseIterable` and its copy is an exhaustive switch.
 - **Laurel**: signed data is verified without the revocation check first, so forged data on the anonymous route
@@ -315,4 +316,129 @@ holds are still claimed at launch without a tap); "once" in two UI walks is prov
 **Checks on the committed tree** (2026-12-20, same simulator): `ci.sh build-and-unit` (5,549 unit tests, no
 warning in `lily/`), `ci.sh lint`, UI `LilyPremiumTests` (six walks), `LilyProfileTests`, `LilyPeopleTests`.
 Laurel: `./gradlew build` (3,504 tests).
+
+## 2026-12-20, later: one page to buy on, and no "Founding member"
+
+**The owner, after the commit** (their words): "Let's standardize the screen of buying subscriptions, it should be
+the same from everywhere and simple for users. If user pressed to subscribe themselves, then we don't need to
+explain why subscription is needed, but instead let them pay right away easily. What we can do is to show in some
+cases like after user registration or after some milestones advantages of subscriptions (right now there are none,
+I'll add later) in a scrolling like way and offer to subscribe very easily. Also I don't quite like the idea of
+'Founding member' what is it? I offer additional functionality behind the paywall, so maybe let's change the
+naming."
+
+**What changed.**
+
+- **The plans are the one page a subscription is bought on**, wherever the offer was asked from
+  (`PaywallPlansView`, unchanged). Someone who asked to subscribe gets it at once: Profile's card
+  (`PremiumOffer.profile`) and "Come back" on Home's card after a subscription ran out (`.lapsed`).
+- **The story is gone** (`PaywallStoryView`, three swiped pages with Continue and Skip). Where the app approaches
+  the caller (`PremiumOffer.explainsPremium`: after a registration, Home's milestone card, another member's
+  chip) one page stands before the plans: `PaywallAdvantagesView`, the mark and "iskra Premium" over what Premium
+  adds, a card each (`StatementCard`, the coach flow's statement card made shared), scrolling once the list
+  outgrows the page, and one button, "See plans".
+- **The advantages are one list in one file**: `PremiumAdvantage.all` (a mark, a title, a line; copy in
+  `AppBranding.Premium`). The owner said there are none yet and will add them: the list holds what is true today
+  (the mark on the profile, new Premium features as they arrive, that Premium pays for the app), as a stand-in so
+  the page can be seen and judged. With the list empty every offer opens on the plans
+  (`withNothingToExplainEveryOfferOpensOnThePlans`).
+- **Naming** (my choice, the owner asked only for a change): the product stays "iskra Premium" and a subscriber
+  has "Premium"; "Founding member" is said nowhere. The chip reads "Premium" (the brand word, not translated), the
+  welcome "Welcome to iskra Premium", Profile's card "See plans", the sheet behind another member's chip "Marta has
+  iskra Premium" / "Premium is iskra's subscription.", Home's milestone card "Thank you for playing. See what
+  Premium adds.", and the card after a subscription ran out "Subscribe again to get Premium back." (it said
+  "Everything you use stays free", which stops being true the day something is locked). "You are member № 0042."
+  stays on the welcome. Laurel's wire and notes are untouched: nothing there names it to a user.
+- **Supersedes**, in the sections above: the story (B3) and its "Skip", the kicker's place, "Founding member"
+  wherever it is quoted, and "Become a founding member".
+
+**Checked when written:** `ci.sh lint` (SwiftLint strict, the l10n check at 1,369 keys, the shard check), and a
+type check of the three modules without a simulator: the app's `swiftc` invocation from the last good build log
+(`build/results/build.log`), run again with `-typecheck -whole-module-optimization` over the current file list,
+then the app's module emitted to a scratch folder and `lilyTests` and `lilyUITests` type-checked against it
+(`xcodebuild` itself cannot build with the service down: its asset catalog step asks for a simulator runtime, for
+a device build too). No error, no warning in `lily/`. **Not run:** the unit tests, the UI tests and every screenshot: on
+2026-12-20 the simulator runtime on this Mac was "unavailable, liblaunch_sim.dylib could not be opened"
+(CoreSimulatorService; the fix is a reboot, never `launchctl`). Nothing of this section was committed unverified.
+
+**After the owner's reboot, the same day.** `ci.sh build-and-unit` (5,551 unit tests, no warning in `lily/`); UI:
+`LilyPremiumTests` (six walks, rewritten for the new flow), `LilyCoachesTests` (14), `LilyCoachSetupTests` (15),
+`LilyProfileTests` (11), `LilyPeopleTests` (4), `LilyChatTests` (25), all passing; Premium and Coaches again on
+the final tree. Fourteen captures (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots/round2-1`, the three redrawn pages again in `round2-2`) were judged by a
+subagent that measured them:
+
+- The plans reached from Profile and through the advantages are one page, to the pixel. Nothing says "Founding
+  member". The coach flow's first page is unchanged by the shared `StatementCard`, to the pixel.
+- **What the captures changed on the advantages page:** a list of three left 142 to 172 pt of empty page over
+  the button, which read as a hole on the offer without the greeting, so a list shorter than the page now stands
+  in its middle (it scrolls from the top once it outgrows the page); the cards moved from the screen margin to
+  the detail margin, the button's own edge and the plans'; the second and third marks are filled like the spark
+  (`gift.fill`, `leaf.fill`; the outlines had half its ink).
+- **Left for the owner:** three advantages do not scroll, so nothing shows that the page does until more are
+  added; two-word last lines in two cards and on Home's milestone card.
+- **Found beside the round, not touched:** the corner profile button draws the caller's initial in the accent on
+  the maroon circle (about 2:1) and stands 10 pt right of the large title's edge once the name is known
+  (`ProfileCornerButton`, `AvatarCircle`'s initials take the toolbar's tint); Profile's "Activity" line breaks
+  early. Both predate Premium.
+
+## 2026-12-20: the review before the merge into `main`
+
+The owner asked for the round on `main` ("Let's commit it to main then"). Three reviewers read everything
+`main..staging` and the working tree would bring (the store; the screens and the wiring; the coach card, the shared
+components, Chats and the documentation), none finding a must-fix.
+
+**The store** (`PremiumStore`):
+
+- **A claim whose answer was lost is read back before anyone is told** (`claimAsked`): Laurel commits before it
+  answers, so "Premium isn't active yet" could follow a claim that had landed, and the buyer stood on the plans
+  as a member. The record is read once; when it runs as long as the purchase, the claim went through
+  (`aClaimWhoseAnswerWasLostIsReadBackBeforeAnyoneIsTold`).
+- **The offer ends on its welcome whenever the caller becomes a member under it** (`PaywallViewModel.memberArrived`,
+  from `PaywallScreen`'s `onChange` of `isMember`): a claim that the shell's run lands later, or a purchase someone
+  approved, no longer leaves a member on "Start free trial", where picking the other plan is a real plan switch.
+- **No purchase is claimed twice by itself**: a claim that is out (`claiming`) is skipped by the shell's run and by
+  the store's own word, and one the backend took in this session (`claimed`) is not handed over again, which a
+  purchase the backend takes without adopting (an older one beside a running record) was at every run.
+- **A renewal the device holds is claimed before a run-out record is re-read**, so the mark does not drop and
+  Home does not say "Your Premium has ended" for the length of the claim.
+- Tests that could not fail were repaired (the guest's join read a key nothing writes), and the session's end
+  clearing what was refused is pinned.
+
+**The rest**: three stray `*.swiftconstvalues` files of the manual type check were removed before they could be
+committed; `README.md`, `AGENTS.md`, `localization.md` and `design-and-ui.md` name Premium, the rework and the
+first centred card; the captures moved out of `/tmp`
+(`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots`). The coach card was captured at
+the largest type size and in French (`round2-3`): the question wraps beside its mark and the card grows with the
+type; the French words fit on three lines with both buttons side by side. **Still without a capture:** Chats with
+no rooms (the mock caller always has rooms).
+
+**The screens and the wiring** (third reviewer, same round):
+
+- **Nobody is drawn as "no member" before the backend has answered** (`PremiumStore.isKnown`): the state is read
+  at the end of the shell's run and nothing keeps it between launches, so a subscriber who opened Profile first saw
+  "See plans", and a tap sold them what they have. Profile's card is drawn once the state is known, and another
+  subscriber's chip is a way to the offer only then (`MemberMarkDoor`, the rule out of the view, with its cases).
+- **A member the backend already knew is not welcomed for a purchase they never made**: `memberArrived()` ends
+  the offer on its welcome only for the caller's own purchase (`boughtHere`, now set for a purchase left waiting
+  for approval too); for anyone else the offer closes.
+- **The buy page and the welcome scroll where they do not fit** (`ViewThatFits(in: .vertical)`): at the largest
+  type sizes the plain stack squeezed the billing line and pushed the links off the page. The three links stand
+  under each other where a row would break them inside their words: at the largest type size, and in Russian at
+  the default one. Captures: `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots/round2-5` (default, AccessibilityXXXL top and end, Russian); the default pages
+  are unchanged to the pixel.
+- **"Come back"** on the ended-subscription card read as the navigation's "Back" in five languages and is now
+  "See plans", which is what it opens.
+- `lowerShellSheets()` clearing "See my profile" is pinned (`aPageShownWhileTheCoverGoesTakesTheProfilesPlace`).
+
+**Left for the owner:** the direct routes to the plans (Profile's card, an ended subscription) say what is sold
+and for how much, not what Premium includes; guideline 3.1.2 wants a description on the route a reviewer takes,
+and the owner asked for no explanation there ("let them pay right away"). One quiet line or a "What Premium adds"
+link on the plans would settle it once there are real advantages to name.
+
+**The gate before the merge** (2026-12-20, 17:58 to 19:04, on the tree that was committed: the code's fingerprint
+is the same in its first and last line and after the commit): lint; the test build with no warning in `lily/`;
+5,563 unit tests; the Release build; the nine UI shards on three phone simulators (241 tests) and the iPad class
+(15), none failing. `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/gate/summary.txt`.
+A first run was stopped eight minutes in, for one more fix the contracts' check turned up (a purchase confirmed
+by the read-back was not finished with the store), so the gate ran on the final code.
 

@@ -44,7 +44,7 @@ final class LilyCoachesTests: LilyUITestCase {
         XCTAssertFalse(coachPane(.coaching).exists, "nobody who is no coach is offered Coaching")
         let card = app.descendants(matching: .any)[CoachDoorIDs.card]
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the way into coaching stands first, as a card")
-        XCTAssertTrue(card.staticTexts["Coach on iskra"].exists, "which says what it leads to")
+        XCTAssertTrue(card.staticTexts["Are you a coach?"].exists, "which asks who it is for")
         XCTAssertLessThan(card.frame.minY, app.textFields[CoachIDs.search].frame.minY, "over the search field")
 
         // The cards are lazy: one below the fold is in the tree only once a scroll reached it.

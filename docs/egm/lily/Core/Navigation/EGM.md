@@ -883,7 +883,9 @@ and to raise the profile once the cover has gone.
   lowered at once and the offer, `.memberMark`, is raised only after `profileDidDismiss()`),
   `anAskIsDroppedWhenTheSessionEndsWhileTheSheetGoesDown`, `aPageShownUnderTheCoverLowersIt` (a notification's
   page) and `seeMyProfileRaisesTheProfileOnceTheCoverHasGone` (asked for once). Not pinned: that a session's end
-  clears a cover that is up and the wish, and that `lowerShellSheets()` clears the wish. On a simulator
+  clears a cover that is up and the wish, and that `lowerShellSheets()` clears the wish (pinned since the merge
+  review of 2026-12-20 by `aPageShownWhileTheCoverGoesTakesTheProfilesPlace`: "See my profile", then a
+  notification's page before the cover has gone, and no profile is raised over the page). On a simulator
   `lilyUITests/LilyPremiumTests.swift` (`./scripts/ci.sh ui`) walks the cover:
   `testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark` (the profile sheet down, the cover up, and "See my
   profile" bringing the sheet back once the cover has gone), `testAnotherMembersMarkOpensItsSheetAndThenTheOffer`

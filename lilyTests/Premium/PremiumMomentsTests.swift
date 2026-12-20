@@ -127,12 +127,14 @@ struct PremiumMomentsTests {
 
         #expect(makeMoments().card == .milestone(games: 10), "what the device kept is read again")
 
+        let key = ListSnapshotKey(list: AppConfig.Lists.premiumMomentsSnapshot, userID: TestFixtures.user.id)
+        let kept = snapshots.load(PremiumMomentsRecord.self, for: key)
+        #expect(kept?.joinedGames == 10)
         first.sessionDidEnd()
         identity.currentUserID = nil
         #expect(first.card == nil)
         first.noteJoinedGame("game-11")
-        #expect(snapshots.load(PremiumMomentsRecord.self,
-                               for: ListSnapshotKey(list: AppConfig.Lists.premiumMomentsSnapshot, userID: nil)) == nil)
+        #expect(snapshots.load(PremiumMomentsRecord.self, for: key) == kept, "a guest's join counts for nobody")
     }
 
     @Test func aBuildWithoutPremiumCountsAndSaysNothing() async throws {

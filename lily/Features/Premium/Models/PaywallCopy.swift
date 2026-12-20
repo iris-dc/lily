@@ -1,21 +1,5 @@
 import Foundation
 
-/// One page of the offer's story.
-nonisolated struct PaywallStoryPage: Equatable, Sendable {
-    let title: String
-    let body: String
-
-    /// The story, read when asked so it follows the language.
-    static var all: [PaywallStoryPage] {
-        typealias Copy = AppBranding.Premium
-        return [
-            PaywallStoryPage(title: Copy.storyMarkTitle, body: Copy.storyMarkBody),
-            PaywallStoryPage(title: Copy.storyFirstTitle, body: Copy.storyFirstBody),
-            PaywallStoryPage(title: Copy.storyGrowTitle, body: Copy.storyGrowBody),
-        ]
-    }
-}
-
 /// A plan's words on the offer: its name in the picker, what its price is for, a month of it, what the button
 /// says and what is billed, each read off the plan the store gave, so nothing on the page names a price the store
 /// did not.

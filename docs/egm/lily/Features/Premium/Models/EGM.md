@@ -6,8 +6,9 @@ Source: `lily/Features/Premium/Models/`
 
 The value types of Premium, all `nonisolated` and `Sendable`: what the backend answers, what the store sells, a
 purchase as the store holds it, the token that ties a purchase to an account, where an offer was asked from, what
-Home's card says and remembers, and the words a plan is given on the offer (`PaywallCopy.swift`), each read off the
-plan the store gave.
+Home's card says and remembers, the words a plan is given on the offer (`PaywallCopy.swift`), each read off the
+plan the store gave, and, since 2026-12-20, the list of what Premium adds (`PremiumAdvantage`), which replaced
+the offer's story of three pages.
 
 ## Interface
 
@@ -23,8 +24,11 @@ plan the store gave.
   Int?`; `monthlyPrice: Decimal?`; `saving(against:) -> Int?`.
 - The plan's words (`lily/Features/Premium/Models/PaywallCopy.swift`, a `nonisolated extension PremiumPlan`):
   `name`, `periodNote: String?`, `breakdown: String?`, `trialLine: String?`, `buyTitle`, `billingNote: String?`. The
-  same file: `PaywallStoryPage` (`PaywallCopy.swift:PaywallStoryPage`; `Equatable`; `title`, `body`; `static var
-  all: [PaywallStoryPage]`) and `PremiumState.memberNumberText: String?`.
+  same file: `PremiumState.memberNumberText: String?`. `PaywallStoryPage`, one page of the offer's story, stood
+  in this file until 2026-12-20 (removed with the story).
+- `PremiumAdvantage` (`lily/Features/Premium/Models/PremiumAdvantage.swift:PremiumAdvantage`, 2026-12-20):
+  `Equatable, Identifiable`; `symbol`, `title`, `body`, each a `String`; `id` is the title; `static var all:
+  [PremiumAdvantage]`.
 - `PremiumReceipt` (`lily/Features/Premium/Models/PremiumReceipt.swift:PremiumReceipt`): `id: UInt64`, `productID`,
   `signedTransaction`, `expires: Date?`, `accountToken: UUID?`.
 - `PremiumPurchaseOutcome` (`PremiumReceipt.swift:PremiumPurchaseOutcome`): `.bought(PremiumReceipt)`, `.pending`,
@@ -35,7 +39,10 @@ plan the store gave.
   `Equatable, Codable`; `productID`, `accountToken`, `expires`, `isTrial`; `init(productID:accountToken:expires:
   isTrial: = false)`; `signed: String`; `init?(signed:)`.
 - `PremiumOffer` (`lily/Features/Premium/Models/PremiumOffer.swift:PremiumOffer`): `enum: String, Identifiable,
-  Hashable`; `.welcome`, `.profile`, `.milestone`, `.memberMark`, `.lapsed`; `id` is the raw value.
+  Hashable`; `.welcome`, `.profile`, `.milestone`, `.memberMark`, `.lapsed`; `id` is the raw value; since
+  2026-12-20 `var explainsPremium: Bool`.
+- `MemberMarkDoor` (`lily/Features/Premium/Models/MemberMarkDoor.swift:MemberMarkDoor`, 2026-12-20, the merge
+  review): a caseless `enum`; `static func isOpen(isSelf: Bool, isSignedIn: Bool, viewer: PremiumState?) -> Bool`.
 - `PremiumHomeCard` (`PremiumOffer.swift:PremiumHomeCard`): `Hashable`; `.lapsed(trial: Bool)`, `.milestone(games:
   Int)`.
 - `PremiumMomentsRecord` (`PremiumOffer.swift:PremiumMomentsRecord`): `Equatable, Codable`; `joinedGames = 0`,
@@ -73,8 +80,25 @@ plan the store gave.
   `billingNote` is one of four sentences (a year or a month; "Then ..." where `trialLine` exists, the plain
   charge otherwise) with the plan's `displayPrice`, `nil` for another period. So a plan whose trial is counted
   in months reads as a plan without one.
-- `PaywallStoryPage.all` is read when asked, so it follows the language; it has three pages
-  (`PaywallViewModelTests.theStoryStepsThroughItsPagesAndEndsOnThePlans`).
+- `PremiumAdvantage.all` (2026-12-20) is the one place the advantages are named, read when asked, so it follows
+  the language: three, each a mark of its own (`DesignTokens.Symbols.premium`, `premiumNew`, `premiumSupport`)
+  with a title and a line from `AppBranding.Premium` (the mark on the profile, new Premium features first,
+  keeping iskra growing). The titles differ, since the title is the `id`
+  (`PaywallViewModelTests.everyAdvantageHasAMarkATitleAndALineOfItsOwn`). An empty list means there is nothing
+  to explain, and the offer then opens on the plans ([ViewModels](../ViewModels/EGM.md)). Until 2026-12-20 the
+  same three statements were `PaywallStoryPage.all`, a page each.
+- `PremiumOffer.explainsPremium` (2026-12-20) says whether the offer first says what Premium adds: true where
+  the app approached the caller or they asked what the mark is (`.welcome`, `.milestone`, `.memberMark`), false
+  for someone who asked to subscribe or to come back (`.profile`, `.lapsed`), who gets the plans at once
+  (`PaywallViewModelTests.anAskToSubscribeOpensOnThePlans(offer:)`,
+  `anOfferTheCallerDidNotAskForSaysFirstWhatPremiumAdds(offer:)`).
+- `MemberMarkDoor.isOpen(isSelf:isSignedIn:viewer:)` (2026-12-20) says whether a subscriber's chip on a profile
+  is a way to the offer for whoever looks at it: only on someone else's profile, for a signed-in caller whose
+  own state the backend has answered and says no member (never a member, an ended subscription too). Before
+  that answer (`viewer` is `nil`) the chip is only a mark, so nobody is offered what they may already have; a
+  guest has no account to subscribe; a member and the caller's own profile need no door
+  (`MemberMarkDoorTests`, three tests). One reader, `UserProfileView.memberChip`
+  ([People Views](../../People/Views/EGM.md)).
 - `memberNumberText` pads the number with zeros to `AppConfig.Premium.memberNumberDigits` (4: "0042"), leaves a
   longer one as it is, and is `nil` without a number.
 - `PremiumOffer`'s raw value is the word the log names an offer by. `PremiumMomentsRecord` is a hint kept with the
@@ -88,10 +112,16 @@ plan the store gave.
 ## Side Effects
 
 None: pure values. `AccountToken` hashes with CryptoKit's `Insecure.MD5`, as a name, not as a secret. The words in
-`PaywallCopy.swift` are catalog lookups at access (`AppBranding.Premium`) and read `AppConfig.Premium`.
+`PaywallCopy.swift` and in `PremiumAdvantage.all` are catalog lookups at access (`AppBranding.Premium`); the
+first also read `AppConfig.Premium`.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/Premium/AccountTokenTests.swift`, `PremiumPlanTests.swift`,
   `RemotePremiumRepositoryTests.swift:PremiumWireTests`, `PaywallViewModelTests.swift:PaywallCopyTests`;
-  `PremiumMomentsTests.swift` reads and writes `PremiumMomentsRecord` through a snapshot store).
+  `PremiumMomentsTests.swift` reads and writes `PremiumMomentsRecord` through a snapshot store). Since 2026-12-20
+  `PremiumAdvantage.all` and `PremiumOffer.explainsPremium` are pinned in `PaywallViewModelTests` (the four tests
+  named above, with `withNothingToExplainEveryOfferOpensOnThePlans`); those were read in the sources, not run
+  for this entry. `MemberMarkDoor` is pinned by `lilyTests/Premium/MemberMarkDoorTests.swift`
+  (`aSignedInCallerWhoIsNoMemberIsLedToTheOffer`, `aMemberTheirOwnProfileAndAGuestSeeOnlyAMark`,
+  `aCallerTheBackendHasNotAnsweredForSeesOnlyAMark`), read the same way.

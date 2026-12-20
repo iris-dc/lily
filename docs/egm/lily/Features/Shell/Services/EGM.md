@@ -182,14 +182,15 @@ takes none of the first one's reads down.
 - `[ShellSync.swift:ShellSync.offerPushThenSettlePremium]` (2026-12-19): the run's last steps for the caller, on
   an active run alone: `offerAndRegisterPush()`, a cancellation check, then `premium?.store.settle()`, then
   `premium?.welcome?.dropIfMember()`, and only then `await explore`. Premium comes last because nobody waits for
-  it: the store reads the caller's state once a session (and again once the record on file ran out) and hands the
-  backend the purchases the App Store holds for them ([Premium State](../../Premium/State/EGM.md)); it never
-  throws and raises no popup. The welcome is told right after, with no check between the two: who is a member is
-  known by then, and a member is owed no welcome offer: what was kept for the next launch goes, and the page
-  that is up too, unless they subscribed on it ([Premium State](../../Premium/State/EGM.md)). An offer that
-  covered the entry and is dropped this way stops being due, and the root reports the entry clear as it does for
-  a closed page (`interestsDidSettle(active:)`). Without `premium` (a build without the feature) the step is
-  skipped.
+  it: the store reads the caller's state once a session (and again once the record on file ran out, since the
+  merge review of 2026-12-20 only where no purchase is owed: a renewal the device holds is claimed instead, and
+  its answer is the state) and hands the backend the purchases the App Store holds for them
+  ([Premium State](../../Premium/State/EGM.md)); it never throws and raises no popup. The welcome is told right
+  after, with no check between the two: who is a member is known by then, and a member is owed no welcome offer:
+  what was kept for the next launch goes, and the page that is up too, unless they subscribed on it
+  ([Premium State](../../Premium/State/EGM.md)). An offer that covered the entry and is dropped this way stops
+  being due, and the root reports the entry clear as it does for a closed page (`interestsDidSettle(active:)`).
+  Without `premium` (a build without the feature) the step is skipped.
 - `[ShellSync.swift:ShellSync.entryIsCovered]` (2026-12-19): the two places that asked `interests.isDue`
   above ask this instead: `offerAndRegisterPush()` sets `holdsPushOffer` to it, and `loadExploreIfStale(active:)`
   guards on it, also when `interestsDidSettle(active:)` calls it. So Explore's loads, with the position alert
@@ -213,9 +214,11 @@ takes none of the first one's reads down.
   `lists.loadExploreIfStale()` (skipped while the interests page is due). Since 2026-12-19 both are also skipped
   while the Premium welcome offer is due, and an active run in a build with Premium ends with
   `premium.store.settle()`: through `PremiumStore`, one `GET /api/me/premium` a session and another once the
-  record on file ran out, a read of what the App Store holds on the device, and one `POST /api/me/premium/apple` per purchase of the caller's that the record
-  does not reflect; nothing for a guest. The `dropIfMember()` that follows makes no request: for a member it may
-  save the welcome's pending snapshot as false and log one line, the conformer's (`PremiumWelcome`).
+  record on file ran out with no purchase owed (2026-12-20), a read of what the App Store holds on the device,
+  and one `POST /api/me/premium/apple` per purchase of the caller's that is owed (the record does not reflect
+  it, no claim of it is out, and the backend did not take it in this session); nothing for a guest. The
+  `dropIfMember()` that follows makes no request: for a member it may save the welcome's pending snapshot as
+  false and log one line, the conformer's (`PremiumWelcome`).
 - `[ShellSync.swift:ShellSync.interestsDidSettle]`, when active: `lists.loadExploreIfStale()` (asks for the position
   and may hit the backend), and `push.offerReminders()` when a run held the offer (may show the notification
   permission prompt, and registers the device on a grant).

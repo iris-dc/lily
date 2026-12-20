@@ -66,13 +66,15 @@ date in each section).
   `sharedTournamentsTitle`, `noSharedTournaments`, `loadFailedTitle`, `AppBranding.Groups.tryAgain`
   `[lily/Features/People/Views/UserProfileView.swift:UserProfileView]`.
 - **2026-12-19, the founding member's mark** (iskra Premium; the mark's views are
-  [Premium Views](../../Premium/Views/EGM.md)). `UserProfileView` gained `@State showsMemberMark` and
-  `wantsOffer`, reads `\.memberMarkOpensOffer` and `\.motion`, and presents `.sheet(isPresented: $showsMemberMark, onDismiss:
-  memberMarkDismissed) { MemberMarkSheet(name: viewModel.displayName) { … } }`. Private: `isMember` (in a build
-  with Premium: on the caller's own profile what the store knows, `dependencies.premium.store.isPremium`, on
-  anyone else's a loaded profile whose `premium` is true), `memberChip`, `openMemberMark()`,
-  `memberMarkDismissed()`. The header's `AvatarCircle` wears `.premiumRing(isMember)`, and for a member the chip
-  (`PremiumChip`, `premium-member-chip`) stands under the name, in a `VStack` with the `ScreenTitle`
+  [Premium Views](../../Premium/Views/EGM.md); since 2026-12-20 it is the subscriber's mark, its chip reading
+  "Premium": nothing says "Founding member" any more, and nothing in this view's code changed but its comments).
+  `UserProfileView` gained `@State showsMemberMark` and `wantsOffer`, reads `\.memberMarkOpensOffer` and
+  `\.motion`, and presents `.sheet(isPresented: $showsMemberMark, onDismiss: memberMarkDismissed) {
+  MemberMarkSheet(name: viewModel.displayName) { … } }`. Private: `isMember` (in a build with Premium: on the
+  caller's own profile what the store knows, `dependencies.premium.store.isPremium`, on anyone else's a loaded
+  profile whose `premium` is true), `memberChip`, `openMemberMark()`, `memberMarkDismissed()`. The header's
+  `AvatarCircle` wears `.premiumRing(isMember)`, and for a member the chip (`PremiumChip`, `premium-member-chip`)
+  stands under the name, in a `VStack` with the `ScreenTitle`
   `[lily/Features/People/Views/UserProfileView.swift:header]`,
   `[lily/Features/People/Views/UserProfileView.swift:memberChip]`.
 
@@ -118,7 +120,14 @@ date in each section).
   (no signed-in user: no account to subscribe). For a signed-in caller who is no member it is a plain-style
   button that takes taps `DesignTokens.Layout.premiumChipTapRoom` (9 pt) above and below the chip without taking
   that room in the header (the padding inside the label, the same amount negative outside)
-  `[lily/Features/People/Views/UserProfileView.swift:memberChip]`.
+  `[lily/Features/People/Views/UserProfileView.swift:memberChip]`. Since the merge review of 2026-12-20 the
+  rule is a type of its own: the chip is the button only where `MemberMarkDoor.isOpen(isSelf: viewModel.isSelf,
+  isSignedIn: sessionController.state.user != nil, viewer: premium.store.state)` says so, and a plain
+  `PremiumChip` for anyone else. What changed is the caller the backend has not answered for yet
+  (`premium.store.state == nil`): the chip was a button for them, and is only a mark now, so nobody is offered
+  what they may already have
+  `[lily/Features/Premium/Models/MemberMarkDoor.swift:MemberMarkDoor.isOpen(isSelf:isSignedIn:viewer:)]`
+  (`MemberMarkDoorTests`, `lilyTests/Premium/MemberMarkDoorTests.swift`).
 - **2026-12-19, the sheet first, then the offer.** A tap shows `MemberMarkSheet`; its button sets `wantsOffer`
   and lowers the sheet, and the sheet's `onDismiss` starts `Task { await navigation.offerPremium(.memberMark) }`
   only then, so the shell's cover is raised once the sheet has gone and a swipe leads nowhere. Where the page
@@ -157,9 +166,11 @@ date in each section).
 - **2026-12-19.** `./scripts/ci.sh ui`: `LilyPremiumTests.testAnotherMembersMarkOpensItsSheetAndThenTheOffer`
   (`lilyUITests/LilyPremiumTests.swift`): Marta's profile, reached from a game's people, shows the chip as a
   button once it answered; its tap shows "Marta is a founding member"; the sheet's button raises the offer, and
-  Close returns to her profile. No unit test covers the chip, the ring or the sheet: they are view code; the
-  route the chip takes inside the profile sheet is pinned at the navigation
+  Close returns to her profile (since 2026-12-20 the walk finds the chip by its label "Premium", reads "Marta has
+  iskra Premium" on the sheet, and steps from what Premium adds to the plans before it closes the offer). No unit
+  test covers the chip, the ring or the sheet: they are view code; the route the chip takes inside the profile
+  sheet is pinned at the navigation
   (`AppNavigationPremiumTests.anAskFromInsideTheProfileSheetWaitsForTheSheetToGo`,
   `lilyTests/Navigation/AppNavigationPremiumTests.swift`). Walked by no test: the plain chip of a member, of the
-  caller's own profile and of a guest, a swipe that closes the sheet, and the chip on a profile pushed inside
-  the profile sheet.
+  caller's own profile and of a guest, a swipe that closes the sheet, and the chip on a profile pushed inside the
+  profile sheet.

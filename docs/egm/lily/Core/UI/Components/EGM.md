@@ -60,6 +60,10 @@ no longer forces its section's change into one frame. The tap is the caller's to
 on the animation the caller names (`turn`) or flips where there is none. `ShowMoreControls` still runs its
 closures with animations off for every caller.
 
+Since 2026-12-20 (the owner's rework of the Premium offer): `StatementCard`, one plain statement on a glass
+card (a mark, a title and a line), shared by the become-a-coach flow's first page and the Premium offer's page
+of what Premium adds; and `CardButtonsRow` takes the alignment its stacked buttons line up by.
+
 ## Interface
 
 - Screen and aurora: `ContentScreen<Content: View>(content:)` [`lily/Core/UI/Components/ContentScreen.swift:ContentScreen`]
@@ -626,6 +630,16 @@ closures with animations off for every caller.
   One caller, `FoldedSessionsSection` ([Coaches Views](../../../Features/Coaches/Views/EGM.md)), which passes
   `.cardsSettle` where motion is allowed and `nil` otherwise. The chevron is the private `FoldChevron`
   [`lily/Core/UI/Components/FoldHeading.swift:FoldChevron`]. `ShowMoreControls` keeps its signature and its rule.
+- **2026-12-20, `StatementCard` and the row's alignment.** A new file, `StatementCard(symbol: String, title:
+  String, message: String)` [`lily/Core/UI/Components/StatementCard.swift:StatementCard`]: one plain statement
+  on a `GlassCard`, a `Label` in the `.iconColumn` style whose icon is the symbol in `Color.lilyAccent` and whose
+  title is the `title` (`LilyTheme.Fonts.itemTitle`) over the `message` (`.subheadline`, `.secondary`), the card
+  one accessibility element. Two callers: the become-a-coach flow's first page (`CoachIntroPage`, whose private
+  card of the same make it replaces; [Coaches Views](../../../Features/Coaches/Views/EGM.md)) and the Premium
+  offer's page of what Premium adds (`PaywallAdvantagesView`;
+  [Premium Views](../../../Features/Premium/Views/EGM.md)). `CardButtonsRow<Buttons: View>(alignment:
+  HorizontalAlignment = .leading, buttons:)` [`lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow`]
+  gained `alignment`; one caller passes it, `CoachDoorCard` with `.center`.
 
 ## Invariants
 
@@ -1338,6 +1352,15 @@ closures with animations off for every caller.
   the closure, as `FoldedSessionsSection` does for the session folds; the others change in one frame
   [`lily/Core/UI/Components/ShowMoreControls.swift:ShowMoreControls.body`,
   `lily/Features/Coaches/Views/FoldedSessionsSection.swift:FoldedSessionsSection.settling(_:)`].
+- **2026-12-20, `StatementCard`.** In a list of them the marks share one column (`.iconColumn`), so the titles
+  start on one line whatever a mark's width. The accent is on the mark; the title is ink and the line
+  `.secondary`, which wraps and never truncates (`fixedSize(horizontal: false, vertical: true)`). The card is
+  read aloud as one and carries no identifier: a caller names the list
+  [`lily/Core/UI/Components/StatementCard.swift:StatementCard.body`].
+- **2026-12-20, `CardButtonsRow.alignment`.** It is how the stacked buttons line up, where they do not fit side
+  by side: leading like a card's words by default, or centred on a card that centres them. Side by side nothing
+  changes: the `HStack` and its gap are as they were
+  [`lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow.body`].
 
 ## Side Effects
 
@@ -1430,6 +1453,7 @@ closures with animations off for every caller.
 - **2026-12-15 (improvements).** `FoldHeading` calls `onToggle` once per tap, with whatever transaction the
   tap carries, and overrides the animation of its chevron's change alone (`transaction(value:)`). It still
   holds no state [`lily/Core/UI/Components/FoldHeading.swift:FoldHeading.body`, `FoldChevron.body`].
+- **2026-12-20.** `StatementCard` holds no state and calls nothing; `CardButtonsRow` is as it was.
 
 ## Verification
 
@@ -1583,3 +1607,9 @@ closures with animations off for every caller.
   `fold-close-reduce-motion` (one frame holds it all). The walks that tap a heading
   (`LilyCoachBookingTests.testPastStandsFoldedAndACardsActionsAreOneFamily`,
   `testAClosedFoldLeavesThePageAtItsNewEnd`) read its accessibility value and its frame at rest.
+- **2026-12-20.** `StatementCard` and `CardButtonsRow.alignment` have no unit test: they are view code. The
+  card's two lists are reached by the UI walks that open the become-a-coach flow (the helper in
+  `lilyUITests/LilyUITestCase+CoachDoors.swift` waits for `coach-wizard-intro`) and by `LilyPremiumTests`
+  (`premium-advantages`), and the centred row stands on Find's door card, which `LilyCoachesTests` reads
+  (`./scripts/ci.sh ui`). Written from the sources; both were built, walked and captured after a reboot the same day
+  (`docs/notes/premium.md` and `coaches.md`, last sections).

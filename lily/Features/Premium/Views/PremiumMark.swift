@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The founding member's mark: a white spark on the app's maroon-to-accent fill, the fill every mark of the app
+/// The subscriber's mark: a white spark on the app's maroon-to-accent fill, the fill every mark of the app
 /// wears. `size` is its diameter.
 struct PremiumMark: View {
     var size: CGFloat = DesignTokens.Layout.premiumCardMark

@@ -40,7 +40,8 @@ and `nil` back. No file was added.
 - `nonisolated enum MockUserFixtures` `[lily/Features/People/Implementations/MockUserFixtures.swift:MockUserFixtures]`:
   `bio(of userID: String) -> String?`, the fixture bios by name (Marta, Jonas, Dev; Marta's is Laurel's contract
   sample's line), nothing for anyone else. Since 2026-12-19 also `isPremium(_ userID: String) -> Bool`: whether
-  the id is one of the fixture people who are founding members, Marta alone, by `MockGroupFixtures.memberID(for:)`
+  the id is one of the fixture people who are founding members (who have Premium, in the words of 2026-12-20),
+  Marta alone, by `MockGroupFixtures.memberID(for:)`
   `[lily/Features/People/Implementations/MockUserFixtures.swift:MockUserFixtures.isPremium]`.
 - `final class ConversationStarter: ConversationStarting` (2026-12-06)
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter]`: `init(repository: any
@@ -123,7 +124,8 @@ and `nil` back. No file was added.
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`,
   `[lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping.isStillCaller]`.
 - Mock profile and Premium (2026-12-19): `MockUserRepository.profile(userID:)` answers `premium:` true only for
-  another person whom `MockUserFixtures.isPremium` names, so a mock walk meets the founding member's mark on
+  another person whom `MockUserFixtures.isPremium` names, so a mock walk meets the founding member's mark (the
+  subscriber's mark, worded "Premium", since 2026-12-20) on
   Marta. The caller's own profile always answers false there: the mock caller's Premium is the Premium mock's
   (`MockPremiumRepository`), which this mock does not read; the caller's own profile page does not draw from
   this answer either, its mark follows the store (`UserProfileView.isMember`). `RemoteUserRepository` is unchanged: it decodes what

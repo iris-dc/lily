@@ -279,7 +279,8 @@ lily/
                  closed since 2026-12-13), and since 2026-12-13: OpenableCard (a card that is one button and carries
                  controls of its own over it, with CardControlsRoom), CardButtonStyle (lilyCardButton(_:) and
                  lilyCardIconButton(), the one family of buttons on a card, with a tap room that takes no layout
-                 room), CardButtonsRow (a card's buttons side by side while they fit), OutlinedMark
+                 room), CardButtonsRow (a card's buttons side by side while they fit), StatementCard (a mark, a title and a line on a
+                 card: the coach flow's first page and what Premium adds, 2026-12-20), OutlinedMark
                  (lilyOutlinedMark(), a status as a hairline outline that can wrap) and LineCapsule (the outline
                  both draw: a capsule round one line, one line's rounding round more; 2026-12-14, since when a
                  card's quiet controls are a plain fill inside that outline, never glass), FoldHeading (the heading a
@@ -465,16 +466,19 @@ lily/
                  number and the trial, and PremiumSource from the backend, PremiumClaim,
                  PremiumPlan with its period, trial and saving, PremiumReceipt and PremiumPurchaseOutcome, AccountToken: the UUID a
                  purchase is made under, MockPremiumTransaction: what the mock store signs, PremiumOffer: where an offer was asked
-                 from, with PremiumHomeCard and PremiumMomentsRecord: Home's card and what it remembers, PaywallCopy: the story's
-                 pages and a plan's words on the offer), Interfaces (PremiumRepository: the backend;
+                 from, with PremiumHomeCard and PremiumMomentsRecord: Home's card and what it remembers, PremiumAdvantage: what
+                 Premium adds, the one list the offer shows (2026-12-20, in place of the story's pages), PaywallCopy: a plan's
+                 words on the offer), Interfaces (PremiumRepository: the backend;
                  PremiumPurchasing: the store; PremiumSettling: what the shell asks; GameJoinNoting: a landed join, told by the event
                  detail; WelcomeOffering: whether the welcome offer covers the shell's entry), Implementations (RemotePremiumRepository,
                  StoreKitPremiumPurchaser over StoreKit 2, and the mock pair), State (PremiumStore: the backend's answer, buy, restore,
                  listen, settle, manage; PremiumWelcome: the offer made once to an account that registered on this device, after the
                  interests page; PremiumMoments: Home's card, an ended subscription once and a milestone of joined games), ViewModels
-                 (PaywallViewModel: the story, the plans read from the store, the purchase and the restore, the welcome), Views
-                 (PaywallScreen, the offer full screen, with PaywallStoryView, PaywallPlansView and PaywallWelcomeView; PremiumProfileCard
-                 on Profile; PremiumHomeCardView on Home; PremiumMark with PremiumChip and premiumRing, the founding member's mark;
+                 (PaywallViewModel: the advantages where the offer explains Premium, the plans read from the store, the purchase
+                 and the restore, the welcome), Views
+                 (PaywallScreen, the offer full screen, with PaywallAdvantagesView (PaywallStoryView until 2026-12-20),
+                 PaywallPlansView and PaywallWelcomeView; PremiumProfileCard
+                 on Profile; PremiumHomeCardView on Home; PremiumMark with PremiumChip and premiumRing, the subscriber's mark;
                  MemberMarkSheet behind another member's chip, with MemberMarkEnvironment; DeletionPremiumNote on the delete-account page)
     Groups/      Groups, invites, the account and moderation: Models (SportGroup with GroupKind and Counterpart (a direct
                  conversation is a group of kind direct), GroupMember,
