@@ -24,6 +24,10 @@ Since 2026-12-11 the Home overview shows the caller's next session with a coach 
 button, on every segment, while there is one (`HomeNextSession`, over the Coaches feature's `NextSessionCard` and
 `HomeNextSessionViewModel`, [Coaches Views](../../Coaches/Views/EGM.md) and
 [Coaches ViewModels](../../Coaches/ViewModels/EGM.md)).
+Since 2026-12-19 the shell root also presents the Premium offer, as its one full-screen cover, on
+`AppNavigation.premiumOffer` (`PaywallScreen`, [Premium Views](../../Premium/Views/EGM.md)), and the Home
+overview shows Premium's card above its lists while `PremiumMoments` has one (`PremiumHomeCardView`,
+[Premium State](../../Premium/State/EGM.md)).
 
 Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views/TabBarBareCircle.swift`, `lily/Features/Shell/Views/ProfileCornerButton.swift`,
 `lily/Features/Shell/Views/HomeTab.swift`,
@@ -77,7 +81,19 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `[MainTabView.swift:MainTabView.isShellUp]` `= showsContent && !dependencies.navigation.isLeavingShell`. The body
   ends with `.task(id: ReviewOccasion(isShellUp: isShellUp, candidateID: reviewPrompt.candidateID, isProfileUp:
   navigation.isProfilePresented, phase: scenePhase)) { guard scenePhase == .active else { return }; await
-  reviewPrompt.offerWhenFree(shellIsUp: isShellUp) }`.
+  reviewPrompt.offerWhenFree(shellIsUp: isShellUp) }`. Since 2026-12-20 (iskra Premium's review) the struct has
+  a fifth value, `isOfferUp: Bool`, after `isProfileUp`, and the task passes `isOfferUp: navigation.premiumOffer
+  != nil`.
+- `[MainTabView.swift:MainTabView.body]` (2026-12-19), the Premium offer: on the `TabView`, after the profile
+  sheet and before the review sheet, `.fullScreenCover(item: $navigation.premiumOffer, onDismiss:
+  dependencies.premiumOfferDidDismiss) { offer in PaywallScreen(viewModel:
+  dependencies.makePaywallViewModel(for: offer), language: language, onClose: {
+  dependencies.navigation.closePremiumOffer() }, onSeeProfile: {
+  dependencies.navigation.closePremiumOffer(showingProfile: true) }).errorPopup(dependencies.errorCenter) }`.
+  `AppNavigation.premiumOffer: PremiumOffer?` is the offer the cover is up for
+  (`lily/Core/Navigation/AppNavigation+Premium.swift`); the screen and its view model are the Premium
+  feature's (`lily/Features/Premium/Views/PaywallScreen.swift`, `AppDependencies.makePaywallViewModel(for:)` in
+  `lily/App/AppDependencies+Premium.swift`).
 - `[TabBarBareCircle.swift:TabBarBareCircle]` (2026-11-22, the owner-approved follow-up to the revert):
   `UIViewRepresentable` over `count: Int` (carried only so the representable's value changes with the count —
   SwiftUI skips `updateUIView` on an unchanged value, and the count change is the re-arm's one guaranteed
@@ -179,6 +195,12 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   change under `.content` swap nothing `[HomeOverview.swift:HomeOverview.slot]`. The card's coming, going and
   giving way to the next session animate on `.arrival`, keyed by the session's id, only while
   `motion.allowsMovement` (2026-12-11) `[HomeOverview.swift:HomeOverview.body]`.
+- `[HomeOverview.swift:HomeOverview.body]` (2026-12-19), Premium's card: under the next session's card and over
+  the segment's content, on every segment, `PremiumHomeCardView(card:onOpen:onClose:)`
+  (`lily/Features/Premium/Views/PremiumHomeCardView.swift`) with `.transition(.opacity)` while
+  `dependencies.premium.moments.card` answers one; `onOpen` is the private `openPremium(from:)`, `onClose`
+  `dependencies.premium.moments.close(card)`. Its coming and going animate on `.arrival`, keyed by the card,
+  only while `motion.allowsMovement` `[HomeOverview.swift:HomeOverview.openPremium]`.
 - `[HomeNextSession.swift:HomeNextSession]` (2026-12-11): `booking: Booking`, `moment: Date`, `viewModel:
   HomeNextSessionViewModel`. The Coaches feature's `NextSessionCard(booking:moment:onOpen:onMessage:)`
   (`lily/Features/Coaches/Views/NextSessionCard.swift`, the card My sessions opens with) at the screen margin
@@ -241,6 +263,8 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   task stay but the prompt never raises the sheet: the composition root builds it with `raisesPrompt` false
   unless `navigation.shows(.coaches)` (`lily/App/AppDependencies+Coaches.swift`).
 - `[MainTabView.swift:ReviewOccasion]` (2026-12-07): the prompt's task runs again whenever one of the four values
+  (five since 2026-12-20: also the Premium cover going up or down, `isOfferUp`, so the prompt held back under
+  the offer is asked again once the cover has gone)
   moved — the shell came up or went (`isShellUp`), the session the prompt would ask about changed
   (`ReviewPrompt.candidateID`: the bookings loaded, a session finished, one was asked about), the profile sheet
   went up or down, the scene changed phase — and the run before it is cancelled, which `ReviewPrompt` answers by
@@ -336,6 +360,32 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   down, because the reads run in `HomeLoads`' own task, and the new one waits for them and then reads what
   is stale. The view keeps no load code of its own
   [`lily/Features/Shell/Views/HomeView.swift:HomeView.body`, `lily/Features/Shell/Services/HomeLoads.swift:HomeLoads.loadIfStale(for:)`].
+- **2026-12-19, the shell's one cover.** The Premium offer has one presentation in the shell, here, on
+  `AppNavigation.premiumOffer`; Home's card, another member's chip and Profile's card ask for it through the
+  navigation and none presents it. The cover stands over the root's popup, so it mounts
+  `.errorPopup(dependencies.errorCenter)` itself (the topmost mount draws): a failed purchase draws over the
+  offer.
+  Both ways out go through the model: Close and Done call `closePremiumOffer()`; "See my profile" calls
+  `closePremiumOffer(showingProfile: true)`, and the profile sheet is raised by the cover's `onDismiss`, once
+  the cover has gone, never under it. That `onDismiss` is the composition root's `premiumOfferDidDismiss()`:
+  the navigation's, which raises the profile where it was asked for, then the welcome's `dropIfMember()`, so a
+  caller who subscribed under the cover is owed no welcome offer at the next launch. A third way down is the
+  navigation's own: `lowerShellSheets()` clears `premiumOffer`, so a page shown under the cover takes it down
+  and the same `onDismiss` runs. The view model is made by the cover's content for the offer in the binding, so
+  each showing starts at the story's first page. The view decides nothing about who is offered: the welcome
+  offer of a new account is the root's, drawn over the shell, not this cover
+  [`lily/Features/Shell/Views/MainTabView.swift:MainTabView.body`,
+  `lily/App/AppDependencies+Premium.swift:AppDependencies.premiumOfferDidDismiss()`,
+  `lily/Core/Navigation/AppNavigation+Premium.swift:AppNavigation.closePremiumOffer(showingProfile:)`].
+- **2026-12-19, Home's Premium card.** Drawn only while `PremiumMoments.card` is not `nil`, which the model
+  decides (a signed-in caller who is no member, an ended subscription before a milestone); the view adds no
+  rule. Opening the offer closes the card first (`moments.close(card)`), so the card has said its piece and
+  does not stand again behind the cover, then starts `Task { await navigation.offerPremium(.milestone) }` or
+  `.lapsed` by the card's kind (the navigation's one way up; with no profile sheet over Home the cover is raised
+  at once); the card's second button only closes it. Nothing is drawn for a guest, whose Home is the
+  sign-in prompt and whose record the model does not hold
+  [`lily/Features/Shell/Views/HomeOverview.swift:HomeOverview.openPremium`,
+  `lily/Features/Premium/State/PremiumMoments.swift:PremiumMoments.card`].
 
 ## Side Effects
 
@@ -382,6 +432,16 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   template glyph) when it holds our composite — synchronously inside the image callout; bounded find retries, no
   polling once found; logs one `.ui` warning when a search spends its budget with no bar; no network, disk or
   `UserDefaults` access.
+- Premium (2026-12-19): `[MainTabView.swift:MainTabView.body]` binds `AppNavigation.premiumOffer` (presenting
+  `PaywallScreen` with its own `.errorPopup`), builds a `PaywallViewModel` through
+  `dependencies.makePaywallViewModel(for:)` for the cover's content, and calls
+  `navigation.closePremiumOffer(showingProfile:)` and, from the cover's `onDismiss`,
+  `dependencies.premiumOfferDidDismiss()`, which may raise the profile sheet (the navigation's) and may clear
+  the welcome's pending snapshot with one log line (`PremiumWelcome.dropIfMember()`). What the offer does (the store's
+  products, its purchase sheet, the claim, its log lines) is the Premium feature's.
+  `[HomeOverview.swift:HomeOverview.body]` reads `dependencies.premium.moments.card` and calls
+  `PremiumMoments.close(_:)` (a snapshot write and one log line, the model's) and, in a `Task` of its own,
+  `navigation.offerPremium(_:)` (the cover raised). Neither view logs.
 - `[GuestSignInPrompt.swift:GuestSignInPrompt]`: presents `SignInSheet`, which mounts its own `.errorPopup`.
 - `[HomeView.swift:HomeView.body]`: `tournaments.replace` and `events.replace` are handed to the destinations as change
   callbacks that mutate the Home lists.
@@ -453,3 +513,14 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
 - **2026-12-18.** `lilyTests/Shell/HomeLoadsTests.swift` pins the reads; that `HomeView` hands its key to
   `homeLoads` is read in the source and walked by every UI test that opens Home.
   The merge gate of 2026-12-18.
+- **2026-12-19, Premium.** Unit: the card Home draws is pinned in `lilyTests/Premium/PremiumMomentsTests.swift`
+  and the offer's model in `PaywallViewModelTests.swift`; the cover, `openPremium(from:)` and the card's place
+  in the overview have no unit test: they are view code. UI, on the mock world (`./scripts/ci.sh ui`, the shard
+  of `LilyCoachSetupTests`), `lilyUITests/LilyPremiumTests.swift`:
+  `testTheTenthJoinedGameIsThankedOnHomeOnce` (`-mock-premium milestone`: after a join Home shows
+  `home-premium-card` with "10 games with iskra", and Not now closes it),
+  `testAnEndedTrialIsSaidOnHomeAndLeadsBackToTheOffer` (`-mock-premium lapsed`: "Your trial has ended", its
+  first button raises the offer, and after Close the card is gone from Home) and
+  `testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark` (the cover from the profile, and "See my profile"
+  raising the profile sheet after it). Asserted by no test: the card's place under the next session's card,
+  its fade, and the popup over the cover.

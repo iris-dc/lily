@@ -41,7 +41,10 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
   Explore's loads alongside, a cancellation guard between every step and nothing loaded for a signed-out visitor or
   an inactive phase; Explore's loads and the permission offer are held back while the interests page is due, and
   `interestsDidSettle(active:)` starts the one and makes the other when it goes, unless the app is in the
-  background),
+  background; since 2026-12-19, in a build with Premium, an active run ends with the caller's Premium
+  (`ShellSync.Premium`: `PremiumSettling.settle()`, the state once a session and the purchases the store holds,
+  then `WelcomeOffering.dropIfMember()`, a member being owed no welcome offer),
+  and the two are held back for the Premium welcome offer as for the interests page, `entryIsCovered`),
   and `TabBadgeRenderer` (the badged Chats glyph:
   `icon(symbol:count:glyphColor:badgeColor:)`, `nil` at zero, "99+" cap, one cached composite per count and colour;
   2026-11-12); since 2026-12-18 `HomeLoads` (`loadIfStale(for:)`: the session check, then the caller's games,
@@ -55,7 +58,8 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
   2026-12-07 it also mounts the Coaches feature's review sheet, once for the shell, on `ReviewPrompt.presented`
   (it goes down with the profile sheet, `AppNavigation.lowerShellSheets()`),
   runs the review prompt's task on every occasion that may make it due, and keeps the tab bar whole while
-  `AppNavigation.keepsTabBarWhole`),
+  `AppNavigation.keepsTabBarWhole`; since 2026-12-19 it presents the Premium offer as the shell's one cover, on
+  `AppNavigation.premiumOffer`, with a popup mount of its own),
   `TabBarBareCircle` (the UIKit seam keeping the minimized circle's mirrored glyph plain, so the unread count fades
   with the menu), `ProfileCornerButton` (the shared `.topBarLeading` control at
   the five stack roots, the Coaches root among them since 2026-12-06, initials or the person glyph, raising
@@ -67,5 +71,6 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
   create button's wizard through the shared `creationWizardPresenter` — a cover on compact, a form sheet otherwise;
   2026-11-14),
   `HomeOverview` (the segmented Events | Tournaments | Groups panes, one list at a time with a per-segment create
-  button, count line, empty and failed states, and pull-to-refresh of the visible segment alone; 2026-11-14), `ExploreTab` (`EventListView` with the
+  button, count line, empty and failed states, and pull-to-refresh of the visible segment alone; 2026-11-14; since
+  2026-12-19 Premium's card above the lists while `PremiumMoments` has one), `ExploreTab` (`EventListView` with the
   group and tournament carousels, reloading on `groupChanges` and `tournamentChanges`), `GuestSignInPrompt`.

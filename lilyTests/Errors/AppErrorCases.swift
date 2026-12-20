@@ -38,7 +38,7 @@ enum AppErrorCases {
         .offerHasPacks, .packNotFound, .packNotPending, .packNotActive, .packExhausted, .packIDReused,
         .tooManyPackRequests, .packActionFailed, .notYourPack,
         .unknown,
-    ]
+    ] + PremiumFailure.allCases.map(AppError.premium)
 
     /// Exhaustive on purpose: a new `AppError` case fails to compile here, the reminder to add it to `all` too.
     static func listed(_ error: AppError) {
@@ -73,6 +73,7 @@ enum AppErrorCases {
              .displayNameRequired, .proposalExists, .proposalNotFound, .bookingNotEnded,
              .offerHasPacks, .packNotFound, .packNotPending, .packNotActive, .packExhausted, .packIDReused,
              .tooManyPackRequests, .packActionFailed, .notYourPack,
+             .premium,
              .unknown:
             break
         }

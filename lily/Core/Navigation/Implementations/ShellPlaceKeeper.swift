@@ -20,7 +20,7 @@ final class ShellPlaceKeeper: PlaceKeeping {
                       tab: navigation.selectedTab,
                       path: navigation.shownPath,
                       pane: navigation.selectedTab == .coaches ? navigation.coachesSegment : nil,
-                      isUnderProfile: navigation.isProfilePresented)
+                      isUnderProfile: navigation.isProfilePresented || navigation.premiumOffer != nil)
     }
 
     func isStillCaller(at place: StandingPlace, orDrop what: String) -> Bool {

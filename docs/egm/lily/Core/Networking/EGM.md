@@ -26,7 +26,9 @@ packs against a Laurel without them shows no packs and no popup. Roll-out is sti
 - Children: [Interfaces](./Interfaces/EGM.md) (`APIClient`), [Models](./Models/EGM.md) (`APIRequest`, `APIError`,
   `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`),
   [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
-- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 89 cases (82 until Phase 4 of 2026-12-12,
+- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 92 cases since 2026-12-19 (Premium's
+  `PURCHASE_INVALID` → `.premium(.notVerified)`, `PURCHASE_NOT_YOURS` → `.premium(.notYours)`,
+  `PREMIUM_UNAVAILABLE` → `.premium(.unavailable)`); 89 until then (82 until Phase 4 of 2026-12-12,
   79 until that day, 78 on 2026-12-07, 76 before)
   whose raw values are Laurel's codes
   (`EVENT_NOT_FOUND`, `EVENT_FULL`, `ALREADY_JOINED`, `NOT_A_PARTICIPANT`, `HOST_CANNOT_LEAVE`, `NOT_HOST`,

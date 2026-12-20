@@ -31,11 +31,15 @@ struct ShellCommands: Commands {
         }
     }
 
-    /// Not under the interests page either: a wizard asked for there would pop up the moment it closes. Nor in a
-    /// shell on its way out under the landing.
+    /// Not under the interests page or a Premium offer either: a wizard asked for there would pop up the moment
+    /// it closes. Nor in a shell on its way out under the landing.
     private func inShell(_ action: (AppNavigation) -> Void) {
-        guard dependencies.sessionController.state.showsShell, !dependencies.interestsPrompt.coversShell,
-              !navigation.isLeavingShell else { return }
+        guard dependencies.sessionController.state.showsShell, !isCovered, !navigation.isLeavingShell else { return }
         action(navigation)
+    }
+
+    /// A page stands over the whole shell: the interests, the welcome offer, or the offer's cover.
+    private var isCovered: Bool {
+        dependencies.interestsPrompt.coversShell || dependencies.premium.welcome.isDue || navigation.premiumOffer != nil
     }
 }

@@ -53,7 +53,8 @@ struct SettingsScreen: View {
             FeedbackScreen(viewModel: dependencies.makeFeedbackViewModel())
         }
         .navigationDestination(isPresented: $isDeletePresented) {
-            DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())
+            DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel(),
+                                onManageSubscription: dependencies.premiumDeletionNote)
         }
     }
 

@@ -4,7 +4,7 @@ Source: `lily/Features/`
 
 ## Overview
 
-The fifteen user-facing features of iskra, one folder each, every folder split by layer
+The fifteen user-facing features of iskra (sixteen since 2026-12-19, with Premium), one folder each, every folder split by layer
 (`Models`, `Interfaces`, `Implementations`, `ViewModels`, `Views`, and where needed `State` and `Services`;
 Coaches, whose data layer came first on 2026-12-06, has had its first screens since slice Y2 of the same day:
 the tab, Find and a coach's page; since slice Y3 of 2026-12-07, booking: the schedule page, the request and
@@ -211,6 +211,20 @@ feature runs without a backend behind its mocks, and every feature has a unit-te
   reload, since Laurel orders them by it.
 - Feedback: [`./Feedback/EGM.md`](./Feedback/EGM.md) - the contact form (reached from Settings when signed in, from
   the guest profile root otherwise): a question, feedback or bug report posted once to `POST /api/feedback`.
+- Premium: [`./Premium/EGM.md`](./Premium/EGM.md) - the subscription (2026-12-19): bought through the App Store
+  (StoreKit 2) under the caller's account token, claimed with Laurel (`POST /api/me/premium/apple`), who is Premium
+  read from Laurel (`GET /api/me/premium`), once a session at the end of the shell's sync and again once the
+  record on file ran out. Later the same day
+  it got its screens, with nothing locked behind it: the offer (`PaywallScreen` over `PaywallViewModel`: a story
+  of three pages, the plans at the store's own prices, the welcome with the member's number), raised once over
+  the shell for an account that registered on this device, after the interests page (`PremiumWelcome`, drawn by
+  the root), and as the shell's one cover from Profile's card, from Home's card (`PremiumMoments`: an ended
+  subscription once, thanks at the 10th, 25th, 50th and 100th joined game) and from another member's chip; the
+  founding member's mark, a ring and a chip on the caller's profile and on another person's
+  (`UserProfile.premium`); "Manage subscription", which raises the store's own page; and a note on the
+  delete-account page. Behind `AppConfig.FeatureFlags.premium`, off in Release. Other features hold three of
+  its protocols: Shell `PremiumSettling` and `WelcomeOffering` (`ShellSync.Premium`), Events `GameJoinNoting`
+  (`EventDetailViewModel`); Profile, People and Shell mount its views.
 - Moderation: removed 2026-11-08 (owner decision: the app never prompts to accept terms) — the folder held only
   the terms gate (`TermsSheet`, `TermsViewModel`); reporting and blocking live in Groups, the sign-up agreement
   footnote in SignIn, the legal reading screens in Profile.

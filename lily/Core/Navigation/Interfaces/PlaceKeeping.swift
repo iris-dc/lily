@@ -14,7 +14,7 @@ struct StandingPlace: Equatable {
     /// The pane the Coaches root showed, where the caller stood on the Coaches tab; `nil` on any other, where
     /// that pane is nothing they look at.
     let pane: CoachesSegment?
-    /// Whether the profile sheet stood over the tabs.
+    /// Whether the profile sheet, or the Premium offer's cover, stood over the tabs.
     let isUnderProfile: Bool
 }
 

@@ -22,6 +22,10 @@ final class AppDependencies {
                                                             logger: logger)
     /// Where the contact form on Profile sends its messages; see `AppDependencies+Feedback.swift`.
     let feedbackRepository: any FeedbackRepository
+    /// The backend's and the store's side of Premium, and the caller's state, welcome and Home cards over them;
+    /// lazy like `coaches`. See `AppDependencies+Premium.swift`.
+    let premiumWiring: PremiumWiring
+    private(set) lazy var premium = makePremiumDependencies()
     /// Where the event screens report their taps; the root view flushes it when the app goes to the background.
     let interactionRecorder: any InteractionRecorder
     let locationService: any LocationService
@@ -85,6 +89,7 @@ final class AppDependencies {
          coachRepositories: CoachRepositories,
          pushRegistrar: any PushRegistrar,
          deviceRepository: any DeviceRepository,
+         premium: PremiumWiring? = nil,
          language: LanguageStore? = nil,
          currency: CurrencyStore? = nil,
          filterStores: FilterStores = FilterStores(),
@@ -104,11 +109,11 @@ final class AppDependencies {
         self.errorCenter = errorCenter
         self.authService = authService
         self.tokenProvider = tokenProvider
-        self.identity = identity
-        self.eventRepository = eventRepository
+        (self.identity, self.eventRepository) = (identity, eventRepository)
         (self.profileRepository, self.feedbackRepository) = (profileRepository, feedbackRepository)
         (self.interactionRecorder, self.coachRepositories) = (interactionRecorder, coachRepositories)
         (self.locationService, self.geocoder) = (locationService, geocoder)
+        premiumWiring = premium ?? .mock(identity: identity, logger: logger)
         self.sessionController = SessionController(authService: authService,
                                                    sessionStore: sessionStore,
                                                    errorCenter: errorCenter,
@@ -145,8 +150,10 @@ final class AppDependencies {
     private func finishWiring(recorder: any SessionObserver, expiry: (any SessionExpiryReporter)?) {
         navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)
         let observers: [any SessionObserver] = groups.sessionObservers + coaches.sessionObservers + packs.sessionObservers
+            + premium.sessionObservers
             + [navigation, inviteLinks, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
+        if AppConfig.FeatureFlags.premium { premium.store.listen() }
         wireBookingNotices()
         wireSessionExpiry(expiry)
     }
@@ -190,6 +197,7 @@ final class AppDependencies {
                                coachRepositories: repositories.coaches,
                                pushRegistrar: repositories.pushRegistrar,
                                deviceRepository: repositories.devices,
+                               premium: repositories.premium,
                                language: language,
                                currency: makeCurrencyStore(startsFresh: startsFresh, defaults: defaults, logger: logger),
                                filterStores: makeFilterStores(startsFresh: startsFresh, defaults: defaults, logger: logger),

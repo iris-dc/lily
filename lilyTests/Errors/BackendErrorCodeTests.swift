@@ -57,6 +57,8 @@ struct BackendErrorCodeTests {
         "OFFER_HAS_PACKS": .offerHasPacks, "PACK_NOT_FOUND": .packNotFound, "PACK_NOT_PENDING": .packNotPending,
         "PACK_NOT_ACTIVE": .packNotActive, "PACK_EXHAUSTED": .packExhausted, "PACK_ID_REUSED": .packIDReused,
         "TOO_MANY_PACK_REQUESTS": .tooManyPackRequests,
+        "PURCHASE_INVALID": .premium(.notVerified), "PURCHASE_NOT_YOURS": .premium(.notYours),
+        "PREMIUM_UNAVAILABLE": .premium(.unavailable),
     ]
 
     @Test func everyCodeMapsToItsCase() {
@@ -69,9 +71,9 @@ struct BackendErrorCodeTests {
                 == .termsRequired)
     }
 
-    /// Laurel's 96 codes (71, the coaches plan's 14, `DISPLAY_NAME_REQUIRED`, the contact plan's three for a new
-    /// time and the notes and its seven for session packs) are the enum's 89 less the retired `TERMS_REQUIRED`,
-    /// plus these eight; each falls to the fallback of the route it arrived on, as `REPORT_NOT_FOUND` (the
+    /// Laurel's 99 codes (71, the coaches plan's 14, `DISPLAY_NAME_REQUIRED`, the contact plan's three for a new
+    /// time and the notes, its seven for session packs and Premium's three) are the enum's 92 less the retired
+    /// `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived on, as `REPORT_NOT_FOUND` (the
     /// operator's per-report routes, which the app never calls) always has.
     @Test(arguments: codesWithoutACase)
     func laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose(code: String) {
@@ -82,7 +84,7 @@ struct BackendErrorCodeTests {
     }
 
     @Test func theEnumAndTheCodesWithoutACaseAreLaurelsList() {
-        #expect(BackendErrorCode.allCases.count == 89)
+        #expect(BackendErrorCode.allCases.count == 92)
         #expect(Set(Self.codesWithoutACase).isDisjoint(with: BackendErrorCode.allCases.map(\.rawValue)))
     }
 }

@@ -39,3 +39,7 @@ source files live at this level; the five subdirectories below hold them.
   whose success the view pushes as the chat on the profile's own stack (`openedConversation`).
 - Views: [./Views/EGM.md](./Views/EGM.md) - `PersonRow`, `SharedGroupRow`, `SharedEventRow`, `SharedTournamentRow`,
   `UserProfileView` with the pinned Message bar, the bio and the three shared sections.
+- Since 2026-12-19 (iskra Premium, [`../Premium/EGM.md`](../Premium/EGM.md)): `UserProfile.premium` (absent on
+  the wire reads as false), which the mock answers true for Marta; on a member's profile `UserProfileView` draws
+  the ring and the chip (on the caller's own by the Premium store's word, not the profile's), and for a signed-in
+  caller who is no member the chip is a button that opens a small sheet and then the Premium offer.

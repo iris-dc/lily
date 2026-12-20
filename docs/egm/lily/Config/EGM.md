@@ -39,6 +39,20 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   (`lily/Config/AppConfig+Coaches.swift`, 2026-12-06) and, 2026-12-11 (Phase 2), `AssociatedLinks`
   (`lily/Config/AppConfig+AssociatedLinks.swift`), `CoachLinks` and `QRCodes` (both
   `lily/Config/AppConfig+CoachContact.swift`), each with a bullet of its own below.
+- `Premium` (`lily/Config/AppConfig+Premium.swift:AppConfig.Premium`, 2026-12-19): `productIDs =
+  ["iris.lily.premium.yearly", "iris.lily.premium.monthly"]` (the plan a paywall leads with first; the same ids in
+  Laurel's `premium.apple.product-ids`, `lilyTests/Premium/Premium.storekit` and App Store Connect),
+  `monthsPerYear = 12`, `daysPerWeek = 7` (a trial counted in weeks, said in days), `milestones = [10, 25, 50,
+  100]` (the joined games at which Home thanks the caller, each once; nothing is counted past the last),
+  `momentInterval = 14 * .day` (the least time between two of Home's milestone cards) and
+  `memberNumberDigits = 4` (a member number is drawn with at least so many digits). The same file adds
+  `FeatureFlags.premium` (`AppConfig.Build.configuration != .release`: on in Debug and Staging, off in Release
+  while the subscription exists in the test store alone), `API.Paths.premium` (`/api/me/premium`) and
+  `premiumApple` (`/api/me/premium/apple`), `Lists.premiumWelcomeSnapshot = "premium-welcome"` (whether the
+  account registered on this device and has not seen the welcome offer yet) and `Lists.premiumMomentsSnapshot =
+  "premium-moments"` (what Home's Premium cards remember for the caller), and `LaunchArguments.mockPremium =
+  "-mock-premium"` (below). Readers: [Premium](../Features/Premium/EGM.md) and the composition root
+  (`lily/App/AppDependencies+Premium.swift`).
 - `Coaches` (`lily/Config/AppConfig+Coaches.swift:AppConfig.Coaches`, 2026-12-06): the limits mirrored from the
   coaches plan's knobs and request constraints, which the drafts and the mock both judge by: `headlineLength =
   1...80`, `aboutMaxLength = 1000`, `locationNameMaxLength` (= `Events.Creation.locationNameMaxLength`; the
@@ -260,7 +274,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   the mock events it serves two more games on the spot of an existing one, so a pin that stands for several
   things, and the pages of its panel, are walkable without a backend; without it the mock world has no such
   pin; `lily/Config/AppConfig+Events.swift:AppConfig.LaunchArguments.mockSharedVenue`, read by the composition
-  root's mock wiring, `lily/App/AppDependencies+Repositories.swift`). Value-taking: `-api-base-url`,
+  root's mock wiring, `lily/App/AppDependencies+Repositories.swift`). Value-taking: `-mock-premium` (`mockPremium`,
+  2026-12-19, declared in `lily/Config/AppConfig+Premium.swift`: with the mock data, the Premium scene a walk
+  would otherwise have to earn, `welcome`, `milestone` or `lapsed`; without it a mock run raises no offer by
+  itself; `lily/Config/AppConfig+Premium.swift:AppConfig.LaunchArguments.mockPremium`, read by
+  `AppDependencies.mockPremiumScene(from:)`, `lily/App/AppDependencies+Repositories.swift`), `-api-base-url`,
   `-mock-user-id`,
   `-app-language`, `-realtime-endpoint`, `-open-url` (2026-12-02, `lily/Config/AppConfig+GroupChats.swift`: a link
   the app is opened with, as a universal link would be, since a UI test cannot tap one; a group chat's invite
@@ -285,6 +303,12 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `lily/Features/Inbox/Models/InboxItem.swift:InboxItem.isVisible`,
   `lily/Features/Chat/Models/ChatTimeline.swift:ChatTimeline.Input.showsBookings`). `AppNavigation` takes the
   tabs the flags offer as `init(sleep:tabs:)`'s default, `AppTab.shown`, and answers `shows(.coaches)` from them.
+  `premium` (`lily/Config/AppConfig+Premium.swift`, 2026-12-19) is the one flag that is not plain `true`:
+  `AppConfig.Build.configuration != .release`. It is read by the composition root (the store listens and the
+  sync settles only with it; the welcome offer and Home's moments are built enabled by it;
+  `premiumDeletionNote`), as the default of `PremiumWelcome`'s and `PremiumMoments`' `isEnabled`, and by
+  `ProfileView` (the card, the ring and the chip) and `UserProfileView` (another member's ring and chip)
+  (`lily/Config/AppConfig+Premium.swift:AppConfig.FeatureFlags.premium`).
 - `Build` (`lily/Config/AppConfig+Build.swift:AppConfig.Build`): `enum Configuration: Sendable { debug, staging, release }`;
   `static let configuration` is `.debug` under `#if DEBUG`, `.staging` under `#elseif STAGING`, else `.release`: the one
   place that names the kind of build (Debug and Staging run from Xcode development-signed, Release alone is archived).
@@ -307,7 +331,7 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `snapshotFormatFileName = "format"`, `guestSnapshotName = "guest"`, the snapshot names (`events-upcoming`,
   `events-joined`, `events-past` (2026-11-25), `tournaments-upcoming`, `tournaments-mine`, `groups-mine`, `groups-discover`, `profile`,
   `groupEventsSnapshot(_:)`, `groupTournamentsSnapshot(_:)`; and, in `AppConfig+Coaches.swift`, `coach-mine` and
-  `coaches-find` since 2026-12-06 and `coach-reviews-asked` since 2026-12-07, and, in `AppConfig+CoachDoors.swift`, `coach-door` since 2026-12-11, above). `Location`: `mockCenter = Coordinate(52.5200, 13.4050)`,
+  `coaches-find` since 2026-12-06 and `coach-reviews-asked` since 2026-12-07, and, in `AppConfig+CoachDoors.swift`, `coach-door` since 2026-12-11, and, in `AppConfig+Premium.swift`, `premium-welcome` and `premium-moments` since 2026-12-19, above). `Location`: `mockCenter = Coordinate(52.5200, 13.4050)`,
   `fixTimeout = .seconds(8)`, `firstFixWait = .seconds(1.5)`, `fixTTL = .seconds(300)`, `failedFixTTL = .seconds(30)`.
   `Statistics`: `batchSize = 10`, `flushDelay = .seconds(30)`, `maxBuffered = 100`, `maxFilterTypes = 48`.
 - `Chat` (`lily/Config/AppConfig+Chat.swift:AppConfig.Chat`): `messageMaxLength = 2000`,
@@ -1770,6 +1794,44 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
     letter, and an ending may add three letters at most for the word still to be that name (`WrittenName`,
     `docs/egm/lily/Features/Coaches/Models/EGM.md`)
     [`lily/Config/AppConfig+CoachInvitation.swift:AppConfig.Coaches.nameStemsWholeUpTo`, `AppConfig.Coaches.nameEndingLimit`].
+- **2026-12-19, iskra Premium** (the why in `docs/notes/premium.md`). Four new files, each a `nonisolated
+  extension` or several; the directory holds 163 files, counted that day. `AppConfig+Premium.swift` is the
+  `Premium` bullet near the top of this section. The other three:
+  - `AppBranding.Premium` [`lily/Config/AppBranding+Premium.swift:AppBranding.Premium`]: the copy of the offer,
+    the cards, the mark and the delete page's note. `name` ("iskra Premium": the brand, built from
+    `AppBranding.name` and not localized) and `member` ("Founding member"). The story: `welcomeKicker` ("Welcome
+    to iskra"), `storyMarkTitle` / `storyMarkBody`, `storyFirstTitle` / `storyFirstBody`, `storyGrowTitle` /
+    `storyGrowBody`. The plans: `plansTitle`, `monthly`, `yearly`, `planPicker`, `perMonth` ("a month"),
+    `perYear` ("a year"), `byTheMonth(_ price: String)` ("%@ a month"), `saving(_ percent: Int)`, `freeDays(_
+    days: Int)`, `startTrial`, `subscribe`, `thenYearly(_:)`, `thenMonthly(_:)`, `billedYearly(_:)`,
+    `billedMonthly(_:)`, `restore`, `unavailable`, `tryLater`, `pending`. After a purchase: `welcomeTitle`,
+    `memberNumber(_ number: String)`, `seeProfile`. Profile: `cardOffer`, `manage`. Home: `milestoneTitle(_ games:
+    Int)`, `milestoneBody`, `seePremium`, `trialEndedTitle`, `premiumEndedTitle`, `lapsedBody`, `comeBack`.
+    Another member's mark: `isMember(_ name: String)`, `membersKeepGrowing`; its sheet's button reads
+    `seePremium` ("See Premium"), as Home's milestone card does. The delete page: `deletionWarning`. Seven
+    members read copy that stood: `proceed` and `skip` (`AppBranding.Interests`), `close`
+    (`AppBranding.Forms.close`), `terms` and `privacy` (`AppBranding.Moderation.termsLink`, `privacyLink`),
+    `notNow` (`AppBranding.Coaches.Review.notNow`, what closes Home's card) and `done` (`AppBranding.done`).
+  - `DesignTokens+Premium.swift` [`lily/Config/DesignTokens+Premium.swift:DesignTokens.Symbols.premium`,
+    `DesignTokens.Layout.premiumHeroMark`]: `Symbols.premium = "sparkle"` (the founding member's mark);
+    `Opacity.premiumDotRest` 0.3 (the story's dots other than the page in view) and `premiumCardNote` 0.85 (the
+    second line and the chevron of the offer's card on Profile, white over the mark's fill);
+    `Layout.premiumHeroMark` 132 (the mark at the head of the story and of the welcome), `premiumCardMark` 44
+    (in a card and in the sheet behind a member's chip), `premiumRingWidth` 2 and `premiumRingGap` 4 (the ring a
+    member's avatar wears and its distance from the avatar), `premiumGlyphScale` 0.42 (the glyph's share of its
+    mark), `premiumDot` 7 and `premiumDotCurrent` 20 (a dot of the story and the long one of the page in view),
+    `memberMarkSheetHeight` 180 (the height the sheet behind a member's chip opens at, until its content has
+    been measured) and `premiumChipTapRoom` 9 (how far a member's chip that is a button takes taps above and
+    below itself: a chip is lower than a finger).
+  - `AccessibilityIdentifiers+Premium.swift`
+    [`lily/Config/AccessibilityIdentifiers+Premium.swift:AccessibilityIdentifiers.premiumOffer`], 22 literals:
+    the offer (`premium-offer`, on its root container, `premium-close`, `premium-continue`, `premium-skip`,
+    `premium-plan-picker`, `premium-price`, `premium-buy`, `premium-restore`,
+    `premium-terms`, `premium-privacy`), the welcome (`premium-welcome`, `premium-see-profile`,
+    `premium-done`), Profile's card and the chip (`profile-premium`, `premium-member-chip`), Home's card
+    (`home-premium-card`, `home-premium-open`, `home-premium-close`), the sheet behind a member's chip
+    (`member-mark-sheet`, `member-mark-open`) and the delete page's note (`deletion-premium-note`,
+    `deletion-premium-manage`).
 
 ## Invariants
 
@@ -1786,7 +1848,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - `AppConfig` is only `static let` constants and pure `static func` builders (`lily/Config/AppConfig.swift:AppConfig`).
   `baseURL` is local only under `#if DEBUG && targetEnvironment(simulator)`; `sendsLocalUserHeader` and
   `LaunchArguments.isHonored` are `true` only under `#if DEBUG`; the four `FeatureFlags` are plain `true` in every
-  configuration; `Build.configuration` is `.release` only when neither `DEBUG` nor `STAGING` is set.
+  configuration (since 2026-12-19 a fifth, `premium`, is not: `Build.configuration != .release`);
+  `Build.configuration` is `.release` only when neither `DEBUG` nor `STAGING` is set.
   `LaunchArguments.value(following:in:)` returns `nil` when the flag is absent, is last, or the
   next argument starts with `flagPrefix`: a prefixed argument is a flag, never a value.
 - Limits mirror Laurel's, counted in UTF-16 units, so a draft that passes here never earns a 400: `Events.Creation`,
@@ -2067,6 +2130,16 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   [`lily/Config/AppBranding+Session.swift:AppBranding.Coaches.Session.awaitingClient(_:)`].
 - **2026-12-18.** The two waiting steps share one identifier, so a walk finds the line whoever is waited for
   [`lily/Config/AccessibilityIdentifiers+Session.swift:AccessibilityIdentifiers.sessionPageStep(_:)`].
+- **2026-12-19, Premium.** The product ids are a contract with Laurel and the store: `productIDs` names the same
+  two, in the same order, as Laurel's `premium.apple.product-ids` and `lilyTests/Premium/Premium.storekit`, and
+  the first is the plan the offer opens on. No price stands in this directory: every amount on the offer is the
+  store's string, handed to the copy as `%@` (`byTheMonth(_:)`, the four billing sentences), and the
+  member number is handed as text already padded (`memberNumber(_:)`). `saving(_:)` words the share by the
+  app's locale outside the key ("Save %@"), and `milestoneTitle(_:)` is one key with `%lld`, the four
+  milestones taking one plural form in every language the app ships. `-mock-premium` only matters with the mock
+  data, and `FeatureFlags.premium` is off in Release alone
+  [`lily/Config/AppConfig+Premium.swift:AppConfig.Premium.productIDs`,
+  `lily/Config/AppBranding+Premium.swift:AppBranding.Premium.saving(_:)`, `AppBranding.Premium.milestoneTitle(_:)`].
 
 ## Side Effects
 
@@ -2096,6 +2169,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - The files of Phase 4 (2026-12-12) add none either. One member reads the app's locale to word a number,
   `PlayerPacks.left(_:of:)` (`AppLocale.locale`, for the pack's size); nothing reads a clock, a pack's id or
   a coach's id is never logged from this directory, and the seven pack paths are strings built from two ids.
+- The files of 2026-12-19 (Premium) add none. One member reads the app's locale to word a number,
+  `AppBranding.Premium.saving(_:)` (the percent, `AppLocale.locale`); `FeatureFlags.premium` reads
+  `Build.configuration`, a value chosen at build time; nothing reads a clock, and the two Premium paths are
+  constants under `/api/me`.
 
 ## Verification
 
@@ -2386,3 +2463,18 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `PackRequestSentPageTests` read `alreadyYours`. No unit test reads `requestOut` by name. The catalog stands
   at 1,318 keys: 3 added and 2 removed against `5db53a9`, none changed (`docs/notes/localization.md`,
   2026-12-18). The merge gate of 2026-12-18.
+- **2026-12-19, Premium.** Read by name in the unit tests: `FeatureFlags.premium`
+  (`AppDependenciesPremiumTests.premiumIsSwitchedOffInARelease`), `LaunchArguments.mockPremium`
+  (`theMockPremiumSceneIsReadFromItsArgument`, `onlyTheWelcomeSceneOffersAMockRegistrationTheOffer`, both
+  `lilyTests/App/AppDependenciesPremiumTests.swift`), `Premium.productIDs` (`MockPremiumWorldTests`, the samples
+  of `lilyTests/Support/PremiumDoubles.swift`), `Premium.momentInterval` and
+  `Lists.premiumMomentsSnapshot` (`PremiumMomentsTests`). The two paths are pinned as literals by
+  `RemotePremiumRepositoryTests`; `PaywallCopyTests` reads the plan's copy in English ("Yearly", "a year", "8,33
+  zł a month", "7 days free", "Start free trial", the billing sentences) and the padded member number. No
+  test reads `milestones`, `memberNumberDigits`, `monthsPerYear`, `daysPerWeek`, `Lists.premiumWelcomeSnapshot` or a token of
+  `DesignTokens+Premium.swift` by name; the identifiers are mirrored by hand in `lilyUITests/LilyPremiumTests.swift`.
+  The catalog stands at 1,369 keys: 51 added against `b9fc6d9`, none removed or changed (recounted with
+  Python's `json` against `git show HEAD:lily/Localizable.xcstrings`), Premium's copy and the error copy of
+  `ErrorMessageMapper+Premium.swift`; `scripts/l10n-check.py` (in `./scripts/ci.sh lint`) holds every literal to
+  one key, and the new strings owe a native read (`docs/notes/premium.md`). Nothing was built or run for this
+  entry: it was written from the sources.

@@ -34,7 +34,7 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
    |          ErrorCenter / AppError . ContentFreshness / ChangeTracker / ListSnapshotStore (Caches/)
    |          AppLocale / localized(_:) . AppNavigation . LayoutMode and the shared SwiftUI components
    '- Features: Landing, SignIn, Shell -> Events, Create, Groups, GroupChats, Chat, Inbox, People, Tournaments,
-                Coaches, Profile, Interests, Feedback   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
+                Coaches, Profile, Interests, Feedback, Premium   (Views -> ViewModels -> Interfaces -> Implementations -> Laurel)
  scripts/ci.sh: lint, build, unit, release-build, ui, ui-ipad, all, build-and-unit, archive-products,
                 restore-products, ui-shard N|ipad, release-archive N   (GitHub Actions: build-and-unit,
                 release-build, archive-products, then restore-products and ui-shard in every shard job)
@@ -44,7 +44,8 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
 
 - lily (the app target): [`./docs/egm/lily/EGM.md`](./docs/egm/lily/EGM.md) - the whole app: `App` (composition
   root, the only place that knows concrete types), `Config` (every constant and string), `Core` (eighteen shared
-  areas) and `Features` (fifteen features split by layer). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
+  areas) and `Features` (fifteen features split by layer; sixteen since 2026-12-19, with Premium, the
+  subscription through the App Store: [`Premium`](./docs/egm/lily/Features/Premium/EGM.md)). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
   [`Config`](./docs/egm/lily/Config/EGM.md), [`Core`](./docs/egm/lily/Core/EGM.md),
   [`Features`](./docs/egm/lily/Features/EGM.md).
 - scripts: [`./scripts/EGM.md`](./scripts/EGM.md) - `ci.sh` (the local and CI entry point: lint, build-for-testing,
@@ -124,7 +125,9 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   the feature on) and, as a parameter's default, by `PushPayload.tap(from:coaches:)`, `InboxItem.isVisible` and
   `ChatTimeline.Input.showsBookings` (2026-12-07: without the feature a booking notification opens nothing, the
   inbox hides the booking notices and a conversation draws no request card nor, since 2026-12-11, an update
-  card); launch arguments
+  card); `premium` (2026-12-19) is the one flag that is not plain `true`: on in Debug and Staging, off in
+  Release, where the app neither listens to the App Store nor reads who is Premium and shows no offer, card or
+  mark; launch arguments
   (`AppConfig.LaunchArguments`) are read in debug builds only.
 - **Folder hygiene.** `lily/` holds only Swift sources, `Assets.xcassets`, the two string catalogs and
   `PrivacyInfo.xcprivacy` (the privacy manifest, which must ship at the bundle root; `ci.sh lint`'s `check_app_folder`
@@ -140,7 +143,11 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
   AppSync Events API whose endpoint `GET /api/me` names — `AppConfig.Realtime.productionEndpoint` stays `nil` until the
   rose stack is deployed, so the socket only opens once the backend answers an endpoint; the mock bus runs in debug);
   usage statistics posted in batches
-  (`RemoteInteractionRecorder`, flushed when the scene goes to the background).
+  (`RemoteInteractionRecorder`, flushed when the scene goes to the background). Since 2026-12-19, in a build with
+  Premium, the App Store through StoreKit 2 (`StoreKitPremiumPurchaser`, the only file importing StoreKit: the
+  products, the system's purchase and subscriptions sheets, the store account's transactions), with who is
+  Premium read from Laurel (`GET /api/me/premium`, once a session and again once the record ran out) and a purchase handed to it
+  (`POST /api/me/premium/apple`); a mock run uses neither.
 - **Device.** Caches under `Caches/` (`FileListSnapshotStore` list snapshots, `DiskAttachmentCache` within a byte
   limit, both cleared with the session); UserDefaults for the session cache and the Profile choices
   (`UserDefaultsChoiceStore`), Explore's filter (`UserDefaultsEventFilterStore`), the Coaches tab's

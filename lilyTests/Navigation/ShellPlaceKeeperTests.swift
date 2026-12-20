@@ -61,6 +61,18 @@ struct ShellPlaceKeeperTests {
         #expect(dropped("session that ended dropped") == 2 && dropped("previous caller") == 0)
     }
 
+    /// The Premium offer covers the tabs as the profile sheet does: an answer asked for under it opens nothing
+    /// that would pull the offer down.
+    @Test func aPlaceCoveredByThePremiumOfferNoLongerStands() async {
+        navigation.selectedTab = .home
+        let asked = places.stand()
+
+        await navigation.offerPremium(.milestone)
+
+        #expect(!places.stillStands(asked, orDrop: "The answer"))
+        #expect(places.isStillCaller(at: asked, orDrop: "The answer"))
+    }
+
     /// Everything the caller can leave a place by: another tab, a page pushed on the stack or popped off it,
     /// another pane of the Coaches root, the profile sheet raised over the tabs.
     @Test func aPlaceTheCallerLeftNoLongerStands() {

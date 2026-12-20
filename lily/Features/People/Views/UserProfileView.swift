@@ -6,6 +6,11 @@ import SwiftUI
 /// draws it.
 struct UserProfileView: View {
     @State private var viewModel: UserProfileViewModel
+    /// The sheet behind the member's chip, and whether its button was what closed it.
+    @State private var showsMemberMark = false
+    @State private var wantsOffer = false
+    @Environment(\.memberMarkOpensOffer) private var memberMarkOpensOffer
+    @Environment(\.motion) private var motion
     let dependencies: AppDependencies
 
     private typealias Copy = AppBranding.People
@@ -44,15 +49,75 @@ struct UserProfileView: View {
             }
         }
         .chatDestination(item: $viewModel.openedConversation, dependencies: dependencies)
+        .sheet(isPresented: $showsMemberMark, onDismiss: memberMarkDismissed) {
+            MemberMarkSheet(name: viewModel.displayName) {
+                wantsOffer = true
+                showsMemberMark = false
+            }
+        }
         .task { await viewModel.load() }
     }
 
+    /// The mark, the name and, for a founding member, the ring and the chip, which fade in with the answer.
     private var header: some View {
         HStack(spacing: DesignTokens.Spacing.lg) {
             AvatarCircle(initials: viewModel.displayName.initials)
-            ScreenTitle(text: viewModel.displayName)
+                .premiumRing(isMember)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                ScreenTitle(text: viewModel.displayName)
+                if isMember {
+                    memberChip
+                        .transition(.opacity)
+                }
+            }
         }
         .padding(.horizontal, DesignTokens.Layout.screenMargin)
+        // The ring and the chip move the header: not the user's own drag, so the motion preference decides.
+        .animation(motion.allowsMovement ? .easeInOut(duration: DesignTokens.Duration.fast) : nil, value: isMember)
+    }
+
+    /// Whether this person wears the founding member's mark, in a build with Premium: the caller by what the
+    /// store knows of them, which a purchase turns at once, anyone else by their profile.
+    private var isMember: Bool {
+        guard AppConfig.FeatureFlags.premium else { return false }
+        if viewModel.isSelf { return dependencies.premium.store.isPremium }
+        guard case .loaded(let profile) = viewModel.state else { return false }
+        return profile.premium
+    }
+
+    /// The chip is the way to the offer for a signed-in caller who is no member; a member's own kind needs no
+    /// door, and a guest has no account to subscribe. The button takes taps a little beyond the chip, which is
+    /// lower than a finger, without taking more room in the header.
+    @ViewBuilder private var memberChip: some View {
+        let room = DesignTokens.Layout.premiumChipTapRoom
+        if dependencies.premium.store.isPremium || viewModel.isSelf || dependencies.sessionController.state.user == nil {
+            PremiumChip()
+        } else {
+            Button(action: openMemberMark) {
+                PremiumChip()
+                    .padding(.vertical, room)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -room)
+        }
+    }
+
+    /// The small sheet first; where this page already stands in a sheet, the offer itself.
+    private func openMemberMark() {
+        dependencies.logger.info(.premium, "Member's mark tapped on profile \(viewModel.userID)")
+        if memberMarkOpensOffer {
+            Task { await dependencies.navigation.offerPremium(.memberMark) }
+        } else {
+            showsMemberMark = true
+        }
+    }
+
+    /// The sheet has gone: its button leads on to the offer, a swipe leads nowhere.
+    private func memberMarkDismissed() {
+        guard wantsOffer else { return }
+        wantsOffer = false
+        Task { await dependencies.navigation.offerPremium(.memberMark) }
     }
 
     /// Opens (or reopens) the direct conversation from the pinned bar, like a detail's primary action; it keeps its

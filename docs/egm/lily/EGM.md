@@ -13,7 +13,8 @@ that knows concrete types; `Config` holds every constant, string, token and iden
 namespaces; `Core` is the shared machinery (auth, networking, realtime, changes and freshness, localisation, UI
 components); `Features` holds the fifteen user-facing features, each split by layer; the ten that own a data layer
 keep protocols in `Interfaces/` and concrete types in `Implementations/` (Landing, Shell, SignIn and Interests have
-neither; Interests reads and writes through Profile's store).
+neither; Interests reads and writes through Profile's store). Since 2026-12-19 there is a sixteenth, Premium,
+which keeps both folders too.
 
 The target compiles with default `@MainActor` isolation; plain data types are `nonisolated` so they stay `Sendable`,
 and every `extension AppConfig/AppBranding/DesignTokens/AccessibilityIdentifiers/ErrorMessageMapper/String` in its
@@ -28,6 +29,9 @@ since 2026-12-11, the card of an approval, a decline or a cancellation, nor, sin
 time and of the coach's notes, which are rows of the same kind and four more inbox kinds). Since Phase 4 of the
 coaches round (2026-12-12) the same holds for a pack of sessions: a notification about one opens nothing, its
 four inbox kinds are hidden and its conversation row, of the new kind `pack_update`, is not drawn.
+Since 2026-12-19 a fifth flag, `premium`, is the one that is not plain `true`: on in Debug and Staging, off in
+Release, where the app neither listens to the App Store nor reads who is Premium, and shows no offer, card or
+mark.
 Everything runs without AWS credentials behind the mock set that
 `-mock-auth -mock-events` selects. Unit suites: `lilyTests/` (`./scripts/ci.sh unit`); end-to-end: `lilyUITests/`
 (`./scripts/ci.sh ui`, `ui-ipad`).
@@ -57,7 +61,8 @@ Everything runs without AWS credentials behind the mock set that
   side, with becoming a coach in the creation wizard's chrome, the Coaching pane and the coach's schedule,
   offers and profile, and reviews and notifications, with the review sheet and its prompt, a review's report and
   a booking's notices in the inbox, as a notification and as a card in a conversation), Profile, Interests,
-  Feedback; data flows Views -> ViewModels -> Interfaces -> Implementations ->
+  Feedback, Premium (2026-12-19: the subscription through the App Store, who is Premium read from Laurel, the
+  offer and where it comes up, the founding member's mark); data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
   gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag,
   by `TournamentDetailViewModel` and, since 2026-12-06, `CoachPageViewModel` and (2026-12-07)

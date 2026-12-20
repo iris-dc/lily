@@ -43,6 +43,7 @@ final class MockUserRepository: UserRepository {
         let profile = UserProfile(userId: userID,
                                   displayName: name,
                                   bio: bio,
+                                  premium: !isSelf && MockUserFixtures.isPremium(userID),
                                   sharedGroups: summaries(shared),
                                   sharedEvents: sharedEvents,
                                   sharedTournaments: sharedTournaments(with: userID, isSelf: isSelf))

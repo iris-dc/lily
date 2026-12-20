@@ -14,6 +14,8 @@ final class EventDetailHarness {
     let groupRepository = FakeGroupRepository()
     let identity: FakeIdentityProvider
     let recorder = SpyInteractionRecorder()
+    /// Who is told of a landed join (Home's milestones).
+    let joins = SpyGameJoinNoting()
     let logger = SpyLogger()
     /// The shell the room opener's place check stands on; a test ends its session.
     let navigation = AppNavigation()
@@ -50,6 +52,7 @@ final class EventDetailHarness {
                                          tryAgainDelay: .zero,
                                          now: { Self.now },
                                          pushOptIn: pushOptIn ?? NoPushOptIn(),
+                                         joins: joins,
                                          onChange: changed.record)
     }
 }

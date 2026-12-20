@@ -83,6 +83,10 @@ final class AppNavigation: SessionObserver {
         // Raised again before it had gone: the dismissal that was waited for will not be told.
         didSet { if isProfilePresented { profileSettled() } }
     }
+    /// The Premium offer the shell's cover is up for; see `AppNavigation+Premium.swift`.
+    var premiumOffer: PremiumOffer?
+    /// The offer was closed by "See my profile": the profile is raised once the cover has gone.
+    @ObservationIgnored var showsProfileAfterOffer = false
     /// Whether the landing is drawn over the shell ahead of the session's end (`leaveShell()`): the root reads it,
     /// and nothing reaches the shell meanwhile.
     private(set) var isLeavingShell = false
@@ -145,11 +149,13 @@ final class AppNavigation: SessionObserver {
         waiters.forEach { $0.resume() }
     }
 
-    /// The shell's own sheets (the profile, the review of a session) and the sheet of a session request yield
-    /// to a screen shown under or beside them: one asked for from inside the profile, a notification's page or
-    /// an invite link's sheet would otherwise land out of sight or wait behind them.
+    /// The shell's own sheets (the profile, the review of a session), its Premium cover and the sheet of a session
+    /// request yield to a screen shown under or beside them: one asked for from inside the profile, a
+    /// notification's page or an invite link's sheet would otherwise land out of sight or wait behind them.
     func lowerShellSheets() {
         isProfilePresented = false
+        premiumOffer = nil
+        showsProfileAfterOffer = false
         lowersReviewSheet()
         lowersRequestSheets()
     }
@@ -269,6 +275,7 @@ final class AppNavigation: SessionObserver {
         pendingCreate = nil
         pendingCoachWizard = false
         isProfilePresented = false
+        (premiumOffer, showsProfileAfterOffer) = (nil, false)
         popHomeToRoot()
         popChatToRoot()
         popExploreToRoot()

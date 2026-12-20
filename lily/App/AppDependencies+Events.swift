@@ -65,6 +65,7 @@ extension AppDependencies {
                              recorder: interactionRecorder,
                              logger: logger,
                              pushOptIn: pushCoordinator,
+                             joins: premium.moments,
                              onChange: onChange)
     }
 

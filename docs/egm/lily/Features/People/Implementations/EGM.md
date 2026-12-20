@@ -39,7 +39,9 @@ and `nil` back. No file was added.
   `sharedTournaments(with:isSelf:)`, `involves(_:_:)`, `latestFirst(_:by:)`.
 - `nonisolated enum MockUserFixtures` `[lily/Features/People/Implementations/MockUserFixtures.swift:MockUserFixtures]`:
   `bio(of userID: String) -> String?`, the fixture bios by name (Marta, Jonas, Dev; Marta's is Laurel's contract
-  sample's line), nothing for anyone else.
+  sample's line), nothing for anyone else. Since 2026-12-19 also `isPremium(_ userID: String) -> Bool`: whether
+  the id is one of the fixture people who are founding members, Marta alone, by `MockGroupFixtures.memberID(for:)`
+  `[lily/Features/People/Implementations/MockUserFixtures.swift:MockUserFixtures.isPremium]`.
 - `final class ConversationStarter: ConversationStarting` (2026-12-06)
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter]`: `init(repository: any
   UserRepository, myGroups: MyGroupsStore, errorCenter: ErrorCenter, logger: any Logging, tryAgainDelay: Duration =
@@ -120,6 +122,12 @@ and `nil` back. No file was added.
   session is still reported through the gate
   `[lily/Features/People/Implementations/ConversationStarter.swift:ConversationStarter.start(with:)]`,
   `[lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping.isStillCaller]`.
+- Mock profile and Premium (2026-12-19): `MockUserRepository.profile(userID:)` answers `premium:` true only for
+  another person whom `MockUserFixtures.isPremium` names, so a mock walk meets the founding member's mark on
+  Marta. The caller's own profile always answers false there: the mock caller's Premium is the Premium mock's
+  (`MockPremiumRepository`), which this mock does not read; the caller's own profile page does not draw from
+  this answer either, its mark follows the store (`UserProfileView.isMember`). `RemoteUserRepository` is unchanged: it decodes what
+  Laurel sends, `premium` among it `[lily/Features/People/Implementations/MockUserRepository.swift:profile]`.
 
 ## Side Effects
 
@@ -167,3 +175,7 @@ and `nil` back. No file was added.
   `lilyTests/Navigation/AwaitedAnswerCallerTests.swift`, `aConversationAnsweredAfterTheCallersSessionIsNotKept`;
   `ConversationStarterTests` and `UserProfileViewModelTests` build the starter with the harness's place keeper. Not
   pinned by a test: a start that fails after the caller's session. The gate: the merge gate of 2026-12-18.
+- The mock's founding member (2026-12-19): no unit test reads `MockUserFixtures.isPremium` or the mock profile's
+  `premium`; on a simulator `LilyPremiumTests.testAnotherMembersMarkOpensItsSheetAndThenTheOffer`
+  (`lilyUITests/LilyPremiumTests.swift`, `./scripts/ci.sh ui`) finds the chip on Marta's profile. The wire's key
+  is pinned with the model ([Models](../Models/EGM.md)).

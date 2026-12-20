@@ -44,6 +44,12 @@ stays in the foreground for the screens that write on a copy (`stays`, told by `
 reads in a task of their own (`homeLoads`), and opens a link or a tapped notification only once the launch's
 session check has settled.
 
+Since 2026-12-19 the root also wires iskra Premium (`AppDependencies+Premium.swift`, new): the backend and the
+App Store as one more pair of the data layer (`PremiumWiring`, with the scene a mock run starts in), the caller's
+store, welcome offer and Home card built once (`PremiumDependencies`, the lazy `premium`), the offer's view model
+and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `openPremiumFromProfile()`).
+`AppRootView` draws the welcome offer over the shell after the interests page.
+
 ## Interface
 
 - `LilyApp` (`lily/App/LilyApp.swift:LilyApp`): `@main struct LilyApp: App`; `@UIApplicationDelegateAdaptor(LilyAppDelegate.self)`;
@@ -56,7 +62,9 @@ session check has settled.
   (since 2026-12-07 the call leaves `tap(from:coaches:)`'s second parameter at its default,
   `AppConfig.FeatureFlags.coaches`, so a booking notification asks for nothing in a build without the feature).
 - `AppRootView` (`lily/App/AppRootView.swift:AppRootView`): `init(dependencies:)` seeds `@State sync`;
-  body is `MainTabView(dependencies:, showsContent: showsShell && !showsInterests)` (the terms sheet and its yield
+  body is `MainTabView(dependencies:, showsContent: showsShell && !showsInterests)` (since 2026-12-19
+  `showsShell && !showsEntryPage`: the interests page or the Premium welcome offer after it, the entry of that
+  date at the end of this section; the terms sheet and its yield
   machinery were removed 2026-11-08 — owner decision: the app never prompts to accept terms) keyed by
   `navigation.shellGeneration` and wearing `.allowsHitTesting(!navigation.isLeavingShell)` (2026-12-04), under
   `InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(), prompt: dependencies.interestsPrompt)`
@@ -74,7 +82,9 @@ session check has settled.
   `AppConfig.FeatureFlags.tournaments`), Cmd-1 to Cmd-N select `AppTab.shown`; `private func inShell(_:)` gates every action
   (the session's shell showing and, since 2026-12-01, `interestsPrompt.coversShell` false: no interests page and no
   landing held for a registration's check; since 2026-12-04 also `navigation.isLeavingShell` false: not in a shell
-  on its way out under the landing).
+  on its way out under the landing; since 2026-12-19 the second of these is the private `isCovered`, which is
+  also true under the Premium welcome offer, `premium.welcome.isDue`, and under the shell's Premium cover,
+  `navigation.premiumOffer != nil`).
 - `AppDependencies` (`lily/App/AppDependencies.swift:AppDependencies`): `final class` storing the services typed by their
   protocols and the stores and controllers by their concrete types: the session (`authService`, `tokenProvider?`, `sessionController`, `identity`), the data
   layer (`eventRepository`, `profileRepository`, `profile: ProfileStore`, `feedbackRepository`, `interactionRecorder`, `locationService`, `geocoder` (`GeocodingService`, default `MockGeocodingService()` so tests need no wiring),
@@ -108,7 +118,9 @@ session check has settled.
   as `AuthService`, `AuthTokenProvider` and `SessionExpiryReporter` (`struct AuthWiring { service; tokenProvider?; expiry? }`, internal, in the same file); `makeLocationService(arguments:logger:)` binds `MockLocationService()` or
   `CachedLocationService(upstream: CoreLocationService(logger:), logger:)`; `makeRepositories(arguments:identity:tokenProvider:logger:) -> Repositories`.
 - `struct Repositories` (`lily/App/AppDependencies+Repositories.swift:Repositories`): `events`, `profile`, `feedback`, `interactions`,
-  `groups: GroupRepositories`, `coaches: CoachRepositories` (2026-12-06), `devices`, `pushRegistrar`.
+  `groups: GroupRepositories`, `coaches: CoachRepositories` (2026-12-06), `devices`, `pushRegistrar`, `premium:
+  PremiumWiring` (2026-12-19; `remote` binds it over the same client, `mock` takes one more parameter, `premium:
+  MockPremiumScene? = nil`; the entry of that date at the end of this section).
   `remote(baseURL:realtimeEndpoint:identity:tokenProvider:logger:)`
   binds the `Remote*` set over one `URLSessionAPIClient` plus `SystemPushRegistrar`;
   `mock(identity:logger:autoReplies:mockPicker:systemPush:eventsFailFirst:deletedUser:asksInterests:coaching:)` binds the `Mock*` set
@@ -423,12 +435,13 @@ session check has settled.
   `makeCoachFilterStore` (`+Coaches.swift`, 2026-12-06; `makeDefault` reaches both filter factories through
   `makeFilterStores`),
   `makeListSnapshotStore(arguments:startsFresh:directory:logger:)`; instance factories `makeShellSync()` (hands
-  `ShellSync` the stores, `lists`, since 2026-12-01 `interestsPrompt` and, since 2026-12-06, `coaching:
-  ShellSync.Coaching(bookings: myBookings, coach: myCoach)`) and
+  `ShellSync` the stores, `lists`, since 2026-12-01 `interestsPrompt`, since 2026-12-06 `coaching:
+  ShellSync.Coaching(bookings: myBookings, coach: myCoach)` and, since 2026-12-19, `premium: shellPremium`) and
   `makeShellLists()` (`lily/App/AppDependencies+Shell.swift:AppDependencies.makeShellLists`; since 2026-12-06 it
   also hands `ShellLists` `coaches: makeCoachListViewModel(snapshots: listSnapshots)`, Find's list).
 - View-model factories, one per screen: `makeEventListViewModel(scope:snapshots:)`, `makeLandingViewModel`, `makeEventDetailViewModel` (hands the detail
-  `myGroups` and the group repository for its room seams, 2026-11-15), `makeEventLoaderViewModel(for:
+  `myGroups` and the group repository for its room seams, 2026-11-15, and, since 2026-12-19, `joins:
+  premium.moments`, which counts a joined game once), `makeEventLoaderViewModel(for:
   EventDestination)` (2026-11-15),
   `makeEditEventViewModel`, `makeCreateEventViewModel(onCreated:lockedGroup:)` (`+Events.swift`);
   `makeCreationWizardModel(seed:onCreatedEvent:onCreatedGroup:onCreatedTournament:)`
@@ -549,6 +562,7 @@ session check has settled.
 | `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push`, `-mock-deleted-user`, `-mock-interests` | knobs of `Repositories.mock` (`-mock-interests`, 2026-12-01: the mock profile starts without an answer about interests, so the interests page is due after a registration; 2026-12-02: an account that signs in is not asked) | `makeRepositories` |
 | `-mock-coach` | a knob of `Repositories.mock` (2026-12-06): the mock caller is a coach with two requests waiting and a confirmed session and, since 2026-12-08, an account that starts under a name of its own (`MockCoachOptions.callerName`); without `-mock-events` it does nothing | `MockCoachOptions.init(arguments:logger:)`, called by `makeRepositories` (read in `makeRepositories` itself until 2026-12-07) |
 | `-mock-review-prompt` | a knob of `Repositories.mock` (2026-12-07, slice Y5): the review prompt is raised over the shell in a mock run, which otherwise raises none; without `-mock-events` it does nothing, since against the backend the prompt is always on | `MockCoachOptions.init(arguments:logger:)`, called by `makeRepositories` |
+| `-mock-premium <scene>` | a knob of `Repositories.mock` (2026-12-19): the Premium scene a mock run starts in, `welcome` (a registration is followed by the welcome offer), `milestone` (the caller's next joined game is their tenth) or `lapsed` (the caller's free trial ended a day ago); without it, or with a name this build does not know, a mock run raises no offer by itself; without `-mock-events` it does nothing | `mockPremiumScene(from:)`, called by `makeRepositories` |
 | `-api-base-url <url>` | replaces `AppConfig.API.baseURL` | `apiBaseURL(from:logger:)` |
 | `-realtime-endpoint <url>` | `RemoteRealtimeEndpointProvider(override:)` | `realtimeEndpoint(from:logger:)` |
 | `-hold-popups` | `ErrorCenter(autoDismissDelay: nil)` | `makeErrorCenter` |
@@ -634,6 +648,55 @@ session check has settled.
   in navigation.showCoachesRootUnlessShown(.coaching) }` and `onSchedule: { [navigation] in
   navigation.showCoaches(.coaching, pushing: CoachingDestination.schedule) }`
   [`lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel()`].
+- **2026-12-19, iskra Premium** (`lily/App/AppDependencies+Premium.swift`, new; the feature is
+  [Premium](../Features/Premium/EGM.md), the why `docs/notes/premium.md`).
+  - `struct PremiumWiring` [`lily/App/AppDependencies+Premium.swift:PremiumWiring`]: `repository: any
+    PremiumRepository`, `purchaser: any PremiumPurchasing`, `var offersWelcome = true` (whether a registration is
+    followed by the welcome offer), `var startingGames = 0` (the joined games a caller without a record starts
+    from). `static remote(client:logger:)` is `RemotePremiumRepository` with `StoreKitPremiumPurchaser`; `static
+    mock(identity:logger:scene: MockPremiumScene? = nil)` is `MockPremiumRepository(startsLapsed: scene ==
+    .lapsed)` with `MockPremiumPurchaser`, `offersWelcome: scene == .welcome` and `startingGames` one short of the
+    first milestone under `.milestone` (9), else 0.
+  - `enum MockPremiumScene: String` [`lily/App/AppDependencies+Premium.swift:MockPremiumScene`]: `welcome`,
+    `milestone`, `lapsed`. `static func mockPremiumScene(from arguments: [String]) -> MockPremiumScene?`
+    [`lily/App/AppDependencies+Repositories.swift:AppDependencies.mockPremiumScene(from:)`]: the value that
+    follows `-mock-premium`; `nil` without the argument, without a value, or for a name this build does not know.
+    `makeRepositories` hands it to `Repositories.mock(premium:)`.
+  - `struct PremiumDependencies` [`lily/App/AppDependencies+Premium.swift:PremiumDependencies`]: `store:
+    PremiumStore`, `welcome: PremiumWelcome`, `moments: PremiumMoments`; `sessionObservers` is `[store, welcome,
+    moments]`.
+  - `AppDependencies`: `let premiumWiring: PremiumWiring` and `private(set) lazy var premium =
+    makePremiumDependencies()` [`lily/App/AppDependencies.swift:AppDependencies.premium`]; `init` takes `premium:
+    PremiumWiring? = nil` after `deviceRepository:` (the mock pair when absent), and `makeDefault` and `makeMock`
+    pass `repositories.premium`. `func makePremiumDependencies() -> PremiumDependencies`: one `PremiumStore` over
+    the wiring's pair, `identity` and `logger`; `PremiumWelcome` and `PremiumMoments` over that store, `identity`,
+    `listSnapshots` and `logger`, the first enabled by `AppConfig.FeatureFlags.premium &&
+    premiumWiring.offersWelcome`, the second by the flag and started at `premiumWiring.startingGames`
+    [`lily/App/AppDependencies+Premium.swift:AppDependencies.makePremiumDependencies()`].
+  - `var shellPremium: ShellSync.Premium?`: `nil` in a build without Premium, else `ShellSync.Premium(store:
+    premium.store, welcome: premium.welcome)`; `makeShellSync()` passes it
+    [`lily/App/AppDependencies+Premium.swift:AppDependencies.shellPremium`].
+  - `func makePaywallViewModel(for offer: PremiumOffer) -> PaywallViewModel` (`store: premium.store`,
+    `errorCenter`, `logger`) [`lily/App/AppDependencies+Premium.swift:AppDependencies.makePaywallViewModel(for:)`].
+  - `var premiumDeletionNote: (() async -> Void)?`: for a member, in a build with Premium, a closure that calls
+    the private `managePremium()` (holding the root weakly); `nil` for anyone else. `SettingsScreen` hands it
+    to `DeleteAccountScreen` [`lily/App/AppDependencies+Premium.swift:AppDependencies.premiumDeletionNote`].
+  - `private func managePremium() async`: `try await premium.store.manage()`, the store's subscriptions page;
+    what it throws goes to `errorCenter.report` [`lily/App/AppDependencies+Premium.swift:AppDependencies.managePremium()`].
+  - `func openPremiumFromProfile() async`: Profile's card. A member gets `managePremium()`; anyone else `await
+    navigation.offerPremium(.profile)` [`lily/App/AppDependencies+Premium.swift:AppDependencies.openPremiumFromProfile()`].
+  - `func premiumOfferDidDismiss()`: the shell's cover has gone. It calls `navigation.premiumOfferDidDismiss()`
+    and then `premium.welcome.dropIfMember()`; `MainTabView` hands it to the cover as `onDismiss`
+    [`lily/App/AppDependencies+Premium.swift:AppDependencies.premiumOfferDidDismiss()`].
+  - `AppRootView` [`lily/App/AppRootView.swift:AppRootView`]: private `showsWelcomeOffer` (`showsShell &&
+    !showsInterests && dependencies.premium.welcome.isDue`), `showsEntryPage` (`showsInterests ||
+    showsWelcomeOffer`) and `showProfileAfterWelcome()`. While `showsWelcomeOffer` the body draws
+    `PaywallScreen(viewModel: dependencies.makePaywallViewModel(for: .welcome), language: language.language,
+    onClose: dependencies.premium.welcome.settle, onSeeProfile: showProfileAfterWelcome)` over the shell, above
+    the interests page's place and under the landing, with an opacity transition; `MainTabView` is handed
+    `showsShell && !showsEntryPage`.
+  - `makeEventDetailViewModel(for:context:onChange:)` passes `joins: premium.moments`
+    [`lily/App/AppDependencies+Events.swift:AppDependencies.makeEventDetailViewModel`].
 
 ## Invariants
 
@@ -651,7 +714,8 @@ session check has settled.
   the caller's bookings and their own coach; since 2026-12-07, slice Y5, the review prompt after them, whose
   `sessionDidEnd()` takes the review sheet down; since 2026-12-10 the coaches' fetch-ahead and cache, which
   drop what is out and what is held), `packs.sessionObservers` (2026-12-12, Phase 4: the caller's packs, told
-  once, here and not through the coaches' list), `navigation`, `inviteLinks`
+  once, here and not through the coaches' list), `premium.sessionObservers` (2026-12-19: the Premium store, the
+  welcome offer and Home's moments; the entry of that date below), `navigation`, `inviteLinks`
   (2026-12-02), `push.coordinator`, the
   recorder, `profile`, `interestsPrompt` (2026-12-01), `lists`, `listSnapshots`: the loader drains its downloads before the cache sweeps, the
   recorder flushes before the session ends, the snapshots clear last (the interests prompt's pending flag goes with
@@ -864,7 +928,9 @@ session check has settled.
   under it (`MainTabView.showsContent`), as under the landing, since nothing is presented over the shell and it has
   to leave the accessibility tree by itself (`accessibilityHidden` on the shell left its bars' buttons reachable);
   its failures reach the root's `.errorPopup`, which draws above it; and when it goes, however it went, the root
-  calls `sync.interestsDidSettle(active: scenePhase != .background)`
+  calls `sync.interestsDidSettle(active: scenePhase != .background)` (since 2026-12-19 when the last page drawn
+  over the entry has gone, the interests page or the welcome offer after it: `showsEntryPage`, the entry of that
+  date below)
   (`lily/App/AppRootView.swift:AppRootView.showsInterests`, `AppRootView.body`).
   A user who just registered on the landing stays on it until their interests check has answered (2026-12-02: the
   prompt holds the landing for a new account only; an account that existed goes straight to the shell): the root's
@@ -879,7 +945,8 @@ session check has settled.
   The landing covers the shell before a sign-out ends the session (2026-12-04). It is drawn while `showsLanding`,
   `!showsShell || navigation.isLeavingShell`, and the root's cross-fade is `.animation(.smooth(duration:
   DesignTokens.Duration.landingFade), value: showsLanding)` (0.6 s; keyed on `showsShell` with `Duration.slow`
-  before). `MainTabView` is still handed `showsShell && !showsInterests`, so while `isLeavingShell` is set the
+  before). `MainTabView` is still handed `showsShell && !showsInterests` (`!showsEntryPage` since 2026-12-19),
+  so while `isLeavingShell` is set the
   shell keeps its content and the landing fades in over it as it stands; the session ends once it is covered
   (`AppNavigation.leaveShell()`, `docs/egm/lily/Core/Navigation/EGM.md`), and only then do the tabs empty and
   `shellGeneration` rebuild the shell, out of sight. Ended in view, the shell emptied in one frame under a landing
@@ -1070,6 +1137,62 @@ session check has settled.
   link or a notice may have taken the tab under the flow since the submit); `onSchedule` always lands on
   Coaching with the schedule the one page over it, where it pushed on whatever stood on the tab
   [`lily/App/AppDependencies+CoachDoors.swift:AppDependencies.makeCoachWizardModel()`].
+- **2026-12-19, Premium's boundaries come as a pair.** `PremiumWiring` is the backend with the App Store or
+  both in memory, chosen with the rest of the data layer: `-mock-events`, `makeMock()` and an `init` given no
+  wiring get the mock pair, so a mock run never asks the App Store or Laurel about Premium
+  [`lily/App/AppDependencies+Repositories.swift:Repositories.remote`, `Repositories.mock`,
+  `lily/App/AppDependencies.swift:AppDependencies.init`] (`AppDependenciesPremiumTests.mockEventsSelectTheMockPairAndTheDefaultTheBackendWithTheAppStore`).
+- **2026-12-19, a mock run raises no offer by itself.** Without a scene the mock wiring has `offersWelcome`
+  false and `startingGames` 0 and its backend starts nobody lapsed, so no other walk meets the welcome offer or
+  Home's card; `-mock-premium <scene>` asks for one. The remote wiring offers the welcome
+  [`lily/App/AppDependencies+Premium.swift:PremiumWiring.mock(identity:logger:scene:)`]
+  (`AppDependenciesPremiumTests.onlyTheWelcomeSceneOffersAMockRegistrationTheOffer`).
+- **2026-12-19, one store, built once, and the flag's reach.** `premium` is lazy like `coaches` and first built
+  by the observers' line of `finishWiring`, so the three holders exist from `init` on and hear every sign-in and
+  the session's end; the welcome and the moments read the same `listSnapshots` the interests prompt reads, and
+  their hints go when that store sweeps the session's snapshots. After the observers are registered
+  `finishWiring` calls `premium.store.listen()` only while `AppConfig.FeatureFlags.premium` is on. With the flag
+  off the holders are still built and registered, but the store does not listen, `shellPremium` is `nil` (the
+  sync settles nothing and waits for no offer), the welcome and the moments are built disabled, and
+  `premiumDeletionNote` is `nil`
+  [`lily/App/AppDependencies.swift:AppDependencies.finishWiring`,
+  `lily/App/AppDependencies+Premium.swift:AppDependencies.makePremiumDependencies()`, `AppDependencies.shellPremium`].
+- **2026-12-19, the welcome offer follows the interests page.** It is drawn in the root's `ZStack` like that
+  page, never presented, and only while `showsShell && !showsInterests && premium.welcome.isDue`, so the two
+  follow each other with the shell never shown between them, and a sign-out takes it away with the session. The
+  shell's tabs hold nothing under either (`MainTabView.showsContent` is `showsShell && !showsEntryPage`). What
+  waited for the entry to clear starts when the last of the two has gone: `.onChange(of: showsEntryPage)` calls
+  `sync.interestsDidSettle(active:)`, where `.onChange(of: showsInterests)` did, so the interests page giving
+  way to the offer settles nothing yet. The page's failures draw in the root's `.errorPopup`, above it. The
+  page's ways out (the bar's Close, the Close of a store with nothing to sell, Done) call
+  `premium.welcome.settle()`; "See my profile" calls it and raises the profile sheet
+  (`navigation.isProfilePresented = true`) over the shell that the going page uncovers
+  [`lily/App/AppRootView.swift:AppRootView.showsWelcomeOffer`, `AppRootView.showsEntryPage`,
+  `AppRootView.showProfileAfterWelcome()`].
+- **2026-12-19, Profile's card leaves the sheet before the cover comes.** `openPremiumFromProfile()` asks
+  `navigation.offerPremium(.profile)` for a caller who is no member: the offer is the shell's cover, and a
+  cover raised under a sheet on its way down is refused, so the navigation lets the sheet go first. For a member
+  it raises the store's own page over the sheet, which stays
+  (`AppDependenciesPremiumTests.aMemberIsLedToTheStoresPageAndAnyoneElseToTheOffer`)
+  [`lily/App/AppDependencies+Premium.swift:AppDependencies.openPremiumFromProfile()`,
+  `lily/Core/Navigation/AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)`].
+- **2026-12-19, a store page that cannot open is said.** Both doors to the store's subscriptions page,
+  Profile's card for a member and the delete page's note, go through `managePremium()`, which reports what
+  `PremiumStore.manage()` throws (`.premium(.unavailable)` from the App Store's adapter) to the shared popup:
+  never a tap that did nothing [`lily/App/AppDependencies+Premium.swift:AppDependencies.managePremium()`].
+- **2026-12-19, the cover's going is the root's to hear.** `premiumOfferDidDismiss()` first lets the navigation
+  raise the profile where "See my profile" asked for it, then asks the welcome to drop an offer kept for the
+  next launch if the caller is a member by now: an account that registered inside the app is owed the welcome
+  offer at its next launch, and one that subscribed under the cover meanwhile is owed none. It runs however the
+  cover went, by its own buttons or lowered for a screen shown under it. The shell's run asks the welcome the
+  same once it has read the caller's state (`ShellSync.offerPushThenSettlePremium()`), which also lowers an
+  offer that is up for a member the backend knew, and leaves up the page of one who subscribed on it
+  [`lily/App/AppDependencies+Premium.swift:AppDependencies.premiumOfferDidDismiss()`,
+  `lily/Features/Premium/State/PremiumWelcome.swift:PremiumWelcome.dropIfMember()`].
+- **2026-12-19, no shortcut under a Premium offer.** `ShellCommands.inShell(_:)` refuses while `isCovered`: the
+  interests page or the landing held for its check, the welcome offer (`premium.welcome.isDue`) or the shell's
+  cover (`navigation.premiumOffer != nil`). A create asked for there would pop its wizard up the moment the page
+  closed [`lily/App/ShellCommands.swift:ShellCommands.inShell(_:)`, `ShellCommands.isCovered`].
 
 ## Side Effects
 
@@ -1082,7 +1205,8 @@ session check has settled.
 - Scene phase: `.background` runs `Task { await dependencies.interactionRecorder.flush() }`; `.task` runs
   `sync.restore()` and, per `SyncKey`, `sync.run(active:user:)`; a change of `myGroups.groups` calls
   `realtime.syncRooms()` and a bump of `myGroups.loadVersion` (a load, never a local change) calls
-  `unreadCenter.apply(groups:)`; `showsInterests` turning false spawns
+  `unreadCenter.apply(groups:)`; `showsInterests` turning false (since 2026-12-19 `showsEntryPage`, the
+  interests page or the Premium welcome offer after it) spawns
   `Task { await sync.interestsDidSettle(active: scenePhase != .background) }`
   (Explore's loads and the notification permission offer the sync held back while the page was due, 2026-12-01;
   nothing starts in the background)
@@ -1205,6 +1329,22 @@ session check has settled.
   reaches the background. Building `PushDependencies` and `CoachDependencies` each makes a keeper of its own
   over the same identity and navigation. The root's new closures log nothing
   [`lily/App/AppDependencies+CoachShare.swift:AppDependencies.receiveLink(_:)`, `lily/App/AppRootView.swift:AppRootView.body`].
+- **2026-12-19, Premium.** Building the lazy `premium` makes the store and the two holders, which read the
+  session's snapshots once each for a signed-in user (the welcome's pending flag, not read with the flag off; the
+  moments' record; a mock run keeps neither). In a build with Premium `finishWiring` starts the store's one
+  listening task on the App Store's updates, for the app's lifetime, and every active run of the sync ends with
+  `PremiumStore.settle()`: one `GET /api/me/premium` a session (and again once the record on file ran out) and a
+  `POST /api/me/premium/apple` per purchase the record does not reflect. `PremiumWiring.mock` logs under
+  `.premium`, at info, the scene a launch asked for; the root's other Premium code logs nothing.
+  `premiumDeletionNote` and `openPremiumFromProfile()` may raise the store's subscriptions page, and report to
+  `errorCenter` when it cannot open; the second otherwise lowers the profile sheet and raises the shell's cover.
+  `premiumOfferDidDismiss()` may write `navigation.isProfilePresented` (the navigation's) and the welcome's
+  pending snapshot, with one info line of the welcome's when it drops a kept offer. `AppRootView` builds a
+  `PaywallViewModel` for the welcome offer while it is due, and `showProfileAfterWelcome()` writes
+  `navigation.isProfilePresented`
+  [`lily/App/AppDependencies.swift:AppDependencies.finishWiring`,
+  `lily/App/AppDependencies+Premium.swift:PremiumWiring.mock(identity:logger:scene:)`,
+  `lily/App/AppRootView.swift:AppRootView.showProfileAfterWelcome()`].
 
 ## Verification
 
@@ -1560,3 +1700,23 @@ session check has settled.
   it fails with the root's `.countsStays(dependencies.stays)` line removed
   [`lily/App/AppRootView.swift:AppRootView.body`].
   The merge gate of 2026-12-18.
+- **2026-12-19, Premium.** `lilyTests/App/AppDependenciesPremiumTests.swift`:
+  `mockEventsSelectTheMockPairAndTheDefaultTheBackendWithTheAppStore`,
+  `aSignedInMockCallerBuysAPlanAndIsPremiumUntilTheSessionEnds` (the root's own store over the mock pair, and the
+  store as a session observer), `theMockPremiumSceneIsReadFromItsArgument`,
+  `onlyTheWelcomeSceneOffersAMockRegistrationTheOffer` (the plain mock run, `welcome`, `milestone` with nine
+  games, and the remote wiring), `aMemberIsLedToTheStoresPageAndAnyoneElseToTheOffer` (`openPremiumFromProfile()`
+  raises `.profile` for a caller who is no member and nothing for a member, and `premiumDeletionNote` is `nil`
+  and then a closure), `premiumIsSwitchedOffInARelease`. The sync's side is
+  `lilyTests/Shell/ShellSyncPremiumTests.swift`, over doubles and not through the root. On a simulator
+  `lilyUITests/LilyPremiumTests.swift` (`./scripts/ci.sh ui`, the shard of `LilyCoachSetupTests`) walks the
+  root's welcome offer (`testARegistrationIsFollowedByTheWelcomeOfferOnce` and
+  `testSubscribingOnTheWelcomeOfferEndsWithItsWelcome`, a purchase there that stays for its welcome, whose "See
+  my profile" closes the page and brings the profile up over the shell with the mark, both under `-mock-premium
+  welcome`) and the other two scenes, and Profile's card for a caller who is no member
+  (`testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark`). Not pinned by a unit test: `shellPremium`, that
+  `managePremium()` reports a store page that cannot open, the root's `premiumOfferDidDismiss()` (its two halves
+  are `AppNavigationPremiumTests.seeMyProfileRaisesTheProfileOnceTheCoverHasGone` and
+  `PremiumWelcomeTests.aSubscriptionMadeElsewhereDropsTheOfferKeptForTheNextLaunch`), `ShellCommands.isCovered`,
+  that `finishWiring` starts `listen()` under the flag, that the welcome and the moments are session observers,
+  and `AppRootView`'s `showsEntryPage`; no walk taps a member's card.

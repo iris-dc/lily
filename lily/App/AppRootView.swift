@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Shows the landing over the main shell while signed out, on the session state (which starts from the cache, so the
-/// first frame is already one of the two), the interests page over it for an account that registered here, and ties
+/// first frame is already one of the two), the interests page and then the Premium welcome offer over it for an
+/// account that registered here, and ties
 /// `ShellSync` to the scene phase and the user (the restore once, a run whenever either changes). Wiring only: what a
 /// run does, and in which order, is `ShellSync`'s. The shell is built once, under the landing, since an iOS 26 tab bar
 /// built in view slides its pill in from the first tab and draws heavy glyphs; its tabs hold nothing while covered by
@@ -26,13 +27,20 @@ struct AppRootView: View {
         ZStack {
             // Under the interests page the tabs hold nothing, as under the landing: the page is drawn over the shell,
             // not presented, so the shell has to leave the accessibility tree by itself.
-            MainTabView(dependencies: dependencies, showsContent: showsShell && !showsInterests)
+            MainTabView(dependencies: dependencies, showsContent: showsShell && !showsEntryPage)
                 .id(dependencies.navigation.shellGeneration)
                 // On its way out under the landing the shell keeps its content, so it must not keep its touches.
                 .allowsHitTesting(!dependencies.navigation.isLeavingShell)
             if showsInterests {
                 InterestsOnboardingScreen(viewModel: dependencies.makeInterestsViewModel(),
                                           prompt: dependencies.interestsPrompt)
+                    .transition(.opacity)
+            }
+            if showsWelcomeOffer {
+                PaywallScreen(viewModel: dependencies.makePaywallViewModel(for: .welcome),
+                              language: language.language,
+                              onClose: dependencies.premium.welcome.settle,
+                              onSeeProfile: showProfileAfterWelcome)
                     .transition(.opacity)
             }
             if showsLanding {
@@ -55,8 +63,9 @@ struct AppRootView: View {
         .layoutModeProvider()
         .animation(.smooth(duration: DesignTokens.Duration.landingFade), value: showsLanding)
         .animation(.smooth(duration: DesignTokens.Duration.normal), value: showsInterests)
-        .onChange(of: showsInterests) {
-            if !showsInterests { Task { await sync.interestsDidSettle(active: scenePhase != .background) } }
+        .animation(.smooth(duration: DesignTokens.Duration.normal), value: showsWelcomeOffer)
+        .onChange(of: showsEntryPage) {
+            if !showsEntryPage { Task { await sync.interestsDidSettle(active: scenePhase != .background) } }
         }
         .onAppear { LaunchAnimations.resumeAfterFirstFrame() }
         .task { await sync.restore() }
@@ -87,6 +96,19 @@ struct AppRootView: View {
 
     /// Only inside the app: a sign-out takes the page away with the session that was asked.
     private var showsInterests: Bool { showsShell && dependencies.interestsPrompt.isDue }
+
+    /// The welcome offer for an account that registered here, once the interests page has gone: drawn over the
+    /// shell like that page, so the two follow each other with the shell never shown between them.
+    private var showsWelcomeOffer: Bool { showsShell && !showsInterests && dependencies.premium.welcome.isDue }
+
+    /// A page drawn over the shell at its entry; what waited for the entry to clear starts when the last has gone.
+    private var showsEntryPage: Bool { showsInterests || showsWelcomeOffer }
+
+    /// "See my profile" on the welcome: the page goes, and the profile sheet comes up over the shell behind it.
+    private func showProfileAfterWelcome() {
+        dependencies.premium.welcome.settle()
+        dependencies.navigation.isProfilePresented = true
+    }
 
     /// What one run of the sync is for; a new key cancels the run still going for the old one. The language is part of
     /// it so a change registers the device again, in the new language.

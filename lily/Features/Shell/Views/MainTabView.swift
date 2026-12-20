@@ -30,6 +30,7 @@ struct MainTabView: View {
         let isShellUp: Bool
         let candidateID: String?
         let isProfileUp: Bool
+        let isOfferUp: Bool
         let phase: ScenePhase
     }
 
@@ -91,6 +92,14 @@ struct MainTabView: View {
                 // The grabber is the hint that a swipe closes it, as on every swipe-closable sheet.
                 .presentationDragIndicator(.visible)
         }
+        // The Premium offer, the shell's one cover: Home's card, a member's mark and Profile's card ask for it.
+        .fullScreenCover(item: $navigation.premiumOffer, onDismiss: dependencies.premiumOfferDidDismiss) { offer in
+            PaywallScreen(viewModel: dependencies.makePaywallViewModel(for: offer),
+                          language: language,
+                          onClose: { dependencies.navigation.closePremiumOffer() },
+                          onSeeProfile: { dependencies.navigation.closePremiumOffer(showingProfile: true) })
+                .errorPopup(dependencies.errorCenter)
+        }
         // The review of a finished session, presented once for the whole shell: the prompt raises it here, and
         // "Rate" and "Write a review" name their session through the same model.
         .sheet(item: $reviewPrompt.presented) { booking in
@@ -100,6 +109,7 @@ struct MainTabView: View {
         .task(id: ReviewOccasion(isShellUp: isShellUp,
                                  candidateID: reviewPrompt.candidateID,
                                  isProfileUp: navigation.isProfilePresented,
+                                 isOfferUp: navigation.premiumOffer != nil,
                                  phase: scenePhase)) {
             guard scenePhase == .active else { return }
             await reviewPrompt.offerWhenFree(shellIsUp: isShellUp)

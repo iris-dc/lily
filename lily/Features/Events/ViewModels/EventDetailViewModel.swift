@@ -29,6 +29,8 @@ final class EventDetailViewModel {
     private let now: () -> Date
     /// Asked after a successful join: the reminder it buys is for this very game.
     private let pushOptIn: any PushOptIn
+    /// Told of a landed join: Home counts them towards its milestones.
+    private let joins: (any GameJoinNoting)?
     private let onChange: @MainActor (SportEvent) -> Void
     private var hasRecordedView = false
 
@@ -45,9 +47,10 @@ final class EventDetailViewModel {
          tryAgainDelay: Duration = AppConfig.API.tryAgainDelay,
          now: @escaping () -> Date = { .now },
          pushOptIn: any PushOptIn = NoPushOptIn(),
+         joins: (any GameJoinNoting)? = nil,
          onChange: @escaping @MainActor (SportEvent) -> Void) {
         self.event = event
-        self.pushOptIn = pushOptIn
+        (self.pushOptIn, self.joins) = (pushOptIn, joins)
         self.repository = repository
         self.identity = identity
         self.myGroups = myGroups
@@ -115,6 +118,7 @@ final class EventDetailViewModel {
     /// `isBusy`, so a Leave tapped during the prompt owns the flag to its own end.
     func join() async {
         guard await update("Join", wantsToParticipate: true, { try await repository.join(eventId: event.id) }) else { return }
+        joins?.noteJoinedGame(event.id)
         await syncRoomAfterJoin()
         await pushOptIn.offerReminders()
     }

@@ -46,7 +46,9 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   roomOpener: RoomChatOpener, context: = .standalone, errorCenter:recorder:logger:tryAgainDelay: =
   AppConfig.API.tryAgainDelay, now:pushOptIn: = NoPushOptIn(), onChange: @MainActor (SportEvent) -> Void)` (the
   room seams, 2026-11-15; `roomOpener` since 2026-12-18: the opener is handed in by the composition root
-  with the shell's place check, where the view model built one itself). State:
+  with the shell's place check, where the view model built one itself; since 2026-12-19 also `joins: (any
+  GameJoinNoting)? = nil`, after `pushOptIn:`, who is told of a landed join and of which game,
+  `lily/Features/Premium/Interfaces/GameJoinNoting.swift`). State:
   `event`, `isBusy`, `participants`, `isLoadingParticipants`, `openedRoom: SportGroup?` (the chat the view pushes in
   place). Derived: `participation: Participation`, `permissions: EventPermissions` (chat behind
   `AppConfig.FeatureFlags.chat`), `panelAction: EventPanelAction` (2026-12-04, what the map's panel offers for
@@ -238,6 +240,16 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   in Mine, which is by then the next person's, and `openedRoom` stays `nil`. `groupRepository` stays for
   `syncRoomAfterJoin()` [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.openChat()`,
   `lily/Features/Chat/Services/RoomChatOpener.swift:RoomChatOpener.room(id:whenUnavailable:)`].
+- **2026-12-19, a landed join is told once** (`EventDetailViewModel.join`). After `update` answered that the
+  join landed, directly or by the read-back, and before the room sync and the reminder offer, the view model
+  calls `joins?.noteJoinedGame(event.id)`: synchronously, once per landed join, with the game's id, never for a
+  refusal, a failure or a leave. Without `joins` (the default) nothing is told. The
+  composition root hands `premium.moments`, which counts the games towards Home's milestones
+  ([Premium State](../../Premium/State/EGM.md)); what a join counts for is not this type's. Both callers of
+  `join()` tell, the detail page and the map's panel, and a join again after a leave is told again under the
+  same id, which is how the counter knows the game and counts it once
+  [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.join()`,
+  `lily/App/AppDependencies+Events.swift:AppDependencies.makeEventDetailViewModel`].
 
 ## Side Effects
 
@@ -261,6 +273,11 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
 - **2026-12-18.** `EventListViewModel` logs, at debug under `.cache`, `Events for scope <scope> failed for a
   caller who signed out; dropped`; nothing is recorded or reported for that failure
   [`lily/Features/Events/ViewModels/EventListViewModel.swift:EventListViewModel.performLoad(near:)`].
+- **2026-12-19.** Callbacks: `joins?.noteJoinedGame(event.id)` after a landed join; in the app `PremiumMoments`,
+  which writes the caller's record to the session's snapshots at every join it is told and may log a
+  milestone under `.premium`. The view
+  model itself logs nothing more
+  [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.join()`].
 
 ## Verification
 
@@ -295,3 +312,10 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   and `aRoomAnsweredForTheCallerWhoAskedIsPlacedAndHandedBack` (`lilyTests/Navigation`) for the room opener
   the detail is handed; `lilyTests/Support/EventDetailHarness.swift` builds the detail with one.
   The merge gate of 2026-12-18.
+- **2026-12-19.** The detail's harness hands the view model a `SpyGameJoinNoting`
+  (`lilyTests/Support/EventDetailHarness.swift`, the spy in `lilyTests/Support/PremiumDoubles.swift`), and
+  `EventDetailViewModelTests` pins the call in `join()`: `joinReplacesTheEventAndTellsTheList` (a landed join is
+  told once, with the game's id) and `aRefusalStaysReportedEvenWhenTheCallerIsIn` (a refused join is told to
+  nobody). What a join counts for is pinned with `PremiumMoments` (`lilyTests/Premium/PremiumMomentsTests.swift`).
+  On a simulator `LilyPremiumTests.testTheTenthJoinedGameIsThankedOnHomeOnce` (`lilyUITests/LilyPremiumTests.swift`,
+  `./scripts/ci.sh ui`, under `-mock-premium milestone`) joins a game from its detail and finds Home's card.

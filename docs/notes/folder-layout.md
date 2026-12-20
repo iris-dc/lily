@@ -461,6 +461,21 @@ lily/
     Feedback/    The contact form: Models (FeedbackKind, FeedbackDraft with its issues and the one payload builder,
                  FeedbackEnvironment: app version, OS version, device model, language), FeedbackRepository interface, remote
                  (POST /api/feedback) and mock implementations, FeedbackViewModel, Views (FeedbackRow on Settings and the guest profile, FeedbackSheet (FeedbackScreen, a page pushed from Settings, since 2026-12-03))
+    Premium/     The subscription and its offer (2026-12-19; the screens later the same day): Models (PremiumState, with the member
+                 number and the trial, and PremiumSource from the backend, PremiumClaim,
+                 PremiumPlan with its period, trial and saving, PremiumReceipt and PremiumPurchaseOutcome, AccountToken: the UUID a
+                 purchase is made under, MockPremiumTransaction: what the mock store signs, PremiumOffer: where an offer was asked
+                 from, with PremiumHomeCard and PremiumMomentsRecord: Home's card and what it remembers, PaywallCopy: the story's
+                 pages and a plan's words on the offer), Interfaces (PremiumRepository: the backend;
+                 PremiumPurchasing: the store; PremiumSettling: what the shell asks; GameJoinNoting: a landed join, told by the event
+                 detail; WelcomeOffering: whether the welcome offer covers the shell's entry), Implementations (RemotePremiumRepository,
+                 StoreKitPremiumPurchaser over StoreKit 2, and the mock pair), State (PremiumStore: the backend's answer, buy, restore,
+                 listen, settle, manage; PremiumWelcome: the offer made once to an account that registered on this device, after the
+                 interests page; PremiumMoments: Home's card, an ended subscription once and a milestone of joined games), ViewModels
+                 (PaywallViewModel: the story, the plans read from the store, the purchase and the restore, the welcome), Views
+                 (PaywallScreen, the offer full screen, with PaywallStoryView, PaywallPlansView and PaywallWelcomeView; PremiumProfileCard
+                 on Profile; PremiumHomeCardView on Home; PremiumMark with PremiumChip and premiumRing, the founding member's mark;
+                 MemberMarkSheet behind another member's chip, with MemberMarkEnvironment; DeletionPremiumNote on the delete-account page)
     Groups/      Groups, invites, the account and moderation: Models (SportGroup with GroupKind and Counterpart (a direct
                  conversation is a group of kind direct), GroupMember,
                  GroupMembership, GroupVisibility, MemberRole, GroupAccess, GroupDraft and the create/update payloads, GroupScope (with
@@ -946,7 +961,13 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  suite that presents on a real window, UI/WindowShareStageTests over Support/ShareDoubles; eleven
                  more suites of 2026-12-14 and five of 2026-12-15 are listed under those dates, the nine of the
                  improvements round under 2026-12-15/16, the twenty-seven suites and two support files of the fix
-                 wave before the merge under 2026-12-18)
+                 wave before the merge under 2026-12-18; Premium/ holds the Premium suites (2026-12-19), one file a
+                 suite unless named: AccountTokenTests, PremiumPlanTests, RemotePremiumRepositoryTests (with
+                 PremiumWireTests), MockPremiumWorldTests, PremiumStoreTests, PremiumStoreSettleTests,
+                 PaywallViewModelTests (with PaywallCopyTests), PremiumMomentsTests (with PremiumWelcomeTests) and
+                 StoreKitPremiumPurchaserTests (on request, against Premium.storekit, Xcode's local test store, in the
+                 same folder), beside App/AppDependenciesPremiumTests, Navigation/AppNavigationPremiumTests,
+                 Shell/ShellSyncPremiumTests (with ShellSyncWelcomeTests) and Support/PremiumDoubles)
 lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Screens (the screen-reaching helpers)
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)

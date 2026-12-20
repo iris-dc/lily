@@ -8,11 +8,15 @@ import SwiftUI
 struct DeleteAccountScreen: View {
     @State private var viewModel: DeleteAccountViewModel
     @State private var isConfirming = false
+    /// For a Premium member: opens the store's page. Apple bills the subscription and a deleted account does not
+    /// end it, so the page says so before the confirm; `nil` for anyone else.
+    private let onManageSubscription: (() async -> Void)?
 
     private typealias Copy = AppBranding.DeleteAccount
 
-    init(viewModel: DeleteAccountViewModel) {
+    init(viewModel: DeleteAccountViewModel, onManageSubscription: (() async -> Void)? = nil) {
         _viewModel = State(initialValue: viewModel)
+        self.onManageSubscription = onManageSubscription
     }
 
     var body: some View {
@@ -58,6 +62,9 @@ struct DeleteAccountScreen: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     consequenceList
                     footnotes
+                    if let onManageSubscription {
+                        DeletionPremiumNote(onManage: onManageSubscription)
+                    }
                 }
                 .arrivalFade(on: viewModel.summaryRows.isEmpty)
                 .frame(maxWidth: .infinity, alignment: .leading)

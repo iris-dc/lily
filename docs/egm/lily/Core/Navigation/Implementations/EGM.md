@@ -25,7 +25,9 @@ opens nothing rather than opening unchecked, and says so in the log.
 
 - `ShellPlaceKeeper.stand()` reads `identity.currentUserID`, `navigation.shellGeneration`,
   `navigation.selectedTab`, `navigation.shownPath` (the stack of the tab on screen), `navigation.coachesSegment`
-  only while the Coaches tab is selected (`nil` otherwise) and `navigation.isProfilePresented`
+  only while the Coaches tab is selected (`nil` otherwise) and `navigation.isProfilePresented` (since
+  2026-12-20, iskra Premium's review: `isUnderProfile` is `navigation.isProfilePresented ||
+  navigation.premiumOffer != nil`, the Premium cover counting as the profile sheet does)
   [`ShellPlaceKeeper.swift:ShellPlaceKeeper.stand()`].
 - `isStillCaller(at:orDrop:)` is true only when the signed-in user is the place's and the shell's generation is
   the place's. Every ended session moves the generation (`AppNavigation.sessionDidEnd()`), so a sign-out, another
@@ -33,7 +35,9 @@ opens nothing rather than opening unchecked, and says so in the log.
   a guest and not for whoever signed in since [`ShellPlaceKeeper.swift:ShellPlaceKeeper.isStillCaller(at:orDrop:)`].
 - `stillStands(_:orDrop:)` asks `isStillCaller` first and then that `stand()` equals the place: another tab, a
   page pushed on the shown stack or popped off it, another pane of the Coaches root while on that tab, the
-  profile sheet raised or lowered, and a landing each make it false. Only the stack on screen counts: a page
+  profile sheet raised or lowered, since 2026-12-20 the Premium cover raised or lowered
+  (`aPlaceCoveredByThePremiumOfferNoLongerStands`), and a landing each make it false. Only the stack on screen
+  counts: a page
   pushed on a tab the caller is not looking at moves nothing, and a place left and come back to stands again
   [`ShellPlaceKeeper.swift:ShellPlaceKeeper.stillStands(_:orDrop:)`].
 - `NoPlace` answers `false` to both questions, always, and its `stand()` is a fixed value (no user, shell 0,
@@ -64,4 +68,6 @@ opens nothing rather than opening unchecked, and says so in the log.
   `whatLeadsNowhereHoldsNoPlaceAndSaysSo` (`NoPlace`: two questions, two warnings) and
   `thePaneOfTheCoachesRootCountsOnlyOnItsTab`. The suites build the keeper through
   `ShellPlaceKeeper.init(over:identity:logger:)` in `lilyTests/Support/PlaceDoubles.swift`.
-  The merge gate of 2026-12-18.
+  The merge gate of 2026-12-18. Since 2026-12-20 also `aPlaceCoveredByThePremiumOfferNoLongerStands` (a place
+  asked from on Home no longer stands once `offerPremium(_:)` raised the cover; the caller is still the caller);
+  that one was written from the sources, not run for this entry.

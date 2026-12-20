@@ -5,7 +5,8 @@ import Foundation
 /// `RemoteRealtimeEndpointProvider` reads `me.realtimeEndpoint`; the connection comes before Mine, because a connection
 /// that opens reloads Mine itself (the resume protocol), so the store's own load afterwards is usually a no-op; the
 /// inbox follows Mine, the block list the inbox (every room's rows read it), then the caller's bookings and own
-/// coach (while the coaches feature is on), and the push offer and registration come last. Ahead of all of it comes the interests check, so an account that just registered sees its page before anything loads,
+/// coach (while the coaches feature is on), then the push offer and registration, and last the caller's Premium
+/// (`PremiumSettling`, in a build with it: the state once a session, then the purchases the store holds). Ahead of all of it comes the interests check, so an account that just registered sees its page before anything loads,
 /// and the two permission alerts (the position Explore's lists ask for, the notifications offer) wait for that page to
 /// close (`interestsDidSettle`) instead of landing on top of it. A run stops at the first await after it was
 /// cancelled, so the phase it read is never applied over a newer one; the check before `setDesired` matters most,
@@ -33,8 +34,16 @@ final class ShellSync {
     private let push: PushCoordinator
     private let lists: ShellLists
     private let interests: InterestsPrompt
+    /// Premium in a build that has it: the caller's state and purchases, and the welcome offer that may cover the
+    /// entry after the interests page.
+    struct Premium {
+        let store: any PremiumSettling
+        var welcome: (any WelcomeOffering)?
+    }
+
     private let coaching: Coaching
-    /// A run reached its push step under the interests page and left the permission offer for the page's closing.
+    private let premium: Premium?
+    /// A run reached its push step under a page that covers the entry and left the permission offer for its closing.
     private var holdsPushOffer = false
 
     init(session: SessionController,
@@ -46,8 +55,10 @@ final class ShellSync {
          push: PushCoordinator,
          lists: ShellLists,
          interests: InterestsPrompt,
-         coaching: Coaching) {
+         coaching: Coaching,
+         premium: Premium? = nil) {
         self.session = session
+        self.premium = premium
         self.interests = interests
         self.coaching = coaching
         self.me = me
@@ -81,8 +92,23 @@ final class ShellSync {
         guard !Task.isCancelled else { return }
         if active { await loadBlocksThenCoaching() }
         guard !Task.isCancelled, active else { return }
-        await offerAndRegisterPush()
+        await offerPushThenSettlePremium()
         await explore
+    }
+
+    /// The run's last steps for the caller: the push offer and registration, then, in a build with Premium, whether
+    /// they are a member and the purchases the store holds for them; a member is owed no welcome offer.
+    private func offerPushThenSettlePremium() async {
+        await offerAndRegisterPush()
+        guard !Task.isCancelled else { return }
+        await premium?.store.settle()
+        premium?.welcome?.dropIfMember()
+    }
+
+    /// A page drawn over the shell at its entry is up: the interests, or the welcome offer after them. Explore's
+    /// loads and the permission offer wait for it to close.
+    private var entryIsCovered: Bool {
+        interests.isDue || premium?.welcome?.isDue == true
     }
 
     /// The session check every run joins, then, before anything loads or asks for a permission, whether the account
@@ -105,15 +131,15 @@ final class ShellSync {
     }
 
     /// A signed-in user entering the app is asked for the permission once; a grant registers the device at once. Not
-    /// over the interests page: the offer is held for its closing.
+    /// over a page that covers the entry (`entryIsCovered`): the offer is held for its closing.
     private func offerAndRegisterPush() async {
-        holdsPushOffer = interests.isDue
+        holdsPushOffer = entryIsCovered
         if !holdsPushOffer { await push.offerReminders() }
         await push.sync()
     }
 
-    /// The interests page closed: what the runs held back for it happens now, Explore's loads and, when a run got as
-    /// far as the permission offer, that offer. A page closed before a run got that far held no offer, and the run
+    /// The entry is no longer covered (the interests page closed, and the welcome offer after it): what the runs
+    /// held back happens now, Explore's loads and, when a run got as far as the permission offer, that offer. A page closed before a run got that far held no offer, and the run
     /// makes it itself, so the user is asked once either way. In the background nothing starts: the next active run
     /// loads Explore and makes the offer.
     func interestsDidSettle(active: Bool) async {
@@ -127,10 +153,10 @@ final class ShellSync {
     }
 
     /// Not on the landing: a signed-out visitor may never pass it, a sign-in reloads by caller anyway, and the position
-    /// the list asks for would put the permission alert over the intro; not under the interests page, for the same
-    /// alert. The state is read after the session check.
+    /// the list asks for would put the permission alert over the intro; not under a page that covers the entry,
+    /// for the same alert. The state is read after the session check.
     private func loadExploreIfStale(active: Bool) async {
-        guard active, session.state != .signedOut, !interests.isDue else { return }
+        guard active, session.state != .signedOut, !entryIsCovered else { return }
         await lists.loadExploreIfStale()
     }
 }

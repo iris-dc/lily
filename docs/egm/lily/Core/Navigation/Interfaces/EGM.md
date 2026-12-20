@@ -18,7 +18,8 @@ stands (`PlaceKeeping`). Before the wave each such screen navigated unchecked, o
   asked for a screen and what they were looking at as they asked. `userID: String?` (the caller; `nil` for a
   guest), `shell: Int` (the shell the caller stood in), `tab: AppTab`, `path: NavigationPath` (that tab's stack
   as it stood), `pane: CoachesSegment?` (the pane the Coaches root showed, for a caller who stood on the Coaches
-  tab; `nil` on any other), `isUnderProfile: Bool` (whether the profile sheet stood over the tabs).
+  tab; `nil` on any other), `isUnderProfile: Bool` (whether the profile sheet stood over the tabs; since
+  2026-12-20, iskra Premium's review, the keeper also sets it while the Premium cover is up, below).
 - `protocol PlaceKeeping` [`lily/Core/Navigation/Interfaces/PlaceKeeping.swift:PlaceKeeping`]:
   - `func stand() -> StandingPlace`: the caller and what they look at now.
   - `func isStillCaller(at place: StandingPlace, orDrop what: String) -> Bool`: whether the caller who stood at
@@ -47,9 +48,13 @@ stands (`PlaceKeeping`). Before the wave each such screen navigated unchecked, o
 - `pane` is part of the place only for a caller who stood on the Coaches tab. Under any other tab the Coaches
   root may change pane by itself (the own-coach read answering "no coach"), which moves nothing the caller
   looks at [`PlaceKeeping.swift:StandingPlace.pane`].
-- Of the sheets over the tabs only the profile's is part of the place. Any other sheet or cover that came up
-  during the wait leaves the place standing, and the page is pushed under it: nothing leaks, and the caller
-  finds the page when the sheet closes. Known and left as it is [`PlaceKeeping.swift:StandingPlace.isUnderProfile`].
+- Of the sheets over the tabs only the profile's is part of the place (until 2026-12-20; since then the shell's
+  Premium cover is too: `ShellPlaceKeeper.stand()` sets `isUnderProfile` while `navigation.premiumOffer` is not
+  `nil`, so an answer that arrives under the offer opens nothing; the field kept its name and its doc comment).
+  Any other sheet or cover that came up during the wait leaves the place standing, and the page is pushed under
+  it: nothing leaks, and the caller finds the page when the sheet closes. Known and left as it is
+  [`PlaceKeeping.swift:StandingPlace.isUnderProfile`,
+  `lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift:ShellPlaceKeeper.stand()`].
 - `StandingPlace` is `Equatable` by value: a page popped and the same page opened again before the answer is
   the same place [`PlaceKeeping.swift:StandingPlace`].
 

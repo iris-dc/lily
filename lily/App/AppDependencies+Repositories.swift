@@ -19,6 +19,7 @@ struct Repositories {
     let coaches: CoachRepositories
     let devices: any DeviceRepository
     let pushRegistrar: any PushRegistrar
+    let premium: PremiumWiring
 
     static func remote(baseURL: URL,
                        realtimeEndpoint: URL?,
@@ -37,7 +38,8 @@ struct Repositories {
                                             logger: logger),
                             coaches: .remote(client: client, logger: logger),
                             devices: RemoteDeviceRepository(client: client),
-                            pushRegistrar: SystemPushRegistrar(logger: logger))
+                            pushRegistrar: SystemPushRegistrar(logger: logger),
+                            premium: .remote(client: client, logger: logger))
     }
 
     /// `systemPush` keeps the real permission prompt and token (`-system-push`); the registry stays in memory.
@@ -46,7 +48,7 @@ struct Repositories {
     /// `sharedVenue` adds two games on the spot of an existing one (`-mock-shared-venue`);
     /// `asksInterests` starts a mock profile without an answer about interests (`-mock-interests`); `coaching` says
     /// whether the mock caller is a coach with requests waiting (`-mock-coach`) and whether the review prompt is
-    /// raised (`-mock-review-prompt`).
+    /// raised (`-mock-review-prompt`); `premium` is the Premium scene the run starts in (`-mock-premium`).
     static func mock(identity: any IdentityProvider,
                      logger: any Logging,
                      autoReplies: Bool = false,
@@ -56,7 +58,8 @@ struct Repositories {
                      deletedUser: Bool = false,
                      sharedVenue: Bool = false,
                      asksInterests: Bool = false,
-                     coaching: MockCoachOptions = MockCoachOptions()) -> Repositories {
+                     coaching: MockCoachOptions = MockCoachOptions(),
+                     premium: MockPremiumScene? = nil) -> Repositories {
         let events = MockEventRepository(identity: identity,
                                          logger: logger,
                                          failsFirstLoad: eventsFailFirst,
@@ -87,7 +90,8 @@ struct Repositories {
                             groups: groups,
                             coaches: .mock(world: coachWorld, raisesReviewPrompt: coaching.raisesReviewPrompt),
                             devices: MockDeviceRepository(identity: identity, logger: logger),
-                            pushRegistrar: systemPush ? SystemPushRegistrar(logger: logger) : MockPushRegistrar(logger: logger))
+                            pushRegistrar: systemPush ? SystemPushRegistrar(logger: logger) : MockPushRegistrar(logger: logger),
+                            premium: .mock(identity: identity, logger: logger, scene: premium))
     }
 }
 
@@ -122,6 +126,13 @@ extension AppDependencies {
             return .requireConfirmation(code: AppConfig.Auth.mockConfirmationCode)
         }
         return arguments.contains(flags.mockAuth) ? .succeed : nil
+    }
+
+    /// The Premium scene a mock run starts in (`-mock-premium <scene>`); none without the argument, or for a
+    /// name this build does not know.
+    static func mockPremiumScene(from arguments: [String]) -> MockPremiumScene? {
+        AppConfig.LaunchArguments.value(following: AppConfig.LaunchArguments.mockPremium, in: arguments)
+            .flatMap(MockPremiumScene.init(rawValue:))
     }
 
     /// The geocoder follows the location service: deterministic under `-mock-location`, Apple's otherwise.
@@ -172,6 +183,7 @@ extension AppDependencies {
                      deletedUser: deletedUser,
                      sharedVenue: sharedVenue,
                      asksInterests: asksInterests,
-                     coaching: MockCoachOptions(arguments: arguments, logger: logger))
+                     coaching: MockCoachOptions(arguments: arguments, logger: logger),
+                     premium: mockPremiumScene(from: arguments))
     }
 }

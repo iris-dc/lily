@@ -14,7 +14,10 @@ check and costs no request here), the account, the realtime connection, the call
 list, the caller's bookings and own coach (2026-12-06, while `AppConfig.FeatureFlags.coaches` is on), then the push
 offer and
 registration, with Explore's loads alongside; the two permission alerts (the position Explore's lists ask for, the
-notifications offer) wait for the interests page to close instead of landing on top of it.
+notifications offer) wait for the interests page to close instead of landing on top of it. Since 2026-12-19, in a
+build with Premium, a run ends with the caller's Premium (`PremiumSettling`: the state once a session, then the
+purchases the store holds), and the two alerts wait for the Premium welcome offer too (`ShellSync.Premium`,
+`entryIsCovered`).
 Both classes are main-actor isolated by the app target's default and depend on collaborators injected by
 `AppDependencies`. `TabBadgeRenderer` (2026-11-12) draws the Chats tab's unread count for `MainTabView` — the iOS 26
 floating bar honours only a label's title and `UIImage` and never moves its own badge — composited into the glyph
@@ -45,7 +48,18 @@ takes none of the first one's reads down.
 - `[ShellSync.swift:ShellSync]`: `final class ShellSync`; `init(session: SessionController, me: MeStore, realtime:
   RealtimeSessionController, myGroups: MyGroupsStore, inbox: InboxStore, blocks: BlockListStore, push: PushCoordinator,
   lists: ShellLists, interests: InterestsPrompt, coaching: Coaching)` (the prompt is
-  `lily/Features/Interests/State`, 2026-12-01; `coaching` 2026-12-06).
+  `lily/Features/Interests/State`, 2026-12-01; `coaching` 2026-12-06). Since 2026-12-19 a last parameter,
+  `premium: Premium? = nil`: `nil` in a build without Premium (`AppConfig.FeatureFlags.premium`; the composition
+  root's `shellPremium`). An active run that was not cancelled ends its per-user steps with
+  `offerPushThenSettlePremium()`: `offerAndRegisterPush()`, then `premium?.store.settle()` and
+  `premium?.welcome?.dropIfMember()`, before `await explore` (`ShellSyncPremiumTests`, `ShellSyncWelcomeTests`);
+  a background run settles nothing.
+- `[ShellSync.swift:ShellSync.Premium]` (2026-12-19): `struct Premium { let store: any PremiumSettling; var
+  welcome: (any WelcomeOffering)? }`, Premium behind its two protocols
+  ([Premium Interfaces](../../Premium/Interfaces/EGM.md)): the caller's state and purchases, and the welcome
+  offer that may cover the entry after the interests page; the composition root passes `premium.store` and
+  `premium.welcome`. Private `entryIsCovered: Bool`, `interests.isDue || premium?.welcome?.isDue == true`: a
+  page drawn over the shell at its entry is up.
 - `[ShellSync.swift:ShellSync.Coaching]` (2026-12-06): `struct Coaching { let bookings: any BookingsStore; let
   coach: any CoachProfileStore }`, the caller's side of the coaches feature behind its two store protocols
   ([Coaches Interfaces](../../Coaches/Interfaces/EGM.md)); the composition root passes `myBookings` and `myCoach`.
@@ -55,11 +69,13 @@ takes none of the first one's reads down.
   run was cancelled meanwhile), `loadBlocksThenCoaching()` (2026-12-06: the block list, then the caller's bookings
   and own coach), `offerAndRegisterPush()` (the permission offer unless the interests page is due, then the
   registration) and `loadExploreIfStale(active:)`; private `holdsPushOffer`, whether a run reached its push step
-  under the interests page and left the offer for the page's closing.
+  under the interests page and left the offer for the page's closing (since 2026-12-19 both read
+  `entryIsCovered`: the interests page or the Premium welcome offer).
 - `[ShellSync.swift:ShellSync.interestsDidSettle]`: `func interestsDidSettle(active: Bool) async` (2026-12-01),
   called by `AppRootView` when the interests page goes, with whether the scene is out of the background: starts
   Explore's loads, which the page held, and makes the permission offer a run held back, if one did; does nothing
-  when not active.
+  when not active. Since 2026-12-19 the root calls it when the last page over the entry has gone, the interests
+  page or the welcome offer that follows it; the name stayed.
 - `[TabBadgeRenderer.swift:TabBadgeRenderer]`: `final class`. `static func label(for count: Int) -> String` — the
   count, or "99+" above `DesignTokens.TabBar.badgeCountCap`. `func icon(symbol: String, count: Int, glyphColor:
   UIColor, badgeColor: UIColor) -> UIImage?` — the symbol's glyph (built at `DesignTokens.TabBar.badgeGlyphPointSize`
@@ -91,7 +107,7 @@ takes none of the first one's reads down.
   `realtime.setDesired(active:user:)`, `myGroups.loadIfStale()`, `inbox.loadIfStale()`, `loadBlocksThenCoaching()`
   (`blocks.loadIfNeeded()`, then the coaching loads; each
   active only), then `offerAndRegisterPush()` (active only: `push.offerReminders()` unless the interests page is due,
-  then `push.sync()`), then `await explore`. The file's comment gives the reasons: the interests check ahead of all
+  then `push.sync()`), then (2026-12-19, in a build with Premium) `premium?.store.settle()` and `premium?.welcome?.dropIfMember()`, then `await explore`. The file's comment gives the reasons: the interests check ahead of all
   of it (whether the page is up is known before anything loads or asks for a permission, and the rest of the run
   goes on under it), the account before the connection (the endpoint comes from `me`), the connection before Mine (a connection
   that opens reloads Mine), the inbox after Mine, the block list after the inbox.
@@ -110,7 +126,7 @@ takes none of the first one's reads down.
   the chain it runs on an active run alone and after the session check; the two stores answer a guest without a
   request and clear themselves when the session ends ([Coaches State](../../Coaches/State/EGM.md)).
 - `[ShellSync.swift:ShellSync.offerAndRegisterPush]`: every run that reaches the push step sets `holdsPushOffer` to
-  `interests.isDue`; while it is due the run skips `push.offerReminders()`, so a new account's first screen is never
+  `interests.isDue` (`entryIsCovered` since 2026-12-19, below); while it is due the run skips `push.offerReminders()`, so a new account's first screen is never
   the permission alert on top of the interests page; `push.sync()` still runs.
   `[ShellSync.swift:ShellSync.interestsDidSettle]` makes the held offer (`push.offerReminders()`, which itself asks
   only a signed-in user whose authorization is undetermined and registers the device on a grant) once `AppRootView`
@@ -127,7 +143,7 @@ takes none of the first one's reads down.
 - `[ShellSync.swift:ShellSync.run]`: an inactive run (`active == false`) only verifies the session and tells the realtime
   connection to close; every load is skipped, the interests check with them.
 - `[ShellSync.swift:ShellSync.loadExploreIfStale]`: `guard active, session.state != .signedOut, !interests.isDue else
-  { return }`, read after `session.restore()` and the interests check, so a signed-out visitor on the landing loads
+  { return }` (`!entryIsCovered` since 2026-12-19, below), read after `session.restore()` and the interests check, so a signed-out visitor on the landing loads
   nothing and asks for no position, and neither does a run under the interests page (the position alert would land
   on it); `interestsDidSettle(active:)` starts those loads through the same guard when the page goes, so a page
   that went with a sign-out starts none.
@@ -163,6 +179,24 @@ takes none of the first one's reads down.
   with the view, so one can fail after its caller signed out; the two list view models drop that failure
   (`docs/egm/lily/Features/Events/ViewModels/EGM.md`, `docs/egm/lily/Features/Tournaments/ViewModels/EGM.md`,
   same date), and their answers for a departed caller were dropped already.
+- `[ShellSync.swift:ShellSync.offerPushThenSettlePremium]` (2026-12-19): the run's last steps for the caller, on
+  an active run alone: `offerAndRegisterPush()`, a cancellation check, then `premium?.store.settle()`, then
+  `premium?.welcome?.dropIfMember()`, and only then `await explore`. Premium comes last because nobody waits for
+  it: the store reads the caller's state once a session (and again once the record on file ran out) and hands the
+  backend the purchases the App Store holds for them ([Premium State](../../Premium/State/EGM.md)); it never
+  throws and raises no popup. The welcome is told right after, with no check between the two: who is a member is
+  known by then, and a member is owed no welcome offer: what was kept for the next launch goes, and the page
+  that is up too, unless they subscribed on it ([Premium State](../../Premium/State/EGM.md)). An offer that
+  covered the entry and is dropped this way stops being due, and the root reports the entry clear as it does for
+  a closed page (`interestsDidSettle(active:)`). Without `premium` (a build without the feature) the step is
+  skipped.
+- `[ShellSync.swift:ShellSync.entryIsCovered]` (2026-12-19): the two places that asked `interests.isDue`
+  above ask this instead: `offerAndRegisterPush()` sets `holdsPushOffer` to it, and `loadExploreIfStale(active:)`
+  guards on it, also when `interestsDidSettle(active:)` calls it. So Explore's loads, with the position alert
+  they may raise, and the notifications offer wait for the welcome offer as they wait for the interests page,
+  and start when the root reports the entry clear (`ShellSyncWelcomeTests.thePermissionOfferWaitsForTheWelcomeOfferToClose`).
+  `enter(active:)` is unchanged: only the interests check is waited for, and the welcome offer is read, never
+  refreshed. `settle()` is not held back by the offer: the state is read under it.
 
 ## Side Effects
 
@@ -176,7 +210,12 @@ takes none of the first one's reads down.
   `coaching.coach.loadIfStale()` (2026-12-06; the caller's bookings and own coach, each a request only when stale
   and signed in), `push.offerReminders()` (may show the
   notification permission prompt; skipped while the interests page is due), `push.sync()` (device registration), and
-  `lists.loadExploreIfStale()` (skipped while the interests page is due).
+  `lists.loadExploreIfStale()` (skipped while the interests page is due). Since 2026-12-19 both are also skipped
+  while the Premium welcome offer is due, and an active run in a build with Premium ends with
+  `premium.store.settle()`: through `PremiumStore`, one `GET /api/me/premium` a session and another once the
+  record on file ran out, a read of what the App Store holds on the device, and one `POST /api/me/premium/apple` per purchase of the caller's that the record
+  does not reflect; nothing for a guest. The `dropIfMember()` that follows makes no request: for a member it may
+  save the welcome's pending snapshot as false and log one line, the conformer's (`PremiumWelcome`).
 - `[ShellSync.swift:ShellSync.interestsDidSettle]`, when active: `lists.loadExploreIfStale()` (asks for the position
   and may hit the backend), and `push.offerReminders()` when a run held the offer (may show the notification
   permission prompt, and registers the device on a grant).
@@ -215,3 +254,12 @@ takes none of the first one's reads down.
   bookings and own coach once, after the session check; a background run loads neither) and
   `lilyTests/Shell/TabBadgeRendererTests.swift`). `ShellListsTests` also pins that Find's list is not asked at
   launch and that the session's end clears it (`theSessionEndingClearsFindsCoaches`).
+- Premium (2026-12-19): `lilyTests/Shell/ShellSyncPremiumTests.swift`, two suites over
+  `lilyTests/Support/PremiumDoubles.swift` (`SpyPremiumSettling`, `StubWelcomeOffering`). `ShellSyncPremiumTests`:
+  `anActiveRunSettlesPremiumOnce`, `aBackgroundRunSettlesNothing`. `ShellSyncWelcomeTests`:
+  `thePermissionOfferWaitsForTheWelcomeOfferToClose` (with the offer due a run asks for no notification
+  permission and loads none of Explore's lists; once it is no longer due, `interestsDidSettle(active: true)`
+  asks once and loads them; the run told the welcome once, `dropCount == 1`). `ShellSync.make`
+  (`lilyTests/Support/ShellDoubles.swift`) takes `premium:` and builds a sync without it by default. Not pinned:
+  that `settle()` runs after the push step and before Explore's loads are awaited, that `dropIfMember()` comes
+  after `settle()`, and a run cancelled between the push step and Premium.

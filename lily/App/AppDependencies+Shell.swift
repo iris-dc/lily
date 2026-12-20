@@ -13,7 +13,8 @@ extension AppDependencies {
                   push: pushCoordinator,
                   lists: lists,
                   interests: interestsPrompt,
-                  coaching: ShellSync.Coaching(bookings: myBookings, coach: myCoach))
+                  coaching: ShellSync.Coaching(bookings: myBookings, coach: myCoach),
+                  premium: shellPremium)
     }
 
     /// The Home and Explore lists and Find's coaches over the app's snapshot store. The carousels' view models keep a

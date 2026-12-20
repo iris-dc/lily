@@ -130,7 +130,8 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `nonBlankTrimmed`, how every typed field is read; `String.unbroken`, a fact kept on one line), `UI` (`Components`, `Layout`,
   `Effects`, `Theme`, `Interfaces`, `Implementations`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
-  `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Coaches`, `Profile`, `Interests`, `Feedback`.
+  `Groups`, `GroupChats`, `Chat`, `Inbox`, `People`, `Tournaments`, `Coaches`, `Profile`, `Interests`, `Feedback`,
+  `Premium` (the subscription: the store and backend boundaries, `PremiumStore`, the offer and its cards).
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
   `StubBackend`, `GroupHarness`, `RealtimeHarness`, `TournamentHarness`, `PushHarness`, `SpyLogger`, `HeldSleep`,
   `DateClock`, `RequestHold`, `CoachesRootHost`).
@@ -193,12 +194,13 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   tolerate new enum values: `WireNamedKind` with `case unknown(String)` (`EventType`, `SkillLevel`, `MessageKind`,
   `GroupKind`, `InboxItemKind`, `AttachmentKind`, `TournamentFormat`, `TournamentStatus`, `EntryStatus`, `MatchStatus`,
   `MatchSlot`, `InviteStatus`, `InviteCandidateSource`, `MembershipChange.Kind`, `BookingStatus`, `BookingRole`,
-  `BookingEvent`, `ReviewTag`, `PackStatus`, `PackEvent`); `GroupVisibility` and `MemberRole` stay strict on purpose
-  (a binary access rule; a ladder the app also writes). Hand-written `init(from:)` only to default a missing key.
+  `BookingEvent`, `ReviewTag`, `PackStatus`, `PackEvent`, `PremiumSource`); `GroupVisibility` and `MemberRole` stay
+  strict on purpose (a binary access rule; a ladder the app also writes). Hand-written `init(from:)` only to default
+  a missing key.
 - **Launch arguments** (`AppConfig.LaunchArguments`, debug builds only): `-reset-session`, `-start-as-guest`,
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
   `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-mock-coach`, `-mock-review-prompt`,
-  `-mock-shared-venue`,
+  `-mock-shared-venue`, `-mock-premium <welcome|milestone|lapsed>`,
   `-hold-popups`, `-freeze-aurora`, `-system-push`, and the value-taking `-app-language <code>`, `-api-base-url <url>`,
   `-mock-user-id <sub>`, `-realtime-endpoint <url>`, `-open-url <url>` (a link the app is opened with, as a universal
   link would be: a group chat invite link, `https://iskra.red/join#<token>`, or a coach's share link,
@@ -330,5 +332,7 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
 - `localization.md`: the seven languages, the catalog rules, the Russian register pass.
 - `ipad.md`: `LayoutMode`, the split Chats view, grids, readable columns, form sheets, the wide landing.
 - `profile-and-feedback.md`: the contact form, the interests page and when it is due.
+- `premium.md`: the subscription through Apple In-App Purchase, the account token, claims and who is Premium, the
+  offer (story, plans, welcome), where it comes up, the mark, the local StoreKit test store, what shipping needs.
 - `deep-review-2026-10.md`: the October 2026 review passes, cluster by cluster (what moved where and why).
 - `folder-layout.md`: the full folder tree with a line per file group.

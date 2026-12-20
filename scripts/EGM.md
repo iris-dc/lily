@@ -54,7 +54,8 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 - `UI_SHARDS` (`scripts/ci.sh:UI_SHARDS`), nine entries: 1 `LilyChatTests LilyPeopleTests`;
   2 `LilyTournamentTests LilyGroupChatTests`; 3 `LilyEventEditTests LilySignInTests LilyLanguageTests`;
   4 `LilySmokeTests LilySettingsTests`; 5 `LilyGroupsTests LilyProfileTests LilyCoachReviewTests`;
-  6 `LilyCoachSetupTests`; 7 `LilyCoachingTests LilyDiscoverTests`; 8 `LilyCoachSessionsTests LilyCoachesTests`;
+  6 `LilyCoachSetupTests LilyPremiumTests` (`LilyPremiumTests` since 2026-12-19, iskra Premium's six walks over
+  the mock store; `LilyCoachSetupTests` alone before); 7 `LilyCoachingTests LilyDiscoverTests`; 8 `LilyCoachSessionsTests LilyCoachesTests`;
   9 `LilyCoachBookingTests LilyRosterTests LilyStateTests` (the placement is by measured running time, at most
   about 18 minutes of tests a shard on a Mac; the array is the truth, and `check_ui_shards` holds every class to
   exactly one entry). The six classes of the coaches feature:

@@ -139,6 +139,11 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     /// `.createIdReused`: the stored request stands.
     case packIdReused = "PACK_ID_REUSED"
     case tooManyPackRequests = "TOO_MANY_PACK_REQUESTS"
+    /// A purchase the backend could not verify as the App Store's, ours and still standing.
+    case purchaseInvalid = "PURCHASE_INVALID"
+    /// A purchase made for another account.
+    case purchaseNotYours = "PURCHASE_NOT_YOURS"
+    case premiumUnavailable = "PREMIUM_UNAVAILABLE"
 
     /// Exhaustive, so a code added above without a mapping fails to compile.
     var appError: AppError {
@@ -230,6 +235,9 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .packExhausted: .packExhausted
         case .packIdReused: .packIDReused
         case .tooManyPackRequests: .tooManyPackRequests
+        case .purchaseInvalid: .premium(.notVerified)
+        case .purchaseNotYours: .premium(.notYours)
+        case .premiumUnavailable: .premium(.unavailable)
         }
     }
 }

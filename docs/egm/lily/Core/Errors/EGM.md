@@ -21,6 +21,12 @@ code a pack earns (seven), the fallback of a pack's writes and the other side's 
 `ErrorMessageMapper+Coaches.swift` a seventh switch, `packMessage(for:)`, with their copy. All nine ride the
 coaches arm of `message(for:)`, so the main switch keeps its nine arms. Nothing else in the directory changed.
 
+Since 2026-12-19 (iskra Premium) `AppError` has 147 cases: one more, `premium(PremiumFailure)`, whose payload
+(`PremiumFailure.swift`, new) tells Premium's six failures apart, with their copy in
+`ErrorMessageMapper+Premium.swift` (new), reached at the end of the people arm's chain. `wrapping(_:)` and
+`isCancellation(_:)` moved to `AppError+Wrapping.swift` (new), unchanged, the enum's file being at its length
+limit.
+
 ## Interface
 
 - `AppError` (`lily/Core/Errors/AppError.swift:AppError`): `nonisolated enum: Error, Equatable, Sendable`, one flat case list:
@@ -114,7 +120,25 @@ coaches arm of `message(for:)`, so the main switch keeps its nine arms. Nothing 
     `isBookingRefusal`, since a session asked for from a pack is refused on the bookings route;
   - and `unknown`.
 - `AppError.wrapping(_ error: any Error) -> AppError`, `AppError.isCancellation(_ error: any Error) -> Bool`
-  (`lily/Core/Errors/AppError.swift:wrapping`, `isCancellation`).
+  (`lily/Core/Errors/AppError.swift:wrapping`, `isCancellation`; since 2026-12-19 in a `nonisolated extension` of
+  their own, `lily/Core/Errors/AppError+Wrapping.swift`, the enum's file being at its length limit).
+- `AppError.premium(PremiumFailure)` (2026-12-19; `lily/Core/Errors/AppError.swift:premium`,
+  `lily/Core/Errors/PremiumFailure.swift:PremiumFailure`): one case for all of Premium, the enum's 147th, told
+  apart by its payload, a `nonisolated enum: Equatable, Sendable, CaseIterable` of six: `unavailable` (nothing
+  to read or to sell, `PREMIUM_UNAVAILABLE`, or the store's subscriptions page that cannot open),
+  `purchaseFailed` (the store refused the purchase), `activationFailed` (the purchase is paid and the backend
+  has not taken it yet, after a purchase or a restore), `notVerified` (`PURCHASE_INVALID`), `notYours`
+  (`PURCHASE_NOT_YOURS`) and `nothingToRestore` ("Restore purchases" found nothing the store account holds for
+  this account; reported by `PaywallViewModel.restore()`, never thrown by a boundary). So the mapper's exhaustive
+  switch names one case. Copy: `ErrorMessageMapper.premiumMessage(for:)`
+  (`lily/Core/Errors/ErrorMessageMapper+Premium.swift`), chained from `accountMessage(for:)`'s default, so the
+  chain is `peopleMessage -> groupChatMessage -> accountMessage -> premiumMessage`; `.premium` rides the people arm
+  of `message(for:)`. `premiumMessage(for:)` unwraps the payload (anything else is the generic copy) and a
+  private `message(for: PremiumFailure)` switches over the six with no `default`: a new failure does not compile
+  until it has copy. `activationFailed` says the purchase went through and will be activated by itself;
+  `purchaseFailed` that nothing was charged; `nothingToRestore` reads "Nothing to restore" over "This Apple
+  account holds no Premium bought for this iskra account."; each of the six has a title of its own, and a
+  purchase the caller closed is no error and never arrives.
 - `ErrorMessage` (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessage`): `nonisolated struct: Equatable, Sendable`;
   `title`, `body`.
 - `ErrorMessageMapper` (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper`): `nonisolated enum`;
@@ -148,7 +172,8 @@ coaches arm of `message(for:)`, so the main switch keeps its nine arms. Nothing 
 
 ## Invariants
 
-- `message(for:)` is an exhaustive `switch` over all 146 cases (137 until Phase 4 of 2026-12-12, 134 until that
+- `message(for:)` is an exhaustive `switch` over all 146 cases (147 since 2026-12-19, `.premium` named once in
+  the people arm, whatever its payload; 137 until Phase 4 of 2026-12-12, 134 until that
   day) with no `default`, so a new
   `AppError` case that is not
   routed is a compile error; `.network`, `.rateLimited`, `.requestTooLarge` and `.unknown` go to `transportMessage(for:)`
@@ -272,7 +297,8 @@ coaches arm of `message(for:)`, so the main switch keeps its nine arms. Nothing 
   where it happened, this line records what the user was shown (`ErrorCenter.swift:report`).
 - Observable mutations: `current` (report, dismiss) and `presenters` (begin/endPresenting) (`ErrorCenter.swift`).
 - No `Task`, `Timer` or sleep anywhere in the directory. The mapper is pure: `localized(_:)` and `AppConfig` reads only.
-- `AppError.isCancellation` reads the calling task's `Task.isCancelled` (`AppError.swift:isCancellation`).
+- `AppError.isCancellation` reads the calling task's `Task.isCancelled` (`AppError.swift:isCancellation`; since
+  2026-12-19 `AppError+Wrapping.swift:isCancellation`).
 
 ## Verification
 
@@ -326,3 +352,14 @@ coaches arm of `message(for:)`, so the main switch keeps its nine arms. Nothing 
   After the review fixes of the evening of 2026-12-12 nothing could be run on a simulator
   (`docs/notes/build-test-and-simulator.md`, same date): the tree compiles for all three targets and lints,
   and the unit and UI numbers of Phase 4 are owed.
+- Premium's case and copy (2026-12-19): `AppErrorCases.all` lists `.premium` once per payload, built from
+  `PremiumFailure.allCases` (six entries, and a seventh failure joins by itself), and
+  its exhaustive `listed(_:)` names the case once (`lilyTests/Errors/AppErrorCases.swift`), so
+  `AppErrorCasesTests.everyCaseIsListedOnce` and `ErrorMessageMapperTests.everyErrorHasCopy` hold each of the
+  six to copy that is not the generic one; `BackendErrorCodeTests` (`lilyTests/Errors/BackendErrorCodeTests.swift`)
+  holds the three codes to their payloads and to copy of their own ([`../Networking/EGM.md`](../Networking/EGM.md)).
+  Which failure a route answers is pinned with its boundary: `RemotePremiumRepositoryTests`
+  (`aFailedReadIsPremiumUnavailable`, `aRefusedClaimKeepsItsReason(code:status:expected:)`,
+  `aClaimThatFailedWithoutAReasonIsAnActivationFailure`), and `.nothingToRestore` with its one reporter,
+  `PaywallViewModelTests.restoringWelcomesAMemberBackAndTellsAnyoneElseThereWasNothing`
+  (`lilyTests/Premium`). No test reads a title or a body of `premiumMessage(for:)` by its words.

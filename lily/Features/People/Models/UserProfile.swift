@@ -8,6 +8,8 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
     let displayName: String
     /// What they wrote about themselves; absent until they did.
     let bio: String?
+    /// Whether they are Premium now; a backend that does not say means no.
+    let premium: Bool
     let sharedGroups: [GroupSummary]
     /// The games both joined, past or upcoming, the latest first.
     let sharedEvents: [EventSummary]
@@ -17,12 +19,14 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
     init(userId: String,
          displayName: String,
          bio: String? = nil,
+         premium: Bool = false,
          sharedGroups: [GroupSummary],
          sharedEvents: [EventSummary] = [],
          sharedTournaments: [TournamentSummary] = []) {
         self.userId = userId
         self.displayName = displayName
         self.bio = bio
+        self.premium = premium
         self.sharedGroups = sharedGroups
         self.sharedEvents = sharedEvents
         self.sharedTournaments = sharedTournaments
@@ -33,6 +37,7 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
         userId = try container.decode(String.self, forKey: .userId)
         displayName = try container.decode(String.self, forKey: .displayName)
         bio = try container.decodeIfPresent(String.self, forKey: .bio)
+        premium = try container.decodeIfPresent(Bool.self, forKey: .premium) ?? false
         sharedGroups = try container.decode([GroupSummary].self, forKey: .sharedGroups)
         sharedEvents = try container.decodeIfPresent([EventSummary].self, forKey: .sharedEvents) ?? []
         sharedTournaments = try container.decodeIfPresent([TournamentSummary].self, forKey: .sharedTournaments) ?? []

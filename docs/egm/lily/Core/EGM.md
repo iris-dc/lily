@@ -53,7 +53,7 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   when Phase 3 of the coaches contact plan added `proposalExists`, `proposalNotFound` and `bookingNotEnded`;
   146 since Phase 4 of the same day, with nine for session packs: `offerHasPacks`, `packNotFound`,
   `packNotPending`, `packNotActive`, `packExhausted`, `packIDReused`, `tooManyPackRequests`, `packActionFailed`
-  and `notYourPack`;
+  and `notYourPack`; 147 since 2026-12-19, with `premium(PremiumFailure)`, one case for Premium's six failures;
   133 on 2026-12-07; `wrapping(_:)`,
   `isCancellation(_:)`); `ErrorCenter`, the one funnel that shows it; `ErrorMessageMapper`, one exhaustive switch
   routing to per-area `nonisolated extension` files.
@@ -73,7 +73,11 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   answers) and [`./Navigation/Implementations/EGM.md`](./Navigation/Implementations/EGM.md) (`ShellPlaceKeeper`
   over the identity and the shell's generation, tab, stack, pane and profile sheet; `NoPlace`, the fail-closed
   default, which opens nothing and logs it); `AppNavigation+Place.swift` holds what they read of the shell
-  (`shownPath`, `showsCoachesRoot`) and `showCoachesRootUnlessShown(_:)`.
+  (`shownPath`, `showsCoachesRoot`) and `showCoachesRootUnlessShown(_:)`. Since 2026-12-19 `AppNavigation` also
+  holds the Premium offer as the shell's one cover (`premiumOffer`, `AppNavigation+Premium.swift`:
+  `offerPremium(_:)`, the one way up, which lets the profile sheet go first, `closePremiumOffer(showingProfile:)`,
+  `premiumOfferDidDismiss()`), which `lowerShellSheets()` lowers with the shell's sheets and under which a place
+  no longer stands (`ShellPlaceKeeper.stand()`).
   `AppNavigation`: the selected tab, the Home and Chats
   paths (and, bound by their roots for the tab bar's fade, Explore's and, since 2026-12-06, the Coaches stack's,
   with the pane the Coaches root shows and, since 2026-12-07, the landing on that root from elsewhere,

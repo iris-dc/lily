@@ -5,13 +5,14 @@ extension ShellSync {
     /// The sync over the harnesses' stores and coordinators, with the tabs' lists over the realtime harness' fakes
     /// (`events`, `tournaments`, `groups`), so a run's Explore loads are observable there. Without `interests` the
     /// account has answered what it is into, so no page holds the run's permission offer back. Without `coaching` the
-    /// caller's bookings and own coach are spies nobody reads.
+    /// caller's bookings and own coach are spies nobody reads; without `premium` the build has none.
     @MainActor
     static func make(session: SessionController,
                      realtime: RealtimeHarness,
                      push: PushHarness,
                      interests: InterestsPrompt? = nil,
-                     coaching: ShellSync.Coaching? = nil) -> ShellSync {
+                     coaching: ShellSync.Coaching? = nil,
+                     premium: ShellSync.Premium? = nil) -> ShellSync {
         let answered = FakeProfileRepository()
         answered.profileResult = .success(.fixture(interests: []))
         let interests = interests
@@ -27,7 +28,8 @@ extension ShellSync {
                          push: push.coordinator,
                          lists: ShellLists.make(realtime: realtime),
                          interests: interests,
-                         coaching: coaching ?? Coaching(bookings: SpyBookingsStore(), coach: SpyCoachProfileStore()))
+                         coaching: coaching ?? Coaching(bookings: SpyBookingsStore(), coach: SpyCoachProfileStore()),
+                         premium: premium)
     }
 }
 

@@ -80,6 +80,7 @@ struct EventDetailViewModelTests {
         #expect(harness.viewModel.participation == .leave)
         #expect(harness.replaced == [harness.viewModel.event])
         #expect(harness.repository.joinedEventIDs == [event.id])
+        #expect(harness.joins.games == [event.id], "a landed join is noted for Home's milestones")
         #expect(!harness.viewModel.isBusy)
         #expect(harness.errorCenter.current == nil)
         #expect(harness.logger.messages(in: .events).contains { $0.contains("Join succeeded") && $0.contains("2/4") })
@@ -193,6 +194,7 @@ struct EventDetailViewModelTests {
 
         #expect(harness.viewModel.event == joined)
         #expect(harness.errorCenter.current?.error == .alreadyJoined)
+        #expect(harness.joins.games.isEmpty, "a refused join is no game joined")
     }
 
     @Test(arguments: refreshTriggers)

@@ -28,7 +28,7 @@ UI_SHARDS=(
   "LilyEventEditTests LilySignInTests LilyLanguageTests"
   "LilySmokeTests LilySettingsTests"
   "LilyGroupsTests LilyProfileTests LilyCoachReviewTests"
-  "LilyCoachSetupTests"
+  "LilyCoachSetupTests LilyPremiumTests"
   "LilyCoachingTests LilyDiscoverTests"
   "LilyCoachSessionsTests LilyCoachesTests"
   "LilyCoachBookingTests LilyRosterTests LilyStateTests"

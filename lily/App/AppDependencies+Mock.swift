@@ -21,6 +21,7 @@ extension AppDependencies {
                                coachRepositories: repositories.coaches,
                                pushRegistrar: repositories.pushRegistrar,
                                deviceRepository: repositories.devices,
+                               premium: repositories.premium,
                                defaults: defaults)
     }
 }

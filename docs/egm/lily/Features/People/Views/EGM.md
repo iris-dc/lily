@@ -9,7 +9,9 @@ Five views: `PersonRow` (a roster or participant row that links to a person's pr
 row alone on a profile; Activity links it to the detail and marks it "Ended", 2026-11-26), `SharedTournamentRow` (a "Tournaments together" row linking to the tournament's detail) and `UserProfileView`
 (the profile screen: avatar, name, the bio and the three shared sections, with Message pinned in a bottom
 `DetailActionBar` when allowed, 2026-11-28). Loading and writes belong to
-[ViewModels](../ViewModels/EGM.md); the views log nothing, report nothing and mutate no store.
+[ViewModels](../ViewModels/EGM.md); the views log nothing, report nothing and mutate no store (since 2026-12-19
+`UserProfileView` logs one line, a tapped member's mark, and asks the navigation for the Premium offer; see that
+date in each section).
 
 ## Interface
 
@@ -63,6 +65,16 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 - Copy: `AppBranding.People.message`, `sharedGroupsTitle`, `noSharedGroups`, `sharedEventsTitle`, `noSharedEvents`,
   `sharedTournamentsTitle`, `noSharedTournaments`, `loadFailedTitle`, `AppBranding.Groups.tryAgain`
   `[lily/Features/People/Views/UserProfileView.swift:UserProfileView]`.
+- **2026-12-19, the founding member's mark** (iskra Premium; the mark's views are
+  [Premium Views](../../Premium/Views/EGM.md)). `UserProfileView` gained `@State showsMemberMark` and
+  `wantsOffer`, reads `\.memberMarkOpensOffer` and `\.motion`, and presents `.sheet(isPresented: $showsMemberMark, onDismiss:
+  memberMarkDismissed) { MemberMarkSheet(name: viewModel.displayName) { … } }`. Private: `isMember` (in a build
+  with Premium: on the caller's own profile what the store knows, `dependencies.premium.store.isPremium`, on
+  anyone else's a loaded profile whose `premium` is true), `memberChip`, `openMemberMark()`,
+  `memberMarkDismissed()`. The header's `AvatarCircle` wears `.premiumRing(isMember)`, and for a member the chip
+  (`PremiumChip`, `premium-member-chip`) stands under the name, in a `VStack` with the `ScreenTitle`
+  `[lily/Features/People/Views/UserProfileView.swift:header]`,
+  `[lily/Features/People/Views/UserProfileView.swift:memberChip]`.
 
 ## Invariants
 
@@ -93,6 +105,30 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 - The rows container carries no accessibility element or identifier of its own, so each row keeps
   its `group-row-<id>`, `shared-event-row-<id>` or `tournament-row-<id>` `[lily/Core/UI/Components/RowsSection.swift:RowsSection]`.
 - No `LayoutMode` references in the four files.
+- **2026-12-19, the ring and the chip come with the answer.** For anyone but the caller `isMember` is false
+  until the profile loaded, so the opener's header draws without them and they fade in under the header's own
+  `.animation(..., value: isMember)`, which is `nil` unless `motion.allowsMovement` (they move the header, and
+  that is not the user's own drag); the header is otherwise still outside the content's fade. On the caller's own
+  profile (`viewModel.isSelf`) it is the store's word, `dependencies.premium.store.isPremium`, whatever the
+  profile says and whether it loaded: a purchase turns the mark at once, and it goes when the store's state does.
+  In a build without Premium (`AppConfig.FeatureFlags.premium`) it is always false
+  `[lily/Features/People/Views/UserProfileView.swift:isMember]`.
+- **2026-12-19, who the chip is a door for.** The chip is a plain `PremiumChip` for a caller who is a member
+  (`dependencies.premium.store.isPremium`), on the caller's own profile (`viewModel.isSelf`) and for a guest
+  (no signed-in user: no account to subscribe). For a signed-in caller who is no member it is a plain-style
+  button that takes taps `DesignTokens.Layout.premiumChipTapRoom` (9 pt) above and below the chip without taking
+  that room in the header (the padding inside the label, the same amount negative outside)
+  `[lily/Features/People/Views/UserProfileView.swift:memberChip]`.
+- **2026-12-19, the sheet first, then the offer.** A tap shows `MemberMarkSheet`; its button sets `wantsOffer`
+  and lowers the sheet, and the sheet's `onDismiss` starts `Task { await navigation.offerPremium(.memberMark) }`
+  only then, so the shell's cover is raised once the sheet has gone and a swipe leads nowhere. Where the page
+  already stands in a sheet (`\.memberMarkOpensOffer`, which the profile sheet sets for its stack) no second
+  sheet is presented: the tap starts the same `Task`, and the navigation lowers the profile sheet and raises the
+  cover once it has gone, as for Profile's own card (a cover raised under a sheet on its way down is refused).
+  Both paths go through the navigation's one way up
+  `[lily/Features/People/Views/UserProfileView.swift:openMemberMark]`,
+  `[lily/Features/People/Views/UserProfileView.swift:memberMarkDismissed]`,
+  `[lily/Core/Navigation/AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)]`.
 
 ## Side Effects
 
@@ -105,10 +141,25 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
   `TournamentDestination` from `SharedTournamentRow` (every stack root registers all three through `.groupDestinations`)
   `[lily/Features/People/Views/PersonRow.swift:body]`, `[lily/Features/People/Views/SharedGroupRow.swift:body]`,
   `[lily/Features/People/Views/SharedHistoryRows.swift:SharedTournamentRow]`.
-- No `ErrorCenter`, `.errorPopup`, logging, `.refreshable` or store mutation; the `#Preview` builds
-  `AppDependencies.makeMock()` and `makeUserProfileViewModel(for:)`.
+- No `ErrorCenter`, `.errorPopup`, logging (one line since 2026-12-19, below), `.refreshable` or store mutation;
+  the `#Preview` builds `AppDependencies.makeMock()` and `makeUserProfileViewModel(for:)`.
+- **2026-12-19.** `UserProfileView` logs: one info line under `.premium` when a member's chip is tapped, with
+  the profile's user id. It reads `dependencies.premium.store.isPremium` and the session's user, presents
+  `MemberMarkSheet`, and spawns one `Task` for `AppNavigation.offerPremium(.memberMark)`, from the small
+  sheet's dismissal (the cover raised) or, inside the profile sheet, from the tap (the profile sheet lowered,
+  the cover raised after it). Still no `ErrorCenter`, no request and no store mutation of its own
+  `[lily/Features/People/Views/UserProfileView.swift:openMemberMark]`.
 
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/People`); `./scripts/ci.sh ui` (`LilyPeopleTests.testEventDetailListsParticipantsAndOpensAProfile`
   reads the bio, a game together and opens a tournament together).
+- **2026-12-19.** `./scripts/ci.sh ui`: `LilyPremiumTests.testAnotherMembersMarkOpensItsSheetAndThenTheOffer`
+  (`lilyUITests/LilyPremiumTests.swift`): Marta's profile, reached from a game's people, shows the chip as a
+  button once it answered; its tap shows "Marta is a founding member"; the sheet's button raises the offer, and
+  Close returns to her profile. No unit test covers the chip, the ring or the sheet: they are view code; the
+  route the chip takes inside the profile sheet is pinned at the navigation
+  (`AppNavigationPremiumTests.anAskFromInsideTheProfileSheetWaitsForTheSheetToGo`,
+  `lilyTests/Navigation/AppNavigationPremiumTests.swift`). Walked by no test: the plain chip of a member, of the
+  caller's own profile and of a guest, a swipe that closes the sheet, and the chip on a profile pushed inside
+  the profile sheet.

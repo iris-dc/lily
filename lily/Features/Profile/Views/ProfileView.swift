@@ -14,9 +14,12 @@ struct ProfileView: View {
     let language: AppLanguage
     /// The sheet's own pushes ride this path as values (`ProfileDestinations`).
     @State private var path = NavigationPath()
+    @Environment(\.motion) private var motion
 
     private var session: SessionController { dependencies.sessionController }
     private var profile: ProfileStore { dependencies.profile }
+    /// Whether the caller wears the founding member's mark.
+    private var isMember: Bool { AppConfig.FeatureFlags.premium && dependencies.premium.store.isPremium }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -26,6 +29,12 @@ struct ProfileView: View {
                     VStack(spacing: DesignTokens.Spacing.xl) {
                         if let user = session.state.user {
                             signedIn(user)
+                            if AppConfig.FeatureFlags.premium {
+                                PremiumProfileCard(isMember: isMember) {
+                                    Task { await dependencies.openPremiumFromProfile() }
+                                }
+                                .id(language)
+                            }
                             DisplayNameRow(store: profile) { path.append(ProfileEditor.name) }
                                 .id(language)
                             AboutRow(store: profile) { path.append(ProfileEditor.about) }
@@ -75,6 +84,9 @@ struct ProfileView: View {
                 }, dependencies: dependencies)
             }
         }
+        // A member's mark on a profile pushed on this stack leads straight to the offer: this is a sheet already,
+        // and a sheet never presents another. On the stack itself, whose environment its pushed pages read.
+        .environment(\.memberMarkOpensOffer, true)
         .errorPopup(dependencies.errorCenter)
         // A guest who signed in on the pushed pages is back on the root, now their own profile.
         .onChange(of: session.state.user?.id) { _, id in
@@ -146,6 +158,7 @@ struct ProfileView: View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             AvatarCircle(initials: profile.displayName?.initials ?? "",
                          systemImage: profile.displayName == nil ? DesignTokens.Symbols.profile : nil)
+                .premiumRing(isMember)
             VStack(spacing: DesignTokens.Spacing.xs) {
                 if let name = profile.displayName {
                     Text(name).font(LilyTheme.Fonts.cardTitle)
@@ -155,9 +168,16 @@ struct ProfileView: View {
                 if let email = user.email {
                     Text(email).font(.subheadline).foregroundStyle(.secondary)
                 }
+                if isMember {
+                    PremiumChip()
+                        .padding(.top, DesignTokens.Spacing.xs)
+                        .transition(.opacity)
+                }
             }
         }
         .animation(.easeInOut(duration: DesignTokens.Duration.fast), value: profile.displayName)
+        // The ring and the chip move the header: not the user's own drag, so the motion preference decides.
+        .animation(motion.allowsMovement ? .easeInOut(duration: DesignTokens.Duration.fast) : nil, value: isMember)
     }
 
     /// Laid straight on the screen, not in a card, so the heading shares the navigation title's leading edge.

@@ -47,6 +47,12 @@ struct HomeOverview: View {
                 if let session {
                     HomeNextSession(booking: session, moment: moment, viewModel: nextSession)
                 }
+                if let card = dependencies.premium.moments.card {
+                    PremiumHomeCardView(card: card,
+                                        onOpen: { openPremium(from: card) },
+                                        onClose: { dependencies.premium.moments.close(card) })
+                        .transition(.opacity)
+                }
                 segmentContent
                     .segmentFade(on: segment)
             }
@@ -56,8 +62,20 @@ struct HomeOverview: View {
             .animation(motion.allowsMovement ? .snappy(duration: DesignTokens.Duration.fast) : nil, value: segment)
             // The next session's card comes, goes or gives way to the one after it, and the list makes room.
             .animation(motion.allowsMovement ? .arrival : nil, value: session?.id)
+            // Premium's card comes with the caller's state and goes when it is closed.
+            .animation(motion.allowsMovement ? .arrival : nil, value: dependencies.premium.moments.card)
         }
         .refreshable { await refreshVisible() }
+    }
+
+    /// The card's offer: the card has said its piece, so it goes as the offer comes up.
+    private func openPremium(from card: PremiumHomeCard) {
+        dependencies.premium.moments.close(card)
+        let offer: PremiumOffer = switch card {
+        case .milestone: .milestone
+        case .lapsed: .lapsed
+        }
+        Task { await dependencies.navigation.offerPremium(offer) }
     }
 
     private var picker: some View {

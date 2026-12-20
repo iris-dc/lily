@@ -17,7 +17,9 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
 - `UserProfile: Hashable, Codable, Sendable` `[lily/Features/People/Models/UserProfile.swift:UserProfile]`: `userId`,
   `displayName`, `bio: String?`, `sharedGroups: [GroupSummary]`, `sharedEvents: [EventSummary]`,
   `sharedTournaments: [TournamentSummary]`; `init(userId:displayName:bio: = nil, sharedGroups:sharedEvents: = [],
-  sharedTournaments: = [])` and a hand-written `init(from:)`.
+  sharedTournaments: = [])` and a hand-written `init(from:)`. Since 2026-12-19 also `premium: Bool`, whether the
+  person is a Premium member now (iskra Premium, [`../../Premium/EGM.md`](../../Premium/EGM.md)), after `bio` in
+  the type and in the memberwise `init` (`premium: = false`).
 - `EventSummary: Identifiable, Hashable, Codable, Sendable` `[lily/Features/People/Models/EventSummary.swift:EventSummary]`:
   `id`, `title`, `type: EventType`, `startsAt: Date`, `locationName`; `init(_ event: SportEvent)`; `caption`
   ("Football · 2 Oct 2026 · Tempelhofer Feld": the type, the day in `LilyTheme.DateStyles.date`, the place, joined by
@@ -52,7 +54,10 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
   come latest first from the backend and are shown as received `[lily/Features/People/Models/UserProfile.swift:UserProfile]`.
 - `UserProfile.init(from:)` exists for one reason: `sharedEvents` and `sharedTournaments` default to `[]` when the key
   is missing, so a backend before the shared history still decodes; `bio` is `decodeIfPresent`
-  `[lily/Features/People/Models/UserProfile.swift:UserProfile.init(from:)]`.
+  `[lily/Features/People/Models/UserProfile.swift:UserProfile.init(from:)]`. Since 2026-12-19 it has a second
+  reason of the same kind: `premium` is `decodeIfPresent ?? false`, so a backend that does not say reads as no
+  member. The key is Laurel's, sent on `GET /api/users/{userId}` while that account is a member
+  (`docs/notes/premium.md`).
 - `GroupSummary.ref` always answers `isDeleted: false` `[lily/Features/People/Models/GroupSummary.swift:GroupSummary.ref]`.
 - Every type is `nonisolated`, `Sendable` and `let`-only; `StartConversationPayload` is encode-only
   `[lily/Features/People/Models/StartConversationPayload.swift:StartConversationPayload]`.
@@ -65,4 +70,7 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
 
 - Run: `./scripts/ci.sh unit` (`lilyTests/People`; `RemoteUserRepositoryTests.theContractProfileDecodes` and
   `theHistoryRowsCaptionAndLinkFromTheSummaries` pin the shapes and captions; `TombstoneTests` pins the flag's four
-  decode sites and the helper's mapping).
+  decode sites and the helper's mapping). `premium` (2026-12-19) is pinned by
+  `PremiumWireTests.anotherPersonsProfileSaysWhetherTheyAreAMember`
+  (`lilyTests/Premium/RemotePremiumRepositoryTests.swift`): true where the backend sends it, false where the key
+  is absent.

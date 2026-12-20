@@ -14,7 +14,10 @@ changes rather than being rebuilt like the other tabs, whose rebuild would cross
 `SettingsChoiceRow` is the shared dropdown card the language and currency rows are built from. Everything a card or a
 row opens is a page pushed on the sheet's own stack, with the bar's back button as the way out, never a second sheet
 over this one (2026-12-03, one layer of sheets, `AGENTS.md`; the editors, the contact form, the delete flow and the
-guest's sign-in were sheets before).
+guest's sign-in were sheets before). Since 2026-12-19, in a build with Premium, the signed-in profile carries
+Premium's card under the header (the door to the offer, or to the store's page for a member), a member's avatar
+wears the ring with the chip under the email, and the delete page tells a member that Apple keeps billing the
+subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views/EGM.md)).
 
 ## Interface
 
@@ -110,7 +113,8 @@ guest's sign-in were sheets before).
   `AppConfig.Moderation.termsURL` in the browser) — Sign out, a full-width `lilyTextButton()` text action (identifier
   `AccessibilityIdentifiers.settingsSignOut`) moved off the profile header, and Delete account (2026-11-07), a
   full-width destructive `lilyTextButton(color: .red)` (identifier `settingsDeleteAccount`) pushing
-  `DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())` through
+  `DeleteAccountScreen(viewModel: dependencies.makeDeleteAccountViewModel())` (since 2026-12-19 also
+  `onManageSubscription: dependencies.premiumDeletionNote`, `nil` for anyone but a Premium member) through
   `navigationDestination(isPresented:)` (2026-12-03; presenting `DeleteAccountSheet` in a sheet before). The two sit
   flush in their own `VStack(spacing: DesignTokens.Spacing.accountActions)` (0), one account-actions group whose
   44 pt hit areas' slack keeps the labels apart (owner correction 2026-11-08, `design-and-ui.md`); on regular
@@ -141,7 +145,8 @@ guest's sign-in were sheets before).
   the same screens modally in a `NavigationStack` of its own with Close (`AccessibilityIdentifiers.legalClose`,
   removed with it), its own `.errorPopup` and the grabber; its nested `Document` is now `LegalDocument`
   (`../Models/EGM.md`).
-- `DeleteAccountScreen(viewModel: DeleteAccountViewModel)`
+- `DeleteAccountScreen(viewModel: DeleteAccountViewModel)` (since 2026-12-19 `init(viewModel:onManageSubscription:
+  (() async -> Void)? = nil)`, the entry of that date at the end of this section)
   `[lily/Features/Profile/Views/DeleteAccountScreen.swift:DeleteAccountScreen]` (2026-11-07, the deletion contract;
   `DeleteAccountSheet(viewModel:errorCenter:)`, a sheet with its own stack, popup and large detent, until
   2026-12-03): a `ContentScreen` page titled `AppBranding.DeleteAccount.title`, pushed from
@@ -212,6 +217,27 @@ guest's sign-in were sheets before).
   (the section, a container), `activity-session-row-<booking id>`, `activity-more-sessions`,
   `activity-less-sessions`. `ActivityScreen`'s two older sections are private `games` and `tournaments` views
   now, unchanged in what they draw [`lily/Features/Profile/Views/ActivityScreen.swift:ActivityScreen.content`].
+- **2026-12-19, iskra Premium** (the views are [Premium Views](../../Premium/Views/EGM.md), the why
+  `docs/notes/premium.md`). No new file here; three files changed.
+  - `ProfileView` [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`]: a private `isMember`
+    (`AppConfig.FeatureFlags.premium && dependencies.premium.store.isPremium`). Signed in, in a build with
+    Premium, `PremiumProfileCard(isMember:action:)` stands under the header and over the name's card, with
+    `.id(language)`; its action starts `Task { await dependencies.openPremiumFromProfile() }` (identifier
+    `profile-premium`). The header's `AvatarCircle` wears `.premiumRing(isMember)` and, for a member,
+    `PremiumChip()` stands under the email (`premium-member-chip`), fading in under the header's
+    `.animation(..., value: isMember)`, which is `nil` unless `motion.allowsMovement` (the view reads `\.motion`:
+    the ring and the chip move the header, and that is not the user's own drag)
+    [`lily/Features/Profile/Views/ProfileView.swift:signedIn`]. The `NavigationStack` itself wears
+    `.environment(\.memberMarkOpensOffer, true)`, under the sheet's `.errorPopup`: the pages pushed on a stack
+    read the stack's environment.
+  - `DeleteAccountScreen` [`lily/Features/Profile/Views/DeleteAccountScreen.swift:DeleteAccountScreen`]:
+    `init(viewModel: DeleteAccountViewModel, onManageSubscription: (() async -> Void)? = nil)`; when it is
+    given the closure, the summary draws `DeletionPremiumNote(onManage:)` under the consequences and the
+    footnotes, in the same scrolling column, over the confirm button
+    [`lily/Features/Profile/Views/DeleteAccountScreen.swift:summary`] (identifiers `deletion-premium-note`,
+    `deletion-premium-manage`).
+  - `SettingsScreen` hands `DeleteAccountScreen` `dependencies.premiumDeletionNote`
+    [`lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen`].
 
 ## Invariants
 
@@ -343,6 +369,24 @@ guest's sign-in were sheets before).
   stack, not on the profile sheet's, so the tap runs `viewModel.open(session)` in a `Task`, which lowers the
   sheet and lands on the Coaches tab; the game and tournament rows still push on the sheet's stack
   [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionsSection.body`, `ActivitySessionRow.body`].
+- **2026-12-19, Premium on the profile.** The card is drawn for a signed-in caller in a build with Premium,
+  member or not; a guest has none. Who is a member is the store's word (`PremiumStore.isPremium`, false until
+  the backend answered in this session), so the ring and the chip arrive with that answer and the card, titled
+  "iskra Premium" either way, reads "Become a founding member" unless that answer says member, and "Manage
+  subscription" once it does. The sheet still presents nothing (one layer of sheets): the offer is
+  the shell's cover, raised once this sheet has gone, and a member's tap raises the store's own page over it.
+  `\.memberMarkOpensOffer` is true for every page pushed on the sheet's stack, so another member's chip on a
+  profile reached from here opens no second sheet: it asks for the offer the way the card does, this sheet down
+  first (`AppNavigation.offerPremium(.memberMark)`, which lets the sheet go before it raises the cover)
+  [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`,
+  `lily/App/AppDependencies+Premium.swift:AppDependencies.openPremiumFromProfile()`].
+- **2026-12-19, the delete page's note.** Drawn only when the page was handed `onManageSubscription`, which
+  the composition root gives for a Premium member alone: Apple bills the subscription and a deleted account
+  does not end it, so the page says so before the confirm and offers the store's page. It stands in the
+  summary alone; the locked wait and the acknowledgment do not draw it. The note changes nothing in the delete
+  flow itself: the confirm is not held back for a member
+  [`lily/Features/Profile/Views/DeleteAccountScreen.swift:summary`,
+  `lily/App/AppDependencies+Premium.swift:AppDependencies.premiumDeletionNote`].
 
 ## Side Effects
 
@@ -387,6 +431,16 @@ guest's sign-in were sheets before).
 - **2026-12-13.** A session row's tap calls `ActivityViewModel.open(_:)`: the profile sheet goes down and
   the Coaches tab shows the session's page ([Implementations](../Implementations/EGM.md))
   [`lily/Features/Profile/Views/ActivitySessionsSection.swift:ActivitySessionsSection.body`].
+- **2026-12-19.** The Premium card's tap starts a `Task` running `AppDependencies.openPremiumFromProfile()`: for
+  a member the store's subscriptions page (`PremiumStore.manage()`); for anyone else
+  `AppNavigation.offerPremium(.profile)`, which lowers this sheet and raises the offer as the shell's cover once
+  it has gone. The delete page's Manage subscription awaits the closure it was handed, the same store page. A
+  store page that cannot open is reported to the shared popup by the composition root
+  (`AppDependencies.managePremium()`), which this sheet's own `.errorPopup` draws. The views read
+  `PremiumStore.isPremium` and make no request for it: the state is the shell's sync's to read. No log from these
+  views
+  [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`,
+  `lily/Core/Navigation/AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)`].
 
 ## Verification
 
@@ -449,3 +503,13 @@ guest's sign-in were sheets before).
   row opens: it stands whole on the booking the row handed it (the status "Finished", the offer the row
   named), which no store holds ([Implementations](../Implementations/EGM.md), same date). Nothing in this
   folder changed for it.
+- **2026-12-19, Premium.** On a simulator (`lilyUITests/LilyPremiumTests.swift`, `./scripts/ci.sh ui`, the shard
+  of `LilyCoachSetupTests`): `testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark` (a signed-in caller
+  finds `profile-premium` reading "Become a founding member" and no chip; its tap leads through the offer to a
+  purchase; "See my profile" brings the sheet back with `premium-member-chip`, and the card then reads "Manage
+  subscription") and `testARegistrationIsFollowedByTheWelcomeOfferOnce` (the card stays on Profile after the
+  welcome offer was closed). The wiring behind the card and the note is
+  `lilyTests/App/AppDependenciesPremiumTests.swift` (`aMemberIsLedToTheStoresPageAndAnyoneElseToTheOffer`);
+  `ProfileView`'s card, ring and chip and `DeleteAccountScreen`'s note have no unit test: they are view code.
+  Walked by no test: a member's tap on the card, the note on the delete page and its Manage subscription, the
+  ring, and another member's chip on a profile pushed inside this sheet.

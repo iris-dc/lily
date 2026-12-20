@@ -63,6 +63,11 @@ one caller's page could be left on a tab for the next person to sign in. A fifth
 screen, whether the Coaches root is what the tabs show, and a landing that is made only where it does not
 stand already.
 
+Since 2026-12-19 (iskra Premium) the type also holds the Premium offer as the shell's one cover: which offer
+is up (`premiumOffer`, presented by `MainTabView`), and a sixth file, `AppNavigation+Premium.swift`, with the
+one way to raise it (at once, or once the profile sheet has gone where it was asked inside it), to close it,
+and to raise the profile once the cover has gone.
+
 ## Interface
 
 - `@Observable final class AppNavigation: SessionObserver` (main-actor), `init(sleep: @escaping Sleep =
@@ -101,7 +106,8 @@ stand already.
   with `InterestsPrompt.coversShell`, which is unrelated), `private(set) var shellGeneration = 0`
   [`lily/Core/Navigation/AppNavigation.swift:AppNavigation`].
 - The shell's sheets and tabs (2026-12-07; since 2026-12-15/16, the improvements round, `lowerShellSheets()`
-  also calls `lowersRequestSheets`, see that round's item below): `lowerShellSheets()`, which clears
+  also calls `lowersRequestSheets`, see that round's item below; since 2026-12-19 it also clears `premiumOffer`,
+  the shell's Premium cover, and `showsProfileAfterOffer`): `lowerShellSheets()`, which clears
   `isProfilePresented` and calls `lowersReviewSheet`; `@ObservationIgnored var lowersReviewSheet: () -> Void = {}`, what lowers the shell's
   second sheet (the review of a session), set once by the composition root to `ReviewPrompt.lower()`
   (`lily/App/AppDependencies+Coaches.swift`); `shows(_ tab: AppTab) -> Bool`, whether the shell draws `tab` in
@@ -182,6 +188,18 @@ stand already.
   Readers: `ShellPlaceKeeper.stand()` (`shownPath`), `CoachDoor` (`showsCoachesRoot`,
   `lily/Features/Coaches/State/CoachDoor.swift`), the become-a-coach flow's `onCoaching`
   (`showCoachesRootUnlessShown(.coaching)`, `lily/App/AppDependencies+CoachDoors.swift`).
+- **2026-12-19, the Premium offer.** `var premiumOffer: PremiumOffer?` (the offer the shell's cover is up for;
+  the type is `lily/Features/Premium/Models/PremiumOffer.swift:PremiumOffer`) and `@ObservationIgnored var
+  showsProfileAfterOffer = false` [`AppNavigation.swift:AppNavigation.premiumOffer`,
+  `AppNavigation.showsProfileAfterOffer`]. In `lily/Core/Navigation/AppNavigation+Premium.swift`: `func
+  offerPremium(_ offer: PremiumOffer) async`, the one way up, `func closePremiumOffer(showingProfile: Bool =
+  false)` and `func premiumOfferDidDismiss()` [`AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)`,
+  `AppNavigation.closePremiumOffer(showingProfile:)`, `AppNavigation.premiumOfferDidDismiss()`]. Callers of
+  `offerPremium(_:)`: `HomeOverview` (its card), `UserProfileView` (another member's chip, after its small sheet
+  and inside the profile sheet) and `AppDependencies.openPremiumFromProfile()` (Profile's card), the two views
+  each in a `Task`. `MainTabView` holds the binding and calls the two closes;
+  `AppDependencies.premiumOfferDidDismiss()`, the cover's `onDismiss`, calls `premiumOfferDidDismiss()`.
+  `lowerShellSheets()` also clears `premiumOffer` and `showsProfileAfterOffer`.
 - Children (2026-12-18): [Interfaces](./Interfaces/EGM.md), [Implementations](./Implementations/EGM.md).
 
 ## Invariants
@@ -578,7 +596,8 @@ stand already.
   [`AppNavigation.swift:AppNavigation.coachesLandedFor`, `AppNavigation.coachesSegment`, `AppNavigation+Coaches.swift:AppNavigation.coachesRequestShown()`,
   `lily/Features/Coaches/Views/MySessionsView.swift:MySessionsView.landedSection(in:)`].
 - **2026-12-15/16 (improvements), `lowersRequestSheets`.** `lowerShellSheets()` clears `isProfilePresented`,
-  calls `lowersReviewSheet` and then `lowersRequestSheets`. The closure is `{}` until the composition root
+  calls `lowersReviewSheet` and then `lowersRequestSheets` (since 2026-12-19 it also clears `premiumOffer`, the
+  entry of that date below). The closure is `{}` until the composition root
   sets it (`CoachDependencies.makeRequestSheets(over:logger:)`: both hosts' `yield()`), and it is
   `@ObservationIgnored`. So every route that lowers the shell's sheets lowers the sheet of a session request
   and "Get a pack" too: a page on Home or Chats, a notification's page, a landing on Coaches with or without
@@ -621,6 +640,40 @@ stand already.
   check was swept with a session the pool no longer had, or left under the tab a restored one starts on. The
   routers themselves are unchanged
   [`lily/App/AppDependencies+CoachShare.swift:AppDependencies.openLink(_:)`].
+- **2026-12-19, `offerPremium(_:)`, the one way up.** By the become-a-coach flow's recipe: it reads
+  `shellGeneration`, awaits `closeProfile()`, and sets `premiumOffer` to the offer it was given only if the
+  generation still stands. With no profile sheet up `closeProfile()` returns at once and the offer is raised in
+  the same turn; asked inside the profile sheet, the sheet goes down first and the offer is raised once it has
+  gone (its dismissal, or the bounded wait), because a cover raised under a sheet on its way down is refused. A
+  session that ended meanwhile took the ask with it. So one call serves every asker, wherever it stands: Home's
+  card, another member's chip from the `onDismiss` of its small sheet or, on a profile pushed inside the profile
+  sheet (`\.memberMarkOpensOffer`), from the tap itself, and Profile's card through
+  `AppDependencies.openPremiumFromProfile()`. It lowers the profile sheet and nothing else: it does not call
+  `lowerShellSheets()`, so the review of a session and the request sheets are not its to lower
+  [`AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)`,
+  `AppNavigation.swift:AppNavigation.closeProfile()`,
+  `AppNavigation+CoachWizard.swift:AppNavigation.requestCoachWizardFromProfile()`,
+  `lily/Features/People/Views/UserProfileView.swift:UserProfileView.openMemberMark`,
+  `UserProfileView.memberMarkDismissed`].
+- **2026-12-19, closing the cover.** `closePremiumOffer(showingProfile:)` records the wish in
+  `showsProfileAfterOffer` and clears `premiumOffer`; `premiumOfferDidDismiss()`, called once the cover has
+  gone, raises the profile sheet only if the wish was recorded, and clears it. So "See my profile" on the offer's
+  welcome raises the sheet once the cover has gone, never under it, and a plain close raises nothing. The
+  wish is `@ObservationIgnored`: no view draws from it.
+- **2026-12-19, the session's end.** `sessionDidEnd()` clears `premiumOffer` and `showsProfileAfterOffer` with
+  the rest of the per-user state, so a cover does not outlive its caller and no profile is raised for the next
+  one [`AppNavigation.swift:AppNavigation.sessionDidEnd()`].
+- **2026-12-19, the cover yields with the shell's sheets.** `lowerShellSheets()` also sets `premiumOffer = nil`
+  and `showsProfileAfterOffer = false`, after `isProfilePresented` and before the two closures. So every route
+  that lowers the shell's sheets lowers the cover: a page on Home or Chats, a notification's page, a landing on
+  Coaches, an invite link. Without it the screen shown would land out of sight under the offer. The wish to see
+  the profile goes with it, so a cover taken down this way raises no profile over the screen that was asked for
+  [`AppNavigation.swift:AppNavigation.lowerShellSheets()`].
+- **2026-12-19, what is not here.** The welcome offer of an account that just registered is not this type's:
+  the root draws it over the shell (`lily/App/AppRootView.swift:AppRootView.showsWelcomeOffer`), and
+  `lowerShellSheets()` does not reach it. What else the cover's going sets off (the welcome's kept offer) is the
+  composition root's, which hands `MainTabView` its own `premiumOfferDidDismiss()` and calls this type's from it
+  (`lily/App/AppDependencies+Premium.swift:AppDependencies.premiumOfferDidDismiss()`).
 
 ## Side Effects
 
@@ -651,6 +704,12 @@ stand already.
   `showCoachesRootUnlessShown(_:)`, which is `showCoaches(_:)` or nothing. The drops of an answer are logged by
   the keeper, not by this type ([Implementations](./Implementations/EGM.md))
   [`AppNavigation+Place.swift:AppNavigation.showCoachesRootUnlessShown(_:)`].
+- **2026-12-19.** The three functions of `AppNavigation+Premium.swift` write navigation state only
+  (`premiumOffer`, `showsProfileAfterOffer`, `isProfilePresented`) and log nothing. `offerPremium(_:)` waits as
+  `closeProfile()` waits, on the `sleep` given at `init`, and runs neither closure `lowerShellSheets()` was
+  given. `lowerShellSheets()` writes `premiumOffer` and `showsProfileAfterOffer` too, so each of its callers may
+  take a cover down [`AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)`,
+  `AppNavigation.swift:AppNavigation.lowerShellSheets()`].
 
 ## Verification
 
@@ -819,3 +878,15 @@ stand already.
   `lilyTests/App/AppDependenciesOpenedLinkTests.swift`; `lilyTests/Navigation/LinkHostsRoutingTests.swift` now
   waits for the check before it reads where a debug launch's link went. The merge gate of 2026-12-18.
   `showsCoachesRoot` has no test by name: `CoachDoor`'s suites read through it.
+- **2026-12-19.** `lilyTests/Navigation/AppNavigationPremiumTests.swift` (suite `AppNavigationPremiumTests`):
+  `withNoSheetUpTheOfferGoesUpAtOnce`, `anAskFromInsideTheProfileSheetWaitsForTheSheetToGo` (the sheet is
+  lowered at once and the offer, `.memberMark`, is raised only after `profileDidDismiss()`),
+  `anAskIsDroppedWhenTheSessionEndsWhileTheSheetGoesDown`, `aPageShownUnderTheCoverLowersIt` (a notification's
+  page) and `seeMyProfileRaisesTheProfileOnceTheCoverHasGone` (asked for once). Not pinned: that a session's end
+  clears a cover that is up and the wish, and that `lowerShellSheets()` clears the wish. On a simulator
+  `lilyUITests/LilyPremiumTests.swift` (`./scripts/ci.sh ui`) walks the cover:
+  `testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark` (the profile sheet down, the cover up, and "See my
+  profile" bringing the sheet back once the cover has gone), `testAnotherMembersMarkOpensItsSheetAndThenTheOffer`
+  (the cover after the small sheet, and Close returning to the profile under it) and
+  `testAnEndedTrialIsSaidOnHomeAndLeadsBackToTheOffer` (Home's card). Walked by no UI test: the chip on a profile
+  inside the profile sheet, and a screen opened under the cover while it is up.

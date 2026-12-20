@@ -79,4 +79,8 @@ level; the six subdirectories below hold them.
   flow and the guest's sign-in are pages pushed on the profile sheet's stack (`…Sheet` types presented over it
   before): a sheet never presents another sheet. Since 2026-12-13 `ActivityScreen` draws a third section,
   `ActivitySessionsSection` ("Past sessions", only while there are any), whose rows leave the sheet for the
-  session's page on the Coaches tab.
+  session's page on the Coaches tab. Since 2026-12-19, in a build with Premium, `ProfileView` shows Premium's
+  card under the header (the offer for a caller who is no member, the store's page for a member), a member's
+  ring and chip, and sets `\.memberMarkOpensOffer` for its stack; `DeleteAccountScreen` takes
+  `onManageSubscription` and tells a member that Apple keeps billing the subscription
+  ([`../Premium/EGM.md`](../Premium/EGM.md)).
