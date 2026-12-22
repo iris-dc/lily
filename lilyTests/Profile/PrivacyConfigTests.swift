@@ -12,8 +12,8 @@ struct PrivacyConfigTests {
     @Test func theSectionsMirrorTheServedPage() {
         let sections = Privacy.sections
         #expect(sections.count == 7)
-        #expect(sections.flatMap(\.paragraphs).count == 16)
-        #expect(sections.flatMap(\.paragraphs).compactMap(\.lead).count == 8, "the storage section's bold leads")
+        #expect(sections.flatMap(\.paragraphs).count == 17)
+        #expect(sections.flatMap(\.paragraphs).compactMap(\.lead).count == 9, "the storage section's bold leads")
         let texts = Self.copyTexts
         #expect(Set(texts).count == texts.count, "every key reads its own text")
         for text in texts {

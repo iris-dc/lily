@@ -31527,6 +31527,86 @@
         }
       }
     },
+    "Photos.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcia."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos."
+          }
+        }
+      }
+    },
+    "A profile photo you set, and the photos a coach adds to their coach page, are stored so that other people can see them. The app makes a photo smaller before sending it, and what it sends carries no location or camera details. Photos are shown wherever your name is, also to people who are not signed in, and anyone who has a photo's address can open it. You can replace or remove a photo at any time; a removed photo is deleted from storage, while a copy can stay in the delivery network for up to an hour and longer on the devices of people who have already seen it. All your photos are deleted with your account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото профиля, которое вы устанавливаете, и фото, которые тренер добавляет на свою страницу, хранятся, чтобы их могли видеть другие люди. Приложение уменьшает фото перед отправкой, и в том, что оно отправляет, нет данных о местоположении и камере. Фото показываются везде, где показывается ваше имя, в том числе тем, кто не вошёл в аккаунт, и любой, у кого есть адрес фото, может его открыть. Вы можете заменить или удалить фото в любое время; удалённое фото стирается из хранилища, но его копия может оставаться в сети доставки до одного часа и дольше — на устройствах людей, которые его уже видели. Все ваши фото удаляются вместе с аккаунтом."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La foto de perfil que eliges y las fotos que un entrenador añade a su página se guardan para que otras personas puedan verlas. La app reduce la foto antes de enviarla, y lo que envía no lleva datos de ubicación ni de la cámara. Las fotos se muestran allí donde aparece tu nombre, también a quienes no han iniciado sesión, y cualquiera que tenga la dirección de una foto puede abrirla. Puedes cambiar o quitar una foto en cualquier momento; una foto quitada se borra del almacenamiento, aunque una copia puede permanecer en la red de distribución hasta una hora y más tiempo en los dispositivos de quienes ya la han visto. Todas tus fotos se eliminan con tu cuenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La photo de profil que vous choisissez et les photos qu’un coach ajoute à sa page sont conservées pour que d’autres personnes puissent les voir. L’app réduit la photo avant de l’envoyer, et ce qu’elle envoie ne contient ni données de localisation ni informations sur l’appareil photo. Les photos sont affichées partout où votre nom apparaît, y compris aux personnes non connectées, et toute personne qui a l’adresse d’une photo peut l’ouvrir. Vous pouvez remplacer ou supprimer une photo à tout moment ; une photo supprimée est effacée du stockage, mais une copie peut rester dans le réseau de diffusion jusqu’à une heure, et plus longtemps sur les appareils des personnes qui l’ont déjà vue. Toutes vos photos sont supprimées avec votre compte."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото профілю, яке ви встановлюєте, і фото, які тренер додає на свою сторінку, зберігаються, щоб їх могли бачити інші люди. Застосунок зменшує фото перед надсиланням, і в тому, що він надсилає, немає даних про місцезнаходження та камеру. Фото показуються всюди, де показується ваше ім’я, зокрема тим, хто не ввійшов в акаунт, і будь-хто, хто має адресу фото, може його відкрити. Ви можете замінити або видалити фото будь-коли; видалене фото стирається зі сховища, але його копія може залишатися в мережі доставки до однієї години і довше — на пристроях людей, які його вже бачили. Усі ваші фото видаляються разом з акаунтом."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie profilowe, które ustawiasz, oraz zdjęcia, które trener dodaje na swoją stronę, są przechowywane po to, aby inni mogli je zobaczyć. Aplikacja zmniejsza zdjęcie przed wysłaniem, a to, co wysyła, nie zawiera danych o lokalizacji ani o aparacie. Zdjęcia są pokazywane wszędzie tam, gdzie widać Twoją nazwę, także osobom niezalogowanym, a każdy, kto ma adres zdjęcia, może je otworzyć. Zdjęcie możesz zmienić lub usunąć w każdej chwili; usunięte zdjęcie jest kasowane z magazynu, ale jego kopia może pozostać w sieci dostarczania do godziny, a dłużej na urządzeniach osób, które już je widziały. Wszystkie Twoje zdjęcia są usuwane razem z kontem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A foto de perfil que define e as fotos que um treinador adiciona à própria página são guardadas para que outras pessoas as possam ver. A app reduz a foto antes de a enviar, e o que envia não contém dados de localização nem da câmera. As fotos são mostradas onde quer que o seu nome apareça, também a quem não iniciou sessão, e qualquer pessoa que tenha o endereço de uma foto pode abri-la. Pode substituir ou remover uma foto a qualquer momento; uma foto removida é apagada do armazenamento, mas uma cópia pode permanecer na rede de distribuição até uma hora e, por mais tempo, nos dispositivos de quem já a viu. Todas as suas fotos são eliminadas com a sua conta."
+          }
+        }
+      }
+    },
     "Your devices.": {
       "localizations": {
         "ru": {
@@ -31807,42 +31887,42 @@
         }
       }
     },
-    "An abuse report, including a copy of the reported content so it can be reviewed even after a deletion, is kept 180 days. Moderator actions, and every event and account deletion, are written to an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's name, a status, a reason — never message text or email addresses, and has no expiry, because it is what holds moderators accountable (our legitimate interest in keeping the service safe).": {
+    "An abuse report, including a copy of a reported message or review so it can be judged even after a deletion, is kept 180 days. Moderator actions, and every event and account deletion, are written to an audit log that holds identifiers and short labels of what changed — an event's title, a group's or tournament's name, a status, a reason — never message text or email addresses, and has no expiry, because it is what holds moderators accountable (our legitimate interest in keeping the service safe).": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Жалоба на нарушение, включая копию контента, на который пожаловались, чтобы её можно было рассмотреть даже после удаления, хранится 180 дней. Действия модераторов, а также каждое удаление события и аккаунта записываются в журнал аудита, который содержит идентификаторы и короткие подписи того, что изменилось, — название события, имя группы или турнира, статус, причину — но никогда не текст сообщений и не адреса электронной почты; срока хранения у него нет, потому что именно он обеспечивает подотчётность модераторов (наш законный интерес в безопасности сервиса)."
+            "value": "Жалоба на нарушение, включая копию сообщения или отзыва, на которые пожаловались, чтобы её можно было рассмотреть даже после удаления, хранится 180 дней. Действия модераторов, а также каждое удаление события и аккаунта записываются в журнал аудита, который содержит идентификаторы и короткие подписи того, что изменилось, — название события, имя группы или турнира, статус, причину — но никогда не текст сообщений и не адреса электронной почты; срока хранения у него нет, потому что именно он обеспечивает подотчётность модераторов (наш законный интерес в безопасности сервиса)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una denuncia de abuso, incluida una copia del contenido denunciado para poder revisarla incluso tras una eliminación, se conserva 180 días. Las acciones de los moderadores, y cada eliminación de un evento o de una cuenta, se escriben en un registro de auditoría que contiene identificadores y etiquetas breves de lo que cambió — el título de un evento, el nombre de un grupo o torneo, un estado, un motivo — nunca texto de mensajes ni direcciones de correo, y no caduca, porque es lo que hace responsables a los moderadores (nuestro interés legítimo en mantener el servicio seguro)."
+            "value": "Una denuncia de abuso, incluida una copia del mensaje o de la reseña denunciados para poder revisarla incluso tras una eliminación, se conserva 180 días. Las acciones de los moderadores, y cada eliminación de un evento o de una cuenta, se escriben en un registro de auditoría que contiene identificadores y etiquetas breves de lo que cambió — el título de un evento, el nombre de un grupo o torneo, un estado, un motivo — nunca texto de mensajes ni direcciones de correo, y no caduca, porque es lo que hace responsables a los moderadores (nuestro interés legítimo en mantener el servicio seguro)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un signalement d’abus, y compris une copie du contenu signalé pour pouvoir l’examiner même après une suppression, est conservé 180 jours. Les actions des modérateurs, ainsi que chaque suppression d’événement ou de compte, sont écrites dans un journal d’audit qui contient des identifiants et de courts libellés de ce qui a changé — le titre d’un événement, le nom d’un groupe ou d’un tournoi, un statut, un motif — jamais de texte de messages ni d’adresses e-mail, et n’expire pas, car c’est lui qui rend les modérateurs responsables de leurs actes (notre intérêt légitime à garder le service sûr)."
+            "value": "Un signalement d’abus, y compris une copie du message ou de l’avis signalé pour pouvoir l’examiner même après une suppression, est conservé 180 jours. Les actions des modérateurs, ainsi que chaque suppression d’événement ou de compte, sont écrites dans un journal d’audit qui contient des identifiants et de courts libellés de ce qui a changé — le titre d’un événement, le nom d’un groupe ou d’un tournoi, un statut, un motif — jamais de texte de messages ni d’adresses e-mail, et n’expire pas, car c’est lui qui rend les modérateurs responsables de leurs actes (notre intérêt légitime à garder le service sûr)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скарга на порушення, включно з копією контенту, на який поскаржилися, щоб її можна було розглянути навіть після видалення, зберігається 180 днів. Дії модераторів, а також кожне видалення події чи акаунта записуються в журнал аудиту, який містить ідентифікатори й короткі підписи того, що змінилося, — назву події, ім’я групи чи турніру, статус, причину — але ніколи не текст повідомлень і не електронні адреси; строку зберігання він не має, бо саме він забезпечує підзвітність модераторів (наш законний інтерес у безпеці сервісу)."
+            "value": "Скарга на порушення, включно з копією повідомлення або відгуку, на які поскаржилися, щоб її можна було розглянути навіть після видалення, зберігається 180 днів. Дії модераторів, а також кожне видалення події чи акаунта записуються в журнал аудиту, який містить ідентифікатори й короткі підписи того, що змінилося, — назву події, ім’я групи чи турніру, статус, причину — але ніколи не текст повідомлень і не електронні адреси; строку зберігання він не має, бо саме він забезпечує підзвітність модераторів (наш законний інтерес у безпеці сервісу)."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zgłoszenie nadużycia, wraz z kopią zgłoszonej treści, aby można je było rozpatrzyć nawet po usunięciu, jest przechowywane 180 dni. Działania moderatorów oraz każde usunięcie wydarzenia i konta są zapisywane w dzienniku audytu, który zawiera identyfikatory i krótkie etykiety tego, co się zmieniło — tytuł wydarzenia, nazwę grupy lub turnieju, status, powód — nigdy treść wiadomości ani adresy e-mail, i nie wygasa, bo to on zapewnia rozliczalność moderatorów (nasz prawnie uzasadniony interes w utrzymaniu bezpiecznego serwisu)."
+            "value": "Zgłoszenie nadużycia, wraz z kopią zgłoszonej wiadomości lub opinii, aby można je było rozpatrzyć nawet po usunięciu, jest przechowywane 180 dni. Działania moderatorów oraz każde usunięcie wydarzenia i konta są zapisywane w dzienniku audytu, który zawiera identyfikatory i krótkie etykiety tego, co się zmieniło — tytuł wydarzenia, nazwę grupy lub turnieju, status, powód — nigdy treść wiadomości ani adresy e-mail, i nie wygasa, bo to on zapewnia rozliczalność moderatorów (nasz prawnie uzasadniony interes w utrzymaniu bezpiecznego serwisu)."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma denúncia de abuso, incluindo uma cópia do conteúdo denunciado para poder ser analisada mesmo após uma eliminação, é mantida 180 dias. As ações dos moderadores, e cada eliminação de um evento ou de uma conta, são escritas num registo de auditoria que guarda identificadores e etiquetas curtas do que mudou — o título de um evento, o nome de um grupo ou torneio, um estado, um motivo — nunca texto de mensagens ou endereços de e-mail, e não expira, porque é o que responsabiliza os moderadores (o nosso interesse legítimo em manter o serviço seguro)."
+            "value": "Uma denúncia de abuso, incluindo uma cópia da mensagem ou da avaliação denunciada para poder ser analisada mesmo após uma eliminação, é mantida 180 dias. As ações dos moderadores, e cada eliminação de um evento ou de uma conta, são escritas num registo de auditoria que guarda identificadores e etiquetas curtas do que mudou — o título de um evento, o nome de um grupo ou torneio, um estado, um motivo — nunca texto de mensagens ou endereços de e-mail, e não expira, porque é o que responsabiliza os moderadores (o nosso interesse legítimo em manter o serviço seguro)."
           }
         }
       }
@@ -32047,42 +32127,42 @@
         }
       }
     },
-    "Everything is stored in the European Union, in Amazon Web Services' Frankfurt region (eu-central-1): your sign-in identity in AWS Cognito, everything else in AWS databases and storage in the same region. One exception leaves the EU: when Apple delivers a push notification, your device's token and the notification's content pass through Apple's systems, which may process them outside the EU; that transfer is covered by standard contractual clauses in our agreement with Apple.": {
+    "Everything is stored in the European Union, in Amazon Web Services' Frankfurt region (eu-central-1): your sign-in identity in AWS Cognito, everything else in AWS databases and storage in the same region. Two things leave the EU. When Apple delivers a push notification, your device's token and the notification's content pass through Apple's systems, which may process them outside the EU; that transfer is covered by standard contractual clauses in our agreement with Apple. And photos are delivered through Amazon CloudFront, AWS's content delivery network, which keeps temporary copies on its servers, some of them outside the EU, nearer to whoever opens them.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Всё хранится в Европейском союзе, во франкфуртском регионе Amazon Web Services (eu-central-1): ваши данные входа — в AWS Cognito, всё остальное — в базах данных и хранилище AWS в том же регионе. Одно исключение покидает ЕС: когда Apple доставляет push-уведомление, токен вашего устройства и содержимое уведомления проходят через системы Apple, которые могут обрабатывать их за пределами ЕС; эта передача покрыта стандартными договорными положениями в нашем соглашении с Apple."
+            "value": "Всё хранится в Европейском союзе, во франкфуртском регионе Amazon Web Services (eu-central-1): ваши данные входа — в AWS Cognito, всё остальное — в базах данных и хранилище AWS в том же регионе. Два вида данных покидают ЕС. Когда Apple доставляет push-уведомление, токен вашего устройства и содержимое уведомления проходят через системы Apple, которые могут обрабатывать их за пределами ЕС; эта передача покрыта стандартными договорными положениями в нашем соглашении с Apple. Кроме того, фото доставляются через Amazon CloudFront — сеть доставки контента AWS, которая хранит временные копии на своих серверах, в том числе за пределами ЕС, ближе к тем, кто их открывает."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todo se guarda en la Unión Europea, en la región de Fráncfort de Amazon Web Services (eu-central-1): tu identidad de inicio de sesión en AWS Cognito, y todo lo demás en bases de datos y almacenamiento de AWS en la misma región. Una excepción sale de la UE: cuando Apple entrega una notificación push, el token de tu dispositivo y el contenido de la notificación pasan por los sistemas de Apple, que pueden procesarlos fuera de la UE; esa transferencia está cubierta por cláusulas contractuales tipo en nuestro acuerdo con Apple."
+            "value": "Todo se guarda en la Unión Europea, en la región de Fráncfort de Amazon Web Services (eu-central-1): tu identidad de inicio de sesión en AWS Cognito, y todo lo demás en bases de datos y almacenamiento de AWS en la misma región. Dos cosas salen de la UE. Cuando Apple entrega una notificación push, el token de tu dispositivo y el contenido de la notificación pasan por los sistemas de Apple, que pueden procesarlos fuera de la UE; esa transferencia está cubierta por cláusulas contractuales tipo en nuestro acuerdo con Apple. Además, las fotos se entregan a través de Amazon CloudFront, la red de distribución de contenido de AWS, que guarda copias temporales en sus servidores, algunos fuera de la UE, más cerca de quien las abre."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout est stocké dans l’Union européenne, dans la région de Francfort d’Amazon Web Services (eu-central-1) : votre identité de connexion dans AWS Cognito, tout le reste dans des bases de données et un stockage AWS de la même région. Une exception quitte l’UE : quand Apple remet une notification push, le jeton de votre appareil et le contenu de la notification passent par les systèmes d’Apple, qui peuvent les traiter hors de l’UE ; ce transfert est couvert par des clauses contractuelles types dans notre accord avec Apple."
+            "value": "Tout est stocké dans l’Union européenne, dans la région de Francfort d’Amazon Web Services (eu-central-1) : votre identité de connexion dans AWS Cognito, tout le reste dans des bases de données et un stockage AWS de la même région. Deux choses quittent l’UE. Quand Apple remet une notification push, le jeton de votre appareil et le contenu de la notification passent par les systèmes d’Apple, qui peuvent les traiter hors de l’UE ; ce transfert est couvert par des clauses contractuelles types dans notre accord avec Apple. Par ailleurs, les photos sont diffusées par Amazon CloudFront, le réseau de diffusion de contenu d’AWS, qui en garde des copies temporaires sur ses serveurs, dont certains hors de l’UE, au plus près de la personne qui les ouvre."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Усе зберігається в Європейському союзі, у франкфуртському регіоні Amazon Web Services (eu-central-1): ваші дані входу — в AWS Cognito, усе інше — в базах даних і сховищі AWS у тому ж регіоні. Один виняток залишає ЄС: коли Apple доставляє push-сповіщення, токен вашого пристрою і вміст сповіщення проходять через системи Apple, які можуть обробляти їх поза ЄС; цю передачу покривають стандартні договірні положення в нашій угоді з Apple."
+            "value": "Усе зберігається в Європейському союзі, у франкфуртському регіоні Amazon Web Services (eu-central-1): ваші дані входу — в AWS Cognito, усе інше — в базах даних і сховищі AWS у тому ж регіоні. Два види даних залишають ЄС. Коли Apple доставляє push-сповіщення, токен вашого пристрою і вміст сповіщення проходять через системи Apple, які можуть обробляти їх поза ЄС; цю передачу покривають стандартні договірні положення в нашій угоді з Apple. Крім того, фото доставляються через Amazon CloudFront — мережу доставки контенту AWS, яка зберігає тимчасові копії на своїх серверах, зокрема поза ЄС, ближче до тих, хто їх відкриває."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wszystko jest przechowywane w Unii Europejskiej, we frankfurckim regionie Amazon Web Services (eu-central-1): Twoja tożsamość logowania w AWS Cognito, a wszystko inne w bazach danych i magazynie AWS w tym samym regionie. Jeden wyjątek opuszcza UE: gdy Apple dostarcza powiadomienie push, token Twojego urządzenia i treść powiadomienia przechodzą przez systemy Apple, które mogą je przetwarzać poza UE; ten transfer jest objęty standardowymi klauzulami umownymi w naszej umowie z Apple."
+            "value": "Wszystko jest przechowywane w Unii Europejskiej, we frankfurckim regionie Amazon Web Services (eu-central-1): Twoja tożsamość logowania w AWS Cognito, a wszystko inne w bazach danych i magazynie AWS w tym samym regionie. Dwie rzeczy opuszczają UE. Gdy Apple dostarcza powiadomienie push, token Twojego urządzenia i treść powiadomienia przechodzą przez systemy Apple, które mogą je przetwarzać poza UE; ten transfer jest objęty standardowymi klauzulami umownymi w naszej umowie z Apple. Ponadto zdjęcia są dostarczane przez Amazon CloudFront, sieć dostarczania treści AWS, która przechowuje tymczasowe kopie na swoich serwerach, także poza UE, bliżej osoby, która je otwiera."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tudo fica guardado na União Europeia, na região de Frankfurt da Amazon Web Services (eu-central-1): a sua identidade de início de sessão na AWS Cognito, e tudo o resto em bases de dados e armazenamento da AWS na mesma região. Uma exceção sai da UE: quando a Apple entrega uma notificação push, o token do seu dispositivo e o conteúdo da notificação passam pelos sistemas da Apple, que os podem processar fora da UE; essa transferência está coberta por cláusulas contratuais-tipo no nosso acordo com a Apple."
+            "value": "Tudo fica guardado na União Europeia, na região de Frankfurt da Amazon Web Services (eu-central-1): a sua identidade de início de sessão na AWS Cognito, e tudo o resto em bases de dados e armazenamento da AWS na mesma região. Duas coisas saem da UE. Quando a Apple entrega uma notificação push, o token do seu dispositivo e o conteúdo da notificação passam pelos sistemas da Apple, que os podem processar fora da UE; essa transferência está coberta por cláusulas contratuais-tipo no nosso acordo com a Apple. Além disso, as fotos são entregues através da Amazon CloudFront, a rede de distribuição de conteúdo da AWS, que guarda cópias temporárias nos seus servidores, alguns fora da UE, mais perto de quem as abre."
           }
         }
       }
@@ -62001,6 +62081,1550 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tornar-se treinador"
+          }
+        }
+      }
+    },
+    "Choose from library": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать из медиатеки"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir de la fototeca"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir dans la photothèque"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрати з галереї"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz z biblioteki zdjęć"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher da fototeca"
+          }
+        }
+      }
+    },
+    "Take a photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer una foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prendre une photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зробити фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zrób zdjęcie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tirar uma foto"
+          }
+        }
+      }
+    },
+    "Remove photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń zdjęcie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover foto"
+          }
+        }
+      }
+    },
+    "Move and pinch": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сдвиньте и масштабируйте"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mueve y pellizca"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacez et pincez"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пересуньте й масштабуйте"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń i powiększ"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mova e ajuste o zoom"
+          }
+        }
+      }
+    },
+    "Use photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser la photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Використати фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Użyj zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar foto"
+          }
+        }
+      }
+    },
+    "Library": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Медиатека"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fototeca"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photothèque"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Галерея"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biblioteka zdjęć"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fototeca"
+          }
+        }
+      }
+    },
+    "Uploading photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото загружается"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subiendo foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi de la photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото завантажується"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesyłanie zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A enviar foto"
+          }
+        }
+      }
+    },
+    "Change your photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar tu foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier votre photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Змінити фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmień zdjęcie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar a sua foto"
+          }
+        }
+      }
+    },
+    "Add a photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj zdjęcie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar uma foto"
+          }
+        }
+      }
+    },
+    "Remove your photo?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить фото?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar tu foto?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer votre photo ?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити фото?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usunąć zdjęcie?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover a sua foto?"
+          }
+        }
+      }
+    },
+    "Add %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj %lld"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar %lld"
+          }
+        }
+      }
+    },
+    "Photos": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos"
+          }
+        }
+      }
+    },
+    "Show how you coach": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покажите, как вы тренируете"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra cómo entrenas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montrez comment vous coachez"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покажіть, як ви тренуєте"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż, jak trenujesz"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostre como treina"
+          }
+        }
+      }
+    },
+    "Hold and drag to change the order. The first photo is your cover.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удерживайте и перетаскивайте, чтобы изменить порядок. Первое фото — обложка."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado y arrastra para cambiar el orden. La primera foto es tu portada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez appuyé, puis faites glisser pour changer l'ordre. La première photo sert de couverture."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Утримуйте й перетягуйте, щоб змінити порядок. Перше фото — обкладинка."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przytrzymaj i przeciągnij, aby zmienić kolejność. Pierwsze zdjęcie jest okładką."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque sem soltar e arraste para mudar a ordem. A primeira foto é a sua capa."
+          }
+        }
+      }
+    },
+    "Cover": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обложка"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couverture"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обкладинка"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Okładka"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capa"
+          }
+        }
+      }
+    },
+    "Make it the cover": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сделать обложкой"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar como portada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Définir comme couverture"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зробити обкладинкою"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustaw jako okładkę"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar como capa"
+          }
+        }
+      }
+    },
+    "Report photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пожаловаться на фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler la photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поскаржитися на фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgłoś zdjęcie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar foto"
+          }
+        }
+      }
+    },
+    "Add photos": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter des photos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar fotos"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ще"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Więcej"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais"
+          }
+        }
+      }
+    },
+    "Up to %lld photos. You can add them later.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До %lld фото. Их можно добавить позже."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta %lld fotos. Puedes añadirlas más tarde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jusqu'à %lld photos. Vous pourrez les ajouter plus tard."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До %lld фото. Їх можна додати пізніше."
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Do %lld zdjęcia. Możesz je dodać później."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Do %lld zdjęć. Możesz je dodać później."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Do %lld zdjęć. Możesz je dodać później."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Do %lld zdjęć. Możesz je dodać później."
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até %lld fotos. Pode adicioná-las depois."
+          }
+        }
+      }
+    },
+    "Photo %lld of %lld": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото %lld из %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto %lld de %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo %lld sur %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото %lld з %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie %lld z %lld"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto %lld de %lld"
+          }
+        }
+      }
+    },
+    "Photos aren't available right now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото сейчас недоступны"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las fotos no están disponibles ahora"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les photos ne sont pas disponibles pour le moment"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото зараз недоступні"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcia są teraz niedostępne"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As fotos não estão disponíveis agora"
+          }
+        }
+      }
+    },
+    "Please try again later.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробуйте позже."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inténtalo más tarde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veuillez réessayer plus tard."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спробуйте пізніше."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spróbuj ponownie później."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tente novamente mais tarde."
+          }
+        }
+      }
+    },
+    "This photo is too large": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это фото слишком большое"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta foto es demasiado grande"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo est trop volumineuse"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це фото завелике"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To zdjęcie jest za duże"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta foto é demasiado grande"
+          }
+        }
+      }
+    },
+    "Please choose another one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите другое."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige otra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veuillez en choisir une autre."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть інше."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz inne."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha outra."
+          }
+        }
+      }
+    },
+    "Couldn't read this photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть это фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer esta foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire cette photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося відкрити це фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się odczytać tego zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler esta foto"
+          }
+        }
+      }
+    },
+    "Couldn't add your photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось добавить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo añadir tu foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'ajouter votre photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося додати фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się dodać zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível adicionar a sua foto"
+          }
+        }
+      }
+    },
+    "The upload didn't arrive. Please try again.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото не дошло до сервера. Попробуйте снова."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La foto no llegó. Inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'envoi n'est pas arrivé. Veuillez réessayer."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото не дійшло до сервера. Спробуйте знову."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zdjęcie nie dotarło. Spróbuj ponownie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O envio não chegou. Tente novamente."
+          }
+        }
+      }
+    },
+    "This photo is no longer here": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этого фото больше нет"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta foto ya no está"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette photo n'est plus là"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цього фото більше немає"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tego zdjęcia już nie ma"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta foto já não está aqui"
+          }
+        }
+      }
+    },
+    "It was removed or replaced.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Его удалили или заменили."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ha quitado o sustituido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elle a été supprimée ou remplacée."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Його видалили або замінили."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zostało usunięte lub zastąpione innym."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foi removida ou substituída."
+          }
+        }
+      }
+    },
+    "That's the most photos you can have": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Больше фото добавить нельзя"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya tienes el máximo de fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez atteint le nombre maximal de photos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Більше фото додати не можна"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To maksymalna liczba zdjęć"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já tem o máximo de fotos"
+          }
+        }
+      }
+    },
+    "Remove one to add another.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалите одно, чтобы добавить другое."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quita una para añadir otra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimez-en une pour en ajouter une autre."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видаліть одне, щоб додати інше."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuń jedno, aby dodać kolejne."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remova uma para adicionar outra."
+          }
+        }
+      }
+    },
+    "Couldn't upload your photo": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo subir tu foto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'envoyer votre photo"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося завантажити фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się przesłać zdjęcia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível enviar a sua foto"
+          }
+        }
+      }
+    },
+    "Couldn't update your photos": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить фото"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron actualizar tus fotos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de mettre à jour vos photos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося оновити фото"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się zaktualizować zdjęć"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível atualizar as suas fotos"
+          }
+        }
+      }
+    },
+    "Some photos weren't added": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не все фото добавлены"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunas fotos no se añadieron"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certaines photos n'ont pas été ajoutées"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не всі фото додано"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie wszystkie zdjęcia zostały dodane"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algumas fotos não foram adicionadas"
+          }
+        }
+      }
+    },
+    "You can add them from your coach profile.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Их можно добавить в профиле тренера."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes añadirlas desde tu perfil de entrenador."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez les ajouter depuis votre profil de coach."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Їх можна додати в профілі тренера."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Możesz je dodać w profilu trenera."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode adicioná-las no seu perfil de treinador."
+          }
+        }
+      }
+    },
+    "Move earlier": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сдвинуть ближе к началу"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover hacia el principio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers le début"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зсунути ближче до початку"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń ku początkowi"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para antes"
+          }
+        }
+      }
+    },
+    "Move later": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сдвинуть ближе к концу"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover hacia el final"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer vers la fin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зсунути ближче до кінця"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesuń ku końcowi"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para depois"
           }
         }
       }

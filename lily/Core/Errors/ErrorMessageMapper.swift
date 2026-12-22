@@ -34,7 +34,7 @@ nonisolated enum ErrorMessageMapper {
         case .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed, .interestsUpdateFailed, .conversationFailed,
              .conversationLimit, .deletionPlanUnavailable, .accountDeletionFailed, .groupChatCreationFailed,
              .groupChatUpdateFailed, .groupChatPeopleUnavailable, .groupChatLimit, .groupChatFull, .inviteLinkNotFound,
-             .inviteLinkUnavailable, .displayNameRequired, .premium:
+             .inviteLinkUnavailable, .displayNameRequired, .premium, .photo:
             peopleMessage(for: error)
         case .tournamentsUnavailable, .tournamentNotFound, .tournamentCreationFailed, .tournamentUpdateFailed,
              .tournamentActionFailed, .registrationClosed, .tournamentFull, .alreadyEntered, .teamFull, .entryNotFound,

@@ -144,6 +144,11 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     /// A purchase made for another account.
     case purchaseNotYours = "PURCHASE_NOT_YOURS"
     case premiumUnavailable = "PREMIUM_UNAVAILABLE"
+    case photosDisabled = "PHOTOS_DISABLED"
+    case photoTooLarge = "PHOTO_TOO_LARGE"
+    case photoNotAllowed = "PHOTO_NOT_ALLOWED"
+    case photoNotFound = "PHOTO_NOT_FOUND"
+    case photoLimitReached = "PHOTO_LIMIT_REACHED"
 
     /// Exhaustive, so a code added above without a mapping fails to compile.
     var appError: AppError {
@@ -238,6 +243,11 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .purchaseInvalid: .premium(.notVerified)
         case .purchaseNotYours: .premium(.notYours)
         case .premiumUnavailable: .premium(.unavailable)
+        case .photosDisabled: .photo(.disabled)
+        case .photoTooLarge: .photo(.tooLarge)
+        case .photoNotAllowed: .photo(.notAPicture)
+        case .photoNotFound: .photo(.notFound)
+        case .photoLimitReached: .photo(.limitReached)
         }
     }
 }
@@ -260,35 +270,5 @@ extension APIError {
     var saysTheRouteIsMissing: Bool {
         guard case .http(let status, let body, _) = self, status == AppConfig.API.notFoundStatus else { return false }
         return body.flatMap { BackendErrorCode(rawValue: $0.code) } == nil
-    }
-}
-
-extension APIClient {
-    /// `send` for callers that show failures: known backend codes map to their `AppError`, transport failures to
-    /// `.network`, everything else to `fallback`. Cancellation passes through unchanged so screens can stay quiet.
-    func send<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws -> Response {
-        do {
-            return try await send(request)
-        } catch let error as APIError {
-            throw error.appError(fallback: fallback)
-        } catch let error as URLError where error.code != .cancelled {
-            throw AppError.network
-        }
-    }
-
-    /// The same for a read of a route an older backend may not have: `nil` where the backend does not serve the
-    /// path, which the caller reads as nothing there; every other failure is mapped as `send(_:failingWith:)`
-    /// maps it.
-    func sendIfServed<Response: Decodable>(_ request: APIRequest<Response>,
-                                           failingWith fallback: AppError) async throws -> Response? {
-        do {
-            return try await send(request)
-        } catch let error as APIError where error.saysTheRouteIsMissing {
-            return nil
-        } catch let error as APIError {
-            throw error.appError(fallback: fallback)
-        } catch let error as URLError where error.code != .cancelled {
-            throw AppError.network
-        }
     }
 }

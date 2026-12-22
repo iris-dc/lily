@@ -49,7 +49,7 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   `PlaceLine` with the distance from `events.userLocation`, only when the group has a location), `peopleSection`
   (the People card: one `PeopleSummaryRow` since 2026-11-28 — title `AppBranding.People.organisedBy(name:
   group.ownerName)`, caption `AppBranding.Groups.members(group.memberCount)`, the stack the roster's first names,
-  which the owner leads — identifier `peopleRow`, opening
+  which the owner leads, and since 2026-12-22 their photos by the same places (`members.map(\.avatar)`) — identifier `peopleRow`, opening
   `GroupMembersDestination` only while `viewModel.showsRoster`; the Organised-by and Members row pair until
   then), `aboutSection` (the description card, only when one
   exists) and `actionBar` (the pinned `DetailActionBar`)
@@ -109,7 +109,8 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   state; the invite sheet and `PeoplePickList` ([GroupChats Views](../../GroupChats/Views/EGM.md)) draw their own
   rows in it [`lily/Features/Groups/Views/CandidateListView.swift`:`CandidateListView`].
 - `MembersList(viewModel: MembersViewModel, confirm: (GroupConfirmation) -> Void)` (identifier `membersList`) and
-  `MemberRow(member:, isSelf:)` (identifier `memberRow(id)`) [`lily/Features/Groups/Views/MembersList.swift`:`MembersList`]
+  `MemberRow(member:, isSelf:)` (identifier `memberRow(id)`; since 2026-12-22 it hands `member.avatar` to its
+  `PersonRow`, so a roster row wears the member's photo) [`lily/Features/Groups/Views/MembersList.swift`:`MembersList`]
   [`lily/Features/Groups/Views/MemberRow.swift`:`MemberRow`].
 - `GroupMembersView(viewModel: MembersViewModel)` and the navigation value `GroupMembersDestination { groupId }`
   (`lily/Features/Groups/Views/GroupMembersView.swift`, 2026-11-27): the members screen the People card's row pushes —
@@ -125,7 +126,10 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   Done and Cancel are `lilyToolbarTextButton()`) [`lily/Features/Groups/Views/ReportSheet.swift`:`ReportSheet`].
 - `GroupRow(group:, hasUnread:)`, `GroupRowContent(name:, visibility:, caption:, hasUnread:, isPerson:,
   avatarSymbol:, markTint: AvatarCircle.Tint = .secondary)` [`lily/Features/Groups/Views/GroupRow.swift`:`GroupRow`,
-  `GroupRowContent`] (`markTint` is the non-person mark's tint: `.sport` for a game's type, 2026-11-06);
+  `GroupRowContent`] (`markTint` is the non-person mark's tint: `.sport` for a game's type, 2026-11-06; since
+  2026-12-22 `GroupRowContent` also takes `photo: RemotePhoto?` after `isPerson:`, drawn only on a person's
+  circle, and `GroupRow` hands a direct conversation's row its counterpart's `avatar`, so the Chats list shows
+  the other person's photo; a group's, a room's and a group chat's mark never takes one);
   `GroupRowList<RowMenu: View>(groups:,
   unread: UnreadCenter?, selectedID:, rowMenu:, onOpen:)` (identifier `groupRow(id)` per row) and its `RowMenu ==
   EmptyView` convenience `init(groups:, unread:, onOpen:)` [`lily/Features/Groups/Views/GroupRowList.swift`:`GroupRowList`].
@@ -358,3 +362,7 @@ call them from `task`, `refreshable`, `onChange` and button actions; role gating
   (`lilyUITests/LilyDiscoverTests+TypePanel.swift`).
 - **2026-12-14.** `LilyDiscoverTests.testDiscoversTypePanelOpensOnTheChosenSport` asserts that the panel
   (`filter-panel`) ends above the tab bar; `lilyTests/UI/DropdownPanelRoomTests.swift` pins the rule.
+- **2026-12-22, photos.** The roster rows, the People card's stack and a conversation's row in the Chats list draw
+  a person's photo over their initials. View code with no unit test: what the rows are handed is pinned by
+  `lilyTests/Media/PhotoWireTests`, and the circles are seen as rendered in the group and chat walks of the mock
+  world. No test asserts a photo on these screens.

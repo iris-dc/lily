@@ -6,12 +6,14 @@ nonisolated struct GroupMember: Identifiable, Hashable, Codable, Sendable {
     let displayName: String
     let role: MemberRole
     let joinedAt: Date
+    /// Their photo; absent when they have none.
+    var avatar: RemotePhoto?
 
     var id: String { userId }
 
     /// The same row in another role, after a promotion, demotion or ban.
     func withRole(_ role: MemberRole) -> GroupMember {
-        GroupMember(userId: userId, displayName: displayName, role: role, joinedAt: joinedAt)
+        GroupMember(userId: userId, displayName: displayName, role: role, joinedAt: joinedAt, avatar: avatar)
     }
 }
 

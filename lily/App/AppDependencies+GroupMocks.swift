@@ -62,12 +62,13 @@ extension GroupRepositories {
     /// caller, event) mocks serve the deleted-flagged fixtures (`-mock-deleted-user`). `coaching` is the coaches
     /// world, when the run has one: the inbox carries its booking notices and files what the world earns the
     /// caller later, a conversation with a coach or a client the request's card, and a report of a review is
-    /// judged against its reviews.
+    /// judged against its reviews. A report of a profile photo is judged against the group mock's people.
     static func mock(identity: any IdentityProvider,
                      logger: any Logging,
                      events: MockEventRepository,
                      profiles: MockProfileRepository,
                      coaching: MockCoachRepository? = nil,
+                     photos: MockPhotoStore? = nil,
                      autoReplies: Bool = false,
                      mockPicker: Bool = false,
                      deletedFixtures: Bool = false) -> GroupRepositories {
@@ -76,14 +77,14 @@ extension GroupRepositories {
                                   events: events,
                                   coaching: coaching,
                                   deletedFixtures: deletedFixtures)
-        let transport = MockRealtimeTransport(logger: logger)
-        let attachments = MockAttachmentStore()
+        mocks.groups.photos = photos ?? MockPhotoStore()
+        let (transport, attachments) = (MockRealtimeTransport(logger: logger), MockAttachmentStore())
         MockAttachmentURLProtocol.serve(attachments)
         return GroupRepositories(groups: mocks.groups,
                                  invites: MockInviteRepository(groups: mocks.groups, identity: identity, logger: logger),
                                  inbox: mocks.inbox,
                                  me: MockMeRepository(identity: identity, logger: logger),
-                                 moderation: MockModerationRepository(logger: logger, reviews: coaching),
+                                 moderation: MockModerationRepository(logger: logger, reviews: coaching, people: mocks.groups),
                                  chat: MockChatRepository(groups: mocks.groups,
                                                           transport: transport,
                                                           identity: identity,

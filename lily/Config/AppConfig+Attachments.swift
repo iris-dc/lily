@@ -98,6 +98,7 @@ nonisolated extension AppConfig.API.Paths {
 
 nonisolated extension AppConfig.LaunchArguments {
     /// Makes "Photo library" add the bundled `MockAttachmentPhoto` at once instead of opening the system picker, which
-    /// XCUITest cannot drive (it runs out of process); the UI tests pass it with `-mock-events`.
+    /// XCUITest cannot drive (it runs out of process); the UI tests pass it with `-mock-events`. A profile photo's
+    /// and a coach's "Choose from library" take a drawn stand-in the same way.
     static let mockAttachmentPicker = "-mock-attachment-picker"
 }

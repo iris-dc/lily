@@ -4,7 +4,8 @@ Source: `lily/Core/`
 
 ## Overview
 
-The shared machinery every feature of iskra builds on, eighteen areas with no source files at this level. Each area
+The shared machinery every feature of iskra builds on, nineteen areas (eighteen until 2026-12-22, when Media
+joined them) with no source files at this level. Each area
 is small and single-purpose: a protocol in `Interfaces/`, concrete types in `Implementations/`, plain `nonisolated`
 value types in `Models/`, and the area's own controller or helpers beside them. Nothing here knows a feature; the
 concrete types are wired in `lily/App/AppDependencies` ([`../App/EGM.md`](../App/EGM.md)) and the constants they
@@ -13,8 +14,8 @@ read live in `lily/Config` ([`../Config/EGM.md`](../Config/EGM.md)). The feature
 
 The owners that matter across the app are here: `SessionController` (Auth) owns the session state machine and is the
 one place that mutates it; `ErrorCenter` (Errors) is the one funnel for user-facing errors and `AppError` the one
-typed failure; `BackendErrorCode.appError` and `APIClient.send(_:failingWith:)` (in `APIFailureMapping.swift`),
-`LostRace`, `WriteGate` and `CreateFlow` (Networking) are the rules every backend
+typed failure; `BackendErrorCode.appError` (in `APIFailureMapping.swift`) and `APIClient.send(_:failingWith:)`
+(in `APIClient+Failing.swift` since 2026-12-22), `LostRace`, `WriteGate` and `CreateFlow` (Networking) are the rules every backend
 call follows; `ContentFreshness`, `ChangeTracker` and `StoreLoader` (Changes) decide when a cached answer is reused;
 `RealtimeSessionController` (Realtime) is the one realtime connection; `AppNavigation` (Navigation) the one navigation
 state, with `PlaceKeeping` the one check around a wait whose answer opens a screen (2026-12-18); `AppLocale`
@@ -54,6 +55,8 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   146 since Phase 4 of the same day, with nine for session packs: `offerHasPacks`, `packNotFound`,
   `packNotPending`, `packNotActive`, `packExhausted`, `packIDReused`, `tooManyPackRequests`, `packActionFailed`
   and `notYourPack`; 147 since 2026-12-19, with `premium(PremiumFailure)`, one case for Premium's six failures;
+  148 since 2026-12-22, with `photo(PhotoFailure)`, one case for a photo's nine (eight until the same day's
+  follow-up added `gone`, a reported photo that is no longer shown);
   133 on 2026-12-07; `wrapping(_:)`,
   `isCancellation(_:)`); `ErrorCenter`, the one funnel that shows it; `ErrorMessageMapper`, one exhaustive switch
   routing to per-area `nonisolated extension` files.
@@ -67,6 +70,15 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   depend on, framework-free coordinate types, and the CoreLocation, cached and mock services.
 - Logging: [`./Logging/EGM.md`](./Logging/EGM.md) - the one log facade (`Logging`, `LogCategory`) and the `os`
   conformer the composition root installs; ids only, never secrets.
+- Media: [`./Media/EGM.md`](./Media/EGM.md) - photos, since 2026-12-22 (`docs/notes/photos.md`): a stored photo
+  is two public addresses that never change what they serve (`RemotePhoto`), kept on the device by address across
+  sessions (`DiskPhotoCache`, `CachedPhotoLoader`) and drawn by `RemotePhotoView` through the loader the root puts
+  in the environment; a picked picture is sized, cut and encoded as two JPEG files (`ImagePhotoPreparer`,
+  `PhotoSpec`), sent through a ticket and two presigned PUTs (`PhotoSender`, `URLSessionPhotoUploader`) and made
+  a stored photo by the feature's own write. Also the pages that take a picture (`PhotoLibraryPage`, `CameraPage`,
+  `PhotoCropScreen`), `PhotoViewer`, the mock world's bucket (`MockPhotoStore`) and `ImageFile`, the one decode of
+  a picture for a view, which moved here from the chat with `CameraPicker`. Children: Models, Interfaces,
+  Implementations, Services, Views.
 - Navigation: [`./Navigation/EGM.md`](./Navigation/EGM.md) - since 2026-12-18 with two children,
   [`./Navigation/Interfaces/EGM.md`](./Navigation/Interfaces/EGM.md) (`PlaceKeeping`, `StandingPlace`: who asked
   for a screen and what they were looking at, taken before a wait and held against what stands once it
@@ -112,7 +124,9 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   since 2026-12-07, on `CreateFlow`),
   `LostAnswer` (the read-back after a
   lost answer every write shares), `CreateFlow` (a create whose answer was lost is refetched under its client id, a
-  reused id is updated), `ProgressDataTask`.
+  reused id is updated), `ProgressDataTask`. Since 2026-12-22: 97 codes, with the five a photo earns;
+  `send(_:failingWith:)` and `sendIfServed(_:failingWith:)` in `APIClient+Failing.swift`; `PresignedPut`, the one
+  PUT of a file to a presigned target, which chat attachments and photos share, with its `UploadTarget` in Models.
 - Preferences: [`./Preferences/EGM.md`](./Preferences/EGM.md) - how a Profile choice (language, currency) survives a
   relaunch: `ChoiceStore`, `StoredChoice`, `UserDefaultsChoiceStore`, one string per choice.
 - Push: [`./Push/EGM.md`](./Push/EGM.md) - `PushCoordinator` keeps Laurel's device registry in step with this device,
@@ -138,7 +152,9 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   never a guest.
 - System: [`./System/EGM.md`](./System/EGM.md) - the `Pasteboard` seam, the calendar editor seam
   (`CalendarEditing`, `CalendarDraft`; 2026-12-11), `Calendar.nextFullHour(after:)`,
-  `FileManager.removeItemIfPresent(at:)`, and `TimeInterval.minute` (2026-12-06), `.hour` and `.day`.
+  `FileManager.removeItemIfPresent(at:)`, and `TimeInterval.minute` (2026-12-06), `.hour` and `.day`; since
+  2026-12-22 `LRUFiles`, the file work of a cache directory whose least recently used files go first, shared by
+  the attachment cache and the photo cache.
 - UI: [`./UI/EGM.md`](./UI/EGM.md) - the shared SwiftUI layer: Components (`ContentScreen`, the button, chip and field
   modifiers, cards, rows, `EmptyStateView`, the shared `errorPopup`, `DraftScreen` and `DraftSheet`, and, since
   2026-12-11 (Phase 2), `LinkShareCard` and `QRCodeView`, a link to hand out on a card and as a QR code, and,
@@ -156,7 +172,11 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   day Components gained a card that is one button with controls of its own (`OpenableCard`), the card buttons
   (`lilyCardButton(_:)`, `lilyCardIconButton()`), the outlined status mark, `FoldHeading`,
   `ActiveFilterSection` (in the place of `FilterLineBar`), the one type picker (`TypeBubblePicker`,
-  `FoldedTypePicker`) and `ShareButton`, and Layout `cardsSettle(on:)`.
+  `FoldedTypePicker`) and `ShareButton`, and Layout `cardsSettle(on:)`. Since 2026-12-22 a person's circle draws
+  their photo over the initials (`AvatarCircle(photo:)`, and by place in `AvatarStack` and `PeopleSummaryRow`),
+  Components has `ProgressLine` (an upload's share as a line that fills) and `StackedLabelStyle`, and the aurora
+  has two layouts (`AuroraLayout`: the landing's, and one glow from the top for content screens, which
+  `ContentScreen` draws).
 - Validation: [`./Validation/EGM.md`](./Validation/EGM.md) - client-side checks mirroring the backend's refusals:
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and
   `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`, and, since 2026-12-11 (Phase 2),

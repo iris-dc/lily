@@ -13,16 +13,18 @@ final class ProfileStore: SessionObserver, DisplayNaming {
     private(set) var profile: Profile?
     /// Told once a rename landed: what shows the caller under their name elsewhere (their coach) is stale.
     @ObservationIgnored var onRenamed: (@MainActor () -> Void)?
+    /// Told once a photo was set or removed: the same, for what shows the caller's circle elsewhere.
+    @ObservationIgnored var onPhotoChanged: (@MainActor () -> Void)?
     /// The user the profile was loaded for; `nil` while it is the snapshot's.
     private var loadedUserID: String?
     private let load = SingleFlight()
     /// One interests write on the wire at a time, in the order they were asked for, so the last choice is the stored one.
     private let interestsWrites = SlotGate(limit: 1)
 
-    private let repository: any ProfileRepository
-    private let identity: any IdentityProvider
+    let repository: any ProfileRepository
+    let identity: any IdentityProvider
     private let snapshots: any ListSnapshotStore
-    private let logger: any Logging
+    let logger: any Logging
 
     init(repository: any ProfileRepository,
          identity: any IdentityProvider,
@@ -112,7 +114,8 @@ final class ProfileStore: SessionObserver, DisplayNaming {
                               displayName: AppConfig.DisplayName.backendDefault,
                               createdAt: held.createdAt,
                               bio: held.bio,
-                              interests: held.interests)
+                              interests: held.interests,
+                              avatar: held.avatar)
         profile = unnamed
         snapshots.save(unnamed, for: snapshotKey(for: userID))
         logger.info(.auth, "Display name found unset for user \(userID); the profile follows")
@@ -136,7 +139,7 @@ final class ProfileStore: SessionObserver, DisplayNaming {
     }
 
     /// How a write names itself in the log: the verb of its settling lines and the line of its success.
-    private struct Write {
+    struct Write {
         let verb: String
         let done: String
     }
@@ -145,9 +148,9 @@ final class ProfileStore: SessionObserver, DisplayNaming {
     /// answer for a caller who signed out meanwhile is dropped. A failure that leaves the outcome unknown (a lost
     /// connection, a 5xx; Laurel commits before it answers) is settled by reading the profile back, so a write that
     /// landed is never reported as failed. Every other failure goes to the caller, which shows it.
-    private func write(_ what: Write,
-                       landed: (Profile) -> Bool,
-                       send: () async throws -> Profile) async throws -> Profile {
+    func write(_ what: Write,
+               landed: (Profile) -> Bool,
+               send: () async throws -> Profile) async throws -> Profile {
         guard let userID = identity.currentUserID else { throw AppError.sessionExpired }
         let updated: Profile
         do {
@@ -204,6 +207,7 @@ final class ProfileStore: SessionObserver, DisplayNaming {
 private extension AppError {
     /// A lost connection, or a route's fallback (what a 5xx without a code maps to): the PUT may have landed.
     var leavesWriteOutcomeUnknown: Bool {
-        self == .network || self == .profileUpdateFailed || self == .aboutUpdateFailed || self == .interestsUpdateFailed
+        [.network, .profileUpdateFailed, .aboutUpdateFailed, .interestsUpdateFailed, .photo(.uploadFailed), .photo(.updateFailed)]
+            .contains(self)
     }
 }

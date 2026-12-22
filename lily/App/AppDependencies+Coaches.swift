@@ -200,6 +200,8 @@ extension AppDependencies {
         groups.realtime.coachChanges = changes
         // A coach is listed under the account's name: a rename makes the caller's own coach stale.
         profile.onRenamed = { [myCoach = coaches.myCoach] in myCoach.markStale() }
+        // And with the account's photo in its circle: a new photo does the same.
+        profile.onPhotoChanged = { [myCoach = coaches.myCoach] in myCoach.markStale() }
     }
 
     func makeCoachDependencies() -> CoachDependencies {

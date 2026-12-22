@@ -15,7 +15,9 @@ nonisolated enum MockGroupFixtures {
     static let volleyID = "mock-group-volley"
     static let climbingID = "mock-group-climbing"
     /// The other side of the fixture conversation; `startDirect(with:)` for her answers the fixture instead of a new room.
-    static let conversationCounterpart = Counterpart(userId: memberID(for: "Marta"), displayName: "Marta")
+    static let conversationCounterpart = Counterpart(userId: memberID(for: "Marta"),
+                                                     displayName: "Marta",
+                                                     avatar: MockPhotoStore.fixturePortrait(of: memberID(for: "Marta")))
     static let martaConversationID = directConversationID(for: conversationCounterpart.userId)
 
     private static let templates: [Template] = [
@@ -193,7 +195,8 @@ nonisolated enum MockGroupFixtures {
             return [GroupMember(userId: conversationCounterpart.userId,
                                 displayName: conversationCounterpart.displayName,
                                 role: .member,
-                                joinedAt: now.addingTimeInterval(-conversationAgeDays * .day))]
+                                joinedAt: now.addingTimeInterval(-conversationAgeDays * .day),
+                                avatar: conversationCounterpart.avatar)]
         }
         guard let template = templates.first(where: { $0.id == groupID }) else { return [] }
         let createdAt = now.addingTimeInterval(-template.createdDaysAgo * .day)
@@ -201,7 +204,8 @@ nonisolated enum MockGroupFixtures {
             GroupMember(userId: memberID(for: entry.name),
                         displayName: entry.name,
                         role: entry.role,
-                        joinedAt: createdAt.addingTimeInterval(Double(index) * .day))
+                        joinedAt: createdAt.addingTimeInterval(Double(index) * .day),
+                        avatar: MockPhotoStore.fixturePortrait(of: memberID(for: entry.name)))
         }
     }
 

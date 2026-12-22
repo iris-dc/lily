@@ -73,12 +73,15 @@ struct CoachingProfileView: View {
     @FocusState private var focusedField: CoachAboutFields.Field?
     @FocusState private var venueField: CoachVenueFields.Field?
     private let store: any CoachProfileStore
+    /// Whether the backend takes photos, so the way to the coach's is shown.
+    private let offersPhotos: Bool
 
     private typealias Copy = AppBranding.Coaches.Profile
 
     init(dependencies: AppDependencies) {
         _editor = State(initialValue: dependencies.makeCoachProfileEditor())
         store = dependencies.myCoach
+        offersPhotos = dependencies.offersPhotos
     }
 
     var body: some View {
@@ -86,6 +89,7 @@ struct CoachingProfileView: View {
         ContentScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                    photosRow
                     DetailSection(title: AppBranding.Coaches.Become.aboutTitle) { about }
                     DetailSection(title: Copy.sports) { sports }
                     DetailSection(title: AppBranding.Coaches.Place.areaTitle) { area }
@@ -119,6 +123,20 @@ struct CoachingProfileView: View {
             LocationPickerView(coordinate: Binding(get: { editor.draft.coordinate }, set: { editor.draft.area.pickSpot($0) }))
         }
         .task { await editor.prepare() }
+    }
+
+    /// The way to the coach's photos, which are written apart from this page's Save: how many places are taken,
+    /// or what the photos are for while there are none.
+    @ViewBuilder private var photosRow: some View {
+        if offersPhotos, let coach = store.coach {
+            GlassNavigationRow(title: AppBranding.Photos.coachTitle,
+                               subtitle: coach.photos.isEmpty
+                                   ? AppBranding.Photos.coachRowEmpty
+                                   : AppBranding.Photos.count(coach.photos.count, of: AppConfig.Media.coachPhotosMax),
+                               systemImage: DesignTokens.Symbols.photoLibrary,
+                               value: CoachingDestination.photos,
+                               identifier: AccessibilityIdentifiers.coachPhotosRow)
+        }
     }
 
     private var about: some View {

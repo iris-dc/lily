@@ -42,6 +42,19 @@ before — for the chat and tournaments flags), by `TournamentDetailViewModel` (
 feature runs without a backend behind its mocks, and every feature has a unit-test folder of the same name under
 `lilyTests/`; `./scripts/ci.sh unit` runs them all.
 
+Since 2026-12-22 people and coaches have photos (`docs/notes/photos.md`; the shared machinery is
+[`../Core/Media/EGM.md`](../Core/Media/EGM.md)). Every payload that names a person carries their photo as an
+optional `avatar` (`Profile`, `UserProfile`, `EventParticipant`, `GroupMember`, `Counterpart`, `Coach`), which the
+backend resolves from the account when it answers, and every circle that stands for a person draws it over the
+initials: the corner button (Shell), rosters and the Chats list (Groups), a game's people (Events), a person's
+profile and rows (People), a bubble's sender, taken from the room's roster (Chat), and a coach (Coaches). Profile
+sets and removes the caller's photo on a page of its own; Coaches manage up to ten photos of a coach and show them
+on the coach's page, where one can be reported (`ReportTarget.coachPhoto`, Groups' models); since the same day's
+follow-up a person's profile photo can be reported as well, from the bar of their profile (People) and from the
+circle of a coach's page (Coaches), named by the person (`ReportTarget.avatar(of:)`). Whether any of it is
+offered is the backend's word (`Account.photosEnabled`, read through Groups' `MeStore`); the mocks share one
+bucket in memory with drawn stand-ins, so a mock run shows photos and initials side by side.
+
 ## Subdirectories & Boundaries
 
 - Landing: [`./Landing/EGM.md`](./Landing/EGM.md) - the first screen for a signed-out visitor: a vertical paging intro

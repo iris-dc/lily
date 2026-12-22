@@ -17,4 +17,14 @@ protocol MyCoachRepository {
     /// Keeps `text` as what the coach usually sends with an approval; a blank text or none clears it. Throws
     /// `.coachNotFound` for someone who is no coach.
     func saveInvitation(_ text: String?) async throws
+    /// Where to PUT a coach photo and its small copy; needs no coach yet, so the become-a-coach flow uploads
+    /// before the coach exists.
+    func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket
+    /// The uploaded photo becomes the coach's last one; a repeat of an upload already added answers the coach as
+    /// stored. `.photo(.limitReached)` for a coach who holds as many as one may.
+    func addPhoto(_ payload: AddCoachPhotoPayload) async throws -> Coach
+    /// Sets the order of the photos the coach holds; `ids` must be exactly theirs, or the backend names the race.
+    func orderPhotos(_ ids: [String]) async throws -> Coach
+    /// Removes one photo; an id the coach does not hold answers the coach as stored.
+    func removePhoto(id: String) async throws -> Coach
 }

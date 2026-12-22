@@ -1833,3 +1833,32 @@ and the decisions, `judge-folds.md`, `judge-request-sheet.md`, `review-request-s
   regular width the page behind the form sheet changes in one frame, dimmed, while "Request sent" is read.
   VoiceOver and the keyboard shortcuts under the sheet were not checked. From the folds' judge: how deep
   the fade goes on a close (the last third is mostly a fade), and one duration for every height.
+- **Content screens stand under one glow from the top (2026-12-22, the owner: "make my background gradient more
+  like the one from PDF", of the photo ideas deck).** The deck's phone screens are a radial maroon glow from the
+  top, a little left of the middle (`radial-gradient(120% 62% at 30% 0%, #74102f, #3b0c1c 42%, #0c0b0e 80%)`), with
+  the lower half near black. `ContentScreen` now draws the mesh with `AuroraLayout.content`
+  (`AuroraPalette.contentRoles`: the core on the top edge in the second column, the mass full beside it, mid
+  below, plain surface from the middle down) at `contentIntensity` 1, where it drew the landing's two masses joined
+  across the screen at 0.55. A first cut at 0.9 with a dense second row was judged "the same family, duller and
+  longer" than the deck's (peak `#551526` against `#72102e`, the base reached at two thirds of the height against
+  a half), so the second row was thinned and the strength raised. Content takes `contentSwing` (0.4) of the ripple
+  and the breath: text stands on this glow, the first cut was judged on a frozen frame only, and at a crest the
+  mass beside the core would have clipped and secondary text over the core dropped under 3:1. The landing and the intro keep `AuroraLayout.landing`:
+  the reading was mine, and theirs was settled by eye before. The motion, the grain and the reveal are the same
+  mesh's. Nothing glows behind the tab bar or a pinned bar any more. Judged on the iPhone simulator, Home before
+  and after (`07-home-corner` of the photo walks): the diagonal band is gone and the top third is maroon as in the
+  deck. Pinned by `AuroraGeometryTests.theContentLayoutGlowsFromTheTopOnly`.
+- **The corner button is a plain button, so the bar lays it out the same whatever its circle holds (2026-12-22).**
+  With a photo in the label the system's bar button stood 10 pt further in on every tab: measured by XCUITest,
+  the button's frame was 48 pt wide with initials or the glyph and 68 pt with a picture in the label, the circle
+  centred in it; a static `Image(uiImage:)` did the same as the loading view, so it is what the label holds, not
+  when it arrives. With `.buttonStyle(.plain)` the item is the bar's custom view in every state (the same frame
+  before and after a photo). A plain button is as large as its label, so the circle stands in a 44 pt frame for the
+  finger, and `profileCornerCapsuleInset` was measured again for it: the bar moves a custom view by about half of
+  what its label gives back (13 stood the button at 9.3 pt, 10.5 at 10.7 pt), and 8 stands it at 12 pt, the circle
+  at 16 pt on every tab, with and without a photo; on the iPad the circle is at 10 pt, the system capsule's edge
+  (XCUITest frames, iPhone and iPad simulators).
+- **A photo's circle has a light hairline rim (2026-12-22).** A photo covers the glass and its edge, and two
+  photos of one colour fused in the people stack (the screenshot judge's finding); `AvatarCircle` draws
+  `Opacity.photoRim` white at a hairline over a photo, the way glass's own edge parts initials circles. Not a
+  dark rim: that read as a black outline when it was tried on initials.

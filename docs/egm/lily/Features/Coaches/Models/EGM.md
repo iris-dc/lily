@@ -276,6 +276,16 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
 (`lily/Config/AppConfig+CoachInvitation.swift`); the copy is `AppBranding.Coaches.SessionPage.awaitingClient(_:)`
 (`lily/Config/AppBranding+Session.swift`), a role key of its own.
 
+Photos (2026-12-22; `docs/notes/photos.md`) added four files, 88 in all, and changed three; all of it is values
+without I/O. `CoachPhoto.swift` is one of a coach's photos as the backend names it, with the two bodies of its
+writes; `PendingCoachPhoto.swift` a picture on its way to the coach's photos, as its tile draws it; `PhotoLift.swift`
+a photo while a finger carries its tile over the others; and `CoachRating.swift` is the rating, moved out of
+`Coach.swift` unchanged. A `Coach` carries the account's photo for its circle (`avatar`) and up to ten photos in
+the order the coach set, the first being the cover (`photos`). The coach's own pages have one more destination
+(`CoachingDestination.photos`) with the two pages it pushes to take a picture (`CoachPhotoStep`), and the
+become-a-coach flow one more step, on the walk only where the backend takes photos (`CoachWizardStep.photos`,
+with `photoLibrary` and `photoCamera` pushed over it).
+
 ## Interface
 
 - `[lily/Features/Coaches/Models/ClockTime.swift:ClockTime]`: `Hashable, Comparable, Codable, Sendable`. `minutes`
@@ -315,7 +325,9 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   `name`, `minutes`, `price: Price?`; `isFree`, `priceAmount`, `hasValidLength`, `static newID()` and, since
   2026-12-07 (slice Y5), `hasSameTerms(as other: CoachOffer) -> Bool`
   [`lily/Features/Coaches/Models/Coach.swift:CoachOffer.hasSameTerms(as:)`].
-  `[lily/Features/Coaches/Models/Coach.swift:CoachRating]`: `count`, `average: Double?`, `distribution: [Int]`;
+  `[lily/Features/Coaches/Models/CoachRating.swift:CoachRating]` (in `Coach.swift` until 2026-12-22, moved
+  unchanged to a file of its own when the coach's file reached its length limit): `count`, `average: Double?`,
+  `distribution: [Int]`;
   `init(distribution:)`, `hasReviews`, `adding(stars:)`, `share(of:)`, `static none`.
 - `[lily/Features/Coaches/Models/CoachSlots.swift:CoachSlots]`: `timeZone`, `stepMinutes`, `from`, `days`,
   `slots: [CoachSlot]` (`startsAt`, `free`), `firstFree`.
@@ -562,7 +574,7 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   Phase 4 bullets at the end of this section) (`SessionReviewDestination { booking: Booking }`, added 2026-12-07
   with slice Y3, was removed the same day with slice Y5); since
   slice Y4 the same day, the values of the coach's own pages: the enum `CoachingDestination` (`schedule | offers
-  | profile`), `CoachOfferRoute { offerID: String? }` and `CoachRuleRoute { index: Int? }`
+  | profile`, and since 2026-12-22 `photos`), `CoachOfferRoute { offerID: String? }` and `CoachRuleRoute { index: Int? }`
   [`lily/Features/Coaches/Models/CoachDestinations.swift:CoachingDestination`,
   `lily/Features/Coaches/Models/CoachDestinations.swift:CoachOfferRoute`,
   `lily/Features/Coaches/Models/CoachDestinations.swift:CoachRuleRoute`]. All are `Hashable, Sendable`.
@@ -627,7 +639,9 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   Sendable` and, through an extension in the same file, `WizardStep`
   (`lily/Features/Create/Interfaces/WizardControlling.swift`). `intro | sports | about | offers | place | hours
   | preview | offer(id: String?) | rule(index: Int?) | map | done` (`intro`, `preview` and `done` since
-  2026-12-11); `static let walk: [CoachWizardStep]`, `static owning(_ issue:
+  2026-12-11; since 2026-12-22 also `photos | photoLibrary | photoCamera`, the bullet of that date at the end of
+  this section); `static let walk: [CoachWizardStep]` (since 2026-12-22
+  `static func walk(photos: Bool) -> [CoachWizardStep]`), `static owning(_ issue:
   CoachDraft.Issue) -> CoachWizardStep`; the protocol's `wizardKindTitle`, `wizardTitle`, `wizardCaption:
   String?`, `wizardSubmitTitle` and `wizardSubmitIdentifier`.
 - `[lily/Features/Coaches/Models/CoachSaveOutcome.swift:CoachSaveOutcome]` (2026-12-08, slice Y7): a
@@ -1056,6 +1070,33 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   `session-step-waiting` [`lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline.awaited(for:now:)`,
   `lily/Config/AppBranding+Session.swift:awaitingClient`,
   `lily/Config/AccessibilityIdentifiers+Session.swift:sessionPageStep`].
+- `[lily/Features/Coaches/Models/Coach.swift:Coach.avatar]` (2026-12-22, photos): two more stored properties,
+  `var avatar: RemotePhoto?` (the photo of the coach's account, drawn in their circle; absent when they have none)
+  and `var photos: [CoachPhoto] = []` (the coach's photos in the order they set; the first is the cover), both
+  among the coding keys; and `func holding(_ photos: [CoachPhoto], avatar: RemotePhoto?) -> Coach`, the
+  coach holding these photos under this circle (the circle has no default: a caller says which, or none). The memberwise `init` does not take them
+  [`lily/Features/Coaches/Models/Coach.swift:Coach.photos`, `lily/Features/Coaches/Models/Coach.swift:Coach.holding(_:avatar:)`].
+- `[lily/Features/Coaches/Models/CoachPhoto.swift:CoachPhoto]` (2026-12-22, photos): `nonisolated struct CoachPhoto:
+  Identifiable, Hashable, Codable, Sendable`: `id`, `url: URL`, `thumbUrl: URL`, `width: Int`, `height: Int`;
+  `var photo: RemotePhoto`, `var aspect: CGFloat`, `func longestSide(filling size: CGSize) -> CGFloat`. In the
+  same file the two bodies:
+  `AddCoachPhotoPayload: Encodable, Hashable, Sendable { uploadId, width, height }` (`POST /api/me/coach/photos`)
+  and `CoachPhotoOrderPayload: Encodable, Hashable, Sendable { photoIds: [String] }` (`PUT /api/me/coach/photos`)
+  [`lily/Features/Coaches/Models/CoachPhoto.swift:AddCoachPhotoPayload`,
+  `lily/Features/Coaches/Models/CoachPhoto.swift:CoachPhotoOrderPayload`].
+- `[lily/Features/Coaches/Models/PendingCoachPhoto.swift:PendingCoachPhoto]` (2026-12-22, photos): `struct
+  PendingCoachPhoto: Identifiable` (main-actor: it holds a `UIImage`): `let id: UUID`, `var state: State`,
+  `var preview: UIImage?`; `enum State: Equatable { case uploading(Double), failed, ready }`.
+- `[lily/Features/Coaches/Models/PhotoLift.swift:PhotoLift]` (2026-12-22, photos): `nonisolated struct PhotoLift:
+  Equatable, Sendable`: `let id: String`, `var translation: CGSize = .zero`;
+  `func target(at point: CGPoint, among ids: [String], frames: [String: CGRect]) -> String?`.
+- `[lily/Features/Coaches/Models/CoachDestinations.swift:CoachPhotoStep]` (2026-12-22, photos): `nonisolated enum
+  CoachPhotoStep: Hashable, Sendable { case library, camera }`, what the page of a coach's photos pushes to take
+  a new one; and `CoachingDestination.photos`, the coach's photos behind the profile editor's row
+  [`lily/Features/Coaches/Models/CoachDestinations.swift:CoachingDestination`].
+- `[lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.walk(photos:)]` (2026-12-22, photos): three
+  more cases, `photos` (a step), `photoLibrary` and `photoCamera` (the pages the step pushes over itself), and
+  `static func walk(photos: Bool) -> [CoachWizardStep]` in the place of `static let walk`.
 
 ## Invariants
 
@@ -1113,7 +1154,8 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   `read(nextFreeAt:includingHours:)` leaves it as it is. `CoachDraft` has no field for it, so no save sends it
   and `CoachDraft.matches(_:)` does not compare it
   [`lily/Features/Coaches/Models/Coach.swift:Coach.invitationText`].
-- `[lily/Features/Coaches/Models/Coach.swift:CoachRating.init(distribution:)]`: `count` is the sum, `average` the
+- `[lily/Features/Coaches/Models/CoachRating.swift:CoachRating.init(distribution:)]` (in `Coach.swift` until
+  2026-12-22): `count` is the sum, `average` the
   mean to one decimal with halves up, computed in integers so 4.55 never lands on the wrong side of a binary
   fraction; `nil` while nobody reviewed. `adding(stars:)` ignores stars outside the scale.
 - `[lily/Features/Coaches/Models/Coach.swift:CoachOffer.hasValidLength]`: within
@@ -1865,7 +1907,8 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   is gone), the two hours issues on `hours`; it never answers a pushed page, nor `intro`, `preview` or
   `done`, none of which holds a field
   [`lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.owning(_:)`,
-  `lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.walk`].
+  `lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.walk`] (`walk(photos:)` since 2026-12-22; no
+  issue is owned by the photos step, on which nothing is owed).
 - `[lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.wizardTitle]` (2026-12-07, slice Y4):
   the chrome copy the shared scaffold reads ([`../../Create/Views/EGM.md`](../../Create/Views/EGM.md)).
   `wizardKindTitle` is `AppBranding.Coaches.Find.becomeTitle` on every step. `wizardTitle` is the step's own
@@ -2936,6 +2979,40 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   [`lily/Features/Coaches/Models/SessionTimeline.swift:SessionTimeline.awaited(for:now:)`,
   `lily/Features/Coaches/Models/SessionTimeline.swift:SessionStep.title(for:role:)`,
   `lily/Config/AppBranding+Session.swift:awaitingClient`].
+- `[lily/Features/Coaches/Models/Coach.swift:Coach.init(from:)]` (2026-12-22, photos): `avatar` is read with
+  `decodeIfPresent` and a missing `photos` reads as none, so a backend that sends neither is a coach without a
+  photo and without photos, and the list never fails for it. The photos keep the order they arrive in. `saving(_:
+  at:named:)`, the owner's save, keeps the photos and the circle: neither is the draft's, and the photos have
+  writes of their own. `holding(_:avatar:)` sets both at once, and the circle must be named each time, `nil` for
+  none, so a write of the photos can never drop the circle by leaving it out
+  [`lily/Features/Coaches/Models/Coach.swift:Coach.saving(_:at:named:)`,
+  `lily/Features/Coaches/Models/Coach.swift:Coach.holding(_:avatar:)`].
+- `[lily/Features/Coaches/Models/CoachPhoto.swift:CoachPhoto]` (2026-12-22, photos): a photo's `id` is the id of the
+  upload it was made from, which is how a write of it is recognised as landed. All five keys are required; a key
+  this build does not know is ignored. `photo` is its two addresses as a `RemotePhoto`; `aspect` is width over
+  height, and a square for a photo whose size is not known (a side of zero or less), so a tile takes its shape
+  before the bytes arrive. `longestSide(filling:)` is the photo's longest side in points when it fills a frame of
+  that size and is cut where it overhangs: the frame's height times the aspect for a photo wider than the frame,
+  the frame's width over the aspect otherwise, whichever side of the result is longer. It is what a filled
+  frame's decode is sized to, so a wide photo in a square tile is not drawn from too few pixels. A coach holds up
+  to `AppConfig.Media.coachPhotosMax`
+  [`lily/Features/Coaches/Models/CoachPhoto.swift:CoachPhoto.aspect`,
+  `lily/Features/Coaches/Models/CoachPhoto.swift:CoachPhoto.longestSide(filling:)`].
+- `[lily/Features/Coaches/Models/PendingCoachPhoto.swift:PendingCoachPhoto.State]` (2026-12-22, photos):
+  `uploading` carries the share of the bytes sent, and exactly zero means the picture waits its turn or is being
+  prepared; `failed` is an upload or an add that failed, whose tile offers another try; `ready` is uploaded and
+  waiting for the coach to exist, which only the become-a-coach flow reaches. `preview` is the picture's small copy
+  once it is prepared; the tile is empty until then.
+- `[lily/Features/Coaches/Models/PhotoLift.swift:PhotoLift.target(at:among:frames:)]` (2026-12-22, photos): the
+  first of `ids` other than the lifted one whose frame holds the point, or `nil`: the place the lifted tile takes
+  when it is let go. Only the photos shown are asked, so a tile that is gone is never a target, and letting go
+  over nothing, or over itself, moves nothing.
+- `[lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.walk(photos:)]` (2026-12-22, photos): the walk
+  is `intro`, `sports`, `about`, `offers`, `place`, `hours`, then `photos` only where photos are taken, then
+  `preview`. The photos step and its two pages are titled `AppBranding.Photos.coachStepTitle`; the step's caption
+  names the limit (`coachStepCaption(limit: AppConfig.Media.coachPhotosMax)`) and the two pages have none
+  [`lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.wizardTitle`,
+  `lily/Features/Coaches/Models/CoachWizardStep.swift:CoachWizardStep.wizardCaption`].
 
 ## Side Effects
 
@@ -3038,6 +3115,8 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
   The read before a word, the popup of a session that moved behind its cancel's question and every log line of the
   rule are the gate's and the screens' ([`../Implementations/EGM.md`](../Implementations/EGM.md),
   [`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+- (2026-12-22, photos) Still none: values. `PendingCoachPhoto` holds a decoded `UIImage` the model read from the
+  prepared small copy; the type itself reads nothing.
 
 ## Verification
 
@@ -3606,3 +3685,17 @@ names nobody on a confirmed step. The knobs are `AppConfig.Coaches.nameStemsWhol
     `LilyCoachSessionsTests`'; the test names are as they were, and the entries above name the classes of their dates.
   - Not pinned: `BookingStamps` by a test of its own; a name that is also an ordinary word ("Will", "May"), which no
     test names; that the page offers the coach's two answers under the line that names the client's.
+- **2026-12-22, photos.**
+  - `lilyTests/Media/PhotoWireTests.aCoachCarriesTheCircleAndThePhotosInTheirOrder`: a coach decodes its `avatar`
+    and its photos in the order sent, with a key the build does not know ignored, each photo's size, shape and
+    small copy, and a coach sent without `photos` holds none.
+  - `lilyTests/Coaches/CoachPhotoWritesTests`: `theRoutesAreTheContracts` (the two bodies as the contract shows
+    them) and `MockCoachPhotoRulesTests.aSaveOfTheProfileKeepsThePhotos` (`saving(_:at:named:)`).
+  - `lilyTests/Coaches/CoachPhotosModelTests`: `aCarriedTileTakesThePlaceUnderTheFinger` (`PhotoLift.target`);
+    `lilyTests/Coaches/CoachWizardPhotosTests.thePhotosStepStandsBeforeTheLastLookOnlyWherePhotosAreTaken`
+    (`walk(photos:)`); `lilyTests/Media/PhotoWireTests.aFilledFramesDecodeIsSizedToThePhoto`
+    (`CoachPhoto.longestSide(filling:)`: a wide and a tall photo in a square, both in a wider frame, and a photo
+    without a size taken for a square);
+    `lilyTests/Coaches/CoachWizardModelTests` reads `walk(photos: false)` where it read `walk`.
+  - Not pinned: `holding(_:avatar:)` setting the circle to none, and the photos step's title and caption by
+    their words.

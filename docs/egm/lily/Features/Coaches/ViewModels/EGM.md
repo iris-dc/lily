@@ -367,6 +367,19 @@ files. Left open on purpose: a sheet other than the profile's is no part of a pl
 before a sheet was raised opens under it; and packs read earlier in the launch, made stale since and failing quietly,
 still let a request go out at the price.
 
+Photos (2026-12-22; `docs/notes/photos.md`) added two files, 38 in all, and changed two: `CoachPhotosModel.swift`
+and `CoachPhotosModel+Queue.swift`, the extension that holds the upload queue (the pictures on their way: each
+prepared once, uploaded once and then added). `CoachPhotosModel` is a coach's photos
+while they are managed: the stored ones in their order, and the pictures on their way in, one upload at a time so
+they land in the order they were picked; a picture is prepared, uploaded and then added to the coach, and a
+failure leaves its tile offering another try. On the coach's own page each landing is the store's, and so are the
+order and the removals. In the become-a-coach flow there is no coach yet: uploads wait as ready tiles and are
+added once the coach is stored. What is on its way belongs to the caller who picked it: it goes when the session
+ends or the flow is left. `CoachWizardModel` holds such a model where the backend takes photos, walks one more
+step for it, neither leaves that step nor sends anything while a picture is still going up, adds the flow's
+pictures to the coach it stored, and gives them up when the flow is left without one. `CoachPageViewModel` says
+whether the caller may report a photo of the page's coach.
+
 ## Interface
 
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.init]`:
@@ -1286,6 +1299,39 @@ still let a request go out at the price.
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Pack.swift:CoachScheduleViewModel.holdRequestToPacks`,
   `lily/Features/Coaches/ViewModels/CoachScheduleViewModel.swift:CoachScheduleViewModel.requestLedNowhere(after:)`,
   `lily/Features/Coaches/ViewModels/PackRequestViewModel.swift:PackRequestViewModel.sent`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel]` (2026-12-22, photos): `@Observable final
+  class CoachPhotosModel: SessionObserver`. `init(store: any CoachProfileStore, writer: any CoachPhotoWriting, photos: PhotoDependencies, errorCenter:
+  ErrorCenter, logger: any Logging, defersAdding: Bool = false)`. Read: `var pending: [PendingCoachPhoto]`
+  (internal for the queue's file; only the model writes it), `private(set) var isWriting: Bool` (an order or a
+  removal is on the wire), `stored:
+  [CoachPhoto]`, `let limit` (`AppConfig.Media.coachPhotosMax`), `count`, `placesLeft`, `isUploading`,
+  `holdsOrder: Bool` (the order cannot be changed now), `standInPick: Data?`, `offersCamera`, `let defersAdding`.
+  Write: `func add(_ pictures: [Data]) async`,
+  `func reportFailedPick()`, `func retry(_ id: UUID) async`, `func discard(_ id: UUID)`, `func abandon()`,
+  `func sessionDidEnd()`,
+  `func makePendingCover(_ id: UUID)`, `func makeCover(_ photoID: String) async`,
+  `func move(_ photoID: String, before otherID: String) async`, `func step(_ photoID: String, by places: Int) async`,
+  `func remove(_ photoID: String) async`,
+  `func addReady() async -> Bool`. Built by the composition root: one for the app's lifetime behind the coach's
+  own page (`AppDependencies.coachPhotos`, registered with the session's observers) and one per become-a-coach
+  flow, which defers adding
+  (`lily/App/AppDependencies+CoachPhotos.swift:AppDependencies.makeCoachPhotosModel(defersAdding:)`).
+  The upload queue is an extension in a file of its own
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel+Queue.swift:CoachPhotosModel`]: `drain()`, `send(_:)`,
+  `upload(_:for:)`, `settle(_:after:)`, `note(_:for:)`, `holds(_:)`, `files(for:)`, `set(_:for:)` and
+  `forget(_:)`, internal so the main file can call them and called by nothing else. For that file the stored
+  properties stay in the main one and are internal where they were private: `picked`, `prepared`, `uploaded`,
+  `isDraining`, `store`, `writer`, `photos`, `errorCenter` and `logger`.
+- `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.photos]` (2026-12-22, photos):
+  `let photos: CoachPhotosModel?` (`nil` where the backend takes no photos, and the flow then has no such step)
+  and `private(set) var isAddingPhotos: Bool`; the `init` takes `photos: CoachPhotosModel? = nil` after
+  `notifications:`. `steps` is `CoachWizardStep.walk(photos: photos != nil)`
+  [`lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.steps`].
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.canReportPhotos]` (2026-12-22,
+  photos): `var canReportPhotos: Bool`.
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.avatarReportTarget]`
+  (2026-12-22, the follow-up): `var avatarReportTarget: ReportTarget?`. It replaced `var canReportAvatar: Bool`
+  in the review of the same day, so the view no longer builds the target.
 
 ## Invariants
 
@@ -1943,7 +1989,8 @@ still let a request go out at the price.
   the corrections round's bullets at the end of this section).
 - `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.steps]` (2026-12-07, slice Y4):
   `CoachWizardStep.walk`, the seven steps since 2026-12-11 (`intro`, `sports`, `about`, `offers`, `place`,
-  `hours`, `preview`; the five in the middle until then), so the stack's root is the page that asks nothing and
+  `hours`, `preview`; the five in the middle until then; since 2026-12-22 `CoachWizardStep.walk(photos: photos !=
+  nil)`, eight with `photos` before `preview` where the flow was handed a photos model), so the stack's root is the page that asks nothing and
   the last step is the look at what players will see. `path` holds the
   entries beyond the stack's root: steps, the pages a step pushes over itself (`.offer(id:)`,
   `.rule(index:)`, `.map`) and, once the coach is stored, the end (`.done`, since 2026-12-11). `isSubmitting` is
@@ -3759,6 +3806,90 @@ still let a request go out at the price.
   that tap: whoever wants another pack of the kind asks on a new sheet, which the ledger gives a new id. A `submit()`
   that ends with no pack in hand, or with an ended one, tells the host the request came to nothing
   (`sheet.cameToNothing(self)`), so a sheet that yielded while it was out waits for no answer of it.
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.add(_:)]` (2026-12-22, photos): takes as
+  many of the picked pictures as there are places left, in the order picked, and no more; each becomes a pending
+  tile at once. Uploads run one at a time in that order, and a second call while one runs leaves the work to it.
+  A picture is prepared once as a coach's photo, uncut (`PhotoSpec.coachPhoto`), its small copy becoming the
+  tile's preview, and its files are kept for another try. It is sent with the writer's ticket (`PhotoSender`), the
+  tile's share following the upload; a share that lands after the upload ended changes nothing. On the coach's
+  own page the upload is then added to the coach: when it lands, the photo is kept for the loader under its new
+  addresses, the tile goes and the stored photo stands in its place; when it does not, the store told why and
+  the refusal decides what becomes of the tile (`settle(_:after:)`, below). A tile given up while its picture
+  went up adds nothing and keeps no upload id behind. A tile given up while its picture was still being prepared takes the prepared files with
+  it: they are discarded as soon as the preparer answers, the step ends as a cancellation, and nothing is
+  uploaded
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel+Queue.swift:CoachPhotosModel.drain`, `CoachPhotosModel.send`,
+  `CoachPhotosModel.files(for:)`, `CoachPhotosModel.note(_:for:)`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel+Queue.swift:CoachPhotosModel.send]` (2026-12-22, photos): a
+  failure of the prepare, the ticket or the upload is logged and reported, and the tile is `failed`, offering
+  another try with the same files; a picture the device cannot read (`.photo(.notAPicture)`) has nothing to try
+  again with, and its tile goes. A cancelled upload is told to nobody; its tile offers another try and the queue
+  moves on. A failure that finds its tile given up meanwhile is told to nobody and logged by nobody. A failed add
+  was reported by the writer. `retry(_:)` acts only on a `failed` tile; `discard(_:)`
+  drops a tile that is not stored, with its picture, its files and its upload's id
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.retry(_:)`, `CoachPhotosModel.discard(_:)`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel+Queue.swift:CoachPhotosModel.settle(_:after:)]` (2026-12-22,
+  photos): what becomes of a tile whose add was refused. Where the coach can hold no more or takes no photos
+  (`.photo(.limitReached)`, `.photo(.disabled)`) another try has nothing to gain and the tile goes. Where the
+  answer never came or the write may be tried again as it is (`.network`, `.photo(.updateFailed)`,
+  `.photo(.uploadFailed)`, `.rateLimited`, `.tryAgain`) the tile is `failed` and the upload stands: its id is
+  kept by tile until the picture is stored, so another try sends the add alone under the same id and the picture
+  never goes up twice. Any other refusal (`.photo(.notFound)` among them) spent the upload: the tile is `failed`
+  and another try uploads anew under a new ticket, with the files prepared the first time
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel+Queue.swift:CoachPhotosModel.upload(_:for:)`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.abandon()]` (2026-12-22, photos): gives
+  up everything on its way, tiles, pictures, files and upload ids, and the order shown; an upload still out ends
+  alone and finds its tile gone. `sessionDidEnd()` is `abandon()`: what is on its way belongs to the caller who
+  picked it and never joins the next caller's coach. The stored photos are the own-coach store's and go with it.
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.stored]` (2026-12-22, photos): the
+  coach's photos off the store, in their order; none where adding is deferred, since there is no coach. While an
+  order's write is out the order asked for is shown, so the tiles do not jump back before it answers, and they
+  go back if it fails. `count` is the stored photos and the pending tiles together, `placesLeft` what the limit
+  leaves, never below zero. `makeCover(_:)` moves a photo before the first; `move(_:before:)` puts one stored
+  photo where another stands, the rest closing up, and writes the whole order; `step(_:by:)` moves one a place
+  towards the start (`-1`) or the end (`1`) through `move`, and does nothing past either end: how the order is
+  changed without carrying a tile; `remove(_:)` removes one. Only one order or removal is out at a time: another
+  asked meanwhile does nothing. The order is also held while a picture is landing (`holdsOrder` is `isWriting ||
+  isUploading`), since a landing changes the set an order must name; a removal waits only for a write.
+  `makePendingCover(_:)` is the
+  flow's, where nothing is stored: the picture that will be added first, and so be the cover
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.move(_:before:)`,
+  `CoachPhotosModel.step(_:by:)`, `CoachPhotosModel.holdsOrder`,
+  `CoachPhotosModel.makeCover(_:)`, `CoachPhotosModel.remove(_:)`, `CoachPhotosModel.makePendingCover(_:)`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.addReady()]` (2026-12-22, photos): the
+  flow's last word once the coach is stored. Every ready picture is added, in order and quietly, and kept for the
+  loader as it lands; a picture still uploading or failed counts as one that did not land. Every tile is then
+  dropped with its files, since the flow is over. It answers whether all of them landed; when not, the lot is
+  told once (`.photo(.notAllAdded)`, which says where to add them later) and no picture's failure by itself. With
+  `defersAdding` an upload stops at `ready` and nothing is added before this call
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.defersAdding`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.standInPick]` (2026-12-22, photos): asks
+  the root's stand-in for another picture at every read, so it is read at the tap and never while drawing; `nil`
+  outside a mock run with `-mock-attachment-picker`. `offersCamera` is `CameraPicker.isAvailable`.
+  `reportFailedPick()` reports `.photo(.notAPicture)` for a pick whose bytes never came.
+- `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.canSubmit]` (2026-12-22, photos): also
+  false while a picture of the flow is still going up, since the coach would be stored without it; a failed tile
+  does not hold the flow back. `isSubmitting` is also true while the flow's pictures are added. The photos step
+  owns no issue, but `allowsNext(from: .photos)` is false while a picture is still going up: the step is left
+  once its pictures are up, and the last look sends them with the coach. `submit()`, once the coach is stored and
+  before the end is
+  pushed, adds the flow's pictures (`photos.addReady()`); the coach stands whatever becomes of them, and the flow
+  goes on to its end and calls `onDone` either way. A flow without pending pictures, or without a photos model,
+  adds nothing. A flow that ends without storing a coach gives its pictures up (`photos.abandon()`): when the
+  caller turned out to be a coach already, and when the flow is closed before its end (`noteClosed()`)
+  [`lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.submit`,
+  `CoachWizardModel.addPhotos`, `CoachWizardModel.isSubmitting`, `CoachWizardModel.allowsNext(from:)`,
+  `CoachWizardModel.noteClosed()`].
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.canReportPhotos]` (2026-12-22,
+  photos): a photo may be reported by anyone signed in but the coach: true with a caller who is not the page's
+  coach, false for a guest and on the caller's own page. It does not ask whether the coach has photos.
+- `[lily/Features/Coaches/ViewModels/CoachPageViewModel.swift:CoachPageViewModel.avatarReportTarget]`
+  (2026-12-22, the follow-up; `canReportAvatar` until its review): the photo in the coach's circle is their
+  profile photo, reported by the same people while there is one. It answers `ReportTarget.avatar(of: coachID)`,
+  the person's id ([Groups Models](../../Groups/Models/EGM.md)), where `canReportPhotos && coach?.avatar !=
+  nil`, and `nil` otherwise. So a guest is offered nothing, the coach does not report their own, and a circle
+  that shows initials (no photo, or no coach read yet) has nothing to report. The view model names the target;
+  the view only raises the sheet for it.
 
 ## Side Effects
 
@@ -4368,6 +4499,19 @@ still let a request go out at the price.
   caller's packs were read" (the id it would have gone out under), and `AppError.bookingRequestFailed` to the shared
   popup, once per Send lost to a lowered sheet
   [`lily/Features/Coaches/ViewModels/CoachScheduleViewModel+Request.swift:CoachScheduleViewModel.requestToSend(for:)`].
+- `[lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel]` (2026-12-22, photos): the preparer's two
+  temporary files per picture (kept until the tile lands or is given up, then discarded), the ticket and the
+  three writes through `CoachPhotoWriting`, two presigned PUTs per upload, two files copied into the photo cache
+  per photo that landed, and `ErrorCenter.report(_:)`. Logs under `.coaches`: warning `Picking a coach photo gave
+  no picture`; `Coach photo upload failed: <error>` (the error, never an address) for a failure of the prepare,
+  the ticket or the upload whose tile still stands, at warning for a refusal the screen expects
+  (`PhotoFailure.isExpected`: a picture over its cap, one that is no picture, photos switched off, no place
+  left) and at error for a fault, and not at all for a cancellation or a tile that was given up. The writes' own
+  lines are the store's ([`../State/EGM.md`](../State/EGM.md))
+  [`lily/Features/Coaches/ViewModels/CoachPhotosModel+Queue.swift:CoachPhotosModel.send`].
+- `[lily/Features/Coaches/ViewModels/CoachWizardModel.swift:CoachWizardModel.addPhotos]` (private, 2026-12-22,
+  photos): one line under `.coaches` once the flow's pictures were tried: info `Coach wizard added its photos`, or
+  warning `Coach wizard could not add every photo`; none for a flow with no pending picture.
 
 ## Verification
 
@@ -5425,3 +5569,40 @@ still let a request go out at the price.
     `ShellPlaceKeeperTests` alone). Known and left, as under Invariants: a sheet other than the profile's is no part
     of a place; packs made stale since their last read, whose quiet read fails, still let a request go out at the
     price; and the schedule's way out of the flow lands anew, which is owed a film.
+- **2026-12-22, photos.** `lilyTests/Coaches/CoachPhotosModelTests.swift` with
+  `CoachPhotosModelTests+Failures.swift`, and `lilyTests/Coaches/CoachWizardPhotosTests.swift` (the wizard's
+  suite, in a file of its own), over `FakePhotoPreparer`,
+  `FakePhotoUploader`, `FakePhotoLoader` (`lilyTests/Support/PhotoDoubles.swift`) and the real own-coach store over
+  `FakeMyCoachRepository`.
+  - `CoachPhotosModelTests`: `aPickedPictureIsPreparedUploadedAndAdded`, `picturesGoUpOneAtATimeInTheOrderPicked`,
+    `onlyAsManyAsThereArePlacesAreTaken`, `theOrderIsHeldWhileAPictureIsLanding`,
+    `aPhotoMovesOnePlaceWithoutBeingCarried` (`step(_:by:)`), `whatIsOnItsWayGoesWithTheSession`
+    (`sessionDidEnd()`), `aTileGivenUpWhileItsPictureGoesUpAddsNothing`, `aPickThatGaveNoPictureIsTold`,
+    `theCoverAndTheOrderAreWrittenAsWholeOrders`, `aCarriedTileTakesThePlaceUnderTheFinger`,
+    `aRefusedOrderPutsTheTilesBack`, `aRemovedPhotoLeavesTheCoach`,
+    `inTheFlowUploadsWaitForTheCoach` (which also moves a ready picture to the front with
+    `makePendingCover(_:)`) and `inTheFlowAPictureThatDidNotMakeItIsToldOnceWithTheLot`.
+  - The same suite's failures, in `lilyTests/Coaches/CoachPhotosModelTests+Failures.swift`:
+    `aFailedUploadOffersAnotherTryWithTheSameFiles` (prepared once, a fresh ticket, one error line),
+    `aRefusedAddLeavesTheTileToTryAgainWithANewUpload` (a refusal spent the upload),
+    `anAddWhoseAnswerNeverCameIsSentAgainWithoutThePicture` (the add alone, under the same upload id),
+    `whereNoMoreFitTheTileGoes`, `aTileGivenUpWhileItsUploadFailsTellsNobody` (no popup and no error line) and
+    `aPictureTheDeviceCannotReadLeavesNoTile`.
+  - `CoachWizardPhotosTests`: `thePhotosStepStandsBeforeTheLastLookOnlyWherePhotosAreTaken`,
+    `nothingIsSentWhileAPictureIsGoingUp` (neither Next from the photos step nor the submit),
+    `thePicturesJoinTheCoachTheFlowStores`, `aFlowThatIsLeftTakesItsPicturesAlong` (`noteClosed()`) and
+    `aPictureThatCannotBeAddedDoesNotUndoTheCoach`.
+  - On screen: `lilyUITests/LilyCoachSetupTests+Photos.swift` (`testACoachAddsPhotosMakesOneTheCoverAndRemovesOne`,
+    `testAPhotoPickedInTheFlowIsTheNewCoachsCover`) and, for the report's gate,
+    `lilyUITests/LilyCoachesTests+Photos.swift` (`testACoachsPhotosOpenFullScreenAndOneIsReported`).
+  - `lilyTests/Coaches/CoachPageViewModelTests.aPhotoIsReportedBySomeoneSignedInWhoIsNotTheCoach`:
+    `canReportPhotos` for someone signed in, for the coach on their own page and for a guest. Since the same
+    day's follow-up it also reads `avatarReportTarget` (`canReportAvatar` until the review): `nil` for a coach
+    who shows initials, `.avatar(of: "coach-1")` once the coach read again wears a photo, `nil` on the coach's
+    own page. On screen:
+    `lilyUITests/LilyCoachesTests+Photos.swift` (`testACoachsProfilePhotoIsReportedFromTheCircle`).
+  - Not pinned: a cancelled upload, a tile given up while its picture is still being prepared (the fake
+    preparer cannot be held, so neither the discarded files nor the upload that does not start), the warning
+    level of the upload's line for an expected refusal (the one line a test counts is a fault's, at error),
+    `.photo(.disabled)` and the other refusals of `settle(_:after:)` beyond the four the failure tests name, and
+    the pictures given up when the caller turned out to be a coach already.

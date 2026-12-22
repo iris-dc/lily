@@ -33,6 +33,14 @@ struct AppDependenciesPeopleTests {
         #expect(profile.sharedTournaments.allSatisfy { $0.status != .cancelled })
         #expect(viewModel.canMessage && !viewModel.isSelf)
 
+        // The mock world's reports know its people: Marta wears a photo that can be reported, the caller's own cannot.
+        #expect(profile.avatar != nil && viewModel.canReportPhoto)
+        _ = try await dependencies.moderationRepository.report(ReportPayload(target: viewModel.photoReportTarget, reason: .spam))
+        let own = try #require(dependencies.identity.currentUserID)
+        await #expect(throws: AppError.reportFailed) {
+            try await dependencies.moderationRepository.report(ReportPayload(target: .avatar(of: own), reason: .spam))
+        }
+
         await viewModel.message()
         let conversation = try #require(dependencies.myGroups.groups.first { $0.isDirect })
         #expect(conversation.name == "Marta" && viewModel.openedConversation == conversation)

@@ -42,6 +42,8 @@ final class UserProfileViewModel {
 
     /// The name the row that opened the profile carried, until the profile answers with the current one.
     var displayName: String { profile?.displayName ?? destination.displayName }
+    /// Their photo once the profile answered; the circle holds their initials until then.
+    var avatar: RemotePhoto? { profile?.avatar }
 
     var profile: UserProfile? {
         if case .loaded(let profile) = state { return profile }
@@ -66,6 +68,11 @@ final class UserProfileViewModel {
     var canMessage: Bool {
         AppConfig.FeatureFlags.chat && identity.currentUserID != nil && !isSelf && destination.context == .standalone
     }
+
+    /// A profile photo may be reported by anyone signed in but the person it shows, while there is one.
+    var canReportPhoto: Bool { identity.currentUserID != nil && !isSelf && avatar != nil }
+
+    var photoReportTarget: ReportTarget { .avatar(of: userID) }
 
     /// Loads the profile, or reloads it when the view's task restarts on the way back from a pushed group; a profile
     /// already on screen stays while the request runs and when it fails, as the event detail keeps its participants.

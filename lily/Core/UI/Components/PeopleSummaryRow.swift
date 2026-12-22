@@ -9,6 +9,8 @@ struct PeopleSummaryRow<Destination: Hashable>: View {
     var caption: String?
     /// Whose circles to stack; empty draws none (a guest's count without names).
     var names: [String] = []
+    /// The photos of the same people, by place.
+    var photos: [RemotePhoto?] = []
     /// An SF Symbol drawn before the title in its own secondary style (the deleted account's tombstone); `nil` for none.
     var titleMark: String?
     /// Where the full list is; `nil` for a caller who may not open it.
@@ -46,7 +48,7 @@ struct PeopleSummaryRow<Destination: Hashable>: View {
                 }
             }
             Spacer(minLength: DesignTokens.Spacing.sm)
-            AvatarStack(names: names)
+            AvatarStack(names: names, photos: photos)
             if linked {
                 Image(systemName: DesignTokens.Symbols.chevron)
                     .font(.caption2)

@@ -34,3 +34,19 @@ struct TitleThenIconLabelStyle: LabelStyle {
 extension LabelStyle where Self == TitleThenIconLabelStyle {
     static var titleThenIcon: TitleThenIconLabelStyle { TitleThenIconLabelStyle() }
 }
+
+/// The glyph over its title, centred: a tile's one action.
+struct StackedLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: DesignTokens.Spacing.xs) {
+            configuration.icon
+                .font(.title3)
+            configuration.title
+                .font(LilyTheme.Fonts.caption)
+        }
+    }
+}
+
+extension LabelStyle where Self == StackedLabelStyle {
+    static var stacked: StackedLabelStyle { StackedLabelStyle() }
+}

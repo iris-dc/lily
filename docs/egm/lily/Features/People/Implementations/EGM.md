@@ -130,6 +130,16 @@ and `nil` back. No file was added.
   (`MockPremiumRepository`), which this mock does not read; the caller's own profile page does not draw from
   this answer either, its mark follows the store (`UserProfileView.isMember`). `RemoteUserRepository` is unchanged: it decodes what
   Laurel sends, `premium` among it `[lily/Features/People/Implementations/MockUserRepository.swift:profile]`.
+- Mock profile and photo (2026-12-22): `MockUserRepository.profile(userID:)` answers `avatar:` as the backend
+  resolves it. The caller's own profile carries the photo the profile mock holds (`profiles.profile().avatar`),
+  none until they set one; anyone else carries what the mock world's bucket shows for them at the ask,
+  `groups.photos.avatar(of:caller:)`, since the review of the same day (the static
+  `MockPhotoStore.fixturePortrait(of:)` until then): the drawn
+  portrait two in three of the mock world's people have, and none for a person the bucket is told wears none
+  (`withoutPhoto`, the mock world's deleted account), so a profile shows the photo a roster shows and the one a
+  report is judged against. `RemoteUserRepository` is unchanged: it decodes what
+  Laurel sends, `avatar` among it `[lily/Features/People/Implementations/MockUserRepository.swift:profile]`,
+  `[lily/Core/Media/Implementations/MockPhotoStore.swift:MockPhotoStore.avatar(of:caller:)]`.
 
 ## Side Effects
 
@@ -181,3 +191,9 @@ and `nil` back. No file was added.
   `premium`; on a simulator `LilyPremiumTests.testAnotherMembersMarkOpensItsSheetAndThenTheOffer`
   (`lilyUITests/LilyPremiumTests.swift`, `./scripts/ci.sh ui`) finds the chip on Marta's profile. The wire's key
   is pinned with the model ([Models](../Models/EGM.md)).
+- The mock's photos (2026-12-22): `lilyTests/People/MockUserRepositoryTests` reads a started conversation's
+  counterpart by its id and name, since the counterpart now carries a portrait; no unit test read the mock
+  profile's `avatar` until the review of the same day, since when
+  `lilyTests/App/AppDependenciesPeopleTests.theMockProfilesFollowTheMockRostersAndConversationsReachMine` finds
+  one on Marta's profile, with its report on offer. That a person the bucket is told wears none has none on
+  their profile is pinned by no test. The wire's key is pinned with the model ([Models](../Models/EGM.md)).

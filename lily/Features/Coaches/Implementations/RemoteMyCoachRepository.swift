@@ -43,4 +43,22 @@ final class RemoteMyCoachRepository: MyCoachRepository {
                                                 body: CoachInvitationPayload(text: text))
         _ = try await client.send(request, failingWith: .coachUpdateFailed)
     }
+
+    func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket {
+        let call = APIRequest<PhotoUploadTicket>.post(AppConfig.API.Paths.myCoachPhotoUploads, body: request)
+        return try await client.send(call, failingWith: .photo(.uploadFailed))
+    }
+
+    func addPhoto(_ payload: AddCoachPhotoPayload) async throws -> Coach {
+        try await client.send(.post(AppConfig.API.Paths.myCoachPhotos, body: payload), failingWith: .photo(.uploadFailed))
+    }
+
+    func orderPhotos(_ ids: [String]) async throws -> Coach {
+        try await client.send(.put(AppConfig.API.Paths.myCoachPhotos, body: CoachPhotoOrderPayload(photoIds: ids)),
+                              failingWith: .photo(.updateFailed))
+    }
+
+    func removePhoto(id: String) async throws -> Coach {
+        try await client.send(.delete(AppConfig.API.Paths.myCoachPhoto(id: id)), failingWith: .photo(.updateFailed))
+    }
 }

@@ -185,6 +185,7 @@ nonisolated enum MockCoachFixtures {
                   weeklyHours: template.hours,
                   invitationText: template.invitation,
                   createdAt: now.addingTimeInterval(-TimeInterval(index + 1) * .day * Double(daysPerWeek)))
+                .holding(template.id == callerMarker ? [] : drawnPhotos(of: template.id, place: index), avatar: nil)
         }
         return Dictionary(uniqueKeysWithValues: made.map { ($0.id, $0) })
     }

@@ -27,7 +27,7 @@ final class MyCoachStore: CoachProfileStore, SessionObserver {
     private let snapshots: any ListSnapshotStore
     private let errorCenter: ErrorCenter
     let logger: any Logging
-    private let tryAgainDelay: Duration
+    let tryAgainDelay: Duration
 
     /// What the device keeps between launches: the answer, coach or not.
     nonisolated private struct Snapshot: Codable {

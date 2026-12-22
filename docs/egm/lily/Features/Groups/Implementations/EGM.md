@@ -70,9 +70,11 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   [`lily/Features/Groups/Implementations/MockInviteRepository.swift`:`MockInviteRepository`];
   `MockMeRepository: MeRepository`, `init(identity:, logger:)`
   [`lily/Features/Groups/Implementations/MockMeRepository.swift`:`MockMeRepository`];
-  `MockModerationRepository: ModerationRepository`, `init(logger:, reviews: MockCoachRepository? = nil, now:)`
+  `MockModerationRepository: ModerationRepository`, `init(logger:, reviews: MockCoachRepository? = nil,
+  people: MockGroupRepository? = nil, now:)`
   (`report`, `blocks`, `block`; no unblock; `reviews`, 2026-12-07, is the mock coaches world a reported review is
-  looked up in, when the run has one)
+  looked up in, when the run has one; `people`, 2026-12-22, is the group mock whose bucket says who shows a
+  profile photo and whose identity says who is asking)
   [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository`].
 - Fixture dates are built from `TimeInterval.hour` and `.day` (`lily/Core/System/TimeInterval+Units.swift`): days ago
   and hours ago times the unit [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.makeGroup`].
@@ -156,6 +158,44 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   and forgotten as before
   [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository.report`]
   [`lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`MockCoachRepository.holdsReview`].
+- Photos in the mock world (2026-12-22). `MockGroupRepository` has `var photos = MockPhotoStore()`, the mock
+  world's bucket, which the composition root replaces with the one every mock shares
+  (`lily/App/AppDependencies+GroupMocks.swift`). A roster's fixture members, the fixture conversation's counterpart
+  (`MockGroupFixtures.conversationCounterpart`) and the counterpart and roster row of a conversation started in the
+  run carry `MockPhotoStore.fixturePortrait(of:)` for their id, the drawn portrait two in three of the world's
+  people have, the same on every launch. That is what the rows are seeded with; `members(of:)` answers every
+  row's photo as the bucket holds it at the ask (`photos.avatar(of:caller:)`), whatever the roster was seeded
+  with: the caller's own row carries what they set through the profile mock, and none until then, and a person
+  the bucket is told wears no portrait (`withoutPhoto`, the mock world's deleted account) has none in any roster.
+  `MockMeRepository.me()`
+  answers `photosEnabled: true` beside `attachmentsEnabled: true`, so a mock run offers every way to a photo
+  [`lily/Features/Groups/Implementations/MockGroupFixtures.swift`:`MockGroupFixtures.conversationCounterpart`, `MockGroupFixtures.members`;
+  `lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.photos`, `MockGroupRepository.members`;
+  `lily/Features/Groups/Implementations/MockGroupRepository+Direct.swift`:`MockGroupRepository.startDirect`;
+  `lily/Features/Groups/Implementations/MockMeRepository.swift`:`MockMeRepository.me`].
+- `MockModerationRepository.report` judges a coach photo's report like a review's (2026-12-22). When the payload's
+  `targetType` is `.coachPhoto` and the repository was given a coaches world, the `targetId` is split at its first
+  slash into the coach's id and the photo's: an id without the two parts throws `.reportFailed`; a coach who
+  holds no photo of that id throws `.photo(.gone)` since the review of the same day (`.reportFailed` until
+  then), as the backend tells a reported photo that is no longer there; a coach the world does not hold throws
+  `.coachNotFound`
+  (`MockCoachRepository.holdsPhoto(_:ofCoach:)`). Without a coaches world every photo is taken as there
+  [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository.report`]
+  [`lily/Features/Coaches/Implementations/MockCoachRepository.swift`:`MockCoachRepository.holdsPhoto`].
+- A reported photo that is gone (2026-12-22, the follow-up). `RemoteModerationRepository.report` rethrows
+  `AppError.photo(.notFound)`, the mapping of `PHOTO_NOT_FOUND`, as `AppError.photo(.gone)`: answered to a
+  report the code is about the reported photo, taken down before the report arrived, not about an upload of the
+  caller's. Every other failure passes as it was mapped, `.reportFailed` being the fallback. The rethrow does
+  not ask the target's kind, so a coach photo's report answered `PHOTO_NOT_FOUND` is told as gone too, and
+  since the review of the same day the mock tells that case the same (the entry above)
+  [`lily/Features/Groups/Implementations/RemoteModerationRepository.swift`:`RemoteModerationRepository.report`].
+- `MockModerationRepository.report` judges a profile photo's report like the backend (2026-12-22, the follow-up).
+  When the payload's `targetType` is `.avatar` and the repository was given `people`, the caller is that mock's
+  `identity.currentUserID`: a `targetId` that is the caller throws `.reportFailed` (nobody reports their own), and
+  a person the bucket shows no photo for at the ask (`people.photos.avatar(of:caller:)` is `nil`) throws
+  `.photo(.gone)`. Only then is the report accepted. Without `people` every profile photo is taken as there
+  [`lily/Features/Groups/Implementations/MockModerationRepository.swift`:`MockModerationRepository.report`]
+  [`lily/Core/Media/Implementations/MockPhotoStore.swift`:`MockPhotoStore.avatar(of:caller:)`].
 - Mock state is built once in `init` from one `now()` read and lives in instance properties; it resets only with a
   new instance [`lily/Features/Groups/Implementations/MockGroupRepository.swift`:`MockGroupRepository.init`].
 - **2026-12-18, a new line leaves the mock room unread until the marker reaches it.**
@@ -196,7 +236,8 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   an invite), `me()` and the mock deletion plan; info for the mock deletion (claimed, replayed, already deleted),
   create, join, leave,
   direct start, hide and unhide, room register/admit/leave, terms acceptance and reports (a review's mock report
-  too: "Mock report filed on review <coachId>/<reviewId>" stays under `.groups`; a refused one logs nothing);
+  too: "Mock report filed on review <coachId>/<reviewId>" stays under `.groups`, as does a profile photo's,
+  "Mock report filed on avatar <userId>", 2026-12-22; a refused one logs nothing);
   `MockInviteLedger.send` logs
   info under the target's `logCategory` [`lily/Features/Groups/Implementations/MockInviteCandidatePool.swift`:`MockInviteLedger.send`].
 - Clock reads through the injected `now()` (once in `MockGroupRepository.init`, then per create, delete, direct start,
@@ -224,3 +265,28 @@ tournament and event rooms (a room per fixture event, 2026-11-15) and the fixtur
   (`lilyTests/Chat/MockChatRepositoryRoomTests.swift`) for the mock's rule;
   `RoomMessageSenderReadMarkerTests` (`lilyTests/Chat`) for the sender that follows its own line.
   The merge gate of 2026-12-18.
+- **2026-12-22, photos.** `lilyTests/Groups/MockGroupRepositoryTests` reads a started conversation's counterpart by
+  its id and name, since it now carries a portrait. That a roster's rows are read off the bucket at the ask is
+  pinned by `lilyTests/Media/MockPhotoWorldTests.aRosterCarriesThePhotosAsTheyStandWhenItIsAnswered` (the
+  caller's row without a photo and the others with their drawn portraits, then the caller's row with the photo
+  they set), and a person the bucket is told wears none by
+  `theCallerHasNoPhotoUntilTheySetOneAndADeletedAccountNever` of the same suite, on the bucket itself; no test
+  asks a roster that holds such a person. The bucket's other answers are pinned through the mocks that read it: `lilyTests/Events/MockEventRepositoryParticipationTests`,
+  `lilyTests/Profile/ProfilePhotoTests.theMockKeepsTheBackendsRules` and
+  `lilyTests/Coaches/CoachPhotoWritesTests` (`MockCoachPhotoRulesTests`). The mock's judgement of a coach photo's
+  report is pinned since the review of the same day by
+  `MockCoachPhotoRulesTests.aPhotoJoinsLastAndARepeatAnswersTheCoachAsStored`
+  (`lilyTests/Coaches/CoachPhotoWritesTests.swift`): a photo the coach holds is reported, one the coach does not
+  hold throws `.photo(.gone)`. A malformed id has no test, and the UI walk
+  `lilyUITests/LilyCoachesTests+Photos.swift` opens the report flow and does not send it.
+- **2026-12-22, a profile photo's report.** `lilyTests/Media/PhotoReportTests.swift`:
+  `aPhotoTakenDownBeforeTheReportIsToldAsGone` (a 404 with `PHOTO_NOT_FOUND` answered to
+  `RemoteModerationRepository.report` is thrown as `.photo(.gone)`) and `theMockTakesAReportOfAPhotoThatIsShown`
+  (over a `MockGroupRepository`: a person who wears a portrait is reported, with the one info line "Mock report
+  filed on avatar <userId>"; one who wears none throws `.photo(.gone)`; the caller's own id throws
+  `.reportFailed`). On screen `lilyUITests/LilyProfileTests+Photo.swift`,
+  `testAnotherPersonsPhotoIsReportedFromTheirProfile`, sends Marta's report through the mock to the sheet's
+  thanks. That the composition root hands the mock its `people` is pinned since the review of the same day by
+  `lilyTests/App/AppDependenciesPeopleTests.theMockProfilesFollowTheMockRostersAndConversationsReachMine`:
+  through the root's own moderation repository Marta's photo is reported and the caller's own throws
+  `.reportFailed`, which a mock without `people` would take.

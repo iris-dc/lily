@@ -89,7 +89,8 @@ struct EventDetailView: View {
             GlassCard {
                 PeopleSummaryRow(title: Copy.hostedBy(name: host),
                                  caption: Copy.going(max(event.participantCount - 1, 0)),
-                                 names: [host] + goingNames,
+                                 names: [host] + going.map(\.displayName),
+                                 photos: [viewModel.participants.first(where: \.isHost)?.avatar] + going.map(\.avatar),
                                  titleMark: event.deleted == true ? Tombstone.symbol : nil,
                                  destination: peopleDestination,
                                  identifier: AccessibilityIdentifiers.peopleRow)
@@ -103,8 +104,8 @@ struct EventDetailView: View {
 
     /// The first joined players for the Going stack; the host leads their own row. The count is the event's own minus
     /// the host, so it matches the pushed Going section and is right before the roster has answered.
-    private var goingNames: [String] {
-        viewModel.participants.filter { !$0.isHost }.map(\.displayName)
+    private var going: [EventParticipant] {
+        viewModel.participants.filter { !$0.isHost }
     }
 
     /// What the host wrote: the description and who they are looking for; nothing draws without either.

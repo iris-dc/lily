@@ -53,6 +53,14 @@ final class EarlyReadMyCoachRepository: MyCoachRepository {
     func resetHours(on day: CalendarDay) async throws { try await backend.resetHours(on: day) }
 
     func saveInvitation(_ text: String?) async throws { try await backend.saveInvitation(text) }
+
+    func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket {
+        try await backend.requestPhotoUpload(request)
+    }
+
+    func addPhoto(_ payload: AddCoachPhotoPayload) async throws -> Coach { try await backend.addPhoto(payload) }
+    func orderPhotos(_ ids: [String]) async throws -> Coach { try await backend.orderPhotos(ids) }
+    func removePhoto(id: String) async throws -> Coach { try await backend.removePhoto(id: id) }
 }
 
 extension BookingWriting {

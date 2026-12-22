@@ -15,7 +15,8 @@ struct GroupRow: View {
                             visibility: nil,
                             caption: caption,
                             hasUnread: hasUnread,
-                            isPerson: true)
+                            isPerson: true,
+                            photo: counterpart.avatar)
         } else {
             GroupRowContent(name: group.name,
                             visibility: group.isGroupChat ? nil : group.visibility,
@@ -41,6 +42,8 @@ struct GroupRowContent: View {
     let caption: String
     let hasUnread: Bool
     var isPerson = false
+    /// The person's photo, when they have one.
+    var photo: RemotePhoto?
     /// Drawn in the mark instead of the initials (a tournament's trophy).
     var avatarSymbol: String?
     /// The mark's tint when it is not a person's: `.sport` for a game's type, the secondary otherwise.
@@ -54,7 +57,7 @@ struct GroupRowContent: View {
 
     private var avatar: AvatarCircle {
         if isPerson {
-            AvatarCircle(initials: name.initials, size: DesignTokens.Layout.avatarMedium)
+            AvatarCircle(initials: name.initials, size: DesignTokens.Layout.avatarMedium, photo: photo)
         } else {
             AvatarCircle(initials: name.initials,
                          systemImage: avatarSymbol,

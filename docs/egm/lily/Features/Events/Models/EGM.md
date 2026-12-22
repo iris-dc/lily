@@ -42,7 +42,9 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   `joinedEventsSnapshot` = `events-joined`, `pastEventsSnapshot` = `events-past`, `groupEventsSnapshot(id)` =
   `events-group-<id>`).
 - `EventLocation` (`EventLocation.swift`): `name`, `coordinate: Coordinate`; `distance(from:)`.
-  `EventParticipant` (`EventParticipant.swift`): `userId` (the `id`), `displayName`, `joinedAt`, `isHost`.
+  `EventParticipant` (`EventParticipant.swift`): `userId` (the `id`), `displayName`, `joinedAt`, `isHost`,
+  and since 2026-12-22 `var avatar: RemotePhoto?` (their photo, `lily/Core/Media/Models`; the key is absent for
+  someone without one, and the synthesised decoding reads an absent key as `nil`).
 - `EventType` (`EventType.swift`): `WireNamedKind` with 34 known cases (`football` ... `other`; 14 added
   2026-11-11 — squash, golf, surfing, skateboarding, dance, boxing, rowing, sailing, chess, darts, bowling,
   pickleball, handball, hockey, all single-word wire names, mirrored by Laurel's enum) plus
@@ -529,3 +531,6 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   panel opened on a spot narrowed to one game shows that game as the third of three once the spot is whole,
   a step is held to the spot's ends, and a member that left gives way to the first.
   The merge gate of 2026-12-18.
+- A participant's photo (2026-12-22): `lilyTests/Media/PhotoWireTests.aPersonCarriesTheirPhotoWhereverTheyAreAnswered`
+  decodes an `EventParticipant` with an `avatar`. The absent key is pinned on a `GroupMember` and a `Profile`
+  (`aPersonWithoutAPhotoHasNone`), not on a participant.

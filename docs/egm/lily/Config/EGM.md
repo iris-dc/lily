@@ -911,7 +911,21 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   2026-11-08). `PrivacyConfigTests` pins the shape and that every key resolves in all seven languages. Since
   2026-12-01 the `storage` section's account paragraph and the `deletion` section's first paragraph name the
   interests (stored with the profile, ordering what the user sees together with the per-sport counters, deleted with
-  the account): two keys replaced, the count unchanged, Laurel's page carrying the same sentences.
+  the account): two keys replaced, the count unchanged, Laurel's page carrying the same sentences. Since
+  2026-12-22 the policy names photos, with Laurel's page changed in the same round: the `storage` section has a
+  ninth paragraph, the private `photos` with the lead "Photos." after `creations` (a profile photo and a coach's
+  photos are stored so that others can see them; the app makes a photo smaller before sending it and what it
+  sends carries no location or camera details; photos are shown wherever the name is, also to people who are not
+  signed in, and anyone who has a photo's address can open it; a removed photo is deleted from storage while a
+  copy can stay in the delivery network for up to an hour and longer on devices that have seen it; all go with
+  the account), and the `residency` paragraph names two things that leave the EU where it named one exception:
+  Apple's push delivery, as before, and photo delivery through Amazon CloudFront, which keeps temporary copies on
+  its servers, some of them outside the EU. The "Moderation." paragraph says what a report keeps: "a copy of a
+  reported message or review so it can be judged even after a deletion" where it said "a copy of the reported
+  content" (a report of a photo, a group or a tournament keeps no copy). 33 keys: two added and two replaced,
+  the residency paragraph's and the Moderation paragraph's; seven sections, 17
+  paragraphs, nine leads [`lily/Config/AppBranding+PrivacyDetails.swift:AppBranding.Privacy.storage`,
+  `lily/Config/AppBranding+Privacy.swift:AppBranding.Privacy.residency`].
 - The in-app terms of use (2026-11-08, owner decision: agreement is by use, the app never prompts to accept terms;
   `lily/Config/AppBranding+Terms.swift`): `Terms.sections` — six `Legal.Section`s (`service`, `conduct`,
   `moderation`, `account`, `changes`, `contact`) of one lead-less paragraph each, 11 new keys plus the shared
@@ -994,7 +1008,10 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   from 2026-12-04, `TabBarUnderlay`, being removed; it replaced
   `darkGlassTint 0.45`, the black tint of 2026-12-03, removed because a tint is the material's own),
   `secondaryOnAccent 0.82` in `+Polls.swift`, white at which reads 4.66:1 on the accent,
-  `pressedTextButton 0.6` in `+Layout.swift`, ...), `Aurora` (`landingIntensity 0.85`, `contentIntensity 0.55`, `frameInterval 1/30`,
+  `pressedTextButton 0.6` in `+Layout.swift`, ...), `Aurora` (`landingIntensity 0.85`, `contentIntensity 0.55` (until 2026-12-22: stronger since, for the content
+  layout's one glow from the top, and tuned by eye with the new `massFull`, the opacity of the mass right beside
+  that glow's core, and `contentSwing`, the part of the ripple and of the breath the glow behind content takes,
+  under one since text stands on it; read the three from the source), `frameInterval 1/30`,
   `revealDuration 3.5`, `driftPeriods [4, 5, 7, 9]`, `glowPeriod 5`, `ripplePeriod 6`, `rippleCrossPeriod 11`,
   `driftAmplitude 0.16`, `edgeDriftAmplitude 0.14`, `rippleSwing 0.35`, `rippleCrossSwing 0.15`, `glowSwing 0.2`,
   `coreOpacity 0.55` (2026-12-04, the owner's "make the background move even more": `[7, 9, 11, 13]`, 9, 11 and
@@ -1021,7 +1038,11 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   nothing laid under it),
   and `Layout.profileCornerSize` 36 (the corner profile button's circle, 2026-11-07) with
   `Layout.profileCornerCapsuleInset` 10 (the hidden capsule's content inset the circle backs out of, owner
-  correction 2026-11-08), all in `lily/Config/DesignTokens+Shell.swift`.
+  correction 2026-11-08; since 2026-12-22 how far the corner button backs out of where the bar stands a custom
+  view of its size, so that the circle inside the button's hit area takes the hidden capsule's own leading edge:
+  measured, not derived, re-measured once the circle could hold a photo and again once the button had a finger's
+  worth of hit area, and still tuned by eye: read the number from the source), all in
+  `lily/Config/DesignTokens+Shell.swift`.
 - Sport marks (`lily/Config/DesignTokens+SportMarks.swift`, 2026-11-06): `Layout.sportGlyphFraction
   0.46`, `sportMarkGlowRadius 4`, `sportMarkRimWidth 0.5`, `chipMarkSize 16`; `Opacity.sportMarkGlow 0.45`,
   `sportMarkRim 0.18`, `sportGlassTint 0.55`
@@ -1345,7 +1366,9 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   join sheet's `join-chat-submit`, `join-chat-close` and `join-chat-dead`; none carries a token), +Home (`home-segment` and `home-create` — the segmented Home's picker and its per-segment create
   button; 2026-11-14), +Inbox, +Feedback, +Moderation, +People (`profile-message`, `profile-bio`,
   `sharedEventRow(_:)`; `peopleRow` = `people-row`, the detail screens' one People-card row, 2026-11-28 —
-  replacing the 2026-11-27 redesign's `people-hosting-row` / `people-going-row` pair),
+  replacing the 2026-11-27 redesign's `people-hosting-row` / `people-going-row` pair; since 2026-12-22
+  `profile-more` and `profile-report-photo`, the menu in the bar of another person's profile and its "Report
+  photo"),
   +Profile (`profile-corner` and `profile-sheet` — the corner control on every tab root and the profile sheet's root
   container, 2026-11-07 — `profile-name`, `profile-name-field`, `profile-name-save`, `profile-about`,
   `profile-about-field`, `profile-about-save`, `profile-activity`, `activity-more-games`, `activity-more-tournaments` (2026-11-25), `profile-settings`, `settings-notifications`, `notifications-enable`, `notifications-open-settings`, `notificationToggle(_:)` = `notifications-toggle-<wire>` (2026-11-26), `settings-sign-out`,
@@ -1871,6 +1894,82 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   - `AppBranding.Chats` [`lily/Config/AppBranding+Inbox.swift:AppBranding.Chats`]: `noRooms` ("No group chats
     yet. Join a group to start one.") and `noRoomsAction` are gone: an empty list of rooms says nothing under
     the inbox row ([Chat Views](../Features/Chat/Views/EGM.md)).
+- **2026-12-22, photos** (the why in `docs/notes/photos.md`). Four new files, each a `nonisolated extension` or
+  several; the directory holds 167 files, counted that day.
+  - `AppConfig.Media` [`lily/Config/AppConfig+Media.swift:AppConfig.Media`]: how a photo is encoded before it
+    leaves the device and how the device keeps what it has shown. The encoding: `jpegQuality` 0.85 and
+    `thumbnailFallbackJPEGQuality` (a small copy over its cap is encoded again at it); a profile photo's
+    `avatarDimension` 1024 and `avatarThumbnailDimension` 256 with `avatarMaxBytes` 1 MiB and
+    `avatarThumbnailMaxBytes` 100 KiB; a coach's photo's `coachPhotoDimension` 2048 and
+    `coachPhotoThumbnailDimension` 512 with `coachPhotoMaxBytes` 5 MiB and `coachPhotoThumbnailMaxBytes` 200 KiB;
+    `coachPhotosMax` 10; `fileExtension` and `thumbnailFileSuffix`, the names of the two files a prepared photo
+    waits in until it is uploaded. Taking one: `cropPreviewDimension` (the side a picked picture is decoded at for
+    the page it is framed on), `cameraShotQuality` (a camera shot is handed over as a JPEG at it, before the
+    encode that sizes it), `cropMaxZoom` (how far a profile photo may be magnified while framed), `reorderHold`
+    (how long a coach's photo is held before it lifts to be moved; shorter than the system's hold for a menu).
+    Keeping them: `cacheDirectoryName` ("Photos", under `Caches/`), `diskCacheBytes`, `memoryCacheCount`,
+    `memoryCacheBytes` (the decoded pictures' bytes kept in memory), `uploadTimeout` (how long one upload may
+    take, a coach's photo on a slow uplink included) and `uploadStallTimeout` (how long no byte may move before
+    it is given up, since its page stands locked meanwhile), both on the photo uploader's own session,
+    `downloadTimeout`, and `decodeSides`, the handful of pixel sides a decode is rounded up to. The mock world:
+    `mockCacheDirectoryPrefix` (the name its cache folder under the temporary directory begins with, one a
+    process),
+    `mockURLScheme` and `mockURLHost` (`mock://photos/…`), `mockUploadDelay` in `mockUploadSteps`,
+    `mockUploadTicketTTL` and `mockPortraitGap` (one in that many of the mock world's people has no photo).
+  - Paths [`lily/Config/AppConfig+Profile.swift:AppConfig.API.Paths.profileAvatar`,
+    `lily/Config/AppConfig+Coaches.swift:AppConfig.API.Paths.myCoachPhotos`]: `profileAvatar` =
+    `/api/profile/avatar` (`PUT` makes an uploaded photo the caller's, `DELETE` removes it) and
+    `profileAvatarUploads` = `/api/profile/avatar/uploads` (`POST`, the upload ticket); `myCoachPhotos` =
+    `/api/me/coach/photos` (`POST` adds an uploaded photo, `PUT` sets the order), `myCoachPhotoUploads` =
+    `/api/me/coach/photos/uploads` (`POST`, the ticket; needs no coach yet) and `myCoachPhoto(id:)` =
+    `/api/me/coach/photos/<id>` (`DELETE`).
+  - `AppBranding.Photos` [`lily/Config/AppBranding+Photos.swift:AppBranding.Photos`], 28 members. The profile's
+    photo: `title` ("Photo"), `chooseFromLibrary`, `takePhoto`, `remove` ("Remove photo"), `cropTitle` ("Move and
+    pinch"), `usePhoto`, `libraryTitle` ("Library"), `uploading` ("Uploading photo", VoiceOver's name for the
+    line), `changeYours` and `addYours` (VoiceOver's name for the profile's circle), `removeDialogTitle`, and
+    `add(_:)`, the library's bar button, "Add" with nothing selected and "Add %lld" after. A coach's photos:
+    `coachTitle` ("Photos"), `coachRowEmpty` and `coachStepTitle` (both "Show how you coach"), `reorderHint`,
+    `cover`, `makeCover`, `removeOne` (the same words as `remove`), `moveEarlier` and `moveLater` (VoiceOver's
+    actions that change a photo's place without carrying its tile), `tryAgain`, `report` ("Report photo"), `addOne`
+    ("Add photos"), `more` (VoiceOver's name for the viewer's menu), `count(_:of:)` ("%lld of %lld"),
+    `coachStepCaption(limit:)` and `photoNumber(_:of:)` ("Photo %lld of %lld"). The same day's follow-up added
+    no member and gave three a second use: `report` is also the item of the menu in a person's profile bar and
+    of the hold menu on a coach's circle, VoiceOver's action there, and the title of the report sheet both
+    raise; `more` is also the label of the profile bar's menu; `title` is also VoiceOver's name for a coach's
+    circle while its photo can be reported.
+  - `DesignTokens+Photos.swift` [`lily/Config/DesignTokens+Photos.swift:DesignTokens.Layout.photoPageAvatar`]:
+    in `Layout`, the photo page's circle, the camera badge and its ring, the progress line's height and its width
+    under the caller's photo, `hairline`, a tile's gap and corner, the strip's square, the grid's columns and
+    about the side a tile has there (which its decode is sized to), a free place's dashes, how much a carried
+    tile grows, a coach's cover (its height, the shade at its top, how far the circle sits over its lower edge,
+    the ring that sets the circle off it, and how far down the page the name under it ends, past which the bar
+    takes the title), the viewer's dots and the box each of its bar's glyphs is drawn in; in `Opacity`, the
+    framing page's shade and ring, the progress track, an uploading tile, an empty place, where the cover has
+    faded out, the cover's shade, how much of the glow's maroon the camera mark's ring takes, `photoRim` (the
+    light rim of a photo's circle) and an idle dot; in `Symbols`, `photoBadge` ("camera.fill"), `addPhoto`,
+    `makeCover`, `removePhoto`, `retryUpload`, `closeViewer` and `viewerMore`. `DesignTokens.Aurora` has two more
+    tokens, `massFull` and `contentSwing`. The photo viewer's zoom limit, since the same day's follow-up, is no
+    token of this file: it is the chat viewer's `DesignTokens.Layout.viewerMaxZoom` (4,
+    `lily/Config/DesignTokens+Attachments.swift`), one limit for both viewers. Beside it, since the review of
+    the follow-up, stands `viewerZoomRest` (1.1), the scale under which a photo let go of counts as not magnified
+    and goes back to its own size; the photo viewer's page reads it, the chat's does not
+    [`lily/Config/DesignTokens+Attachments.swift:DesignTokens.Layout.viewerZoomRest`].
+  - `AccessibilityIdentifiers+Photos.swift`
+    [`lily/Config/AccessibilityIdentifiers+Photos.swift:AccessibilityIdentifiers.profilePhoto`], 29 literals and
+    functions (27 until the same day's follow-up added `coach-page-avatar`, a coach's circle while its photo can
+    be reported, and `coach-page-avatar-report`, the item a hold on it offers). The profile: `profile-photo` (the circle), `profile-photo-page`, `profile-photo-library`,
+    `profile-photo-camera`, `profile-photo-remove` (there only while the caller has a photo: what a walk waits
+    for after an upload) and `profile-photo-progress`. The shared pages:
+    `photo-crop-area`, `photo-crop-use`, `photo-library-add`. A coach's photos: `coach-photos-row`,
+    `coach-photos-page`, `coach-photos-add`, `coach-photos-library`, `coach-photos-camera`, `coach-photos-count`,
+    `coachPhotoTile(_:)` (`coach-photo-tile-<place>`), `coachPhotoRetry(_:)` (`coach-photo-retry-<place>`),
+    `coach-photo-make-cover`, `coach-photo-remove`, `coach-photo-cover`. A coach's page and the viewer:
+    `coach-page-cover`, `coachPagePhoto(_:)` (`coach-page-photo-<place>`), `photo-viewer`, `photo-viewer-close`,
+    `photo-viewer-menu`, `photo-viewer-report`, `photo-viewer-count`.
+  - `InfoPlist.xcstrings` and the three `INFOPLIST_KEY_NSCameraUsageDescription` build settings read "iskra uses
+    the camera to take photos for your chats and your profile." (for your chats alone before).
+  - `-mock-attachment-picker` [`lily/Config/AppConfig+Attachments.swift:AppConfig.LaunchArguments.mockAttachmentPicker`]
+    is unchanged as a literal and now also stands in for the library's pick of a photo ([App](../App/EGM.md)).
 
 ## Invariants
 
@@ -2179,6 +2278,16 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   data, and `FeatureFlags.premium` is off in Release alone
   [`lily/Config/AppConfig+Premium.swift:AppConfig.Premium.productIDs`,
   `lily/Config/AppBranding+Premium.swift:AppBranding.Premium.saving(_:)`, `AppBranding.Premium.milestoneTitle(_:)`].
+- **2026-12-22, photos.** The sizes and caps are a contract with Laurel: the sides, the four byte caps and the
+  ten photos of `AppConfig.Media` mirror Laurel's `media` block, so a photo that passes on the device is never
+  refused for its size, and the five paths are the contract's
+  (`~/.claude/projects/-Users-makshr-lily/groups-plan/avatars-photos-plan.md`). The small copy's side is also
+  what a circle is judged by: `AvatarCircle` asks for the photo itself only where its pixels exceed
+  `avatarThumbnailDimension`. `decodeSides` is ascending and its last entry is the largest decode there is.
+  `reorderHold` must stay under the system's hold for a context menu, or a tile could never be carried.
+  `AppBranding.Photos` words its counts with `%lld` keys; `add(_:)` picks between two keys by the count and
+  `removeOne` reads `remove`, so the two can never differ
+  [`lily/Config/AppConfig+Media.swift:AppConfig.Media`, `lily/Config/AppBranding+Photos.swift:AppBranding.Photos.add(_:)`].
 
 ## Side Effects
 
@@ -2212,6 +2321,8 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `AppBranding.Premium.saving(_:)` (the percent, `AppLocale.locale`); `FeatureFlags.premium` reads
   `Build.configuration`, a value chosen at build time; nothing reads a clock, and the two Premium paths are
   constants under `/api/me`.
+- The files of 2026-12-22 (photos) add none: constants, copy through `localized(_:)`, and paths that are constants
+  or built from a photo's id; nothing reads a clock or a `Locale`.
 
 ## Verification
 
@@ -2533,3 +2644,31 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `AppBranding.Premium.comeBack`, so against `044be1d` it is 11 added and 12 removed, none changed (recounted
   with Python's `json` against `git show HEAD:lily/Localizable.xcstrings`). Written from the sources while the
   merge gate ran on the tree: nothing was built, linted or run for this entry.
+- **2026-12-22, photos.** The catalog stands at 1,408 keys: 42 added and two removed against `3f5c46e`
+  (recounted with Python's `json` against `git show HEAD:lily/Localizable.xcstrings`; 1,404 with 36 added and
+  none removed until the same day's follow-up, which with its review added six, "Photos.", its paragraph, the
+  residency paragraph and the Moderation paragraph as they read now, "This photo is no longer here" and "It was
+  removed or replaced.", and removed the two paragraphs as they read before);
+  `InfoPlist.xcstrings` changed one value, the camera's usage text. Read by name in the unit tests:
+  `AppConfig.Media` in `lilyTests/Media/PhotoEncodingTests` (`theKindsCarryTheContractsSizes`, which holds the
+  two kinds' sides and caps, the ten photos and the quality to the contract's numbers), `CropFrameTests`
+  (`cropMaxZoom`), `PhotoCacheAndLoaderTests` (`decodeSides` through `PhotoDecodeSide`) and the two mock-rule
+  suites (`avatarMaxBytes`, `coachPhotoMaxBytes`, `coachPhotosMax`). The five paths are held to the contract's
+  literals through the remote repositories: `lilyTests/Profile/ProfilePhotoTests`
+  (`theTicketIsAskedWithTheTwoSizes`, `settingAndRemovingUseTheAvatarRoute`) and
+  `lilyTests/Coaches/CoachPhotoWritesTests` (`theRoutesAreTheContracts`). The identifiers and two titles are
+  mirrored by hand in `lilyUITests/LilyUITestCase+Photos.swift` (`PhotoIDs`) and read by
+  `lilyUITests/LilyProfileTests+Photo.swift`, `LilyCoachesTests+Photos.swift` and
+  `LilyCoachSetupTests+Photos.swift`; `profile-photo-camera`, `profile-photo-progress`, `photo-library-add`,
+  `coach-photos-camera` and `coachPhotoRetry(_:)` are mirrored or read by no test. No test reads a token of
+  `DesignTokens+Photos.swift` by name; `lilyTests/UI/AuroraGeometryTests` reads `contentSwing` and `massFull`
+  (`theContentGlowStaysNearTheBrightnessItWasJudgedAt`). Written from the sources: nothing was built, linted or run for this entry.
+- **2026-12-22, the follow-up** (a profile photo's report, the viewer's zoom, photos in the privacy copy).
+  `lilyTests/Profile/PrivacyConfigTests.theSectionsMirrorTheServedPage` counts 17 paragraphs and nine leads (16
+  and eight before), and `everyKeyResolvesInEveryLanguage` holds the two new texts and the residency and
+  Moderation paragraphs as they read now to all seven languages. The four new identifiers are mirrored in `PhotoIDs`
+  (`lilyUITests/LilyUITestCase+Photos.swift`: `profileMore`, `profileReport`, `pageAvatar`, `pageAvatarReport`)
+  and read by `LilyProfileTests.testAnotherPersonsPhotoIsReportedFromTheirProfile` and
+  `LilyCoachesTests.testACoachsProfilePhotoIsReportedFromTheCircle`. No test reads `viewerMaxZoom` or
+  `viewerZoomRest` by name: `lilyTests/Media/PhotoZoomTests` takes limits of its own (four and 1.1, the tokens'
+  values). Written from the sources: nothing was built, linted or run for this entry.

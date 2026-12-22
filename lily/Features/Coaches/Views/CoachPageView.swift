@@ -10,12 +10,14 @@ import SwiftUI
 struct CoachPageView: View {
     @State private var viewModel: CoachPageViewModel
     @State private var isSigningIn = false
-    /// The review the report sheet is up for.
+    /// The review or the photo the report sheet is up for.
     @State private var reporting: ReportTarget?
     /// The share sheet's model while the caller's own page has it up.
     @State private var sharing: CoachShareViewModel?
     /// Where the bar's share stands, for the system's sheet to point at.
     @State private var shareAnchor = ShareAnchor()
+    /// The photo of the coach's that is open full screen.
+    @State private var viewing: ViewedCoachPhoto?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.motion) private var motion
     private let dependencies: AppDependencies
@@ -52,11 +54,13 @@ struct CoachPageView: View {
                         errorCenter: dependencies.errorCenter,
                         language: dependencies.language.language)
         }
-        .sheet(item: $reporting) { target in
-            ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: AppBranding.Coaches.Review.report),
+        // The page is read again once the sheet goes: a photo or a review found gone must not stay on offer.
+        .sheet(item: $reporting, onDismiss: { Task { await viewModel.load() } }, content: { target in
+            ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: reportTitle(for: target)),
                         errorCenter: dependencies.errorCenter)
-        }
+        })
         .sheet(item: $sharing) { CoachShareSheet(viewModel: $0) }
+        .coachPhotoViewer(of: viewModel.coach, viewing: $viewing, canReport: viewModel.canReportPhotos) { reporting = $0 }
         .onChange(of: viewModel.coach) { _, fresh in dependencies.packSheet.takeDown(outdatedBy: fresh) }
     }
 
@@ -67,6 +71,8 @@ struct CoachPageView: View {
         if viewModel.share.isOffered {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(AppBranding.Coaches.Share.action, systemImage: DesignTokens.Symbols.share, action: share)
+                    // Over a cover the glyph is ink, like the bar's back: the accent does not read on a photo.
+                    .tint(viewModel.coach?.photos.isEmpty == false ? Color.lilyInk : nil)
                     .disabled(!viewModel.share.isReady)
                     .accessibilityIdentifier(AccessibilityIdentifiers.coachPageShare)
             }
@@ -89,7 +95,10 @@ struct CoachPageView: View {
 
     /// The top of the page as far as it is known: the coach's, else what the opener knew of them.
     private var hero: CoachHero? {
-        if let coach = viewModel.coach { return CoachHero(coach: coach) }
+        if let coach = viewModel.coach {
+            let target = viewModel.avatarReportTarget
+            return CoachHero(coach: coach).reportingPhoto(target.map { target in { reporting = target } })
+        }
         return viewModel.intro.map { CoachHero(intro: $0) }
     }
 
@@ -101,18 +110,8 @@ struct CoachPageView: View {
     /// awaited in, or the retry after a failed read.
     @ViewBuilder private var content: some View {
         if let hero {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-                    // The coach's own lines fade into a header drawn from the opener's, which is joined, not
-                    // swapped. On the sections' clock, so a header that grows moves with what fades in under it;
-                    // where nothing may move it stands grown at once.
-                    hero
-                        .animation(motion.allowsMovement ? .arrival : nil, value: viewModel.state)
-                    sections
-                        .arrivalFade(on: viewModel.state)
-                }
-                .padding(DesignTokens.Layout.detailMargin)
-                .readableColumn()
+            GeometryReader { proxy in
+                page(hero, topInset: proxy.safeAreaInsets.top, width: proxy.size.width)
             }
         } else if viewModel.loadFailed {
             retry
@@ -122,12 +121,38 @@ struct CoachPageView: View {
         }
     }
 
+    /// The header with the coach's sections under it, and behind their top the cover of a coach who has photos.
+    private func page(_ hero: CoachHero, topInset: CGFloat, width: CGFloat) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                // The coach's own lines fade into a header drawn from the opener's, which is joined, not
+                // swapped. On the sections' clock, so a header that grows moves with what fades in under it;
+                // where nothing may move it stands grown at once.
+                hero
+                    .animation(motion.allowsMovement ? .arrival : nil, value: viewModel.state)
+                sections
+                    .arrivalFade(on: viewModel.state)
+            }
+            .padding(DesignTokens.Layout.detailMargin)
+            .readableColumn()
+            .background(alignment: .top) {
+                if let cover = viewModel.coach?.photos.first {
+                    CoachCover(photo: cover, total: viewModel.coach?.photos.count ?? 1, topInset: topInset, width: width) {
+                        viewing = ViewedCoachPhoto(place: 0)
+                    }
+                }
+            }
+        }
+        .coverBarTitle(viewModel.title, hasCover: viewModel.coach?.photos.isEmpty == false)
+    }
+
     /// Everything under the header: the coach's sections once read; before that the space they are awaited in, or
     /// the retry after a failed read.
     @ViewBuilder private var sections: some View {
         if let coach = viewModel.coach {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                 CoachStatsRow(coach: coach)
+                CoachPhotoStrip(photos: coach.photos) { viewing = ViewedCoachPhoto(place: $0) }
                 if !coach.about.isEmpty {
                     DetailSection(title: AppBranding.People.aboutSection) {
                         GlassCard { Text(coach.about).font(.body) }
@@ -175,6 +200,14 @@ struct CoachPageView: View {
     private var writeReview: (() -> Void)? {
         guard let booking = viewModel.sessionToReview else { return nil }
         return { dependencies.reviewPrompt.open(booking) }
+    }
+
+    /// What the report sheet is titled: a photo's report, or a review's.
+    private func reportTitle(for target: ReportTarget) -> String {
+        switch target.kind {
+        case .coachPhoto, .avatar: AppBranding.Photos.report
+        case .review, .message, .group, .tournament: AppBranding.Coaches.Review.report
+        }
     }
 
     private func reportAction(for review: CoachReview) -> (() -> Void)? {

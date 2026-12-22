@@ -41,14 +41,18 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
 
 - Components: [./Components/EGM.md](./Components/EGM.md) - The reusable views and modifiers: `ContentScreen`,
   `AuroraBackground` (a wall-clock `TimelineView` over a `MeshGradient`, frozen under `\.motion == .reduced` or
-  `-freeze-aurora`), `FilmGrainOverlay`, `lilyProminentButton` / `lilyGlassButton` / `lilyIconButton` /
+  `-freeze-aurora`; since 2026-12-22 in one of two layouts, `ContentScreen` asking for the content one),
+  `FilmGrainOverlay`, `lilyProminentButton` / `lilyGlassButton` / `lilyIconButton` /
   `lilyTextButton` / `lilyToolbarTextButton` (text actions in ink, never the accent; a `lilyTextButton` dims as
   the finger lands, through Effects' `TouchDownGesture`, since 2026-12-04), `AsyncButton` and
   `DraftSubmitButton` (no button draws a spinner since 2026-11-29), `ToolbarSubmitButton` (2026-12-07: a draft's
   Save or Add in a navigation bar as a toolbar text action, which the bar does not redraw as a prominent button
   is redrawn there), `lilyChip`,
   `ChoiceChip`, `lilyField`, `GlassCard`, `FlowLayout`, `HoneycombLayout`, titles, `ChevronLink`, `ValidationHint`, `AvatarCircle`
-  (accent, secondary or sport tint; the sport mark a maroon-to-accent `sportFill` with a white glyph),
+  (accent, secondary or sport tint; the sport mark a maroon-to-accent `sportFill` with a white glyph; since
+  2026-12-22 a person's photo over the initials, `photo:`, through `RemotePhotoView` of
+  [`../Media/EGM.md`](../Media/EGM.md), and by place in `AvatarStack` and `PeopleSummaryRow`), `ProgressLine`
+  (2026-12-22: an upload's share as a line that fills, since nothing spins), `StackedLabelStyle` (2026-12-22),
   `ConversationRow`, `TileCarousel`,
   the detail screens' shared pieces (`DetailHeader` with the caller's `status` chip, `DetailSection`,
   `AvatarStack`, `PeopleSummaryRow`, `DetailActionBar` with `DetailBarPrimaryLabel`; 2026-11-27; the bar's
@@ -156,14 +160,17 @@ main-actor isolated, so the arithmetic that must run anywhere (`Effects`, `Layou
   pinned under it (the interests page, a wizard step that fades into its bar and the review sheet over its
   pinned Post button); and, in the same file, `SheetTopFade` (2026-12-08), the top of a mask for a form that
   scrolls in a sheet: clear over the band the grabber stands in (`DesignTokens.Layout.sheetGrabberRoom`), then
-  a fade over `sheetTopFadeHeight`, so scrolled rows fade out under the grabber (the review sheet).
+  a fade over `sheetTopFadeHeight`, so scrolled rows fade out under the grabber (the review sheet). Since
+  2026-12-22 the role layout is one of two (`AuroraLayout`): the landing's, and `AuroraPalette.contentRoles`, one
+  glow from the top with a plain lower half, which content screens stand under.
 - Theme: [./Theme/EGM.md](./Theme/EGM.md) - `LilyTheme`: the SF Pro `Fonts`, the `nonisolated` `DateStyles.dateTime`
   (a `static var` re-reading `AppLocale.locale`; `weekdayTime` and `dayTime` beside it since 2026-12-06, for a
   coach's next free start), `GlassSurface` (a material and the darkness under it), `glass`
   (the app's one plain glass: the system's `.regular`, untinted, over a dark underlay; 2026-12-04),
   `tintedGlass(_:)` for glass that carries a colour, `selectionGlass(isSelected:)` /
   `selectionLabelColor(isSelected:)`,
-  and `auroraColors(intensities:)` mapping `AuroraPalette.roles` to `Color.lily*` with the opacity clamped to one.
+  and `auroraColors(intensities:)` mapping `AuroraPalette.roles` to `Color.lily*` with the opacity clamped to one
+  (`auroraColors(intensities:layout:)` since 2026-12-22, over the roles of the layout asked for).
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `DraftSubmitting` (`AnyObject`, `Observable`; `issues`,
   `isSubmitting`, `canSubmit`, `isDone`, `prepare()`, `submit()`, `issue(for:)`), the contract `DraftScreen` drives;
   `prepare()` is both a requirement and an empty default so a conformer's own runs. `PresentationProbing`

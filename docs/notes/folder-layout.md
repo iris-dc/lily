@@ -51,7 +51,11 @@ lily/
                  stands on for its reader); since 2026-12-15/16 AppDependencies+CoachRequest (the hosts of the
                  Coaches tab's two request sheets, where a request that went through leads, and the schedule
                  page's factory); since 2026-12-18 AppDependencies+Places (places, the shell's check around a
-                 wait whose answer opens a screen, and its factory))
+                 wait whose answer opens a screen, and its factory); since 2026-12-22 AppDependencies+Photos
+                 (PhotoWiring, the bucket and the network or the mock world's bucket in memory; PhotoDependencies,
+                 the loader every photo is drawn through and the way a picked one is prepared and sent) and
+                 AppDependencies+CoachPhotos (the own-coach store as the writer of a coach's photos, and the model
+                 of the page that manages them))
   Localizable.xcstrings, InfoPlist.xcstrings   the string catalogs: every line of copy in seven languages, and the usage descriptions
   PrivacyInfo.xcprivacy   the privacy manifest: the two required-reason API categories the app calls (UserDefaults, file timestamps),
                  shipped at the bundle root by the synchronized group (2026-11-01)
@@ -112,7 +116,10 @@ lily/
                  gaps, the status mark, the settle), +Sharing (the bar's share anchor) and +TypeBubbles (the type
                  bubbles' sizes and the "any" glyph, out of +Interests and +Create), AccessibilityIdentifiers+FoldedTypes
                  and +SessionCards; AppBranding+FilterLine now holds the words of the filter's section; since
-                 2026-12-14 also AppBranding+PlaceRow, the title of a pick-on-map row whose spot was set on the map) extension files so SwiftLint's type_body_length never trips on the four main types
+                 2026-12-14 also AppBranding+PlaceRow, the title of a pick-on-map row whose spot was set on the map; since
+                 2026-12-22 also AppConfig+Media (how a photo is encoded before it leaves the device and how the
+                 device keeps what it has shown), AppBranding+Photos, DesignTokens+Photos and
+                 AccessibilityIdentifiers+Photos) extension files so SwiftLint's type_body_length never trips on the four main types
   Core/
     Auth/        Models (AuthUser, AuthSession + StoredSession (guest, signed in, or signing out: a sign-out the pool has not confirmed yet),
                  EmailAuthResult, ConfirmOutcome, SignUpOutcome, SessionState, AuthProvider), Interfaces (AuthService, SessionStore,
@@ -185,14 +192,18 @@ lily/
                  (CalendarDraft, what that editor is filled in with for a new event; 2026-12-11); beside the folders
                  FileManager+RemoveIfPresent (remove when
                  there, nothing when not, throw when refused); Calendar+NextFullHour (the forms' proposed start, a date on the hour kept);
-                 TimeInterval+Units (the minute, the hour and the day a fixture or config date is built from)
+                 TimeInterval+Units (the minute, the hour and the day a fixture or config date is built from);
+                 LRUFiles (the file work of a cache directory whose least recently used files go first: write, copy,
+                 touch, list and evict, free of any actor; out of the chat's DiskAttachmentCache and shared with the
+                 photo cache; 2026-12-22)
     Push/        Models (PushEnvironment, DeviceRegistration + payload and removal, LastDeviceRegistration, PushAuthorization,
                  PushPayload + PushTap (what a tapped notification opens: a game, or a tournament's match; since 2026-12-07 also a booking's pane on the Coaches tab), NotificationKind (the pushes Settings offers a switch for; the two booking kinds since 2026-12-07)), Interfaces (PushRegistrar, DeviceRepository, PushOptIn), Implementations (SystemPushRegistrar over
                  UNUserNotificationCenter and the relay, MockPushRegistrar, RemoteDeviceRepository, MockDeviceRepository,
                  PushEventRelay, NoPushOptIn), PushCoordinator (registration sync, the permission ask, the tapped reminder)
     Errors/      AppError, ErrorMessageMapper (single copy source; the groups, chat, moderation, people, tournament, poll,
                  account-deletion and group chat copy in ErrorMessageMapper+Groups / +Chat / +Events / +People / +Tournaments / +Polls /
-                 +Profile / +GroupChats (2026-12-01) / +Coaches (2026-12-06)), ErrorCenter (drives the popup)
+                 +Profile / +GroupChats (2026-12-01) / +Coaches (2026-12-06) / +Photos (2026-12-22)), PhotoFailure
+                 (a photo's eight failures, the payload of AppError.photo; 2026-12-22), ErrorCenter (drives the popup)
     Localization/ AppLanguage (the seven languages, the system's pick), LanguagePreference (system or fixed, a StoredChoice), AppLocale
                  (the process-wide language for lookups and formats; the region read per call), localized(_:) (the one lookup every
                  line of copy goes through), LanguageStore (the user's choice, persisted and published), RatingNumber (a
@@ -210,7 +221,32 @@ lily/
                  repeat every write shares, logging the retry line itself), WriteGate (the frame around one plain write: the repeat,
                  quiet cancellation, the failure logged and reported, a Bool back, a settling read-back), LostAnswer (the read-back
                  after a lost answer every write shares: refetch, apply, landed or not), CreateFlow (the create forms' send: the
-                 TRY_AGAIN repeat, the unknown-outcome lookup and ownership check, the update after a reused id)
+                 TRY_AGAIN repeat, the unknown-outcome lookup and ownership check, the update after a reused id),
+                 APIClient+Failing (send(_:failingWith:) and sendIfServed, the two sends that map failures, out of
+                 APIFailureMapping; 2026-12-22), PresignedPut (one PUT of a file to a presigned target with exactly
+                 the headers it names, and the upload session; out of the chat's URLSessionAttachmentUploader and
+                 shared with photos; 2026-12-22), Models/UploadTarget (the target of a presigned PUT, out of the
+                 chat's UploadTicket; 2026-12-22)
+    Media/       Photos, for every feature that shows or takes one (2026-12-22): Models (RemotePhoto: a stored photo's
+                 two addresses; PhotoSpec: the sides and byte caps of a profile photo and of a coach's photo;
+                 PhotoUpload: PreparedPhoto, PhotoUploadRequest, PhotoUploadTicket, PhotoUploadRef; CropFrame: a
+                 picture framed behind a square opening, pure; PhotoZoom: a photo magnified and moved on its
+                 full-screen page, pure, the follow-up of 2026-12-22), Interfaces (PhotoPreparing, PhotoUploading,
+                 PhotoFetching, PhotoCache, PhotoLoading), Implementations (ImagePhotoPreparer + PhotoEncoding: a
+                 picked picture sized, cut and encoded as two JPEG files off the main actor; URLSessionPhotoUploader:
+                 the small copy and the photo PUT to their presigned targets; URLSessionPhotoFetcher: a session
+                 without cookies or a URL cache; DiskPhotoCache: bytes under Caches/Photos by the hash of their
+                 address, least recently used first out, kept across sessions; CachedPhotoLoader: decoded pictures
+                 in memory, one download per address; MockPhotoStore + MockPhotoFetcher + MockPhotoUploader: the
+                 mock world's bucket; MockPhotoArt: its drawn portraits and court scenes), Services (ImageFile: the
+                 one decode of a picture for a view, capped at the header and downsampled to the side the view
+                 needs, and the one ImageIO recipe the upload side shares, moved from Features/Chat/Services;
+                 PhotoSender: the ticket and the upload as one step), Views (RemotePhotoView + PhotoDecodeSide +
+                 the photoLoader environment value: a stored photo drawn through the loader, faded in;
+                 PhotoLibraryPage: the system's library as a pushed page; CameraPage over CameraPicker, moved from
+                 Features/Chat/Views: the camera as a pushed page; PhotoCropScreen + PhotoCropView: a picked picture
+                 framed behind a round opening; PhotoViewer: photos full screen, one to a page; PhotoViewerPage:
+                 one of its pages, the photo pinched larger and carried about, the follow-up of 2026-12-22)
     Statistics/  Models (Interaction, InteractionKind, FilterSummary, InteractionBatch, InteractionReceipt), the
                  InteractionRecorder interface, RemoteInteractionRecorder (batching) and NoOpInteractionRecorder (mock runs)
     Location/    Coordinate model (+ CoreLocation bridge), LocationFix, PlaceSuggestion (a geocoder offer, 2026-11-06),
@@ -224,14 +260,14 @@ lily/
                  String+CodePoints (codePointCount and prefix(codePoints:), the backend's measure of a display name; 2026-10-31),
                  String+WholeMatch (matchesWhole(_:), a pattern that must cover the whole text: an invite link's
                  token, a coach link's id; 2026-12-11)
-    UI/          Theme (fonts, aurora role-to-color mapping, LilyTheme.glass, the app's one plain glass; 2026-12-03; a GlassSurface since 2026-12-04, the system's glass over a dark underlay, beside tintedGlass for glass that carries a colour), Effects (aurora geometry, roles, film grain: pure, testable math;
+    UI/          Theme (fonts, aurora role-to-color mapping, LilyTheme.glass, the app's one plain glass; 2026-12-03; a GlassSurface since 2026-12-04, the system's glass over a dark underlay, beside tintedGlass for glass that carries a colour), Effects (aurora geometry, roles, film grain: pure, testable math; since 2026-12-22 two role layouts, AuroraLayout: the landing's and the content screens' one glow from the top;
                  LaunchAnimations, UIKit's animations off until the shell's first frame so the tab bar's pill is placed, not slid;
                  TouchDownGesture, a finger on a view heard as it lands and as it leaves, over TouchDownRecognizer, which
                  never recognises: what dims a lilyTextButton at once; 2026-12-04, round 4; BottomEdgeFade, the mask
                  that fades a scrolling list out into the bar pinned under it, moved here from the interests page for
                  the wizard scaffold's fadesIntoBar and the review sheet; 2026-12-07),
                  Components (aurora background, content-screen scaffold, glass cards, button modifiers, picker modifiers (lilyMenuPicker; 2026-11-02), FadingPresence (a presence fade; 2026-11-02), provider buttons, error popup,
-                 ScreenTitle + ScreenSubtitle, AvatarCircle, PressFeedbackButtonStyle (the dim-and-shrink press of a card or a bubble; 2026-12-02), HoneycombLayout (equal circles packed like a honeycomb; 2026-12-02), PasswordField (a password field: one secure field and an eye that draws what was typed over its dots; 2026-12-03), CodeBoxesField (a one-time code as glass boxes over one transparent field, its caret held at the end; 2026-12-03; with CodeDigits, the code's digits rule, since 2026-12-04), GlassModifiers (lilyGlass(_:in:) and glassUnderlay(_:in:): a surface's glass over its dark underlay; 2026-12-04), SportFill (the sport marks' maroon-to-accent fill and
+                 ScreenTitle + ScreenSubtitle, AvatarCircle (a person's photo over the initials since 2026-12-22, as in AvatarStack and PeopleSummaryRow), ProgressLine (how far an upload has come, as a line that fills; 2026-12-22), PressFeedbackButtonStyle (the dim-and-shrink press of a card or a bubble; 2026-12-02), HoneycombLayout (equal circles packed like a honeycomb; 2026-12-02), PasswordField (a password field: one secure field and an eye that draws what was typed over its dots; 2026-12-03), CodeBoxesField (a one-time code as glass boxes over one transparent field, its caret held at the end; 2026-12-03; with CodeDigits, the code's digits rule, since 2026-12-04), GlassModifiers (lilyGlass(_:in:) and glassUnderlay(_:in:): a surface's glass over its dark underlay; 2026-12-04), SportFill (the sport marks' maroon-to-accent fill and
                  LilyTheme.sportGradient; 2026-11-06), String+Initials (the one initials rule, beside AvatarCircle),
                  UnreadDot, GrowingTextView (the multi-line field the chat composer owns, over a UIKit text view), ConversationRow (avatar + title + caption + dot, shared by the Chats rows and the
                  inbox row), CaptionedTitle (the title-over-captions column the conversation rows and the carousel tiles share; 2026-11-02) and AvatarRowDivider (the divider that starts at their text column), EventTypeChips (the one
@@ -336,7 +372,7 @@ lily/
                  sheet shows the whole column; 2026-12-05)
     Shell/       MainTabView (TabView(selection:) over AppTab: Home, Explore, Coaches (since 2026-12-06), Chats; the unread badge on Chats; mounts the profile
                  sheet above the per-tab language identity; 2026-11-07), TabBarBareCircle (keeps the minimized circle's mirrored glyph plain, so the count fades with the menu; 2026-11-22), ProfileCornerButton (the
-                 top-left corner control on every tab root — initials or the person glyph — opening the profile sheet; 2026-11-07), HomeTab (the
+                 top-left corner control on every tab root — initials or the person glyph, under the caller's photo since 2026-12-22 — opening the profile sheet; 2026-11-07), HomeTab (the
                  Home stack), HomeView (hosts the create button's wizard through the shared presenter), HomeOverview (the segmented
                  Events | Tournaments | Groups panes, one at a time, with the per-segment create button; 2026-11-14), HomeNextSession
                  (the caller's next session with a coach under the create button on every segment, over the Coaches
@@ -451,7 +487,12 @@ lily/
                  coach sessions on Activity: Interfaces/SessionHistoryReading, Implementations/SessionHistoryReader (the
                  sessions taken off the bookings store, the ones given read with each load, a row's way to the session's
                  page), Models/ActivitySession (one finished session and the side the caller was on) and
-                 Views/ActivitySessionsSection (with ActivitySessionRow)
+                 Views/ActivitySessionsSection (with ActivitySessionRow); since 2026-12-22, for the caller's photo:
+                 State/ProfileStore+Photo (the ticket and the two writes of the photo, settled like every write of
+                 the profile), ViewModels/ProfilePhotoModel (the pick, the framed upload with its share, the
+                 removal), Views/ProfilePhotoButton (the profile's circle with its camera mark) and
+                 Views/ProfilePhotoScreen (the photo's own page, and the pages it opens on the sheet's stack), with
+                 ProfilePhotoStep in Models/ProfileDestinations and the avatar routes on ProfileRepository
     Interests/   The sports a user says they are into, kept in the profile and written through ProfileStore (2026-12-01):
                  State (InterestsPrompt: whether the page is due, once, for an account that registers on this device and has no interests
                  (never one that existed and signs in; 2026-12-02), and only while the shell is not in use: after the registration
@@ -516,7 +557,7 @@ lily/
                  since 2026-12-02), ComposerSlack (the room the bottom gave back under a row still growing in, going on that
                  row's clock; 2026-12-02), AttachmentKind (image, video, file, or an unknown kind drawn as a file), Attachment + AttachmentVariant (a stored attachment and its presigned links), AttachmentDraft
                  (an item on its way: preparing / uploading / uploaded / failed), MediaSource (what a picker handed over), PickedMovie
-                 (a video from the Photos picker as a file), UploadTicket + UploadRequestPayload + AttachmentRef + AttachmentLink (the
+                 (a video from the Photos picker as a file), UploadTicket + UploadRequestPayload + AttachmentRef + AttachmentLink (UploadTarget moved to Core/Networking/Models on 2026-12-22; the
                  upload and link routes), UploadPolicy (the backend's ticket checks, applied by the mock), UploadProgress (the ring's share of file and thumbnail bytes), GalleryLayout (pure: how a bubble
                  lays its pictures and videos out and keeps files apart as cards), FileCardInfo + VideoCaption (a card's name, size and
                  glyph; a video's length), AspectRatio (the one width-over-height rule), AttachmentSelection (the tapped tile, the
@@ -529,13 +570,13 @@ lily/
                  ViewerLayer (pure: where the moving picture is at each moment and which side of the composer line a layer draws),
                  MovingPicture (the picture on its way), Poll + PollOptionDisplay (a poll message and how an option draws) and
                  PinnedMessage + PinnedBarPosition (the room's pins and where the bar sits; 2026-10-24)), Implementations (RemoteChatRepository, MockChatRepository
-                 (+ Attachments + Polls) + MockChatFixtures (+ Polls + Events, the sunset event room's thread, + Tournament, the table-tennis thread; 2026-11-15; + GroupChats, the fixture group chat's thread; 2026-12-01), InMemoryChatHistoryCache, URLSessionAttachmentUploader, DiskAttachmentCache (+ AttachmentCacheFiles, the
+                 (+ Attachments + Polls) + MockChatFixtures (+ Polls + Events, the sunset event room's thread, + Tournament, the table-tennis thread; 2026-11-15; + GroupChats, the fixture group chat's thread; 2026-12-01), InMemoryChatHistoryCache, URLSessionAttachmentUploader (over Core/Networking's PresignedPut since 2026-12-22), DiskAttachmentCache (+ AttachmentCacheFiles, the clearing, since 2026-12-22, when the byte-moving steps became Core/System's LRUFiles; until then the
                  byte-moving steps off the main actor), DeviceMediaPreparer over ImagePreparer (+ ImageEncoding), VideoPreparer (+ VideoEncoding)
                  and FilePreparer (+ FileCopying), all off the main actor through DetachedWork, MockMediaPreparer (the picker stand-in), MockAttachmentStore + MockAttachmentURLProtocol,
                  MockAttachmentUploader, DisplayLinkFrameClock: the FrameClock on Core Animation's display link), Services (ChatCatchUp: the REST catch-up shared by the chat and the realtime controller;
                  ChatHistoryClearer: the per-side clear; AttachmentLoader (+ Files): cache first, else one download with the link refreshed
                  and its progress reported, and the named preview file QuickLook and the player read; ReadMarkerFlusher: the read marker's
-                 timing; ImageFile: the one decode of a picture file for a view, capped at the header and downsampled to the side the
+                 timing; ImageFile (moved to Core/Media/Services on 2026-12-22): the one decode of a picture file for a view, capped at the header and downsampled to the side the
                  view needs, the upload side downsampling through it too; RoomChatOpener: the event and tournament details' chat opener — the room fetched, a missing or unreadable one remapped to the surface's error, a member room placed in Mine; MessageLinkOpener: where a link tapped in a message leads — the app's own invite link to its join sheet, any other address to the browser; 2026-12-03), State (UnreadCenter, ChatOutbox: every room's unsent and failed bubbles, ViewerHero: what the tiles,
                  the viewer and the composer share for the viewer's moves, ViewerMoveDriver: the moves a frame at a time on a FrameClock,
                  ComposerGiveBack: what the composer tells the transcript a sent draft gives back, so the keyboard's going is
@@ -550,7 +591,7 @@ lily/
                  openURL handed to a MessageLinkOpener; 2026-12-03) + RunTimeLine (the time under the last bubble of a run, stored or
                  unsent, leaving on the next row's clock; 2026-12-02), QuoteBlock + QuoteBar + QuoteStack (the quote inside a bubble and
                  the layout that keeps the bubble hugging its words), ReplyPreviewBar (the composer's reply preview), AttachmentMenuButton
-                 + CameraPicker, AttachmentStrip (the picked items above the field), AttachmentGallery + DraftGallery + GalleryGrid,
+                 (which presents CameraPicker, in Core/Media/Views since 2026-12-22), AttachmentStrip (the picked items above the field), AttachmentGallery + DraftGallery + GalleryGrid,
                  ImageAttachmentView + AttachmentTile + LocalImage + AttachmentImageLoad (the one picture-loading state box), VideoAttachmentView +
                  PlayBadge + DurationBadge, FileAttachmentCard + FileCard, AttachmentViewerSheet (the pager over ImageViewerPage and
                  VideoPlayerPage; + Motion for its moves), ViewerMovingPicture (the moving picture, one Canvas per layer), ViewerBackdrop (the black of one layer; 2026-11-02), ViewerStage (the
@@ -828,7 +869,18 @@ lily/
                  Models/WrittenName (a first name as written by hand in a line), Services/BookingReread (one
                  booking read again for a list that holds it), State/MyCoachStore+Hours (one date's hours),
                  ViewModels/CoachingDashboardViewModel+Agenda and SessionPageViewModel+Offers (what the pane and
-                 the page read as at a moment, out of main files at the type-body limit)
+                 the page read as at a moment, out of main files at the type-body limit); since 2026-12-22, for a
+                 coach's photos: Interfaces/CoachPhotoWriting (the writes of the caller's coach's photos) and four
+                 photo routes on MyCoachRepository, Implementations/MockCoachRepository+Photos (the mock's rules)
+                 and MockCoachFixtures+Photos (drawn photos for two coaches in three), Models/CoachPhoto (with
+                 AddCoachPhotoPayload and CoachPhotoOrderPayload), PendingCoachPhoto (a picture on its way in),
+                 PhotoLift (a tile carried over the others) and CoachRating (out of Coach, unchanged),
+                 State/MyCoachStore+Photos (the store as CoachPhotoWriting), ViewModels/CoachPhotosModel (the
+                 stored photos and the uploads, one at a time; deferred in the become-a-coach flow; + Queue,
+                 the upload queue: each picture prepared once, uploaded once and then added),
+                 Views/CoachPagePhotoViews (CoachCover, the bar's title over a cover, CoachPhotoStrip and the
+                 viewer over a coach's page), CoachPhotoGrid (the tiles, with PhotoSource), CoachPhotosScreen (the
+                 page of ten places) and CoachWizardPhotoPages (the flow's step and its library and camera)
     Inbox/       Models (InboxItem with InboxItemKind, InviteStatus, InvitePayload, TournamentInvitePayload and EventInvitePayload (all over the shared
                  InviteAnswer), ReminderPayload, MatchReminderPayload, DeletionNoticePayloads (EventCancelledPayload,
                  GroupOwnershipTransferredPayload), BookingNoticePayload (what the five booking kinds carry, with the
@@ -971,7 +1023,12 @@ lilyTests/       Mirrors the above (Changes/, Concurrency/ (with ReleaseAfterCan
                  PaywallViewModelTests (with PaywallCopyTests), PremiumMomentsTests (with PremiumWelcomeTests) and
                  StoreKitPremiumPurchaserTests (on request, against Premium.storekit, Xcode's local test store, in the
                  same folder), beside App/AppDependenciesPremiumTests, Navigation/AppNavigationPremiumTests,
-                 Shell/ShellSyncPremiumTests (with ShellSyncWelcomeTests) and Support/PremiumDoubles)
+                 Shell/ShellSyncPremiumTests (with ShellSyncWelcomeTests) and Support/PremiumDoubles; Media/ holds
+                 the photo suites (2026-12-22): CropFrameTests, PhotoEncodingTests, PhotoCacheAndLoaderTests,
+                 PhotoWireTests and MockPhotoWorldTests, with PhotoZoomTests, PhotoReportTests and PhotoPrivacyTests
+                 since the same day's follow-up, beside Profile/ProfilePhotoTests and ProfilePhotoModelTests,
+                 Coaches/CoachPhotoWritesTests (with MockCoachPhotoRulesTests), CoachPhotosModelTests (+Failures)
+                 and CoachWizardPhotosTests, UI/AuroraGeometryTests for the content layout, and Support/PhotoDoubles)
 lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Screens (the screen-reaching helpers)
                  + LilyUITestCase+Elements (element primitives: text, scroll-and-tap, predicate wait, confirmation taps; 2026-11-02)
                  + LilyUITestCase+Hittability (scrolling and dragging until an element can be hit, every ask guarded by isOnScreenAndHittable, and dragToMiddle for a mid-page control, by its frame alone; 2026-12-03)
@@ -1026,7 +1083,9 @@ lilyUITests/     LilyUITestCase (launch + the primitives) + LilyUITestCase+Scree
                  under that date below, LilySmokeTests+TypeChips and LilyUITestCase+CardControls under 2026-12-14,
                  LilyEventEditTests+TypeSearch under 2026-12-15; LilyCoachSessionsTests and LilyCoachSetupTests,
                  the two classes split from LilyCoachBookingTests and LilyCoachingTests, with the files that
-                 moved to them, LilySmokeTests+MapPagesFilter and LilyUITestCase+MySessions under 2026-12-18:
+                 moved to them, LilySmokeTests+MapPagesFilter and LilyUITestCase+MySessions under 2026-12-18;
+                 LilyProfileTests+Photo, LilyCoachesTests+Photos, LilyCoachSetupTests+Photos and the helper
+                 LilyUITestCase+Photos (PhotoIDs, the stand-in pick) since 2026-12-22:
                  end-to-end walks against the real app in a simulator
 scripts/         ci.sh, the single entry point for lint, build and tests; l10n-check.py, the catalog-against-code and InfoPlist check it runs,
                  and test_l10n_check.py, that checker's unittest suite, run first; make-app-icon.swift, the icon renderer
@@ -1940,3 +1999,47 @@ removed), fifty-seven under `lilyTests/` (thirty-two in `Coaches`, twelve in `Su
 files above, `scripts/ci.sh` and `.github/workflows/ci.yml`; their names are that tree's
 `git status --short` over `5db53a9`.
 Verification: the merge gate of 2026-12-18, recorded in `build-test-and-simulator.md`
+
+Profile photos and a coach's photos, 2026-12-22 (the why in `photos.md`, same date). New: the folder `lily/Core/Media/`
+with `Models/` (`RemotePhoto.swift`, `PhotoSpec.swift`, `PhotoUpload.swift`, `CropFrame.swift`), `Interfaces/`
+(`PhotoPreparing.swift`, `PhotoUploading.swift`, `PhotoFetching.swift`, `PhotoCache.swift`, `PhotoLoading.swift`),
+`Implementations/` (`ImagePhotoPreparer.swift`, `URLSessionPhotoUploader.swift`, `URLSessionPhotoFetcher.swift`,
+`DiskPhotoCache.swift`, `CachedPhotoLoader.swift`, `MockPhotoStore.swift`, `MockPhotoArt.swift`), `Services/`
+(`PhotoSender.swift`) and `Views/` (`RemotePhotoView.swift`, `PhotoLibraryPage.swift`, `CameraPage.swift`,
+`PhotoCropScreen.swift`, `PhotoCropView.swift`, `PhotoViewer.swift`). Moved, git seeing each as a rename:
+`Features/Chat/Services/ImageFile.swift` to `Core/Media/Services/` and `Features/Chat/Views/CameraPicker.swift` to
+`Core/Media/Views/`. Types that moved to a file of their own, unchanged: `UploadTarget`, out of the chat's
+`UploadTicket.swift` into `Core/Networking/Models/UploadTarget.swift`; the generic half of `AttachmentCacheFiles`,
+out of `DiskAttachmentCache.swift` into `Core/System/LRUFiles.swift` as `LRUFiles`; the presigned PUT and its
+progress delegate, out of `URLSessionAttachmentUploader.swift` into `Core/Networking/PresignedPut.swift`; the two
+sends that map failures, out of `APIFailureMapping.swift` into `Core/Networking/APIClient+Failing.swift`; and
+`CoachRating`, out of `Coach.swift` into `Features/Coaches/Models/CoachRating.swift`. Other new files under `lily/`:
+in `App` `AppDependencies+Photos.swift` and `AppDependencies+CoachPhotos.swift`; in `Config` `AppConfig+Media.swift`,
+`AppBranding+Photos.swift`, `DesignTokens+Photos.swift` and `AccessibilityIdentifiers+Photos.swift`; in `Core/Errors`
+`PhotoFailure.swift` and `ErrorMessageMapper+Photos.swift`; in `Core/UI/Components` `ProgressLine.swift`; in
+`Features/Coaches` `Interfaces/CoachPhotoWriting.swift`, `Implementations/MockCoachFixtures+Photos.swift` and
+`MockCoachRepository+Photos.swift`, `Models/CoachPhoto.swift`, `PendingCoachPhoto.swift` and `PhotoLift.swift`,
+`State/MyCoachStore+Photos.swift`, `ViewModels/CoachPhotosModel.swift` with `CoachPhotosModel+Queue.swift`, and
+`Views/CoachPagePhotoViews.swift`,
+`CoachPhotoGrid.swift`, `CoachPhotosScreen.swift` and `CoachWizardPhotoPages.swift`; in `Features/Profile`
+`State/ProfileStore+Photo.swift`, `ViewModels/ProfilePhotoModel.swift`, and `Views/ProfilePhotoButton.swift` and
+`ProfilePhotoScreen.swift`. Types that joined existing files: `AuroraLayout` and `AuroraPalette.contentRoles` in
+`Core/UI/Effects/AuroraPalette.swift`, `StackedLabelStyle` in `Core/UI/Components/LabelStyles.swift`,
+`CoachPhotoStep` in `Features/Coaches/Models/CoachDestinations.swift` and `ProfilePhotoStep` in
+`Features/Profile/Models/ProfileDestinations.swift`. Test files, new: the folder `lilyTests/Media/`
+(`CropFrameTests.swift`, `PhotoEncodingTests.swift`, `PhotoCacheAndLoaderTests.swift`, `PhotoWireTests.swift`,
+`MockPhotoWorldTests.swift`),
+`lilyTests/Profile/ProfilePhotoTests.swift` and `ProfilePhotoModelTests.swift`,
+`lilyTests/Coaches/CoachPhotoWritesTests.swift`, `CoachPhotosModelTests.swift` with
+`CoachPhotosModelTests+Failures.swift` and `CoachWizardPhotosTests.swift`, and
+`lilyTests/Support/PhotoDoubles.swift`; UI test files, new: `LilyProfileTests+Photo.swift`,
+`LilyCoachesTests+Photos.swift`, `LilyCoachSetupTests+Photos.swift` and the helper `LilyUITestCase+Photos.swift`.
+The contracts are under `docs/egm/lily/Core/Media/`, one per folder, with the entries of this date in the contract
+of every folder that changed.
+
+The follow-up of the same day, 2026-12-22 (a profile photo's report, the viewer's zoom, photos in the privacy
+copy; the why in `photos.md`). New under `lily/Core/Media/`: `Models/PhotoZoom.swift` and
+`Views/PhotoViewerPage.swift`, the page `PhotoViewer.swift` now pages. No other file under `lily/` is new: the
+report joined `Features/Groups/Models/Report.swift` and the files that already drew a person's profile and a
+coach's page. Test files, new: `lilyTests/Media/PhotoZoomTests.swift`, `PhotoReportTests.swift` and
+`PhotoPrivacyTests.swift`.

@@ -100,10 +100,10 @@ struct DiskAttachmentCacheFailureTests {
             try await cache.store(bytes(40), for: id, variant: .full)
             clock.advance(by: 1)
         }
-        let listing = AttachmentCacheFiles.cachedFiles(in: directory)
+        let listing = LRUFiles.cachedFiles(in: directory)
         try FileManager.default.removeItem(at: directory.appending(path: "a"))
 
-        let eviction = AttachmentCacheFiles.evict(listing, limitBytes: 100)
+        let eviction = LRUFiles.evict(listing, limitBytes: 100)
 
         #expect(eviction.removed == 0 && eviction.failed == 0, "the 80 B left fit, and nothing is blamed")
         #expect(["b", "c"].allSatisfy { cache.fileURL(for: $0, variant: .full) != nil }, "so nothing else went")
@@ -129,7 +129,7 @@ struct DiskAttachmentCacheFailureTests {
         let url = directory.appending(path: "x")
         let stamp = clock.now
 
-        try await Task.detached { try AttachmentCacheFiles.write(Data([1, 2, 3]), to: url, usedAt: stamp) }.value
+        try await Task.detached { try LRUFiles.write(Data([1, 2, 3]), to: url, usedAt: stamp) }.value
         try await cache.store(bytes(5), for: "y", variant: .full)
 
         let written = try Data(contentsOf: url)

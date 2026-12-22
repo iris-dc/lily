@@ -11,12 +11,14 @@ row alone on a profile; Activity links it to the detail and marks it "Ended", 20
 `DetailActionBar` when allowed, 2026-11-28). Loading and writes belong to
 [ViewModels](../ViewModels/EGM.md); the views log nothing, report nothing and mutate no store (since 2026-12-19
 `UserProfileView` logs one line, a tapped member's mark, and asks the navigation for the Premium offer; see that
-date in each section).
+date in each section; since 2026-12-22 its bar has a menu that reports the person's photo through the shared
+report sheet).
 
 ## Interface
 
 - `PersonRow<Badge: View>(userID: String, displayName: String, isSelf: Bool, identifier: String, deleted: Bool? =
-  nil, badge: () -> Badge)`
+  nil, badge: () -> Badge)` (since 2026-12-22 with `photo: RemotePhoto? = nil` after `deleted:`, their photo when
+  they have one)
   `[lily/Features/People/Views/PersonRow.swift:PersonRow]`: pushes `UserProfileDestination(userId:displayName:)`
   (context `.standalone`); the identifier is caller-supplied; the name comes from `AppBranding.People.name(_:isSelf:)`
   over `Tombstone.displayName(_:deleted:)` (2026-11-07).
@@ -77,6 +79,16 @@ date in each section).
   stands under the name, in a `VStack` with the `ScreenTitle`
   `[lily/Features/People/Views/UserProfileView.swift:header]`,
   `[lily/Features/People/Views/UserProfileView.swift:memberChip]`.
+- **2026-12-22, reporting the photo.** `UserProfileView` gained `@State reporting: ReportTarget?`, `.toolbar {
+  menuItem }` and `.sheet(item: $reporting, onDismiss:content:)` (the `onDismiss` since the review of the same
+  day), which presents the shared `ReportSheet`
+  ([Groups Views](../../Groups/Views/EGM.md)) over `dependencies.makeReportViewModel(for: target, title:
+  AppBranding.Photos.report)` with `dependencies.errorCenter`. The private `menuItem` is a
+  `ToolbarItem(placement: .topBarTrailing)` holding a `Menu` (label `AppBranding.Photos.more` with
+  `DesignTokens.Symbols.more`, identifier `AccessibilityIdentifiers.profileMore`, `profile-more`) whose one item
+  is "Report photo" (`AppBranding.Photos.report` with `DesignTokens.Symbols.report`, identifier
+  `profileReportPhoto`, `profile-report-photo`)
+  `[lily/Features/People/Views/UserProfileView.swift:menuItem]`.
 
 ## Invariants
 
@@ -86,6 +98,14 @@ date in each section).
   `.contextMenu` around the row would swallow one applied outside) `[lily/Features/People/Views/PersonRow.swift:body]`;
   the content is `.accessibilityElement(children: .combine)` with a one-line name and `badge().fixedSize()`
   `[lily/Features/People/Views/PersonRow.swift:content]`.
+- A person's photo (2026-12-22): `PersonRow` hands `photo` to its `AvatarCircle`, so a roster's or a game's row
+  wears the photo over the initials; a deleted account's row draws the tombstone glyph and takes no photo, whatever
+  it was handed. `UserProfileView`'s header circle takes `viewModel.avatar`: the initials stand on the first frame
+  and the photo joins them once the profile has answered, under the member's ring where there is one. The caller's
+  own profile opened as a person's page shows their own photo the same way. A tap on a person's photo opens
+  nothing: there is no viewer for it; its report, since the same day's follow-up, is in the profile's bar (the
+  entry of that date below), and a row offers none
+  `[lily/Features/People/Views/PersonRow.swift:content]`, `[lily/Features/People/Views/UserProfileView.swift:header]`.
 - `SharedGroupRow` always passes `hasUnread: false` and links to `group.ref` (`isDeleted: false`)
   `[lily/Features/People/Views/SharedGroupRow.swift:body]`, `[lily/Features/People/Models/GroupSummary.swift:ref]`.
 - The Message bar renders only `if viewModel.canMessage` (the bottom inset adds nothing otherwise); while
@@ -138,6 +158,17 @@ date in each section).
   `[lily/Features/People/Views/UserProfileView.swift:openMemberMark]`,
   `[lily/Features/People/Views/UserProfileView.swift:memberMarkDismissed]`,
   `[lily/Core/Navigation/AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)]`.
+- **2026-12-22, the bar's menu reports the photo.** The menu is in the bar only while
+  `viewModel.canReportPhoto` ([ViewModels](../ViewModels/EGM.md)): a profile that shows initials has no menu,
+  nor has the caller's own profile, nor a guest's view of anyone; it comes with the profile's answer, which
+  brings the photo. Its one item sets `reporting = viewModel.photoReportTarget`, which names the person, and the
+  report sheet is titled "Report photo". It is presented as a sheet, like every other report in the app, also
+  where the profile was pushed inside the caller's profile sheet: a sheet over a sheet there, as the group's and
+  the tournament's report sheets already are on that stack. Since the review of the same day the profile is
+  read again once the sheet goes, however it went: a photo the report found gone leaves the circle and takes the
+  menu with it, so it does not stay on offer
+  `[lily/Features/People/Views/UserProfileView.swift:menuItem]`,
+  `[lily/Features/People/Views/UserProfileView.swift:body]`.
 
 ## Side Effects
 
@@ -150,7 +181,8 @@ date in each section).
   `TournamentDestination` from `SharedTournamentRow` (every stack root registers all three through `.groupDestinations`)
   `[lily/Features/People/Views/PersonRow.swift:body]`, `[lily/Features/People/Views/SharedGroupRow.swift:body]`,
   `[lily/Features/People/Views/SharedHistoryRows.swift:SharedTournamentRow]`.
-- No `ErrorCenter`, `.errorPopup`, logging (one line since 2026-12-19, below), `.refreshable` or store mutation;
+- No `ErrorCenter` (handed on to the report sheet since 2026-12-22, below), `.errorPopup`, logging (one line since
+  2026-12-19, below), `.refreshable` or store mutation;
   the `#Preview` builds `AppDependencies.makeMock()` and `makeUserProfileViewModel(for:)`.
 - **2026-12-19.** `UserProfileView` logs: one info line under `.premium` when a member's chip is tapped, with
   the profile's user id. It reads `dependencies.premium.store.isPremium` and the session's user, presents
@@ -158,6 +190,12 @@ date in each section).
   sheet's dismissal (the cover raised) or, inside the profile sheet, from the tap (the profile sheet lowered,
   the cover raised after it). Still no `ErrorCenter`, no request and no store mutation of its own
   `[lily/Features/People/Views/UserProfileView.swift:openMemberMark]`.
+- **2026-12-22.** `UserProfileView` presents `ReportSheet` and hands it `dependencies.errorCenter`, on which the
+  sheet mounts its own popup; the request (`POST /api/reports`), its log lines and its failures are the sheet's
+  view model's ([Groups ViewModels](../../Groups/ViewModels/EGM.md)). The view itself still reports nothing and
+  logs nothing for it. Since the review of the same day the sheet's dismissal spawns one
+  `Task { await viewModel.load() }`, whether or not a report was sent
+  `[lily/Features/People/Views/UserProfileView.swift:body]`.
 
 ## Verification
 
@@ -174,3 +212,16 @@ date in each section).
   `lilyTests/Navigation/AppNavigationPremiumTests.swift`). Walked by no test: the plain chip of a member, of the
   caller's own profile and of a guest, a swipe that closes the sheet, and the chip on a profile pushed inside the
   profile sheet.
+- **2026-12-22, photos.** View code with no unit test: the rows and the header are seen as rendered in the walks
+  of the mock world, where two people in three wear a drawn portrait; what they are handed is pinned by
+  `lilyTests/Media/PhotoWireTests`. No test asserts a photo on a person's row; on a profile, only the walk
+  below, by the menu a photo brings.
+- **2026-12-22, reporting the photo.** `./scripts/ci.sh ui`:
+  `LilyProfileTests.testAnotherPersonsPhotoIsReportedFromTheirProfile`
+  (`lilyUITests/LilyProfileTests+Photo.swift`): Marta's profile, reached from a game's people, has `profile-more`
+  in its bar; its `profile-report-photo` opens the sheet titled "Report photo"; a picked reason enables Send,
+  the sheet thanks the caller, and Done returns to the profile. Who is offered the menu is pinned by
+  `lilyTests/Media/PhotoReportTests.aProfilePhotoIsReportedBySomeoneSignedInWhoIsNotThePerson`. Walked by no
+  test: a profile without a photo having no menu, the caller's own profile, a guest, the report raised from a
+  profile pushed inside the profile sheet, and the reload once the sheet goes taking a gone photo's menu away
+  (the walk only finds the menu still there after Done).

@@ -136,7 +136,7 @@ nonisolated enum DesignTokens {
         /// Mesh strength on the landing screen, calmer than full strength.
         static let landingIntensity: Double = 0.85
         /// Mesh strength behind content screens (lists, details, profile, sign-in), where text and cards sit on top.
-        static let contentIntensity: Double = 0.55
+        static let contentIntensity: Double = 1
         /// Redraw cadence; 30 fps is plenty for a slow drift and halves GPU work.
         static let frameInterval: TimeInterval = 1.0 / 30
         /// Bicubic color smoothing: the glows melt into the dark like a blurred light, no visible cell edges.
@@ -170,6 +170,11 @@ nonisolated enum DesignTokens {
         static let rippleSpacing: Double = 0.9
         /// Core (hot `lilyAuroraCore`) opacity before the glow swing is applied.
         static let coreOpacity: Double = 0.55
+        /// Opacity of the mass right beside the core of the glow content stands under.
+        static let massFull: Double = 0.8
+        /// How much of the ripple and the breath the glow behind content takes: text stands on it, so it stays
+        /// near the brightness it was judged at, where the landing's swells freely.
+        static let contentSwing: Double = 0.4
         /// Opacity of the densest part of the maroon mass.
         static let massDense: Double = 0.55
         /// Opacity where the mass thins out towards the middle of the screen.

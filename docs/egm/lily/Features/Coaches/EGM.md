@@ -310,6 +310,28 @@ word (`WrittenName`); a save of the caller's coach is never overwritten by a rea
 flow's two exits lead where they say; and what the Coaching pane presents goes with the pane. The subdirectories'
 contracts carry the items under that date.
 
+Since 2026-12-22 a coach has photos (`docs/notes/photos.md`; the wire contract shared with Laurel and rose is
+`~/.claude/projects/-Users-makshr-lily/groups-plan/avatars-photos-plan.md`). A coach holds up to ten, in the order
+the coach set, the first being the cover; the circle on a coach is the photo of the coach's account, not one of
+the ten. On a coach's page the cover stands behind the top and fades into the page, the rest stand as a row of
+squares, and all open full screen, where anyone signed in but the coach may report one. Find's card keeps the
+circle alone. The coach manages the photos on a page of ten places behind a row of the coach profile editor, and
+the become-a-coach flow has a step for them, on the walk only where the backend takes photos; a coach without
+photos has every screen as it was. A photo is written by itself, apart from the profile's save: the device
+uploads it through a ticket and names the upload in the write (`CoachPhotoWriting`, the own-coach store), each
+write answering the whole coach. The shared machinery, the pages that take a picture and the viewer are Core's
+([`../../Core/Media/EGM.md`](../../Core/Media/EGM.md)). The subdirectories' contracts carry the items under that
+date: Interfaces (`MyCoachRepository`'s four photo routes, `CoachPhotoWriting`), Models (`Coach.avatar` and
+`photos`, `CoachPhoto` and the two bodies, `PendingCoachPhoto`, `PhotoLift`, the new destination and wizard steps;
+`CoachRating` in a file of its own), Implementations (the remote routes, the mock's rules and drawn photos), State
+(`MyCoachStore+Photos`), ViewModels (`CoachPhotosModel`, the wizard's photos, `canReportPhotos`) and Views (the
+cover, the row, the grid, the page of ten places and the flow's step). Services did not change. Since the same
+day's follow-up the photo in a coach's circle, their profile photo, can be reported too: a hold on the circle of
+a coach's page offers it to anyone signed in but the coach, while the circle shows a photo
+(`CoachPageViewModel.avatarReportTarget`, `CoachHero.reportingPhoto(_:)`), through the page's one report sheet
+for `ReportTarget.avatar(of:)`, the coach's id; the page is read again once that sheet goes, so a photo or a
+review found gone does not stay on offer; and the viewer pinches a photo larger (Core's `PhotoViewerPage`).
+
 ## Subdirectories & Boundaries
 
 - Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - the three repository boundaries (`CoachRepository`, the
@@ -1775,6 +1797,23 @@ contracts carry the items under that date.
   stale page can count a pack's session back twice. A capitalised ordinary word that is also a name ("Will", "May")
   reads as the name. And for the coach a request that carries their own proposal reads "Waiting for <client>'s answer"
   while the page still offers Approve and Decline.
+- A coach's photos are written one at a time and by themselves (2026-12-22). Every add, order and removal goes
+  through `MyCoachStore` as `CoachPhotoWriting`, answers the whole coach and counts as a change of the coach, so
+  the page and the lists reload; a lost answer is read off the own coach and recognised by the upload's id, the
+  order asked or the photo's absence; the whole-profile save never touches the photos. Uploads run one at a time
+  in the order picked, so the photos land in that order. The order is held while a write of it is out or a
+  picture is landing, and an order refused over a set that changed reads the coach again. A tile whose add was
+  refused is settled by why: where the answer never came the upload stands and another try sends the add alone,
+  so the coach never holds a picture twice. What is on its way goes with the session, and with a flow that is
+  left. In the become-a-coach flow nothing is sent, and the photos step is not left, while a
+  picture is still going up, the flow's pictures are added only once the coach is stored, and a picture that did
+  not make it is told once, with where to add it later, and never undoes the coach. None of it is offered against
+  a backend without the bucket (`MeStore.photosEnabled`, read by the root as `offersPhotos`): no row, no step.
+  Known and left: the camera and the
+  system library were not exercised on a device; the carry gesture is checked on the simulator only
+  (`docs/notes/photos.md`, "Open"). Two more stood here until the same day's follow-up, which closed them: a
+  person's profile photo had no report in the app (it has one now, from a person's profile and from the circle
+  of a coach's page), and the viewer did not zoom (it pinches up to `DesignTokens.Layout.viewerMaxZoom`).
 
 ## Verification
 
@@ -2227,3 +2266,16 @@ contracts carry the items under that date.
     in `LilyCoachBookingTests+Cards`, `+ChatCards`, `+MeetingPoint`, `+NewTime`, `+NewTimeTold`, `+Notes`, `+Session`
     and `+ToAnswer`, with two tests of that class's own file). The test names are as they were; the entries above name
     the classes and files of their dates.
+- **2026-12-22, photos.** Unit: `lilyTests/Coaches/CoachPhotoWritesTests.swift` (`CoachPhotoWritesTests`, the routes
+  and the store's writes; `MockCoachPhotoRulesTests`, the mock's rules), `lilyTests/Coaches/CoachPhotosModelTests.swift`
+  with `CoachPhotosModelTests+Failures.swift` (`CoachPhotosModelTests`, the model and what becomes of a tile
+  whose picture did not make it), `lilyTests/Coaches/CoachWizardPhotosTests.swift` (the flow),
+  `lilyTests/Coaches/CoachPageViewModelTests.swift` (who may report a photo) and
+  `lilyTests/Media/PhotoWireTests.swift`
+  (a coach's circle and photos on the wire, the report's target). On screen:
+  `lilyUITests/LilyCoachesTests+Photos.swift` (a coach's page with photos and without; since the same day's
+  follow-up also the viewer's pinch and the report of the circle's photo) and
+  `lilyUITests/LilyCoachSetupTests+Photos.swift` (the page of ten places and the flow's step); the walks of the
+  become-a-coach flow that existed pass the new step (`passThePhotosStep()`,
+  `lilyUITests/LilyUITestCase+Photos.swift`). The items and what is not pinned are in the subdirectories'
+  contracts under the same date.

@@ -43,7 +43,7 @@ keeps no credentials of its own. Anonymous reads are the routes Laurel's `Securi
 ## Subdirectories & System Boundaries
 
 - lily (the app target): [`./docs/egm/lily/EGM.md`](./docs/egm/lily/EGM.md) - the whole app: `App` (composition
-  root, the only place that knows concrete types), `Config` (every constant and string), `Core` (eighteen shared
+  root, the only place that knows concrete types), `Config` (every constant and string), `Core` (nineteen shared
   areas) and `Features` (fifteen features split by layer; sixteen since 2026-12-19, with Premium, the
   subscription through the App Store: [`Premium`](./docs/egm/lily/Features/Premium/EGM.md)). Child contracts: [`App`](./docs/egm/lily/App/EGM.md),
   [`Config`](./docs/egm/lily/Config/EGM.md), [`Core`](./docs/egm/lily/Core/EGM.md),

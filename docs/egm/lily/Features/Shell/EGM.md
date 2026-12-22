@@ -19,6 +19,9 @@ screens inside the tabs and the sheet (`ProfileView`, `ChatsView`, `ChatsSplitVi
 `EventDetailView`, the carousels) belong to other features, and so does the whole Coaches tab (`CoachesTab`,
 [`../Coaches/EGM.md`](../Coaches/EGM.md)): this feature mounts it, lists it in `AppTab` and owns its list.
 
+Since 2026-12-22 the corner button's circle wears the signed-in caller's photo, from the profile's snapshot, over
+the initials or the glyph ([Views](./Views/EGM.md); `docs/notes/photos.md`).
+
 ## Subdirectories & Boundaries
 
 - Models: [./Models/EGM.md](./Models/EGM.md) - `AppTab` (`home`, `explore`, `coaches` (2026-12-06), `chat`;

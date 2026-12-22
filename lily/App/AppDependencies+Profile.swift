@@ -21,6 +21,14 @@ extension AppDependencies {
         }
     }
 
+    /// The caller's photo page: the store's photo, and the way a picked picture is prepared and sent.
+    func makeProfilePhotoModel() -> ProfilePhotoModel {
+        ProfilePhotoModel(store: profile, photos: photos, errorCenter: errorCenter, logger: logger)
+    }
+
+    /// Whether the backend takes photos, so the ways to add one are offered.
+    var offersPhotos: Bool { me.photosEnabled }
+
     /// The delete-account flow over the me repository and the session's dedicated account-deleted end.
     func makeDeleteAccountViewModel() -> DeleteAccountViewModel {
         DeleteAccountViewModel(repository: meRepository, session: sessionController, errorCenter: errorCenter, logger: logger)

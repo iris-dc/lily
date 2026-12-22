@@ -65,6 +65,13 @@ nonisolated enum CoachingDestination: Hashable, Sendable {
     case offers
     /// What people read about the coach, and whether they are listed.
     case profile
+    /// The coach's photos, behind the profile editor's row.
+    case photos
+}
+
+/// What the page of a coach's photos pushes to take a new one.
+nonisolated enum CoachPhotoStep: Hashable, Sendable {
+    case library, camera
 }
 
 /// An offer's editor, pushed from the Offers page: the offer with this id, or a new one.

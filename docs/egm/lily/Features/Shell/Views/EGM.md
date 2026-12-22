@@ -126,7 +126,12 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `navigation.isProfilePresented = true`. The label is an `AvatarCircle` at `DesignTokens.Layout.profileCornerSize`:
   the signed-in caller's initials from `dependencies.profile.displayName` (the snapshot answers at first frame; the
   button itself triggers no request), the `DesignTokens.Symbols.profile` glyph for a guest or while no name is known —
-  the profile header's own fallback. Accessibility label `AppBranding.profileTitle`, identifier
+  the profile header's own fallback. Since 2026-12-22 the circle also wears the signed-in caller's photo
+  (`photo: dependencies.profile.avatar`, never for a guest), over the initials or the glyph: it comes from the
+  same snapshot, so it is asked of the loader at the first frame, and the button still triggers no request of the
+  profile's. The button is a plain one, so the bar lays it out as a custom view whatever its label holds and the
+  circle stands at the same leading edge with a photo as without; how far it backs out of the hidden capsule is
+  tuned by eye (`docs/notes/photos.md`). Accessibility label `AppBranding.profileTitle`, identifier
   `AccessibilityIdentifiers.profileCorner`. Applied at exactly five stack roots, nowhere else: `HomeView`,
   `EventListView` (Explore's root), `ChatsView` and `ChatsSplitView`'s sidebar column (the relocation contract §3;
   four until 2026-12-06) and, since 2026-12-06, `CoachesView`, the Coaches tab's root (`lily/Features/Coaches/Views`).
@@ -136,7 +141,14 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   backs the circle out of the hidden capsule's 10 pt content inset (`.padding(.leading,
   -DesignTokens.Layout.profileCornerCapsuleInset)`), so it takes the capsule's own leading edge — flush with the
   large titles' 16 pt margin on the iPhone, the system capsule's own edge on the iPad (`design-and-ui.md` 2026-11-08,
-  owner corrections; shots under `reviews/2026-11-07-profile-lifecycle-brainstorm/corrections1-shots/`).
+  owner corrections; shots under `reviews/2026-11-07-profile-lifecycle-brainstorm/corrections1-shots/`). Since
+  2026-12-22 the button wears `.buttonStyle(.plain)`, and the inset it backs out of is the one a custom view meets
+  (`DesignTokens.Layout.profileCornerCapsuleInset`, re-measured and still tuned by eye, so no number is repeated
+  here): a bar button of the system's own is laid out by what its label holds and stood further in once the label
+  held a photo. A plain button is only as large as its label, so the circle stands in a square of
+  `DesignTokens.Layout.controlHeight` with a rectangular content shape: the hit area is a finger's worth while
+  the circle keeps its size. The bar stands a view of that size elsewhere than the bare circle, so the leading
+  padding is measured for it, not derived, and the circle still takes the capsule's leading edge.
 - `[HomeTab.swift:HomeTab]`: `NavigationStack(path: $navigation.homePath) { HomeView(dependencies:) }` with
   `.animatesTabBar(depth: navigation.homePath.count)`. Since 2026-12-04 that modifier, on each of the tab
   stacks (Home, Explore, Chats and, since 2026-12-06, Coaches, whose stack is `CoachesTab`'s over
@@ -526,3 +538,6 @@ Files: `lily/Features/Shell/Views/MainTabView.swift`, `lily/Features/Shell/Views
   `testProfilesCardLeadsThroughTheOfferToAPurchaseAndTheMark` (the cover from the profile, and "See my profile"
   raising the profile sheet after it). Asserted by no test: the card's place under the next session's card,
   its fade, and the popup over the cover.
+- **2026-12-22, the corner's photo.** View code with no unit test. `lilyUITests/LilyProfileTests+Photo.swift` sets
+  and removes the caller's photo through the sheet the corner opens; no test asserts the photo on the corner
+  itself or where the circle stands, which is checked as rendered, by screenshot on a simulator per `AGENTS.md`.

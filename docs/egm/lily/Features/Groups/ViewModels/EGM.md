@@ -190,6 +190,12 @@ them are in [Views](../Views/EGM.md).
 - Report: `canSubmit = reason != nil && !isSubmitting && trimmedComment.wireLength <= AppConfig.Moderation.commentMaxLength`
   (500); nothing is retried [`lily/Features/Groups/ViewModels/ReportViewModel.swift`:`ReportViewModel.canSubmit`]
   [`lily/Config/AppConfig+Moderation.swift`:`AppConfig.Moderation.commentMaxLength`].
+- Report, a refusal the sheet expects (2026-12-22): a failed `submit()` is logged at warning when
+  `PhotoFailure.isExpected(error)` names it (of the refusals it names, the one a report meets is `.photo(.gone)`,
+  the reported photo taken down before the report arrived), and at error otherwise; either way the error
+  reaches the popup and the sheet stays unsubmitted, and a cancellation is silent
+  [`lily/Features/Groups/ViewModels/ReportViewModel.swift`:`ReportViewModel.submit`]
+  [`lily/Core/Errors/PhotoFailure.swift`:`PhotoFailure.isExpected(_:)`].
 
 ## Side Effects
 
@@ -220,7 +226,9 @@ them are in [Views](../Views/EGM.md).
   `tryAgainDelay` sleep inside `WriteGate`/`LostRace.attemptTwice`
   [`lily/Features/Groups/ViewModels/DiscoverGroupsViewModel.swift`:`DiscoverGroupsViewModel.restartSearch`].
 - Logging, ids only: `.groups` info for a created, updated, joined, left or deleted group, a Discover answer, a sent
-  invite, a role change, removal, ban or unban, a filed report; warning for a group conflict or a refresh that failed;
+  invite, a role change, removal, ban or unban, a filed report; warning for a group conflict or a refresh that failed
+  and, since 2026-12-22, for a report of a photo that is gone ("Report on <kind> <id> failed: <error>", the line
+  a fault writes at error);
   error for other failures; `.location` debug for the proposed spot; `.cache` debug for a position that changed
   mid-search; invite and report lines go under the target's `logCategory`
   [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift`:`GroupDetailViewModel.logSuccess`].
@@ -235,3 +243,7 @@ them are in [Views](../Views/EGM.md).
   `DiscoverGroupsSnapshotTests.aPushedScreenStartsFromWhatTheCarouselShows` pins `start(from:)`.
   `lilyTests/GroupChats/GroupChatRoomTests` pins the roster's group chat rules
   (`theOwnersRosterOffersRemovalsAloneAndLoadsNoBans`, `aMembersRosterOffersNothing`, `aGroupsAdminLoadsTheBans`).
+- The report's expected refusal (2026-12-22): `lilyTests/Media/PhotoReportTests.swift`,
+  `PhotoReportTests.aGonePhotoReachesThePopupAndLogsAtWarning` (a report of an avatar that fails with
+  `.photo(.gone)` is not submitted, reaches the popup, and writes one warning that mentions `avatar` and the
+  user id, and no error line).

@@ -31,7 +31,14 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   chat; the view binds it to a `navigationDestination(item:)`); `userID`
   (`destination.userId`), `displayName` (`profile?.displayName ?? destination.displayName`), `profile: UserProfile?`
   (the payload of `.loaded`), `isSelf` (`identity.currentUserID == userID`), `canMessage`
-  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`.
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`. Since 2026-12-22 also
+  `avatar: RemotePhoto?` (`profile?.avatar`): their photo once the profile answered; the opener's row hands none
+  over, so the circle holds their initials until then, and after a failed read
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:avatar]`. Since the same day's follow-up also
+  `canReportPhoto: Bool` and `photoReportTarget: ReportTarget` (`.avatar(of: userID)`,
+  [Groups Models](../../Groups/Models/EGM.md))
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:canReportPhoto]`,
+  `[lily/Features/People/ViewModels/UserProfileViewModel.swift:photoReportTarget]`.
 - `func load() async`, `func message() async`; private `hasLoggedOpen`, `logOpenOnce()` (the private `gate:
   WriteGate` left 2026-12-06).
 
@@ -66,6 +73,13 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
 - This class holds no `WriteGate` since 2026-12-06: the gate, its `.groups` category, the one `TRY_AGAIN` repeat
   and the report to the popup are `ConversationStarter`'s ([Implementations](../Implementations/EGM.md))
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:init]`.
+- A profile photo may be reported by anyone signed in but the person it shows, while there is one (2026-12-22):
+  `canReportPhoto` is `identity.currentUserID != nil && !isSelf && avatar != nil`, so a guest is offered
+  nothing, nobody reports their own, and a profile that shows initials (no photo, a profile still loading or one
+  whose read failed) has nothing to report. It asks for no shared group or game: any signed-in caller can already
+  read the profile and its photo. `photoReportTarget` names the person, not the photo. The report itself is the
+  report sheet's view model's ([Groups ViewModels](../../Groups/ViewModels/EGM.md)); this class sends nothing
+  for it `[lily/Features/People/ViewModels/UserProfileViewModel.swift:canReportPhoto]`.
 - `UserProfile.bio`, `sharedGroups`, `sharedEvents` and `sharedTournaments` pass through untouched: no filtering or
   sorting here
   `[lily/Features/People/ViewModels/UserProfileViewModel.swift:UserProfileViewModel]`.
@@ -93,3 +107,10 @@ shared `ErrorCenter` under the `.groups` log category. The screen is in [Views](
   insert; the starter's own suite is `lilyTests/People/ConversationStarterTests.swift`). Since 2026-12-11
   `aSecondTapWhileOneRunsIsDropped` holds the repository's request, not a flag of this class: the second
   `message()` sends nothing and opens nothing, and the first opens its chat once released, with no popup.
+- `avatar` (2026-12-22) has no test of its own in `UserProfileViewModelTests`: it is the loaded profile's field,
+  and the profile's decoding is pinned by `lilyTests/Media/PhotoWireTests`.
+- Who may report a profile photo (2026-12-22): `lilyTests/Media/PhotoReportTests.swift`,
+  `PhotoReportTests.aProfilePhotoIsReportedBySomeoneSignedInWhoIsNotThePerson` (a loaded profile with a photo
+  offers the report and names `.avatar(of:)` its person; one without a photo does not; nor does the person
+  themselves, nor a guest). On screen: `lilyUITests/LilyProfileTests+Photo.swift`,
+  `testAnotherPersonsPhotoIsReportedFromTheirProfile`.

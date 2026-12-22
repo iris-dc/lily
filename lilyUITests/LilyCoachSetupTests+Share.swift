@@ -82,6 +82,7 @@ extension LilyCoachSetupTests {
         tapNext()
         waitForWizardStep("When do you coach?")
         tapNext()
+        passThePhotosStep()
 
         waitForWizardStep(CoachDoorIDs.previewTitle)
         let shown = app.descendants(matching: .any)[CoachContactIDs.pageMeetingPoint]

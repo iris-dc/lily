@@ -15,6 +15,8 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
     let sharedEvents: [EventSummary]
     /// The tournaments whose room both are in, the latest first; a deleted or cancelled one is never listed.
     let sharedTournaments: [TournamentSummary]
+    /// Their photo; absent when they have none.
+    let avatar: RemotePhoto?
 
     init(userId: String,
          displayName: String,
@@ -22,7 +24,8 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
          premium: Bool = false,
          sharedGroups: [GroupSummary],
          sharedEvents: [EventSummary] = [],
-         sharedTournaments: [TournamentSummary] = []) {
+         sharedTournaments: [TournamentSummary] = [],
+         avatar: RemotePhoto? = nil) {
         self.userId = userId
         self.displayName = displayName
         self.bio = bio
@@ -30,6 +33,7 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
         self.sharedGroups = sharedGroups
         self.sharedEvents = sharedEvents
         self.sharedTournaments = sharedTournaments
+        self.avatar = avatar
     }
 
     init(from decoder: any Decoder) throws {
@@ -41,5 +45,6 @@ nonisolated struct UserProfile: Hashable, Codable, Sendable {
         sharedGroups = try container.decode([GroupSummary].self, forKey: .sharedGroups)
         sharedEvents = try container.decodeIfPresent([EventSummary].self, forKey: .sharedEvents) ?? []
         sharedTournaments = try container.decodeIfPresent([TournamentSummary].self, forKey: .sharedTournaments) ?? []
+        avatar = try container.decodeIfPresent(RemotePhoto.self, forKey: .avatar)
     }
 }

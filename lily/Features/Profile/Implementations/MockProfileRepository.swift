@@ -7,24 +7,28 @@ import Foundation
 /// the backend, when `asksInterests` is set (`-mock-interests`); otherwise it starts with the answer "none", so a UI
 /// test or demo that registers is not stopped by the interests page. `startingName` is the name a new account
 /// starts under in place of the default: the mock caller who is a coach already (`-mock-coach`) has one, as every
-/// coach on the backend does.
+/// coach on the backend does. A profile photo lives in the mock world's bucket (`MockPhotoStore`): a write names an
+/// upload the mock uploader put there, and the photo it replaces goes.
 final class MockProfileRepository: ProfileRepository {
     private var profiles: [String: Profile] = [:]
     private let identity: any IdentityProvider
     private let logger: any Logging
     private let asksInterests: Bool
     private let startingName: String
+    private let photos: MockPhotoStore
     private let now: () -> Date
 
     init(identity: any IdentityProvider,
          logger: any Logging,
          asksInterests: Bool = false,
          startingName: String = AppConfig.DisplayName.backendDefault,
+         photos: MockPhotoStore = MockPhotoStore(),
          now: @escaping () -> Date = { .now }) {
         self.identity = identity
         self.logger = logger
         self.asksInterests = asksInterests
         self.startingName = startingName
+        self.photos = photos
         self.now = now
     }
 
@@ -46,7 +50,8 @@ final class MockProfileRepository: ProfileRepository {
                              displayName: Self.normalized(name),
                              createdAt: current.createdAt,
                              bio: current.bio,
-                             interests: current.interests))
+                             interests: current.interests,
+                             avatar: current.avatar))
     }
 
     func updateBio(_ bio: String) async throws -> Profile {
@@ -55,7 +60,8 @@ final class MockProfileRepository: ProfileRepository {
                              displayName: current.displayName,
                              createdAt: current.createdAt,
                              bio: Self.normalizedBio(bio),
-                             interests: current.interests))
+                             interests: current.interests,
+                             avatar: current.avatar))
     }
 
     func updateInterests(_ interests: [EventType]) async throws -> Profile {
@@ -64,7 +70,32 @@ final class MockProfileRepository: ProfileRepository {
                              displayName: current.displayName,
                              createdAt: current.createdAt,
                              bio: current.bio,
-                             interests: Self.normalizedInterests(interests)))
+                             interests: Self.normalizedInterests(interests),
+                             avatar: current.avatar))
+    }
+
+    func requestAvatarUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket {
+        _ = try caller()
+        guard request.sizeBytes <= AppConfig.Media.avatarMaxBytes,
+              request.thumbnailSizeBytes <= AppConfig.Media.avatarThumbnailMaxBytes else { throw AppError.photo(.tooLarge) }
+        return photos.ticket(now: now())
+    }
+
+    func setAvatar(uploadID: String) async throws -> Profile {
+        let current = try await profile()
+        if let held = current.avatar, photos.isUpload(uploadID, servedAs: held) { return current }
+        let photo = try photos.publish(uploadID)
+        if let replaced = current.avatar { photos.remove(replaced) }
+        photos.setAvatar(photo, of: current.userId)
+        return store(current.withAvatar(photo))
+    }
+
+    func removeAvatar() async throws -> Profile {
+        let current = try await profile()
+        guard let held = current.avatar else { return current }
+        photos.remove(held)
+        photos.setAvatar(nil, of: current.userId)
+        return store(current.withAvatar(nil))
     }
 
     private func store(_ updated: Profile) -> Profile {

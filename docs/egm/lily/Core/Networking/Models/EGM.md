@@ -5,7 +5,8 @@ Source: `lily/Core/Networking/Models/`
 ## Overview
 
 The value types a backend call is made of: the request description, the error shapes, the version header value, the
-empty-body and paged response wrappers, the tolerant string-kind protocol, and the query items a position becomes.
+empty-body and paged response wrappers, the tolerant string-kind protocol, the query items a position becomes, and,
+since 2026-12-22, the target of a presigned PUT.
 Every type is `nonisolated` and `Sendable` (the `EmptyDecodable` protocol carries no isolation attribute). Nothing here
 performs network I/O.
 
@@ -36,6 +37,9 @@ performs network I/O.
 - `nonisolated protocol WireNamedKind: Hashable, Codable, Sendable { static var known: [Self]; static func unknown(_
   name: String) -> Self; init(wireName: String); var wireName: String }` with default `init(wireName:)`, `isUnknown`,
   `init(from:)` and `encode(to:)` [`lily/Core/Networking/Models/WireNamedKind.swift:WireNamedKind`].
+- `nonisolated struct UploadTarget: Hashable, Codable, Sendable`: `let url: URL`, `let headers: [String: String]`
+  (2026-12-22: moved from `lily/Features/Chat/Models/UploadTicket.swift`, since a chat attachment's ticket and a
+  photo's both name one) [`lily/Core/Networking/Models/UploadTarget.swift:UploadTarget`].
 
 ## Invariants
 
@@ -60,6 +64,9 @@ performs network I/O.
   `WireNamedKind.swift:WireNamedKind.init(from:)`, `WireNamedKind.swift:WireNamedKind.encode(to:)`].
 - `APIError.http.retryAfter` is the `Retry-After` header in seconds when the response carried one
   [`APIError.swift:APIError.http`].
+- `UploadTarget` is one presigned PUT: the URL and exactly the headers the signature covers (`Content-Type`,
+  `Content-Length`, `x-amz-meta-uploader`), which the uploader sends as they are, adding none and dropping none
+  (`lily/Core/Networking/PresignedPut.swift`) [`UploadTarget.swift:UploadTarget`].
 
 ## Side Effects
 
@@ -69,3 +76,6 @@ performs network I/O.
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Networking`)
+- `UploadTarget` is pinned where a ticket is decoded and sent: `lilyTests/Profile/ProfilePhotoTests`
+  (`aTicketDecodesAsTheContractShowsIt`), `lilyTests/Media/PhotoWireTests`
+  (`anUploadIsTwoPutsWithTheTicketsHeadersTheSmallCopyFirst`) and the chat's upload suites under `lilyTests/Chat`.

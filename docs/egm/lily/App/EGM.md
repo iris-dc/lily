@@ -50,6 +50,14 @@ store, welcome offer and Home card built once (`PremiumDependencies`, the lazy `
 and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `openPremiumFromProfile()`).
 `AppRootView` draws the welcome offer over the shell after the interests page.
 
+Since 2026-12-22 the root also wires photos (`AppDependencies+Photos.swift` and `AppDependencies+CoachPhotos.swift`,
+new; the shared machinery is [`../Core/Media/EGM.md`](../Core/Media/EGM.md)): the bucket and the network, or the mock
+world's one bucket in memory, as one more part of the data layer (`PhotoWiring`); the loader every photo is drawn
+through with the way a picked one is prepared and sent (`PhotoDependencies`, the stored `photos`); the model of the
+caller's photo page, the model of the caller's coach's photos, kept for the app's lifetime, and one more for the
+become-a-coach flow; and whether the backend takes photos at all (`offersPhotos`). `AppRootView` puts the loader in
+the environment.
+
 ## Interface
 
 - `LilyApp` (`lily/App/LilyApp.swift:LilyApp`): `@main struct LilyApp: App`; `@UIApplicationDelegateAdaptor(LilyAppDelegate.self)`;
@@ -156,7 +164,9 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
   starts (the file's private `bookingNotices(of:)`, an empty list without a world), `MockChatRepository(...
   bookings: coaching)` shows a session request as a row of its conversation (since 2026-12-11, Phase 2, also
   what became of it: the `booking_update` rows and the invitation an approval carried), and `MockModerationRepository(logger:,
-  reviews: coaching)` judges a report of a review against the world's reviews), `MockRealtimeTransport`,
+  reviews: coaching)` judges a report of a review against the world's reviews; since 2026-12-22 it is also
+  handed `people: mocks.groups`, the group mock, against whose bucket and caller it judges a report of a profile
+  photo), `MockRealtimeTransport`,
   `FixedRealtimeEndpointProvider(url: AppConfig.Realtime.mockEndpoint)`,
   `MockAttachmentUploader(store:)` and `MockAttachmentURLProtocol.makeSession()`.
 - `GroupDependencies` (`lily/App/AppDependencies+Groups.swift:GroupDependencies`): `init(repositories:identity:tokenProvider:errorCenter:logger:snapshots:)`
@@ -559,7 +569,7 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
 | `-mock-user-id <sub>` | the mock sign-in's user id (mock auth only) | `makeAuthService` |
 | `-mock-location` | `MockLocationService` and `MockGeocodingService` (deterministic geocoding) | `makeLocationService`, `makeGeocoder` |
 | `-mock-events` | `Repositories.mock` and `NoOpListSnapshotStore` | `makeRepositories`, `makeListSnapshotStore` |
-| `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push`, `-mock-deleted-user`, `-mock-interests` | knobs of `Repositories.mock` (`-mock-interests`, 2026-12-01: the mock profile starts without an answer about interests, so the interests page is due after a registration; 2026-12-02: an account that signs in is not asked) | `makeRepositories` |
+| `-mock-events-fail`, `-mock-chat-replies`, `-mock-attachment-picker`, `-system-push`, `-mock-deleted-user`, `-mock-interests` | knobs of `Repositories.mock` (`-mock-interests`, 2026-12-01: the mock profile starts without an answer about interests, so the interests page is due after a registration; 2026-12-02: an account that signs in is not asked; `-mock-attachment-picker`, since 2026-12-22, also stands in for the library's pick of a photo: the profile's photo page and a coach's photos take a drawn picture, another one at every pick, and push no library page) | `makeRepositories` |
 | `-mock-coach` | a knob of `Repositories.mock` (2026-12-06): the mock caller is a coach with two requests waiting and a confirmed session and, since 2026-12-08, an account that starts under a name of its own (`MockCoachOptions.callerName`); without `-mock-events` it does nothing | `MockCoachOptions.init(arguments:logger:)`, called by `makeRepositories` (read in `makeRepositories` itself until 2026-12-07) |
 | `-mock-review-prompt` | a knob of `Repositories.mock` (2026-12-07, slice Y5): the review prompt is raised over the shell in a mock run, which otherwise raises none; without `-mock-events` it does nothing, since against the backend the prompt is always on | `MockCoachOptions.init(arguments:logger:)`, called by `makeRepositories` |
 | `-mock-premium <scene>` | a knob of `Repositories.mock` (2026-12-19): the Premium scene a mock run starts in, `welcome` (a registration is followed by the welcome offer), `milestone` (the caller's next joined game is their tenth) or `lapsed` (the caller's free trial ended a day ago); without it, or with a name this build does not know, a mock run raises no offer by itself; without `-mock-events` it does nothing | `mockPremiumScene(from:)`, called by `makeRepositories` |
@@ -697,6 +707,40 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
     `showsShell && !showsEntryPage`.
   - `makeEventDetailViewModel(for:context:onChange:)` passes `joins: premium.moments`
     [`lily/App/AppDependencies+Events.swift:AppDependencies.makeEventDetailViewModel`].
+- **2026-12-22, photos** (`lily/App/AppDependencies+Photos.swift` and `AppDependencies+CoachPhotos.swift`, new;
+  the decisions are in `docs/notes/photos.md`):
+  - `struct PhotoWiring` [`lily/App/AppDependencies+Photos.swift:PhotoWiring`]: `fetcher: any PhotoFetching`,
+    `uploader: any PhotoUploading`, `preparer: any PhotoPreparing`, `cacheDirectory: URL`,
+    `standInPick: (() -> Data)?`; `static func device(logger: any Logging) -> PhotoWiring` and
+    `static func mock(store: MockPhotoStore, mockPicker: Bool = false, logger: any Logging) -> PhotoWiring`.
+  - `struct PhotoDependencies` [`lily/App/AppDependencies+Photos.swift:PhotoDependencies`]: `loader: any
+    PhotoLoading`, `preparer: any PhotoPreparing`, `sender: PhotoSender`, `var standInPick: (() -> Data)?`;
+    `init(wiring: PhotoWiring, logger: any Logging)` and
+    `init(loader:preparer:sender:standInPick: = nil)` (what a test hands over).
+  - `struct Repositories` has one more stored member, `photos: PhotoWiring`: `remote` binds `.device(logger:)`,
+    `mock` binds `.mock(store:mockPicker:logger:)` over the one `MockPhotoStore` it makes
+    [`lily/App/AppDependencies+Repositories.swift:Repositories.remote`, `Repositories.mock`].
+    `GroupRepositories.mock` takes one more parameter, `photos: MockPhotoStore? = nil`, after `coaching:`
+    [`lily/App/AppDependencies+GroupMocks.swift:GroupRepositories.mock`].
+  - `AppDependencies`: `let photos: PhotoDependencies`; the designated `init` takes `photos: PhotoWiring? = nil`
+    after `premium:` (the mock wiring over a store of its own when absent), and `makeDefault` and `makeMock` hand
+    it `repositories.photos` [`lily/App/AppDependencies.swift:AppDependencies.photos`,
+    `lily/App/AppDependencies+Mock.swift:AppDependencies.makeMock`].
+  - `private(set) lazy var coachPhotos = makeCoachPhotosModel()`: the caller's coach's photos while they are
+    managed, one model for the app's lifetime and one of the session observers `finishWiring` registers
+    [`lily/App/AppDependencies.swift:AppDependencies.coachPhotos`, `AppDependencies.finishWiring(recorder:expiry:)`].
+  - `profile.onPhotoChanged` is set beside `profile.onRenamed`, both to mark the own-coach store stale
+    [`lily/App/AppDependencies+Coaches.swift`].
+  - `var coachPhotoWriter: any CoachPhotoWriting` (the own-coach store) and
+    `func makeCoachPhotosModel(defersAdding: Bool = false) -> CoachPhotosModel`
+    [`lily/App/AppDependencies+CoachPhotos.swift:AppDependencies.coachPhotoWriter`,
+    `AppDependencies.makeCoachPhotosModel(defersAdding:)`].
+  - `func makeProfilePhotoModel() -> ProfilePhotoModel` and `var offersPhotos: Bool`
+    [`lily/App/AppDependencies+Profile.swift:AppDependencies.makeProfilePhotoModel()`, `AppDependencies.offersPhotos`].
+  - `makeCoachWizardModel` passes `photos: offersPhotos ? makeCoachPhotosModel(defersAdding: true) : nil`
+    [`lily/App/AppDependencies+CoachDoors.swift`].
+  - `AppRootView` writes `.environment(\.photoLoader, dependencies.photos.loader)` beside `\.sharePresenter`
+    [`lily/App/AppRootView.swift:AppRootView.body`].
 
 ## Invariants
 
@@ -1194,6 +1238,57 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
   interests page or the landing held for its check, the welcome offer (`premium.welcome.isDue`) or the shell's
   cover (`navigation.premiumOffer != nil`). A create asked for there would pop its wizard up the moment the page
   closed [`lily/App/ShellCommands.swift:ShellCommands.inShell(_:)`, `ShellCommands.isCovered`].
+- **2026-12-22, one bucket for the mock world.** `Repositories.mock` makes one `MockPhotoStore` and hands it to
+  the events mock, the profile mock, the coaches world, the groups mock and the photo wiring, so the photo the
+  caller sets through the profile mock is the one their row wears among a game's participants, in a roster and on
+  their coach, and what the mock uploader put there is what a mock write publishes. The bucket is told the mock
+  world's deleted account (`withoutPhoto = [MockChatFixtures.deletedUserID]`), which wears no portrait: a deleted
+  account carries no photo. The remote set shares nothing of the kind: its photos are the backend's
+  [`lily/App/AppDependencies+Repositories.swift:Repositories.mock`,
+  `lily/App/AppDependencies+GroupMocks.swift:GroupRepositories.mock`].
+- **2026-12-22, a profile photo's report in the mock world.** `GroupRepositories.mock` builds the moderation
+  mock with `people: mocks.groups`, after the group mock was given the shared bucket, so a report of a profile
+  photo is judged against the photos the run shows and the caller it runs as: the caller's own is refused, and
+  a person who shows none is told as gone ([Groups Implementations](../Features/Groups/Implementations/EGM.md))
+  [`lily/App/AppDependencies+GroupMocks.swift:GroupRepositories.mock`].
+- **2026-12-22, where photos are kept.** `PhotoWiring.device` keeps downloaded photos under
+  `DiskPhotoCache.defaultDirectory` (`Caches/Photos`), across launches and sessions. `PhotoWiring.mock` keeps them
+  in a folder of its own under the temporary directory, named anew for each wiring
+  (`AppConfig.Media.mockCacheDirectoryPrefix` and a new UUID), so the mock world's drawn
+  photos never reach the device's cache; nothing removes the folder, which is the temporary directory's to
+  clear. Both prepare through `ImagePhotoPreparer`; only the fetcher and the
+  uploader differ [`lily/App/AppDependencies+Photos.swift:PhotoWiring.device(logger:)`, `PhotoWiring.mock(store:mockPicker:logger:)`].
+- **2026-12-22, the stand-in pick.** `standInPick` is `nil` on the device wiring and in a mock run without
+  `-mock-attachment-picker`. With the argument it answers a drawn portrait whose seed counts the picks, so photos
+  picked one after the other can be told apart; the two photo models read it at the tap that would open the
+  library [`lily/App/AppDependencies+Photos.swift:PhotoWiring.standInPicker()`].
+- **2026-12-22, one loader, in the environment.** `photos` is built once in the designated `init`, and the root
+  hands its loader to every view below it, sheets included, since the write stands above the modifiers that
+  present them. A view outside the root (a preview) has no loader and draws the initials
+  [`lily/App/AppDependencies.swift:AppDependencies.photos`, `lily/App/AppRootView.swift:AppRootView.body`].
+- **2026-12-22, who is offered photos.** `offersPhotos` is `me.photosEnabled`: false until `GET /api/me` has
+  answered for the caller and against a backend without the bucket, and with it there is no camera mark on the
+  profile's circle, no Photos row on the coach profile editor and no photos step in the become-a-coach flow (the
+  wizard model is handed no photos model). Drawing a photo someone has is not behind it
+  [`lily/App/AppDependencies+Profile.swift:AppDependencies.offersPhotos`,
+  `lily/App/AppDependencies+CoachDoors.swift`].
+- **2026-12-22, two models for a coach's photos.** `coachPhotos` is one `CoachPhotosModel` for the app's lifetime
+  over the own-coach store, so an upload goes on while its page is left and is seen when the page is opened
+  again; the Coaches stack's photos page and the library and camera pages over it read the same one. The
+  become-a-coach flow gets a model of its own that defers adding (`defersAdding: true`), since there is no coach
+  to add to until the flow has stored one. Both write through `coachPhotoWriter`, which is the own-coach store
+  [`lily/App/AppDependencies.swift:AppDependencies.coachPhotos`,
+  `lily/App/AppDependencies+CoachPhotos.swift:AppDependencies.makeCoachPhotosModel(defersAdding:)`].
+- **2026-12-22, what is on its way goes with the session.** `coachPhotos` outlives its page but not its caller:
+  it is registered with the session's observers, so the pictures still uploading when a session ends are given up
+  and never join the next caller's coach. The flow's model is not registered; the wizard model gives its
+  pictures up when the flow is left
+  [`lily/App/AppDependencies.swift:AppDependencies.finishWiring(recorder:expiry:)`,
+  `lily/Features/Coaches/ViewModels/CoachPhotosModel.swift:CoachPhotosModel.sessionDidEnd()`].
+- **2026-12-22, the account's photo and the coach's circle.** A coach's circle is their account's photo, so a
+  photo the caller sets or removes marks the own-coach store stale, as a rename does, and the coach is read again
+  when next shown [`lily/App/AppDependencies+Coaches.swift`,
+  `lily/Features/Profile/State/ProfileStore.swift:ProfileStore.onPhotoChanged`].
 
 ## Side Effects
 
@@ -1347,6 +1442,12 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
   [`lily/App/AppDependencies.swift:AppDependencies.finishWiring`,
   `lily/App/AppDependencies+Premium.swift:PremiumWiring.mock(identity:logger:scene:)`,
   `lily/App/AppRootView.swift:AppRootView.showProfileAfterWelcome()`].
+- **2026-12-22, photos.** Building `AppDependencies` makes the photo loader, its disk cache (no file is touched
+  until a photo is stored or looked up) and, on the device wiring, two `URLSession`s: an ephemeral one for
+  downloads and the photo uploader's own upload session. `finishWiring` reads `coachPhotos`, so the model is made
+  with the root, after the lazy `coaches` it writes with. The root's photo code logs nothing; the lines are the
+  loader's, the cache's, the uploader's and the models'
+  [`lily/App/AppDependencies.swift:AppDependencies.init`, `lily/App/AppDependencies+Photos.swift:PhotoDependencies.init(wiring:logger:)`].
 
 ## Verification
 
@@ -1722,3 +1823,30 @@ and the three doors other screens take (`shellPremium`, `premiumDeletionNote`, `
   `PremiumWelcomeTests.aSubscriptionMadeElsewhereDropsTheOfferKeptForTheNextLaunch`), `ShellCommands.isCovered`,
   that `finishWiring` starts `listen()` under the flag, that the welcome and the moments are session observers,
   and `AppRootView`'s `showsEntryPage`; no walk taps a member's card.
+- **2026-12-22, photos.** No suite under `lilyTests/App` builds the root for photos: `PhotoWiring`,
+  `PhotoDependencies.init(wiring:logger:)`, `offersPhotos`, `makeProfilePhotoModel()`,
+  `makeCoachPhotosModel(defersAdding:)`, the stand-in pick, the environment write, `coachPhotos` standing among
+  the session observers and `onPhotoChanged` marking the coach stale are not pinned by a unit test (the model's
+  own end of a session is, in `CoachPhotosModelTests.whatIsOnItsWayGoesWithTheSession`, and the store's telling
+  in `ProfilePhotoTests.aPhotoSetOrRemovedIsToldOnce`). What they wire is pinned over doubles (`lilyTests/Support/PhotoDoubles.swift`): the loader and the cache
+  in `lilyTests/Media/PhotoCacheAndLoaderTests`, the profile's side in `lilyTests/Profile/ProfilePhotoTests` and
+  `ProfilePhotoModelTests`, the coach's in `lilyTests/Coaches/CoachPhotoWritesTests` (with
+  `MockCoachPhotoRulesTests`), `CoachPhotosModelTests` and `CoachWizardPhotosTests`, and that a mock reads
+  the caller's photo off the bucket it is handed in `ProfilePhotoTests.theMockKeepsTheBackendsRules`,
+  `MockCoachPhotoRulesTests.theWorldsCoachesWearDrawnPhotosAndTheCircleIsTheAccounts` and
+  `lilyTests/Media/MockPhotoWorldTests` (a roster read off the bucket at the ask, and an id in `withoutPhoto`
+  wearing none; that `Repositories.mock` hands every mock the same bucket, and names the deleted account to it,
+  is not). The
+  root's own wiring is walked on a simulator, on the mock set with `-mock-attachment-picker`:
+  `lilyUITests/LilyProfileTests+Photo.swift` (the camera mark, the photo page, the stand-in pick framed and set),
+  `lilyUITests/LilyCoachSetupTests+Photos.swift` (the app-lifetime model behind the editor's row, and the flow's
+  own model, whose picture is the new coach's cover) and `lilyUITests/LilyCoachesTests+Photos.swift` (photos
+  drawn through the loader in the environment). That nothing is offered against a backend without the bucket is
+  seen in no test: every mock run answers `photosEnabled: true`. The moderation mock's `people` (the follow-up of
+  the same day) is pinned since its review by
+  `lilyTests/App/AppDependenciesPeopleTests.theMockProfilesFollowTheMockRostersAndConversationsReachMine`: on
+  the root's mock set Marta's profile carries a photo and offers its report, the root's moderation repository
+  takes that report, and a report of the caller's own photo throws `.reportFailed`, which a mock without
+  `people` would take. The walk that sends a report through the root's set
+  (`lilyUITests/LilyProfileTests+Photo.swift`, `testAnotherPersonsPhotoIsReportedFromTheirProfile`) would pass
+  either way.

@@ -7,6 +7,8 @@ nonisolated struct EventParticipant: Identifiable, Hashable, Codable, Sendable {
     let displayName: String
     let joinedAt: Date
     let isHost: Bool
+    /// Their photo; absent when they have none.
+    var avatar: RemotePhoto?
 
     var id: String { userId }
 }

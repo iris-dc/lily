@@ -29,6 +29,13 @@ nonisolated extension AppConfig {
     }
 }
 
+nonisolated extension AppConfig.API.Paths {
+    /// `PUT` makes an uploaded photo the caller's, `DELETE` removes it.
+    static let profileAvatar = "\(profile)/avatar"
+    /// `POST` asks for a presigned upload ticket for a profile photo.
+    static let profileAvatarUploads = "\(profileAvatar)/uploads"
+}
+
 nonisolated extension AppConfig.LaunchArguments {
     /// Makes the mock repositories serve deleted-flagged fixtures (a chat message whose sender is deleted, a past
     /// game hosted by a deleted user, a tournament entry of one, and the two inbox notices another account's deletion

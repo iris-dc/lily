@@ -50,6 +50,8 @@ nonisolated extension DesignTokens.Layout {
     static let stripBadgeSize: CGFloat = 22
     /// How far a picture in the viewer may be zoomed in.
     static let viewerMaxZoom: CGFloat = 4
+    /// The scale under which a photo let go of counts as not magnified and goes back to its own size.
+    static let viewerZoomRest: CGFloat = 1.1
     /// How far up or down the viewer is dragged, the throw included, before letting go closes it.
     static let viewerDismissDistance: CGFloat = 140
     /// How far up or down the dragged picture has gone when the black behind it has faded out, showing the chat.

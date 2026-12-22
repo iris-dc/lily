@@ -24,8 +24,15 @@ struct ProfileCornerButton: ToolbarContent {
             } label: {
                 AvatarCircle(initials: initials ?? "",
                              systemImage: initials == nil ? DesignTokens.Symbols.profile : nil,
-                             size: DesignTokens.Layout.profileCornerSize)
+                             size: DesignTokens.Layout.profileCornerSize,
+                             photo: dependencies.sessionController.state.isSignedIn ? dependencies.profile.avatar : nil)
+                    // A plain button is as large as its label: the circle stands in a finger's worth of room.
+                    .frame(width: DesignTokens.Layout.controlHeight, height: DesignTokens.Layout.controlHeight)
+                    .contentShape(.rect)
             }
+            // A plain button is always the bar's custom view: a bar button of the system's own is laid out by what
+            // its label holds, and stood 10 pt further in once the label held a photo.
+            .buttonStyle(.plain)
             // The hidden capsule keeps its content inset, which held the circle off the large titles' leading margin.
             .padding(.leading, -DesignTokens.Layout.profileCornerCapsuleInset)
             .accessibilityLabel(AppBranding.profileTitle)

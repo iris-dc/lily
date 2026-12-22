@@ -13,4 +13,11 @@ protocol ProfileRepository {
     /// `PUT /api/profile` with the interests alone, replacing the stored ones; an empty list is the answer "none". The
     /// answer carries them as stored (each once, in the backend's order).
     func updateInterests(_ interests: [EventType]) async throws -> Profile
+    /// `POST /api/profile/avatar/uploads`: where to PUT a profile photo and its small copy.
+    func requestAvatarUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket
+    /// `PUT /api/profile/avatar`: the uploaded photo becomes the caller's; the answer carries it. A repeat with the
+    /// same upload answers the profile as stored.
+    func setAvatar(uploadID: String) async throws -> Profile
+    /// `DELETE /api/profile/avatar`; the answer carries no photo, and so does a repeat.
+    func removeAvatar() async throws -> Profile
 }

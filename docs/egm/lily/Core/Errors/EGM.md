@@ -27,6 +27,11 @@ Since 2026-12-19 (iskra Premium) `AppError` has 147 cases: one more, `premium(Pr
 `isCancellation(_:)` moved to `AppError+Wrapping.swift` (new), unchanged, the enum's file being at its length
 limit.
 
+Since 2026-12-22 (photos, `docs/notes/photos.md`) `AppError` has 148 cases: one more, `photo(PhotoFailure)`, whose
+payload (`PhotoFailure.swift`, new) tells a photo's nine failures apart (eight until the same day's follow-up
+added `gone`, a reported photo that is no longer shown), with their copy in
+`ErrorMessageMapper+Photos.swift` (new), reached at the end of the people arm's chain after Premium's.
+
 ## Interface
 
 - `AppError` (`lily/Core/Errors/AppError.swift:AppError`): `nonisolated enum: Error, Equatable, Sendable`, one flat case list:
@@ -139,6 +144,39 @@ limit.
   `purchaseFailed` that nothing was charged; `nothingToRestore` reads "Nothing to restore" over "This Apple
   account holds no Premium bought for this iskra account."; each of the six has a title of its own, and a
   purchase the caller closed is no error and never arrives.
+- `AppError.photo(PhotoFailure)` (2026-12-22; `lily/Core/Errors/AppError.swift:photo`,
+  `lily/Core/Errors/PhotoFailure.swift:PhotoFailure`): one case for a profile photo and a coach's photos, the
+  enum's 148th, told apart by its payload, a `nonisolated enum: Equatable, Sendable, CaseIterable` of nine
+  (eight until the same day's follow-up added `gone`):
+  `disabled` (the backend runs without a place for photos, `PHOTOS_DISABLED`; `GET /api/me` says so too and the
+  ways in hide), `tooLarge` (over its cap after the device prepared it, or the backend measured it so,
+  `PHOTO_TOO_LARGE`), `notAPicture` (not a picture the device can read, or not one the backend takes,
+  `PHOTO_NOT_ALLOWED`), `notFound` (the upload the write names is not in the bucket, `PHOTO_NOT_FOUND`: it
+  expired or never arrived), `gone` (the photo a report names is no longer shown: `PHOTO_NOT_FOUND` answered to
+  a report, which the moderation repository rethrows as this,
+  [Groups Implementations](../../Features/Groups/Implementations/EGM.md); never the mapping of a code),
+  `limitReached` (the coach holds as many photos as one may, `PHOTO_LIMIT_REACHED`),
+  `uploadFailed` (the ticket, the upload itself or the write that names it failed for a reason without a code;
+  another try asks for a new ticket), `updateFailed` (a removal or a change of order failed for a reason without
+  a code) and `notAllAdded` (the coach is stored and some of the photos picked in the become-a-coach flow could
+  not be added; reported by `CoachPhotosModel.addReady()`, never thrown by a boundary).
+  `static func isExpected(_ error: any Error) -> Bool`, in a `nonisolated extension`, is whether an error is a
+  refusal the screen expects: `.photo` with `tooLarge`, `notAPicture`, `disabled`, `limitReached` or, since the
+  follow-up, `gone` (a reported photo taken down meanwhile). Any other
+  failure of a photo, and any error that is no `.photo`, is a fault. The two photo models read it to log a failed
+  upload at warning or at error, and the report sheet's view model a failed report
+  (`lily/Core/Errors/PhotoFailure.swift:PhotoFailure.isExpected(_:)`,
+  `lily/Features/Groups/ViewModels/ReportViewModel.swift:ReportViewModel.submit`). Copy:
+  `ErrorMessageMapper.photoMessage(for:)` (`lily/Core/Errors/ErrorMessageMapper+Photos.swift`), chained from
+  `premiumMessage(for:)`, whose guard hands on whatever is not Premium's, so the chain is `peopleMessage ->
+  groupChatMessage -> accountMessage -> premiumMessage -> photoMessage`; `.photo` rides the people arm of
+  `message(for:)`. `photoMessage(for:)` unwraps the payload (anything else is the generic copy) and a private
+  `message(for: PhotoFailure)` switches over the nine with no `default`: a new failure does not compile until it
+  has copy. The titles: "Photos aren't available right now", "This photo is too large", "Couldn't read this
+  photo", "Couldn't add your photo" (over "The upload didn't arrive. Please try again."), "This photo is no
+  longer here" (over "It was removed or replaced.", for `gone`), "That's the most photos
+  you can have" (over "Remove one to add another."), "Couldn't upload your photo", "Couldn't update your photos"
+  and "Some photos weren't added" (over "You can add them from your coach profile.").
 - `ErrorMessage` (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessage`): `nonisolated struct: Equatable, Sendable`;
   `title`, `body`.
 - `ErrorMessageMapper` (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper`): `nonisolated enum`;
@@ -173,7 +211,7 @@ limit.
 ## Invariants
 
 - `message(for:)` is an exhaustive `switch` over all 146 cases (147 since 2026-12-19, `.premium` named once in
-  the people arm, whatever its payload; 137 until Phase 4 of 2026-12-12, 134 until that
+  the people arm, whatever its payload; 148 since 2026-12-22, `.photo` named once beside it; 137 until Phase 4 of 2026-12-12, 134 until that
   day) with no `default`, so a new
   `AppError` case that is not
   routed is a compile error; `.network`, `.rateLimited`, `.requestTooLarge` and `.unknown` go to `transportMessage(for:)`
@@ -363,3 +401,21 @@ limit.
   `aClaimThatFailedWithoutAReasonIsAnActivationFailure`), and `.nothingToRestore` with its one reporter,
   `PaywallViewModelTests.restoringWelcomesAMemberBackAndTellsAnyoneElseThereWasNothing`
   (`lilyTests/Premium`). No test reads a title or a body of `premiumMessage(for:)` by its words.
+- A photo's case and copy (2026-12-22): `AppErrorCases.all` lists `.photo` once per payload, built from
+  `PhotoFailure.allCases` (nine entries since the same day's follow-up, `gone` having joined by itself; eight
+  before), and its exhaustive `listed(_:)`
+  names the case once (`lilyTests/Errors/AppErrorCases.swift`), so `AppErrorCasesTests.everyCaseIsListedOnce` and
+  `ErrorMessageMapperTests.everyErrorHasCopy` hold each of the nine to copy that is not the generic one;
+  `BackendErrorCodeTests` holds the five codes to their payloads and to copy of their own
+  ([`../Networking/EGM.md`](../Networking/EGM.md)). `PhotoFailure.isExpected(_:)` is pinned by
+  `lilyTests/Media/MockPhotoWorldTests.expectedPhotoRefusalsAreToldApartFromFaults`: since the follow-up the
+  expected ones are read off `PhotoFailure.allCases` and are exactly `disabled`, `tooLarge`, `notAPicture`,
+  `gone` and `limitReached`, with `uploadFailed` and `.network` named as faults. Which failure a route or a step answers is pinned with its
+  owner: `lilyTests/Media/PhotoEncodingTests` (`.notAPicture`, `.tooLarge`), `lilyTests/Media/PhotoWireTests`
+  (`.uploadFailed` for a refused PUT), `lilyTests/Profile/ProfilePhotoTests` and
+  `lilyTests/Coaches/CoachPhotoWritesTests` with `MockCoachPhotoRulesTests` (the routes' fallbacks, `.limitReached`,
+  `.notFound`), and `.notAllAdded` with its one reporter, `lilyTests/Coaches/CoachPhotosModelTests`
+  (`inTheFlowAPictureThatDidNotMakeItIsToldOnceWithTheLot`), and `.gone` with the report
+  (`lilyTests/Media/PhotoReportTests.aPhotoTakenDownBeforeTheReportIsToldAsGone`, which also reads its title and
+  body by their words, the one copy of `photoMessage(for:)` a test reads so; `aGonePhotoReachesThePopupAndLogsAtWarning`
+  for the level it is logged at).

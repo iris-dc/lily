@@ -11,6 +11,8 @@ struct PersonRow<Badge: View>: View {
     let identifier: String
     /// The person's account was deleted; absent (the rosters carry no flag) reads as not deleted.
     var deleted: Bool?
+    /// Their photo, when they have one.
+    var photo: RemotePhoto?
     @ViewBuilder var badge: () -> Badge
 
     var body: some View {
@@ -34,7 +36,7 @@ struct PersonRow<Badge: View>: View {
             if isDeleted {
                 AvatarCircle(systemImage: Tombstone.symbol, size: DesignTokens.Layout.avatarMedium, tint: .secondary)
             } else {
-                AvatarCircle(initials: displayName.initials, size: DesignTokens.Layout.avatarMedium)
+                AvatarCircle(initials: displayName.initials, size: DesignTokens.Layout.avatarMedium, photo: photo)
             }
             Text(AppBranding.People.name(Tombstone.displayName(displayName, deleted: deleted), isSelf: isSelf))
                 .font(.body)

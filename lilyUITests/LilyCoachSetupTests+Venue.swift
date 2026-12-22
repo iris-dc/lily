@@ -31,6 +31,7 @@ extension LilyCoachSetupTests {
         tapNext()
         waitForWizardStep("When do you coach?")
         tapNext()
+        passThePhotosStep()
 
         waitForWizardStep(CoachDoorIDs.previewTitle)
         let agreed = app.descendants(matching: .any)[CoachVenueIDs.pagePlaceAgreed]
@@ -77,7 +78,7 @@ extension LilyCoachSetupTests {
 
     /// The offers page: one offer added on its editor, then on to the place.
     @MainActor
-    private func addAnOfferAndGoOn() {
+    func addAnOfferAndGoOn() {
         waitForWizardStep("What do you offer?")
         tapAfterScrolling(app.buttons[CoachingIDs.offerAdd])
         XCTAssertTrue(app.navigationBars["New offer"].waitForExistence(timeout: 5), "Add offer opens the editor")

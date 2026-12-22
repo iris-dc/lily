@@ -283,5 +283,7 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case notYourPack
     /// Premium's failures, told apart by `PremiumFailure`.
     case premium(PremiumFailure)
+    /// A photo's failures, told apart by `PhotoFailure`.
+    case photo(PhotoFailure)
     case unknown
 }

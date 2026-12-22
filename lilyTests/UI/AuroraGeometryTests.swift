@@ -104,6 +104,31 @@ struct AuroraGeometryTests {
         #expect(AuroraPalette.roles.filter { $0 == .core }.count == 1)
     }
 
+    /// Content stands under one glow from the top: the core on the top edge, left of the middle, the lower half
+    /// plain surface, and the ripple still breathing on the core alone.
+    @Test func theContentLayoutGlowsFromTheTopOnly() {
+        let roles = AuroraPalette.roles(for: .content)
+        let size = AuroraGeometry.gridSize
+        #expect(roles.count == size * size && AuroraPalette.roles(for: .landing) == AuroraPalette.roles)
+        #expect(roles.firstIndex(of: .core) == 1 && roles.filter { $0 == .core }.count == 1)
+        #expect(roles.dropFirst(size * 2).allSatisfy { $0 == .surface }, "the lower half is plain: nothing glows behind the bars")
+        #expect(AuroraPalette.massOpacity(.full) > AuroraPalette.massOpacity(.dense))
+        #expect(AuroraGeometry.cellIntensities(at: 2, layout: .content).count == size * size)
+    }
+
+    /// Text stands on the content glow, so it takes a part of the ripple only: no cell swells past the part.
+    @Test func theContentGlowStaysNearTheBrightnessItWasJudgedAt() {
+        let tokens = DesignTokens.Aurora.self
+        let swing = (tokens.rippleSwing + tokens.rippleCrossSwing) * tokens.contentSwing
+        let ceiling = (1 + swing) * (1 + tokens.glowSwing * tokens.contentSwing) + 0.0001
+        for t in stride(from: 0.0, through: sampleWindow, by: sampleStep) {
+            let cells = AuroraGeometry.cellIntensities(at: t, layout: .content)
+            #expect(cells.allSatisfy { $0 <= ceiling && $0 >= 2 - ceiling })
+        }
+        // The breath is the core's alone: a mass cell swells by the ripple's part and no more.
+        #expect(ceiling < 1.3 && tokens.massFull * (1 + swing) < 1, "the mass beside the core never clips")
+    }
+
     /// Only the red lights the screen: every cell is the surface, the maroon mass or the core.
     @Test func bottomLeftCornerIsSurface() {
         let bottomLeft = AuroraGeometry.gridSize * (AuroraGeometry.gridSize - 1)

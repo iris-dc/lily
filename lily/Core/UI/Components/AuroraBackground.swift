@@ -7,6 +7,7 @@ import SwiftUI
 /// UI tests' launch argument).
 struct AuroraBackground: View {
     var intensity: Double = 1
+    var layout: AuroraLayout = .landing
 
     @Environment(\.motion) private var motion
     @Environment(\.auroraFrozen) private var auroraFrozen
@@ -36,7 +37,8 @@ struct AuroraBackground: View {
         MeshGradient(width: AuroraGeometry.gridSize,
                      height: AuroraGeometry.gridSize,
                      points: AuroraGeometry.points(at: time),
-                     colors: LilyTheme.auroraColors(intensities: AuroraGeometry.cellIntensities(at: time)),
+                     colors: LilyTheme.auroraColors(intensities: AuroraGeometry.cellIntensities(at: time, layout: layout),
+                                                    layout: layout),
                      smoothsColors: DesignTokens.Aurora.smoothsColors)
     }
 }

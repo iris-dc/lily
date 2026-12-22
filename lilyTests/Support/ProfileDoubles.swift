@@ -13,6 +13,13 @@ final class FakeProfileRepository: ProfileRepository, HoldsRequests {
     private(set) var updatedNames: [String] = []
     private(set) var updatedBios: [String] = []
     private(set) var updatedInterests: [[EventType]] = []
+    /// The photo routes: the tickets asked, the uploads made the caller's photo, and the removals.
+    var ticketResult: Result<PhotoUploadTicket, any Error> = .success(.fixture())
+    private(set) var ticketRequests: [PhotoUploadRequest] = []
+    private(set) var avatarUploadIDs: [String] = []
+    private(set) var avatarRemovals = 0
+    /// What the next removals are refused with, one each.
+    var removalRefusals: [AppError] = []
 
     func profile() async throws -> Profile {
         profileCallCount += 1
@@ -42,6 +49,28 @@ final class FakeProfileRepository: ProfileRepository, HoldsRequests {
         if let updateResult { return try updateResult.get() }
         return .fixture(interests: interests)
     }
+
+    func requestAvatarUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket {
+        ticketRequests.append(request)
+        return try ticketResult.get()
+    }
+
+    /// Without a scripted answer the upload comes back as the photo, at the address the backend would give it.
+    func setAvatar(uploadID: String) async throws -> Profile {
+        avatarUploadIDs.append(uploadID)
+        try await hold.waitOrThrow()
+        if let updateResult { return try updateResult.get() }
+        return .fixture(avatar: .fixture(uploadID))
+    }
+
+    /// A scripted refusal answers the first removals in order; then the scripted answer, or the profile bare.
+    func removeAvatar() async throws -> Profile {
+        avatarRemovals += 1
+        try await hold.waitOrThrow()
+        if !removalRefusals.isEmpty { throw removalRefusals.removeFirst() }
+        if let updateResult { return try updateResult.get() }
+        return .fixture()
+    }
 }
 
 extension Profile {
@@ -51,8 +80,9 @@ extension Profile {
                         displayName: String = AppConfig.DisplayName.backendDefault,
                         createdAt: Date = Date(timeIntervalSince1970: 1_757_584_800),
                         bio: String? = nil,
-                        interests: [EventType]? = nil) -> Profile {
-        Profile(userId: userId, displayName: displayName, createdAt: createdAt, bio: bio, interests: interests)
+                        interests: [EventType]? = nil,
+                        avatar: RemotePhoto? = nil) -> Profile {
+        Profile(userId: userId, displayName: displayName, createdAt: createdAt, bio: bio, interests: interests, avatar: avatar)
     }
 }
 

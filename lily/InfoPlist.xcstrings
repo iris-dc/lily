@@ -31,43 +31,43 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iskra uses the camera to take photos for your chats."
+            "value": "iskra uses the camera to take photos for your chats and your profile."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "iskra usa la cámara para hacer fotos para tus chats."
+            "value": "iskra usa la cámara para hacer fotos para tus chats y tu perfil."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "iskra utilise l’appareil photo pour prendre des photos pour vos discussions."
+            "value": "iskra utilise l’appareil photo pour prendre des photos pour vos discussions et votre profil."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "iskra używa aparatu, aby robić zdjęcia do Twoich czatów."
+            "value": "iskra używa aparatu, aby robić zdjęcia do Twoich czatów i profilu."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "A iskra usa a câmera para tirar fotos para as suas conversas."
+            "value": "A iskra usa a câmera para tirar fotos para as suas conversas e o seu perfil."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "iskra использует камеру, чтобы снимать фото для ваших чатов."
+            "value": "iskra использует камеру, чтобы снимать фото для ваших чатов и профиля."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "iskra використовує камеру, щоб робити фото для ваших чатів."
+            "value": "iskra використовує камеру, щоб робити фото для ваших чатів і профілю."
           }
         }
       }

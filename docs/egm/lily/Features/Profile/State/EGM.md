@@ -35,6 +35,14 @@ while the caller who renamed is still the caller.
   `updateInterests(to:) async throws -> Profile`, `sessionDidEnd()`; private `Write` (a write's log words),
   `write(_:landed:send:)`, `settled(_:despite:landed:)`, `keep(_:for:)`, `interestsWrites` (a `SlotGate(limit: 1)`,
   `lily/Core/Concurrency`).
+- Since 2026-12-22 an extension file holds the caller's photo
+  `[lily/Features/Profile/State/ProfileStore+Photo.swift:ProfileStore]`: `var avatar: RemotePhoto?`
+  (`profile?.avatar`), `func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket`,
+  `func setPhoto(uploadID: String) async throws -> Profile` and `func removePhoto() async throws -> Profile`. For
+  that file `repository`, `identity`, `logger`, `Write` and `write(_:landed:send:)` are internal where they were
+  private; nothing outside the store's two files calls them. The store itself has one more stored member,
+  `@ObservationIgnored var onPhotoChanged: (@MainActor () -> Void)?`, beside `onRenamed`
+  `[lily/Features/Profile/State/ProfileStore.swift:ProfileStore.onPhotoChanged]`.
 
 ## Invariants
 
@@ -97,6 +105,30 @@ while the caller who renamed is still the caller.
   answers the default; `sessionDidEnd` clears the profile
   and the user it was loaded for `[lily/Features/Profile/State/ProfileStore.swift:ProfileStore]`,
   `[lily/Features/Profile/State/ProfileStore.swift:chosenName]`.
+- The photo's two writes (2026-12-22) go through `write(_:landed:send:)` like every write of the profile: the
+  answer becomes the store's and the snapshot's only while the caller who asked is still the caller, and a failure
+  that leaves the outcome unknown is settled by reading the profile back. For a photo those failures are
+  `.network` and the routes' two fallbacks, `.photo(.uploadFailed)` and `.photo(.updateFailed)`; a failure the
+  backend names (`.photo(.notFound)`, `.photo(.tooLarge)`, `.photo(.disabled)`, ...) is a refusal and is never
+  read back. `setPhoto(uploadID:)` counts as landed when the read-back's photo address has a file name that begins
+  with the upload's id (the backend names a stored photo by its upload), `removePhoto()` when the read-back has
+  no photo. Two devices setting a photo at once is a race the backend names: `setPhoto` tries once more
+  (`LostRace.attemptTwice` after `AppConfig.API.tryAgainDelay`). Since the last review of 2026-12-22
+  `removePhoto()` repeats a `TRY_AGAIN` once the same way: the backend takes a photo's objects out of storage
+  before it forgets the photo and answers `409 TRY_AGAIN` when storage did not answer; a second one is thrown to
+  the caller as `.tryAgain`. `requestPhotoUpload` is a plain pass to the
+  repository: a ticket changes nothing the store holds. Neither write calls `onRenamed`. Each calls
+  `onPhotoChanged`, when set, once the write landed and only while the caller who asked is still the caller
+  (`notePhotoChanged(for:)`): a write that throws tells nobody, and an answer for someone who signed out
+  meanwhile makes nothing of another caller's stale. The composition root sets it to mark the caller's own coach
+  stale, since a coach's circle is the account's photo ([App](../../../App/EGM.md))
+  `[lily/Features/Profile/State/ProfileStore+Photo.swift:notePhotoChanged]`,
+  `[lily/Features/Profile/State/ProfileStore+Photo.swift:setPhoto]`,
+  `[lily/Features/Profile/State/ProfileStore+Photo.swift:removePhoto]`,
+  `[lily/Features/Profile/State/ProfileStore.swift:write]`,
+  `[lily/Features/Profile/State/ProfileStore.swift:AppError.leavesWriteOutcomeUnknown]`.
+- A profile put back under the default name by `noteNameIsUnset()` keeps its photo (2026-12-22)
+  `[lily/Features/Profile/State/ProfileStore.swift:noteNameIsUnset]`.
 
 ## Side Effects
 
@@ -115,6 +147,16 @@ while the caller who renamed is still the caller.
   load and a write that did not land; `.cache` debug for a reused profile, a dropped answer (two lines: `isStillCaller`'s
   "Profile answer for a previous caller dropped" and "Profile answer superseded by a write; dropped") and the clear on
   sign-out `[lily/Features/Profile/State/ProfileStore.swift:ProfileStore]`.
+- The photo (2026-12-22): `requestAvatarUpload(_:)`, `setAvatar(uploadID:)` and `removeAvatar()` through the
+  repository, `profile()` on a read-back, and a snapshot `save` with every kept answer. Logging under `.auth`, the
+  user's id only and never an address: info "Profile photo set for user" and "Profile photo removed for user",
+  info "Photo update landed despite" and "Photo removal landed despite", debug "Photo update did not land
+  despite" (and the removal's), warning "Could not check whether the photo update landed after" (and the
+  removal's), and `LostRace`'s info "Photo update lost a race; retrying once" (and, since the last review of
+  that day, "Photo removal lost a race; retrying once", with a second `removeAvatar()` after
+  `AppConfig.API.tryAgainDelay`). `onPhotoChanged`, when set, is
+  called on the main actor after every photo set or removed that landed for the caller who asked
+  `[lily/Features/Profile/State/ProfileStore+Photo.swift:setPhoto]`, `[lily/Features/Profile/State/ProfileStore+Photo.swift:removePhoto]`.
 
 ## Verification
 
@@ -138,3 +180,16 @@ while the caller who renamed is still the caller.
   (`noteNameIsUnset()`: the store held a name the repository had set back, and reads the default after the
   refused save) and `aRenameOnProfileReachesTheOwnCoachStore` (`onRenamed` is wired and called once by a
   rename). No test holds that a rename settled by reading the profile back calls `onRenamed`.
+- The photo (2026-12-22), `lilyTests/Profile/ProfilePhotoTests.swift`:
+  `aSetPhotoBecomesTheStoresAndTheNextLaunchsFirstFrame` (the store's `avatar`, the snapshot, one info line
+  holding "Profile photo set" and the user's id, and no line holding an address),
+  `aLostAnswerIsReadBackAndRecognisedByTheUploadsID(stored:lands:)` (the fallback read back: landed when the
+  stored photo's address carries the upload's id, with one "Photo update landed despite", and thrown when it
+  carries another), `aPhotoSetOrRemovedIsToldOnce` (`onPhotoChanged` once for a photo set, once for one removed,
+  and not for a refused write), `aRefusalIsNotReadBack` (`.photo(.notFound)` reads nothing back),
+  `aRemovalLeavesNoPhoto`, `aRenameKeepsThePhoto` and, since the last review of that day,
+  `aRemovalToldToTryAgainIsRepeatedOnce` (a removal refused once with `.tryAgain` is sent again and leaves no
+  photo, two sends; refused twice it throws `.tryAgain` after two sends, not more), over
+  `FakeProfileRepository.removalRefusals` (`lilyTests/Support/ProfileDoubles.swift`).
+  Not pinned: the one repeat of a `setPhoto` that lost a race, a removal's lost answer, and an answer that arrives
+  for a caller who signed out meanwhile (neither that it is dropped nor that `onPhotoChanged` stays silent).

@@ -124,7 +124,8 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `LostRace`, `LostAnswer`), `Auth`, `Realtime`, `Navigation` (`AppNavigation`, `PlaceKeeping`, `AssociatedLink`, the tab paths),
   `Changes` (`ContentFreshness`, `StoreLoader`, `ChangeTracker`, `ListSnapshotStore`, `AppStays`), `Concurrency` (`SingleFlight`,
   `Deadline`, `HeadStart`, `SlotGate`, `DetachedWork`, `Sleep`, `MomentaryFlag`), `Localization` (`localized(_:)`, `AppLocale`,
-  `LanguageStore`), `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Errors` (`AppError`, `ErrorCenter`,
+  `LanguageStore`), `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Media` (`RemotePhoto`, `PhotoSpec`, the preparer, uploader,
+  cache and loader of stored photos, `RemotePhotoView`, the crop, library, camera and viewer pages), `Errors` (`AppError`, `ErrorCenter`,
   `ErrorMessageMapper` + its per-area files), `Logging`, `Validation` (`CredentialsValidator`, `String.wireLength`,
   `String.codePointCount`, `String.matchesWhole`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
   `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `CalendarEditing`), `Foundation` (`String.trimmed` and
@@ -335,5 +336,7 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
 - `profile-and-feedback.md`: the contact form, the interests page and when it is due.
 - `premium.md`: the subscription through Apple In-App Purchase, the account token, claims and who is Premium, the
   offer (what Premium adds, plans, welcome), where it comes up, the mark, the local StoreKit test store, what shipping needs.
+- `photos.md`: profile photos and a coach's photos: sizes, the upload through a ticket, delivery by address and the
+  cache, where people's photos are drawn, the page of ten places, the cover, the mock world's bucket.
 - `deep-review-2026-10.md`: the October 2026 review passes, cluster by cluster (what moved where and why).
 - `folder-layout.md`: the full folder tree with a line per file group.

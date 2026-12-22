@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Initials (or a glyph) in a tinted circle: the profile's avatar, a group's mark in its row, a member's in the roster,
-/// a game's or a tournament's sport. The diameter comes from `DesignTokens.Layout.avatarSmall` / `avatarMedium` /
+/// a game's or a tournament's sport. A person who has a photo is drawn with it over the initials, which stay
+/// until it arrives and when it cannot be had. The diameter comes from `DesignTokens.Layout.avatarSmall` / `avatarMedium` /
 /// `avatarSize`; a glyph takes the tint's font and colour.
 ///
 /// The tint is a meaning: accent for a person (profiles, rosters, invitees), secondary for a mark (groups, the inbox's
@@ -21,6 +22,9 @@ struct AvatarCircle: View {
     var systemImage: String?
     var size: CGFloat = DesignTokens.Layout.avatarSize
     var tint: Tint = .accent
+    /// The person's photo, drawn over the initials once the loader has it.
+    var photo: RemotePhoto?
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         Group {
@@ -35,7 +39,19 @@ struct AvatarCircle: View {
         }
         .frame(width: size, height: size)
         .modifier(AvatarSurface(tint: tint))
+        .overlay {
+            if let photo {
+                // A photo covers the glass and its edge: its rim parts it from a neighbour in a stack.
+                RemotePhotoView(photo: photo, variant: photoVariant, side: size, rimmed: true)
+                    .clipShape(.circle)
+            }
+        }
         .accessibilityHidden(true)
+    }
+
+    /// The small copy wherever it has the pixels the circle shows; the photo itself for a larger circle.
+    private var photoVariant: RemotePhoto.Variant {
+        size * displayScale > CGFloat(AppConfig.Media.avatarThumbnailDimension) ? .full : .thumb
     }
 
     private var glyphFont: Font {

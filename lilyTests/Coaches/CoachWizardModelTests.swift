@@ -168,7 +168,7 @@ struct CoachWizardModelTests {
     /// issues in the order the pages ask.
     @Test func everyIssueHasAStepOfTheWalkAndAMessage() {
         for issue in CoachDraft.Issue.allCases {
-            #expect(CoachWizardStep.walk.contains(CoachWizardStep.owning(issue)), "\(issue)")
+            #expect(CoachWizardStep.walk(photos: false).contains(CoachWizardStep.owning(issue)), "\(issue)")
             #expect(!AppBranding.Coaches.Become.message(for: issue).isEmpty, "\(issue)")
         }
         let owners = CoachDraft(timeZone: .gmt).issues.map(CoachWizardStep.owning)

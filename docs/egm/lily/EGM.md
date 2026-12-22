@@ -49,7 +49,9 @@ Everything runs without AWS credentials behind the mock set that
   `static func` through `localized(_:)`, the English text being the catalog key), `DesignTokens` (spacing, radii,
   durations, layout, opacity, aurora tuning, SF Symbol names) and `AccessibilityIdentifiers` (a UI test that reads one
   mirrors the literal by hand). Nothing holds state; the only runtime read is `Bundle.main.bundleIdentifier`.
-- Core: [`./Core/EGM.md`](./Core/EGM.md) - eighteen single-purpose areas: `SessionController` and the session state
+- Core: [`./Core/EGM.md`](./Core/EGM.md) - nineteen single-purpose areas (eighteen until 2026-12-22, when
+  Media joined them: photos, how a picked picture is made small and uploaded and how a stored one is kept and
+  drawn): `SessionController` and the session state
   machine (Auth), `AppError` and `ErrorCenter` (Errors), the networking seam and its retry and idempotency rules
   (Networking), freshness and change tracking (Changes), the concurrency helpers, `RealtimeSessionController`
   (Realtime), `PushCoordinator` (Push), `AppNavigation`, `AppLocale` and `localized(_:)` (Localization), the
@@ -63,7 +65,8 @@ Everything runs without AWS credentials behind the mock set that
   a booking's notices in the inbox, as a notification and as a card in a conversation), Profile, Interests,
   Feedback, Premium (2026-12-19: the subscription through the App Store, who is Premium read from Laurel, the
   offer and where it comes up, the founding member's mark, since 2026-12-20 the subscriber's mark, worded
-  "Premium"); data flows Views -> ViewModels -> Interfaces -> Implementations ->
+  "Premium"); since 2026-12-22 Profile sets the caller's photo, Coaches manage up to ten photos of a coach and
+  show them on the coach's page, and every feature that draws a person draws their photo; data flows Views -> ViewModels -> Interfaces -> Implementations ->
   Laurel, with Models shared by every layer; the feature flags are read by the callers that show or route to a
   gated feature (Shell, Groups, Events, Create, Landing, `ShellCommands`, `AppNavigation`, `InviteLinkRouter`) and, for the chat flag,
   by `TournamentDetailViewModel` and, since 2026-12-06, `CoachPageViewModel` and (2026-12-07)

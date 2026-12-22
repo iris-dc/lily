@@ -17,6 +17,16 @@ the shared `ErrorCenter`); `Views` are the SwiftUI screens, sheets, rows and
 the `groupDestinations` navigation modifier. All of it runs without a backend behind the mocks, and its unit suites
 live under `lilyTests/Groups` (`./scripts/ci.sh unit`).
 
+Since 2026-12-22 (photos, `docs/notes/photos.md`) a `GroupMember` and a `Counterpart` carry the person's photo
+(`avatar`), drawn on the roster's rows, the People card's stack and a conversation's row in the Chats list;
+`Account.photosEnabled` and `MeStore.photosEnabled` say whether the backend takes photos; `ReportTarget` has a
+fifth kind, a coach's photo (`coachPhoto`, named `<coachId>/<photoId>`); and the mocks give the world's people
+drawn portraits and the caller the photo they set. Models, State, Implementations and Views carry the entries.
+Since the same day's follow-up `ReportTarget` has a sixth, `avatar`, a person's profile photo, named by the
+person's id with no room; a report answered `PHOTO_NOT_FOUND` is told as a photo that is gone (`AppError.photo(.gone)`),
+which the report sheet logs at warning; and the mock refuses a report of the caller's own photo and of one that
+is not shown. Models, Implementations and ViewModels carry those entries.
+
 ## Subdirectories & Boundaries
 
 - Interfaces: [`./Interfaces/EGM.md`](./Interfaces/EGM.md) - the six protocols: `GroupRepository` (reads, membership

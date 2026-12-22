@@ -180,6 +180,20 @@ struct CoachPageViewModelTests {
         #expect(viewModel.isOwnPage && viewModel.chat == .none && viewModel.booking == .none)
     }
 
+    /// A photo may be reported by anyone signed in but the coach; the one in the circle only while there is one.
+    @Test func aPhotoIsReportedBySomeoneSignedInWhoIsNotTheCoach() async {
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        #expect(viewModel.canReportPhotos && viewModel.avatarReportTarget == nil, "initials are nothing to report")
+        repository.coaches["coach-1"] = fresh.holding([], avatar: .fixture())
+        await viewModel.load()
+        #expect(viewModel.avatarReportTarget == .avatar(of: "coach-1"), "the circle holds the account's photo")
+        identity.currentUserID = "coach-1"
+        #expect(!viewModel.canReportPhotos && viewModel.avatarReportTarget == nil, "nobody reports their own photo")
+        identity.currentUserID = nil
+        #expect(!viewModel.canReportPhotos, "a guest has nobody to report as")
+    }
+
     /// A coach who paused takes no bookings and can still be written to.
     @Test func aPausedCoachOffersTheChatAlone() {
         let viewModel = makeViewModel(CoachDestination(coach: .fixture(listed: false)))

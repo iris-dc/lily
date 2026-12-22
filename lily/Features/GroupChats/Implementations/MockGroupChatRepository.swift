@@ -152,7 +152,7 @@ final class MockGroupChatRepository: GroupChatRepository {
         return try userIDs.map { userID in
             let name = groups.displayName(ofUser: userID) ?? known.first { $0.userId == userID }?.displayName
             guard let name else { throw AppError.userNotFound }
-            return Counterpart(userId: userID, displayName: name)
+            return Counterpart(userId: userID, displayName: name, avatar: MockPhotoStore.fixturePortrait(of: userID))
         }
     }
 

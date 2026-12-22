@@ -147,6 +147,14 @@ final class CoachPageViewModel {
         return review.authorId != userID
     }
 
+    /// A photo may be reported by anyone signed in but the coach.
+    var canReportPhotos: Bool { identity.currentUserID != nil && !isOwnPage }
+
+    /// The photo in the coach's circle is their profile photo: reported by the same people, while there is one.
+    var avatarReportTarget: ReportTarget? {
+        canReportPhotos && coach?.avatar != nil ? .avatar(of: coachID) : nil
+    }
+
     /// The newest reviews the page itself shows; the rest is behind "See all reviews".
     var shownReviews: [CoachReview] { Array(reviews.prefix(AppConfig.Coaches.pageReviewCount)) }
 

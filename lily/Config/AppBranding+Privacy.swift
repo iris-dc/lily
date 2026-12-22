@@ -31,10 +31,12 @@ nonisolated extension AppBranding {
                 Paragraph(body: localized("""
                     Everything is stored in the European Union, in Amazon Web Services' Frankfurt region \
                     (eu-central-1): your sign-in identity in AWS Cognito, everything else in AWS databases and \
-                    storage in the same region. One exception leaves the EU: when Apple delivers a push \
+                    storage in the same region. Two things leave the EU. When Apple delivers a push \
                     notification, your device's token and the notification's content pass through Apple's systems, \
                     which may process them outside the EU; that transfer is covered by standard contractual clauses \
-                    in our agreement with Apple.
+                    in our agreement with Apple. And photos are delivered through Amazon CloudFront, AWS's content \
+                    delivery network, which keeps temporary copies on its servers, some of them outside the EU, \
+                    nearer to whoever opens them.
                     """))
             ])
         }

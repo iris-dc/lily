@@ -4,6 +4,9 @@ import Foundation
 nonisolated extension AccessibilityIdentifiers {
     /// The "Message" button on another person's profile.
     static let profileMessage = "profile-message"
+    /// The menu in the bar of another person's profile, and its "Report photo".
+    static let profileMore = "profile-more"
+    static let profileReportPhoto = "profile-report-photo"
     /// The bio under a person's name.
     static let profileBio = "profile-bio"
 

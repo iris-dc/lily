@@ -26,6 +26,8 @@ final class AppDependencies {
     /// lazy like `coaches`. See `AppDependencies+Premium.swift`.
     let premiumWiring: PremiumWiring
     private(set) lazy var premium = makePremiumDependencies()
+    /// The photo loader and the way a picked photo is prepared and sent; see `AppDependencies+Photos.swift`.
+    let photos: PhotoDependencies
     /// Where the event screens report their taps; the root view flushes it when the app goes to the background.
     let interactionRecorder: any InteractionRecorder
     let locationService: any LocationService
@@ -51,6 +53,9 @@ final class AppDependencies {
     /// The caller's bookings, their own coach, the booking writes and the coach change counter; lazy like `lists`,
     /// built where its stores register as session observers.
     private(set) lazy var coaches = makeCoachDependencies()
+    /// The caller's coach's photos while they are managed, kept for the app's lifetime: an upload goes on while
+    /// its page is left. See `AppDependencies+CoachPhotos.swift`.
+    private(set) lazy var coachPhotos = makeCoachPhotosModel()
     /// The packs boundary, the caller's packs and the pack writes; lazy like `coaches`, whose change counter
     /// they share. See `AppDependencies+Packs.swift`.
     private(set) lazy var packs = makePackDependencies()
@@ -90,6 +95,7 @@ final class AppDependencies {
          pushRegistrar: any PushRegistrar,
          deviceRepository: any DeviceRepository,
          premium: PremiumWiring? = nil,
+         photos: PhotoWiring? = nil,
          language: LanguageStore? = nil,
          currency: CurrencyStore? = nil,
          filterStores: FilterStores = FilterStores(),
@@ -107,13 +113,13 @@ final class AppDependencies {
         self.currency = currency ?? Self.makeCurrencyStore(startsFresh: false, defaults: defaults, logger: logger)
         let errorCenter = errorCenter ?? ErrorCenter(logger: logger)
         self.errorCenter = errorCenter
-        self.authService = authService
-        self.tokenProvider = tokenProvider
+        (self.authService, self.tokenProvider) = (authService, tokenProvider)
         (self.identity, self.eventRepository) = (identity, eventRepository)
         (self.profileRepository, self.feedbackRepository) = (profileRepository, feedbackRepository)
         (self.interactionRecorder, self.coachRepositories) = (interactionRecorder, coachRepositories)
         (self.locationService, self.geocoder) = (locationService, geocoder)
         premiumWiring = premium ?? .mock(identity: identity, logger: logger)
+        self.photos = PhotoDependencies(wiring: photos ?? .mock(store: MockPhotoStore(), logger: logger), logger: logger)
         self.sessionController = SessionController(authService: authService,
                                                    sessionStore: sessionStore,
                                                    errorCenter: errorCenter,
@@ -151,7 +157,7 @@ final class AppDependencies {
         navigation.selectedTab = AppNavigation.startTab(for: sessionController.state)
         let observers: [any SessionObserver] = groups.sessionObservers + coaches.sessionObservers + packs.sessionObservers
             + premium.sessionObservers
-            + [navigation, inviteLinks, push.coordinator, recorder, profile, interestsPrompt, lists, listSnapshots]
+            + [navigation, inviteLinks, push.coordinator, recorder, profile, coachPhotos, interestsPrompt, lists, listSnapshots]
         observers.forEach(sessionController.addObserver)
         if AppConfig.FeatureFlags.premium { premium.store.listen() }
         wireBookingNotices()
@@ -166,7 +172,7 @@ final class AppDependencies {
     static func makeDefault(arguments: [String] = AppConfig.LaunchArguments.isHonored ? CommandLine.arguments : [],
                             defaults: UserDefaults = .standard,
                             apply: @escaping (AppLocale.Context) -> Void = AppLocale.set) -> AppDependencies {
-        let logger = OSLogLogger()
+        let (logger, identity) = (OSLogLogger(), SessionIdentityProvider())
         let startsFresh = startsFresh(arguments: arguments, logger: logger)
         let language = makeLanguageStore(arguments: arguments,
                                          startsFresh: startsFresh,
@@ -174,7 +180,6 @@ final class AppDependencies {
                                          logger: logger,
                                          apply: apply)
         let store = makeSessionStore(arguments: arguments, startsFresh: startsFresh, defaults: defaults, logger: logger)
-        let identity = SessionIdentityProvider()
         let auth = makeAuthService(arguments: arguments, store: store, language: language, logger: logger)
         let repositories = makeRepositories(arguments: arguments,
                                             identity: identity,
@@ -198,6 +203,7 @@ final class AppDependencies {
                                pushRegistrar: repositories.pushRegistrar,
                                deviceRepository: repositories.devices,
                                premium: repositories.premium,
+                               photos: repositories.photos,
                                language: language,
                                currency: makeCurrencyStore(startsFresh: startsFresh, defaults: defaults, logger: logger),
                                filterStores: makeFilterStores(startsFresh: startsFresh, defaults: defaults, logger: logger),

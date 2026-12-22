@@ -31,14 +31,18 @@ level; the six subdirectories below hold them.
   `ProfileFieldDraft`, what the two text editors' drafts share; `DisplayNaming` (2026-12-08), the caller's
   display name as a screen outside Profile needs it (`chosenName`, `loadIfNeeded()`, `rename(to:)`,
   `noteNameIsUnset()`), for the coach screens; `SessionHistoryReading` (2026-12-13), the caller's finished
-  coach sessions as Activity needs them (`sessions(now:)`, `load()`, `open(_:)`).
+  coach sessions as Activity needs them (`sessions(now:)`, `load()`, `open(_:)`). Since 2026-12-22
+  `ProfileRepository` also has the caller's photo: `requestAvatarUpload(_:)`, `setAvatar(uploadID:)` and
+  `removeAvatar()` (`/api/profile/avatar` and its `/uploads`).
 - Models: [./Models/EGM.md](./Models/EGM.md) - `Profile` (`userId`, `displayName`, `createdAt`, `bio?`, `interests?`:
   absent until the account answered, empty for the answer none), `ProfileUpdateRequest` (`displayName?`, `bio?` or
   `interests?`, the absent ones left out), `DisplayNameDraft` and `AboutDraft` (the
   typed text and its issues against `AppConfig.DisplayName` / `AppConfig.About`), the profile sheet's push values
   (`SettingsDestination`, `ActivityDestination`, `ProfileEditor`, `SignInDestination`) and `LegalDocument` (terms
   or privacy, mapped back from the sign-up footnote's link tokens; 2026-12-03); `ActivitySession` (2026-12-13),
-  one finished coach session and the side the caller was on, with the rule of which bookings are history.
+  one finished coach session and the side the caller was on, with the rule of which bookings are history. Since
+  2026-12-22 `Profile` carries `avatar: RemotePhoto?` (`withAvatar(_:)`), and `ProfilePhotoStep` names the four
+  pages of the caller's photo.
 - Implementations: [./Implementations/EGM.md](./Implementations/EGM.md) - `RemoteProfileRepository` (the four calls)
   and `MockProfileRepository` (Laurel's rules in memory: the default name on the first read, or the
   `startingName` the mock was built with (2026-12-08, for the mock caller who is a coach already), a rename
@@ -49,7 +53,8 @@ level; the six subdirectories below hold them.
   bookings store, the ones given read with each load, a list that never answered thrown as unread, a row led
   to its session's page the way a notice is. Since 2026-12-15 a failure it throws is taken from the store
   that kept it, so no later read of that store tells it again, and a row hands its booking on, so the page
-  of a session the caller gave opens whole.
+  of a session the caller gave opens whole. Since 2026-12-22 both repositories have the photo's three calls; the
+  mock keeps the photo in the mock world's bucket (`MockPhotoStore`) by Laurel's rules.
 - State: [./State/EGM.md](./State/EGM.md) - `ProfileStore`, the one source of the caller's profile: loaded once per
   signed-in session (when Profile opens, or by the interests prompt for an account that registered on this device:
   after a registration on the landing, or beside the shell's sync under a first-frame interests page),
@@ -58,11 +63,17 @@ level; the six subdirectories below hold them.
   it is the app's `DisplayNaming`: `chosenName` (never the backend's default), `noteNameIsUnset()` (the profile
   and its snapshot go back to the default name when the backend said the account is still under it, without a
   read) and `onRenamed`, called after a rename landed while the caller who renamed is still the caller, which
-  the composition root points at the caller's own coach.
+  the composition root points at the caller's own coach. Since 2026-12-22 `ProfileStore+Photo.swift` holds the
+  photo: `avatar`, the ticket, and `setPhoto(uploadID:)` and `removePhoto()`, settled like every write of the
+  profile (a lost answer recognised by the upload's id in the photo's address), with `onPhotoChanged`, called
+  after a photo set or removed landed for the caller who asked, which the composition root points at the
+  caller's own coach as it does `onRenamed`.
 - ViewModels: [./ViewModels/EGM.md](./ViewModels/EGM.md) - `ProfileFieldViewModel<Draft>`, the editors' shared
   `DraftSubmitting` model over the store, as `DisplayNameViewModel` and `AboutViewModel`; `ActivityViewModel`,
   the caller's history, which since 2026-12-13 reads the finished coach sessions beside the games and the
-  tournaments (one wait, one retry) and folds its three sections with `ListFold`.
+  tournaments (one wait, one retry) and folds its three sections with `ListFold`. Since 2026-12-22
+  `ProfilePhotoModel`, the caller's photo on its page: the pick, the framed upload with its share, and the
+  removal.
 - Views: [./Views/EGM.md](./Views/EGM.md) - `ProfileView` (the profile's name or the guest prompt, Sign in, a guest's
   feedback gated behind an account), `SettingsScreen` (pushed from the signed-in root: language, currency, contact,
   the privacy policy and the terms of use each pushed in place (owner correction and decision 2026-11-08), Sign out,
@@ -83,4 +94,7 @@ level; the six subdirectories below hold them.
   card under the header (the offer for a caller who is no member, the store's page for a member), a member's
   ring and chip, and sets `\.memberMarkOpensOffer` for its stack; `DeleteAccountScreen` takes
   `onManageSubscription` and tells a member that Apple keeps billing the subscription
-  ([`../Premium/EGM.md`](../Premium/EGM.md)).
+  ([`../Premium/EGM.md`](../Premium/EGM.md)). Since 2026-12-22 the header's circle is `ProfilePhotoButton`, the
+  caller's photo over their initials and, where the backend takes photos, the way to `ProfilePhotoScreen`, the
+  photo's own page, with the library, the camera and the framing page pushed over it on the sheet's stack
+  (`profilePhotoPages(model:path:)`; the shared pages are [`../../Core/Media/Views/EGM.md`](../../Core/Media/Views/EGM.md)).

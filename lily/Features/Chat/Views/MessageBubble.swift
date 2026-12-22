@@ -59,7 +59,8 @@ struct MessageBubble: View {
             profileLink {
                 AvatarCircle(initials: row.senderName.initials,
                              size: DesignTokens.Layout.avatarSmall,
-                             tint: .secondary)
+                             tint: .secondary,
+                             photo: row.senderPhoto)
             }
         }
     }

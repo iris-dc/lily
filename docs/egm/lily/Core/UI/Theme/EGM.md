@@ -78,7 +78,10 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   the interests picker's bubble, takes the sport fill instead and this file's label colour only).
 - `static func selectionLabelColor(isSelected: Bool) -> Color` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.selectionLabelColor(isSelected:)`]:
   `.white` when selected, `.lilyInk` otherwise.
-- `static func auroraColors(intensities: [Double]) -> [Color]` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`]:
+- `static func auroraColors(intensities: [Double]) -> [Color]` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`]
+  (since 2026-12-22 `auroraColors(intensities: [Double], layout: AuroraLayout = .landing)`, zipping
+  `AuroraPalette.roles(for: layout)`; the mapping by role is the same for both layouts, and a `.mass(.full)` cell
+  takes `AuroraPalette.massOpacity(.full)` as every mass takes its own):
   `zip(AuroraPalette.roles, intensities)` mapped by role: `.surface` to `.lilySurface`; `.mass(density)` to
   `.lilyAccentDeep` at `AuroraPalette.massOpacity(density)`; `.core` to `.lilyAuroraCore` at
   `DesignTokens.Aurora.coreOpacity`; each opacity
@@ -99,7 +102,9 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   intensity and return plain `.lilySurface` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColor`].
 - `auroraColors` returns `min(AuroraPalette.roles.count, intensities.count)` colors (`zip`); there is no guard on
   `intensities.count`, the caller passes the 16 values of `AuroraGeometry.cellIntensities(at:)`
-  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`].
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:)`]. Since 2026-12-22 the caller passes
+  the same `layout` to both, so the cell that breathes is the cell that is drawn as the core
+  [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.auroraColors(intensities:layout:)`].
 - `DateStyles.dateTime`, `date`, `time`, `weekdayTime` and `dayTime` are computed `static var`s, never `static
   let`s: a `let` would freeze
   the first language, the `var` re-reads `AppLocale.locale` on every access
@@ -135,3 +140,6 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
   Fonts, the plain and the selection glass and the aurora colors are checked as rendered, by screenshot on a
   simulator per `AGENTS.md` (the medium button face: `docs/notes/design-and-ui.md`, 2026-12-03; the glass over
   its underlay: the same note, 2026-12-04).
+- The layout parameter of `auroraColors` (2026-12-22) has no unit test here: the roles it zips are pinned by
+  `lilyTests/UI/AuroraGeometryTests` (`theContentLayoutGlowsFromTheTopOnly`), and the colours behind content are
+  checked as rendered, by screenshot on a simulator per `AGENTS.md`.

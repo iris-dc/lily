@@ -32,8 +32,9 @@ struct CoachWizardView: View {
     @ViewBuilder
     private func page(for step: CoachWizardStep, onCancel: @escaping () -> Void) -> some View {
         switch step {
-        case .intro, .sports, .about, .offers, .place, .hours, .preview: stepPage(step, onCancel: onCancel)
+        case .intro, .sports, .about, .offers, .place, .hours, .photos, .preview: stepPage(step, onCancel: onCancel)
         case .offer, .rule, .map: pushedPage(step)
+        case .photoLibrary, .photoCamera: CoachWizardPhotoSource(wizard: model, step: step)
         case .done: CoachWizardEndPage(wizard: model)
         }
     }
@@ -48,8 +49,9 @@ struct CoachWizardView: View {
         case .offers: CoachOffersPage(wizard: model, onCancel: onCancel)
         case .place: CoachPlacePage(wizard: model, onCancel: onCancel)
         case .hours: CoachHoursPage(wizard: model, onCancel: onCancel)
+        case .photos: CoachPhotosStepPage(wizard: model, onCancel: onCancel)
         case .preview: CoachPreviewPage(wizard: model, onCancel: onCancel)
-        case .offer, .rule, .map, .done: EmptyView()
+        case .offer, .rule, .map, .photoLibrary, .photoCamera, .done: EmptyView()
         }
     }
 
@@ -69,7 +71,8 @@ struct CoachWizardView: View {
                 model.keep($0, on: step)
             }
         case .map: WizardMapPage(draft: $editor.draft.area)
-        case .intro, .sports, .about, .offers, .place, .hours, .preview, .done: EmptyView()
+        case .intro, .sports, .about, .offers, .place, .hours, .photos, .preview, .photoLibrary, .photoCamera, .done:
+            EmptyView()
         }
     }
 }

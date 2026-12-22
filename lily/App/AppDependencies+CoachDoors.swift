@@ -30,6 +30,7 @@ extension AppDependencies {
         CoachWizardModel(editor: makeCoachProfileEditor(),
                          logger: logger,
                          notifications: makeNotificationsViewModel(),
+                         photos: offersPhotos ? makeCoachPhotosModel(defersAdding: true) : nil,
                          onDone: { [navigation] _ in navigation.showCoaches(.coaching) },
                          onCoaching: { [navigation] in navigation.showCoachesRootUnlessShown(.coaching) },
                          onSchedule: { [navigation] in

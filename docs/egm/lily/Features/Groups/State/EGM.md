@@ -30,7 +30,8 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
   [`lily/Features/Groups/State/MyGroupsStore.swift`:`MyGroupsStore.add`].
 - `MeStore: SessionObserver`; `init(repository: any MeRepository, identity: any IdentityProvider, logger: any
   Logging)`; state `private(set) var account: Account?`; computed `realtimeEndpoint: URL?`, `attachmentsEnabled`,
-  `isLoading` (`account?.isOperator` is read on the account itself); methods `loadIfNeeded() async`, `reload() async`,
+  `photosEnabled` (2026-12-22: `account?.photosEnabled ?? false`, off until the account is known, so no way to a
+  photo shows for nothing; the root reads it as `offersPhotos`), `isLoading` (`account?.isOperator` is read on the account itself); methods `loadIfNeeded() async`, `reload() async`,
   `sessionDidEnd()` (the terms-acceptance state and write were removed 2026-11-08: agreement is by use, stamped by the
   backend at creation; the answer's terms fields are decoded and ignored)
   [`lily/Features/Groups/State/MeStore.swift`:`MeStore`].
@@ -129,3 +130,6 @@ caller and drop an answer whose caller has changed. Protocols: [Interfaces](../I
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Groups`, for
   example `MyGroupsStoreTests`, `MyGroupsStoreOrderTests`, `MyGroupsStoreCallerTests`, `MyGroupsStoreSnapshotTests`,
   `MyGroupsStoreListStateTests`, `MeStoreTests`, `MeStoreTermsTests`, `BlockListStoreTests`).
+- `MeStore.photosEnabled` (2026-12-22) has no test of its own in `MeStoreTests`: the account's field is pinned by
+  `lilyTests/Media/PhotoWireTests.theAccountSaysWhetherPhotosAreTaken`, and that it is off before the account is
+  known follows from the one-line default.

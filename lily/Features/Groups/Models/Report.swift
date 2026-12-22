@@ -15,11 +15,14 @@ nonisolated enum ReportReason: String, CaseIterable, Codable, Sendable {
 
 /// What a report is about. A message's, a group's or a tournament's report carries the room so the backend can check
 /// the reporter may see the target; a tournament's room is the tournament's own id. A review of a coach is named by
-/// the coach and the review together and has no room: anyone who can read the coach may report it. The target's id
-/// doubles as the report sheet's item identity (`sheet(item:)`).
+/// the coach and the review together and has no room: anyone who can read the coach may report it. A person's
+/// profile photo is named by the person and has no room either: whoever is shown the photo may report it. The
+/// target's id doubles as the report sheet's item identity (`sheet(item:)`).
 nonisolated struct ReportTarget: Hashable, Identifiable, Sendable {
     enum Kind: String, Codable, Sendable {
         case message, group, tournament, review
+        case coachPhoto = "coach_photo"
+        case avatar
     }
 
     let kind: Kind
@@ -31,14 +34,25 @@ nonisolated struct ReportTarget: Hashable, Identifiable, Sendable {
     var logCategory: LogCategory {
         switch kind {
         case .tournament: .tournaments
-        case .review: .coaches
-        case .message, .group: .groups
+        case .review, .coachPhoto: .coaches
+        case .message, .group, .avatar: .groups
         }
     }
 
     /// A coach's review, as the backend names it: `<coachId>/<reviewId>`.
     static func review(_ review: CoachReview) -> ReportTarget {
         ReportTarget(kind: .review, id: "\(review.coachId)/\(review.id)", groupID: nil)
+    }
+
+    /// One of a coach's photos, as the backend names it: `<coachId>/<photoId>`. Like a review it has no room:
+    /// anyone who can read the coach may report it.
+    static func coachPhoto(_ photo: CoachPhoto, of coachID: String) -> ReportTarget {
+        ReportTarget(kind: .coachPhoto, id: "\(coachID)/\(photo.id)", groupID: nil)
+    }
+
+    /// A person's profile photo, named by the person: the backend looks at the photo they show now.
+    static func avatar(of userID: String) -> ReportTarget {
+        ReportTarget(kind: .avatar, id: userID, groupID: nil)
     }
 
     static func message(id: String, groupID: String) -> ReportTarget {

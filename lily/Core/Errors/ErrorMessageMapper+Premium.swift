@@ -1,9 +1,10 @@
 import Foundation
 
-/// Copy for Premium; `accountMessage(for:)` chains here. A purchase the caller closed is no error and never arrives.
+/// Copy for Premium; `accountMessage(for:)` chains here, and what is not Premium's goes on to `photoMessage(for:)`.
+/// A purchase the caller closed is no error and never arrives.
 nonisolated extension ErrorMessageMapper {
     static func premiumMessage(for error: AppError) -> ErrorMessage {
-        guard case .premium(let failure) = error else { return unknownMessage }
+        guard case .premium(let failure) = error else { return photoMessage(for: error) }
         return message(for: failure)
     }
 

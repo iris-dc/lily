@@ -212,3 +212,12 @@ backend.
   `aLinkAnsweredOnTheFormerHostIsHandedOutOnTheSites`; `theLinkAndItsResetArePostsWithoutABody` reads the
   handed-out link. `lilyTests/Navigation/LinkHostsRoutingTests.swift`: `theMocksHandOutLinksOnTheSitesHost`.
   `MockGroupChatInviteLinkTests` and `InviteLinkSecrecyTests` changed with the host only.
+- **2026-12-22, photos.** `MockGroupChatRepository.named(_:)` gives each person it names the mock world's drawn
+  portrait (`Counterpart(userId:displayName:avatar: MockPhotoStore.fixturePortrait(of:))`); the roster row it then
+  builds from that person, `row(for:at:)`, carries the id, the name, the role and the date, and no photo. The
+  rows are kept in the groups mock's rosters, and a roster is answered with every row's photo read off the mock
+  world's bucket at the ask (`MockGroupRepository.members(of:)`,
+  [Groups Implementations](../../Groups/Implementations/EGM.md)), so the people of a group chat made or grown in
+  the run wear their portraits in its roster and beside their bubbles all the same
+  [`lily/Features/GroupChats/Implementations/MockGroupChatRepository.swift:MockGroupChatRepository.named(_:)`,
+  `MockGroupChatRepository.row(for:at:)`]. No test reads a photo off a group chat's roster.

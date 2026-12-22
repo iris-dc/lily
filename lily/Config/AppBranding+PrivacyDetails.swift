@@ -4,7 +4,7 @@ nonisolated extension AppBranding.Privacy {
     /// "What we store, and why": one paragraph per store, each opened by its bold lead, as the served page writes them.
     static var storage: Section {
         Section(title: localized("What we store, and why"),
-                paragraphs: [account, creations, devices, statistics, feedbackKept, moderationKept, position, logs])
+                paragraphs: [account, creations, photos, devices, statistics, feedbackKept, moderationKept, position, logs])
     }
 
     /// "Deleting your account": the in-app flow, the tombstones and bounded traces, and what outlives deletion.
@@ -31,6 +31,18 @@ nonisolated extension AppBranding.Privacy {
             (pictures, videos and files) are removed from storage at most 365 days after upload. Notices in your \
             in-app inbox are kept 90 days, and records of your participation in an event are kept 365 days after \
             the event's start.
+            """))
+    }
+
+    private static var photos: Paragraph {
+        Paragraph(lead: localized("Photos."), body: localized("""
+            A profile photo you set, and the photos a coach adds to their coach page, are stored so that other \
+            people can see them. The app makes a photo smaller before sending it, and what it sends carries no \
+            location or camera details. Photos are shown wherever your name is, also to people who are not signed \
+            in, and anyone who has a photo's address can open it. You can replace or remove a photo at any time; a \
+            removed photo is deleted from storage, while a copy can stay in the delivery network for up to an hour \
+            and longer on the devices of people who have already seen it. All your photos are deleted with your \
+            account.
             """))
     }
 
@@ -63,8 +75,8 @@ nonisolated extension AppBranding.Privacy {
 
     private static var moderationKept: Paragraph {
         Paragraph(lead: localized("Moderation."), body: localized("""
-            An abuse report, including a copy of the reported content so it can be reviewed even after a deletion, \
-            is kept 180 days. Moderator actions, and every event and account deletion, are written to an audit log \
+            An abuse report, including a copy of a reported message or review so it can be judged even after a \
+            deletion, is kept 180 days. Moderator actions, and every event and account deletion, are written to an audit log \
             that holds identifiers and short labels of what changed — an event's title, a group's or tournament's \
             name, a status, a reason — never message text or email addresses, and has no expiry, because it is \
             what holds moderators accountable (our legitimate interest in keeping the service safe).

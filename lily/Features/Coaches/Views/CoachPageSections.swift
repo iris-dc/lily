@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The centred top of a coach's page: the initials in a large circle, the name with the headline under it, the
-/// sports as chips, and for a coach who paused the reason the page offers no booking. Drawn from the coach, or
+/// The centred top of a coach's page: their photo or their initials in a large circle, the name with the headline
+/// under it, the sports as chips, and for a coach who paused the reason the page offers no booking. Over a cover
+/// the circle stands lower, across the cover's lower edge, and wears a ring in the page's colour. Drawn from the coach, or
 /// before the coach is read from what the opener knew of them: the name and the sports, with the headline's line
 /// kept free under the name.
 struct CoachHero: View {
@@ -10,12 +11,19 @@ struct CoachHero: View {
     private let headline: String?
     private let types: [EventType]
     private let isPaused: Bool
+    private let avatar: RemotePhoto?
+    /// Whether a cover stands behind the top of the page.
+    private let hasCover: Bool
+    /// What a hold on the circle offers: reporting the photo in it, for whom the page allows it.
+    private var onReportPhoto: (() -> Void)?
 
     init(coach: Coach) {
         name = coach.shownName
         headline = coach.headline
         types = coach.types
         isPaused = !coach.listed
+        avatar = coach.avatar
+        hasCover = !coach.photos.isEmpty
     }
 
     init(intro: CoachIntro) {
@@ -23,11 +31,29 @@ struct CoachHero: View {
         headline = nil
         types = intro.types
         isPaused = false
+        avatar = nil
+        hasCover = false
+    }
+
+    /// The hero whose circle can be held to report the photo in it; `nil` offers nothing.
+    func reportingPhoto(_ action: (() -> Void)?) -> CoachHero {
+        var copy = self
+        copy.onReportPhoto = action
+        return copy
     }
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
-            AvatarCircle(initials: name.initials, size: DesignTokens.Layout.coachHeroAvatar)
+            AvatarCircle(initials: name.initials, size: DesignTokens.Layout.coachHeroAvatar, photo: avatar)
+                .modifier(ReportablePhoto(onReport: onReportPhoto))
+                .background {
+                    if hasCover {
+                        Circle()
+                            .fill(Color.lilySurface)
+                            .padding(-DesignTokens.Layout.coachCoverRing)
+                    }
+                }
+                .padding(.top, hasCover ? DesignTokens.Layout.coachCoverHeight - DesignTokens.Layout.coachCoverOverlap : 0)
             title
             FlowLayout(centersRows: true) {
                 ForEach(types, id: \.self) { type in
@@ -50,6 +76,30 @@ struct CoachHero: View {
                     .hidden()
             }
             DetailTitle(title: name, caption: headline)
+        }
+    }
+}
+
+/// A hold on a person's circle offers to report the photo in it. The circle is silent to VoiceOver on its own, so
+/// with a report on offer it becomes an element that names the photo and carries the report as its action.
+private struct ReportablePhoto: ViewModifier {
+    let onReport: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onReport {
+            content
+                .contentShape(.contextMenuPreview, Circle())
+                .contextMenu {
+                    Button(AppBranding.Photos.report, systemImage: DesignTokens.Symbols.report, action: onReport)
+                        .accessibilityIdentifier(AccessibilityIdentifiers.coachPageAvatarReport)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(AppBranding.Photos.title)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityAction(named: AppBranding.Photos.report, onReport)
+                .accessibilityIdentifier(AccessibilityIdentifiers.coachPageAvatar)
+        } else {
+            content
         }
     }
 }

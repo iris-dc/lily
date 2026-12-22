@@ -20,7 +20,10 @@ on, with the row's two lines and the rule of which bookings are history.
 - `Profile: Codable, Hashable, Sendable` `[lily/Features/Profile/Models/Profile.swift:Profile]`: `userId`,
   `displayName`, `createdAt: Date`, `bio: String?` (absent until written), `interests: [EventType]?` (the sports the
   user said they are into: absent until the account answered, empty when the answer was none);
-  `init(userId:displayName:createdAt:bio: = nil, interests: = nil)`.
+  `init(userId:displayName:createdAt:bio: = nil, interests: = nil)`. Since 2026-12-22 also
+  `avatar: RemotePhoto?` (the user's photo, absent until they set one; `lily/Core/Media/Models`), last in the
+  type and in the `init` (`avatar: = nil`), and `func withAvatar(_ avatar: RemotePhoto?) -> Profile`, the same
+  profile under another photo or none.
 - `ProfileUpdateRequest: Codable, Hashable, Sendable` `[lily/Features/Profile/Models/Profile.swift:ProfileUpdateRequest]`:
   `displayName: String?`, `bio: String?`, `interests: [EventType]?`; `init(displayName:)`, `init(bio:)` and
   `init(interests:)` (replaces the interests as a whole; an empty list is the answer "none"), one field each; the
@@ -38,6 +41,10 @@ on, with the row's two lines and the rule of which bookings are history.
   `[lily/Features/Profile/Models/LegalDocument.swift:LegalDocument]` (2026-12-03; `LegalSheet.Document` before):
   `terms`, `privacy`; `id` is the raw value; `init?(agreementURL: URL)` maps the sign-up footnote's link tokens
   back to a document.
+- `nonisolated enum ProfilePhotoStep: Hashable, Sendable { case page, library, camera, crop }` (2026-12-22)
+  `[lily/Features/Profile/Models/ProfileDestinations.swift:ProfilePhotoStep]`: the pages of the caller's photo the
+  profile sheet appends to its `NavigationPath`: the photo's own page, and the library, the camera and the framing
+  page it opens.
 - `DisplayNameDraft: ProfileFieldDraft` `[lily/Features/Profile/Models/DisplayNameDraft.swift:DisplayNameDraft]`:
   `var text` (`init(text: = "")`), `trimmedText`, `issues: [Issue]`, `isValid`, `hint: String?`; nested
   `Issue: Equatable, Sendable` with `nameMissing`, `nameTooLong`.
@@ -87,6 +94,10 @@ on, with the row's two lines and the rule of which bookings are history.
   times, so a session near midnight is on one day in the row and on the page it opens) and the venue's name;
   a session without a venue leaves the place out [`lily/Features/Profile/Models/ActivitySession.swift:ActivitySession.title`,
   `ActivitySession.caption(on:)`].
+- `Profile.avatar` (2026-12-22) is decoded by the synthesised conformance: an absent key is `nil`, and a `nil` is
+  left out when the profile is encoded (the snapshot), never `null`. `withAvatar(_:)` changes nothing else. The
+  photo is not a field of `ProfileUpdateRequest`: it has routes of its own, so `PUT /api/profile` never touches it
+  `[lily/Features/Profile/Models/Profile.swift:Profile.avatar]`, `[lily/Features/Profile/Models/Profile.swift:Profile.withAvatar(_:)]`.
 
 ## Side Effects
 
@@ -101,3 +112,7 @@ on, with the row's two lines and the rule of which bookings are history.
   `onlyConfirmedSessionsThatEndedAreHistoryLatestFirst`, `sessionsOfOneInstantAreOrderedByTheirIDs`,
   `aRowNamesTheOfferAndTheOtherSideAndSaysWhichSideTheCallerWasOn`, `theDayIsReadOnTheDevicesClockNotTheCoachs`,
   `aDeletedCoachReadsAsTheTombstone`, `aSessionWithoutAVenueLeavesItOutOfTheCaption`.
+- The photo (2026-12-22): `lilyTests/Media/PhotoWireTests` (`aPersonCarriesTheirPhotoWhereverTheyAreAnswered`,
+  `aPersonWithoutAPhotoHasNone`: a `Profile` with an `avatar` and without one) and
+  `lilyTests/Profile/ProfilePhotoTests` (`aRenameKeepsThePhoto`, through the mock). `ProfilePhotoStep` is a
+  navigation value with no test of its own; `lilyUITests/LilyProfileTests+Photo.swift` walks its pages.

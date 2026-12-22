@@ -20,6 +20,12 @@ button's label that wears the gesture are in [Components](../Components/EGM.md);
 colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opacity and seed is a
 `DesignTokens.Aurora` constant in `lily/Config`.
 
+Since 2026-12-22 the mesh has two layouts of its light (`AuroraLayout`): the landing's two masses joined across
+the screen, unchanged and the default, and one glow from the top that content stands under, which every
+`ContentScreen` draws. The geometry of the points is the same for both; the role of each cell differs, and with
+it which cell breathes, and the glow behind content takes only a part of the ripple and of the breath, since text
+stands on it.
+
 ## Interface
 
 - `nonisolated enum AuroraGeometry` [`lily/Core/UI/Effects/AuroraGeometry.swift:AuroraGeometry`]:
@@ -29,20 +35,29 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
     (`DesignTokens.Aurora.driftPeriods`, `driftWeights`, `driftAmplitude`, `edgeDriftAmplitude`).
   - `static func cellIntensities(at time: TimeInterval) -> [Double]`: 16 row-major opacity multipliers, a main-diagonal
     ripple plus a weaker cross ripple (`ripplePeriod`, `rippleCrossPeriod`, `rippleSwing`, `rippleCrossSwing`,
-    `rippleSpacing`); `.core` cells are also multiplied by `coreGlow(at:)`.
+    `rippleSpacing`); `.core` cells are also multiplied by `coreGlow(at:)`. Since 2026-12-22
+    `static func cellIntensities(at time: TimeInterval, layout: AuroraLayout = .landing) -> [Double]`: the core is
+    the one of that layout's roles, and for `.content` the ripple and the breath are damped by
+    `DesignTokens.Aurora.contentSwing`.
   - `static func coreGlow(at time: TimeInterval) -> Double`: `1 + DesignTokens.Aurora.glowSwing * sin(phase)` over
     `glowPeriod`.
   - `static func angle(at time: TimeInterval, period: TimeInterval) -> Float`: the reduced phase, narrowed to `Float`.
 - `nonisolated enum AuroraRole: Equatable` [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraRole`]: `.surface`,
-  `.mass(MassDensity)`, `.core`; nested `enum MassDensity { case dense, mid, thin }`. (`.ember`, the single faint
-  amber cell, was removed 2026-12-03: the owner saw it as a white spot in the bottom-left corner.)
+  `.mass(MassDensity)`, `.core`; nested `enum MassDensity { case dense, mid, thin }` (since 2026-12-22
+  `{ case full, dense, mid, thin }`: `full` is the mass right beside the core of the content layout). (`.ember`,
+  the single faint amber cell, was removed 2026-12-03: the owner saw it as a white spot in the bottom-left corner.)
+- `nonisolated enum AuroraLayout { case landing, content }` (2026-12-22)
+  [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraLayout`]: where the mesh's light sits.
 - `nonisolated enum AuroraPalette` [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette`]:
   `static let roles: [AuroraRole]`, the 16-entry row-major layout (row 0 `[.mass(.dense), .core, .mass(.mid),
   .surface]`, row 1 `[.mass(.dense), .mass(.dense), .mass(.thin), .surface]`, row 2 `[.surface, .mass(.thin),
   .mass(.mid), .mass(.dense)]`, row 3 `[.surface, .surface, .mass(.dense), .mass(.dense)]`; the bottom-left cell
   was `.ember` until 2026-12-03);
   `static func massOpacity(_ density: AuroraRole.MassDensity) -> Double` maps to `DesignTokens.Aurora.massDense`,
-  `massMid`, `massThin`.
+  `massMid`, `massThin` (and, since 2026-12-22, `.full` to `massFull`). Since 2026-12-22 also
+  `static let contentRoles: [AuroraRole]`, the 16-entry layout behind content, and
+  `static func roles(for layout: AuroraLayout) -> [AuroraRole]`, `roles` for `.landing` and `contentRoles` for
+  `.content` [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.contentRoles`, `AuroraPalette.roles(for:)`].
 - `nonisolated enum AuroraReveal` [`lily/Core/UI/Effects/AuroraReveal.swift:AuroraReveal`]: `static let start = Date()`;
   `static func opacity(at date: Date, start: Date = Self.start, duration: TimeInterval = DesignTokens.Aurora.revealDuration) -> Double`,
   0 at `start`, eased to 1 over `duration`, 1 from then on.
@@ -97,7 +112,23 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   (`row = index / gridSize`, `column = index % gridSize`); the breath factor applies only where
   `AuroraPalette.roles[index] == .core`, so `roles` must hold 16 entries
   [`lily/Core/UI/Effects/AuroraGeometry.swift:AuroraGeometry.cellIntensities(at:)`,
-  `lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`].
+  `lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`]. Since 2026-12-22 the roles are those of the
+  layout asked for (`AuroraPalette.roles(for: layout)`), so both layouts must hold 16 entries
+  [`lily/Core/UI/Effects/AuroraGeometry.swift:AuroraGeometry.cellIntensities(at:layout:)`].
+- The content layout (2026-12-22): one maroon glow from the top, hottest left of the middle and gone by the
+  screen's middle. `contentRoles` holds exactly one `.core`, on the top edge in the second column, with the
+  fullest mass on either side of it; the lower half of the grid is `.surface`, so nothing glows behind the bars
+  at the bottom of a screen. `massOpacity(.full)` is above `massOpacity(.dense)`. `roles(for: .landing)` is
+  `roles`, so the landing is as it was. How strong the content glow is and which cells of the upper half carry
+  which mass (`DesignTokens.Aurora.contentIntensity`, `massFull`, the upper rows of `contentRoles`) are tuned by
+  eye and are the tokens' and the palette's to say
+  [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.contentRoles`, `AuroraPalette.roles(for:)`,
+  `AuroraPalette.massOpacity(_:)`].
+- The content glow stays near the brightness it was judged at (2026-12-22): for `.content` the two ripples' sum
+  and the core's breath are each multiplied by `DesignTokens.Aurora.contentSwing` before they are applied, where
+  the landing's swell freely (a factor of one). No content cell therefore leaves the band the damped ripple and
+  breath allow, and the mass beside the core never reaches full opacity at the ripple's crest
+  [`lily/Core/UI/Effects/AuroraGeometry.swift:AuroraGeometry.cellIntensities(at:layout:)`].
 - Only the red lights the screen (2026-12-03): every cell is the surface, the maroon mass or the core; `roles`
   holds exactly one `.core`, and the top-right and bottom-left corners are `.surface`
   [`lily/Core/UI/Effects/AuroraPalette.swift:AuroraPalette.roles`]. The periods, amplitudes and swings the
@@ -208,3 +239,10 @@ colors they map to are in [Theme](../Theme/EGM.md); every period, amplitude, opa
   steps of the become-a-coach flow and on the review sheet once it is written in, by screenshot on a simulator
   per `AGENTS.md`. `SheetTopFade` (2026-12-08) has none either: it is checked as rendered on the review sheet,
   at rest and with the form scrolled under the grabber, the same way.
+- The content layout (2026-12-22): `AuroraGeometryTests.theContentLayoutGlowsFromTheTopOnly` pins the 16 roles
+  with one core in the top row's second cell, the lower half plain surface, `.full` above `.dense`,
+  `roles(for: .landing)` being `roles`, and 16 intensities for the content layout;
+  `theContentGlowStaysNearTheBrightnessItWasJudgedAt` samples the content layout's intensities over time and
+  holds every cell within the band the damped ripple and breath allow, and the mass beside the core under full
+  opacity at the crest. How the background reads behind content is checked as rendered, by screenshot on a
+  simulator per `AGENTS.md`.

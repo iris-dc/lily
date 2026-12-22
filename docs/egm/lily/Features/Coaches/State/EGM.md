@@ -124,6 +124,13 @@ answered or comes to nothing: the one slot it had was taken by a second sheet th
 raised, so the first request's answer led the caller on after all. `CoachDoor` asks the navigation's one answer whether
 the Coaches root is what the tabs show.
 
+Photos (2026-12-22; `docs/notes/photos.md`) added one file and changed one line of another.
+`MyCoachStore+Photos.swift` makes the own-coach store the writer of the coach's photos (`CoachPhotoWriting`,
+[`../Interfaces/EGM.md`](../Interfaces/EGM.md)): the ticket, and the add, the order and the removal, each of which
+answers the whole coach, which becomes the store's and the device's, while the lists and the coach's page behind
+reload. A lost answer is read off the own coach. In `MyCoachStore.swift` `tryAgainDelay` is internal where it was
+private, for that file.
+
 ## Interface
 
 - `[lily/Features/Coaches/State/MyBookingsStore.swift:MyBookingsStore]`: `final class MyBookingsStore: BookingsStore,
@@ -306,6 +313,12 @@ the Coaches root is what the tabs show.
   of the door's interface changed. The private `isOnRoot` reads `navigation.showsCoachesRoot &&
   !navigation.isProfilePresented` (`lily/Core/Navigation/AppNavigation+Place.swift:AppNavigation.showsCoachesRoot`),
   where it spelled the tab and the empty path out itself.
+- `[lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore]` (2026-12-22, photos): `extension MyCoachStore:
+  CoachPhotoWriting`. `func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket`,
+  `func addPhoto(uploadID: String, width: Int, height: Int, quietly: Bool) async -> Result<CoachPhoto, AppError>`,
+  `func orderPhotos(_ ids: [String]) async -> Bool`, `func removePhoto(id: String) async -> Bool`; private
+  `writePhotos(_:quietly:landed:send:)`, which answers `Result<Coach, AppError>`, and `leavesPhotosUnknown(_:)`. The composition root hands the store out as
+  `coachPhotoWriter` (`lily/App/AppDependencies+CoachPhotos.swift`).
 
 ## Invariants
 
@@ -892,6 +905,36 @@ the Coaches root is what the tabs show.
   the rule is the one it was (the Coaches tab selected, nothing on its stack, the profile sheet not over it); the first
   two are now `AppNavigation.showsCoachesRoot`, the one answer for every screen that asks whether the root is what the
   tabs show, and the profile sheet stays the door's own condition.
+- `[lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore.writePhotos]` (private, 2026-12-22, photos): one
+  write of the photos, the frame the add, the order and the removal share. It answers the coach as the backend
+  holds it, or what refused the write. A guest writes nothing and is answered `.sessionExpired` (`false` from an
+  order or a removal). The write goes through a `WriteGate`, which repeats one `TRY_AGAIN` (two devices
+  ordering at once) and reports a failure to the shared popup; the refusals the screen expects (those
+  `PhotoFailure.isExpected` names, `.photo(.notFound)` and `.coachNotFound`) are logged at warning and a fault at
+  error, on the quiet gate as on the other. Asked `quietly`, the gate reports to nobody: the caller tells of the lot.
+  Either gate hands the refusal to the write, which answers it; a write that failed with nothing to name it (an
+  answer dropped for a caller who signed out meanwhile among them) answers `.photo(.updateFailed)`. A failure
+  that leaves the outcome unknown (`.network`, and
+  the routes' fallbacks `.photo(.uploadFailed)` and `.photo(.updateFailed)`) is settled by reading the own coach
+  back (`LostAnswer` over `repository.coach()`): the add landed when the coach holds a photo under the upload's
+  id, the order when the photos stand in the order asked, the removal when the photo is gone; a write found
+  landed is not reported. An answer for a caller who signed out meanwhile is dropped. What lands becomes the
+  store's coach and its snapshot. Like a save, the answer is current for everything recorded until the write was
+  sent (the loader is told so, by the version read before the write), and it counts as a change of the store's
+  own: a read of the own coach that was out
+  meanwhile is dropped and runs once more, and the coach-changes counter is bumped, so a coach's page and Find
+  show the photos [`lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore.leavesPhotosUnknown`,
+  `lily/Features/Coaches/State/MyCoachStore.swift:MyCoachStore.writeGate`, `MyCoachStore.keep(_:for:)`].
+- `[lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore.addPhoto(uploadID:width:height:quietly:)]`
+  (2026-12-22, photos): answers the stored photo whose id is the upload's, off the coach the write answered or
+  the read-back found; the refusal when the write did not land; and `.photo(.notFound)` when it landed and the
+  coach answered holds no photo under that id. `orderPhotos` and `removePhoto` answer whether theirs
+  did. An order refused with `.tryAgain` after its one repeat means the set changed under it (another device, a
+  photo that landed meanwhile): the store marks itself stale and reads the coach again, quietly, so the next try
+  is made over what the coach holds now
+  [`lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore.orderPhotos(_:)`]. `requestPhotoUpload`
+  passes to the repository and changes nothing the store holds: a ticket works before
+  the caller is a coach.
 
 ## Side Effects
 
@@ -1048,6 +1091,14 @@ the Coaches root is what the tabs show.
   holds its standing, and for a session's request the page's model, from the yield until the request is answered, comes
   to nothing or the session ends. The lines of `leadOn(sheetDownFor:named:showing:)` are as they were; for a session's
   request the name in them is "request <booking.id>".
+- `[lily/Features/Coaches/State/MyCoachStore+Photos.swift:MyCoachStore.writePhotos]` (2026-12-22, photos). Network,
+  through `MyCoachRepository`: the ticket, `addPhoto`, `orderPhotos` or `removePhoto`, once or twice (a race), and
+  `coach()` on a read-back and once more after an order the set changed under. The snapshot is saved with every write that landed, and `ownChanges` and `changes`
+  record one change each. Logs under `.coaches`, ids and counts only: info `<what> landed for user <id> (<n>
+  photos)`, where `<what>` is `Adding photo <uploadId>`, `Ordering <n> photos` or `Removing photo <id>`; the gate's
+  `<what> of user <id> failed: <error>` at warning or error; `LostAnswer`'s lines (`outcome unknown`, `Reading
+  back after`, `landed despite`); and the drop of an answer for a previous caller, named `Coach photos answer`. A
+  failure goes to `ErrorCenter` unless the write was asked quietly.
 
 ## Verification
 
@@ -1391,3 +1442,15 @@ the Coaches root is what the tabs show.
     venue walks of `LilyCoachingTests`, and `LilyCoachSessionsTests` the My sessions and session-page walks of
     `LilyCoachBookingTests`; the two citations above that the move touched say so
     ([`../Views/EGM.md`](../Views/EGM.md), the entry of this date, has the whole map).
+- **2026-12-22, photos.** `lilyTests/Coaches/CoachPhotoWritesTests.swift`, suite `CoachPhotoWritesTests`:
+  `anAddedPhotoIsTheStoresAndTheListsReload` (the stored photo answered, the store's coach, the payload, one
+  change on the coach-changes counter, the snapshot a second store starts from, and one info line mentioning
+  `Adding photo b`, `landed` and `2 photos`), `anOrderAndARemovalAnswerWhetherTheyLanded`, `aLostAnswerIsReadBack`
+  (a lost connection after the add: the photo answered, no popup, one `landed despite`),
+  `aRaceIsTriedOnceMoreAndARefusalReported` (a `TRY_AGAIN` on an order sent twice; `.photo(.limitReached)`
+  answered and on the popup with one warning mentioning `Adding photo c` and `failed`),
+  `anOrderOverAChangedSetReadsTheCoachAgain` (two `TRY_AGAIN`s: not landed, one more load, `.tryAgain` on the
+  popup), `aQuietAddReportsNothing` (`.photo(.notFound)` answered, no popup) and
+  `nothingIsWrittenForAGuest` (`.sessionExpired` answered, nothing sent). Through the model: `lilyTests/Coaches/CoachPhotosModelTests.swift`, which hands
+  `CoachPhotosModel` the real store. Not pinned: a lost answer of an order or a removal, an answer that arrives
+  for a caller who signed out meanwhile, and a read of the own coach that was out while a photo was written.

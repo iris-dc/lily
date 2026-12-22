@@ -12,6 +12,11 @@ final class CoachWizardModel: WizardControlling {
     /// The notification permission, which the end offers while it is not granted; `nil` where there is none to
     /// offer.
     let notifications: NotificationsViewModel?
+    /// The pictures picked on the photos step, uploaded as they are picked and added once the coach is stored;
+    /// `nil` where the backend takes no photos, and the flow then has no such step.
+    let photos: CoachPhotosModel?
+    /// The coach is stored and the flow's photos are being added to it.
+    private(set) var isAddingPhotos = false
     /// The entries pushed beyond the stack's root, in order: steps, and the pages a step pushes over itself.
     var path: [CoachWizardStep] = [] {
         didSet { forgetLeftEditors() }
@@ -45,12 +50,14 @@ final class CoachWizardModel: WizardControlling {
     init(editor: CoachProfileEditor,
          logger: any Logging,
          notifications: NotificationsViewModel? = nil,
+         photos: CoachPhotosModel? = nil,
          onDone: @escaping @MainActor (Coach) -> Void,
          onCoaching: @escaping @MainActor () -> Void = {},
          onSchedule: @escaping @MainActor () -> Void = {}) {
         self.editor = editor
         self.logger = logger
         self.notifications = notifications
+        self.photos = photos
         self.onDone = onDone
         self.onCoaching = onCoaching
         self.onSchedule = onSchedule
@@ -58,9 +65,10 @@ final class CoachWizardModel: WizardControlling {
         logger.info(.coaches, "Coach wizard begun")
     }
 
-    var steps: [CoachWizardStep] { CoachWizardStep.walk }
-    var isSubmitting: Bool { editor.isSaving }
-    var canSubmit: Bool { !editor.isSaving && editor.issues.isEmpty && !isDone }
+    var steps: [CoachWizardStep] { CoachWizardStep.walk(photos: photos != nil) }
+    var isSubmitting: Bool { editor.isSaving || isAddingPhotos }
+    /// Not while a picture is still going up: the coach would be stored without it.
+    var canSubmit: Bool { !editor.isSaving && editor.issues.isEmpty && !isDone && photos?.isUploading != true }
     /// The end's notifications row: offered while the permission is not granted, once the system said how it stands.
     var offersNotifications: Bool { notifications?.authorization.map { $0 != .authorized } ?? false }
     /// The permission was declined: the system's prompt will not come again, only its settings turn it on.
@@ -128,7 +136,9 @@ final class CoachWizardModel: WizardControlling {
 
     /// Next may move forward exactly when the step owns none of the live issues.
     func allowsNext(from step: CoachWizardStep) -> Bool {
-        firstIssue(on: step) == nil
+        // The photos step is left once its pictures are up: the last look sends them with the coach.
+        if step == .photos, photos?.isUploading == true { return false }
+        return firstIssue(on: step) == nil
     }
 
     func blockingMessage(on step: CoachWizardStep) -> String? {
@@ -138,6 +148,18 @@ final class CoachWizardModel: WizardControlling {
     func blockedEarlierStep(before step: CoachWizardStep) -> CoachWizardStep? {
         guard let index = steps.firstIndex(of: step) else { return nil }
         return steps.prefix(upTo: index).first { !allowsNext(from: $0) }
+    }
+
+    /// The flow's pictures join the coach now that there is one. The coach stands whatever becomes of them: one
+    /// that could not be added is told once, with where to add it later.
+    private func addPhotos() async {
+        guard let photos, !photos.pending.isEmpty else { return }
+        isAddingPhotos = true
+        defer { isAddingPhotos = false }
+        let allLanded = await photos.addReady()
+        logger.log(allLanded ? .info : .warning,
+                   .coaches,
+                   allLanded ? "Coach wizard added its photos" : "Coach wizard could not add every photo")
     }
 
     /// Sends the draft once, the name first when it is new; with the coach stored `onDone` leads on under the
@@ -153,6 +175,7 @@ final class CoachWizardModel: WizardControlling {
             (isDone, isDirty) = (true, false)
             storedCoach = coach
             logger.info(.coaches, "Coach wizard submitted")
+            await addPhotos()
             path.append(.done)
             onDone(coach)
         case .nameRequired:
@@ -160,6 +183,7 @@ final class CoachWizardModel: WizardControlling {
             pop(to: .about)
         case .existing(let coach):
             (isDone, isLeaving) = (true, true)
+            photos?.abandon()
             logger.warning(.coaches, "Coach wizard closed: the caller is a coach already")
             onDone(coach)
         case .notStored:
@@ -185,6 +209,7 @@ final class CoachWizardModel: WizardControlling {
         guard !hasClosed else { return }
         hasClosed = true
         guard !isDone else { return }
+        photos?.abandon()
         logger.info(.coaches, "Coach wizard abandoned")
     }
 

@@ -49,6 +49,11 @@ asks the view model's `destination(for:heldBy:)`, so the page a row leads to ope
 the chat they tapped in. `ChatRowView` and `BookingRowView` hand it `dependencies.places`. No file was added;
 `SystemMessageRow.swift`, `ChatRowView.swift` and `BookingRowView.swift` changed.
 
+Since 2026-12-22 (photos, `docs/notes/photos.md`) another sender's circle beside a bubble wears their photo, and
+`CameraPicker.swift` left the directory for `lily/Core/Media/Views`
+([Media Views](../../../Core/Media/Views/EGM.md)), where the photo pages push it too; the attach menu presents it
+from there as before. `MessageBubble.swift` changed; no file was added.
+
 ## Interface
 
 Every symbol is `internal` unless marked private; paths are under `lily/Features/Chat/Views/`.
@@ -145,7 +150,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   this one takes the run over), `onTapQuote`, `onTapAttachment: (AttachmentSelection) -> Void`, `onOpenFile`, `onVote:
   ([String]) -> Void`, `onShowVoters`; avatar and name are `NavigationLink(value: profile)` — unless the sender's
   account was deleted (`message.deleted == true`, 2026-11-07): then the avatar is `Tombstone.symbol`, the name is
-  `Tombstone.displayName` (the localized "Deleted user") and neither links.
+  `Tombstone.displayName` (the localized "Deleted user") and neither links. Since 2026-12-22 the avatar is
+  `AvatarCircle(initials:size:tint:photo: row.senderPhoto)`: the sender's photo over their initials.
 - `[BubbleContent.swift:BubbleContent<Media>]` `text`, `quote`, `isQuoteDeleted`, `own`, `attachmentKinds`,
   `onTapQuote`, `media`; the words are `Text(MessageLinks.shared.attributed(text))` under
   `.tint(BubbleInk(own: own).primary)` (2026-12-03; `Text(verbatim:)` before; `MessageLinks` and its shared
@@ -216,8 +222,11 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `onPoll`; Photo library (`PhotosPicker`), Camera (`CameraPicker` cover), File (`fileImporter`), Poll.
   `[AttachmentStrip.swift:AttachmentStrip]` `attachments`; `AttachmentDraftTile(draft:onRemove:onRetry:)`;
   `ProgressRing(progress:size:)`.
-- `[CameraPicker.swift:CameraPicker]` `UIViewControllerRepresentable` over a `UIImagePickerController` camera;
-  `onPick: (UIImage) -> Void`; `static isAvailable`. `[QuickLookPreview.swift:View.attachmentQuickLook(_:)]`.
+- `CameraPicker`, the `UIViewControllerRepresentable` over a `UIImagePickerController` camera (`onPick: (UIImage)
+  -> Void`, `static isAvailable`), is `lily/Core/Media/Views/CameraPicker.swift` since 2026-12-22 and is
+  contracted there ([Media Views](../../../Core/Media/Views/EGM.md)); the attach menu passes it no `onCancel`, so
+  under the menu's cover it dismisses itself after a shot or a cancel, as it always did.
+  `[QuickLookPreview.swift:View.attachmentQuickLook(_:)]`.
 - `[FileAttachmentCard.swift:FileAttachmentCard]` `attachment`, `message`, `loader`, `own`, `onOpen: (URL) -> Void`;
   `FileCard<Trailing>(info: FileCardInfo, own:, isPreparing:, trailing:)`.
   `[ImageAttachmentView.swift:ImageAttachmentView]`, `[VideoAttachmentView.swift:VideoAttachmentView]` `attachment`,
@@ -230,7 +239,8 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `wasFetched` (2026-12-10); `load(_:variant:in:through:available:) async -> UIImage?`.
   `[AttachmentTile.swift:AttachmentTile]` `image`, `isLoading`, `fades` (2026-12-10: required, the caller says
   whether what the tile waits for arrives or was on the device), `placeholderSymbol`; `LocalImage(url:isPreparing:)`
-  (decoding through `ImageFile.load(_:maxDimension:)`, `../Services/EGM.md`, at the thumbnail's bound).
+  (decoding through `ImageFile.load(_:maxDimension:)`, `../Services/EGM.md` until 2026-12-22 and
+  `../../../Core/Media/Services/EGM.md` since, at the thumbnail's bound).
 - `[AttachmentViewerSheet.swift:AttachmentViewerSheet]` `init(selection: AttachmentSelection, loader:, hero:
   ViewerHero)`; a `TabView` pager of `ImageViewerPage` and `VideoPlayerPage`, Close, position and share controls, a
   `ViewerDismissPan`; `@State` `ViewerMotion`, `ViewerMoveDriver`, `zoomedIDs`, `ViewerPageLayout` (`frames`, `previews`;
@@ -658,7 +668,10 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   avatar and name only on the first bubble of a run, the time (`RunTimeLine`) under the last; the identifier
   prefers `clientMessageId`.
   A deleted sender (the account tombstone, distinct from `isDeleted`) draws the glyph avatar, the localized name and
-  no profile link (2026-11-07).
+  no profile link (2026-11-07). The photo beside a bubble (2026-12-22) is the row's `senderPhoto`, which the
+  timeline takes from the room's roster (`../Models/EGM.md`), so it shows for a sender who is a member with a
+  photo, on the first bubble of a run as the initials do; the initials stand until it arrives and for everyone
+  else, a deleted sender's glyph circle is given no photo, and the caller's own bubbles have no avatar column.
 - `[BubbleContent.swift:BubbleContent]`, `[MessageLinkOpening.swift:View.messageLinkOpening]` Links (2026-12-03): the
   `http` and `https` addresses in a message's words are underlined link runs in the bubble's own ink (the tint is
   `BubbleInk.primary`, since the accent would vanish on the caller's fill), in stored and unsent bubbles alike; an
@@ -854,13 +867,13 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
 - `[AttachmentMenuButton.swift:AttachmentMenuButton]` Presents `PhotosPicker`, the camera cover, `fileImporter`;
   calls `attachments.add(pickerItems:)`, `add(cameraImage:)`, `add(fileURLs:)`, `noteFileImportFailure`, the
   `...WithoutPicker()` fixtures. `[AttachmentStrip.swift:AttachmentStrip]` `attachments.remove`, `retry`.
-  `[CameraPicker.swift:CameraPicker]` the system camera. `[QuickLookPreview.swift:QuickLookPreview]`
+  `CameraPicker` (`lily/Core/Media/Views` since 2026-12-22) the system camera. `[QuickLookPreview.swift:QuickLookPreview]`
   `.quickLookPreview`, `PreviewFiles.remove(previous)`.
 - `[FileAttachmentCard.swift:FileAttachmentCard]` `loader.cachedFile(for:)`, `loader.previewFile(for:in:)` with
   progress. `[ImageAttachmentView.swift:ImageAttachmentView]`, `[VideoAttachmentView.swift:VideoAttachmentView]` load
   the `.thumbnail` through `AttachmentLoader` and write `hero?.noteThumbnail(_:for:)`.
   `[AttachmentImageLoad.swift:AttachmentImageLoad.load]` `loader.cachedFile(for:variant:)` (one more cache
-  lookup, which counts as a use), `loader.file(for:variant:in:)`, then `ImageFile.load(_:maxDimension:)` (`lily/Features/Chat/Services/ImageFile.swift`, a detached ImageIO decode) and
+  lookup, which counts as a use), `loader.file(for:variant:in:)`, then `ImageFile.load(_:maxDimension:)` (`lily/Core/Media/Services/ImageFile.swift` since 2026-12-22, `lily/Features/Chat/Services/ImageFile.swift` before; a detached ImageIO decode) and
   `loader.logger.warning` for a header over the cap; `[AttachmentTile.swift:LocalImage]` the same decode for a draft's
   file.
 - `[AttachmentViewerSheet.swift:AttachmentViewerSheet]` Writes `hero.shownID`, `hero.moving`, `forgetPreloaded()`,
@@ -1071,3 +1084,7 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `lilyTests/Chat/SystemRowTapPlaceTests.swift` (`../ViewModels/EGM.md`). Not pinned by a test: that the row hands its
   `places` to that call (no hosted or UI test taps a system row and leaves before the fetch answers). The gate:
   the merge gate of 2026-12-18.
+- The sender's photo beside a bubble (2026-12-22): what the row carries is pinned by
+  `lilyTests/Media/PhotoWireTests.aBubbleWearsItsSendersPhotoFromTheRoster`; that `MessageBubble` hands it to its
+  circle is view code, seen as rendered in the chat walks of the mock world, where two members in three wear a
+  drawn portrait. No test asserts a photo in a bubble.

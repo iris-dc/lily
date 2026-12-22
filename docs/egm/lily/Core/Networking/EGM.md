@@ -21,12 +21,23 @@ before. One route is read this way, the caller's packs (`GET /api/me/packs`,
 packs against a Laurel without them shows no packs and no popup. Roll-out is still Laurel first
 (`docs/notes/coaches.md`, "Phase 4").
 
+Since 2026-12-22 (photos, `docs/notes/photos.md`) three things moved or arrived. The two sends that map failures,
+`send(_:failingWith:)` and `sendIfServed(_:failingWith:)`, are in a file of their own, `APIClient+Failing.swift`,
+unchanged; `APIFailureMapping.swift` keeps the codes and the two `APIError` extensions. The presigned PUT that
+`URLSessionAttachmentUploader` held is `PresignedPut`, here, so chat attachments and photos put a file into the
+bucket by one recipe and over one kind of session; the target it sends to, `UploadTarget`, moved from the chat's
+models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a photo earns, each a
+`PhotoFailure` under `AppError.photo` ([`../Errors/EGM.md`](../Errors/EGM.md)).
+
 ## Interface
 
 - Children: [Interfaces](./Interfaces/EGM.md) (`APIClient`), [Models](./Models/EGM.md) (`APIRequest`, `APIError`,
-  `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`),
-  [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
-- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 92 cases since 2026-12-19 (Premium's
+  `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`, and since 2026-12-22
+  `UploadTarget`), [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
+- `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 97 cases since 2026-12-22 (the five of
+  photos: `PHOTOS_DISABLED` → `.photo(.disabled)`, `PHOTO_TOO_LARGE` → `.photo(.tooLarge)`, `PHOTO_NOT_ALLOWED` →
+  `.photo(.notAPicture)`, `PHOTO_NOT_FOUND` → `.photo(.notFound)`, `PHOTO_LIMIT_REACHED` → `.photo(.limitReached)`);
+  92 since 2026-12-19 (Premium's
   `PURCHASE_INVALID` → `.premium(.notVerified)`, `PURCHASE_NOT_YOURS` → `.premium(.notYours)`,
   `PREMIUM_UNAVAILABLE` → `.premium(.unavailable)`); 89 until then (82 until Phase 4 of 2026-12-12,
   79 until that day, 78 on 2026-12-07, 76 before)
@@ -72,12 +83,20 @@ packs against a Laurel without them shows no packs and no popup. Roll-out is sti
   route's fallback.
 - `extension APIError { func appError(fallback: AppError) -> AppError }` [`lily/Core/Networking/APIFailureMapping.swift:APIError.appError(fallback:)`].
 - `extension APIClient { func send<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws -> Response }`
-  [`lily/Core/Networking/APIFailureMapping.swift:APIClient.send(_:failingWith:)`].
+  [`lily/Core/Networking/APIClient+Failing.swift:APIClient.send(_:failingWith:)`; in `APIFailureMapping.swift`
+  until 2026-12-22].
 - Since 2026-12-12 (Phase 4): `extension APIError { var saysTheRouteIsMissing: Bool }`
   [`lily/Core/Networking/APIFailureMapping.swift:APIError.saysTheRouteIsMissing`] and `extension APIClient { func
   sendIfServed<Response: Decodable>(_ request: APIRequest<Response>, failingWith fallback: AppError) async throws
-  -> Response? }` [`lily/Core/Networking/APIFailureMapping.swift:APIClient.sendIfServed(_:failingWith:)`]. The
+  -> Response? }` [`lily/Core/Networking/APIClient+Failing.swift:APIClient.sendIfServed(_:failingWith:)`; in
+  `APIFailureMapping.swift` until 2026-12-22]. The
   status it looks for is `AppConfig.API.notFoundStatus` (404, `lily/Config/AppConfig+Packs.swift`).
+- Since 2026-12-22: `nonisolated enum PresignedPut`: `enum Failure: Error, Equatable, Sendable { case
+  refused(status: Int), connection(String) }`; `static func send(_ fileURL: URL, to target: UploadTarget, over
+  session: URLSession, onBytesSent: @escaping @Sendable (Int64) -> Void) async throws`;
+  `static func makeSession(waitsForConnectivity: Bool = true, timeout: TimeInterval =
+  AppConfig.Chat.Attachments.uploadTimeout, stall: TimeInterval = AppConfig.Chat.Attachments.uploadTimeout) ->
+  URLSession` [`lily/Core/Networking/PresignedPut.swift:PresignedPut`].
 - `enum LostRace` (main-actor): `static func attemptTwice<Value>(delay: Duration, sleep: Sleep = systemSleep, logger: any Logging, category: LogCategory, retrying what: String, _ attempt: () async throws -> Value) async throws -> Value`
   [`lily/Core/Networking/LostRace.swift:LostRace.attemptTwice`].
 - `struct WriteGate` (main-actor): `category: LogCategory`, `logger`, `tryAgainDelay: Duration`,
@@ -195,6 +214,31 @@ packs against a Laurel without them shows no packs and no popup. Roll-out is sti
   invalidated when the task completes; a completion with neither data nor error throws `URLError(.badServerResponse)`;
   each progress value is reported on the main actor in its own `Task`
   [`ProgressDataTask.swift:ProgressDataTask.run(_:in:progress:)`, `ProgressDataTask.swift:TaskHandle`].
+- The photos' codes (2026-12-22). Each of the five maps to a `PhotoFailure` under `AppError.photo`, on whichever
+  route answers it: `photosDisabled` to `.photo(.disabled)`, `photoTooLarge` to `.photo(.tooLarge)`,
+  `photoNotAllowed` to `.photo(.notAPicture)` (the device's word for bytes it cannot read is the same failure),
+  `photoNotFound` to `.photo(.notFound)` and `photoLimitReached` to `.photo(.limitReached)`. The three failures
+  without a code, `.photo(.uploadFailed)`, `.photo(.updateFailed)` and `.photo(.notAllAdded)`, are a route's
+  fallback or the device's own and are never the mapping of a code; nor is `.photo(.gone)`, since the same day's
+  follow-up what the moderation repository makes of `.photo(.notFound)` answered to a report
+  ([Groups Implementations](../../Features/Groups/Implementations/EGM.md))
+  [`APIFailureMapping.swift:BackendErrorCode.appError`].
+- `PresignedPut.send` (2026-12-22) makes one `PUT` of the file with exactly the headers the target names, since the
+  signature covers them, and nothing else. A 2xx (`AppConfig.API.successStatuses`) is the only success: any other
+  status, or a response that is not HTTP (status 0), throws `Failure.refused(status:)`; a `URLError` other than a
+  cancellation throws `Failure.connection` with the error's description, which names no URL; a cancellation passes
+  through as the session throws it. The bucket's XML error body is never read, so no signed URL reaches a log
+  through it. The caller words and logs the failure in its own terms (`.attachmentUploadFailed` for the chat,
+  `.photo(.uploadFailed)` for a photo, `.network` for a lost connection in both).
+  `makeSession(waitsForConnectivity:timeout:stall:)` is a default configuration in which the whole upload has
+  `timeout` (the resource's) and `stall` is how long no byte may move before the upload is given up (the
+  request's). By default it waits for a connection and both are `AppConfig.Chat.Attachments.uploadTimeout`, which
+  is the chat's upload behind a bubble that says it is waiting, as before; the photo uploader asks for a session
+  that does not wait, with `AppConfig.Media.uploadTimeout` for the whole and `AppConfig.Media.uploadStallTimeout`
+  for a stall (`lily/Core/Media/Implementations/URLSessionPhotoUploader.swift:URLSessionPhotoUploader.makeSession()`).
+  Foreground only either way: an upload the app is backgrounded through fails
+  [`PresignedPut.swift:PresignedPut.send(_:to:over:onBytesSent:)`,
+  `PresignedPut.swift:PresignedPut.makeSession(waitsForConnectivity:timeout:stall:)`].
 
 ## Side Effects
 
@@ -217,7 +261,11 @@ packs against a Laurel without them shows no packs and no popup. Roll-out is sti
 - `sendIfServed(_:failingWith:)` (2026-12-12, Phase 4) makes the one request its `send` makes and logs nothing
   itself: the line that a route is not served is its caller's (`RemotePackRepository.packs(as:)`, at warning
   under `.network`: `The backend serves no /api/me/packs: no packs as the <role>`), the client's own failure
-  line stands as described above [`APIFailureMapping.swift:APIClient.sendIfServed(_:failingWith:)`].
+  line stands as described above [`APIClient+Failing.swift:APIClient.sendIfServed(_:failingWith:)`].
+- `PresignedPut.send` (2026-12-22): `URLSession.upload(for:fromFile:delegate:)` with a task delegate that relays
+  `totalBytesSent` to `onBytesSent` on the session's own queue; no logging of its own (the two uploaders log, by
+  the attachment's or the upload's id) [`PresignedPut.swift:PresignedPut.send(_:to:over:onBytesSent:)`,
+  `PresignedPut.swift:UploadProgressDelegate`].
 
 ## Verification
 
@@ -257,3 +305,13 @@ packs against a Laurel without them shows no packs and no popup. Roll-out is sti
   `BookingRefusalTests.aFaultIsStillLoggedAsAnError` (`lilyTests/Coaches/BookingRefusalTests.swift`); the same rule
   on `WriteGate` by `WriteGateTests.anExpectedRefusalIsLoggedAtWarningAndStillReported` and
   `anUnexpectedRefusalStaysAtErrorWhenAnotherOneIsExpected`.
+- Photos (2026-12-22), under the same command: `BackendErrorCodeTests.theEnumAndTheCodesWithoutACaseAreLaurelsList`
+  holds the count at 97 and `everyCodeMapsToItsCase` has the five photo codes in its table.
+  `SendFailingWithTests` pins the two sends as before; the move to `APIClient+Failing.swift` changed no behaviour.
+  `PresignedPut` has no suite of its own: it is pinned through its two callers, the chat's
+  `lilyTests/Chat/URLSessionAttachmentUploaderTests` and the photos'
+  `lilyTests/Media/PhotoWireTests` (`anUploadIsTwoPutsWithTheTicketsHeadersTheSmallCopyFirst`,
+  `aRefusedPutFailsTheUploadWithoutNamingTheAddress`). The defaults of `makeSession(waitsForConnectivity:timeout:stall:)`
+  are pinned through the chat's uploader (`theSessionWaitsForConnectivityWithTheUploadTimeout`: it waits, and
+  both timeouts are the chat's upload timeout); the photo uploader's own choice (no waiting, its allowance and
+  its stall) is pinned by no test, since `PhotoWireTests` hands it a stubbed session.

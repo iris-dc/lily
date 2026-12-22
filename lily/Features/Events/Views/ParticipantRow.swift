@@ -13,7 +13,8 @@ struct ParticipantRow: View {
                   displayName: participant.displayName,
                   isSelf: isSelf,
                   identifier: AccessibilityIdentifiers.participantRow(participant.userId),
-                  deleted: deleted) {
+                  deleted: deleted,
+                  photo: participant.avatar) {
             if participant.isHost {
                 Text(AppBranding.Events.hostChip)
                     .lilyChip()

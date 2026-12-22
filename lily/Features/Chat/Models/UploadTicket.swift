@@ -39,13 +39,6 @@ nonisolated struct UploadRequestPayload: Encodable, Hashable, Sendable {
     }
 }
 
-/// One presigned PUT: the URL and exactly the headers the signature covers (`Content-Type`, `Content-Length`,
-/// `x-amz-meta-uploader`), which the uploader sends as they are.
-nonisolated struct UploadTarget: Hashable, Codable, Sendable {
-    let url: URL
-    let headers: [String: String]
-}
-
 /// Answer of `POST /api/groups/{id}/uploads`: the id the attachment will have, where to PUT the object and (when the
 /// request named one) the thumbnail, and until when the links work.
 nonisolated struct UploadTicket: Hashable, Codable, Sendable {

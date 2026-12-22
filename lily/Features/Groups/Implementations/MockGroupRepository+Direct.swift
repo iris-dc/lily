@@ -21,12 +21,17 @@ extension MockGroupRepository {
             return existing
         }
         let created = now()
-        let conversation = MockGroupFixtures.conversation(with: Counterpart(userId: userID, displayName: name),
+        let counterpart = Counterpart(userId: userID, displayName: name, avatar: MockPhotoStore.fixturePortrait(of: userID))
+        let conversation = MockGroupFixtures.conversation(with: counterpart,
                                                           startedBy: AppBranding.Groups.Create.mockOwnerName,
                                                           at: created,
                                                           membership: GroupMembership(role: .member, joinedAt: created))
         groups.append(conversation)
-        rosters[id] = [GroupMember(userId: userID, displayName: name, role: .member, joinedAt: created)]
+        rosters[id] = [GroupMember(userId: userID,
+                                   displayName: name,
+                                   role: .member,
+                                   joinedAt: created,
+                                   avatar: MockPhotoStore.fixturePortrait(of: userID))]
         logger.info(.groups, "Mock conversation \(id) created with \(userID)")
         return conversation
     }

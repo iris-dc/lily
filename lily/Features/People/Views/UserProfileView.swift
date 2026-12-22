@@ -9,6 +9,8 @@ struct UserProfileView: View {
     /// The sheet behind the member's chip, and whether its button was what closed it.
     @State private var showsMemberMark = false
     @State private var wantsOffer = false
+    /// The profile photo the report sheet is up for.
+    @State private var reporting: ReportTarget?
     @Environment(\.memberMarkOpensOffer) private var memberMarkOpensOffer
     @Environment(\.motion) private var motion
     let dependencies: AppDependencies
@@ -48,7 +50,13 @@ struct UserProfileView: View {
                 }
             }
         }
+        .toolbar { menuItem }
         .chatDestination(item: $viewModel.openedConversation, dependencies: dependencies)
+        // The profile is read again once the sheet goes: a photo found gone must not stay on offer.
+        .sheet(item: $reporting, onDismiss: { Task { await viewModel.load() } }, content: { target in
+            ReportSheet(viewModel: dependencies.makeReportViewModel(for: target, title: AppBranding.Photos.report),
+                        errorCenter: dependencies.errorCenter)
+        })
         .sheet(isPresented: $showsMemberMark, onDismiss: memberMarkDismissed) {
             MemberMarkSheet(name: viewModel.displayName) {
                 wantsOffer = true
@@ -58,10 +66,27 @@ struct UserProfileView: View {
         .task { await viewModel.load() }
     }
 
+    /// The bar's menu, there only while it has something to offer: reporting the photo of someone who shows one.
+    @ToolbarContentBuilder private var menuItem: some ToolbarContent {
+        if viewModel.canReportPhoto {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(AppBranding.Photos.report, systemImage: DesignTokens.Symbols.report) {
+                        reporting = viewModel.photoReportTarget
+                    }
+                    .accessibilityIdentifier(AccessibilityIdentifiers.profileReportPhoto)
+                } label: {
+                    Label(AppBranding.Photos.more, systemImage: DesignTokens.Symbols.more)
+                }
+                .accessibilityIdentifier(AccessibilityIdentifiers.profileMore)
+            }
+        }
+    }
+
     /// The mark, the name and, for a subscriber, the ring and the chip, which fade in with the answer.
     private var header: some View {
         HStack(spacing: DesignTokens.Spacing.lg) {
-            AvatarCircle(initials: viewModel.displayName.initials)
+            AvatarCircle(initials: viewModel.displayName.initials, photo: viewModel.avatar)
                 .premiumRing(isMember)
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 ScreenTitle(text: viewModel.displayName)

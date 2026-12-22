@@ -14,7 +14,15 @@ struct ProfileView: View {
     let language: AppLanguage
     /// The sheet's own pushes ride this path as values (`ProfileDestinations`).
     @State private var path = NavigationPath()
+    /// The caller's photo, held for the sheet's life: its page and the pages over it share the picked picture.
+    @State private var photoModel: ProfilePhotoModel
     @Environment(\.motion) private var motion
+
+    init(dependencies: AppDependencies, language: AppLanguage) {
+        self.dependencies = dependencies
+        self.language = language
+        _photoModel = State(initialValue: dependencies.makeProfilePhotoModel())
+    }
 
     private var session: SessionController { dependencies.sessionController }
     private var profile: ProfileStore { dependencies.profile }
@@ -71,6 +79,7 @@ struct ProfileView: View {
                 ActivityScreen(viewModel: dependencies.makeActivityViewModel())
             }
             .navigationDestination(for: ProfileEditor.self, destination: editor)
+            .profilePhotoPages(model: photoModel, path: $path)
             // The sheet is full height already, so the form's detent has nothing to grow.
             .navigationDestination(for: SignInDestination.self) { _ in
                 SignInOptionsScreen(session: session, language: language, detent: .constant(.large))
@@ -157,9 +166,10 @@ struct ProfileView: View {
     /// glyph crossfades into the initials.
     private func signedIn(_ user: AuthUser) -> some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
-            AvatarCircle(initials: profile.displayName?.initials ?? "",
-                         systemImage: profile.displayName == nil ? DesignTokens.Symbols.profile : nil)
-                .premiumRing(isMember)
+            ProfilePhotoButton(displayName: profile.displayName,
+                               photo: profile.avatar,
+                               isMember: isMember,
+                               isOffered: dependencies.offersPhotos) { path.append(ProfilePhotoStep.page) }
             VStack(spacing: DesignTokens.Spacing.xs) {
                 if let name = profile.displayName {
                     Text(name).font(LilyTheme.Fonts.cardTitle)

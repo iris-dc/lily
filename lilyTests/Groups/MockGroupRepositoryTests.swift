@@ -51,7 +51,7 @@ struct MockGroupRepositoryTests {
         #expect(repository.startDirect(with: marta.userId, name: marta.displayName) == conversation)
         let jonas = MockGroupFixtures.memberID(for: "Jonas")
         let started = repository.startDirect(with: jonas, name: "Jonas")
-        #expect(started.isDirect && started.counterpart == Counterpart(userId: jonas, displayName: "Jonas"))
+        #expect(started.isDirect && started.counterpart?.userId == jonas && started.counterpart?.displayName == "Jonas")
         #expect(started.id == MockGroupFixtures.directConversationID(for: jonas) && started.id != conversation.id)
         #expect(try await repository.groups(in: .mine, cursor: nil, near: nil).items.count(where: \.isDirect) == 2)
     }

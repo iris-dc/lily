@@ -5,6 +5,8 @@ import SwiftUI
 /// (a dark rim read as a black outline).
 struct AvatarStack: View {
     let names: [String]
+    /// The photos of the same people, by place; a place without one draws the initials.
+    var photos: [RemotePhoto?] = []
     var size: CGFloat = DesignTokens.Layout.avatarSmall
 
     private var shown: [(offset: Int, element: String)] {
@@ -14,7 +16,9 @@ struct AvatarStack: View {
     var body: some View {
         HStack(spacing: -size * DesignTokens.Layout.avatarStackOverlap) {
             ForEach(shown, id: \.offset) { entry in
-                AvatarCircle(initials: entry.element.initials, size: size)
+                AvatarCircle(initials: entry.element.initials,
+                             size: size,
+                             photo: photos.indices.contains(entry.offset) ? photos[entry.offset] : nil)
             }
         }
         .accessibilityHidden(true)

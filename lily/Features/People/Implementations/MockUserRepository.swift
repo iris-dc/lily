@@ -40,13 +40,15 @@ final class MockUserRepository: UserRepository {
         }
         let bio = try await bio(of: userID, isSelf: isSelf)
         let sharedEvents = try await sharedEvents(with: userID, isSelf: isSelf)
+        let avatar = isSelf ? try await profiles.profile().avatar : groups.photos.avatar(of: userID, caller: caller)
         let profile = UserProfile(userId: userID,
                                   displayName: name,
                                   bio: bio,
                                   premium: !isSelf && MockUserFixtures.isPremium(userID),
                                   sharedGroups: summaries(shared),
                                   sharedEvents: sharedEvents,
-                                  sharedTournaments: sharedTournaments(with: userID, isSelf: isSelf))
+                                  sharedTournaments: sharedTournaments(with: userID, isSelf: isSelf),
+                                  avatar: avatar)
         logger.debug(.groups, "Mock profile \(userID) served with \(shared.count) shared groups, "
             + "\(profile.sharedEvents.count) games and \(profile.sharedTournaments.count) tournaments")
         return profile

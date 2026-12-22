@@ -23,13 +23,16 @@ about the booking uses.
 
 - `final class RemoteProfileRepository: ProfileRepository`
   `[lily/Features/Profile/Implementations/RemoteProfileRepository.swift:RemoteProfileRepository]`:
-  `init(client: any APIClient)`; `profile()`, `updateDisplayName(_:)`, `updateBio(_:)`, `updateInterests(_:)`.
+  `init(client: any APIClient)`; `profile()`, `updateDisplayName(_:)`, `updateBio(_:)`, `updateInterests(_:)`,
+  and since 2026-12-22 `requestAvatarUpload(_:)`, `setAvatar(uploadID:)`, `removeAvatar()`.
 - `final class MockProfileRepository: ProfileRepository`
   `[lily/Features/Profile/Implementations/MockProfileRepository.swift:MockProfileRepository]`:
   `init(identity: any IdentityProvider, logger: any Logging, asksInterests: Bool = false,
   startingName: String = AppConfig.DisplayName.backendDefault, now: @escaping () -> Date = { .now })`;
   `profile()`, `updateDisplayName(_:)`, `updateBio(_:)`, `updateInterests(_:)`; private `store(_:)`, `normalized(_:)`,
-  `normalizedBio(_:)`, `normalizedInterests(_:)`.
+  `normalizedBio(_:)`, `normalizedInterests(_:)`. Since 2026-12-22 the `init` takes
+  `photos: MockPhotoStore = MockPhotoStore()` after `startingName:` (the mock world's bucket; the composition
+  root hands in the one every mock shares), and the mock has the three photo methods too.
 - `@Observable final class SessionHistoryReader: SessionHistoryReading` (2026-12-13)
   [`lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader`]: `init(bookings: any BookingsStore,
   coach: any CoachProfileStore, repository: any BookingRepository, opener: any BookingNoticeOpening, logger: any
@@ -128,6 +131,27 @@ about the booking uses.
   [`lily/Features/Profile/Implementations/SessionHistoryReader.swift:SessionHistoryReader.open(_:)`,
   `lily/Features/Coaches/Services/BookingNoticeOpener.swift:BookingNoticeOpener.openRow(of:as:from:)`,
   `BookingNoticeOpener.land`].
+- The photo's routes (2026-12-22). Remote: the ticket is `POST AppConfig.API.Paths.profileAvatarUploads` with the
+  `PhotoUploadRequest` as its body, falling back to `.photo(.uploadFailed)`; setting is `PUT
+  AppConfig.API.Paths.profileAvatar` with `PhotoUploadRef { uploadId }`, falling back to `.photo(.uploadFailed)`;
+  removing is `DELETE` on the same path with no body, falling back to `.photo(.updateFailed)`. A code the backend
+  names is its own failure on any of the three (`PHOTOS_DISABLED`, `PHOTO_TOO_LARGE`, `PHOTO_NOT_ALLOWED`,
+  `PHOTO_NOT_FOUND`)
+  `[lily/Features/Profile/Implementations/RemoteProfileRepository.swift:requestAvatarUpload]`,
+  `[lily/Features/Profile/Implementations/RemoteProfileRepository.swift:setAvatar]`,
+  `[lily/Features/Profile/Implementations/RemoteProfileRepository.swift:removeAvatar]`.
+- The mock keeps Laurel's rules for the photo (2026-12-22). A ticket needs a caller (`.sessionExpired` without
+  one) and is refused with `.photo(.tooLarge)` for a size over `AppConfig.Media.avatarMaxBytes` or a small copy
+  over `avatarThumbnailMaxBytes`. `setAvatar(uploadID:)` answers the profile as stored when the photo held is the
+  one that upload became; otherwise it publishes the upload from the bucket (`.photo(.notFound)` when nothing was
+  uploaded under the id), removes the bytes of the photo it replaces, tells the bucket whose photo it is
+  (`MockPhotoStore.setAvatar(_:of:)`, so the other mocks' rows of the caller wear it) and stores the profile with
+  it. `removeAvatar()` on a profile without a photo answers it unchanged; otherwise the bytes go, the bucket
+  forgets the account's photo and the profile is stored without one. A rename, a bio write and an interests write
+  keep the photo
+  `[lily/Features/Profile/Implementations/MockProfileRepository.swift:requestAvatarUpload]`,
+  `[lily/Features/Profile/Implementations/MockProfileRepository.swift:setAvatar]`,
+  `[lily/Features/Profile/Implementations/MockProfileRepository.swift:removeAvatar]`.
 
 ## Side Effects
 
@@ -137,6 +161,9 @@ about the booking uses.
   `[lily/Config/AppConfig.swift:AppConfig.API.Paths.profile]`.
 - Mock: debug logs under `.auth`, "Mock profile created for user <id>" and "Mock profile updated for user <id>" (ids
   only, never the text or the choice; one line per write of any field) `[lily/Features/Profile/Implementations/MockProfileRepository.swift:MockProfileRepository]`.
+- The photo (2026-12-22): `POST /api/profile/avatar/uploads`, `PUT /api/profile/avatar` and `DELETE
+  /api/profile/avatar`, with no logging of the repository's own. The mock writes the mock world's bucket and logs
+  its one "Mock profile updated for user <id>" line per photo write through `store(_:)`; a ticket logs nothing.
 - `SessionHistoryReader` (2026-12-13). Network: `GET /api/me/bookings?role=coach` with each `load()` for a
   coach; the caller's own bookings and own coach only through their stores, by the stores' rules or, after a
   failed read that left a list unread, at once. Navigation through the opener in `open(_:)`. Logs, all
@@ -187,3 +214,9 @@ about the booking uses.
   `LilyProfileTests.testACoachsActivityAlsoListsTheSessionsTheyGave` now reads the page of a lesson given whole
   (its status "Finished", its offer). Left open: what remains of the wait between a row's tap and the page
   (`docs/notes/profile-and-feedback.md`, 2026-12-14 and 2026-12-15).
+- The photo (2026-12-22), `lilyTests/Profile/ProfilePhotoTests.swift`: `theTicketIsAskedWithTheTwoSizes` and
+  `settingAndRemovingUseTheAvatarRoute` (the remote's methods, paths and bodies), `aTicketDecodesAsTheContractShowsIt`,
+  `theMockKeepsTheBackendsRules` (a size over the cap refused at the ticket, an upload that never arrived not
+  found, a repeat answering the profile as stored, the replaced photo's bytes gone, a removal twice),
+  `aRenameKeepsThePhoto` and `aGuestIsRefused`. The remote's two fallbacks are pinned through the store
+  (`aRefusalIsNotReadBack` and the lost-answer test, [State](../State/EGM.md)).

@@ -97,8 +97,8 @@ enum LilyTheme {
     /// Ember mesh colors, row by row, for the 4x4 aurora. `intensities` scale each cell's opacity (ripple and breath).
     /// The app is dark-only for now, so there is a single palette: maroon mass and raspberry core on near-black.
     /// The core has its own colorset (`LilyAuroraCore`) so retuning the interactive accent leaves the background alone.
-    static func auroraColors(intensities: [Double]) -> [Color] {
-        zip(AuroraPalette.roles, intensities).map { auroraColor(for: $0, intensity: $1) }
+    static func auroraColors(intensities: [Double], layout: AuroraLayout = .landing) -> [Color] {
+        zip(AuroraPalette.roles(for: layout), intensities).map { auroraColor(for: $0, intensity: $1) }
     }
 
     private static func auroraColor(for role: AuroraRole, intensity: Double) -> Color {

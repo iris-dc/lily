@@ -28,17 +28,20 @@ nonisolated enum AuroraGeometry {
 
     /// Row-major opacity multipliers for every mesh cell: one brightness wave travels down the main diagonal and
     /// a weaker, slower one across the other, so the red flows without a regular beat; the core breathes on top.
-    static func cellIntensities(at time: TimeInterval) -> [Double] {
+    static func cellIntensities(at time: TimeInterval, layout: AuroraLayout = .landing) -> [Double] {
         let tokens = DesignTokens.Aurora.self
+        let roles = AuroraPalette.roles(for: layout)
+        let swing = layout == .content ? tokens.contentSwing : 1
         let mainPhase = reducedPhase(at: time, period: tokens.ripplePeriod)
         let crossPhase = reducedPhase(at: time, period: tokens.rippleCrossPeriod)
-        let breath = coreGlow(at: time)
+        let breath = 1 + (coreGlow(at: time) - 1) * swing
         return (0..<gridSize * gridSize).map { index in
             let row = Double(index / gridSize)
             let column = Double(index % gridSize)
-            let ripple = 1 + tokens.rippleSwing * sin(mainPhase - (row + column) * tokens.rippleSpacing)
+            let wave = tokens.rippleSwing * sin(mainPhase - (row + column) * tokens.rippleSpacing)
                 + tokens.rippleCrossSwing * sin(crossPhase - (row - column) * tokens.rippleSpacing)
-            return AuroraPalette.roles[index] == .core ? ripple * breath : ripple
+            let ripple = 1 + wave * swing
+            return roles[index] == .core ? ripple * breath : ripple
         }
     }
 

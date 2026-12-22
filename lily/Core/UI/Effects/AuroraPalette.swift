@@ -9,8 +9,15 @@ nonisolated enum AuroraRole: Equatable {
     case core
 
     enum MassDensity {
-        case dense, mid, thin
+        case full, dense, mid, thin
     }
+}
+
+/// Where the mesh's light sits: the landing's two masses joined across the screen, or one glow from the top that
+/// content stands under.
+nonisolated enum AuroraLayout {
+    case landing
+    case content
 }
 
 /// Row-major role layout for the 4x4 mesh: two maroon masses, upper-left behind the headline and lower-right
@@ -25,9 +32,26 @@ nonisolated enum AuroraPalette {
         .surface, .surface, .mass(.dense), .mass(.dense),
     ]
 
+    /// Row-major role layout behind content: one maroon glow from the top, hottest left of the middle and gone by
+    /// the screen's middle, so the lower half is plain surface and nothing glows behind the bars at the bottom.
+    static let contentRoles: [AuroraRole] = [
+        .mass(.full), .core, .mass(.full), .mass(.dense),
+        .mass(.mid), .mass(.mid), .mass(.thin), .surface,
+        .surface, .surface, .surface, .surface,
+        .surface, .surface, .surface, .surface,
+    ]
+
+    static func roles(for layout: AuroraLayout) -> [AuroraRole] {
+        switch layout {
+        case .landing: roles
+        case .content: contentRoles
+        }
+    }
+
     /// Opacity of a mass cell before the ripple scales it.
     static func massOpacity(_ density: AuroraRole.MassDensity) -> Double {
         switch density {
+        case .full: DesignTokens.Aurora.massFull
         case .dense: DesignTokens.Aurora.massDense
         case .mid: DesignTokens.Aurora.massMid
         case .thin: DesignTokens.Aurora.massThin

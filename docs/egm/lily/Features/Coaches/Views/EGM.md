@@ -360,6 +360,20 @@ schedule's bar holds Continue back, and says why, while the page's request is st
 told as a request sent (`PackRequestSentPage.Words`, over the new `title` and `doneTitle` of `RequestSentFrame`). The
 coach UI classes were split in two each for the CI shards, with no walk renamed; Verification has the map.
 
+Since 2026-12-22, photos (the record: `docs/notes/photos.md`; the entries of this date end each section). Four files
+are new, 79 in all: `CoachPagePhotoViews.swift` (`CoachCover`, `View.coverBarTitle(_:hasCover:)`, `CoachPhotoStrip`,
+`View.coachPhotoViewer(of:viewing:canReport:report:)`, `ViewedCoachPhoto`), `CoachPhotoGrid.swift` (`CoachPhotoGrid`,
+`PhotoSource`), `CoachPhotosScreen.swift` (`CoachPhotosScreen`) and `CoachWizardPhotoPages.swift`
+(`CoachPhotosStepPage`, `CoachWizardPhotoSource`); seven changed. A coach's circle wears the account's photo on
+Find's card and on the coach's page. A coach who has photos has the first of them as a cover behind the top of the
+page, fading into the page before the circle's lower half, the rest as a row of squares under the numbers, and all
+of them open full screen at a tap, where one can be reported; a coach without photos has the page as it was. The
+coach manages them on a page of ten places behind a row of the coach profile editor, and the become-a-coach flow
+has a step for them; both draw the same grid of tiles. The shared pages and the viewer are
+[Media Views](../../../Core/Media/Views/EGM.md); nothing spins anywhere in it. Since the same day's follow-up a
+hold on the circle at the top of a coach's page offers to report the photo in it, the coach's profile photo, to
+anyone signed in but the coach (`CoachHero.reportingPhoto(_:)`), and the viewer pinches a photo larger.
+
 ## Interface
 
 - `[lily/Features/Coaches/Views/CoachesTab.swift:CoachesTab]`: `init(dependencies: AppDependencies)` (written
@@ -2425,6 +2439,42 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   doneTitle = AppBranding.done`, before `onDone`. The header is `DetailTitle(title: title, caption: caption)` and the
   button `Button(doneTitle, action: onDone)`, under `requestSentDone` as before. A session's `RequestSentPage` passes
   neither.
+- `[lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachCover]` (2026-12-22, photos): `CoachCover(photo:
+  CoachPhoto, total: Int, topInset: CGFloat, width: CGFloat, onOpen: () -> Void)`; `ViewedCoachPhoto: Identifiable, Hashable { place:
+  Int }`; `View.coverBarTitle(_ title: String, hasCover: Bool)`; `CoachPhotoStrip(photos: [CoachPhoto], onOpen: (Int)
+  -> Void)`; `View.coachPhotoViewer(of coach: Coach?, viewing: Binding<ViewedCoachPhoto?>, canReport: Bool, report:
+  @escaping (ReportTarget) -> Void)`. Identifiers: `coach-page-cover`, `coach-page-photo-<place>`
+  [`lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachPhotoStrip`,
+  `lily/Features/Coaches/Views/CoachPagePhotoViews.swift:View.coachPhotoViewer(of:viewing:canReport:report:)`].
+- `[lily/Features/Coaches/Views/CoachPhotoGrid.swift:CoachPhotoGrid]` (2026-12-22, photos): `CoachPhotoGrid(model:
+  CoachPhotosModel, showsFreePlaces: Bool = true, onAdd: ((PhotoSource) -> Void)?)`; `enum PhotoSource { case
+  library, camera }`. Identifiers: `coach-photo-tile-<place>`, `coach-photo-retry-<place>`, `coach-photo-cover`,
+  `coach-photo-make-cover`, `coach-photo-remove`, `coach-photos-add`, `coach-photos-library`, `coach-photos-camera`.
+- `[lily/Features/Coaches/Views/CoachPhotosScreen.swift:CoachPhotosScreen]` (2026-12-22, photos):
+  `CoachPhotosScreen(model: CoachPhotosModel, open: (CoachPhotoStep) -> Void)`. Identifiers: `coach-photos-page` (a
+  container), `coach-photos-count`.
+- `[lily/Features/Coaches/Views/CoachWizardPhotoPages.swift:CoachPhotosStepPage]` (2026-12-22, photos):
+  `CoachPhotosStepPage(wizard: CoachWizardModel, onCancel: () -> Void)` and `CoachWizardPhotoSource(wizard:
+  CoachWizardModel, step: CoachWizardStep)`.
+- `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.page(_:topInset:width:)]` (2026-12-22, photos): no
+  signature of `CoachPageView` changed. New private state `viewing: ViewedCoachPhoto?`, the private
+  `page(_:topInset:width:)` and `reportTitle(for:)`. `CoachHero` reads two more things of its coach, the circle's photo
+  and whether a cover stands behind it; both its initialisers are as they were
+  [`lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero`].
+- `[lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero.reportingPhoto(_:)]` (2026-12-22, the
+  follow-up): `func reportingPhoto(_ action: (() -> Void)?) -> CoachHero`, a copy of the hero whose circle can be
+  held to report the photo in it; `nil`, the default, offers nothing. The circle wears the file's private
+  `ReportablePhoto: ViewModifier` (`onReport: (() -> Void)?`). Identifiers: `coach-page-avatar` (the circle while
+  a report is on offer) and `coach-page-avatar-report` (the hold menu's item). `CoachPageView` wires it in its
+  private `hero` and titles the sheet in `reportTitle(for:)`
+  [`lily/Features/Coaches/Views/CoachPageSections.swift:ReportablePhoto`,
+  `lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.hero`].
+- `[lily/Features/Coaches/Views/CoachingEditorViews.swift:CoachingProfileView.photosRow]` (2026-12-22, photos): a
+  private row of `CoachingProfileView`, identifier `coach-photos-row`; `CoachDestinationsModifier` registers
+  `CoachingDestination.photos` and one more `navigationDestination(for: CoachPhotoStep.self)`, whose page is the
+  private `CoachPhotoSourcePage(step:model:navigation:)`; `CoachWizardView`
+  routes the three new steps [`lily/Features/Coaches/Views/CoachDestinationsModifier.swift:CoachDestinations.photoPage(_:)`,
+  `lily/Features/Coaches/Views/CoachWizardView.swift:CoachWizardView.page(for:onCancel:)`].
 
 ## Invariants
 
@@ -5669,6 +5719,122 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   had made, so after a link or a notice had landed under the flow the first left onto that screen and the second pushed
   the schedule onto whatever stood there ([`../ViewModels/EGM.md`](../ViewModels/EGM.md), `CoachWizardModel.finish`).
   Left open: "Block single days" always lands again, and the motion under the leaving flow was not filmed on this tree.
+- `[lily/Features/Coaches/Views/CoachCard.swift:CoachCard.body]` and
+  `[lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero.body]` (2026-12-22, photos): the circle on Find's
+  card and at the top of a coach's page is `AvatarCircle(... photo: coach.avatar)`, the account's photo over the
+  initials. The card shows nothing else of the coach's photos. A hero drawn from what the opener knew
+  (`init(intro:)`) has no photo and no cover; the coach's own lines bring them.
+- `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.page(_:topInset:width:)]` (2026-12-22, photos): a coach
+  with photos has the first as a cover in the scroll content's background, so it scrolls with the page; the hero's
+  circle stands lower then, across the cover's lower edge, on a ring in the page's colour. The bar holds no title
+  while the cover is under it (the name stands large right below) and takes it, fading in, once the page has
+  scrolled past the name under the cover (`coverBarTitle`, by the scroll's offset; the title is hidden from
+  VoiceOver until then), and the bar's share glyph is ink over a cover, like the bar's back: the accent does not read
+  on a photo. Under the numbers stands `CoachPhotoStrip`. A coach without photos has none of it: no cover, no
+  ring, no row, the bar's title as before [`lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoverBarTitle`,
+  `lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.shareItem`].
+- `[lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachCover.body]` (2026-12-22, photos): the cover is the
+  first photo at its full variant across the whole width, reaching up under the bar by the top safe area, with a
+  shade at its top so the bar and the status bar read over any photo, masked out into the page from a share of
+  its height down. It is one accessibility element, an image and a button, named "Photo 1 of <total>"; a tap opens
+  the photos full screen at the first. The cover draws nothing until its photo has arrived, and the page is then
+  as it is for a moment without it. Its decode is sized to the photo, not to the frame: the photo's longest side
+  as it fills the page's width and the cover's height (`CoachPhoto.longestSide(filling:)`), so a tall photo
+  across a wide cover is not drawn from too few pixels.
+- `[lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachPhotoStrip.body]` (2026-12-22, photos): the photos
+  after the cover as a row of small squares that scrolls sideways, edge to edge, each a plain button named by its
+  place, which opens the photos full screen at that one. Nothing is drawn for a coach with one photo or none, and
+  the cover is not repeated in the row. Each square's decode is sized to the photo's longest side as it fills the
+  square.
+- `[lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachPhotoViewing]` (private, 2026-12-22, photos): the
+  photos open in `PhotoViewer` as a full-screen cover while `viewing` names one, at that place, held within the
+  photos the coach has by then. The viewer has its report only where `canReport`
+  (`CoachPageViewModel.canReportPhotos`: signed in, and not the coach). A report asked there names the photo
+  shown, lowers the cover first and is raised after it is down, since a sheet cannot rise from under a cover: the
+  page's one report sheet then stands for `ReportTarget.coachPhoto(_:of:)`, titled "Report photo" where a review's
+  is titled as before [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.reportTitle(for:)`].
+- `[lily/Features/Coaches/Views/CoachPageSections.swift:ReportablePhoto]` (private, 2026-12-22, the follow-up):
+  the photo in the coach's circle is their profile photo, and a hold on the circle offers to report it. The
+  page hands the hero a report only where `viewModel.avatarReportTarget` names one (signed in, not the coach,
+  and a photo in the circle; [`../ViewModels/EGM.md`](../ViewModels/EGM.md); `canReportAvatar` until the review
+  of the same day); a hero drawn from the opener's intro, a guest's
+  page, the coach's own and a circle of initials get none, and the circle is then as it was. With a report the
+  circle takes a context menu whose preview is the circle's own shape and whose one item is "Report photo", and,
+  the circle being silent to VoiceOver on its own, becomes one accessibility element named "Photo", with the
+  image trait since the review, that carries the report as a named action. The item sets `reporting` to the view
+  model's target, `.avatar(of:)` the coach's id, which names the person and
+  not the photo, and the page's one report sheet rises for it, titled "Report photo". Since the review
+  `reportTitle(for:)` is a switch over every kind with no `default`: the photo's title for `.coachPhoto` and
+  `.avatar`, the review's for `.review` and for the kinds this page never raises, so a new kind does not
+  compile until it is placed
+  [`lily/Features/Coaches/Views/CoachPageSections.swift:CoachHero.reportingPhoto(_:)`,
+  `lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.hero`,
+  `lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.reportTitle(for:)`].
+- `[lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.body]` (2026-12-22, the review of the
+  follow-up): the page is read again once its report sheet goes, however it went (`onDismiss` starts
+  `viewModel.load()`), so a photo or a review the report found gone does not stay on offer.
+- `[lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachPhotoViewing]` (private, 2026-12-22, the
+  follow-up): the viewer it presents pinches a photo larger and holds its pages still meanwhile
+  ([`../../../Core/Media/Views/EGM.md`](../../../Core/Media/Views/EGM.md), `PhotoViewerPage`). Since the review
+  it hands the viewer each photo with its shape, `PhotoViewer.Item(photo:aspect:)` from `CoachPhoto.aspect`
+  ([`../Models/EGM.md`](../Models/EGM.md)), which is how far a magnified photo can be carried on its page.
+- `[lily/Features/Coaches/Views/CoachPhotoGrid.swift:CoachPhotoGrid.body]` (2026-12-22, photos): tiles in
+  `DesignTokens.Layout.coachPhotoColumns` columns: the stored photos in their order, the pictures on their way in
+  after them, the tile that adds one while there is a place left and `onAdd` is given, and, where
+  `showsFreePlaces`, the places still free as dashed squares hidden from VoiceOver. The first stored tile wears
+  "Cover". A stored tile is one element, an image named "Photo <n> of <count>" whose value is "Cover" on the
+  first. Held, it opens its menu: "Make it the cover" on every tile but the first, and "Remove photo"; the first
+  is disabled while the order is held (`model.holdsOrder`: a write of the order is out, or a picture is landing)
+  and the second while a write is out, since a second write would be dropped without a word. VoiceOver changes
+  the order without carrying a tile: a stored tile has the actions "Move earlier" and "Move later"
+  (`model.step(_:by:)`), each only where there is a place to move to and the order is not held. A stored tile's
+  decode is sized to the photo's longest side as it fills a tile of about the grid's side
+  (`DesignTokens.Layout.coachPhotoTileSide`). A tile is
+  carried by the grid's own gesture, not the system's drag (a system drag armed under a context menu kept the app
+  from ever idling while the menu was up): a hold of `AppConfig.Media.reorderHold` lifts it, a little larger and
+  over the others, the finger carries it, and let go over another photo it takes that place; let go anywhere else
+  it goes back. Carrying is off with fewer than two stored photos and while the order is held
+  [`lily/Features/Coaches/Views/CoachPhotoGrid.swift:CoachPhotoGrid.storedTile(_:place:)`, `CoachPhotoGrid.carry(_:)`].
+- `[lily/Features/Coaches/Views/CoachPhotoGrid.swift:CoachPhotoGrid.pendingTile(_:place:)]` (2026-12-22, photos): a
+  picture on its way in shows its small copy, dimmed until it is ready, with a `ProgressLine` along its lower
+  edge while it uploads and, once it failed, one button over the whole tile, "Try again", for another try with
+  the same picture. A ready tile (the flow's) is the cover when it stands first, and its menu makes it the cover
+  otherwise; "Remove photo" is offered on a tile that is ready, failed or under way, not on one that waits its
+  turn or is still being prepared. The tile is a container, so its line, its retry and its "Cover" keep their own
+  identifiers (`coach-photo-cover` is the mark's own there); a stored tile is one element with its children
+  ignored, which says "Cover" as its value. Nothing spins.
+- `[lily/Features/Coaches/Views/CoachPhotoGrid.swift:AddPhotoTile]` (private, 2026-12-22, photos): the tile that adds
+  a photo is a dashed square with a plus, named "Add photos": the library at a tap, or, where the device has a
+  camera, a menu of the library and the camera.
+- `[lily/Features/Coaches/Views/CoachPhotosScreen.swift:CoachPhotosScreen.body]` (2026-12-22, photos): the page a
+  coach manages their photos on, a `ContentScreen` titled "Photos" that hides the tab bar on compact widths, with
+  the grid and its free places, the hint about the order only from the second stored photo on, and "<n> of <limit>"
+  in the bar, counting stored and pending tiles together. The library and the camera are pages pushed on the
+  Coaches stack over it; in a run with the stand-in pick the library's choice adds a drawn picture at once and
+  pushes nothing [`lily/Features/Coaches/Views/CoachPhotosScreen.swift:CoachPhotosScreen.add(_:)`].
+- `[lily/Features/Coaches/Views/CoachDestinationsModifier.swift:CoachDestinations.photoPage(_:)]` (2026-12-22,
+  photos): the photos page and the two pages over it read the app's one `dependencies.coachPhotos`. The library is
+  offered as many pictures as there are places left, one at least. What is picked or shot goes to the model and
+  the page over the photos page takes itself off the Coaches path, so the upload is seen on the photos page; a
+  pick the library could not hand over is taken off the same way and reported, and a pick some of whose pictures
+  could not be had is reported once and the rest added. The page takes itself off only while the path is still
+  the one it stood on top of (the path as it appeared on, through `AppNavigation.popCoaches(from:)`): a path that
+  moved on meanwhile (a link, a notice) is left as it is
+  [`lily/Features/Coaches/Views/CoachDestinationsModifier.swift:CoachPhotoSourcePage`].
+- `[lily/Features/Coaches/Views/CoachingEditorViews.swift:CoachingProfileView.photosRow]` (2026-12-22, photos): the
+  coach profile editor's first row, shown only where the backend takes photos (`dependencies.offersPhotos`) and
+  the caller has a coach: a navigation row to `CoachingDestination.photos` that says how many places are taken
+  ("<n> of <limit>") or, with none, what the photos are for. The photos are written apart from the page's Save.
+- `[lily/Features/Coaches/Views/CoachWizardPhotoPages.swift:CoachPhotosStepPage.body]` (2026-12-22, photos): the
+  flow's photos step is the same grid without the free places, in the wizard's own scaffold, fading into its
+  bar. Nothing is owed on it, so Next leads on with none; a picture goes up as it is picked. The library and the
+  camera are entries on the flow's own path (`photoLibrary`, `photoCamera`), and what is picked there goes to the
+  flow's photos while the flow pops back to the step (`wizard.pop(to: .photos)`); a pick some of whose pictures
+  could not be had is reported once and the rest added. Next stays off on the step while a picture is still going
+  up ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)). A flow without a photos model
+  has no such step and draws nothing for these three entries
+  [`lily/Features/Coaches/Views/CoachWizardPhotoPages.swift:CoachWizardPhotoSource.body`,
+  `lily/Features/Coaches/Views/CoachWizardView.swift:CoachWizardView.stepPage(_:onCancel:)`].
 
 ## Side Effects
 
@@ -6240,6 +6406,18 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
   `[lily/Features/Coaches/Views/PackRequestSentPage.swift:PackRequestSentPage.Words]` (2026-12-18, the fixes before the
   merge): neither has an effect of its own. The bar reads `viewModel.awaitsItsRequest` and one line of copy; the page
   reads the pack and its copy, and its button runs the `onDone` it was handed, whatever the button says.
+- (2026-12-22, photos) The views start `Task`s for the model's writes (`add`, `retry`, `makeCover`, `move`,
+  `step`, `remove`), append to and take from `AppNavigation.coachesPath` or the wizard's path, and present one
+  full-screen cover and, after it, the page's report sheet. Photos are drawn through the loader in the
+  environment, which may download. None of these views logs
+  [`lily/Features/Coaches/Views/CoachDestinationsModifier.swift:CoachDestinations.photoPage(_:)`,
+  `lily/Features/Coaches/Views/CoachPagePhotoViews.swift:CoachPhotoViewing.reportIfAsked`].
+- (2026-12-22, the follow-up) The circle's hold menu, or VoiceOver's action, sets the page's `reporting`, which
+  presents the same report sheet with no cover to lower first; the request and its log lines are the sheet's
+  view model's. Since the review the sheet's dismissal starts one `Task` that loads the page again (the coach
+  and the first page of reviews), whatever the sheet was up for and whether or not a report was sent
+  [`lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.hero`,
+  `lily/Features/Coaches/Views/CoachPageView.swift:CoachPageView.body`].
 
 ## Verification
 
@@ -7522,3 +7700,42 @@ coach UI classes were split in two each for the CI shards, with no walk renamed;
     `testARequestedSessionWaitsForApprovalAndCanBeWithdrawn`, `testATakenStartCannotBeChosen` and its other files. The
     helpers both booking classes reach My sessions by are in `lilyUITests/LilyUITestCase+MySessions.swift`
     (`openMySessions()`, `session(with:in:)`, `calledOffSession(with:)`, `cancelButton(of:)`).
+- **2026-12-22, photos.** The views hold no logic a unit test reaches; the rules under them are pinned by
+  `lilyTests/Coaches/CoachPhotosModelTests.swift` (with `CoachPhotosModelTests+Failures.swift`),
+  `CoachWizardPhotosTests.swift`, `CoachPhotoWritesTests.swift`
+  (with `MockCoachPhotoRulesTests`) and `lilyTests/Media/PhotoWireTests.swift`
+  (`aFilledFramesDecodeIsSizedToThePhoto`, the side a cover, a strip square and a tile are decoded at); who
+  may report a photo is `lilyTests/Coaches/CoachPageViewModelTests.aPhotoIsReportedBySomeoneSignedInWhoIsNotTheCoach`.
+  - On screen (`./scripts/ci.sh ui`), on the mock world with `-mock-attachment-picker`:
+    `lilyUITests/LilyCoachesTests+Photos.swift`, `testACoachsPhotosOpenFullScreenAndOneIsReported` (Marta's cover,
+    the row starting at the second photo, a tap opening the viewer at "2 of 3", a swipe to "3 of 3", the menu's
+    report opening "Report photo"; since the same day's follow-up the photo is pinched larger first, a swipe then
+    leaves the count at "2 of 3", and a double tap puts it back before the swipe that moves on; since the last
+    review of that day the page is proven and not the count alone, by the frame of the image named "Photo 2 of
+    3" at the screen's left edge once the viewer is open and of "Photo 3 of 3" after the last swipe),
+    `testACoachsProfilePhotoIsReportedFromTheCircle` (the follow-up: on Marta's page `coach-page-avatar` is there,
+    a hold on it offers `coach-page-avatar-report`, and its tap opens "Report photo") and
+    `testACoachWithoutPhotosHasNoCover` (Daniel, as a guest);
+    `lilyUITests/LilyCoachSetupTests+Photos.swift`, `testACoachAddsPhotosMakesOneTheCoverAndRemovesOne` (the row
+    naming what the photos are for, "0 of 10", two stand-in pictures added, a carry that changes places only, the
+    menu's cover and removal, the count; since the follow-up the carry and "Make it the cover" are proven by
+    what the tiles draw, a tile being named by its place: the two pictures' average colours are read first, once
+    each has stopped changing (`settledColor(of:)`, since the review: a picture still fading in is not sampled),
+    and each tile is then waited for to show the one or the other, `averageColor(of:)` and
+    `waitUntil(_:shows:not:)` of `lilyUITests/LilyUITestCase+Photos.swift`; the carry holds 0.3 s since the
+    review, over the grid's own hold and well under the system's hold for a menu) and `testAPhotoPickedInTheFlowIsTheNewCoachsCover` (the flow's step, a
+    picture marked "Cover", and the new coach's page opening on it). The helpers and the mirrored identifiers are
+    in `lilyUITests/LilyUITestCase+Photos.swift`; the earlier walks of the become-a-coach flow pass the new step
+    with `passThePhotosStep()`.
+  - Read from the code and not confirmed by a run for this entry: `testACoachAddsPhotosMakesOneTheCoverAndRemovesOne`
+    waits for a static text `coach-photo-cover` once the first photo is stored and again after the carry, while
+    a stored tile ignores its children for accessibility; whether the mark is still found there is for the next
+    run of that test to say.
+  - Walked by no test: the camera and the system's library page (so neither a pick with unread pictures nor the
+    source page leaving a path that moved on), a failed tile's "Try again", VoiceOver's "Move earlier" and "Move
+    later", the menu's items being off while the order is held, the cover's bar title coming in as the page
+    scrolls, a report sent to its end (a profile photo's is, from a person's profile:
+    `lilyUITests/LilyProfileTests+Photo.swift`), VoiceOver's report action on the circle, a circle of initials or
+    the coach's own offering no hold menu, the page read again once the report sheet goes, and a coach's page or
+    editor against a backend that takes no photos. The
+    carry gesture is checked on the simulator only.

@@ -17,7 +17,11 @@ over this one (2026-12-03, one layer of sheets, `AGENTS.md`; the editors, the co
 guest's sign-in were sheets before). Since 2026-12-19, in a build with Premium, the signed-in profile carries
 Premium's card under the header (the door to the offer, or to the store's page for a member), a member's avatar
 wears the ring with the chip under the email, and the delete page tells a member that Apple keeps billing the
-subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views/EGM.md)).
+subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views/EGM.md)). Since 2026-12-22 the
+circle at the top of the signed-in profile shows the caller's photo and, where the backend takes photos, is the
+way to the photo's own page (`ProfilePhotoButton`, `ProfilePhotoScreen`): the library, the camera, the framing page
+and the removal, each a page pushed on the sheet's stack (the shared pages are
+[Media Views](../../../Core/Media/Views/EGM.md); `docs/notes/photos.md`).
 
 ## Interface
 
@@ -239,6 +243,24 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
     `deletion-premium-manage`).
   - `SettingsScreen` hands `DeleteAccountScreen` `dependencies.premiumDeletionNote`
     [`lily/Features/Profile/Views/SettingsScreen.swift:SettingsScreen`].
+- **2026-12-22, the caller's photo** (two new files; `ProfileView.swift` changed):
+  - `ProfileView` has an explicit `init(dependencies: AppDependencies, language: AppLanguage)`, the same
+    signature as before, which makes one `ProfilePhotoModel` (`dependencies.makeProfilePhotoModel()`) and holds
+    it in `@State` for the sheet's life, so the photo's page and the pages over it share the picked picture. The
+    signed-in header's circle is `ProfilePhotoButton(displayName:photo:isMember:isOffered:action:)`, handed
+    `profile.avatar`, `dependencies.offersPhotos` and an action that appends `ProfilePhotoStep.page` to the path,
+    and the stack registers the photo's pages through `.profilePhotoPages(model:path:)`
+    [`lily/Features/Profile/Views/ProfileView.swift:ProfileView.init(dependencies:language:)`, `signedIn`].
+  - `ProfilePhotoButton(displayName: String?, photo: RemotePhoto?, isMember: Bool, isOffered: Bool, action: () -> Void)`
+    [`lily/Features/Profile/Views/ProfilePhotoButton.swift:ProfilePhotoButton`]: the circle at the top of the
+    caller's own profile (identifier `profile-photo` while it is a button).
+  - `ProfilePhotoScreen(model: ProfilePhotoModel, open: (ProfilePhotoStep) -> Void)`
+    [`lily/Features/Profile/Views/ProfilePhotoScreen.swift:ProfilePhotoScreen`]: the photo's own page
+    (identifiers `profile-photo-page`, a container, `profile-photo-library`, `profile-photo-camera`,
+    `profile-photo-remove` and `profile-photo-progress`).
+  - `View.profilePhotoPages(model: ProfilePhotoModel, path: Binding<NavigationPath>)`
+    [`lily/Features/Profile/Views/ProfilePhotoScreen.swift:View.profilePhotoPages(model:path:)`], over the private
+    `ProfilePhotoPages`: one `navigationDestination(for: ProfilePhotoStep.self)` for the four pages.
 
 ## Invariants
 
@@ -391,6 +413,36 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
   flow itself: the confirm is not held back for a member
   [`lily/Features/Profile/Views/DeleteAccountScreen.swift:summary`,
   `lily/App/AppDependencies+Premium.swift:AppDependencies.premiumDeletionNote`].
+- **2026-12-22, the circle.** `ProfilePhotoButton` draws the caller's photo over their initials (the profile glyph
+  while the name is unknown) with the member's ring, as the header's circle did. While `isOffered` it is a button
+  that wears a camera mark at its lower trailing edge, a mark filled with the accent inside a ring of the page's
+  colour mixed with a part of the glow's maroon, so it reads as cut out of the page behind the top of the profile
+  and not as an outline, and VoiceOver names it "Add a photo" without a photo and "Change your photo" with one; otherwise it is
+  the plain circle with no mark, no identifier and no tap. A photo the caller already has is drawn either way
+  [`lily/Features/Profile/Views/ProfilePhotoButton.swift:ProfilePhotoButton.body`, `ProfilePhotoButton.badge`].
+- **2026-12-22, the photo's page.** `ProfilePhotoScreen` is a `ContentScreen` titled "Photo": the photo large
+  (the initials until there is one), a line under it that shows an upload's share and keeps its room when none is
+  out, so the circle never moves when one starts, and pinned at the bottom "Choose from library", "Take a photo"
+  only where the device has a camera, and "Remove photo" only while there is a photo. Removing asks first in a
+  centred alert. While the model is busy (an upload or a removal) the three are disabled, the back button is
+  hidden and the sheet's swipe is locked: nothing leads away until the write settles. Nothing spins. That a photo
+  is set is read off the page by "Remove photo" being there (`profile-photo-remove`), which is what a walk waits
+  for after an upload
+  [`lily/Features/Profile/Views/ProfilePhotoScreen.swift:ProfilePhotoScreen.body`, `progress`, `actions`].
+- **2026-12-22, one layer of sheets.** The library, the camera and the framing page are pages on the profile
+  sheet's own stack, never a sheet or a cover over it. A picked or shot picture takes the place of the page it
+  was picked on, so Back from the framing page is the photo's page and not an empty camera; "Use photo" returns
+  to the photo's page first and starts the upload after, so the upload is seen there. A pick the library could
+  not hand over, and bytes the framing page cannot read, return to the photo's page and are reported. In a run
+  with the stand-in pick "Choose from library" goes straight to the framing page with a drawn picture. The pages
+  are taken off down to the depth the photo's page stood at when it opened one: the depth is taken at that tap
+  and not when the page appears, since an appearance is also what a swipe back that was called off looks like. A
+  picture is framed only while the library or the camera still stands over the photo's page (a path no deeper
+  than the page is left alone), and the library's read ends with its page, so a pick that arrives late is handed
+  to nobody. The framing page draws only while the model holds
+  a pick, and the model holds it until the upload is over, so the page keeps its picture while it slides away
+  after "Use photo" [`lily/Features/Profile/Views/ProfilePhotoScreen.swift:ProfilePhotoPages.page(_:)`,
+  `ProfilePhotoPages.frame(_:)`, `ProfilePhotoPages.returnToPage()`, `ProfilePhotoScreen.chooseFromLibrary()`].
 
 ## Side Effects
 
@@ -445,6 +497,11 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
   views
   [`lily/Features/Profile/Views/ProfileView.swift:ProfileView`,
   `lily/Core/Navigation/AppNavigation+Premium.swift:AppNavigation.offerPremium(_:)`].
+- **2026-12-22.** `ProfileView` builds a `ProfilePhotoModel` when it is made. The photo's pages write the
+  sheet's `NavigationPath` (appends, and removals down to the photo's page) and start `Task { await
+  model.use(crop:) }` and `Task { await model.remove() }`; what those do is the model's
+  ([ViewModels](../ViewModels/EGM.md)). The circle draws the photo through the loader in the environment
+  [`lily/Features/Profile/Views/ProfilePhotoScreen.swift:ProfilePhotoPages`].
 
 ## Verification
 
@@ -518,3 +575,14 @@ subscription (`lily/Features/Premium/Views`, [Premium Views](../../Premium/Views
   `ProfileView`'s card, ring and chip and `DeleteAccountScreen`'s note have no unit test: they are view code.
   Walked by no test: a member's tap on the card, the note on the delete page and its Manage subscription, the
   ring, and another member's chip on a profile pushed inside this sheet.
+- **2026-12-22, the caller's photo.** `ProfilePhotoButton`, `ProfilePhotoScreen` and the pages' routing have no
+  unit test: they are view code; the model under them is pinned by `lilyTests/Profile/ProfilePhotoModelTests` and
+  the store by `ProfilePhotoTests`. On a simulator `lilyUITests/LilyProfileTests+Photo.swift`
+  (`testAProfilePhotoIsFramedSetAndRemoved`, with `-mock-attachment-picker`): the circle reads "Add a photo" and
+  opens the page "Photo" with nothing to remove; the library's button leads to "Move and pinch", where "Use photo"
+  becomes enabled and the picture is pinched; using it leads back to the photo's page, where "Remove photo"
+  appears and becomes enabled once the upload settled; back on the profile the circle reads "Change your photo";
+  the page is opened again, the removal is confirmed in the alert, "Remove photo" goes, and back on the profile
+  the circle reads "Add a photo" again. Walked by no test: the camera, the system's library page (so neither a
+  pick that arrives after its page left nor a called-off swipe back), a failed upload on the page, and a profile
+  against a backend that takes no photos.

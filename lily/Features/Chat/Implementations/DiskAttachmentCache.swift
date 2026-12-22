@@ -3,7 +3,7 @@ import Foundation
 /// Attachment bytes under `Caches/Attachments/<id>` and `<id>.thumb`, least recently used first out once the files
 /// exceed `diskCacheBytes`. "Used" is the file's modification date, bumped on every hit (the file system's access
 /// date is not kept reliably). The system may purge `Caches/` on its own, which is fine: a miss downloads again.
-/// The file work runs on a detached task (`AttachmentCacheFiles`), so a 40 MB write never holds the main actor.
+/// The file work runs on a detached task (`LRUFiles`), so a 40 MB write never holds the main actor.
 /// Cleared when the session ends, the preview copies included, so one account's pictures never stay on the device
 /// for the next; from the sweep until the state flips every store is refused, so nothing of the ended account
 /// re-creates the folder.
@@ -37,7 +37,7 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
     func fileURL(for id: String, variant: AttachmentVariant) -> URL? {
         let url = location(of: id, variant: variant)
         guard FileManager.default.fileExists(atPath: url.path()) else { return nil }
-        AttachmentCacheFiles.touch(url, usedAt: now())
+        LRUFiles.touch(url, usedAt: now())
         return url
     }
 
@@ -47,7 +47,7 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
         let url = location(of: id, variant: variant)
         let stamp = now()
         try await Task.detached(priority: .userInitiated) {
-            try AttachmentCacheFiles.write(data, to: url, usedAt: stamp)
+            try LRUFiles.write(data, to: url, usedAt: stamp)
         }.value
         await evict()
         return url
@@ -59,7 +59,7 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
         let url = location(of: id, variant: variant)
         let stamp = now()
         try await Task.detached(priority: .userInitiated) {
-            try AttachmentCacheFiles.copy(fileURL, to: url, usedAt: stamp)
+            try LRUFiles.copy(fileURL, to: url, usedAt: stamp)
         }.value
         await evict()
         return url
@@ -70,7 +70,7 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
         let directory = self.directory
         let limitBytes = self.limitBytes
         let eviction = await Task.detached(priority: .utility) {
-            AttachmentCacheFiles.evict(in: directory, limitBytes: limitBytes)
+            LRUFiles.evict(in: directory, limitBytes: limitBytes)
         }.value
         if eviction.removed > 0 {
             logger.info(.cache, "Attachment cache evicted \(eviction.removed) files (\(eviction.removedBytes) B)")
@@ -122,14 +122,8 @@ final class DiskAttachmentCache: AttachmentCache, SessionObserver {
     }
 }
 
-/// The file work of DiskAttachmentCache, free of any actor so it runs on a detached task.
+/// The clearing of DiskAttachmentCache, free of any actor so it runs on a detached task.
 nonisolated enum AttachmentCacheFiles {
-    struct Eviction: Sendable {
-        let removed: Int
-        let removedBytes: Int
-        let failed: Int
-    }
-
     struct Clearing: Sendable {
         let cacheError: (any Error)?
         let previewsError: (any Error)?
@@ -137,85 +131,11 @@ nonisolated enum AttachmentCacheFiles {
         var succeeded: Bool { cacheError == nil && previewsError == nil }
     }
 
-    /// `data` at `url`, in place of whatever was there, the directory made on the way.
-    static func write(_ data: Data, to url: URL, usedAt: Date) throws {
-        try prepareSlot(at: url)
-        try data.write(to: url, options: .atomic)
-        touch(url, usedAt: usedAt)
-    }
-
-    /// A copy of `source` at `url`, in place of whatever was there, the directory made on the way.
-    static func copy(_ source: URL, to url: URL, usedAt: Date) throws {
-        try prepareSlot(at: url)
-        try FileManager.default.copyItem(at: source, to: url)
-        touch(url, usedAt: usedAt)
-    }
-
-    /// The file's "last used" is its modification date; a date the file system will not take is no reason to fail a
-    /// hit or a store.
-    static func touch(_ url: URL, usedAt: Date) {
-        try? FileManager.default.setAttributes([.modificationDate: usedAt], ofItemAtPath: url.path())
-    }
-
-    /// Oldest first, until the rest fits.
-    static func evict(in directory: URL, limitBytes: Int) -> Eviction {
-        evict(cachedFiles(in: directory), limitBytes: limitBytes)
-    }
-
-    /// The sweep over a listing. A file that will not go counts as failed and keeps its bytes in the total, so one
-    /// stuck file neither stops the sweep nor passes for gone; a file already gone (a concurrent sweep, or the system
-    /// purging Caches) comes off the total and counts as neither.
-    static func evict(_ listing: [Entry], limitBytes: Int) -> Eviction {
-        var entries = listing
-        var total = entries.reduce(0) { $0 + $1.size }
-        var removed = 0
-        var removedBytes = 0
-        var failed = 0
-        while total > limitBytes, !entries.isEmpty {
-            let oldest = entries.removeFirst()
-            do {
-                try FileManager.default.removeItem(at: oldest.url)
-                total -= oldest.size
-                removed += 1
-                removedBytes += oldest.size
-            } catch {
-                if FileManager.default.fileExists(atPath: oldest.url.path()) {
-                    failed += 1
-                } else {
-                    total -= oldest.size
-                }
-            }
-        }
-        return Eviction(removed: removed, removedBytes: removedBytes, failed: failed)
-    }
-
     /// The cache directory and the preview copies, each attempted whatever became of the other, so a stuck preview
     /// folder never keeps an account's pictures on the device.
     static func clear(_ directory: URL, previews previewDirectory: URL) -> Clearing {
         Clearing(cacheError: failure { try FileManager.default.removeItemIfPresent(at: directory) },
                  previewsError: failure { try PreviewFiles.removeAll(in: previewDirectory) })
-    }
-
-    struct Entry {
-        let url: URL
-        let size: Int
-        let usedAt: Date
-    }
-
-    /// Every cached file, least recently used first.
-    static func cachedFiles(in directory: URL) -> [Entry] {
-        let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
-        let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
-        return urls.compactMap { url in
-            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            return Entry(url: url, size: values.fileSize ?? 0, usedAt: values.contentModificationDate ?? .distantPast)
-        }
-        .sorted { $0.usedAt < $1.usedAt }
-    }
-
-    private static func prepareSlot(at url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.removeItemIfPresent(at: url)
     }
 
     private static func failure(of work: () throws -> Void) -> (any Error)? {

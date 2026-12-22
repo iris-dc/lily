@@ -22,6 +22,7 @@ extension AppDependencies {
                                pushRegistrar: repositories.pushRegistrar,
                                deviceRepository: repositories.devices,
                                premium: repositories.premium,
+                               photos: repositories.photos,
                                defaults: defaults)
     }
 }

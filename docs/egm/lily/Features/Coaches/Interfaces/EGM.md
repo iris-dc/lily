@@ -111,6 +111,14 @@ the request beside its booking, since a request asked anew goes out under anothe
 by, and both raising protocols have `cameToNothing(_:)`, by which a sheet that yielded while its request was out stops
 waiting for an answer that will not come.
 
+Since 2026-12-22 (photos; `docs/notes/photos.md`) one file is added, 24 in all, with one protocol, and one protocol
+grew. `MyCoachRepository` has the four routes of the caller's coach's photos: the upload ticket, which needs no
+coach yet, and the add, the order and the removal, each answering the whole coach. `CoachPhotoWriting.swift`
+declares what a screen sends a photo write to: the same four, but settled, reported and answered as whether they
+landed (the add as the stored photo, or why it was not stored), apart from the profile's save, since a photo is added, moved or removed by itself the moment the coach does
+it. Its conformer is the own-coach store ([`../State/EGM.md`](../State/EGM.md)) and its one caller
+`CoachPhotosModel` ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+
 ## Interface
 
 - `[lily/Features/Coaches/Interfaces/CoachRepository.swift:CoachRepository]`: four `async throws` reads.
@@ -123,7 +131,8 @@ func reviews(coachID: String, cursor: String?) async throws -> Page<CoachReview>
 ```
 
 - `[lily/Features/Coaches/Interfaces/MyCoachRepository.swift:MyCoachRepository]`: six `async throws` requirements
-  (five until 2026-12-11, Phase 2, which added `saveInvitation(_:)`)
+  (five until 2026-12-11, Phase 2, which added `saveInvitation(_:)`; ten since 2026-12-22, with the four of a
+  coach's photos, the bullet of that date at the end of this section)
   [`lily/Features/Coaches/Interfaces/MyCoachRepository.swift:saveInvitation`].
 
 ```swift
@@ -640,6 +649,32 @@ func openCard(for role: BookingRole, bookingID: String) async
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md))
   [`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.cameToNothing`,
   `lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.cameToNothing`].
+- `[lily/Features/Coaches/Interfaces/MyCoachRepository.swift:MyCoachRepository.requestPhotoUpload(_:)]` (2026-12-22,
+  photos): four more `async throws` requirements.
+
+```swift
+func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket
+func addPhoto(_ payload: AddCoachPhotoPayload) async throws -> Coach
+func orderPhotos(_ ids: [String]) async throws -> Coach
+func removePhoto(id: String) async throws -> Coach
+```
+
+  Conformers: `RemoteMyCoachRepository` and `MockCoachRepository` ([`../Implementations/EGM.md`](../Implementations/EGM.md));
+  the double `FakeMyCoachRepository` records them (`lilyTests/Support/CoachDoubles.swift`). `PhotoUploadRequest` and
+  `PhotoUploadTicket` are `lily/Core/Media/Models`', `AddCoachPhotoPayload` is [`../Models/EGM.md`](../Models/EGM.md)'s.
+- `[lily/Features/Coaches/Interfaces/CoachPhotoWriting.swift:CoachPhotoWriting]` (2026-12-22, photos):
+  `protocol CoachPhotoWriting: AnyObject`, main-actor isolated by the target's default.
+
+```swift
+func requestPhotoUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket
+func addPhoto(uploadID: String, width: Int, height: Int, quietly: Bool) async -> Result<CoachPhoto, AppError>
+func orderPhotos(_ ids: [String]) async -> Bool
+func removePhoto(id: String) async -> Bool
+```
+
+  Conformer: `MyCoachStore` (`lily/Features/Coaches/State/MyCoachStore+Photos.swift`); the composition root hands it
+  out as `coachPhotoWriter` (`lily/App/AppDependencies+CoachPhotos.swift`). It has no test double: the suites hand
+  the model the real store over `FakeMyCoachRepository`.
 
 ## Invariants
 
@@ -1237,6 +1272,26 @@ func openCard(for role: BookingRole, bookingID: String) async
   that yielded kept what stood on it, and through it the page's model, until the same id was raised again or the
   session ended [`lily/Features/Coaches/Interfaces/RequestSheetRaising.swift:RequestSheetRaising.cameToNothing`,
   `lily/Features/Coaches/Interfaces/PackSheetRaising.swift:PackSheetRaising.cameToNothing`].
+- `[lily/Features/Coaches/Interfaces/MyCoachRepository.swift:MyCoachRepository.addPhoto(_:)]` (2026-12-22, photos):
+  `requestPhotoUpload(_:)` answers where to PUT a coach photo and its small copy and needs no coach yet, so the
+  become-a-coach flow uploads before the coach exists. `addPhoto(_:)` makes the uploaded photo the coach's last
+  one; a repeat of an upload already added answers the coach as stored, and a coach who holds as many as one may
+  is `.photo(.limitReached)`. `orderPhotos(_:)` sets the order of the photos the coach holds; `ids` must be
+  exactly theirs, or the backend names the race (`.tryAgain`). `removePhoto(id:)` removes one; an id the coach
+  does not hold answers the coach as stored. All three writes answer the whole coach, and someone who is no coach
+  is `.coachNotFound`
+  [`lily/Features/Coaches/Interfaces/MyCoachRepository.swift:MyCoachRepository.orderPhotos(_:)`,
+  `lily/Features/Coaches/Interfaces/MyCoachRepository.swift:MyCoachRepository.removePhoto(id:)`].
+- `[lily/Features/Coaches/Interfaces/CoachPhotoWriting.swift:CoachPhotoWriting.addPhoto(uploadID:width:height:quietly:)]`
+  (2026-12-22, photos): the ticket throws, since the caller words an upload's failure itself; the three writes
+  never throw. `addPhoto` answers the photo as stored, or why it was not, which was reported to the shared
+  popup unless `quietly`: the become-a-coach flow adds several at once and tells of them together. The reason is
+  the caller's to act on (whether another try has anything to gain, and whether the upload still stands), never
+  to report again. `orderPhotos`
+  and `removePhoto` answer whether the write landed, a failure having been reported. A write whose answer was lost
+  and that is found to have landed counts as landed
+  [`lily/Features/Coaches/Interfaces/CoachPhotoWriting.swift:CoachPhotoWriting.orderPhotos(_:)`,
+  `lily/Features/Coaches/Interfaces/CoachPhotoWriting.swift:CoachPhotoWriting.removePhoto(id:)`].
 
 ## Side Effects
 
@@ -1254,6 +1309,7 @@ func openCard(for role: BookingRole, bookingID: String) async
   conformer makes, `BookingWordGating.asksAgain(toCancel:after:at:)` a popup its conformer raises,
   `PacksStore.listAnswers(as:)` a count its conformer keeps, and `cameToNothing(_:)` something a host lets go of;
   nothing is performed here.
+- (2026-12-22, photos) Still none. The four routes and the report `quietly` withholds are the conformers'.
 
 ## Verification
 
@@ -1567,3 +1623,13 @@ func openCard(for role: BookingRole, bookingID: String) async
   - Not pinned: `PackSheetRaising.cameToNothing(_:)` by a test that names it (no test of `PackSheetHostTests` refuses
     a pack's request after its sheet yielded); `BookingsStore`'s two inherited requirements on the double
     `SpyBookingsStore`, which answers a copy and reads nothing.
+- **2026-12-22, photos.** `lilyTests/Coaches/CoachPhotoWritesTests.swift`: `CoachPhotoWritesTests` pins the four
+  requirements of `MyCoachRepository` on the remote conformer (`theRoutesAreTheContracts`) and `CoachPhotoWriting`
+  on the store (`anAddedPhotoIsTheStoresAndTheListsReload`, `anOrderAndARemovalAnswerWhetherTheyLanded`,
+  `aLostAnswerIsReadBack`, `aRaceIsTriedOnceMoreAndARefusalReported`, `anOrderOverAChangedSetReadsTheCoachAgain`,
+  `aQuietAddReportsNothing`,
+  `nothingIsWrittenForAGuest`); `MockCoachPhotoRulesTests`, in the same file, pins the mock conformer's rules.
+  `CoachPhotoWriting`'s caller is pinned over the real store in
+  `lilyTests/Coaches/CoachPhotosModelTests.swift` and `CoachPhotosModelTests+Failures.swift`
+  (`CoachPhotosModelTests`, which acts on the reason an add answers) and in
+  `lilyTests/Coaches/CoachWizardPhotosTests.swift`.

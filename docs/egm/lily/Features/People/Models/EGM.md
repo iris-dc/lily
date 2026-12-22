@@ -19,7 +19,8 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
   `sharedTournaments: [TournamentSummary]`; `init(userId:displayName:bio: = nil, sharedGroups:sharedEvents: = [],
   sharedTournaments: = [])` and a hand-written `init(from:)`. Since 2026-12-19 also `premium: Bool`, whether the
   person is a Premium member now (iskra Premium, [`../../Premium/EGM.md`](../../Premium/EGM.md)), after `bio` in
-  the type and in the memberwise `init` (`premium: = false`).
+  the type and in the memberwise `init` (`premium: = false`). Since 2026-12-22 also `avatar: RemotePhoto?`,
+  their photo (`lily/Core/Media/Models`), last in the type and in the memberwise `init` (`avatar: = nil`).
 - `EventSummary: Identifiable, Hashable, Codable, Sendable` `[lily/Features/People/Models/EventSummary.swift:EventSummary]`:
   `id`, `title`, `type: EventType`, `startsAt: Date`, `locationName`; `init(_ event: SportEvent)`; `caption`
   ("Football · 2 Oct 2026 · Tempelhofer Feld": the type, the day in `LilyTheme.DateStyles.date`, the place, joined by
@@ -57,7 +58,8 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
   `[lily/Features/People/Models/UserProfile.swift:UserProfile.init(from:)]`. Since 2026-12-19 it has a second
   reason of the same kind: `premium` is `decodeIfPresent ?? false`, so a backend that does not say reads as no
   member. The key is Laurel's, sent on `GET /api/users/{userId}` while that account is a member
-  (`docs/notes/premium.md`).
+  (`docs/notes/premium.md`). Since 2026-12-22 `avatar` is `decodeIfPresent`: absent for someone without a photo,
+  and for a backend that sends none.
 - `GroupSummary.ref` always answers `isDeleted: false` `[lily/Features/People/Models/GroupSummary.swift:GroupSummary.ref]`.
 - Every type is `nonisolated`, `Sendable` and `let`-only; `StartConversationPayload` is encode-only
   `[lily/Features/People/Models/StartConversationPayload.swift:StartConversationPayload]`.
@@ -74,3 +76,7 @@ All are `nonisolated`, `Sendable` values that keep the backend's key names.
   `PremiumWireTests.anotherPersonsProfileSaysWhetherTheyAreAMember`
   (`lilyTests/Premium/RemotePremiumRepositoryTests.swift`): true where the backend sends it, false where the key
   is absent.
+- `avatar` (2026-12-22) is pinned by `lilyTests/Media/PhotoWireTests.aPersonCarriesTheirPhotoWhereverTheyAreAnswered`:
+  a `UserProfile` decodes its photo's two addresses. The absent key is pinned on other payloads
+  (`aPersonWithoutAPhotoHasNone`), and for a `UserProfile` by the contract sample of
+  `RemoteUserRepositoryTests.theContractProfileDecodes`, which carries none.

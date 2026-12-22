@@ -46,7 +46,8 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `banned`; `isAdmin`, `displayName`; strict on purpose, like `GroupVisibility`: a permission ladder on both sides
   that the app also writes, and Laurel refuses an unknown name, so a new rung is a wire-version change) and
   `RoleChangePayload { role }` [`lily/Features/Groups/Models/MemberRole.swift`:`MemberRole`].
-- Roster and membership: `GroupMember { userId, displayName, role, joinedAt }` with `id == userId` and
+- Roster and membership: `GroupMember { userId, displayName, role, joinedAt }` (since 2026-12-22 also
+  `var avatar: RemotePhoto?`, their photo, absent for someone without one) with `id == userId` and
   `withRole(_:)`, `UnbanReceipt { unbanned }` [`lily/Features/Groups/Models/GroupMember.swift`:`GroupMember`];
   `GroupMembership { role, joinedAt, lastReadMessageId?, hasUnread }`
   [`lily/Features/Groups/Models/GroupMembership.swift`:`GroupMembership`]; `MembershipChange { groupId, change: Kind,
@@ -73,7 +74,9 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   `ReportPayload(target:reason:comment:)` { `targetType`, `targetId`, `groupId?`, `reason`, `comment?` }
   [`lily/Features/Groups/Models/Report.swift`:`ReportPayload`].
 - `Account` (the answer of `GET /api/me`): `userId`, `isOperator`, `termsVersion`, `acceptedTermsVersion?`,
-  `realtimeEndpoint: URL?`, `attachmentsEnabled`; the two terms fields stay decoded and ignored (2026-11-08:
+  `realtimeEndpoint: URL?`, `attachmentsEnabled`, and since 2026-12-22 `photosEnabled` (whether the backend takes
+  profile photos and coach photos; `init(... attachmentsEnabled: Bool = false, photosEnabled: Bool = false)`); the
+  two terms fields stay decoded and ignored (2026-11-08:
   agreement is by use, stamped by the backend at creation) [`lily/Features/Groups/Models/Account.swift`:`Account`].
 - `DeletionPlan` (the answer of `GET /api/me/deletion-plan`, the account-deletion contract §2): exactly five advisory
   `Int` counts — `groupsTransferring`, `groupsDeleted`, `eventsCancelled`, `entriesWithdrawn`, `tournamentsCancelled` —
@@ -110,12 +113,15 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   { kind: Kind, id, groupID? }` with `Kind` = `message`, `group`, `tournament` and, since 2026-12-07, `review` (a
   coach's review; no `user`: the app files no user report;
   Laurel's `USER` stays unused), `logCategory` and the factories `message(id:groupID:)`, `group(id:)`,
-  `tournament(id:)` and `review(_: CoachReview)` (2026-12-07); `groupID` stays optional for the wire's optional
-  `groupId`; `ReportReceipt { id, createdAt }`;
+  `tournament(id:)` and `review(_: CoachReview)` (2026-12-07); since 2026-12-22 `Kind` also has `coachPhoto`
+  (raw value `coach_photo`) with the factory `coachPhoto(_: CoachPhoto, of coachID: String)`, and, since the
+  same day's follow-up, `avatar` (a person's profile photo, raw value `avatar`) with the factory
+  `avatar(of userID: String)`; `groupID` stays
+  optional for the wire's optional `groupId`; `ReportReceipt { id, createdAt }`;
   `BlockedUsers { blockedUserIds }` [`lily/Features/Groups/Models/Report.swift`:`ReportTarget`]
-  [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.review`].
+  [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.review`, `ReportTarget.avatar(of:)`].
 - Cross-feature values: `EventGroupRef { id, name, visibility, isDeleted }` with `isLinkable`, `isPrivate`
-  [`lily/Features/Groups/Models/EventGroupRef.swift`:`EventGroupRef`]; `Counterpart { userId, displayName }` with
+  [`lily/Features/Groups/Models/EventGroupRef.swift`:`EventGroupRef`]; `Counterpart { userId, displayName }` (since 2026-12-22 also `var avatar: RemotePhoto?`) with
   `profile(context:) -> UserProfileDestination` [`lily/Features/Groups/Models/Counterpart.swift`:`Counterpart`].
 
 ## Invariants
@@ -127,7 +133,8 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   [`lily/Features/Groups/Models/CreateGroupPayload.swift`:`CreateGroupPayload`].
 - `SportGroup.init(from:)` is hand-written key for key only so a missing `kind` reads as `.group`; `Account.init(from:)`
   only so a missing `attachmentsEnabled` reads as `false` [`lily/Features/Groups/Models/SportGroup.swift`:`SportGroup.init(from:)`]
-  [`lily/Features/Groups/Models/Account.swift`:`Account.init(from:)`].
+  [`lily/Features/Groups/Models/Account.swift`:`Account.init(from:)`]. Since 2026-12-22 a missing `photosEnabled`
+  reads as `false` the same way: the field arrived with photos, and an older backend has no bucket to take them.
 - `GroupKind` travels as one string (`"group"`, `"direct"`, `"tournament"`, `"event"`, `"group_chat"`); any other name is kept in `unknown`, so a
   newer backend's kind still decodes; the single-value `Codable` comes from `WireNamedKind`
   [`lily/Features/Groups/Models/GroupKind.swift`:`GroupKind.known`]
@@ -219,6 +226,24 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   Its `ReportPayload` encodes `targetType` `"review"` and that `targetId`, and omits `groupId`
   [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.review`]
   [`lily/Features/Groups/Models/Report.swift`:`ReportPayload`].
+- `ReportTarget.coachPhoto(_:of:)` (2026-12-22) names one of a coach's photos as the backend does: kind
+  `.coachPhoto`, id `<coachId>/<photoId>` and no room (`groupID` `nil`): like a review, anyone who can read the
+  coach may report it. Its `ReportPayload` encodes `targetType` `"coach_photo"` and that `targetId`, and omits
+  `groupId`; `logCategory` is `.coaches`, as for a review
+  [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.coachPhoto`, `ReportTarget.logCategory`].
+- `ReportTarget.avatar(of:)` (2026-12-22, the follow-up) names a person's profile photo by the person, not by the
+  photo: kind `.avatar`, id the person's user id and no room (`groupID` `nil`); the backend looks at the photo the
+  person shows now. It needs no shared group or game: any signed-in caller can already read a profile and its
+  photo, so whoever is shown the photo may report it. Its `ReportPayload` encodes `targetType` `"avatar"` and the
+  user id as `targetId`, and omits `groupId`; `logCategory` is `.groups`, as for a message and a group. This is
+  still no report of a user: Laurel's `USER` stays unused
+  [`lily/Features/Groups/Models/Report.swift`:`ReportTarget.avatar(of:)`, `ReportTarget.logCategory`].
+- A person's photo on the wire (2026-12-22): `GroupMember.avatar` and `Counterpart.avatar` are optional and
+  decoded by the synthesised conformance, so an absent key is `nil` and a `nil` is left out when encoded, never
+  `null`. `GroupMember.withRole(_:)` keeps the photo. The backend resolves the photo from the account when it
+  answers, so a new photo needs no fan-out
+  [`lily/Features/Groups/Models/GroupMember.swift`:`GroupMember.avatar`, `GroupMember.withRole`;
+  `lily/Features/Groups/Models/Counterpart.swift`:`Counterpart.avatar`].
 - `EventGroupRef.isLinkable` is public and not deleted [`lily/Features/Groups/Models/EventGroupRef.swift`:`EventGroupRef.isLinkable`];
   `GroupConfirmation.id` is the value itself [`lily/Features/Groups/Models/GroupConfirmation.swift`:`GroupConfirmation.id`];
   `InviteCandidate.isInvited` is `private(set)` and only `markingInvited()` sets it
@@ -253,3 +278,11 @@ values for navigation and dialogs (`GroupScope`, `GroupConfirmation`,
   is `.coaches` for a review and `.groups` for a group) and `lilyTests/Coaches/CoachPageViewModelTests.swift`,
   `CoachPageViewModelTests.aReviewIsReportedByAnyoneSignedInButItsAuthor` (the target's value). The other
   targets' categories stay pinned by `ReportViewModelTests.theLogCategoryFollowsTheTarget`.
+- Photos (2026-12-22), `lilyTests/Media/PhotoWireTests`: `aPersonCarriesTheirPhotoWhereverTheyAreAnswered` (a
+  `GroupMember` and a `Counterpart` decode their `avatar`, and a change of role keeps it),
+  `aPersonWithoutAPhotoHasNone` (an absent key is `nil`, and an absent photo is left out when encoded),
+  `theAccountSaysWhetherPhotosAreTaken` (`photosEnabled` read, and off for a backend that does not say) and
+  `aPhotosReportNamesTheCoachAndThePhoto` (the target's kind, id and missing room).
+- A profile photo's report target (2026-12-22, the follow-up): `lilyTests/Media/PhotoReportTests.swift`,
+  `PhotoReportTests.theReportNamesThePersonAndNoRoom` (`targetType` is `avatar`, `targetId` the user id, no
+  `groupId`, and `logCategory` is `.groups`).

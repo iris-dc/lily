@@ -9,6 +9,8 @@ final class MockGroupRepository: GroupRepository {
     var rosters: [String: [GroupMember]]
     /// Conversations the caller cleared (`MockChatRepository.clearHistory`): out of Mine until a new line arrives.
     var hiddenConversationIDs: Set<String> = []
+    /// The mock world's bucket, where the caller's own photo is read for their row in a roster.
+    var photos = MockPhotoStore()
     /// The draft behind each group made here, by client id: Laurel compares a repeated create with what it stored and
     /// refuses other details under the same id.
     private var drafts: [String: GroupDraft] = [:]
@@ -130,12 +132,18 @@ final class MockGroupRepository: GroupRepository {
     func members(id: String) async throws -> [GroupMember] {
         guard let callerID = identity.currentUserID else { throw AppError.sessionExpired }
         let group = try readable(id)
-        let others = roster(of: id).filter { $0.role != .banned }
+        // Every row's photo is the account's as it stands now, whatever the roster was seeded with.
+        let others = roster(of: id).filter { $0.role != .banned }.map { row in
+            var row = row
+            row.avatar = photos.avatar(of: row.userId, caller: callerID)
+            return row
+        }
         guard let role = group.role, let membership = group.membership else { return others.sorted(by: Self.rosterOrder) }
         let me = GroupMember(userId: callerID,
                              displayName: AppBranding.Groups.Create.mockOwnerName,
                              role: role,
-                             joinedAt: membership.joinedAt)
+                             joinedAt: membership.joinedAt,
+                             avatar: photos.avatar(of: callerID, caller: callerID))
         return (others + [me]).sorted(by: Self.rosterOrder)
     }
 

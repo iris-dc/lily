@@ -10,7 +10,8 @@ struct MemberRow: View {
         PersonRow(userID: member.userId,
                   displayName: member.displayName,
                   isSelf: isSelf,
-                  identifier: AccessibilityIdentifiers.memberRow(member.userId)) {
+                  identifier: AccessibilityIdentifiers.memberRow(member.userId),
+                  photo: member.avatar) {
             if let symbol = roleSymbol {
                 Label(member.role.displayName, systemImage: symbol)
                     .lilyChip()

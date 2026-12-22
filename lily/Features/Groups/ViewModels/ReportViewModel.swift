@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// The report sheet: a reason, an optional comment, one send. What is reported is fixed when the sheet opens (a
-/// tournament, a group or a message); the backend keeps the report and answers a receipt, and the sheet thanks the
-/// caller. Failures reach the popup through the errorCenter; nothing is retried, a repeat on the same target answers the
+/// tournament, a group, a message, a review or a photo); the backend keeps the report and answers a receipt, and the
+/// sheet thanks the caller. Failures reach the popup through the errorCenter; nothing is retried, a repeat on the same target answers the
 /// same report.
 @Observable
 final class ReportViewModel {
@@ -51,7 +51,9 @@ final class ReportViewModel {
             logger.info(target.logCategory, "Report \(receipt.id) filed on \(target.kind.rawValue) \(target.id)")
         } catch {
             guard !AppError.isCancellation(error) else { return }
-            logger.error(target.logCategory, "Report on \(target.kind.rawValue) \(target.id) failed: \(error)")
+            logger.log(PhotoFailure.isExpected(error) ? .warning : .error,
+                       target.logCategory,
+                       "Report on \(target.kind.rawValue) \(target.id) failed: \(error)")
             errorCenter.report(error)
         }
     }

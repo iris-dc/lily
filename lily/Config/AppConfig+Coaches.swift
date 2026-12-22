@@ -124,6 +124,16 @@ nonisolated extension AppConfig.API.Paths {
     static let myBookings = "\(me)/bookings"
     private static let bookings = "/api/bookings"
 
+    /// `POST` adds an uploaded photo to the caller's coach, `PUT` sets the order of the photos it holds.
+    static let myCoachPhotos = "\(myCoach)/photos"
+    /// `POST` asks for a presigned upload ticket for a coach photo; needs no coach yet.
+    static let myCoachPhotoUploads = "\(myCoachPhotos)/uploads"
+
+    /// `DELETE` removes one of the caller's coach's photos.
+    static func myCoachPhoto(id: String) -> String {
+        "\(myCoachPhotos)/\(id)"
+    }
+
     static func coach(id: String) -> String {
         "\(coaches)/\(id)"
     }

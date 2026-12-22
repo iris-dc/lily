@@ -1,8 +1,8 @@
 import Foundation
 
 /// The backend's `GET /api/me`: what the caller is allowed to do. `Me` would be the endpoint's name, but two letters
-/// are below the project's minimum for a type name. A missing `attachmentsEnabled` reads as off: the field arrived
-/// with attachments, and an older backend has no bucket to take them. The two terms fields stay decoded for wire
+/// are below the project's minimum for a type name. A missing `attachmentsEnabled` or `photosEnabled` reads as off:
+/// each field arrived with its feature, and an older backend has no bucket to take either. The two terms fields stay decoded for wire
 /// compatibility and are ignored: the app never prompts for terms — agreement is by use, and the backend stamps
 /// `acceptedTermsVersion` at account creation.
 nonisolated struct Account: Hashable, Codable, Sendable {
@@ -16,9 +16,11 @@ nonisolated struct Account: Hashable, Codable, Sendable {
     let realtimeEndpoint: URL?
     /// Whether the backend takes chat attachments (it has a bucket); the composer hides its attach button otherwise.
     let attachmentsEnabled: Bool
+    /// Whether the backend takes profile photos and coach photos; the ways to add one hide otherwise.
+    let photosEnabled: Bool
 
     private enum CodingKeys: String, CodingKey {
-        case userId, isOperator, termsVersion, acceptedTermsVersion, realtimeEndpoint, attachmentsEnabled
+        case userId, isOperator, termsVersion, acceptedTermsVersion, realtimeEndpoint, attachmentsEnabled, photosEnabled
     }
 
     init(userId: String,
@@ -26,13 +28,15 @@ nonisolated struct Account: Hashable, Codable, Sendable {
          termsVersion: Int,
          acceptedTermsVersion: Int? = nil,
          realtimeEndpoint: URL? = nil,
-         attachmentsEnabled: Bool = false) {
+         attachmentsEnabled: Bool = false,
+         photosEnabled: Bool = false) {
         self.userId = userId
         self.isOperator = isOperator
         self.termsVersion = termsVersion
         self.acceptedTermsVersion = acceptedTermsVersion
         self.realtimeEndpoint = realtimeEndpoint
         self.attachmentsEnabled = attachmentsEnabled
+        self.photosEnabled = photosEnabled
     }
 
     init(from decoder: any Decoder) throws {
@@ -42,6 +46,7 @@ nonisolated struct Account: Hashable, Codable, Sendable {
                   termsVersion: try container.decode(Int.self, forKey: .termsVersion),
                   acceptedTermsVersion: try container.decodeIfPresent(Int.self, forKey: .acceptedTermsVersion),
                   realtimeEndpoint: try container.decodeIfPresent(URL.self, forKey: .realtimeEndpoint),
-                  attachmentsEnabled: try container.decodeIfPresent(Bool.self, forKey: .attachmentsEnabled) ?? false)
+                  attachmentsEnabled: try container.decodeIfPresent(Bool.self, forKey: .attachmentsEnabled) ?? false,
+                  photosEnabled: try container.decodeIfPresent(Bool.self, forKey: .photosEnabled) ?? false)
     }
 }

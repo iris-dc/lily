@@ -1,8 +1,8 @@
 import Foundation
 
 /// One entry on the become-a-coach flow's navigation path: a step page Next pushes, a page a step pushes over
-/// itself (an offer's editor, a rule's editor, the map), or the page that stands once the coach is stored. Only
-/// the seven steps are on the walk; the others are path elements because the flow's stack is bound to this typed
+/// itself (an offer's editor, a rule's editor, the map, the library, the camera), or the page that stands once
+/// the coach is stored. Only the steps are on the walk; the others are path elements because the flow's stack is bound to this typed
 /// path, which disables a link carrying any other value.
 nonisolated enum CoachWizardStep: Hashable, Sendable {
     /// What coaching on iskra comes to, before anything is asked.
@@ -12,6 +12,8 @@ nonisolated enum CoachWizardStep: Hashable, Sendable {
     case offers
     case place
     case hours
+    /// The coach's photos, where the backend takes them: a step nothing is owed on.
+    case photos
     /// The card and the prices as a player will find them; its button sends the draft.
     case preview
     /// The editor of the offer with this id, or of a new one.
@@ -19,11 +21,16 @@ nonisolated enum CoachWizardStep: Hashable, Sendable {
     /// The editor of the rule at this index, or of a new one.
     case rule(index: Int?)
     case map
+    /// The library and the camera the photos step pushes over itself.
+    case photoLibrary
+    case photoCamera
     /// The end, once the coach is stored: nothing leads back from it.
     case done
 
-    /// The pages in walking order.
-    static let walk: [CoachWizardStep] = [.intro, .sports, .about, .offers, .place, .hours, .preview]
+    /// The pages in walking order; the photos step stands before the last look only where photos are taken.
+    static func walk(photos: Bool) -> [CoachWizardStep] {
+        [.intro, .sports, .about, .offers, .place, .hours] + (photos ? [.photos] : []) + [.preview]
+    }
 
     /// The step whose page shows an issue: exhaustive, so a new issue must pick its page before it compiles.
     static func owning(_ issue: CoachDraft.Issue) -> CoachWizardStep {
@@ -52,6 +59,7 @@ nonisolated extension CoachWizardStep: WizardStep {
         case .offers, .offer: Copy.offersTitle
         case .place, .map: Copy.placeTitle
         case .hours, .rule: Copy.hoursTitle
+        case .photos, .photoLibrary, .photoCamera: AppBranding.Photos.coachStepTitle
         case .preview: Copy.previewTitle
         case .done: Copy.doneTitle
         }
@@ -64,7 +72,8 @@ nonisolated extension CoachWizardStep: WizardStep {
         case .offers: Copy.offersCaption
         case .place: Copy.placeCaption
         case .hours: Copy.hoursCaption
-        case .intro, .preview, .offer, .rule, .map, .done: nil
+        case .photos: AppBranding.Photos.coachStepCaption(limit: AppConfig.Media.coachPhotosMax)
+        case .intro, .preview, .offer, .rule, .map, .photoLibrary, .photoCamera, .done: nil
         }
     }
 

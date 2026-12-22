@@ -20,6 +20,7 @@ struct Repositories {
     let devices: any DeviceRepository
     let pushRegistrar: any PushRegistrar
     let premium: PremiumWiring
+    let photos: PhotoWiring
 
     static func remote(baseURL: URL,
                        realtimeEndpoint: URL?,
@@ -39,7 +40,8 @@ struct Repositories {
                             coaches: .remote(client: client, logger: logger),
                             devices: RemoteDeviceRepository(client: client),
                             pushRegistrar: SystemPushRegistrar(logger: logger),
-                            premium: .remote(client: client, logger: logger))
+                            premium: .remote(client: client, logger: logger),
+                            photos: .device(logger: logger))
     }
 
     /// `systemPush` keeps the real permission prompt and token (`-system-push`); the registry stays in memory.
@@ -65,21 +67,28 @@ struct Repositories {
                                          failsFirstLoad: eventsFailFirst,
                                          deletedHost: deletedUser,
                                          sharedVenue: sharedVenue)
+        // One bucket for the mock world: the profile, the coaches and the people of the other mocks draw from it.
+        let photoStore = MockPhotoStore()
+        photoStore.withoutPhoto = [MockChatFixtures.deletedUserID]
+        events.photos = photoStore
         let profiles = MockProfileRepository(identity: identity,
                                              logger: logger,
                                              asksInterests: asksInterests,
-                                             startingName: coaching.callerName)
+                                             startingName: coaching.callerName,
+                                             photos: photoStore)
         // The coaches world first: the inbox, chat and moderation mocks answer from it. It reads the caller's
         // name off the profiles, as the backend stores a coach under the account's name.
         let coachWorld = MockCoachRepository(identity: identity,
                                              logger: logger,
                                              profiles: profiles,
                                              callerIsCoach: coaching.callerIsCoach)
+        coachWorld.photos = photoStore
         let groups = GroupRepositories.mock(identity: identity,
                                             logger: logger,
                                             events: events,
                                             profiles: profiles,
                                             coaching: coachWorld,
+                                            photos: photoStore,
                                             autoReplies: autoReplies,
                                             mockPicker: mockPicker,
                                             deletedFixtures: deletedUser)
@@ -91,7 +100,8 @@ struct Repositories {
                             coaches: .mock(world: coachWorld, raisesReviewPrompt: coaching.raisesReviewPrompt),
                             devices: MockDeviceRepository(identity: identity, logger: logger),
                             pushRegistrar: systemPush ? SystemPushRegistrar(logger: logger) : MockPushRegistrar(logger: logger),
-                            premium: .mock(identity: identity, logger: logger, scene: premium))
+                            premium: .mock(identity: identity, logger: logger, scene: premium),
+                            photos: .mock(store: photoStore, mockPicker: mockPicker, logger: logger))
     }
 }
 

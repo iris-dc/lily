@@ -16,7 +16,7 @@ types (`ChatMessage`, `MessagePage`, `Attachment`, polls, pins, `MessageKind`, `
 kinds), the drafts, the per-room `ChatRoomState` and the pure presentation rules; `Services` the five main-actor
 services between the screens, the realtime controller and the data layer (four until 2026-12-11, Phase 2, when
 `RoomMessageSender` joined them), `ImageFile`, the one decode of a picture
-file for a view, `RoomChatOpener`, the event and tournament details' chat opener (2026-11-17; since 2026-12-18, the
+file for a view (in `lily/Core/Media/Services` since 2026-12-22, when photos came to share it), `RoomChatOpener`, the event and tournament details' chat opener (2026-11-17; since 2026-12-18, the
 fixes before the merge, built by the composition root with the shell's place check, so a room that answers after the
 caller's session is neither placed in Mine nor opened), and, since
 2026-12-12 (Phase 3), `BookingSideReader`, which says which side of a booking the caller reads one of its rows
@@ -63,6 +63,8 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   (which bumps the events, tournaments or, since 2026-12-07, coaches change counter for a live system row, since
   2026-12-12, Phase 4, a pack's row among the coaches') and
   `LinkedContent` are main-actor, every other type is `nonisolated`, and all are `Sendable` but `MovingPicture`.
+  Since 2026-12-22 a `MessageRow` carries its sender's photo, which `ChatTimeline` takes from the room's roster
+  (a message carries none), and `UploadTarget` is in `lily/Core/Networking/Models`, shared with a photo's ticket.
 - Implementations: [`./Implementations/EGM.md`](./Implementations/EGM.md) - `RemoteChatRepository` over
   `/api/groups/{id}` chat paths with a fixed fallback `AppError` per route; `MockChatRepository` (rooms above a
   per-caller history floor, echoing writes over the mock realtime bus) built from the pure `MockChatFixtures`
@@ -81,13 +83,17 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   taken back, a close by a named side);
   `InMemoryChatHistoryCache` and `DiskAttachmentCache` (Caches/Attachments, LRU within 200 MiB, both cleared on
   sign-out); the attachment pipeline (`DeviceMediaPreparer` over image, video and file preparers,
-  `URLSessionAttachmentUploader`) with its mocks; `DisplayLinkFrameClock`.
+  `URLSessionAttachmentUploader`) with its mocks; `DisplayLinkFrameClock`. Since 2026-12-22 the generic halves of
+  two of them are Core's and shared with photos: the LRU file work (`LRUFiles`, `lily/Core/System`) and the
+  presigned PUT (`PresignedPut`, `lily/Core/Networking`); the cache keeps its clearing and the uploader its order,
+  its share and its log lines.
 - Services: [`./Services/EGM.md`](./Services/EGM.md) - `AttachmentLoader` (bytes through the cache with presigned-link
   refresh and single-flight downloads, `PreviewFiles` for QuickLook copies), `ChatCatchUp` (pages cached rooms
   forward from their watermark, refreshes polls, and warms the Chats list's top rooms so they open on their rows),
   `ChatHistoryClearer` (the caller-only clear), `ReadMarkerFlusher`
   (coalesced read-marker pushes), `ImageFile` (a picture file decoded at the side a view needs, refused unread when
-  its header declares more pixels than the cap), `RoomChatOpener` (the room behind an event or a tournament fetched
+  its header declares more pixels than the cap; moved 2026-12-22 to `lily/Core/Media/Services`,
+  [`../../Core/Media/Services/EGM.md`](../../Core/Media/Services/EGM.md)), `RoomChatOpener` (the room behind an event or a tournament fetched
   for its chat, a missing or unreadable one remapped to the surface's error, a member room placed in Mine;
   2026-11-17), `MessageLinkOpener` (where a link tapped in a message leads: the app's own invite link to its join
   sheet, since 2026-12-11 (Phase 2) a coach's share link to that coach's page, asked after the invite link, any
@@ -137,4 +143,6 @@ the unit suites live under `lilyTests/Chat` (`./scripts/ci.sh unit`).
   `TranscriptScrollPolicy`
   through a
   reference-type `ScrollTracker`. A link tapped in a message is routed by the transcript (`messageLinkOpening`
-  over Services' `MessageLinkOpener`, 2026-12-03).
+  over Services' `MessageLinkOpener`, 2026-12-03). Since 2026-12-22 another sender's circle beside a bubble wears
+  their photo, and `CameraPicker` is `lily/Core/Media/Views`' ([`../../Core/Media/Views/EGM.md`](../../Core/Media/Views/EGM.md)),
+  presented by the attach menu as before.

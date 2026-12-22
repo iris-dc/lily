@@ -56,6 +56,8 @@ nonisolated struct MessageRow: Hashable, Sendable {
     let isOwn: Bool
     /// The sender's current name when still a member, else the name stored with the message.
     let senderName: String
+    /// The sender's photo while they are a member with one; a bubble shows their initials otherwise.
+    var senderPhoto: RemotePhoto?
     /// The first message of a sender's run carries the name and avatar.
     let isFirstInRun: Bool
     /// The last message of a run carries the timestamp.

@@ -91,7 +91,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   right list) (`lily/Features/Events/Views/EventPeopleView.swift:EventPeopleView`, `EventPeopleDestination`,
   2026-11-27): the full "Who's in" list the People card's row
   pushes — Hosting (`viewModel.hosting`) then Going (`viewModel.going`) as `DetailSection`s of
-  `ParticipantRow(participant:isSelf:deleted:)`, `AppBranding.People.nobodyGoingYet` when nobody joined; titled
+  `ParticipantRow(participant:isSelf:deleted:)` (which hands `participant.avatar` to its `PersonRow` since
+  2026-12-22, so a row wears the person's photo), `AppBranding.People.nobodyGoingYet` when nobody joined; titled
   `AppBranding.Events.participantsTitle`, wearing `.hidesTabBarOnCompact()`, loading through its own view model
   held in `@State` (`.task { await viewModel.load() }`; [ViewModels](../ViewModels/EGM.md)). Nothing spins
   (2026-12-10; a spinner stood in the sections' place while the first load was out): the host's row stands from
@@ -473,7 +474,10 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   `Tombstone.displayName(event.hostName, deleted: event.deleted)` (2026-11-07) with the tombstone as `titleMark`
   for a deleted host, its caption `People.going(_:)` of `max(event.participantCount - 1, 0)` — the event's own
   count minus the host, so it matches the pushed Going section and is right before the roster has answered — and
-  its stack `[host] + goingNames`, the joined non-host names behind the host. The toolbar item, `EventMenu`, shows
+  its stack `[host] + goingNames`, the joined non-host names behind the host (since 2026-12-22 the private
+  `going`, the joined non-host participants, gives the stack their names and, by the same places, their photos:
+  `photos` is the host's `avatar` as the roster names it, `nil` until the roster has answered, followed by
+  `going.map(\.avatar)`; `EventDetailView.swift:EventDetailView.going`). The toolbar item, `EventMenu`, shows
   only when `canEdit`, so nobody but the host has the menu (its one item sets `isEditing`; the Edit text button it
   replaced 2026-11-29 was gated the same way); `.task` calls `recordViewed()` then
   `loadParticipants()`.
@@ -1102,3 +1106,7 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   ([Models](../Models/EGM.md)). `LilySmokeTests+Filter.swift` now looks for the badminton tournament's tile
   along the whole tournaments carousel before and after the filter, so "filtered out" is no longer a tile
   that merely stood beyond the screen's edge. The merge gate of 2026-12-18.
+- **2026-12-22, photos.** The People card's stack and the rows of "Who's in" draw a participant's photo over
+  their initials. View code with no unit test: what the rows are handed is pinned by
+  `MockEventRepositoryParticipationTests` and `lilyTests/Media/PhotoWireTests`, and the circles are seen as rendered
+  in the event walks of the mock world. No test asserts a photo on these two screens.

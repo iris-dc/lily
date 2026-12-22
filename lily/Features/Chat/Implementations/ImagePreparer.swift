@@ -1,6 +1,5 @@
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
 /// Pictures for upload: `CGImageSource` downsamples to `imageMaxDimension` without decoding the full bitmap (a 48 MP
 /// HEIC never lands in memory whole), the result is written as a JPEG at `imageJPEGQuality` (so every picture leaves
@@ -120,12 +119,7 @@ nonisolated enum ImageEncoding {
     }
 
     private static func jpegData(_ image: CGImage, quality: Double) throws -> Data {
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
-            throw AppError.attachmentTypeNotAllowed
-        }
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { throw AppError.attachmentTypeNotAllowed }
-        return data as Data
+        guard let data = ImageFile.jpegData(image, quality: quality) else { throw AppError.attachmentTypeNotAllowed }
+        return data
     }
 }

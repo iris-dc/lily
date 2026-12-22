@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A coach on Find: who they are (the initials, the name, the headline, the rating), what they coach and from what
+/// A coach on Find: who they are (their photo or their initials, the name, the headline, the rating), what they coach and from what
 /// price, and when and how far: the next free start and the distance.
 struct CoachCard: View {
     let coach: Coach
@@ -21,7 +21,9 @@ struct CoachCard: View {
         GlassCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 header {
-                    AvatarCircle(initials: coach.shownName.initials, size: DesignTokens.Layout.coachCardAvatar)
+                    AvatarCircle(initials: coach.shownName.initials,
+                                 size: DesignTokens.Layout.coachCardAvatar,
+                                 photo: coach.avatar)
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                         Text(coach.shownName)
                             .font(LilyTheme.Fonts.cardTitle)

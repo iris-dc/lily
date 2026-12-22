@@ -71,6 +71,7 @@ extension LilyCoachSetupTests {
         tapNext()
         waitForWizardStep("When do you coach?")
         tapNext()
+        passThePhotosStep()
 
         waitForWizardStep(CoachDoorIDs.previewTitle)
         let submit = app.buttons[CoachingIDs.wizardSubmit]

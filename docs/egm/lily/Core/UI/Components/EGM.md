@@ -77,6 +77,10 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   `-freeze-aurora`. `FilmGrainOverlay(time: TimeInterval)` [`lily/Core/UI/Components/FilmGrainOverlay.swift:FilmGrainOverlay`]
   tiles one of `DesignTokens.Aurora.grainFrameCount` static `CGImage`s from `FilmGrain.makeImage`, chosen by
   `FilmGrain.frameIndex`; `.interpolation(.none)`, `.blendMode(.plusLighter)`, `.allowsHitTesting(false)`.
+  Since 2026-12-22 the aurora has a layout: `AuroraBackground(intensity: Double = 1, layout: AuroraLayout = .landing)`
+  passes it to `AuroraGeometry.cellIntensities(at:layout:)` and `LilyTheme.auroraColors(intensities:layout:)`, and
+  `ContentScreen` draws `AuroraBackground(intensity: DesignTokens.Aurora.contentIntensity, layout: .content)`
+  (`AuroraLayout` is in [Effects](../Effects/EGM.md)).
 - Buttons [`lily/Core/UI/Components/ButtonModifiers.swift:View.lilyProminentButton`, `View.lilyGlassButton`,
   `View.lilyIconButton`, `View.lilyGlassIconButton`, `View.lilyFloatingActionButton`, `View.lilyTextButton`,
   `View.lilyToolbarTextButton`, `LilyTextButtonStyle`]:
@@ -202,7 +206,9 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   `DesignTokens.Radius.card`, `.contentShape(.rect)`); `glassTile(fixedWidth: CGFloat, height: CGFloat, fillsWidth: Bool)`
   [`lily/Core/UI/Components/TileCarousel.swift:View.glassTile(fixedWidth:height:fillsWidth:)`];
   `IconColumnLabelStyle` / `.iconColumn` and `TitleThenIconLabelStyle` / `.titleThenIcon`
-  [`lily/Core/UI/Components/LabelStyles.swift:IconColumnLabelStyle`, `TitleThenIconLabelStyle`].
+  [`lily/Core/UI/Components/LabelStyles.swift:IconColumnLabelStyle`, `TitleThenIconLabelStyle`], and since
+  2026-12-22 `StackedLabelStyle` / `.stacked`, the glyph over its title, centred: a tile's one action
+  [`lily/Core/UI/Components/LabelStyles.swift:StackedLabelStyle`].
 - Titles and text: `ScreenTitle(text:, subtitle: String? = nil)` and `ScreenSubtitle(text:)`
   [`lily/Core/UI/Components/ScreenTitle.swift:ScreenTitle`, `ScreenSubtitle`]; `SectionTitle<Trailing>(text:, trailing:)`
   with `init(text:)` for `EmptyView` [`lily/Core/UI/Components/SectionTitle.swift:SectionTitle`];
@@ -231,7 +237,9 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
 - Marks and rows: `AvatarCircle(initials:, systemImage: String? = nil, size: CGFloat = DesignTokens.Layout.avatarSize, tint: Tint = .accent)`,
   a glyph-only `init(systemImage:, size:, tint:)`, `enum Tint { case accent, secondary,
   sport }` [`lily/Core/UI/Components/AvatarCircle.swift:AvatarCircle`] (accent for a person, secondary for a group's
-  mark, the inbox's cards and another sender in a room, sport for a game's or a tournament's type); `GlassGlyph` was
+  mark, the inbox's cards and another sender in a room, sport for a game's or a tournament's type); since
+  2026-12-22 `var photo: RemotePhoto?`, a person's photo drawn over the initials (the memberwise `init` ends
+  `..., tint:, photo:`; `RemotePhoto` is in `lily/Core/Media/Models`); `GlassGlyph` was
   removed 2026-11-06 (the map card drew `AvatarCircle` with `.sport` in its place, as `MapPanelHeader` does now);
   `SportFill<S: InsettableShape>(shape: S)`, `View.sportFill<S: InsettableShape>(in: S)` and
   `LilyTheme.sportGradient`
@@ -339,8 +347,10 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   [`lily/Core/UI/Components/DetailSection.swift:DetailSection`], the quiet caption-font `.secondary` title over the
   card or text it names; `AvatarStack(names: [String], size: CGFloat = Layout.avatarSmall)`
   [`lily/Core/UI/Components/AvatarStack.swift:AvatarStack`], the first few people of a list as overlapping initials
-  circles; `PeopleSummaryRow<Destination: Hashable>(title:, caption: String? = nil, names: [String] = [],
-  titleMark: String? = nil, destination: Destination? = nil, identifier:)`
+  circles (since 2026-12-22 `AvatarStack(names:, photos: [RemotePhoto?] = [], size:)`, the photos of the same
+  people by place); `PeopleSummaryRow<Destination: Hashable>(title:, caption: String? = nil, names: [String] = [],
+  titleMark: String? = nil, destination: Destination? = nil, identifier:)` (since 2026-12-22 with
+  `photos: [RemotePhoto?] = []` after `names`, handed to its `AvatarStack`)
   [`lily/Core/UI/Components/PeopleSummaryRow.swift:PeopleSummaryRow`],
   the one line of a detail's People card (2026-11-28; two per card before) — the title in `Fonts.itemTitle`
   ("Hosted by Marta"), led by the optional `titleMark` SF Symbol in `.subheadline` `.secondary` (the deleted
@@ -641,6 +651,11 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   HorizontalAlignment = .leading, buttons:)` [`lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow`]
   gained `alignment`; one caller passes it, `CoachDoorCard` with `.center`.
 
+- `ProgressLine(progress: Double, label: String)` (2026-12-22)
+  [`lily/Core/UI/Components/ProgressLine.swift:ProgressLine`]: how far something has come, as a capsule line that
+  fills in the accent over a faint track; an upload's share on the profile's photo page and on a coach's photo
+  tile.
+
 ## Invariants
 
 - Aurora: frozen when `!motion.allowsMovement || auroraFrozen` (`\.motion`, see [Layout](../Layout/EGM.md); never
@@ -936,6 +951,23 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   [`lily/Core/UI/Components/AvatarCircle.swift:AvatarCircle`, `AvatarSurface`].
   `String.initials` takes the first character of the first two space-separated words, uppercased
   [`lily/Core/UI/Components/String+Initials.swift:String.initials`].
+- A person's photo (2026-12-22). `AvatarCircle` with a `photo` draws it over the surface and the initials through
+  `RemotePhotoView` (`lily/Core/Media/Views`), clipped to the circle: the initials stay until the photo arrives and
+  when it cannot be had, so a circle is never empty and never spins. The photo covers the glass and its edge, so a
+  light hairline rim (`Opacity.photoRim`, `Layout.hairline`) parts it from a neighbour in a stack: the circle asks
+  `RemotePhotoView` for it (`rimmed: true`), which draws it only once the photo is there, so initials never wear
+  it. The small copy is asked for unless the circle's pixels (`size` times the display scale) exceed
+  `AppConfig.Media.avatarThumbnailDimension`, when the photo itself is. A circle with a photo is still
+  `.accessibilityHidden(true)`; the tint and the glyph rules are unchanged, and a photo covers a glyph as it
+  covers the initials (the caller's own circle passes the profile glyph while the name is unknown, and the photo
+  with it) [`lily/Core/UI/Components/AvatarCircle.swift:AvatarCircle.body`, `AvatarCircle.photoVariant`].
+  `AvatarStack` gives each circle it draws the photo at the same place as the name, and the initials where
+  `photos` has no entry there or holds `nil` [`lily/Core/UI/Components/AvatarStack.swift:AvatarStack`].
+- `ProgressLine` (2026-12-22) holds its share within zero to one whatever it is given, is
+  `DesignTokens.Layout.progressLineHeight` tall and as wide as its caller makes it, and animates a change of the
+  share. It is one accessibility element with `label` and the share as a whole percentage for its value, worded
+  in the app's language (`AppLocale.locale`). Nothing
+  in the app spins, and this does not either [`lily/Core/UI/Components/ProgressLine.swift:ProgressLine`].
 - Detail pieces: `AvatarStack` draws at most `DesignTokens.Layout.peopleStackCount` (3) circles, each pulled over
   the one before it by `size * Layout.avatarStackOverlap` with the glass surfaces alone parting them (the dark rim of
   2026-11-27 read as a black outline and left with its tokens, 2026-11-28), and is `.accessibilityHidden(true)` (the
@@ -1367,6 +1399,9 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
 - Wall-clock redraw: `AuroraBackground`'s `TimelineView` reads `context.date` each frame
   [`lily/Core/UI/Components/AuroraBackground.swift:AuroraBackground`]; `FilmGrainOverlay` builds its tiles once, on
   first access of `Self.tiles` [`lily/Core/UI/Components/FilmGrainOverlay.swift:FilmGrainOverlay`].
+- Photos (2026-12-22): an `AvatarCircle` with a photo reads `\.photoLoader` and `\.displayScale` through the
+  `RemotePhotoView` it holds, which may start one load per address (a download on a cache miss); a circle without
+  a photo does neither [`lily/Core/UI/Components/AvatarCircle.swift:AvatarCircle.body`].
 - Tasks: `AsyncButton`, `DraftSubmitButton` and `ToolbarSubmitButton` spawn `Task { await action() }` per tap (`AsyncButton`'s `write:` init
   runs `onSuccess` after a write that answered `true`)
   [`lily/Core/UI/Components/AsyncButton.swift:AsyncButton`,
@@ -1613,3 +1648,12 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   (`premium-advantages`), and the centred row stands on Find's door card, which `LilyCoachesTests` reads
   (`./scripts/ci.sh ui`). Written from the sources; both were built, walked and captured after a reboot the same day
   (`docs/notes/premium.md` and `coaches.md`, last sections).
+- **2026-12-22.** The photo on `AvatarCircle`, `AvatarStack` and `PeopleSummaryRow`, `ProgressLine` and
+  `StackedLabelStyle` have no unit test of their own: they are view code. The circles with photos are reached by
+  every UI walk through the mock world, where two people in three wear a drawn portrait, and looked at as rendered
+  in `lilyUITests/LilyProfileTests+Photo.swift` (the profile's circle, the photo page and its line),
+  `lilyUITests/LilyCoachesTests+Photos.swift` and `lilyUITests/LilyCoachSetupTests+Photos.swift` (the tiles, whose
+  failed state wears `.stacked`); what a roster hands them is pinned by `lilyTests/Media/PhotoWireTests`. The
+  content layout `ContentScreen` asks for is pinned by `lilyTests/UI/AuroraGeometryTests`
+  (`theContentLayoutGlowsFromTheTopOnly`). Written from the sources; the decisions are in
+  `docs/notes/photos.md`.

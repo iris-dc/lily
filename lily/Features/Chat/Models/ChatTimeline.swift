@@ -43,6 +43,8 @@ nonisolated enum ChatTimeline {
         let landed = Set(visible.compactMap(\.clientMessageId))
         let unsent = input.pending.filter { !landed.contains($0.clientMessageID) }
         let names = Dictionary(input.members.map { ($0.userId, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+        let photos = Dictionary(input.members.compactMap { member in member.avatar.map { (member.userId, $0) } },
+                                uniquingKeysWith: { first, _ in first })
         var rows: [ChatRow] = []
         var previous: ChatMessage?
         for (index, message) in visible.enumerated() {
@@ -58,6 +60,7 @@ nonisolated enum ChatTimeline {
                 rows.append(.message(MessageRow(message: message,
                                                 isOwn: message.isSent(by: input.currentUserID),
                                                 senderName: names[message.senderUserId] ?? message.senderName,
+                                                senderPhoto: photos[message.senderUserId],
                                                 isFirstInRun: !continuesRun(from: previous, to: message, input),
                                                 isLastInRun: !runsOn)))
             }

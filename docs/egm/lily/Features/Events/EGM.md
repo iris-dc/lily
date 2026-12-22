@@ -13,6 +13,10 @@ the decision enums); `Implementations` the remote and mock repositories and the 
 cards. Data flows Views → ViewModels → Interfaces → Implementations → Laurel (`/api/events...`), with `Models` shared
 by every layer. Contracts live out of tree under `docs/egm/` because `lily/` may hold only Swift sources, catalogs and the privacy manifest.
 
+Since 2026-12-22 an `EventParticipant` carries the person's photo (`avatar`), and the People card's stack and the
+rows of "Who's in" draw it over the initials; the mock answers the caller's own photo off the mock world's bucket
+and a drawn portrait for the others (`docs/notes/photos.md`; Models, Implementations and Views carry the entries).
+
 ## Subdirectories & Boundaries
 
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `EventRepository` (seven `async throws` calls answering

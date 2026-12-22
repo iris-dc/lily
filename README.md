@@ -19,10 +19,11 @@ the Xcode project, scheme, module and bundle id (`iris.lily`) keep it; the home 
 - **Coaches**: find a coach by sport, distance, price, rating and weekday, pick one of their offers and a free start
   in their week, and ask for the session; the coach approves or declines each request. Anyone becomes a coach
   (sports, offers with a length and a price paid on the spot, weekly hours, single days opened or closed on a
-  grid). After a session the person who booked rates it; both sides are told in the inbox, by push and, for a
-  request and what becomes of it, in their direct conversation.
-- **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a few words
-  about yourself and the sports you are into (asked once when you register; matching events, groups and tournaments come
+  grid, up to ten photos, the first as the page's cover). After a session the person who booked rates it; both
+  sides are told in the inbox, by push and, for a request and what becomes of it, in their direct conversation.
+- **People**: profiles with a display name you choose on Profile (a new account starts as "Player"), a photo
+  (framed in a circle, made small on the device, shown in chats, rosters and lists), a few words about yourself and the
+  sports you are into (asked once when you register; matching events, groups and tournaments come
   first), showing another player what you share with them (groups, games, tournaments); direct conversations,
   group chats of 3 to 50 people started from the Chats tab and joined by an invite link, an inbox for invites,
   reminders and account notices, push notifications once the Apple Developer account exists.

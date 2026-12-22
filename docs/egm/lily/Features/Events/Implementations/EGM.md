@@ -131,7 +131,12 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   follows, so the roster is always `participantCount` long (`participantNames(for:count:)` starts at an offset from
   the id's scalar sum, excludes the host), then the caller as `mockHostName` when they joined and are not the host;
   the host id is `hostUserId` or `MockGroupFixtures.memberID(for: hostName)`, other ids resolve through
-  `MockGroupFixtures.memberID(for:)`.
+  `MockGroupFixtures.memberID(for:)`. Since 2026-12-22 every row carries the person's `avatar` as the backend
+  resolves it: `var photos = MockPhotoStore()` is the mock world's bucket (the composition root hands every mock
+  the same one), and each row asks `photos.avatar(of:caller:)`, so the caller's own row wears the photo they set
+  through the profile mock, or none, and everyone else the drawn portrait two in three of the world's people have
+  (`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.participants(eventId:)`,
+  `MockEventRepository.avatar(of:)`; `lily/Core/Media/Implementations/MockPhotoStore.swift:MockPhotoStore.avatar(of:caller:)`).
 - Filter store (`UserDefaultsEventFilterStore`): key `AppConfig.Storage.Keys.eventFilter` = `lily.events.filter`;
   a stored value that fails to decode reads as `nil` so the defaults apply; an encoding failure leaves the stored
   value untouched; the criteria themselves are never logged. `load()` answers
@@ -184,3 +189,7 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   and "Sunrise yoga" is among them); `LilySmokeTests.testAStackedPinPagesThroughItsEvents`
   (`lilyUITests/LilySmokeTests+MapPages.swift`) launches with the literal `-mock-shared-venue` and pages through
   the three by their titles.
+- A participant's photo (2026-12-22): `MockEventRepositoryParticipationTests` holds the host's row to the drawn
+  portrait of their id and the caller's own row to no photo while they set none
+  (`lilyTests/Events/MockEventRepositoryParticipationTests.swift`); the wire's key is pinned by
+  `lilyTests/Media/PhotoWireTests`.

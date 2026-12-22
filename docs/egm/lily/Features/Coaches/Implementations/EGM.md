@@ -139,6 +139,13 @@ nobody the wiser (`unsettled`), and leaves the pack to its next read wherever it
 off after a request answered again or a cancel answered as the other side had left it. `PackWriter` took the frame's
 new `keep` and nothing else, and the mock world did not change.
 
+Photos (2026-12-22; `docs/notes/photos.md`) added two files, 31 in all, and changed three. `RemoteMyCoachRepository`
+has the four routes of the caller's coach's photos. The mock world keeps them by the backend's rules
+(`MockCoachRepository+Photos.swift`), holds the mock world's one bucket (`photos`, a `MockPhotoStore` of
+`lily/Core/Media/Implementations`), reads every coach's circle off it when it answers a coach, and answers the
+moderation mock whether a coach holds a photo (`holdsPhoto(_:ofCoach:)`). The fixtures give two coaches in three
+drawn photos (`MockCoachFixtures+Photos.swift`), so a page with a cover and a page without are both there.
+
 ## Interface
 
 - `[lily/Features/Coaches/Implementations/RemoteCoachRepository.swift:RemoteCoachRepository]`,
@@ -336,6 +343,18 @@ new `keep` and nothing else, and the mock world did not change.
 - `[lily/Features/Coaches/Implementations/PackWriter.swift:PackWriter]` (2026-12-18, the fixes before the merge): no
   signature changed; the frame its writes run in is built with the three-argument `keep`, of which it uses the pack
   alone.
+- `[lily/Features/Coaches/Implementations/RemoteMyCoachRepository.swift:RemoteMyCoachRepository.requestPhotoUpload(_:)]`
+  (2026-12-22, photos): `requestPhotoUpload(_:)`, `addPhoto(_:)`, `orderPhotos(_:)`, `removePhoto(id:)`, the four
+  photo requirements of `MyCoachRepository` ([`../Interfaces/EGM.md`](../Interfaces/EGM.md)).
+- `[lily/Features/Coaches/Implementations/MockCoachRepository+Photos.swift:MockCoachRepository.addPhoto(_:)]` (2026-12-22,
+  photos): the same four on the mock world, in an extension file. In the main file: `var photos = MockPhotoStore()`
+  (the composition root replaces it with the bucket every mock shares) and
+  `func holdsPhoto(_ photoID: String, ofCoach coachID: String) throws -> Bool`
+  [`lily/Features/Coaches/Implementations/MockCoachRepository.swift:MockCoachRepository.photos`,
+  `lily/Features/Coaches/Implementations/MockCoachRepository.swift:MockCoachRepository.holdsPhoto(_:ofCoach:)`].
+- `[lily/Features/Coaches/Implementations/MockCoachFixtures+Photos.swift:MockCoachFixtures.drawnPhotos(of:place:)]`
+  (2026-12-22, photos): `static func drawnPhotos(of coachID: String, place: Int) -> [CoachPhoto]`, the photos a
+  coach of the mock world holds, by the coach's place among the fixtures.
 
 ## Invariants
 
@@ -1268,6 +1287,42 @@ new `keep` and nothing else, and the mock world did not change.
   booking answered from a page that was stale can still give a session back twice; and a request whose id is reused
   with other details over a booking that has ended is told "Request already sent" before it is asked anew
   ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)).
+- `[lily/Features/Coaches/Implementations/RemoteMyCoachRepository.swift:RemoteMyCoachRepository.addPhoto(_:)]` (2026-12-22,
+  photos): the ticket is `POST AppConfig.API.Paths.myCoachPhotoUploads` with the `PhotoUploadRequest` as its body,
+  the add `POST AppConfig.API.Paths.myCoachPhotos` with `AddCoachPhotoPayload`, both falling back to
+  `.photo(.uploadFailed)`; the order is `PUT` on the same path with `CoachPhotoOrderPayload { photoIds }` and the
+  removal `DELETE AppConfig.API.Paths.myCoachPhoto(id:)`, both falling back to `.photo(.updateFailed)`. The three
+  writes decode a `Coach`. Each sends once: the repeat of a race and the read-back of a lost answer are the
+  store's ([`../State/EGM.md`](../State/EGM.md)). A code the backend names is its own failure on any of the four
+  (`PHOTOS_DISABLED`, `PHOTO_TOO_LARGE`, `PHOTO_NOT_ALLOWED`, `PHOTO_NOT_FOUND`, `PHOTO_LIMIT_REACHED`,
+  `COACH_NOT_FOUND`, `TRY_AGAIN`)
+  [`lily/Features/Coaches/Implementations/RemoteMyCoachRepository.swift:RemoteMyCoachRepository.orderPhotos(_:)`,
+  `lily/Features/Coaches/Implementations/RemoteMyCoachRepository.swift:RemoteMyCoachRepository.removePhoto(id:)`].
+- `[lily/Features/Coaches/Implementations/MockCoachRepository+Photos.swift:MockCoachRepository.addPhoto(_:)]` (2026-12-22,
+  photos): the mock keeps the backend's rules. A ticket needs a caller and no coach, and is `.photo(.tooLarge)`
+  for a size over `AppConfig.Media.coachPhotoMaxBytes` or a small copy over `coachPhotoThumbnailMaxBytes`. An add
+  needs the caller's coach (`.coachNotFound` without one): an upload that is one of the coach's photos already
+  answers the coach as stored; the eleventh (`AppConfig.Media.coachPhotosMax` held) is `.photo(.limitReached)`; an
+  upload that never reached the bucket is `.photo(.notFound)`; otherwise the upload is published and joins the
+  coach's photos last, under the upload's id, with the pixel size the payload names. An order must name exactly
+  the photos held, each once, or it is `.tryAgain`, the race the backend names; the photos then stand in the
+  order named. A removal of a photo that is not there answers the coach as stored; otherwise its bytes leave the
+  bucket and the photo the coach. Every answer is the coach as its owner reads it
+  [`lily/Features/Coaches/Implementations/MockCoachRepository+Photos.swift:MockCoachRepository.requestPhotoUpload(_:)`,
+  `MockCoachRepository.orderPhotos(_:)`, `MockCoachRepository.removePhoto(id:)`].
+- `[lily/Features/Coaches/Implementations/MockCoachRepository.swift:MockCoachRepository.read(_:asOwner:)]` (2026-12-22,
+  photos): the circle on a coach is the account's photo, read when the coach is answered, as the backend does: every
+  coach the mock answers carries `photos.avatar(of:caller:)` for the coach's id, so the caller's own coach wears
+  what they set through the profile mock, or nothing, and every other coach the drawn portrait two in three of the
+  world's people have. The whole-profile save keeps the coach's photos (`Coach.saving(_:at:named:)`,
+  [`../Models/EGM.md`](../Models/EGM.md)). `holdsPhoto(_:ofCoach:)` answers whether the stored coach holds a photo
+  of that id, and throws `.coachNotFound` for a coach who is not there
+  [`lily/Features/Coaches/Implementations/MockCoachRepository.swift:MockCoachRepository.holdsPhoto(_:ofCoach:)`].
+- `[lily/Features/Coaches/Implementations/MockCoachFixtures+Photos.swift:MockCoachFixtures.drawnPhotos(of:place:)]`
+  (2026-12-22, photos): two coaches in three hold three to six drawn court scenes and the third none, by the
+  coach's place among the fixtures; the caller's own coach (`-mock-coach`) starts without any. A scene's address
+  is `MockPhotoStore.fixtureScene(_:of:)`, stable across launches, its id `scene-<n>`, and the same address serves
+  as its small copy [`lily/Features/Coaches/Implementations/MockCoachFixtures.swift:MockCoachFixtures.coaches`].
 
 ## Side Effects
 
@@ -1492,6 +1547,12 @@ new `keep` and nothing else, and the mock world did not change.
   to have made so, and keeps `unsettled` in memory. One log line is new, `.cache` at debug, for a booking of a pack it
   does not count: `Booking <id> may not be this write's doing; its pack is left to the next read`. `AnsweredWrite` has
   no effect of its own beyond calling `keep` or `lost`, each once at most per run; `PackWriter` does what it did.
+- (2026-12-22, photos) Network: `POST /api/me/coach/photos/uploads`, `POST` and `PUT /api/me/coach/photos` and
+  `DELETE /api/me/coach/photos/{id}`, each sent once, with no logging of the remote repository's own. The mock
+  writes its stored coach and the mock world's bucket and logs `.coaches` at info: `Mock coach photo added (<n>)`,
+  `Mock coach photos ordered`, `Mock coach photo removed (<n>)`; a ticket, a repeat and a removal of a photo that
+  is not there log nothing
+  [`lily/Features/Coaches/Implementations/MockCoachRepository+Photos.swift:MockCoachRepository.store(_:_:)`].
 
 ## Verification
 
@@ -1998,3 +2059,17 @@ new `keep` and nothing else, and the mock world did not change.
   - Not pinned: that `unsettled` is ever emptied of an id nobody writes on again (it is not); `PackWriter` with the
     new `keep`, beyond its suite passing as it did; the gate's log lines by more than the fragments the suites above
     count.
+- **2026-12-22, photos.** `lilyTests/Coaches/CoachPhotoWritesTests.swift`.
+  - `CoachPhotoWritesTests.theRoutesAreTheContracts`: the four requests' methods and paths, and the bodies of the
+    add and the order as the contract shows them. The fallbacks are pinned through the store
+    ([`../State/EGM.md`](../State/EGM.md)).
+  - `MockCoachPhotoRulesTests`: `aPhotoJoinsLastAndARepeatAnswersTheCoachAsStored`,
+    `theEleventhIsRefusedAndAnUploadThatNeverArrivedNotFound` (which also holds a ticket for a photo over the cap
+    to `.photo(.tooLarge)`), `anOrderMustNameExactlyThePhotosHeld`,
+    `aSaveOfTheProfileKeepsThePhotos` and `theWorldsCoachesWearDrawnPhotosAndTheCircleIsTheAccounts` (Marta holds
+    three and Daniel none, a drawn photo is served when asked for, and the caller's coach wears the account's
+    photo or none).
+  - On screen: `lilyUITests/LilyCoachesTests+Photos.swift` reads Marta's cover and row and Daniel's page without
+    either; `lilyUITests/LilyCoachSetupTests+Photos.swift` adds, reorders and removes the mock coach's photos.
+  - Not pinned: `holdsPhoto(_:ofCoach:)` through the moderation mock, a removal of a photo that is not there, and
+    the mock's three log lines.

@@ -33,7 +33,8 @@ final class MockMeRepository: MeRepository {
                        isOperator: userID == MockUsers.user(for: .apple).id,
                        termsVersion: AppConfig.Moderation.mockTermsVersion,
                        acceptedTermsVersion: AppConfig.Moderation.mockTermsVersion,
-                       attachmentsEnabled: true)
+                       attachmentsEnabled: true,
+                       photosEnabled: true)
     }
 
     func deletionPlan() async throws -> DeletionPlan {

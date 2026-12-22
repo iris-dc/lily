@@ -35,6 +35,7 @@ extension GroupDetailView {
                 PeopleSummaryRow(title: People.organisedBy(name: group.ownerName),
                                  caption: Copy.members(group.memberCount),
                                  names: members?.members.map(\.displayName) ?? [],
+                                 photos: members?.members.map(\.avatar) ?? [],
                                  destination: membersDestination,
                                  identifier: AccessibilityIdentifiers.peopleRow)
             }

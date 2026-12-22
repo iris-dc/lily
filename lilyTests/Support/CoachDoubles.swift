@@ -91,6 +91,15 @@ final class FakeMyCoachRepository: MyCoachRepository, HoldsRequests {
     private(set) var hoursWrites: [(day: CalendarDay, hours: [HoursInterval]?)] = []
     /// The usual texts asked to be kept, in order; `nil` for a clearing.
     var savedInvitations: [String?] = []
+    /// The photo routes: the tickets asked, the uploads added, the orders set and the photos removed.
+    /// The ticket's answer when set; otherwise each ask gets a ticket numbered by its place (`upload-1`, ...).
+    var photoTicket: Result<PhotoUploadTicket, any Error>?
+    var photoTicketRequests: [PhotoUploadRequest] = []
+    var addedPhotos: [AddCoachPhotoPayload] = []
+    var photoOrders: [[String]] = []
+    var removedPhotoIDs: [String] = []
+    /// Thrown by the write that adds a photo alone, so a save before it still lands.
+    var photoAddError: (any Error)?
 
     func coach() async throws -> Coach? {
         loadCount += 1

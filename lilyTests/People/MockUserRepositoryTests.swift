@@ -95,7 +95,8 @@ struct MockUserRepositoryTests {
         let conversation = try await repository.startConversation(with: jonas)
 
         #expect(conversation.id == MockGroupFixtures.directConversationID(for: jonas) && conversation.name == "Jonas")
-        #expect(conversation.isDirect && conversation.counterpart == Counterpart(userId: jonas, displayName: "Jonas"))
+        #expect(conversation.isDirect && conversation.counterpart?.userId == jonas)
+        #expect(conversation.counterpart?.displayName == "Jonas")
         #expect(try await repository.startConversation(with: jonas) == conversation)
         #expect(try await groups.groups(in: .mine, cursor: nil, near: nil).items.contains(conversation))
         #expect(try await groups.members(id: conversation.id).map(\.displayName) == ["Jonas", "You"])

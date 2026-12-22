@@ -32,7 +32,12 @@ user profile"; `docs/notes/profile-and-feedback.md`, same date). Its conformer i
   (`PUT /api/profile` with the bio alone; a blank clears it; the answer carries it stripped and cut to its cap) and
   `func updateInterests(_ interests: [EventType]) async throws -> Profile` (`PUT /api/profile` with the interests
   alone, replacing the stored ones; an empty list is the answer "none"; the answer carries them as stored, each once
-  in the backend's order).
+  in the backend's order). Since 2026-12-22 also the caller's photo:
+  `func requestAvatarUpload(_ request: PhotoUploadRequest) async throws -> PhotoUploadTicket`
+  (`POST /api/profile/avatar/uploads`: where to PUT a profile photo and its small copy),
+  `func setAvatar(uploadID: String) async throws -> Profile` (`PUT /api/profile/avatar`: the uploaded photo
+  becomes the caller's and the answer carries it) and `func removeAvatar() async throws -> Profile`
+  (`DELETE /api/profile/avatar`; the answer carries no photo).
 - `nonisolated protocol ProfileFieldDraft: Equatable, Sendable`
   `[lily/Features/Profile/Interfaces/ProfileFieldDraft.swift:ProfileFieldDraft]`: `associatedtype Issue: Equatable`,
   `init(text:)`, `var text: String { get set }`, `trimmedText` (what goes out), `issues: [Issue]`, `isValid`,
@@ -58,6 +63,12 @@ user profile"; `docs/notes/profile-and-feedback.md`, same date). Its conformer i
 
 - The backend creates the profile with its default name on first contact, so a read never finds nothing
   `[lily/Features/Profile/Interfaces/ProfileRepository.swift:ProfileRepository]`.
+- The photo's writes are idempotent (2026-12-22): `setAvatar(uploadID:)` repeated with the same upload answers
+  the profile as stored, and `removeAvatar()` repeated answers no photo again. The ticket is asked with the two
+  sizes the device is about to upload, so the backend refuses a size before a byte moves; a ticket is not a
+  photo, and nothing shows until `setAvatar` names the upload
+  `[lily/Features/Profile/Interfaces/ProfileRepository.swift:ProfileRepository.setAvatar(uploadID:)]`,
+  `[lily/Features/Profile/Interfaces/ProfileRepository.swift:ProfileRepository.removeAvatar()]`.
 - `DisplayNaming` hands out no write of the name but the profile's own: a consumer fills its field from
   `chosenName`, which never answers the backend's default (`AppConfig.DisplayName.backendDefault`), and writes
   through `rename(to:)`; `noteNameIsUnset()` is not a write to the backend, only what the backend said about the
@@ -86,3 +97,7 @@ user profile"; `docs/notes/profile-and-feedback.md`, same date). Its conformer i
   (`lilyTests/Profile/SessionHistoryReaderTests.swift`, `SessionHistoryUnreadTests.swift`,
   `ActivitySessionsRetryTests.swift`) and scripted for the view model's suite by `FakeSessionHistory`
   (`lilyTests/Support/ActivityDoubles.swift`).
+- The photo's three requirements (2026-12-22) are pinned through both conformers in
+  `lilyTests/Profile/ProfilePhotoTests.swift` and scripted for the store's and the model's suites by
+  `FakeProfileRepository` (`lilyTests/Support/ProfileDoubles.swift`: `ticketResult`, `ticketRequests`,
+  `avatarUploadIDs`, `avatarRemovals`).

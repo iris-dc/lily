@@ -42,6 +42,8 @@ final class MockCoachRepository: CoachRepository {
     /// Where the caller's display name is read for a save of their coach; a world built without one (a test of
     /// something else) asks for no name.
     let profiles: (any ProfileRepository)?
+    /// The mock world's bucket: the caller's coach's photos live there, and every coach's circle is read from it.
+    var photos = MockPhotoStore()
     let logger: any Logging
     let now: () -> Date
 
@@ -131,6 +133,12 @@ final class MockCoachRepository: CoachRepository {
         return storedReviews[coach.id]?.contains { $0.id == reviewID } ?? false
     }
 
+    /// Whether the coach holds a photo under this id, for a report of it; a coach who is not there is
+    /// `COACH_NOT_FOUND`.
+    func holdsPhoto(_ photoID: String, ofCoach coachID: String) throws -> Bool {
+        try stored(coachID).photos.contains { $0.id == photoID }
+    }
+
     /// The backend's 401 on everything signed in; the four reads above stay anonymous.
     @discardableResult
     func requireCaller() throws -> String {
@@ -170,7 +178,10 @@ final class MockCoachRepository: CoachRepository {
             ? coach.shortestOffer.flatMap { calendar(of: coach).nextFree(minutes: $0.minutes, now: now()) }
             : nil
         let shown = asOwner ? coach : coach.settingInvitationText(nil)
-        return shown.read(nextFreeAt: nextFree, includingHours: asOwner)
+        var answered = shown.read(nextFreeAt: nextFree, includingHours: asOwner)
             .replacingUser(MockCoachFixtures.callerMarker, with: identity.currentUserID)
+        // The circle is the account's photo, read when the coach is answered, as the backend does.
+        answered.avatar = photos.avatar(of: answered.id, caller: identity.currentUserID)
+        return answered
     }
 }

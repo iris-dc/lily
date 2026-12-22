@@ -10,13 +10,26 @@ nonisolated struct Profile: Codable, Hashable, Sendable {
     /// The sports the user said they are into; absent until they answered, empty when the answer was none, which is
     /// how an account that was asked is told from one that never was.
     let interests: [EventType]?
+    /// The user's photo; absent until they set one.
+    let avatar: RemotePhoto?
 
-    init(userId: String, displayName: String, createdAt: Date, bio: String? = nil, interests: [EventType]? = nil) {
+    init(userId: String,
+         displayName: String,
+         createdAt: Date,
+         bio: String? = nil,
+         interests: [EventType]? = nil,
+         avatar: RemotePhoto? = nil) {
         self.userId = userId
         self.displayName = displayName
         self.createdAt = createdAt
         self.bio = bio
         self.interests = interests
+        self.avatar = avatar
+    }
+
+    /// The same profile under another photo, or none.
+    func withAvatar(_ avatar: RemotePhoto?) -> Profile {
+        Profile(userId: userId, displayName: displayName, createdAt: createdAt, bio: bio, interests: interests, avatar: avatar)
     }
 }
 

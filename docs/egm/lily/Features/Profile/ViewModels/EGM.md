@@ -79,6 +79,15 @@ the device.
   [`lily/Features/Profile/ViewModels/ActivityViewModel.swift:ActivityViewModel.sessions`, `ActivityViewModel.open(_:)`]. The
   public counts `visibleGamesCount` and `visibleTournamentsCount` are gone: three private `ListFold`s
   (`docs/egm/lily/Core/UI/Layout/EGM.md`) hold what each section shows.
+- `@Observable final class ProfilePhotoModel` (2026-12-22)
+  `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel]`:
+  `init(store: ProfileStore, photos: PhotoDependencies, errorCenter: ErrorCenter, logger: any Logging)`;
+  `enum Phase: Equatable { case idle, uploading(Double), removing }`; `private(set) var phase: Phase`,
+  `private(set) var picked: Data?` (the picture picked and not yet framed), `photo: RemotePhoto?` (the store's),
+  `displayName: String?`, `isBusy: Bool`, `uploadShare: Double?`, `standInPick: Data?`, `offersCamera: Bool`;
+  `func pick(_ data: Data)`, `func reportUnreadablePick()`, `func reportFailedPick()`,
+  `func use(crop: CGRect) async`, `func remove() async`. `PhotoDependencies` is the composition root's
+  (`lily/App/AppDependencies+Photos.swift`).
 
 ## Invariants
 
@@ -146,6 +155,25 @@ the device.
   from the start, a batch more per "Show more", the first batch again on "Show less"; the folds live for the
   screen instance. `open(_:)` forwards to the reader and does nothing without one
   [`lily/Features/Profile/ViewModels/ActivityViewModel.swift:ActivityViewModel.visibleSessions`, `ActivityViewModel.open(_:)`].
+- `ProfilePhotoModel` (2026-12-22). `use(crop:)` does nothing while the model is busy or without a pick (a
+  second "Use photo" finds the model busy). It prepares the pick as a profile photo cut to `crop` (`PhotoSpec.avatar`),
+  sends it with the store's ticket (`PhotoSender`), and names the upload to `ProfileStore.setPhoto(uploadID:)`;
+  the photo the answer carries is kept for the loader under its new addresses, so the device that set it never
+  downloads it, and the prepared files are discarded whatever came of it. `phase` is `.uploading(share)` from the
+  first moment to the last, the share following the upload, and `.idle` again however it ended; a share that
+  lands after the upload ended changes nothing, so it never locks the page again. The pick stays until the
+  upload is over and is cleared with the phase, however it ended: the framing page still draws it while it
+  slides away. A failure is
+  logged and reported and the photo on screen stays as it was; the pick is gone and is picked again; a
+  cancellation is quiet. `remove()` does nothing while busy or without a photo; otherwise `phase` is `.removing`
+  around `ProfileStore.removePhoto()`, a failure reported the same way. `reportUnreadablePick()` drops the pick
+  and reports `.photo(.notAPicture)`; `reportFailedPick()` reports the same for a pick whose bytes never came.
+  `standInPick` asks the root's stand-in for another picture at every read, so it is read at the tap and not
+  while drawing; it is `nil` outside a mock run with `-mock-attachment-picker`. `offersCamera` is
+  `CameraPicker.isAvailable`
+  `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.use(crop:)]`,
+  `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.remove()]`,
+  `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.standInPick]`.
 
 ## Side Effects
 
@@ -164,6 +192,14 @@ the device.
   [Implementations](../Implementations/EGM.md)); a failure of it logs `Loading the history's sessions failed:
   <error>` at warning under `.coaches` and reports once to `ErrorCenter`. `open(_:)` navigates through the
   reader [`lily/Features/Profile/ViewModels/ActivityViewModel.swift:ActivityViewModel.load()`].
+- **2026-12-22.** `ProfilePhotoModel`: the preparer's two temporary files (made and discarded), the ticket route,
+  two presigned PUTs and the avatar routes through the store, two files copied into the photo cache by the
+  loader, and `ErrorCenter.report(_:)` on a failure. Logging under `.auth`: "Profile photo update failed:
+  <error>", at warning for a refusal the page expects (`PhotoFailure.isExpected`: a picture over its cap, one
+  that is no picture, photos switched off, no place left) and at error for a fault; error "Profile photo removal
+  failed: <error>"; warning "Picked profile photo could not be read" and "Picking a profile photo gave no
+  picture"; the error is named, never an address, and a cancellation writes no line
+  `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.use(crop:)]`.
 
 ## Verification
 
@@ -179,3 +215,11 @@ the device.
   `aCancelledReadOfTheSessionsIsQuiet`, `theSessionsFoldLikeTheOtherSections`,
   `aRowOpensItsSessionThroughTheHistory`, `theLinkRowNamesTheSessionsOnlyInABuildWithCoaches`. The older
   `ActivityViewModelTests` hold as they were.
+- `ProfilePhotoModel` (2026-12-22), `lilyTests/Profile/ProfilePhotoModelTests.swift`, over `FakePhotoPreparer`,
+  `FakePhotoUploader` and `FakePhotoLoader` (`lilyTests/Support/PhotoDoubles.swift`):
+  `aFramedPickBecomesTheCallersPhoto`, `theUploadsShareIsShownWhileItRuns`,
+  `aFailedUploadIsReportedAndLeavesNoPhoto`, `aPickThatIsNoPictureIsReported`, `nothingIsUsedWithoutAPick`,
+  `removingAsksTheStoreOnlyWhileThereIsAPhoto` and `aFailedRemovalIsReportedAndThePhotoStays`. On a simulator:
+  `lilyUITests/LilyProfileTests+Photo.swift` (`testAProfilePhotoIsFramedSetAndRemoved`). Not pinned: that the
+  pick is still held while the upload runs (the suite reads it before and after), and the warning level of the
+  update's line for an expected refusal (the one line a test counts is a fault's, at error).

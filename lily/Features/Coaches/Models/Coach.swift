@@ -40,6 +40,10 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
     /// is kept.
     private(set) var invitationText: String?
     let createdAt: Date
+    /// The photo of the coach's account, drawn in their circle; absent when they have none.
+    var avatar: RemotePhoto?
+    /// The coach's photos in the order they set; the first is the cover. Empty for a coach without any.
+    var photos: [CoachPhoto] = []
 
     init(id: String,
          displayName: String,
@@ -84,10 +88,11 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, displayName, deleted, headline, about, types, locationName, latitude, longitude, meetingPoint, timeZone,
-             offers, rating, sessionCount, listed, availableDays, nextFreeAt, weeklyHours, invitationText, createdAt
+             offers, rating, sessionCount, listed, availableDays, nextFreeAt, weeklyHours, invitationText, createdAt,
+             avatar, photos
     }
 
-    /// Hand-written only to read a missing `about` as empty: the save may leave it out, and a coach who wrote nothing
+    /// Hand-written to read a missing `about` as empty and missing `photos` as none: the save may leave it out, and a coach who wrote nothing
     /// about themselves must not fail the whole list. A coach without a venue carries no `locationName`.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -111,6 +116,8 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
         weeklyHours = try container.decodeIfPresent([WeeklyHours].self, forKey: .weeklyHours)
         invitationText = try container.decodeIfPresent(String.self, forKey: .invitationText)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
+        avatar = try container.decodeIfPresent(RemotePhoto.self, forKey: .avatar)
+        photos = try container.decodeIfPresent([CoachPhoto].self, forKey: .photos) ?? []
     }
 
     var isDeleted: Bool { deleted ?? false }
@@ -177,7 +184,7 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
 
     /// The owner's save: everything a coach may set is the draft's, a blank venue being none, a meeting point
     /// kept only with a venue and the spot as a save keeps it (`CoachDraft.storedSpot`); the rating, the count,
-    /// the creation and the usual invitation stay, and the name is the account's as it stands at the save
+    /// the creation, the photos and the usual invitation stay, and the name is the account's as it stands at the save
     /// (`name`), or stays where none is given.
     func saving(_ draft: CoachDraft, at coordinate: Coordinate, named name: String? = nil) -> Coach {
         Coach(id: id,
@@ -198,6 +205,14 @@ nonisolated struct Coach: Identifiable, Hashable, Codable, Sendable {
               weeklyHours: draft.weeklyHours,
               invitationText: invitationText,
               createdAt: createdAt)
+            .holding(photos, avatar: avatar)
+    }
+
+    /// The coach holding these photos under this circle.
+    func holding(_ photos: [CoachPhoto], avatar: RemotePhoto?) -> Coach {
+        var copy = self
+        (copy.photos, copy.avatar) = (photos, avatar)
+        return copy
     }
 }
 
@@ -252,48 +267,5 @@ nonisolated struct CoachOffer: Identifiable, Hashable, Codable, Sendable {
     /// A lower-case UUID, the shape the backend expects of a client-chosen id.
     static func newID() -> String {
         UUID().uuidString.lowercased()
-    }
-}
-
-/// A coach's reviews in numbers: how many, their mean and how many gave each number of stars.
-nonisolated struct CoachRating: Hashable, Codable, Sendable {
-    let count: Int
-    /// The mean to one decimal, halves up; absent while nobody reviewed.
-    let average: Double?
-    /// `distribution[i]` counts the reviews with `i + 1` stars; five entries.
-    let distribution: [Int]
-
-    static let none = CoachRating(distribution: Array(repeating: 0, count: AppConfig.Coaches.starsRange.count))
-    private static let tenths = 10
-
-    init(count: Int, average: Double?, distribution: [Int]) {
-        self.count = count
-        self.average = average
-        self.distribution = distribution
-    }
-
-    /// The aggregate of a distribution, by the backend's arithmetic.
-    init(distribution: [Int]) {
-        let total = distribution.reduce(0, +)
-        let sum = distribution.enumerated().reduce(0) { $0 + ($1.offset + 1) * $1.element }
-        // Half up in whole tenths, with integers, so 4.55 never lands on the wrong side of a binary fraction.
-        let average = total >= 1 ? Double((sum * Self.tenths * 2 + total) / (total * 2)) / Double(Self.tenths) : nil
-        self.init(count: total, average: average, distribution: distribution)
-    }
-
-    var hasReviews: Bool { count >= 1 }
-
-    /// The rating with one more review of `stars`; stars outside the scale change nothing.
-    func adding(stars: Int) -> CoachRating {
-        guard distribution.indices.contains(stars - 1) else { return self }
-        var next = distribution
-        next[stars - 1] += 1
-        return CoachRating(distribution: next)
-    }
-
-    /// The share of the reviews that gave `stars`, for the distribution bars; nothing while nobody reviewed.
-    func share(of stars: Int) -> Double {
-        guard hasReviews, distribution.indices.contains(stars - 1) else { return 0 }
-        return Double(distribution[stars - 1]) / Double(count)
     }
 }

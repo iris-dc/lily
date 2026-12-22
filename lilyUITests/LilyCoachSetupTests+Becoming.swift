@@ -43,7 +43,7 @@ extension LilyCoachSetupTests {
         tapAfterScrolling(app.buttons[CoachDoorIDs.previewEditOffers])
         waitForWizardStep("What do you offer?")
         XCTAssertTrue(labelled("Lesson").waitForExistence(timeout: 5), "the chip leads back to the offers as they were left")
-        for step in ["Where do you coach?", "When do you coach?", CoachDoorIDs.previewTitle] {
+        for step in ["Where do you coach?", "When do you coach?", PhotoIDs.coachStepTitle, CoachDoorIDs.previewTitle] {
             tapNext()
             waitForWizardStep(step)
         }

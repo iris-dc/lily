@@ -97,10 +97,13 @@ struct MockEventRepositoryParticipationTests {
 
         let joinedRows = try await signedIn.participants(eventId: joined.id)
         #expect(joinedRows.count == joined.participantCount)
-        #expect(joinedRows.first == EventParticipant(userId: MockGroupFixtures.memberID(for: joined.hostName),
+        let hostID = MockGroupFixtures.memberID(for: joined.hostName)
+        #expect(joinedRows.first == EventParticipant(userId: hostID,
                                                      displayName: joined.hostName,
                                                      joinedAt: joinedRows[0].joinedAt,
-                                                     isHost: true))
+                                                     isHost: true,
+                                                     avatar: MockPhotoStore.fixturePortrait(of: hostID)))
+        #expect(joinedRows.last?.avatar == nil, "the caller set no photo")
         #expect(joinedRows.last?.userId == TestFixtures.user.id && joinedRows.last?.displayName == "You")
         #expect(joinedRows.dropFirst().allSatisfy { !$0.isHost })
         #expect(joinedRows.dropFirst().dropLast().allSatisfy { MockEventFixtures.participantNames.contains($0.displayName) })

@@ -13,5 +13,10 @@ nonisolated enum ProfileEditor: Hashable, Sendable {
     case name, about, interests
 }
 
+/// The pages of the caller's photo: its own page, and the library, the camera and the framing page it opens.
+nonisolated enum ProfilePhotoStep: Hashable, Sendable {
+    case page, library, camera, crop
+}
+
 /// The sign-in options a guest's profile pushes.
 nonisolated struct SignInDestination: Hashable {}

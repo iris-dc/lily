@@ -28,6 +28,7 @@ final class LilyCoachSetupTests: LilyUITestCase {
         fillSportAndAbout(next: next)
         fillOffersPlaceAndHours(next: next)
         tapNext()
+        passThePhotosStep()
         lookOverWhatPlayersWillSee()
         let submit = app.buttons[CoachingIDs.wizardSubmit]
         assertBecomesEnabled(submit, "a complete profile can be sent")

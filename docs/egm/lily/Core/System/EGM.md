@@ -9,7 +9,10 @@ and three `nonisolated` extensions used across features: the next full hour of a
 a missing file as nothing to do, and the minute, the hour and the day a fixture, a session's length or a config
 value is built from. Since 2026-12-11 also a seam over the system's calendar editor (`Interfaces/`,
 `Implementations/`) with the value the editor is filled in from (`Models/`): a session's page offers "Add to
-calendar" through it, and the app asks for no calendar access.
+calendar" through it, and the app asks for no calendar access. Since 2026-12-22 also `LRUFiles`, the file work of a
+cache directory whose least recently used files go first: it was the generic half of the chat's
+`AttachmentCacheFiles` (`lily/Features/Chat/Implementations/DiskAttachmentCache.swift`) and is shared with the photo
+cache (`lily/Core/Media/Implementations/DiskPhotoCache.swift`).
 
 ## Interface
 
@@ -23,6 +26,13 @@ calendar" through it, and the app asks for no calendar access.
 - `nonisolated extension TimeInterval { static let minute: TimeInterval = 60; static let hour: TimeInterval = 3600;
   static let day: TimeInterval = 86_400 }` (`minute` since 2026-12-06, for a coaching session's length)
   [`lily/Core/System/TimeInterval+Units.swift:TimeInterval.hour`].
+- `nonisolated enum LRUFiles` (2026-12-22): `struct Eviction: Sendable { let removed: Int; let removedBytes: Int;
+  let failed: Int }`; `struct Entry { let url: URL; let size: Int; let usedAt: Date }`;
+  `static func write(_ data: Data, to url: URL, usedAt: Date) throws`;
+  `static func copy(_ source: URL, to url: URL, usedAt: Date) throws`; `static func touch(_ url: URL, usedAt: Date)`;
+  `static func evict(in directory: URL, limitBytes: Int) -> Eviction`;
+  `static func evict(_ listing: [Entry], limitBytes: Int) -> Eviction`;
+  `static func cachedFiles(in directory: URL) -> [Entry]` [`lily/Core/System/LRUFiles.swift:LRUFiles`].
 
 ## Invariants
 
@@ -31,11 +41,23 @@ calendar" through it, and the app asks for no calendar access.
   computed the input is returned [`Calendar+NextFullHour.swift:Calendar.nextFullHour(after:)`].
 - `removeItemIfPresent(at:)` returns without error when `fileExists(atPath: url.path())` is false; a removal the file
   system refuses still throws [`FileManager+RemoveIfPresent.swift:FileManager.removeItemIfPresent(at:)`].
+- `LRUFiles`: a file's "last used" is its modification date, set on every store and bumped by `touch` on every
+  hit (the file system's access date is not kept reliably); a date the file system will not take fails neither a
+  hit nor a store. `write` and `copy` make the directory on the way and put the file in place of whatever was
+  there. `cachedFiles(in:)` lists the directory least recently used first, a file without a size counting as zero
+  bytes and one without a date as the oldest. `evict` removes from the oldest on until the total is within
+  `limitBytes`: a file that will not go counts as `failed` and keeps its bytes in the total, so one stuck file
+  neither stops the sweep nor passes for gone; a file already gone (a concurrent sweep, the system purging
+  `Caches/`) comes off the total and counts as neither. It is free of any actor, so a cache runs it on a detached
+  task [`LRUFiles.swift:LRUFiles.write(_:to:usedAt:)`, `LRUFiles.copy(_:to:usedAt:)`, `LRUFiles.touch(_:usedAt:)`,
+  `LRUFiles.cachedFiles(in:)`, `LRUFiles.evict(_:limitBytes:)`].
 
 ## Side Effects
 
 - `removeItemIfPresent` deletes the item at `url` from disk [`FileManager+RemoveIfPresent.swift:FileManager.removeItemIfPresent(at:)`].
 - `nextFullHour` is pure; `minute`, `hour` and `day` are constants.
+- `LRUFiles` creates directories, writes, copies, re-dates and removes files under the directory it is given; no
+  logging of its own (the cache that calls it logs what `Eviction` counts) [`LRUFiles.swift:LRUFiles`].
 
 ## Verification
 
@@ -44,3 +66,7 @@ calendar" through it, and the app asks for no calendar access.
 - The calendar editor had no suite there until 2026-12-13; since then `CalendarEventEditorTests` pins the event
   the editor opens on, with a place and without one (`CalendarDraft`'s place is optional since that date). What
   else is pinned, and what is not, is in the children's contracts.
+- `LRUFiles` (2026-12-22) has no suite under `lilyTests/System`: it is pinned through the two caches that run it,
+  `lilyTests/Chat/DiskAttachmentCacheFailureTests` (a listing and a sweep with a file that will not go, a write
+  that re-dates) with the chat's other disk-cache suites, and `lilyTests/Media/PhotoCacheAndLoaderTests`
+  (`theLeastRecentlyUsedFilesGoOnceTheBudgetIsSpent`).

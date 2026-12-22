@@ -15,7 +15,7 @@ struct ContentScreen<Content: View>: View {
             // The reader is greedy and lays its child out at its top; the aurora grows into the top safe area itself, so
             // that inset is left out of the height it is given.
             GeometryReader { proxy in
-                AuroraBackground(intensity: DesignTokens.Aurora.contentIntensity)
+                AuroraBackground(intensity: DesignTokens.Aurora.contentIntensity, layout: .content)
                     .frame(height: windowHeight.map { $0 - proxy.safeAreaInsets.top })
             }
             content()

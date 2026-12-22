@@ -26,6 +26,8 @@ final class MockEventRepository: EventRepository {
     /// The draft behind each game made here, by client id: Laurel compares a repeated create with what it stored and
     /// refuses other details under the same id.
     private var drafts: [String: EventDraft] = [:]
+    /// The mock world's bucket, where the caller's own photo is read for their row among the participants.
+    var photos = MockPhotoStore()
 
     init(now: Date = .now,
          identity: any IdentityProvider,
@@ -78,23 +80,34 @@ final class MockEventRepository: EventRepository {
         let event = try find(eventId)
         let hostID = event.hostUserId ?? MockGroupFixtures.memberID(for: event.hostName)
         let hostJoinedAt = event.startsAt.addingTimeInterval(-MockEventFixtures.hostJoinLead)
-        let host = EventParticipant(userId: hostID, displayName: event.hostName, joinedAt: hostJoinedAt, isHost: true)
+        let host = EventParticipant(userId: hostID,
+                                    displayName: event.hostName,
+                                    joinedAt: hostJoinedAt,
+                                    isHost: true,
+                                    avatar: avatar(of: hostID))
         let caller = identity.currentUserID.flatMap { $0 == hostID || !event.participates ? nil : $0 }
         let othersCount = max(event.participantCount - 1 - (caller == nil ? 0 : 1), 0)
         let others = MockEventFixtures.participantNames(for: event, count: othersCount).enumerated().map { index, name in
             EventParticipant(userId: MockGroupFixtures.memberID(for: name),
                              displayName: name,
                              joinedAt: hostJoinedAt.addingTimeInterval(Double(index + 1) * MockEventFixtures.joinSpacing),
-                             isHost: false)
+                             isHost: false,
+                             avatar: avatar(of: MockGroupFixtures.memberID(for: name)))
         }
         let you = caller.map {
             [EventParticipant(userId: $0,
                               displayName: AppBranding.Events.Create.mockHostName,
                               joinedAt: hostJoinedAt.addingTimeInterval(Double(others.count + 1) * MockEventFixtures.joinSpacing),
-                              isHost: false)]
+                              isHost: false,
+                              avatar: avatar(of: $0))]
         }
         logger.debug(.events, "Mock participants served for event \(eventId)")
         return [host] + others + (you ?? [])
+    }
+
+    /// The caller's own photo off the mock world's bucket, anyone else's drawn portrait.
+    private func avatar(of userID: String) -> RemotePhoto? {
+        photos.avatar(of: userID, caller: identity.currentUserID)
     }
 
     func join(eventId: String) async throws -> SportEvent {

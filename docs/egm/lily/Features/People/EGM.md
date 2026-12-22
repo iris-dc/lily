@@ -15,6 +15,13 @@ profile's view model, a coach's page (`CoachPageViewModel`) and the Coaching pan
 person who booked (`CoachingDashboardViewModel`; both in [`../Coaches/EGM.md`](../Coaches/EGM.md)), all call. No
 source files live at this level; the five subdirectories below hold them.
 
+Since 2026-12-22 a `UserProfile` carries the person's photo (`avatar`), which the profile's header circle draws
+once the profile has answered, and `PersonRow` takes a photo for the rosters and the participants that have one;
+a person's photo opens nothing (`docs/notes/photos.md`). Since the same day's follow-up it can be reported from
+the profile: the bar of a profile that shows a photo has a menu with "Report photo" for anyone signed in but the
+person (`UserProfileViewModel.canReportPhoto`), which raises Groups' report sheet for `ReportTarget.avatar(of:)`,
+the person's id; no shared group or game is asked for, since any signed-in caller can already read the profile.
+
 ## Subdirectories & Boundaries
 
 - Interfaces: [./Interfaces/EGM.md](./Interfaces/EGM.md) - `UserRepository` with `profile(userID:)` (throws

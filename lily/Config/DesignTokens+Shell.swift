@@ -34,8 +34,9 @@ nonisolated extension DesignTokens.Layout {
     /// The corner profile button's circle (initials or the person glyph). The toolbar item's own capsule is hidden, so
     /// the circle is the one surface — no glass on glass.
     static let profileCornerSize: CGFloat = 36
-    /// The hidden capsule's content inset: the corner circle backs out by this and takes the capsule's own leading
-    /// edge, flush with the large titles' margin on the iPhone (measured as the same
-    /// 10 pt on the iPhone and iPad simulators, where the system's own capsule sits at 16 pt and 10 pt).
-    static let profileCornerCapsuleInset: CGFloat = 10
+    /// The leading padding the corner button gives back, so the circle inside its hit area takes the hidden
+    /// capsule's own leading edge, flush with the large titles' margin on the iPhone (the system's own capsule sits
+    /// at 16 pt there and at 10 pt on the iPad). Measured, not derived: the bar moves a custom view by about half
+    /// of what its label gives back (13 stood the 44 pt button at 9.3 pt, 10.5 at 10.7 pt; 12 pt is wanted).
+    static let profileCornerCapsuleInset: CGFloat = 8
 }
