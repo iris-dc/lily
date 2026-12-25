@@ -77,6 +77,18 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `MockAttachmentUploader` (`final class`, `AttachmentUploader`): `init(store: MockAttachmentStore, sleep: Sleep = systemSleep)`; `upload(_:with:progress:)` [`lily/Features/Chat/Implementations/MockAttachmentUploader.swift`:`MockAttachmentUploader`].
 - `MockAttachmentStore` (`nonisolated final class`, `Sendable`): `issueTicket(groupID:_:uploader:now:caps:) throws -> UploadTicket`, `receive(_:for:variant:) throws`, `stored(_ refs:groupID:uploader:now:) throws -> [Attachment]`, `link(for:now:) -> AttachmentLink`, `data(for:variant:) -> Data?`, `url(of:variant:) -> URL` (`mock://attachments/<id>` and `/<id>/thumb`). `MockAttachmentURLProtocol` (`nonisolated final class`, `URLProtocol`): `static serve(_ store:)`, `static makeSession()` (ephemeral, this protocol only), `canInit` for the `mock` scheme [`lily/Features/Chat/Implementations/MockAttachmentStore.swift`: `MockAttachmentStore`, `MockAttachmentURLProtocol`].
 - `DisplayLinkFrameClock` (`@MainActor final class`, `NSObject`, `FrameClock`): `start(_:)`, `stop()` [`lily/Features/Chat/Implementations/DisplayLinkFrameClock.swift`:`DisplayLinkFrameClock`].
+- **2026-12-23.** `MockAttachmentStore.discardUpload(_ id: String)`
+  [`lily/Features/Chat/Implementations/MockAttachmentStore.swift:MockAttachmentStore.discardUpload`].
+
+- **2026-12-24.** `MockAttachmentStore.claim(_ id: String, now: Date)`
+  [`lily/Features/Chat/Implementations/MockAttachmentStore.swift:MockAttachmentStore.claim`];
+  `DeviceMediaPreparer.init(directory:logger:)` and `MockMediaPreparer.init(directory:logger:)`, the folder
+  defaulting to `UnsentFiles.defaultDirectory` (no default since later the same day: the last polish below)
+  [`lily/Features/Chat/Implementations/DeviceMediaPreparer.swift:DeviceMediaPreparer.init`].
+
+- **2026-12-24, the last polish.** `DeviceMediaPreparer.init(directory:logger:)` and `MockMediaPreparer.init(directory:logger:)` take the
+  folder with no default [`lily/Features/Chat/Implementations/DeviceMediaPreparer.swift:DeviceMediaPreparer`,
+  `lily/Features/Chat/Implementations/MockMediaPreparer.swift:MockMediaPreparer`].
 
 ## Invariants
 
@@ -223,7 +235,7 @@ Citations are `[file:symbol]`, files relative to the repository root.
 - `InMemoryChatHistoryCache` writes nothing to disk; `compact` trims only a room over `limit` (`roomCacheLimit`, 300); `drop` logs only when a room was there; `store` tells `activity` only when the room's last message id changed; `sessionDidEnd` clears every room and the linked-text memo (`MessageLinks.forget()`) [`lily/Features/Chat/Implementations/InMemoryChatHistoryCache.swift`:`store(_:for:)`, `compact(groupID:)`, `sessionDidEnd()`; `lily/Config/AppConfig+Chat.swift`:`roomCacheLimit`].
 - `DiskAttachmentCache` keeps `<id>` and `<id>.thumb` under `Caches/Attachments`; "used" is the file's modification date, bumped on every hit; eviction runs after every store, oldest first until the total is within `diskCacheBytes` (200 MiB); a file that will not go counts as failed and keeps its bytes, a file already gone comes off the total; `clear` attempts the cache and the preview copies each whatever became of the other and logs "cleared" only when both succeeded; `sessionWillEnd` sets the private `isEnding` and awaits `clear()` so the device is clean before the next account signs in, and until `sessionDidEnd` clears the flag both `store` overloads throw `CancellationError` before any file work (`.cache` debug "Attachment <id> store refused: the session is ending"), so nothing of the ended account re-creates the folder after its sweep [`lily/Features/Chat/Implementations/DiskAttachmentCache.swift`:`fileURL(for:variant:)`, `evict()`, `clear()`, `sessionWillEnd()`, `sessionDidEnd()`, `refuseWhileEnding(_:)`, `AttachmentCacheFiles.evict(_:limitBytes:)` (`LRUFiles.evict(_:limitBytes:)` in `lily/Core/System/LRUFiles.swift` since 2026-12-22, by the same rules); `lily/Config/AppConfig+Attachments.swift`:`diskCacheBytes`, `cacheDirectoryName`].
 - The preparers run their work off the main actor and tied to the caller (`DetachedWork.run`), checking cancellation between steps; only the draft comes back. Images: no decodable frame is `.attachmentTypeNotAllowed`; the source is downsampled to 2048 px through `ImageFile.downsampled` (`lily/Core/Media/Services` since 2026-12-22, `lily/Features/Chat/Services` before; EXIF orientation applied, never upscaled) and written as `<id>.jpg` at quality 0.85 (the JPEG bytes through `ImageFile.jpegData(_:quality:)` since 2026-12-22, a `nil` there being `.attachmentTypeNotAllowed` as a failed write was); the JPEG over `caps.imageMaxBytes` is `.attachmentTooLarge(caps:)`; the 512 px thumbnail is re-encoded at 0.6 over 200 KiB and left out when still over, and a thumbnail failure never refuses the picture [`lily/Features/Chat/Implementations/ImagePreparer.swift`:`ImageEncoding.prepare(_:id:limits:caps:in:)`, `thumbnailData(_:limits:)`].
-- Videos: an unreadable asset or one without a video track is `.attachmentTypeNotAllowed`; over 180 s is `.attachmentTooLarge(caps:)` before any export; the export is 720p H.264 in `<id>.mp4` with `shouldOptimizeForNetworkUse`; a failed export, the byte cap or any later step deletes the file before the error leaves, so no clip stays in tmp; the thumbnail frame is taken at `min(0.5 s, duration / 2)` and cannot fail the clip; dimension hints drop a zero and the duration hint is at least 1 s, as the backend's `@Positive` demands [`lily/Features/Chat/Implementations/VideoPreparer.swift`:`VideoEncoding.prepare(at:id:limits:caps:in:)`, `finish(fileURL:seconds:id:limits:caps:)`, `positiveDimension(_:)`, `wholeSeconds(_:)`].
+- Videos: an unreadable asset or one without a video track is `.attachmentTypeNotAllowed`; over 180 s is `.attachmentTooLarge(caps:)` before any export; the export is 720p H.264 in `<id>.mp4` with `shouldOptimizeForNetworkUse` and, since 2026-12-23, `metadataItemFilter = .forSharing()`, so the file every member of the room downloads carries no position, make, model or system of the recording (the system's sharing filter leaves the recording date, `uiso/date`; pinned by `lilyTests/Chat/VideoPreparerTests.theExportLeavesWhereAndOnWhatTheClipWasShotBehind` over a clip `lilyTests/Support/VideoFiles.cameraClip(in:)` writes with those four items) [`lily/Features/Chat/Implementations/VideoPreparer.swift`:`VideoEncoding.export(_:to:preset:)`]; a failed export, the byte cap or any later step deletes the file before the error leaves, so no clip stays in tmp; the thumbnail frame is taken at `min(0.5 s, duration / 2)` and cannot fail the clip; dimension hints drop a zero and the duration hint is at least 1 s, as the backend's `@Positive` demands [`lily/Features/Chat/Implementations/VideoPreparer.swift`:`VideoEncoding.prepare(at:id:limits:caps:in:)`, `finish(fileURL:seconds:id:limits:caps:)`, `positiveDimension(_:)`, `wholeSeconds(_:)`].
 - Files: read under the importer's security scope; not a regular file (a folder, a package) or an empty file is `.attachmentTypeNotAllowed`; unreadable or uncopyable is `.attachmentUnavailable`; over `caps.fileMaxBytes` is refused before the copy; the type is the system's, else the extension's, else `application/octet-stream` [`lily/Features/Chat/Implementations/FilePreparer.swift`:`FileCopying.prepare(at:id:caps:in:)`, `contentType(_:extension:)`].
 - `URLSessionAttachmentUploader` uses its own session (`waitsForConnectivity`, request and resource timeouts `uploadTimeout` 120 s, foreground only); the file is PUT first, the thumbnail only when the ticket and the draft both have one; headers are the ticket's, set verbatim; a 2xx is the only success, the bucket's error body is never read, so no signed URL reaches a log; a `URLError` other than cancellation is `.network`, a refused PUT `.attachmentUploadFailed`; the share reported is file and thumbnail as one total and ends with `report(1)` [`lily/Features/Chat/Implementations/URLSessionAttachmentUploader.swift`:`makeSession()`, `upload(_:with:progress:)`, `put(_:to:id:onBytesSent:)`; `lily/Config/AppConfig+Attachments.swift`:`uploadTimeout`]. Since 2026-12-22 the session, the verbatim headers, the 2xx rule and the unread error body are `PresignedPut`'s promises (`lily/Core/Networking/PresignedPut.swift`); the uploader maps `PresignedPut.Failure.connection` to `.network` and `.refused(status:)` to `.attachmentUploadFailed`, logs each in the attachment's name, and keeps the order of the two PUTs and the share.
 - `MockAttachmentStore` is `nonisolated` with its state under a `Mutex`, because the URL protocol reads it from a `URLSession` queue; a ticket passes `UploadPolicy.check` first; `receive` for a ticket nobody issued is `.attachmentNotFound`; `stored` needs every ref uploaded in full (thumbnail included when requested) by the same uploader into the same group; tickets live `mockUploadTicketTTL` (900 s), links `mockLinkTTL` (3600 s); the protocol answers 200 with the bytes and a `Content-Length`, 404 otherwise, never caching [`lily/Features/Chat/Implementations/MockAttachmentStore.swift`:`issueTicket(groupID:_:uploader:now:caps:)`, `receive(_:for:variant:)`, `MockAttachmentURLProtocol.startLoading()`; `lily/Config/AppConfig+Attachments.swift`:`mockUploadTicketTTL`, `mockLinkTTL`].
@@ -264,6 +276,22 @@ Citations are `[file:symbol]`, files relative to the repository root.
   (`piotrPackRequestID`) and with Mia her request and the caller's approval (`miaPackID`). A decline, a
   withdrawal and a close are rows only after the act in the same run, on the next read of the conversation
   [`lily/Features/Chat/Implementations/MockChatRepository+Bookings.swift`:`addBookingRows(to:)`].
+- **2026-12-23, the mock bucket keeps an unsent upload for a day.** `MockAttachmentStore.stored(_:groupID:uploader:now:)`
+  refuses the whole send with `.attachmentNotFound`, changing nothing, unless every ref names an object that is
+  uploaded, the caller's, the room's and kept: sent with a message before, or less than
+  `AppConfig.Chat.Attachments.mockUploadRetention` old by its ticket. A send that passes marks its objects
+  sent, and they stay for good. `discardUpload(_:)` removes an object no message was sent with and leaves a
+  sent one [`lily/Features/Chat/Implementations/MockAttachmentStore.swift:MockAttachmentStore.stored`]. A replay
+  is answered by `MockChatRepository.send` before the store is asked, as before.
+
+- **2026-12-24, the mock bucket's markers (adds to the entry of 2026-12-23).** `stored(_:groupID:uploader:now:)`
+  judges in the backend's order: every ref found, uploaded, kept, the caller's and the room's, or
+  `.attachmentNotFound`; then no object already sent with a message (`.messageSendFailed`, the backend's bare
+  400) and none claimed (`claim(_:now:)` holds one for `AppConfig.Chat.Attachments.mockClaimLife`):
+  `.tryAgainLater(retryAfter:)` with the whole seconds left, one at least. A refused send changes nothing
+  [`lily/Features/Chat/Implementations/MockAttachmentStore.swift:MockAttachmentStore.stored`]. The clause "or a
+  send taken back removes one on the backend" is withdrawn: no send removes an upload there.
+  `DeviceMediaPreparer` makes its folder again before every prepare.
 
 ## Side Effects
 
@@ -397,3 +425,9 @@ Citations are `[file:symbol]`, files relative to the repository root.
   [`lily/Features/Chat/Implementations/MockChatRepository.swift`:`send(groupID:_:)`, `markRead(groupID:messageID:)`;
   `lily/Features/Groups/Implementations/MockGroupRepository.swift`:`noteMessage(_:in:)`]. It is what
   `RoomMessageSender`'s read marker rule is tested against ([Services](../Services/EGM.md)).
+- **2026-12-23.** `lilyTests/Chat/MockChatRepositoryUploadExpiryTests` (five cases).
+
+- **2026-12-24.** `MockChatRepositoryTests` (`anUploadAMessageCarriesIsRefusedToAnotherMessage`,
+  `anUploadHeldByAnotherRequestAsksForTheSecondsLeft`, `aGoneUploadIsSaidBeforeAHeldOne`,
+  `theMocksTimesAreTheBackends`); `UnsentFilesTests.thePreparersWriteIntoTheFolderAndMakeItAgain`;
+  `MockMediaPreparerTests` in a folder of its own.

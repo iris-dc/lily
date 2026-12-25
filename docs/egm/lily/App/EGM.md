@@ -58,11 +58,23 @@ caller's photo page, the model of the caller's coach's photos, kept for the app'
 become-a-coach flow; and whether the backend takes photos at all (`offersPhotos`). `AppRootView` puts the loader in
 the environment.
 
+Since 2026-12-23 the app as the unit tests' host stands empty. `lilyTests` runs inside `lily.app`, and until then
+the host built the real root beside the suites: it restored the session, ran `ShellSync` and, with the local
+scheme's `-api-base-url`, read three lists from production and sent it a device `DELETE` on every unit run. In a
+process XCTest loaded a test bundle into (`AppConfig.TestHost.isHosting()`), `LilyApp` now builds no
+`AppDependencies` and shows a clear view in its one window scene, which the hosted suites stand their own windows
+in; the app a UI test or a person launches is untouched.
+
 ## Interface
 
 - `LilyApp` (`lily/App/LilyApp.swift:LilyApp`): `@main struct LilyApp: App`; `@UIApplicationDelegateAdaptor(LilyAppDelegate.self)`;
   `private let dependencies = AppDependencies.makeDefault()`; body `WindowGroup { AppRootView(dependencies:).tint(Color.lilyAccent) }`
-  with `.commands { ShellCommands(dependencies:) }`.
+  with `.commands { ShellCommands(dependencies:) }`. Since 2026-12-23: `let dependencies: AppDependencies? =
+  AppConfig.TestHost.isHosting() ? nil : AppDependencies.makeDefault()` (internal, so a hosted test can read it;
+  superseded 2026-12-24: `= LilyApp.makeDependencies()`, which asks the test host in debug builds alone and
+  sweeps the unsent files, the dated entry below);
+  the body draws the root and attaches the commands only with a root, and without one the window holds
+  `Color.clear.onAppear { LaunchAnimations.resumeAfterFirstFrame() }`.
 - `LilyAppDelegate` (`lily/App/LilyAppDelegate.swift:LilyAppDelegate`): `didFinishLaunching` sets
   `UNUserNotificationCenter.current().delegate = self` and calls `LaunchAnimations.freeze()`; the token and failure
   callbacks forward to `PushEventRelay.shared.deliver(token:)` and `.fail(_:)`; the `nonisolated` notification-center
@@ -742,6 +754,12 @@ the environment.
   - `AppRootView` writes `.environment(\.photoLoader, dependencies.photos.loader)` beside `\.sharePresenter`
     [`lily/App/AppRootView.swift:AppRootView.body`].
 
+- **2026-12-24.** `AttachmentDependencies.unsentFiles: UnsentFiles` and `AppDependencies.unsentFiles`
+  [`lily/App/AppDependencies+Chat.swift:AttachmentDependencies`]; `LilyApp.makeDependencies()` (private)
+  [`lily/App/LilyApp.swift:LilyApp.makeDependencies`].
+
+- **2026-12-24, the last polish.** `GroupRepositories.unsentDirectory: URL` [`lily/App/AppDependencies+Groups.swift:GroupRepositories`].
+
 ## Invariants
 
 - No `#if DEBUG` appears in this directory; launch arguments reach the root only through `makeDefault`'s default
@@ -1061,6 +1079,16 @@ the environment.
   feature flags (`lily/App/ShellCommands.swift:ShellCommands.inShell`); both notification-center callbacks are
   `nonisolated` and only a `PushTap` crosses to the main actor (`lily/App/LilyAppDelegate.swift:LilyAppDelegate`);
   one `AppDependencies` per process (`lily/App/LilyApp.swift:LilyApp`).
+- The unit tests' host builds no root (2026-12-23). `LilyApp.dependencies` is `nil` exactly when
+  `AppConfig.TestHost.isHosting()` (the environment holds `XCTestConfigurationFilePath`), judged once when the
+  `App` value is made, in every build configuration (superseded 2026-12-24, the entry of that date below: in
+  debug builds alone). Without a root there is no `AppRootView`, so no
+  `sync.restore()`, no `ShellSync.run`, no API client, no Amplify and no `AppLocale.set` from the host (the
+  process-wide locale stays at the system's until a suite builds a root of its own), and no shell command. The
+  scene is still a `WindowGroup`, so `UIApplication.shared.connectedScenes` holds the `UIWindowScene` the hosted
+  suites put their windows in. An app launched by a UI test, by Xcode's Run or by a person has no such variable
+  and builds its root as before (`lily/App/LilyApp.swift:LilyApp`,
+  `lily/Config/AppConfig+TestHost.swift:AppConfig.TestHost.isHosting(environment:)`).
 - One store of the caller's packs, built for the booking writer and held twice (2026-12-12, Phase 4).
   `CoachDependencies.init` builds the one `MyPacksStore` over `repositories.packs` and the coach-changes
   counter and hands it to the one `BookingWriter` as `packs:`, so a booking write moves its pack's count in the
@@ -1290,11 +1318,29 @@ the environment.
   when next shown [`lily/App/AppDependencies+Coaches.swift`,
   `lily/Features/Profile/State/ProfileStore.swift:ProfileStore.onPhotoChanged`].
 
+- **2026-12-24, the test host is a debug build's (supersedes "in every build configuration").**
+  `LilyApp.makeDependencies()` asks `AppConfig.TestHost.isHosting()` inside `#if DEBUG` alone; a release build
+  always builds the root [`lily/App/LilyApp.swift:LilyApp.makeDependencies`]. The same function sweeps
+  `unsentFiles` once the root is built ("launch"). `GroupDependencies.sessionObservers` lists
+  `attachments.unsentFiles` right after `outbox`, so the outbox's uploads stop and its bubbles' files go before
+  the folder is swept [`lily/App/AppDependencies+Groups.swift:GroupDependencies.sessionObservers`].
+
+- **2026-12-24, the last polish.** The folder of unsent attachment files is the data layer's to name: `GroupRepositories.remote` names
+  `UnsentFiles.defaultDirectory` and builds its preparer over it; `GroupRepositories.mock` names a folder of its
+  own (`UnsentFiles.mockDirectory()`) and builds whichever preparer the run asks for over that;
+  `AttachmentDependencies` builds `UnsentFiles` over `repositories.unsentDirectory`, so a root sweeps the folder
+  its own preparer writes into and no other [`lily/App/AppDependencies+Groups.swift:GroupRepositories.remote`,
+  `lily/App/AppDependencies+GroupMocks.swift:GroupRepositories.mock`,
+  `lily/App/AppDependencies+Chat.swift:AttachmentDependencies`]. `GroupDependencies.init` sets
+  `realtime.onRoomRemoved` to `outbox.discardAll(in:)` [`lily/App/AppDependencies+Groups.swift:GroupDependencies`].
+
 ## Side Effects
 
 - Process-wide: `UNUserNotificationCenter.current().delegate = self` and `LaunchAnimations.freeze()` at launch
   (`lily/App/LilyAppDelegate.swift:LilyAppDelegate.application(_:didFinishLaunchingWithOptions:)`);
-  `LaunchAnimations.resumeAfterFirstFrame()` on the root's `onAppear` (`lily/App/AppRootView.swift:AppRootView.body`);
+  `LaunchAnimations.resumeAfterFirstFrame()` on the root's `onAppear` (`lily/App/AppRootView.swift:AppRootView.body`)
+  and, in the unit tests' host, on the placeholder's (`lily/App/LilyApp.swift:LilyApp.body`, 2026-12-23), so a
+  hosted suite's UIKit transitions animate as they did beside the root;
   `AppLocale.set` handed to `LanguageStore` moves the process-wide locale (`AppDependencies.makeDefault`).
 - Push: token, failure and tap go to the singleton `PushEventRelay.shared` (`lily/App/LilyAppDelegate.swift`); no
   `registerForRemoteNotifications` call is in this directory.
@@ -1448,6 +1494,8 @@ the environment.
   with the root, after the lazy `coaches` it writes with. The root's photo code logs nothing; the lines are the
   loader's, the cache's, the uploader's and the models'
   [`lily/App/AppDependencies.swift:AppDependencies.init`, `lily/App/AppDependencies+Photos.swift:PhotoDependencies.init(wiring:logger:)`].
+
+- **2026-12-24.** A launch outside the test host removes every file under `tmp/UnsentAttachments`.
 
 ## Verification
 
@@ -1850,3 +1898,18 @@ the environment.
   `people` would take. The walk that sends a report through the root's set
   (`lilyUITests/LilyProfileTests+Photo.swift`, `testAnotherPersonsPhotoIsReportedFromTheirProfile`) would pass
   either way.
+- The unit tests' host (2026-12-23): `lilyTests/App/LilyAppHostTests.swift`.
+  `theTestHostBuildsNoCompositionRoot` asserts, in the process the unit tests run in, that
+  `AppConfig.TestHost.isHosting()` holds for the process's own environment and that a `LilyApp` made there has no
+  `dependencies`; it fails when the property goes back to an unconditional `makeDefault()`.
+  `aProcessHostsTheTestsOnlyUnderXCTestsMark` pins the rule on given environments: the key present with any value,
+  the key absent. That a process without the mark builds its root is every UI test's launch. After a unit run,
+  `grep -c "API base URL overridden" build/results/unit-tests.log` prints 0 (`docs/notes/build-test-and-simulator.md`,
+  same date). Not run when written: the simulator service was lost that morning. Run the same day after the
+  reboot: both cases pass in the hosted run of 5,778 tests, the grep prints 0 and the host writes no app line
+  before the first suite; `LilySmokeTests.testPrimaryActionReachesExploreFeed` passes on the app a UI test launches.
+
+- **2026-12-24.** `LilyAppHostTests`; `UnsentFilesTests.theRootSweepsItAfterTheOutbox`; `./scripts/ci.sh release-build`.
+
+- **2026-12-24, the last polish.** `UnsentFilesTests.aMockWorldSweepsAFolderOfItsOwn`, `.theDevicesDataLayerNamesTheDevicesFolder`,
+  `.theRootSweepsItAfterTheOutbox`.

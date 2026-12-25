@@ -237,6 +237,13 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   EventMapStack)`; `func index(in stack: EventMapStack) -> Int`; `mutating func show(_ index: Int, in stack:
   EventMapStack)`. Kept in `@State` by `EventMapPanel` ([Views](../Views/EGM.md)), where a bare `shownID`
   stood.
+- **2026-12-23, the backend's window.** `EventDraft.Issue.tooFarAhead` (after `.endsBeforeStart`);
+  `static func latestTime(now: Date) -> Date` (`InstantWindow.forms.latest(now:)`);
+  `func finishRange(upTo latest: Date) -> ClosedRange<Date>`
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.latestTime`, `EventDraft.finishRange`].
+
+- **2026-12-24.** `EventDraft.proposedFinish(upTo latest: Date) -> Date`
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.proposedFinish`].
 
 ## Invariants
 
@@ -433,6 +440,15 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
   of the member at the index clamped to the spot's ends and does nothing for an empty spot
   [`lily/Features/Events/Models/MapPanelSelection.swift:MapPanelSelection.init(openingOn:)`, `MapPanelSelection.index(in:)`,
   `MapPanelSelection.show(_:in:)`].
+- **2026-12-23.** `issues(now:rules:)` raises `.tooFarAhead` when `max(startsAt, endsAt ?? startsAt)` is later
+  than `latestTime(now:)` (now + `AppConfig.TimeWindow.future`), under the creation and the editing rules alike:
+  the backend keeps no stored time of a game out of its window
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.gameIssues`]. `finishRange(upTo:)` is
+  `startsAt...max(startsAt, latest)`, never a range that runs backwards
+  [`lily/Features/Events/Models/EventDraft.swift:EventDraft.finishRange`].
+
+- **2026-12-24.** `proposedFinish(upTo:)` is `startsAt + AppConfig.Events.Creation.proposedDuration`, never past
+  `finishRange(upTo:)`'s end: what "Add an end time" sets is a time its picker offers.
 
 ## Side Effects
 
@@ -534,3 +550,7 @@ MapKit's selecting tap was made to stand down for the map's). Limits come from `
 - A participant's photo (2026-12-22): `lilyTests/Media/PhotoWireTests.aPersonCarriesTheirPhotoWhereverTheyAreAnswered`
   decodes an `EventParticipant` with an `avatar`. The absent key is pinned on a `GroupMember` and a `Profile`
   (`aPersonWithoutAPhotoHasNone`), not on a participant.
+- **2026-12-23.** `lilyTests/Events/EventDraftWindowTests` (eight cases); `EventDraftTests.eachIssueTriggersAlone`
+  carries the new issue's breakage.
+
+- **2026-12-24.** `EventDraftWindowTests.anAddedFinishNeverLiesPastWhatItsPickerOffers`.

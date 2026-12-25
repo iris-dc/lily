@@ -107,6 +107,11 @@ profile: after the venue's spot was set on the map the row still read "Set the s
   `Create.spotSet` once one is; on a row that names its spot, `spotName`, or without a name `Create.spotSet`,
   or nothing at all under the title that already says so. A row that names no spot therefore always has a
   value, and `isSetOnMap` changes nothing on it [`lily/Features/Create/Models/PlaceMapRowText.swift:PlaceMapRowText.init(placeChosen:hasSpot:namesSpot:spotName:isSetOnMap:)`].
+- **2026-12-23.** `CreationSteps.eventStep(owning:)` gives `.tooFarAhead` to `.when`;
+  `tournamentStep(owning:)` gives `.startsAtTooFar` and `.registrationClosesTooEarly` to `.schedule`
+  [`lily/Features/Create/Models/CreationSteps+Event.swift:CreationSteps.eventStep`,
+  `lily/Features/Create/Models/CreationSteps+Tournament.swift:CreationSteps.tournamentStep`]. Pinned by the
+  partitions of `CreationStepsTests` and `CreationStepsTournamentTests`.
 
 ## Side Effects
 

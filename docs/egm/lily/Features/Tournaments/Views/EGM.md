@@ -470,6 +470,23 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   `[lily/Features/Tournaments/Views/AddPlayerSheet.swift:AddPlayerSheet]`: Add is enabled only while
   `TeamNameIssue.issue(in:) == nil` (the backend judges a hand-added name by the team-name limits); the sheet
   dismisses through `addPlayer(named:to:onAdded:)`'s `onAdded`, as soon as the fresh detail lists the player.
+- **2026-12-23, the pickers end at the backend's window.** `TournamentScheduleFields`: the start is
+  `in: viewModel.earliestStart...viewModel.latestStart`, the deadline `in: viewModel.deadlineRange`
+  [`lily/Features/Tournaments/Views/TournamentScheduleFields.swift:TournamentScheduleFields.body`];
+  `TournamentDraftForm`'s When footer names `.startsAtTooFar` and `.registrationClosesTooEarly`
+  [`lily/Features/Tournaments/Views/TournamentDraftForm+Schedule.swift:TournamentDraftForm.whenSection`];
+  `MatchScheduleView`'s picker is `in: draft.earliest...draft.latest`
+  [`lily/Features/Tournaments/Views/MatchScheduleView.swift:MatchScheduleView.body`].
+
+- **2026-12-24.** `MatchScheduleView` opens its draft with `stored: match.scheduledAt`, names
+  `draft.timeIssue(now: .now)` in the When section's footer (`AppBranding.Tournaments.Schedule.message(for:)`)
+  and enables Save on `draft.isValid(now: .now)`
+  [`lily/Features/Tournaments/Views/MatchScheduleView.swift:MatchScheduleView`].
+
+- **2026-12-24, the last polish.** `TournamentScheduleFields` gives each picker its range widened to the time the row holds
+  (`holding(_:)`): the start's `earliestStart...latestStart` to `draft.startsAt`, the deadline's `deadlineRange`
+  to the deadline; a row shows the time the draft holds, locked or not
+  [`lily/Features/Tournaments/Views/TournamentScheduleFields.swift:TournamentScheduleFields`].
 
 ## Side Effects
 
@@ -550,3 +567,8 @@ screens are handled with `readableColumn()`, `inReadableColumn()` and the bracke
   (`testTheMapPanelPullsUpAndSendsAGuestToSignIn`, `testAMapPanelWithNothingToPullUpStaysAtRest`), through the
   shared `MapPanelFoot` and `PullUpPanel`. The morph was looked at on film for a game's join and leave
   (`docs/notes/events.md`, 2026-12-04 round 4).
+- **2026-12-23.** On a simulator `LilyTournamentTests.testCreatingATournamentFromExploreShowsItOnHome` and
+  `testOrganizerSchedulesAMatchAndTheMatchShowsTheTime` passed over the bounded pickers. No walk picks a date
+  at either end of the window.
+
+- **2026-12-24, the last polish.** `TournamentScheduleFieldsTests` (hosted, 4: the rows' own labels read in a window).

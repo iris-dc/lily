@@ -19,6 +19,20 @@ nonisolated enum APIJSONCoding {
         return decoder
     }
 
+    /// A response read with its lists taken row by row: a bare list as the whole answer (`BareRowList`) and the lists
+    /// a page type reads that way itself (`decodeRows`). The rows left out come back beside the value, for the
+    /// caller to log; a decoder of its own per answer carries their note.
+    static func decodeResponse<Value: Decodable>(_ type: Value.Type,
+                                                 from data: Data) throws -> (value: Value, dropped: [DroppedRow]) {
+        let decoder = makeDecoder()
+        let dropped = DroppedRows()
+        decoder.userInfo[DroppedRows.userInfoKey] = dropped
+        if let list = type as? any BareRowList.Type, let rows = try list.decodeRows(from: data, with: decoder) as? Value {
+            return (rows, dropped.rows)
+        }
+        return (try decoder.decode(type, from: data), dropped.rows)
+    }
+
     static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

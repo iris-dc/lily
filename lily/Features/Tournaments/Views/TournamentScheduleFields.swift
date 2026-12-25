@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// When the tournament runs: the start, and a registration deadline at the start or earlier. All three controls are
-/// disabled once the tournament is locked.
+/// When the tournament runs: the start, and a registration deadline at the start or earlier, both within what the
+/// backend takes an instant in. Each picker's range is widened to the time the draft holds, so a row shows that time
+/// and the form's hint says what is wrong with it. All three controls are disabled once the tournament is locked.
 struct TournamentScheduleFields<Model: TournamentDraftEditing>: View {
     @Bindable var viewModel: Model
 
@@ -13,7 +14,9 @@ struct TournamentScheduleFields<Model: TournamentDraftEditing>: View {
     }
 
     var body: some View {
-        DatePicker(AppBranding.Tournaments.startsAt, selection: $viewModel.draft.startsAt, in: viewModel.earliestStart...)
+        DatePicker(AppBranding.Tournaments.startsAt,
+                   selection: $viewModel.draft.startsAt,
+                   in: (viewModel.earliestStart...viewModel.latestStart).holding(viewModel.draft.startsAt))
             .disabled(viewModel.isLocked)
         CaptionedControl(Copy.registration) {
             Picker(Copy.registration, selection: deadline) {
@@ -25,7 +28,9 @@ struct TournamentScheduleFields<Model: TournamentDraftEditing>: View {
             .accessibilityIdentifier(AccessibilityIdentifiers.tournamentDeadline)
         }
         if viewModel.draft.registrationClosesAt != nil {
-            DatePicker(Copy.registrationClosesAt, selection: registrationClosesAt, in: ...viewModel.draft.startsAt)
+            DatePicker(Copy.registrationClosesAt,
+                       selection: registrationClosesAt,
+                       in: viewModel.deadlineRange.holding(registrationClosesAt.wrappedValue))
                 .disabled(viewModel.isLocked)
         }
     }

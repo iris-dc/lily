@@ -780,6 +780,25 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   tapped, while they still look at the chat they tapped in (`../ViewModels/EGM.md`). The row in `BookingRowView`
   always has an `onTap`, so its `places` is never asked; the session behind it opens through the booking notices'
   opener, which has its own check (`lily/Features/Coaches/Services/BookingNoticeOpener.swift`).
+- **2026-12-23.** `PendingMessageBubble`: a failed bubble that cannot be retried (`!message.canRetry`: its files
+  left the device) shows `AppBranding.Chat.filesGoneHint` under it and as its glyph's label, takes no tap, has
+  no button trait, and its menu is Delete alone; any other failed bubble is as before
+  [`lily/Features/Chat/Views/PendingMessageBubble.swift:PendingMessageBubble.failedMenu`,
+  `PendingMessageBubble.failedHint`]. Not looked at on a simulator: no walk reaches a failed bubble.
+
+- **2026-12-24.** `PendingMessageBubble` reads its hint from `AppBranding.Chat.failedHint(for:)`, draws
+  `message.shownAttachments`, and attaches a menu of Stop (`viewModel.stopUploadingAgain`) and Delete while
+  `message.isUploadingAgain`; a failed bubble's menu is Retry (only when `canRetry`) and Delete
+  [`lily/Features/Chat/Views/PendingMessageBubble.swift:PendingMessageBubble`]. `DraftMediaTile` shows
+  `ProgressRing` at `downloadRingSize` instead of the play badge while `draft.uploadShare != nil`; `DraftGallery`'s
+  file card shows the ring in its trailing slot [`lily/Features/Chat/Views/AttachmentGallery.swift:DraftMediaTile`].
+  Not drawn on a simulator yet.
+
+- **2026-12-24, the last polish.** `ChatView` runs `viewModel.retireLandedBubbles()` whenever `viewModel.landedBubbleIDs` changes
+  [`lily/Features/Chat/Views/ChatView.swift:ChatView`]. The failed hint under `PendingMessageBubble` is set
+  `.multilineTextAlignment(.trailing)` [`lily/Features/Chat/Views/PendingMessageBubble.swift:PendingMessageBubble`].
+  `ProgressRing` draws its white arc from twelve o'clock clockwise over `progress` of the circle
+  [`lily/Features/Chat/Views/AttachmentStrip.swift:ProgressRing`].
 
 ## Side Effects
 
@@ -1088,3 +1107,7 @@ Every symbol is `internal` unless marked private; paths are under `lily/Features
   `lilyTests/Media/PhotoWireTests.aBubbleWearsItsSendersPhotoFromTheRoster`; that `MessageBubble` hands it to its
   circle is view code, seen as rendered in the chat walks of the mock world, where two members in three wear a
   drawn portrait. No test asserts a photo in a bubble.
+
+- **2026-12-24, the last polish.** `ProgressRingInkTests` (the arc read off a picture at seven shares); `ChatViewModelLandedBubbleTests`
+  for what the screen's watch calls; `PendingBubbleHintInkTests` (the hint's two lines end at the bubble's edge,
+  read off a picture of the row in Russian). The watch itself is not under a test.

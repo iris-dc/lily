@@ -131,6 +131,11 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   status != .registration)`, a `WriteGate` without `isExpected`. State `draft`, `isSubmitting`, `updated`; computed
   `hasChanges`, `canSubmit`, `isDone`, `isLocked = !rules.judgesSchedule`, `allowsStructureChanges = false`,
   `lockedGroup = original.group`, `showsGroupRow`; `submit() async`.
+- **2026-12-23.** `CreateTournamentViewModel` and `EditTournamentViewModel` answer `latestStart`
+  (`TournamentDraft.latestStart(now: now())`) and `deadlineRange` (`draft.deadlineRange(now:rules:)`, the
+  creation rules for a create, the edit's own for an edit). `EditTournamentViewModel` builds its rules with
+  `storedDeadline: tournament.registrationClosesAt`, so the tournament's own deadline is kept through an edit
+  [`lily/Features/Tournaments/ViewModels/EditTournamentViewModel.swift:EditTournamentViewModel.init`].
 
 ## Invariants
 
@@ -285,6 +290,11 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   caller's session: nothing is placed in Mine and `openedRoom` stays `nil`
   [`lily/Features/Chat/Services/RoomChatOpener.swift:RoomChatOpener.room(id:whenUnavailable:)`].
 
+- **2026-12-24.** `CreateTournamentViewModel`'s flow names every `.rateLimited` expected (a warning line;
+  `.tournamentLimit` stays an error line). `isTournamentRefusal` names `.tryAgainLater` beside `.tryAgain`, and
+  `entryReadBack` looks again after neither (`asksForAnotherTry`)
+  [`lily/Features/Tournaments/ViewModels/TournamentDetailViewModel+Entries.swift:TournamentDetailViewModel.entryReadBack`].
+
 ## Side Effects
 
 - `[lily/Features/Tournaments/ViewModels/TournamentListViewModel.swift:TournamentListViewModel.performLoad]`:
@@ -359,3 +369,7 @@ of the nine files sends invites; the invite sheet is the shared one built by `Ap
   `AwaitedAnswerCallerTests.aRoomAnsweredAfterTheCallersSessionIsNotKept` (`lilyTests/Navigation`) for the
   room opener; `lilyTests/Support/TournamentHarness.swift` builds the detail with one.
   The merge gate of 2026-12-18.
+- **2026-12-23.** `TournamentDraftWindowTests.theCreateFormOffersTheWindow` and
+  `theEditFormKeepsTheTournamentsOwnDeadline`.
+
+- **2026-12-24.** `CreateTournamentAllowanceTests`.

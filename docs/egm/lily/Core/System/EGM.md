@@ -34,6 +34,12 @@ cache (`lily/Core/Media/Implementations/DiskPhotoCache.swift`).
   `static func evict(_ listing: [Entry], limitBytes: Int) -> Eviction`;
   `static func cachedFiles(in directory: URL) -> [Entry]` [`lily/Core/System/LRUFiles.swift:LRUFiles`].
 
+- **2026-12-24.** `nonisolated enum RoundedWait: Equatable, Sendable` (`.moment`, `.minute`, `.minutes(Int)`,
+  `.hour`, `.hours(Int)`, `.tomorrow`), `init(seconds: TimeInterval)` [`lily/Core/System/RoundedWait.swift:RoundedWait`].
+
+- **2026-12-24, the last polish.** `ClosedRange.holding(_ value: Bound) -> ClosedRange<Bound>` (`nonisolated`): the range widened to the
+  value [`lily/Core/System/ClosedRange+Holding.swift:ClosedRange.holding`].
+
 ## Invariants
 
 - `nextFullHour(after:)` takes `dateInterval(of: .hour, for: date)` in the calendar's own zone: a date exactly on the
@@ -51,6 +57,17 @@ cache (`lily/Core/Media/Implementations/DiskPhotoCache.swift`).
   `Caches/`) comes off the total and counts as neither. It is free of any actor, so a cache runs it on a detached
   task [`LRUFiles.swift:LRUFiles.write(_:to:usedAt:)`, `LRUFiles.copy(_:to:usedAt:)`, `LRUFiles.touch(_:usedAt:)`,
   `LRUFiles.cachedFiles(in:)`, `LRUFiles.evict(_:limitBytes:)`].
+
+- **2026-12-24.** `RoundedWait(seconds:)` never names less than the wait above a minute: up to
+  `AppConfig.Waits.moment` a moment, up to `aMinute` a minute, then whole minutes rounded up (each one up to
+  `countedMinutes`, the next multiple of `minuteStep` up to `mostMinutes`), an hour up to `anHour`, whole hours
+  rounded up to `mostHours`, and tomorrow beyond [`lily/Core/System/RoundedWait.swift:RoundedWait.init`].
+
+- **2026-12-24, the last polish.** `RoundedWait(seconds:)` is total: a value that is not greater than `AppConfig.Waits.moment` (zero, a
+  negative, minus infinity, NaN) is `.moment`, a value past the last counted hour (infinity included) is
+  `.tomorrow`, and only a value inside the counted steps is converted to an integer
+  [`lily/Core/System/RoundedWait.swift:RoundedWait.init`]. `holding(_:)` answers the range itself for a value
+  inside it and moves the nearer end to a value outside [`lily/Core/System/ClosedRange+Holding.swift:ClosedRange.holding`].
 
 ## Side Effects
 
@@ -70,3 +87,7 @@ cache (`lily/Core/Media/Implementations/DiskPhotoCache.swift`).
   `lilyTests/Chat/DiskAttachmentCacheFailureTests` (a listing and a sweep with a file that will not go, a write
   that re-dates) with the chat's other disk-cache suites, and `lilyTests/Media/PhotoCacheAndLoaderTests`
   (`theLeastRecentlyUsedFilesGoOnceTheBudgetIsSpent`).
+
+- **2026-12-24.** `lilyTests/System/RoundedWaitTests`.
+
+- **2026-12-24, the last polish.** `RoundedWaitTests.everyNumberAnswersAStep`, `.aMomentIsNotAMinuteInUkrainian`; `ClosedRangeHoldingTests`.

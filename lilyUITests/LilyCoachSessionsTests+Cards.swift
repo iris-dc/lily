@@ -47,8 +47,8 @@ extension LilyCoachSessionsTests {
         let cancel = app.buttons[CoachBookingIDs.cancelPrefix + SessionCardIDs.pendingSession]
         let rate = app.buttons[CoachBookingIDs.ratePrefix + SessionCardIDs.finishedSession]
         XCTAssertTrue(rate.waitForExistence(timeout: 5), "yesterday's session can be rated")
-        let rateCapsule = drawnFrame(ofCardControl: rate)
-        let cancelCapsule = drawnFrame(ofCardControl: cancel)
+        let rateCapsule = drawnFrame(ofRoomedControl: rate)
+        let cancelCapsule = drawnFrame(ofRoomedControl: cancel)
         let heights = "\(rateCapsule.height), \(cancelCapsule.height)"
         XCTAssertEqual(rateCapsule.height, cancelCapsule.height, accuracy: 0.5, "Rate, with its glyph, is as tall: \(heights)")
         let notes = app.descendants(matching: .any)[SessionProposalIDs.notesMarkPrefix + SessionProposalIDs.notedSession]
@@ -157,7 +157,7 @@ extension LilyCoachSessionsTests {
         // Hard by the capsule, in the gap that keeps the circle apart from it: the circle's room reaches the
         // capsule, so no strip of the card is left between the two.
         dragToMiddle(card)
-        let capsule = drawnFrame(ofCardControl: cancel)
+        let capsule = drawnFrame(ofRoomedControl: cancel)
         let beside = CGVector(dx: capsule.maxX + 1, dy: capsule.midY)
         app.coordinate(withNormalizedOffset: .zero).withOffset(beside).tap()
         XCTAssertTrue(app.descendants(matching: .any)[BookingCardIDs.composer].waitForExistence(timeout: 10),
@@ -181,8 +181,8 @@ extension LilyCoachSessionsTests {
         let message = app.buttons[CoachBookingIDs.messagePrefix + SessionCardIDs.pendingSession]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10) && message.exists, "the request's card offers both")
         XCTAssertEqual(message.label, "Message", "the circle says what it opens")
-        let capsule = drawnFrame(ofCardControl: cancel)
-        let circle = drawnFrame(ofCardControl: message)
+        let capsule = drawnFrame(ofRoomedControl: cancel)
+        let circle = drawnFrame(ofRoomedControl: message)
         XCTAssertEqual(circle.height, capsule.height, accuracy: 1, "the chat circle is as tall as the capsule")
         XCTAssertEqual(circle.width, circle.height, accuracy: 1, "and round")
         XCTAssertLessThan(abs(circle.midY - capsule.midY), 2, "in the capsule's row")

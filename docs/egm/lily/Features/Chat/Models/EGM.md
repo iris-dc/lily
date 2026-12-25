@@ -136,6 +136,20 @@ Presentation rules (pure value types unless noted):
   caption of a conversation's card and of an inbox notice); `isUnknown`, `init(wireName:)` and the coding as one
   string are `WireNamedKind`'s defaults [`lily/Features/Chat/Models/PackEvent.swift`:`PackEvent`, `known`,
   `wireName`, `title`].
+- **2026-12-23, an unsent message whose uploads are gone.** `PendingMessage.AttachmentLoss` (`.uploads`,
+  `.files`); `private(set) var attachmentLoss: AttachmentLoss?`; `var canRetry: Bool`, `var needsUpload: Bool`;
+  `mutating func fail(losing: AttachmentLoss? = nil)`, `mutating func adopt(_ uploaded: [AttachmentDraft])`;
+  `attachments` is `private(set) var`
+  [`lily/Features/Chat/Models/PendingMessage.swift:PendingMessage.attachmentLoss`, `PendingMessage.fail`,
+  `PendingMessage.adopt`]. `AttachmentDraft.readyToUploadAgain(fileManager:) throws -> AttachmentDraft`
+  [`lily/Features/Chat/Models/AttachmentDraft.swift:AttachmentDraft.readyToUploadAgain`].
+
+- **2026-12-24.** `PendingMessage.DeadEnd` (`.roomClosed`, removed later the same day, the last polish below;
+  `.refused`; `init?(_ refusal: AppError)`),
+  `private(set) var deadEnd`, `private(set) var uploadShares: [String: Double]?`, `var isUploadingAgain`,
+  `var shownAttachments`, `mutating func fail(losing:for:)`, `beginUpload()`, `noteUpload(of:share:)`
+  [`lily/Features/Chat/Models/PendingMessage.swift:PendingMessage`]. `AttachmentDraft.uploadShare: Double?`
+  [`lily/Features/Chat/Models/AttachmentDraft.swift:AttachmentDraft.uploadShare`].
 
 ## Invariants
 
@@ -387,6 +401,25 @@ Presentation rules (pure value types unless noted):
   [`lily/Features/Chat/Models/SystemRowContent.swift`:`text(for:)`;
   `lily/Features/Chat/Models/SystemRowLinks.swift`:`recordChange(for:)`].
 - A bubble's photo comes from the roster (2026-12-22). A message carries no photo on the wire: `ChatTimeline.rows` reads `Input.members` once per build into a table of the members who have an `avatar`, and gives each `.message` row the photo of its sender's user id from it, as it gives the row the member's current name. A sender who is no member any more, or a member without a photo, leaves `senderPhoto` `nil` and the bubble draws the initials; a member listed twice counts once, by the first entry. `Input` is unchanged, so a roster that answers with a new photo is a new input and the memo rebuilds; system, day and pending rows carry none [`lily/Features/Chat/Models/ChatTimeline.swift`:`rows`; `lily/Features/Chat/Models/ChatRow.swift`:`MessageRow.senderPhoto`; `lily/Features/Groups/Models/GroupMember.swift`:`GroupMember.avatar`].
+- **2026-12-23.** `fail(losing:)` sets `.failed` and keeps the loss an earlier failure named when it names none;
+  `adopt(_:)` replaces the attachments and clears the loss. `canRetry` is `hasFailed && attachmentLoss != .files`;
+  `needsUpload` is `attachmentLoss == .uploads` [`lily/Features/Chat/Models/PendingMessage.swift:PendingMessage`].
+  `readyToUploadAgain` throws `AppError.attachmentFilesGone` when `fileURL` is not on the device, answers the
+  draft itself when its files are, and a copy without `thumbnailURL` and `thumbnailSizeBytes` when the
+  thumbnail alone is gone [`lily/Features/Chat/Models/AttachmentDraft.swift:AttachmentDraft.readyToUploadAgain`].
+
+- **2026-12-24.** `canRetry` is `hasFailed && attachmentLoss != .files && deadEnd == nil`. `DeadEnd(_:)` answers
+  `.roomClosed` for `.notAMember` and `.groupNotFound` (no longer: `nil`, the last polish below), `.refused`
+  for `.contentRejected`,
+  `.attachmentTypeNotAllowed`, `.attachmentTooLarge` and `.pollsNotAllowed`, `nil` for every other error; a dead
+  end, once set, stays. `uploadShares` is non-nil from `beginUpload()` to the next `fail` or `adopt`, and a
+  share told outside that span is dropped; `shownAttachments` draws each draft as `.uploading(share)` in that
+  span and `attachments` is untouched by it [`lily/Features/Chat/Models/PendingMessage.swift:PendingMessage`].
+  `PickedMovie` copies into `UnsentFiles.defaultDirectory`.
+
+- **2026-12-24, the last polish.** `PendingMessage.DeadEnd` has the one case `.refused`; `DeadEnd(_:)` is `nil` for `.notAMember` and
+  `.groupNotFound`, whose room is removed with its bubbles instead
+  [`lily/Features/Chat/Models/PendingMessage.swift:PendingMessage.DeadEnd`].
 
 ## Side Effects
 
@@ -551,3 +584,9 @@ Presentation rules (pure value types unless noted):
   `theCardSaysAWithdrawalToEachSideAndNoCancellation`, `theRowIsTheBookersOwnPostAndNotNobodys` and
   `theCardIsARowOfTheTranscriptAndItsArrivalMarksTheCoachesListsStale`. No run of either suite is recorded here.
 - The sender's photo (2026-12-22): `lilyTests/Media/PhotoWireTests.aBubbleWearsItsSendersPhotoFromTheRoster` (a member with a photo and one without; a sender who left the roster is not in it). `UploadTarget`'s move changed no behaviour; the suites that decode a ticket under `lilyTests/Chat` pin it as before.
+- **2026-12-23.** `lilyTests/Chat/AttachmentUploadAgainTests` (`aBubbleRemembersWhatARefusalLeftOfItsAttachments`,
+  `adoptingNewUploadsClearsWhatTheBubbleOwed`, the three cases of a draft's files).
+
+- **2026-12-24.** `ChatViewModelDeadEndTests`; `AttachmentUploadAgainTests.aBubbleShowsItsFilesSharesOnlyWhileTheyGoUp`.
+
+- **2026-12-24, the last polish.** `ChatViewModelDeadEndTests` (4 tests); `ProgressRingInkTests.aBubblesRingIsHandedTheShareOfItsOwnFile`.

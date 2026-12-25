@@ -28,7 +28,13 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   (`signedOut`, `guest`, `signedIn`), starts from the cached choice in `SessionStore`, verifies it against the Cognito
   pool once per process in `restore()`, holds the single in-flight authentication slot, runs the sign-out protocol
   (observers' last word, beside it the caller's preparation since 2026-12-04, `signOut(after:)`, then store and
-  state, then the pool) and reports failures through `ErrorCenter`. Children:
+  state, then the pool) and reports failures through `ErrorCenter`. Since 2026-12-23 it also resets a forgotten
+  password (`requestPasswordReset`, `confirmPasswordReset`); a sign-up for an address that has an account
+  already is one popup and the form back on sign-in (the claim of such an address, `settleTakenEmail` and
+  `confirmExistingAccount`, was removed 2026-12-24). Since 2026-12-24 one request of the email form is on its way
+  to the pool at a time, each step waits for its answer under a deadline (a repeat joins the request still
+  out, one given up while it waited is never sent), and a sign-out everywhere a reset owes is remembered until
+  it is paid at the account's next sign-in or the user's own sign-out, never at a launch. Children:
   Interfaces, Models, Implementations (`CognitoAuthService` over `AmplifyCognitoClient`, the only file importing
   Amplify).
 - Changes: [`./Changes/EGM.md`](./Changes/EGM.md) - when a cached backend answer can be reused and when it must be
@@ -181,4 +187,5 @@ decides. The unit suites live under `lilyTests/<Area>` (`./scripts/ci.sh unit`).
   `CredentialsValidator`, `String.wireLength` (UTF-16 units like Java's `String.length()`), `String.codePointCount` and
   `prefix(codePoints:)` (the display name's measure), `Collection.first(of:)`, and, since 2026-12-11 (Phase 2),
   `String.matchesWhole(_:)` (a regular expression that must cover the whole text, how a link's token and a
-  coach's id are judged).
+  coach's id are judged), and, since 2026-12-23, `InstantWindow` (the span around now an instant sent for a
+  game, a tournament or a match may lie in: the backend's, and the narrower one the forms keep to).

@@ -3,18 +3,38 @@ import Synchronization
 
 /// The in-memory stand-in for the bucket behind `-mock-events`: tickets name `mock://attachments/<id>` URLs after the
 /// backend's policy (`UploadPolicy`) let the request through, the mock uploader drops the bytes here, a send is refused
-/// unless every ref was uploaded by the caller into the same group (the backend's HEAD check), and
-/// `MockAttachmentURLProtocol` serves the bytes back to the loader's session. Free of any actor because the protocol
-/// reads it from a `URLSession` queue.
+/// unless every ref was uploaded by the caller into the same group (the backend's HEAD check) and is still kept (an
+/// upload no message was sent with goes after `mockUploadRetention`, as the bucket's does after a day), no message
+/// carries it yet and no other request of a send holds it (`claim`), and `MockAttachmentURLProtocol` serves the
+/// bytes back to the loader's session. Free of any actor because the protocol reads it from a `URLSession` queue.
 nonisolated final class MockAttachmentStore: Sendable {
     private struct Object {
         let groupID: String
         let uploader: String
         let request: UploadRequestPayload
+        let issuedAt: Date
         var data: Data?
         var thumbnail: Data?
+        /// A message was sent with it: it lives with the message from then on.
+        var isSent = false
+        /// Until when a request of a send holds it; nobody does once that has passed.
+        var claimedUntil: Date?
 
         var isUploaded: Bool { data != nil && (request.thumbnail == nil || thumbnail != nil) }
+
+        /// What a send may still name: a sent object always, an upload for `mockUploadRetention` from its ticket.
+        func isKept(at now: Date) -> Bool {
+            isSent || now.timeIntervalSince(issuedAt) < AppConfig.Chat.Attachments.mockUploadRetention
+        }
+
+        /// What the backend refuses by the marker under an upload's id: one a message carries, for good (its bare
+        /// `VALIDATION_FAILED`, the send's fallback here), and one another request still holds, for as long as that
+        /// lasts (`TRY_AGAIN` with the whole seconds left, one at least).
+        func requireFree(at now: Date) throws {
+            guard !isSent else { throw AppError.messageSendFailed }
+            guard let claimedUntil, claimedUntil > now else { return }
+            throw AppError.tryAgainLater(retryAfter: max(1, claimedUntil.timeIntervalSince(now).rounded(.up)))
+        }
     }
 
     private struct State {
@@ -36,7 +56,7 @@ nonisolated final class MockAttachmentStore: Sendable {
         let id = state.withLock { state in
             state.sequence += 1
             let id = MockChatFixtures.messageID(groupID: AppConfig.Chat.Attachments.mockURLHost, index: state.sequence)
-            state.objects[id] = Object(groupID: groupID, uploader: uploader, request: request)
+            state.objects[id] = Object(groupID: groupID, uploader: uploader, request: request, issuedAt: now)
             return id
         }
         let headers = [AppConfig.API.Headers.contentType: request.contentType]
@@ -60,16 +80,40 @@ nonisolated final class MockAttachmentStore: Sendable {
         }
     }
 
-    /// The attachments a send may store: every ref must name an object the caller uploaded into this group.
+    /// The attachments a send may store, judged in the backend's order: every ref must name an object the caller
+    /// uploaded into this group that is still kept, or the whole send is `ATTACHMENT_NOT_FOUND`; then none may be
+    /// a message's already or held by another request (`Object.requireFree`). A refused send changes nothing; one
+    /// that passes keeps its objects for good.
     func stored(_ refs: [AttachmentRef], groupID: String, uploader: String, now: Date) throws -> [Attachment] {
         try state.withLock { state in
-            try refs.map { ref in
-                guard let object = state.objects[ref.attachmentId], object.isUploaded,
+            let objects = try refs.map { ref in
+                guard let object = state.objects[ref.attachmentId], object.isUploaded, object.isKept(at: now),
                       object.groupID == groupID, object.uploader == uploader else {
                     throw AppError.attachmentNotFound
                 }
-                return attachment(for: ref, hasThumbnail: object.thumbnail != nil, now: now)
+                return object
             }
+            for object in objects { try object.requireFree(at: now) }
+            for ref in refs { state.objects[ref.attachmentId]?.isSent = true }
+            return zip(refs, objects).map { ref, object in
+                attachment(for: ref, hasThumbnail: object.thumbnail != nil, now: now)
+            }
+        }
+    }
+
+    /// The upload of `id` leaves the bucket before any message was sent with it, as the bucket's expiry removes
+    /// one on the backend; an object a message holds stays.
+    func discardUpload(_ id: String) {
+        state.withLock { state in
+            if state.objects[id]?.isSent == false { state.objects[id] = nil }
+        }
+    }
+
+    /// Another request of a send takes hold of the upload of `id` from `now`, for `mockClaimLife`: what an earlier
+    /// try that was never answered leaves behind on the backend.
+    func claim(_ id: String, now: Date) {
+        state.withLock { state in
+            state.objects[id]?.claimedUntil = now.addingTimeInterval(AppConfig.Chat.Attachments.mockClaimLife)
         }
     }
 

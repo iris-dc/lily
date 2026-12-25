@@ -14,7 +14,7 @@ nonisolated extension CreationSteps {
         switch issue {
         case .nameTooShort, .nameTooLong:
             .name
-        case .startsAtTooSoon, .registrationClosesAfterStart:
+        case .startsAtTooSoon, .startsAtTooFar, .registrationClosesAfterStart, .registrationClosesTooEarly:
             .schedule
         case .locationNameMissing, .locationNameTooLong, .coordinateMissing, .placeNotChosen:
             .place

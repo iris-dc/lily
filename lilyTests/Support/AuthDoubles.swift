@@ -2,8 +2,12 @@ import Foundation
 @testable import lily
 
 /// Scripted pool: every answer is a field, every call is recorded. A `.done` sign-in flips `signedIn` like the real one.
+/// `calls` names the sign-ins, the reset's calls and the sign-outs in the order they came, for what must follow what.
+/// `holdsRequests` parks the email form's calls once they are recorded, until released; a held call answers
+/// whatever became of its caller, as Amplify's do: it hears no cancellation.
 @MainActor
-final class FakeCognitoClient: CognitoClient {
+final class FakeCognitoClient: CognitoClient, HoldsRequests {
+    let hold = RequestHold()
     var signedIn = false
     var tokenResult: Result<String?, CognitoClientError> = .success("access-token")
     var freshTokenResult: Result<String?, CognitoClientError> = .success("fresh-access-token")
@@ -13,7 +17,10 @@ final class FakeCognitoClient: CognitoClient {
     var signUpResult: Result<CognitoSignUpStep, CognitoClientError> = .success(.confirmationRequired)
     var confirmError: CognitoClientError?
     var resendError: CognitoClientError?
+    var resetError: CognitoClientError?
+    var confirmResetError: CognitoClientError?
     var signOutError: CognitoClientError?
+    var signOutEverywhereError: CognitoClientError?
     /// Runs inside `signOut()` before it answers, so a test can act while the pool is being asked.
     var onSignOut: @MainActor () -> Void = {}
     /// Runs inside `accessToken()` before it answers, so a test can act while the token is being checked.
@@ -23,8 +30,12 @@ final class FakeCognitoClient: CognitoClient {
     private(set) var languageCodes: [String] = []
     private(set) var confirmations: [FakeAuthService.ConfirmationRequest] = []
     private(set) var resendEmails: [String] = []
+    private(set) var resetEmails: [String] = []
+    private(set) var resetConfirmations: [FakeAuthService.ResetConfirmation] = []
     private(set) var signOutCount = 0
+    private(set) var signOutEverywhereCount = 0
     private(set) var freshTokenRequestCount = 0
+    private(set) var calls: [String] = []
 
     func isSignedIn() async throws -> Bool { signedIn }
 
@@ -44,6 +55,8 @@ final class FakeCognitoClient: CognitoClient {
 
     func signIn(username: String, password: String) async throws -> CognitoSignInStep {
         signIns.append(EmailCredentials(email: username, password: password))
+        calls.append("signIn")
+        await hold.wait()
         let step = try signInResult.get()
         if step == .done { signedIn = true }
         return step
@@ -52,26 +65,53 @@ final class FakeCognitoClient: CognitoClient {
     func signUp(email: String, password: String, languageCode: String) async throws -> CognitoSignUpStep {
         signUps.append(EmailCredentials(email: email, password: password))
         languageCodes.append(languageCode)
+        await hold.wait()
         return try signUpResult.get()
     }
 
     func confirmSignUp(email: String, code: String) async throws {
         confirmations.append(FakeAuthService.ConfirmationRequest(email: email, code: code))
+        await hold.wait()
         if let confirmError { throw confirmError }
     }
 
     func resendCode(email: String, languageCode: String) async throws {
         resendEmails.append(email)
         languageCodes.append(languageCode)
+        await hold.wait()
         if let resendError { throw resendError }
+    }
+
+    func resetPassword(email: String, languageCode: String) async throws {
+        resetEmails.append(email)
+        languageCodes.append(languageCode)
+        calls.append("resetPassword")
+        await hold.wait()
+        if let resetError { throw resetError }
+    }
+
+    func confirmResetPassword(email: String, code: String, newPassword: String) async throws {
+        resetConfirmations.append(FakeAuthService.ResetConfirmation(email: email, code: code, newPassword: newPassword))
+        calls.append("confirmResetPassword")
+        await hold.wait()
+        if let confirmResetError { throw confirmResetError }
     }
 
     /// A refused sign-out keeps the credentials, as Amplify's `.failed` (a failed keychain delete) does.
     func signOut() async throws {
         signOutCount += 1
+        calls.append("signOut")
         onSignOut()
         if let signOutError { throw signOutError }
         signedIn = false
+    }
+
+    /// The pool's refusal still ends the session on the device, as Amplify's partial sign-out does.
+    func signOutEverywhere() async throws {
+        signOutEverywhereCount += 1
+        calls.append("signOutEverywhere")
+        signedIn = false
+        if let signOutEverywhereError { throw signOutEverywhereError }
     }
 }
 
@@ -161,5 +201,53 @@ final class SpySessionObserver: SessionObserver {
     func sessionDidEnd() {
         endCount += 1
         onSessionEnd()
+    }
+}
+
+/// The controller over the real `CognitoAuthService` and a scripted pool, with the one store both read and
+/// write, as in the app: for what only shows when the service writes the store the controller reads, and for
+/// what must never reach the pool's client.
+@MainActor
+struct PoolSessionHarness: SessionStand {
+    let client = FakeCognitoClient()
+    let store = InMemorySessionStore()
+    let logger = SpyLogger()
+    let deadline = HeldSleep()
+    let clock = DateClock()
+    let errorCenter: ErrorCenter
+    let service: CognitoAuthService
+    let controller: SessionController
+
+    init() {
+        errorCenter = ErrorCenter(logger: logger)
+        let clock = clock
+        service = CognitoAuthService(client: client,
+                                     store: store,
+                                     languageCode: { "en" },
+                                     logger: logger,
+                                     now: { clock.now })
+        controller = Self.makeController(over: service, store: store, errorCenter: errorCenter, deadline: deadline)
+    }
+
+    /// A second controller over the same service and store, as the next launch builds one.
+    func makeController() -> SessionController {
+        Self.makeController(over: service, store: store, errorCenter: errorCenter, deadline: deadline)
+    }
+
+    private static func makeController(over service: CognitoAuthService,
+                                       store: InMemorySessionStore,
+                                       errorCenter: ErrorCenter,
+                                       deadline: HeldSleep) -> SessionController {
+        SessionController(authService: service,
+                          sessionStore: store,
+                          errorCenter: errorCenter,
+                          logger: service.logger,
+                          sleep: { try await deadline.sleep(for: $0) },
+                          now: service.now)
+    }
+
+    /// The calls the client saw since `count` of them.
+    func calls(after count: Int) -> [String] {
+        Array(client.calls.dropFirst(count))
     }
 }

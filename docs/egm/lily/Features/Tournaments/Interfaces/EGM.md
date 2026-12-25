@@ -96,6 +96,10 @@ func preload(_ tournaments: [Tournament])
   ([`../Implementations/EGM.md`](../Implementations/EGM.md)); `TournamentDetailViewModel` reads and writes the cache,
   `TournamentListViewModel` calls the preloader ([`../ViewModels/EGM.md`](../ViewModels/EGM.md)), and the preloader
   fills the cache.
+- **2026-12-23.** `TournamentDraftEditing` requires `latestStart: Date { get }` and
+  `deadlineRange: ClosedRange<Date> { get }`
+  [`lily/Features/Tournaments/Interfaces/TournamentDraftEditing.swift:TournamentDraftEditing.latestStart`,
+  `TournamentDraftEditing.deadlineRange`]; neither has a default.
 
 ## Invariants
 

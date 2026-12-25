@@ -9,10 +9,10 @@ extension LilySignInTests {
     @objc @MainActor
     func testTheEyeShowsThePasswordAndKeepsTheKeyboard() {
         openEmailForm()
-        let field = app.secureTextFields["auth-password"]
+        let field = app.secureTextFields[AuthIDs.password]
         enter("long-enough", into: field)
-        let eye = app.buttons["auth-password-reveal"]
-        let shown = app.staticTexts["auth-password-shown"]
+        let eye = app.buttons[AuthIDs.passwordReveal]
+        let shown = app.staticTexts[AuthIDs.passwordShown]
         XCTAssertEqual(eye.label, "Show password")
         XCTAssertFalse(shown.exists, "nothing shows the password until the eye is tapped")
         eye.tap()
@@ -39,13 +39,13 @@ extension LilySignInTests {
     @objc @MainActor
     func testTheSignUpFormRestsWhereAllOfItShows() {
         openEmailForm()
-        let back = app.buttons["auth-back"]
+        let back = app.buttons[AuthIDs.back]
         waitUntilHittableAndStill(back)
         let halfY = back.frame.minY
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
         // The mode change focuses the email field; Return on the password ends the editing, and the sheet rests.
-        let password = app.secureTextFields["auth-password"]
+        let password = app.secureTextFields[AuthIDs.password]
         password.tap()
         XCTAssertTrue(waitForKeyboardFocus(password))
         password.typeText("\n")
@@ -55,7 +55,7 @@ extension LilySignInTests {
         XCTAssertGreaterThan(restY, app.frame.height * 0.3, "the sheet rests short of the whole screen")
         XCTAssertLessThan(restY, halfY - 20, "and taller than half, for the agreement under the buttons")
 
-        let footnote = app.staticTexts["auth-agreement"]
+        let footnote = app.staticTexts[AuthIDs.agreement]
         XCTAssertTrue(footnote.isHittable, "the agreement shows without a scroll")
         XCTAssertLessThanOrEqual(footnote.frame.maxY, app.frame.maxY, "all of it")
 
@@ -71,15 +71,15 @@ extension LilySignInTests {
     @objc @MainActor
     func testAChangeOfStepHidesTheShownPassword() {
         openEmailForm()
-        enter("long-enough", into: app.secureTextFields["auth-password"])
-        app.buttons["auth-password-reveal"].tap()
-        let shown = app.staticTexts["auth-password-shown"]
+        enter("long-enough", into: app.secureTextFields[AuthIDs.password])
+        app.buttons[AuthIDs.passwordReveal].tap()
+        let shown = app.staticTexts[AuthIDs.passwordShown]
         XCTAssertTrue(shown.waitForExistence(timeout: 5))
 
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
         XCTAssertTrue(shown.waitForNonExistence(timeout: 5), "the new step masks the password")
-        XCTAssertEqual(app.buttons["auth-password-reveal"].label, "Show password")
+        XCTAssertEqual(app.buttons[AuthIDs.passwordReveal].label, "Show password")
     }
 
     /// The keyboard's Go drops the focus while the sign-up is out. The sheet keeps its size through that wait and
@@ -88,12 +88,12 @@ extension LilySignInTests {
     func testTheSheetKeepsItsSizeFromGoToTheCodeStep() {
         relaunch(appending: "-mock-auth-confirm")
         openEmailForm()
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
-        enter("jane.doe@example.com", into: app.textFields["auth-email"])
-        let password = app.secureTextFields["auth-password"]
+        enter("jane.doe@example.com", into: app.textFields[AuthIDs.email])
+        let password = app.secureTextFields[AuthIDs.password]
         enter("long-enough", into: password)
-        let back = app.buttons["auth-back"]
+        let back = app.buttons[AuthIDs.back]
         waitUntilHittableAndStill(back)
         let grown = back.frame.minY
         password.typeText("\n")
@@ -106,7 +106,7 @@ extension LilySignInTests {
         }
         XCTAssertTrue(rows.allSatisfy { abs($0 - grown) <= 1 }, "the sheet stays large from Go to the code step: \(rows)")
         XCTAssertTrue(app.staticTexts["Check your email"].waitForExistence(timeout: 10), "the sign-up leads to the code step")
-        XCTAssertTrue(waitForKeyboardFocus(app.textFields["auth-confirmation-code"]), "the code field takes the focus")
+        XCTAssertTrue(waitForKeyboardFocus(app.textFields[AuthIDs.code]), "the code field takes the focus")
     }
 
     /// The code step keeps the whole sheet only while it is up: Back returns to the options in the half sheet.
@@ -119,17 +119,17 @@ extension LilySignInTests {
         waitUntilHittableAndStill(apple)
         let restY = apple.frame.minY
         app.buttons["Continue with Email"].tap()
-        let email = app.textFields["auth-email"]
+        let email = app.textFields[AuthIDs.email]
         XCTAssertTrue(email.waitForExistence(timeout: 5))
         waitUntilHittableAndStill(email)
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
         enter("jane.doe@example.com", into: email)
-        enter("long-enough", into: app.secureTextFields["auth-password"])
-        app.buttons["auth-submit"].tap()
+        enter("long-enough", into: app.secureTextFields[AuthIDs.password])
+        app.buttons[AuthIDs.submit].tap()
         XCTAssertTrue(app.staticTexts["Check your email"].waitForExistence(timeout: 10))
 
-        app.buttons["auth-back"].tap()
+        app.buttons[AuthIDs.back].tap()
         XCTAssertTrue(apple.waitForExistence(timeout: 5), "back to the options")
         waitUntilHittableAndStill(apple)
         XCTAssertEqual(apple.frame.minY, restY, accuracy: 1, "the options are back in the half sheet, where they were")

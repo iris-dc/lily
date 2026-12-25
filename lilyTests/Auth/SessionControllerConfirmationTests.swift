@@ -42,7 +42,8 @@ struct SessionControllerConfirmationTests {
         #expect(harness.errorCenter.current?.error == .invalidCredentials)
     }
 
-    /// The sign-in after an accepted sign-up reports its own failure once: one popup and one error line, both the sign-in's.
+    /// The sign-in after an accepted sign-up reports its own failure once: one popup and one line, both the sign-in's,
+    /// the line at warning since no connection is a refusal the form expects.
     @Test func aSignInFailureAfterSignUpIsReportedOnce() async {
         let harness = SessionHarness()
         let credentials = TestFixtures.credentials
@@ -53,7 +54,8 @@ struct SessionControllerConfirmationTests {
 
         #expect(result == .failed)
         #expect(harness.errorCenter.current?.error == .network)
-        #expect(harness.logger.messages(in: .auth, at: .error).count == 1, "the sign-in's line alone")
+        #expect(harness.logger.messages(in: .auth, at: .warning).count == 1, "the sign-in's line alone")
+        #expect(harness.logger.messages(in: .auth, at: .error).isEmpty)
         #expect(harness.controller.state == .signedOut)
         #expect(harness.controller.authenticatingProvider == nil)
         #expect(harness.auth.signInProviders == [.email(credentials)])
@@ -125,12 +127,43 @@ struct SessionControllerConfirmationTests {
     @Test func resendConfirmationCodeReportsFailuresAndLogsSuccess() async {
         let harness = SessionHarness()
 
-        #expect(await harness.controller.resendConfirmationCode(email: "a@b.co"))
+        #expect(await harness.controller.resendConfirmationCode(email: "a@b.co") == .sent)
         #expect(harness.auth.resendEmails == ["a@b.co"])
         #expect(harness.logger.messages(in: .auth).contains { $0.contains("Confirmation code resent") })
 
+        harness.passTheMailPause()
         harness.auth.resendError = .tooManyAttempts
-        #expect(await harness.controller.resendConfirmationCode(email: "a@b.co") == false)
+        #expect(await harness.controller.resendConfirmationCode(email: "a@b.co") == .failed)
         #expect(harness.errorCenter.current?.error == .tooManyAttempts)
+        #expect(harness.logger.count(in: .auth, at: .warning, mentioning: "Resend refused") == 1, "a limit is expected")
+    }
+
+    /// Each address has its own pause: asking for another's mail does not free the first, so two addresses
+    /// taken in turns are two mails, not a mail a tap.
+    @Test func theMailPauseIsEachAddressesOwn() async {
+        let harness = SessionHarness()
+        let first = "a@b.co", second = "c@d.co"
+
+        #expect(await harness.controller.resendConfirmationCode(email: first) == .sent)
+        #expect(await harness.controller.resendConfirmationCode(email: second) == .sent)
+        #expect(await harness.controller.resendConfirmationCode(email: first.uppercased()) == .failed)
+        #expect(await harness.controller.requestPasswordReset(email: first), "a reset's mail is another mail")
+        #expect(await harness.controller.requestPasswordReset(email: second))
+        #expect(await harness.controller.requestPasswordReset(email: first), "asked a moment ago: its code stands")
+
+        #expect(harness.auth.resendEmails == [first, second])
+        #expect(harness.auth.resetEmails == [first, second])
+        #expect(harness.controller.secondsBeforeNextMail(.confirmation, to: second) != nil)
+    }
+
+    /// A mail's pause ends by itself, and with it what was kept of the address.
+    @Test func aPauseThatHasPassedKeepsNothingOfItsAddress() async {
+        let harness = SessionHarness()
+        #expect(await harness.controller.resendConfirmationCode(email: "a@b.co") == .sent)
+
+        harness.passTheMailPause()
+        #expect(await harness.controller.resendConfirmationCode(email: "c@d.co") == .sent)
+
+        #expect(harness.controller.mailsAsked.keys.map(\.address) == ["c@d.co"])
     }
 }

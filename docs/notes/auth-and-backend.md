@@ -438,3 +438,761 @@ Release builds point at `https://api.iskra.red` (`AppConfig.API.productionBaseUR
   **Left open.** The wait on the check has no bound of its own, as for every load that joins it. The read
   marker moved by a plain send from outside a room's chat needs the backend's conditional follow to be
   right when realtime missed a line (`chat.md`, same date).
+
+- **Lists are read row by row (2026-12-23, review finding JB-01, the app's half).** The app has one date
+  strategy, and it throws on a string `Date.ISO8601FormatStyle` cannot parse; no list was read lossily, so one
+  row with such an instant failed the whole response it travelled in. Laurel bounded no instant of a tournament,
+  a match or a game, so any account could store `registrationClosesAt: "-0001-01-01T00:00:00Z"` or a start in
+  the year 10000 on a public tournament, and Explore's and Home's tournaments were an error for everyone the
+  listing reached until an operator deleted the root. Laurel's half refuses such instants; this is the app's
+  defence in depth, decided in the review's plan: a list drops the row it cannot read.
+  **The one place.** `LossyRows<Row>` (`lily/Core/Networking/Models/LossyRows.swift`) decodes an array element by
+  element, keeps what decodes and notes what does not in the decoder's `DroppedRows`. Two ways into it:
+  `KeyedDecodingContainer.decodeRows(_:forKey:)`, which `Page` (`{items, nextCursor}`: tournaments, groups,
+  members, participants, coaches, bookings, reviews, invite candidates) and `InboxPage` read their `items`
+  through, and `BareRowList`, which every `[Row]` conforms to, so a response that is a bare list (the games,
+  `GET /api/events`) is read the same way with no word from its repository.
+  `APIJSONCoding.decodeResponse(_:from:)` is what `URLSessionAPIClient` reads every answer through: a decoder of
+  its own per answer carries the note, and the client logs one warning per row left out, "<endpoint> row <index>
+  of the <Kind> list left out (id <id>): it does not decode": the place, the list's kind and the row's id when it
+  has one, never the row's content (the `DecodingError` is not printed: its description quotes the value).
+  **What still fails whole.** An answer that is one object (a tournament's detail, a game), a list that is no
+  list, a page without `items`: `APIError.decodingFailed` and the error line, as before.
+  **The inbox is in, on purpose.** Its items carry the very instants of the finding (an event invite's
+  `startsAt`, a match reminder's `scheduledAt`), and one unreadable notice would lock the invited person's whole
+  inbox. `hasMore`, `nextBefore` and `lastReadId` are the page's own and are kept as answered.
+  **Left strict, on purpose.** `MessagePage` (a room's history: no instant in a message is the client's, and a
+  line silently missing from the cache both screens write is a worse fault than a room that says it cannot
+  load), `PollStates`, `PacksResponse` (`{packs}`) and the lists inside a single object (a tournament detail's
+  entries and matches). A row dropped from a list can still be asked for by id, and then fails as an object.
+  **The cost.** A contract drift that makes every row unreadable now shows as an empty list with a warning per
+  row instead of the error popup; the warnings name the kind, so a debugging session sees it, the user does not.
+  (Changed 2026-12-24, the entry of that date at the end of this note: a list that had rows and keeps none
+  fails the answer again, under one error line.)
+  `GroupVisibility` and `MemberRole` stay strict: a group whose access the app cannot read is now left out of
+  its list instead of failing it, which guesses nothing.
+  **Checked on the Mac's Foundation** (a scratch program over the app's own `LossyRows.swift`, `Page.swift` and
+  `APIJSONCoding.swift`; the simulator service was lost that morning, `build-test-and-simulator.md`, same date):
+  `parseInstant` answers nothing for `-0001-01-01T00:00:00Z`, `+10000-01-01T00:00:00Z` and `-99999999999`, the
+  link the finding left unverified; a page with one such row yields the others and its cursor, with the row
+  noted by index, kind and id; every row bad yields an empty page; a bare list, a `null` row and a row without
+  an id behave as the tests say; one object and a list that is no list still throw.
+  **Tests** (`lilyTests/Networking/LossyRowsTests`, through the real client over `StubBackend`):
+  `aPageWithARowTheAppCannotReadYieldsTheOtherRows`, `aPageWhoseEveryRowIsUnreadableIsEmpty`,
+  `aBareListLeavesOutTheRowsTheAppCannotRead`, `anInboxPageLeavesOutTheNoticeTheAppCannotRead`,
+  `aListThatReadsWholeLogsNothing`, `oneObjectTheAppCannotReadStillFails`,
+  `aPageWhoseItemsAreNoListStillFails`, `aDecoderWithNoNoteStillLeavesTheRowOut`, `aPageIsWrittenAsItWasRead`;
+  the log line is pinned by count plus fragment. **Not run on a simulator yet**: they compile for iOS, and the
+  unit run is owed after the reboot (run 2026-12-23 after the reboot: `LossyRowsTests` passed in the hosted run
+  of 5,778 tests, `build-test-and-simulator.md`, same date).
+- **A forgotten password can be reset, and an address someone else signed up can be taken back (2026-12-23,
+  review findings LG1-01 and LT2-19, the app's half of XD-18 and LG1-04, and LG1-07 with LT1-02; everything
+  below the screens, which are the next step's).** (The taking back was removed 2026-12-24 by the owner's
+  decision, and four statements below are corrected by the reviews of that date: each is marked where it
+  stands, and the entry "The reviews of the password reset" at the end of this file says what holds now.) Email and password is the one sign-in that works, and the app
+  had no way back into an account whose password was forgotten: `CognitoClient` and `AuthService` ended at sign
+  in, sign up, confirm, resend and sign out. The pool was ready (`accountRecovery: EMAIL_ONLY`, and rose's Custom
+  Message trigger already words `CustomMessage_ForgotPassword` in seven languages). The second gap: a sign-up
+  makes the Cognito user at once, unconfirmed, under the password the caller chose, so anyone could sign up
+  somebody else's address (or a user their own, with a mistyped password) and that address was closed for good:
+  Sign up answered "Email already in use", Sign in "Check your details".
+  **The calls.** `CognitoClient.resetPassword(email:languageCode:)` is Amplify's `resetPassword(for:options:)`
+  (Cognito `ForgotPassword`) with the client metadata `locale`, the way the sign-up and the resend pass the app's
+  language, so the trigger mails the code in it; `confirmResetPassword(email:code:newPassword:)` is
+  `confirmResetPassword(for:with:confirmationCode:)` (`ConfirmForgotPassword`); `signOutEverywhere()` is
+  `signOut(options:)` with `globalSignOut: true`. `AuthService` gains `resetPassword(email:)` and
+  `confirmResetPassword(email:code:newPassword:)`.
+  **What the pool's refusals mean, per call** (`CognitoAuthService`). The two reset calls read them through one
+  table of their own, since nobody is signing in: a code that does not match and an address without an account
+  are both `.invalidConfirmationCode` (the pool itself answers the second as the first while
+  `preventUserExistenceErrors` is on); an expired code is `.recovery(.codeExpired)`; a password the pool's policy
+  refuses `.recovery(.passwordNotAccepted)`; a limit `.tooManyAttempts`; no connection `.network`; anything else
+  `.recovery(.resetFailed)`, never "Couldn't sign in". Asking for a reset answers normally when the pool names
+  the address unknown or refuses the request's parameter (what it answers for an account with no confirmed
+  address once the setting is off): with the setting on the pool answers "sent" for both by itself, and this
+  keeps the app's answer the same whatever the setting, so the call never tells which addresses are registered
+  (2026-12-24: true of those two refusals; a limit, and an account in a state the pool does not reset, are
+  still refused as themselves).
+  A confirm reads "not authorized" as `.recovery(.alreadyConfirmed)` and a resend reads a refused parameter as
+  the same; everywhere else a refused parameter is an unnamed failure, logged by its kind. An expired
+  confirmation code is `.recovery(.codeExpired)` too now (it read "That code didn't match").
+  **A reset ends the sessions the account had.** Cognito keeps the refresh tokens it issued through a password
+  reset. So `CognitoAuthService.confirmResetPassword`, once the pool took the password, signs in with it and signs
+  out everywhere (the pool's global sign-out), which ends every earlier session and leaves nobody signed in on
+  the device; the session controller's own sign-in follows. It is best effort (until 2026-12-24: an ending that
+  did not land is owed since then and tried again until it lands): the password is set either way,
+  a failure is a warning line (`Earlier sessions not ended after the password reset`), and an access token issued
+  before stays good at Laurel until it expires (an hour by rose's configuration; Laurel verifies tokens locally).
+  One consequence the owner should know: a reset signs the user's other devices out ("Session expired" there at
+  the next refresh). This is not in the review's plan; it is here because of the window below.
+  **The session's steps** (`SessionController+PasswordReset.swift`). `requestPasswordReset(email:)` refuses an
+  address that is none on the device (`.recovery(.emailNeeded)`, nothing sent), else asks the pool inside the
+  authentication slot. `confirmPasswordReset(email:code:newPassword:)` sets the password and then signs in with
+  it, as the confirmation of a sign-up does: `.signedIn`, or `.resetWithoutSignIn` when the pool took the password
+  and nobody was signed in (the form returns to sign-in with the new password kept; the code is spent), or
+  `.failed`. What each of four things comes to: a **second submit** while one is out is turned away by the slot,
+  before the pool, with no popup; a **lost answer** is shown as the network failure it is and nothing else
+  changes, and the pool's answer to a repeat decides (the same code sets the password if the first did not land;
+  if it did, the code is spent, the repeat reads "That code has expired", and a new code sets the password again:
+  no password is ever tried on a guess, since a wrong guess counts against the account's failed sign-ins); a
+  **dismissed sheet**: the pool answers all the same (Amplify's calls do not observe cancellation), so each step
+  looks at its own task after the answer: a failure is an info line and no popup, a reset that landed signs
+  nobody in, a confirmation that landed asks for no reset; an **expired code** has its own copy and keeps the
+  step, where "Resend code" asks for a new one.
+  **An address that has an account** (`settleTakenEmail`, `confirmExistingAccount`; **removed 2026-12-24**, this
+  paragraph and the next describe what was built and is gone). When a sign-up is refused
+  as taken, the app asks the pool to resend the confirmation code, the one call it answers differently for the
+  two kinds of account. Sent: nobody ever confirmed that address, so the account was made by someone who cannot
+  read its mailbox (or by its owner, long ago); the form takes the code (`.unconfirmedAccountExists`), confirms
+  the address, and is taken straight to the reset, which mails a second code: the account's password is whoever's
+  signed it up, so the app never signs in with a password the form holds, the owner sets one, and after the reset
+  no earlier password works and no earlier session lives. The password typed at the sign-up is kept as the new
+  one, so the second step asks for the code alone; the sign-in after it is told as the new account's (the
+  interests page). Refused as confirmed: the account is its owner's; the popup says "There's already an account
+  with this email. Sign in, or reset your password." and the form returns to sign-in, where the reset is
+  (`.accountExists`). Could not be asked: the address is taken, which is all that is known (a lost connection and
+  a limit are shown as themselves). A confirm refused as "confirmed already" on that path is one whose earlier
+  answer was lost, and goes on to the reset.
+  **The window the app cannot close, for the owner** (closed 2026-12-24 by removing the path that opened it;
+  what the review found the hour to be worth is in that entry). The pool mails a reset code only to a confirmed address, so
+  the stranger's account has to be confirmed before its password can be replaced. Between those two calls (the
+  time it takes to read a second mail, or for ever if the user gives up there) the account is confirmed under a
+  password the stranger knows, where before it could never be confirmed at all. Someone who signed an address up
+  and keeps trying that password can get in during the window; the reset then ends their refresh token (above),
+  leaving them at most the access token's hour. If the user abandons the flow after the first code, the account
+  stays the stranger's to sign in to until the owner resets the password from "Forgot password?" (which now
+  works, the address being confirmed, and ends the stranger's sessions). What closes it for good is on the
+  pool's side and belongs with part 3's clean-up of unconfirmed users: delete an unconfirmed account instead of
+  confirming it (it holds nothing: no token was ever issued for it), so the owner's sign-up simply succeeds
+  under their own password; and a Post Confirmation trigger on `ConfirmForgotPassword` that signs the user out
+  everywhere would make the end of earlier sessions the pool's own, not the app's best effort.
+  **Still closed.** "Forgot password?" for an address whose account was never confirmed mails nothing (the pool
+  answers "sent", as for an unknown address), so the reset step waits for a code that does not come; the way out
+  is Sign up, which leads to the code step above (until 2026-12-24; since then the way out is the account's own
+  password, which leads to its code, or the pool's clean-up, which frees the address within a day). The screens'
+  copy should say so (it does since the same day: the reset step's footnote, the entry below). A sign-in that stops at
+  Amplify's `resetPassword` step (an operator's `admin-reset-user-password`) still reads "Couldn't sign in"; the
+  user can now tap "Forgot password?", which is the flow the pool asks for there.
+  **The form's view model** (`EmailSignInViewModel`). Two more steps: `confirmExisting` (the code of an address
+  signed up before; removed 2026-12-24) and `resetPassword` (the reset's code and a new password, held to the rule sign-up holds a
+  password to). `requestPasswordReset()` is the "Forgot password?" action of the sign-in step: it asks for the
+  address in the email field, never disabled for want of one (the session says what is missing), and drops the
+  password tried so far. `resendCode()` asks for the step's own kind of code. A code step keeps the address it was
+  entered with, whatever the email field holds since (the sign-up's code step too). `EmailAuthMode` says what
+  each step's page holds (`asksForEmail`, `asksForPassword`, `asksForCode`, `choosesPassword`,
+  `offersPasswordReset`), so the form draws by those.
+  **What the form still has to draw** (nothing of it is drawn: `EmailSignInView` still draws by `mode ==
+  .confirm`, so the two new steps would show the credential fields, and nothing calls `requestPasswordReset()`)
+  (drawn the same day, the entry below; two things differ from this list: the rule under the password field stays
+  on the sign-in step too, and the three subtitles were reworded).
+  On the sign-in step a text action "Forgot password?" (`AppBranding.PasswordReset.forgotAction`, identifier
+  `auth-forgot-password`, `AccessibilityIdentifiers.authForgotPassword`) calling `requestPasswordReset()`,
+  disabled while `isBusy`; the code boxes wherever `mode.asksForCode` (the existing `auth-confirmation-code`),
+  with the password field under them wherever `mode.asksForPassword` (`auth-password`, placeholder
+  `passwordPlaceholder`, content type `.newPassword` and the hint wherever `mode.choosesPassword`); the email
+  field only where `mode.asksForEmail`; "Resend code" (`auth-resend-code`) wherever `mode.asksForCode`; the
+  submit (`auth-submit`) and the toggle (`auth-mode-toggle`, "Back to sign in" on the three code steps) as they
+  are; the sheet resting large and the focus going to the code on every code step. The copy is in the catalog in
+  seven languages and owes a native read.
+  **The mock** (`-mock-auth`, `-mock-auth-confirm`; `MockAuthService`). A reset for any address is answered as
+  sent and takes the one code the mock mails (`123456`, or the behaviour's own under a test); `000000`
+  (`AppConfig.Auth.mockExpiredCode`) is refused as expired, any other code as not matching, a password under
+  eight characters as not accepted; after a reset no other password signs that address in.
+  `unconfirmed@example.com` (`mockUnconfirmedEmail`) is the address someone else signed up: Sign up is refused as
+  taken and leads to the code step, no password signs it in, `123456` confirms it and the reset follows.
+  (That address and its constant were removed 2026-12-24 with the taking back.)
+  `taken@example.com` (`mockTakenEmail`) has a confirmed account: Sign up is refused with the popup and the form
+  returns to sign-in. Both work under every mock behaviour but `-mock-auth-fail`; no launch argument is new.
+  **Logs.** Info `Password reset asked` and `Password reset confirmed`, once each per call the pool took; a
+  refusal the form expects (a code, a password, a limit, no connection) at warning as `<step> refused: <error>`,
+  a fault at error as `<step> failed: <error>`; the service's `Earlier sessions ended after the password reset`
+  (info) or `... not ended ...` (warning). No line carries the address, the code or a password, and there is no
+  user id to name before a sign-in. The older steps' failures keep the levels `report` gives them (finding
+  LG1-15, not this step's).
+  **The table between Amplify's errors and the app's is reachable** (LG1-07, LT1-02): it was a private extension
+  no test could name; it is `CognitoClientError.init(amplify:)` now, with `AmplifyCognitoClient.step(of:)` and the
+  sign-out's `failure(of:everywhere:)` beside it, and `lilyTests/Auth/AmplifyErrorMappingTests` holds it to its
+  rows with errors built by hand. That file imports `Amplify` and `AWSCognitoAuthPlugin` through the app the
+  tests are hosted in; the test target links no package. A refused parameter has a name of its own, so the
+  pool's text for it, which quotes the value it refused (the address), no longer reaches the log (a part of
+  LG1-12).
+  **Read in the packages' sources** (`build/DerivedData/SourcePackages/checkouts`, amplify-swift 2.61.0 and its
+  aws-sdk-swift): what each call sends (`AWSAuthResetPasswordTask`, `AWSAuthConfirmResetPasswordTask`,
+  `AWSAuthResendSignUpCodeTask`: `ForgotPassword`, `ConfirmForgotPassword` and `ResendConfirmationCode`, the
+  metadata passed on, an answer without delivery details an `unknown` error); how each of the pool's exceptions
+  becomes an `AuthError` (`AWSCongnitoIdentityProvider+AuthErrorConvertible.swift`: `NotAuthorizedException` is
+  `notAuthorized` with nothing under it, the others `service` errors over an `AWSCognitoAuthError`, their
+  description the pool's own message; `PasswordHistoryPolicyViolationException` has no row and arrives as
+  `unknown`); which exceptions each operation lists (`CognitoIdentityProviderClient.swift`); and that a refused
+  global sign-out is a partial result carrying `globalSignOutError` (`SignOutGlobally.swift`).
+  **Not confirmed without a real pool** (the service's behaviour, known from its documentation only): that a
+  resend for a confirmed account is refused as an invalid parameter ("User is already confirmed") with
+  `preventUserExistenceErrors` on, which the whole question "whose account is it" stands on (if the pool answered
+  "sent" instead, the form would show the code step for an owner's account and no mail would come; any code typed
+  there is refused as confirmed, which leads on to the reset of that owner's own account, by their own mailbox);
+  that a confirm for a confirmed account is "not authorized"; that a reset for an unknown or unconfirmed address
+  is answered as sent and mails nothing; that a reset's confirm answers a mismatch for an unknown address and
+  "expired" for a code that was used or replaced; that a wrong password on an unconfirmed account reads as a
+  wrong password before "not confirmed"; that the reset leaves earlier refresh tokens alive and the global
+  sign-out ends them all; that the trigger gets the reset's client metadata; the pool's limits on resets and
+  resends and a code's life; and, in Amplify at run time, a sign-in, a sign-out everywhere and a sign-in in a
+  row. None of it was run: there is no pool in the tests, and no AWS call was made.
+  **Tests** (all written with the simulator service down; **run 2026-12-23 after the reboot, all green** in the
+  hosted run of 5,778 tests, `AmplifyErrorMappingTests` loading Amplify's symbols from the host; `build-test-and-simulator.md`, same
+  date; they compile and the test bundle links): `lilyTests/Auth/AmplifyErrorMappingTests`,
+  `CognitoAuthServiceResetTests`, `MockAuthServiceResetTests`, `SessionControllerPasswordResetTests` (with its
+  `...ConfirmTests` file), `SessionControllerExistingAccountTests` and `ExistingAccountOverTheMockTests`,
+  `lilyTests/SignIn/EmailSignInViewModelResetTests` and `...ExistingAccountTests` (the three
+  `...ExistingAccount...` suites were removed 2026-12-24 with the taking back; `SessionControllerTakenAddressTests`
+  and `TakenAddressOverTheMockTests` hold what stands),
+  `ErrorMessageMapperTests.recoveryFailuresSayWhatToDoNext`; `CognitoAuthServiceTests.clientErrorsBecomeAppErrors`
+  follows the two changed rows.
+- **The password reset's screens (2026-12-23, review findings LG1-01 and LT2-19 and the screen side of XD-18 and
+  LG1-04; the step after the entry above). Written and compiled, NOT RUN and NOT SEEN when written (run and
+  captured the same day after the reboot: "After the reboot" at the end of this entry): the simulator service was
+  still down (`build-test-and-simulator.md`, same date), so no unit test, UI test or screenshot of this entry
+  exists yet.**
+  **The form draws by what a step holds.** `EmailSignInView` no longer asks `mode == .confirm`. Its fields are in
+  `EmailSignInView+Fields.swift` (the main file was at its length): one column of the code's boxes wherever
+  `mode.asksForCode`, the email field wherever `mode.asksForEmail`, and the password field wherever
+  `mode.asksForPassword`, with the rule under it ("At least 8 characters"). The password field is the one
+  `PasswordField` on every step: its placeholder is the view model's (`passwordPlaceholder`, "New password" on the
+  reset step) and its content type `.newPassword` wherever `mode.choosesPassword`, `.password` on sign-in; the
+  boxes stay `.oneTimeCode`. The rule stays under the password on the sign-in step as well, where the list above
+  moved it to the chosen passwords alone: the sign-in's submit waits for a password of that length too, and the
+  line was there before. `restsLarge` and the focus after a change of step read `mode.asksForCode`, so every code
+  step keeps the whole sheet and opens with the focus in the boxes; the eye is hidden again at every change of
+  step, as before. No component is new and none was restyled: `CodeBoxesField`, `PasswordField`, `ScreenTitle`,
+  the form's `textButton` and its column are what the confirmation step had. `ValidationHint` is not used: no
+  field of these steps has an issue to state under it (a refusal is the popup's, the password's rule is the plain
+  line the sign-up has).
+  **The four pages.** Sign-in: as it was, with "Forgot password?" (`auth-forgot-password`) as a second text
+  action over the toggle, stacked flush like the code step's two (moved to the rule's line under the password
+  the same day, by the owner's decision: the last part of this entry); never disabled for want of an address (the
+  popup "Enter your email first" says what is missing), disabled while a call is out. The reset
+  (`.resetPassword`): "Reset your password", one line on what was mailed, the six boxes, "New password" with the
+  eye, the rule, "Set new password", then "Resend code" over "Back to sign in", and under them a footnote
+  (`auth-code-help`, set like the sign-up's agreement): "No code? Check the address. If you never finished
+  signing up with it, sign up again." It is the answer to "Still closed" above: the pool mails a reset code only
+  to a confirmed address and says "sent" for every other, so the page names the way on. The code step of an
+  address signed up before (`.confirmExisting`): "Check your email", why a code is asked for, the boxes alone,
+  "Confirm", "Resend code", "Back to sign in". The reset that follows it: the reset page with the password typed
+  at the sign-up already in the field and no footnote (that address was confirmed a moment ago, so its code is on
+  the way; `EmailSignInViewModel.missingCodeHelp` is `nil` there). (The `.confirmExisting` step and the reset
+  that followed it were removed 2026-12-24 with the taking back; the footnote now shows on every reset step.)
+  **Copy.** The three subtitles were two sentences each, the second telling what the fields already say; each is
+  one line on what was mailed now: "If %@ has an account, we sent it a code." (worded for an address without an
+  account too), "Email confirmed. We sent %@ one more code to set your password." and "%@ was signed up before
+  but never confirmed. We sent it a new code." With the footnote that is four keys in and three out; the catalog
+  is in `localization.md`, same date. All seven languages, machine-written, owed a native read.
+  **Nobody leaves a code step while its call is out** (`EmailSignInViewModel.holdsThePage`: `isBusy &&
+  mode.asksForCode`). The page then refuses the sheet's swipe (`interactiveDismissDisabled`), and its back button
+  and "Back to sign in" are disabled, the rule a page that writes follows elsewhere (`DraftScreen`): a code step's
+  answer changes the account at the pool whatever becomes of the form (an address confirmed with no reset asked
+  is the window above left open), so the form stays to hear it. This holds for the sign-up's own code step too
+  since this date, which had no lock; the credential steps are as they were (a form that goes cancels its call;
+  findings LG1-05 and LG1-17 are not this step's). The session's own handling of a dismissed form stays under it.
+  **The sheet's height, for the owner: the sign-in step no longer fits the half sheet in English (superseded
+  2026-12-23: the action costs the step no height since the owner's decision, the last part of this entry).**
+  The step is one text action taller (44 pt). By the rule of 2026-12-05 the sheet rests half only while the half sheet shows
+  all of the form but its foot padding, and the sign-in column was 416.67 pt, 7 pt short of that limit. With the
+  action it is 460.67 pt by arithmetic, so the sheet should rest 496.67 pt tall for the sign-in step, 61 pt over
+  half, growing as the email form is pushed, as it already did in Russian at the XL type size (26.67 pt there).
+  Nothing of this was measured or seen (measured after the reboot, at the end of this entry: about 58 pt, in one
+  frame). Two UI walks pinned the old fact and were changed to state the rule
+  instead (both put back as they were at `0e042bd` with the owner's decision, the last part of this entry): `testTheEmailFormKeepsTheTitleWhereTheSheetHadIt` compares the two titles by their distance from the
+  bar's button (2 pt), no longer by their place on the screen, and still holds that nothing moves once the push
+  has settled; `testTheSignUpFormRestsWhereAllOfItShows` reads "half" from the options' Close before the push,
+  where it read it from the sign-in form. What must be looked at first after the reboot: a film of the push in
+  English at the default size, to see whether the sheet grows with the push or jumps (a write to the form's
+  height outside an animation snapped the sheet on 2026-12-05, which is why the options page clears it inside
+  one; the form's own report is not inside one). If it jumps, or the owner wants the half sheet kept for
+  sign-in, the ways out are an animated report, or the action on the password's line where the rule stands;
+  both are a design call, not made here.
+  **Tests, all written, none run when written (all green after the reboot, below).** Unit, `lilyTests/SignIn/EmailSignInViewModelPageTests.swift` (seven, in the
+  `EmailSignInViewModelTests` suite): the reset step's submit and resend hold the page until answered, so do the
+  code step of an address signed up before and the sign-up's code step, a credential step's call never does (a
+  sign-in, and the request for a reset, which is still the sign-in step's), the footnote stands on the reset step
+  alone and not after a confirmation, and each code step's subtitle names the address once in words of its own.
+  UI, in `LilySignInTests` (no new class): `LilySignInTests+Reset.swift` holds
+  `testAForgottenPasswordIsResetWithTheCodeAndSignsIn`, `testARefusedResetCodeShowsThePopupAndKeepsTheStep` (a
+  code that does not match, then `000000`, then the mailed one), `testForgotPasswordWithoutAnAddressSaysSoAndStaysOnSignIn`,
+  `testBackToSignInFromTheResetStepKeepsTheAddressAndDropsTheCode` and `testBackFromTheResetStepRestsTheSheetHalf`;
+  `LilySignInTests+ExistingAccount.swift` holds `testAnAddressSignedUpBeforeIsConfirmedThenResetAndSignedIn`
+  (`unconfirmed@example.com`), `testBackToSignInFromAnExistingAccountsCodeStepKeepsTheAddress` and
+  `testASignUpForATakenAddressReturnsToSignInWhereTheResetIs` (`taken@example.com`) (that file and its first
+  two walks were removed 2026-12-24 with the taking back; the third lives on in
+  `LilySignInTests+TakenAddress.swift`). They mirror the form's
+  identifiers and the mock's codes and addresses in `AuthIDs`. Not walked: the lock (the mock answers in under a
+  second), "Resend code" (it shows nothing when it works, finding LG1-11), any language but English, any type
+  size but the default, the iPad.
+  **Owed by eye, once a simulator runs (captured after the reboot, below; the judging is still owed)** (the capture walk and its command lines are in the fix log,
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/fix/part1-lily.md`, Y3): the sign-in step
+  at rest and under the keyboard, the reset step empty, filled, refused and at its foot, the code step of an
+  address signed up before, the reset after it, and the taken address's popup over sign-in; each at the default
+  size, at `UICTContentSizeCategoryAccessibilityXXXL`, in Russian and Polish, and on the iPad; and the film of
+  the push named above. Open besides: whether iOS offers to save the new password under the right address (the
+  reset page carries no username field); whether the keyboard hides "Back to sign in" on the reset step until a
+  scroll (by arithmetic it does on a 6.3-inch phone); the number pad has no Next, so the new password is reached
+  by a tap.
+  **After the reboot (2026-12-23, 11:39 to 13:10; the numbers are in `build-test-and-simulator.md`, same date).**
+  Run: 5,778 unit tests in 800 suites passed, this entry's seven and the entry above's 81 among them; all 27 walks
+  of `LilySignInTests` passed at the first run, the eight new ones and the two changed ones among them. Nothing in
+  the three steps' code or tests had to change.
+  Captured, for a judge, under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/fix/y3-shots/`
+  (`INDEX.md` lists every file with what a correct picture must show): the nine steps at the default size, at
+  AX XXXL, in Russian, in Polish and on the iPad, each with the frames of the form's elements as the shot was
+  taken (`measurements.txt`), the password shown through the eye where `XCUIScreen` blanks its dots, and a film
+  of the push, the way back and the change of step into the reset, cut by stored frame. **Not judged yet**
+  (when this was written; judged the same day, not met: `fix/y3-shots/JUDGE.md`, and "The owner's decision"
+  below).
+  **Measured (iPhone 17 Pro simulator, iOS 26.5, English, default size), for the owner's decision named above.**
+  (1) The sheet rests about 58 pt taller for the sign-in step than for the options, where Y3 reckoned 61 (58.3 by
+  the sheet's edge in the film; the bar's button at 375.7 pt where the options' stood at 434.2; "Welcome back" at
+  446.7 where it stood at 505.3), and the whole column shows: "New here? Create an account" ends at 843.0 pt of
+  the screen's 874, about the column's 24 pt padding over the sheet's foot.
+  (2) **It does not grow with the push, it steps:** read from the film frame by frame, the sheet's top is at
+  421.3 pt in one stored frame and at 362.3 pt in the next, 7 ms later, then settles 3.7 pt to 366.0; the form
+  slides in after it. Back from the form steps the same way (363.3 to 422.0 between two frames). Both in two
+  takes of the push. The moves between detents that stay on offer glide: the growth for the keyboard (366 to 67 pt
+  in 38 steps) and Back from the reset step (67 to 424 pt in 29).
+  (3) Why, from two experiments of one line each, filmed and taken out again (`fix/y3v-proofs/experiments/`):
+  reporting the form's height inside `withAnimation` changes nothing (the same 59 pt in one frame, and `goBack()`
+  writes inside one already); offering `[.medium, restDetent, .large]` makes the push glide (421 to 366 pt over
+  about 330 ms, no step over 7 pt) and leaves Back stepping. So UIKit steps when the detent the sheet stands at
+  leaves the set in the update that selects another, and animates a selection among detents that stay. The same
+  step must have been there since 2026-12-05 wherever the rest height differs from half (Russian at XL on the
+  push, the sign-up form at rest on Back); nobody had filmed it. A sheet that grows without a step needs the
+  detent it is leaving kept on offer until it has left (and taken off after, or a drag could rest the sheet half
+  with the form cut): a change to `SignInSheet`'s detents with its own film, **not made here**.
+  (4) With the keyboard up on the sign-in step, "Forgot password?" stands just over the keyboard and "New here?
+  Create an account" behind its Passwords bar (its row 524.7 to 568.7 pt; the bar is drawn from about 541 pt),
+  where before this entry it stood in the row "Forgot password?" has now and showed. On the reset step "Back to
+  sign in" stands at the keyboard's edge (550.7 to 594.7 pt against 583) with the footnote under the keyboard,
+  and on the reset after a confirmation, whose subtitle takes three lines, under it (570.7 to 614.7); a scroll
+  reaches each (`default/06-reset-foot`).
+  **Still the owner's, with these numbers (decided 2026-12-23, the third of the three: the next part):** the
+  sign-in step as it stands (a taller sheet that steps 58 pt at
+  the push and on Back, and the way to sign-up behind the keyboard's bar), the same step with the sheet's growth
+  made a glide, or "Forgot password?" placed where it costs the column no row, which keeps the half sheet, the
+  title's place through the push (2026-10-28) and the toggle over the keyboard. **Still owed by eye:** the
+  judge's read of the shots and the film; VoiceOver over the reset step; the lock while a code step's call is
+  out; whether iOS offers to save the new password under the right address; a phone (iOS 27), where none of this
+  has been seen; and a reset and a taken address against the real pool.
+  **The owner's decision (2026-12-23, after the judge's read of the first capture: NOT MET, one blocker, seven
+  should, ten nit; `fix/y3-shots/JUDGE.md` in the review folder).** "Forgot password?" stands trailing on the
+  rule's line under the password field of the sign-in step ("At least 8 characters" leading), adds no height,
+  and takes a line of its own under the rule only where the two do not fit one line, by measurement; the
+  decision as it was handed to this step put that at "from about XXL up it takes its own line", the words the
+  part "Where the rule's line turns" answers to.
+  **How it is built.** `PasswordRuleRow` (`Features/SignIn/Views`) is the rule and one action in a
+  `ViewThatFits(in: .horizontal)`: one line on the first baseline, or the rule over the action at the trailing
+  edge. `EmailSignInView+Fields.passwordHint` gives it the reset where `mode.offersPasswordReset` and nothing on
+  the other steps, so the reset, sign-up and code steps are as they were. The action is drawn by
+  `lilyLineTextButton(font:color:roomOffset:)` at the rule's caption size in ink: its label is as high as its
+  words, and its 44 pt of tap room is a clear shape behind them that takes part in no layout, the way a card's
+  controls have had theirs since 2026-12-13 (`CardButtonStyle`'s room, now the shared `ControlTapRoom`). The room
+  stands 6 pt lower than the words (`DesignTokens.Layout.signInRuleActionRoomOffset`, half of what the gap to
+  the submit is wider than the gap to the field), so it reaches 8 pt over the line, short of the password
+  field, and 20 pt under it, short of the submit (measured: the room 358.7 to 402.7 pt, the submit from 406.3). `textActions` under the submit holds the toggle
+  alone again (and "Resend code" on a code step); `SignInSheet`, `SignInFormFit` and `SignInOptionsScreen` are
+  as at `0e042bd`, and so are `LilySignInTests.swift` and `LilySignInTests+Fields.swift`, the two walks Y3
+  changed included.
+  **Measured against `0e042bd` (iPhone 17 Pro simulator, iOS 26.5, English, default size;
+  `fix/y3-shots-2/` in the review folder, `INDEX.md` there).** At rest: the bar's button at 434.2 pt on the
+  options and on the sign-in step, the title at 505.3 pt on both and through the push, Back and the push again
+  (29 reads), the toggle's row ending at 859.3 pt of 874: the half sheet, as before the reset existed. From the
+  film, the sheet's top edge in every stored frame: 424.3 pt before and after the push and before and after
+  Back; between, it is off that row by at most 3.3 pt, the lift the system gives a sheet while a control in it
+  is held (on the Email button and the back button alike, and in the first film before its step); the largest
+  change between two stored frames is 3.0 pt in the first push, 1.3 pt in the second and 1.0 pt on Back, where
+  the first film had 59. Under the keyboard the toggle's row is 480.7 to 524.7 pt, its slot of before, over the
+  Passwords bar (drawn from about 539). The rule and the action share a line in all seven languages at the
+  default size in the column of the narrowest phone the app runs on (327 pt on a 375 pt screen,
+  `PasswordRuleRowTests`); in English, Russian and Polish on the
+  simulator the gap between them is 114, 98 and 88 pt. At the largest size the rule takes two lines and the
+  action its own line 12 pt under it. (Where the line turns between those two sizes was measured the next
+  morning and the row changed for it: the last part of this entry.)
+  **The judge's findings.** B1 (the 59 pt step), S1 (the last row late over a pale band), S2 (the toggle behind
+  the Passwords bar) and S3 (a heavier sign-in step): gone with the row, by the numbers above and the second
+  film. S6 (two text actions as one paragraph at the largest size): they are no longer neighbours, and a text
+  action whose label wraps centres its lines (`textButton`). S7 (both popups cut at the largest size): the
+  popup's words shrink before any is cut (`ErrorPopup`, `DesignTokens.Layout.popupTextMinimumScale`, 0.6;
+  taken back the same day after the second judge's read, so S7 is open again and older: `design-and-ui.md`,
+  same date);
+  both show whole in `ax-xxxl/05` and `09`. N7: the Russian, Ukrainian and Polish "with it" now name the
+  address, and the Polish "nigdy niepotwierdzony" is "nigdy nie został potwierdzony" (`localization.md`).
+  **Left, with the reason.** S4 (on the iPad at rest "Sign in" is cut by the sheet's edge) is older than the
+  reset: the options page, which no step of this chain touched, has "Continue with Email" cut by the same edge
+  (971.0 to 1023.0 pt against an edge near 1007, `ipad/00`), and with the column back at its old height "Sign
+  in" is still cut (983.0 to 1033.5 pt, `ipad/01`); for the app's own bug list (on the iPad the resting sheet is shorter
+  than its pages; why was not looked into). S5 (on the reset step "Back to sign in" and the footnote are under the number
+  pad) is left by decision: what the step needs to finish (the boxes, the new password, its rule, the submit,
+  "Resend code") stands over the pad; under it are a way out, which the bar's back button also is, and a help
+  line, and a drag reaches both; lifting them is another arrangement of a code step that the settled sign-up
+  code step would have to follow, so it is the owner's. N1 to N3 are older than the reset (a scrolled page
+  under the clear bar, the popup's place and the code boxes' shape on the iPad); N4 to N6 and N10 are wording,
+  for the owner and the native read; N8 and N9 are how the settled code step leaves and arrives.
+  **Tests.** Unit: `PasswordRuleRowTests` (hosted layout: the action costs the rule's line no height in seven
+  languages, the action is as high as its words, the action takes its own line at the largest size, the line
+  turns by what fits). UI: `testForgotPasswordStandsOnTheRulesLineAndATapUnderItsWordsIsItsOwn` (the words on
+  the rule's line, the room at least 44 pt and over the submit, a tap 10 pt under the words asks for the
+  address); the two walks of the push and the sign-up's rest pass as written at `0e042bd`. Runs: the build
+  notes, same date. **Still owed by eye:** the judge's read of the second capture; the sizes between the
+  default and the largest, where the line turns; VoiceOver; a phone.
+  **Where the rule's line turns, measured, and the rule made to give way first (2026-12-23 evening and
+  2026-12-24, after the second judge's read: met with remarks, `fix/y3-shots-2/JUDGE.md`; the third capture is
+  `fix/y3-shots-3/` in the review folder, `INDEX.md` there).** The judge's gap: the two-line form was pictured
+  at the largest size only, and by arithmetic the longer languages reach it two sizes above the default, where
+  the sheet may still rest half. Measured on the iPhone 17 Pro simulator (402 x 874 pt, the column 354 pt) in
+  the seven languages at L, XL, XXL, XXXL, AX1 and AX5, 42 launches, the frames of the options at rest and of
+  the sign-in step at rest and under the keyboard each time (`row-before-the-fix/`). "Over half" is how much
+  taller than the options' half sheet the sheet rests for the sign-in step (the resting sheet is drawn at
+  0.96, so the screen shows 0.96 of it):
+  Spanish and Portuguese turned at XL, where the second line cost 30.0 pt: 56.6 pt over half against 26.7 with
+  one line, and the toggle's end under the keyboard at 564.3 pt against 534.3 (the keyboard's bar from about
+  541: behind it against clear of it). French, Ukrainian and Polish turned at XXL (32.3 pt: 68.9 against
+  36.6; the toggle 576.7 against 544.3). English and Russian turned at XXXL (35.0 pt: 81.3 against 46.3; 589.0
+  against 554.0). The one-line figures are measured in the languages still on one line at that size, and at
+  XXXL after the change; they agree with `SignInFormFit.restHeight` to a tenth.
+  So on this phone nothing began to move that stood still at `0e042bd`: the half sheet holds the sign-in
+  step at the default size only, and from XL up the sheet already rested taller for it and stepped at the
+  push (the older step of "After the reboot", (3)). But the second line made that step 30 to 35 pt longer, in
+  two languages from one size above the default, and hid the way to sign-up behind the keyboard's bar where
+  `0e042bd` shows it; and a taller phone, whose half sheet is taller under the same form, rests half at sizes
+  where this one does not, so there the second line would have brought a step where there was none (by
+  arithmetic for 932 and 956 pt of height; not measured, one simulator).
+  **The change** (`PasswordRuleRow`, `DesignTokens.Layout.signInRuleMinimumScale` 0.7): the least room
+  between the two is `Spacing.md` (it was twice that); where they still do not fit, the rule is drawn smaller,
+  to no less than 0.7 of its size, on the action's baseline and in a line of the full height, so the row is one
+  line high and the step as tall as without the action; the action keeps its size and width. The action takes
+  its own line only where that is not enough, and at the accessibility sizes, where `SignInSheet` rests whole
+  and nothing is shrunk for a reader who chose them. `ViewThatFits` still decides; the rule stands in a small
+  layout whose ideal width is that share of its line (`GivingWay`), so the measurement says whether giving way
+  is enough. **This moves the owner's "from about XXL up it takes its own line" to the accessibility sizes, and
+  to XXXL in Spanish and Portuguese: the owner's to confirm.** (What is decided, 2026-12-24: the placement, on
+  the rule line's row, is the owner's decision of 2026-12-23. That the action takes its own line from AX1, and
+  from XXXL in Spanish, with the rule stepping down first, is how that decision was carried out where the
+  sheet would otherwise have moved; it was reported to the owner on 2026-12-24 and stands unless the owner says
+  otherwise. Portuguese shares the line at XXXL since its action was shortened that day.)
+  **Measured after it** (`row/`, the same 42 launches; fifteen films of the push, Back and the push again,
+  `film/`, each read frame by frame). On this phone the row turns at AX1 in English, Russian, French,
+  Ukrainian and Polish, where the sheet is whole on both pages (one rest at 66.7 pt through each of the five
+  films), and at XXXL in Spanish and Portuguese (the rule would be at 0.60 and 0.63). At every size below
+  those the step is as tall as with one line: 0 over half at L, 26.7 at XL, 36.6 at XXL, 46.3 at XXXL (72.3
+  in French), the toggle's end under the keyboard 524.7, 534.3, 544.3 and 554.0 pt (580.0 in French). The films at the size
+  below each turning size show the older step and no more: 424.3 to 380.0 pt at XXXL (44.6 pt between two
+  stored frames; English, Russian, Ukrainian, Polish), to 355.0 in French, to 389.0 at XXL in Spanish and
+  Portuguese (35 pt). Left: Spanish and Portuguese at XXXL, two lines, 81.3 pt over half where one line gives
+  46.3, the step 78 pt where it was 44.6 (films `es-XXXL`, `pt-XXXL`). The control film at L reads 424.3 pt
+  before and after each move, 3.3 pt off it at most.
+  Other widths were laid out in a hosting controller, not on a device (`rule-row-hosted-table.txt`): one line
+  at L and XL in every language from a 327 pt column up; two lines below the accessibility sizes only in
+  Spanish and Portuguese (XXL on a 375 pt phone, XXXL up to 420 and 402 pt), French and Polish (XXXL on 375).
+  By arithmetic the sheet already rests taller than half in each of those cells; the closest is Spanish at
+  XXXL on a 420 x 912 phone (the rule at 0.6995, the sheet about 3 pt over half): owed on such a simulator.
+  **The sign-up step** (`sign-up/default`, `sign-up/ru`): its rule row has no action and stands as the reset
+  step's did in the first capture, the password's words to the rule 26.4 pt and the rule to the submit 24.0,
+  the same rows as the sign-in step's under the keyboard; at rest the sheet stands 74.7 pt over half (71.7
+  drawn), which is the sign-in column of `0e042bd` (416.67) plus the agreement and its gap by the sheet's rule,
+  and the agreement ends at 843.0 pt of 874, whole. `testTheSignUpFormRestsWhereAllOfItShows` is as at
+  `0e042bd`.
+  **The shared popup** is as at `0e042bd` again; why its words are cut at the largest sizes over a keyboard,
+  and the pictures, are in `design-and-ui.md`, same date. **Unit:** `PasswordRuleRowTests`, seven tests (its
+  measure proposed no height before, under which a line button measures nothing: it proposes room now).
+  **Still owed by eye:** the judge's read of the third capture (the rule drawn smaller beside the action, at XL
+  to XXXL; read 2026-12-24: **met with remarks**, `fix/y3-shots-3/JUDGE.md`, no blocker, two should, six nit:
+  the popup's cut words at the largest sizes, which are the shared popup's and older, and the 78 pt step in
+  Spanish and Portuguese at XXXL); a phone; VoiceOver; a simulator 420 pt wide and one 440 pt wide for the tall
+  phones' rests.
+- **The reviews of the password reset, and the claim of an address removed (2026-12-24; reviews B and C of
+  the reset, `fix/part1-lily-review-B.md` and `-C.md` in the review folder; the owner's decision of the same
+  day).** Two reviews returned FIX on the work of 2026-12-23. This entry says what holds now; the entries above
+  are marked where they no longer do.
+  **The claim path is gone (the owner's decision).** Review B showed that confirming an address a stranger
+  had signed up, so that its owner could then reset the password, let the stranger in: between the two codes
+  the account was confirmed under the stranger's password, a script that polled a sign-in got a session within
+  seconds of the owner's first code, and the hour its access token lived was enough to register a device for
+  the owner's notifications (the row lives 180 days), to post or to delete the account; an owner who stopped
+  after the first code left the account the stranger's. The app cannot close that: the pool mails a reset code
+  only to a confirmed address, and the app has no call that removes an account whose password it does not
+  know. So the path is removed whole: the resend of a confirmation code on "already an account",
+  `settleTakenEmail`, `confirmExistingAccount`, `EmailAuthResult.unconfirmedAccountExists`, the form's
+  `confirmExisting` step and its jump into the reset, the mock's `unconfirmed@example.com`, their two subtitles
+  and catalog keys, their tests and walks. What frees such an address is the pool's own clean-up (rose): an
+  account left unconfirmed for 24 hours is deleted, checked hourly, and it never held a token.
+  **A sign-up refused as "already an account"** is now one popup and the form back on sign-in, where "Forgot
+  password?" is; nothing is mailed, confirmed, reset or signed in, and the app does not ask the pool which kind
+  of account it is. The popup is true of both: "Email already in use. There's already an account with this
+  email. Sign in, or reset your password. If its sign-up was never finished, the email frees up within a day and
+  you can sign up again." The reset step's word on a missing code says the same of an unfinished sign-up.
+  ("within a day" reads "in about a day" since the third look, below: rose frees the address 24 to 25 hours
+  after its sign-up.)
+  **What stays:** whoever signs in with the right password of their own unconfirmed account is led to its code
+  step and, with the code, in (`performSignIn`, `.confirmationRequired`). The mock had never refused a sign-in
+  as unconfirmed, so nothing walked this; it keeps a sign-up that waits for its code now, and
+  `testAnUnfinishedSignUpIsRefusedAsTakenAndItsOwnPasswordLeadsToItsCode` walks it. One older thing left as it
+  is: that code step says "We sent a code to x", and the code it means is the sign-up's, which may be a day
+  old; "Resend code" is one tap under it.
+  **A reset's promise is kept (review B must-fix 2).** A Cognito password reset does not end refresh tokens;
+  only a sign-out everywhere made as the account does, which takes a sign-in and a sign-out after the pool took
+  the password. When either failed, nothing remembered. Now the ending is owed from the moment the pool took
+  the password (since 2026-12-25 from the moment the request leaves, the final look below) (`SessionStore.loadOwedSignOuts`, a digest of the address and the time, in UserDefaults beside
+  the session and not cleared with it, since a debt dropped unpaid would leave the old password's sessions
+  alive; no address is written for it) and is tried until it lands: right after the reset; at each sign-in of
+  that account (sign in, sign out everywhere, sign in again; if it fails again the user is still signed in and
+  the debt stands); at a launch that finds that account signed in, once a token fetched from the pool has
+  shown it within reach (the session found ends with the earlier ones, since the pool ends all of an account's
+  sessions or none, and the user signs in again; out of reach, nothing is tried, because Amplify ends the
+  device's session whether or not the pool hears the sign-out); and at its sign-out. (Two of these did not
+  hold, see the third look below: the launch attempt is removed, by decision, and the sign-out never paid,
+  because the controller clears the store before the service read the account from it.) A debt older than a
+  refresh token lives (30 days) is dropped: the pool has ended those sessions itself. Each attempt is one log
+  line, with the user id where one is known and never the address.
+  **What a reset ends and what it does not.** It ends: every refresh token the account had, once the sign-out
+  everywhere has landed, so every other device reads "Session expired" at its next refresh. It does not end:
+  an access token issued before that; Laurel verifies tokens locally, so such a token is good until it expires,
+  at most an hour (rose: `accessTokenMinutes: 60`). Nor does it remove a push device registered meanwhile.
+  Closing those is the pool's and Laurel's (a Post Confirmation trigger that signs the user out everywhere;
+  Laurel refusing tokens issued before a reset), recorded for part 3, not the app's.
+  **Every step of the form runs under a deadline (review C must-fix 1; review B 11; finding LG1-05).** A code
+  step locks its page while its call is out, and nothing bounded the call: the SDK's own limit was a minute a
+  request, three tries, and a reset is up to eight requests. `SessionController.authenticating` now runs each
+  attempt in a task of its own inside `Deadline.within(AppConfig.Auth.stepDeadline)`, 20 s for the whole step.
+  Past it the slot is given back (so the page is free), the shared popup says "That took too long. Check your
+  connection and try again.", and the attempt is cancelled: a sign-in the pool still answers is signed out
+  again and the stored choice put back, a failure it still answers is an info line, a reset that still lands
+  signs nobody in, and no second popup comes. A form that goes away cancels its attempt the same way, which
+  is what LG1-05 asked: a sheet dismissed while the pool is signing the user in no longer wakes up signed in.
+  An attempt given up may still be on its way to the pool, so the next one waits for it to end, inside its own
+  deadline; and the plug-in is built with a 15 s request timeout and one retry
+  (`AWSCognitoNetworkPreferences`), so that wait is short. (Untrue, see the third look below: Amplify does not
+  apply that timeout to the pool's calls, a call without an answer is a minute, twice; the popup's words and
+  the cancelling at the deadline changed with it.) A reset whose answer was lost this way is the lost
+  answer of 2026-12-23: the same code reads "That code has expired" if it had landed, and the new password
+  signs in.
+  **The pause between two mails (review B 9).** The pool sends 50 mails a day in all. "Resend code" and "Forgot
+  password?" were held only while a call was out. The session now keeps the last mail asked for (its kind, the
+  address, the time; one mail only, which the third look below made a mail per kind and address): for
+  `AppConfig.Auth.mailPause`, 30 s, "Resend code" for that address is disabled and
+  reads "Resend code in 27s", counted down a second at a time like the chat's cooldown, and "Forgot password?"
+  for it opens the reset step on the code already mailed without asking for another. The pause is the
+  session's, so leaving the form does not end it; another address and the other kind of mail are not held; a
+  mail that could not be asked for starts none; a code that was taken ends it.
+  **The password rule is the pool's (review B 3).** rose's policy is eight characters and no classes, but the
+  pool refuses, before any policy, a password with white space at either end or longer than 256 characters.
+  `CredentialsValidator.passwordFault(in:)` refuses those too, the rule's line under the field says which
+  ("No spaces at the start or end", "At most 256 characters"), and where the pool still refuses a parameter of
+  a new password the popup is "Choose another password", not "Couldn't reset your password. Please try again
+  in a moment." (on a sign-up: "Check your details").
+  **Smaller things.** A sign-out everywhere is judged on plain values (`SignOutVerdict`), its deciding row
+  matched by label and tested; a result that cannot be read is a failure for it (B 5). "Too many attempts"
+  reads "Please try again later." since the pool's limits last from seconds to a day, and a request its web ACL
+  refuses is named a limit by the one thing Amplify gives it, its suggestion's text (B 6). A confirm or a
+  resend answered "confirmed already" is an earlier confirmation whose answer was lost: the confirm goes on to
+  its sign-in, the resend returns the form to sign-in (B 7). The mock's codes are spent when used, a reset
+  nobody asked for has no code, and a sign-up left at its code holds its address (B 8). A refusal the form
+  expects (wrong details, a wrong code, a limit, no connection, a taken address) logs at warning through the
+  one reporter, a fault at error (B 10). B 4 is moot: the answer of a resend is no longer read as "never
+  confirmed" by anything.
+  **The screens (review C).** The rule beside "Forgot password?" steps down in whole points to a floor of 11 pt
+  (and 0.7 of its size) and is never cut: each candidate is as wide as its words, and one that does not fit is
+  passed over for the next, then for two lines (C 2, C 3); `PasswordRuleRowInkTests` reads the rule off a
+  picture of the row in seven languages on six widths, the 320 pt screen among them
+  (`fix/y3-shots-4/rule-row-hosted-table.txt`). The line button keeps its height under a short proposal (C 5).
+  A change to a code step is announced to VoiceOver (C 6). "Back to sign in" from the reset step drops the new
+  password that was never set (C 7). Copy as the review listed, the Portuguese action shortened to "Esqueceu a
+  senha?" (C 8). The reset step's word on a missing code stays the step's last line (C 13, decided here after
+  trying the other way: under the subtitle its three lines put "Resend code" and "Back to sign in" under the
+  number pad, 566 to 654 pt against a pad from 583; `design-and-ui.md`, same date). The agreement shows by a
+  flag (C 14). C 4 is accepted as it stands. **Left:** C 12, Password AutoFill, which needs Laurel's
+  `apple-app-site-association` and the `webcredentials` entitlement and belongs to the app-bugs part.
+  **Tests.** `SessionControllerTakenAddressTests`, `SessionControllerDeadlineTests`,
+  `CognitoAuthServiceOwedSignOutTests`, `SignOutVerdictTests`, `EmailSignInViewModelStepsTests`,
+  `PasswordRuleRowInkTests`, and additions to the suites that were there; the walks are in
+  `LilySignInTests+Reset.swift` and `LilySignInTests+TakenAddress.swift`. The runs are in
+  `build-test-and-simulator.md`, same date.
+  **Only a phone against the real pool settles:** that the pool answers a sign-up for an unconfirmed address
+  as "exists" (the popup's first sentence), and frees it within a day (its second; rose's clean-up must be
+  deployed); a password with a trailing space, and one of 257 characters; how long a limit lasts; what the web
+  ACL's refusal reads once the ACL exists; the deadline with the connection stalled (a link conditioner, not
+  airplane mode, which fails at once); that a session signed out everywhere at launch reads as a plain return
+  to the landing (no longer happens: nothing is paid at launch, see the third look below); VoiceOver's reading
+  of the announcement; the 30 s pause against a slow mail.
+- **The networking seam after its review (2026-12-24: `fix/part1-lily-review-A.md` and `-review-D.md` under the
+  review folder).**
+  **`Retry-After` on `TRY_AGAIN`.** Laurel answers a write that lost a race with the bare `409 TRY_AGAIN`, and
+  a write an earlier request of the same write still holds (today: a chat send whose attachment another request
+  of that send has claimed) with `409 TRY_AGAIN` and a `Retry-After` in whole seconds, one at least, the claim's
+  life (90 s) at most. `URLSessionAPIClient` already read the header of any status into
+  `APIError.http(status:body:retryAfter:)`; `APIError.appError(fallback:)` now turns the code with a header
+  above zero into `AppError.tryAgainLater(retryAfter:)` and leaves `.tryAgain` for the bare one. The rule lives
+  in the one place every write's repeat does, `LostRace.attemptTwice` (which `WriteGate`, `CreateFlow` and the
+  direct callers go through): a wait of `AppConfig.API.tryAgainLaterMaxWait` (15 s) or less is slept out once
+  and the same request repeated; a longer one is not waited for and not repeated, the write fails at once; the
+  repeat's own failure is the write's, whatever it is; without the header nothing changed (400 ms, one repeat).
+  The popup of a write still held reads "Still sending" (retitled "Not sent yet" later on 2026-12-24) over "An earlier try is still going through." and when
+  to come back (`chat.md`, same date, for the bubble); the lists that name `.tryAgain` an expected refusal name
+  the new case too, so its line is a warning.
+  **A wait said to a person.** A 429 always carried its `Retry-After` (`.rateLimited(retryAfter:)`), and above
+  60 s the popup said "Try again later". The backend's per-account caps (games made in an hour, tournaments in
+  a day, renames in an hour, requests to a coach in a day) answer the same code with waits of minutes and
+  hours, so that case now reads "That's the limit for now" over "You've done this as often as you can for now.
+  Try again in about 40 minutes." The wait is `RoundedWait(seconds:)` (`lily/Core/System/RoundedWait.swift`,
+  thresholds in `AppConfig.Waits`, sentences in `AppBranding.Waits`): always rounded up, never down, so what is
+  said has passed when the wait has: a moment (to 20 s), about a minute (to 60 s), 2 to 10 minutes one by one,
+  then steps of five to 50, about an hour, 2 to 23 hours, tomorrow. Up to 60 s the copy is the throttle's, as
+  before. Such a refusal is logged at warning by the writes that meet the caps (`AppError.isRateLimit`;
+  `events.md`, same date).
+  **A list that keeps none of its rows fails again.** Reading lists row by row (2026-12-23, above) turned a
+  contract drift into an empty list: Explore and Home said "nothing here", Mine emptied (and with it the Chats
+  rows, the room subscriptions, the unread set and the snapshot), Discover showed an empty state that could
+  never page, and the log held warnings only. `LossyRows` now throws `UnreadableList(kind:count:)` when the
+  list had one row or more and none decodes; the client logs one error line, "<endpoint> returned a <Kind>
+  list of <n> rows, none of which decodes", and answers `APIError.decodingFailed`, as any unreadable body. A
+  list that loses some rows keeps the rest and logs each dropped one, as before; an empty list is empty. One
+  bad row is a fault of the data, every row bad a fault of the contract; a list of exactly one row cannot tell
+  the two apart and fails, which costs nothing now that Laurel leaves an unreadable row out of its listings.
+  Every consumer takes the failure as it takes any failed load: nothing is applied, so what was held stays.
+  **The test host is a debug build's.** `AppConfig.TestHost` was compiled into every configuration, the one
+  switch from outside that was (a release build could not take the branch from a phone: only a developer's
+  launcher sets an environment). It is declared inside `#if DEBUG` now, `LilyApp.makeDependencies()` asks it
+  there alone, and outside `DEBUG` the name is declared unavailable, so a release build that named it, or a
+  `TestHost` declared for every configuration, would not compile: `./scripts/ci.sh release-build` is the pin.
+  **Tests.** `LostRaceTests` (13: the wait held by `HeldSleep`, the bound in, a second past it not waited for,
+  one repeat, the bare code untouched, a cancelled wait), `SendFailingWithTests.aTryAgainWithRetryAfterCarriesItsWait`,
+  `RoundedWaitTests`, `RateLimitCopyTests`, `LossyRowsTests` (17: the failing list in a page, a bare list, the
+  inbox and a decoder with no note; an empty page; the written keys; the three lists that stay strict, each
+  failing whole on one unreadable row), `LilyAppHostTests`.
+- **The third look at the sign-in round (2026-12-24, the evening; `fix/part1-lily-review3-signin.md` in the
+  review folder).** A third review of the work above returned FIX: three must-fix, ten should-fix; the removal of
+  the claim path it found complete. This entry says what holds now; the entry "The reviews of the password
+  reset" above is marked where it no longer does.
+  **What Amplify really bounds (2.61.0, read in its sources under `build/DerivedData/SourcePackages/checkouts`,
+  not run).** Of the two network preferences the app gives the plug-in, the pool's calls honour one. The retry
+  count reaches the user pool's client (`AWSCognitoAuthPlugin+Configure.swift:121-126`,
+  `RetryStrategyOptions(maxRetriesBase:)`): with the app's `1`, two tries instead of three. The request timeout
+  does not: the client's engine is `FoundationClientEngine()` (`PluginClientEngine.swift:13-17`), which builds
+  `URLSession(configuration: .default)` itself and sets no timeout on its requests
+  (`FoundationClientEngine.swift:40-43`, `ClientRuntimeFoundationBridge.swift:13-27`); the value lands in
+  `HttpClientConfiguration(connectTimeout:)` (`+Configure.swift:117-119`), which that engine never reads, and in
+  the Hosted UI's own session (`:169-181`), which the app does not have. A timeout is transient to the SDK and
+  is retried (`smithy-swift`, `DefaultRetryErrorInfoProvider.swift:46-50`). So a pool call that gets no answer
+  is URLSession's 60 s, a backoff, and 60 s again, about two minutes, and a sign-in is several calls. And the
+  caller's cancellation is not heard: every auth call runs on the plug-in's serial `TaskQueue`
+  (`AWSCognitoAuthPlugin+ClientBehavior.swift`; `Amplify/Core/Support/TaskQueue.swift:19-23`, `:41-52`), so a
+  call that left stays out until URLSession ends it and the app's next call waits behind it inside Amplify,
+  whatever the app does. The "15 s a request" of the morning was untrue. The constant is now
+  `AppConfig.Cognito.hostedUIRequestTimeout` (60, URLSession's own, so it changes nothing; Amplify's
+  initialiser needs a value) and says what reads it; no sentence or constant of the app states a bound on a
+  request to the pool. A link conditioner on a phone settles the seconds.
+  **The rule that follows (must-fix 2 and 3).** One request of the form is on its way to the pool at a time
+  (`SessionController+Slot.swift`; a request is `AuthRequest`: the step and what was typed). A step's deadline
+  (20 s) bounds the wait, not the request: past it the form is released, one popup says "Taking longer than
+  usual. There's no answer yet. Wait a moment and try again, or go back.", and a request the pool was asked
+  stays out, because nothing can end it. From there: **the same tap again joins it** (the pool is not asked a
+  second time; the caller waits under a deadline of its own and is shown the one answer when it lands; the
+  address is compared as the pool reads it); **what it answers still counts while the user stays on the step**
+  (a late sign-in signs in, a late refusal is shown, a mail is noted); **leaving the step drops the answer**, as
+  before (`dropUnansweredAttempt()`, called when the form's step is left, when the form goes away and when the
+  user chooses to browse as a guest: a late sign-in is signed out again, a late reset signs nobody in, a late
+  failure is an info line); **something else typed is another request**, which drops the first one's answer and
+  waits its turn behind it; and **a request given up while it waited its turn is never sent**: once its turn
+  comes it looks at its own cancellation before anything is asked of the pool. Before, only the sign-in looked,
+  so "Forgot password?" tapped three times across three popups was three mails once the connection came back,
+  "Set new password" a spent code sent twice more, a sign-up an account made minutes after its form was told it
+  took too long. The pause between mails is asked again when the turn comes, so a request that waited behind a
+  mail's own twin asks for no second one. A provider that opens a sheet of its own (Apple, Google, the day they
+  come) has no deadline: a person types there (`AppConfig.Auth.stepDeadline(for:)`).
+  What the form alone could act on (opening a code step) is not acted on by an answer nobody waited for; the
+  same tap again does it, by joining the request or, once it has landed, by asking anew: a reset request within
+  its pause opens the step on the code already mailed, and a sign-up is the next paragraph.
+  **The user's own sign-up, unheard (should-fix 6).** A sign-up whose answer the form did not hear (it came
+  after the release with nobody waiting, or the request was lost on its way) may have made the account. The
+  session remembers that address, and a sign-up for it that the pool refuses as taken goes on to the sign-in
+  with the password typed, which leads the user's own unconfirmed account to its code step, as the sign-in
+  always did; with another password it is only "Check your details" (an unconfirmed account cannot be reset:
+  the first password is the way in, or the wait until the address is freed). Any other taken address is still
+  the one popup.
+  **A reset that took long (should-fix 4).** The new password's deadline popup adds "If it went through, sign
+  in with your new password." (`RecoveryFailure.resetUnanswered`). While the user stays, the pool's late answer
+  signs them in; the same tap again joins it; a user who left signs in with the new password, and the sign-in
+  pays what the reset owed. (Untrue when written, true since 2026-12-25, the final look below: a reset whose
+  answer was lost had noted no debt, so that sign-in was plain.) Still as it was: a repeat after the request has landed and its sign-in failed reads
+  "That code has expired" for a code that was used; rewording that popup was not asked and is left.
+  **The owed sign-out everywhere (must-fix 1, should-fix 7 and 8).** It was never paid at a sign-out: the
+  controller ends the session on the device first, so the store was empty when the service looked for the
+  owing account in it, and the service's test used an order the app never has. The controller now names the
+  account and why the session ends (`AuthService.signOut(_ ending: SessionEnding)`), and nothing is read from
+  the store for it. By the owner's decision the debt is paid only where the user loses nothing: right after the
+  reset, before the sign-in that follows; at the account's next sign-in (sign in, sign out everywhere, sign in
+  again, one step to the user); and at the user's own sign-out. **Never at a launch**: that ended the session
+  the user was in without a word, at every launch while the pool refused. An expired session pays nothing (it
+  cannot ask the pool for anything) and still owes; an account deleted on this device has its mark struck
+  without a request, the backend ending that account's sessions itself. The mark is an unsalted SHA-256 of the
+  address, trimmed and lower-cased, with the time the debt began, under `lily.session.owedSignOuts` in
+  UserDefaults: no address and no user id in clear, in the store or in a log line, but a pseudonym, not
+  anonymous: whoever knows an address can check it against the digest. It outlives a sign-out the pool refused
+  and `-reset-session`, and goes when paid, when the account is deleted here, or 30 days after the reset, the
+  life of a refresh token. One consequence to know: a sign-out everywhere ends every session of the account,
+  those opened on purpose on other devices after the reset included (a reset on phone A whose ending failed, a
+  sign-in on phone B the next day, a sign-in on A a week later signs B out); the pool ends all or none.
+  **A late sign-in undone (should-fix 5).** It put back a snapshot of the store taken before the sign-in, which
+  wrote over a guest choice made meanwhile and wiped the marker of a sign-out that failed. It now follows the
+  present state: a guest choice is written back, and otherwise the store is as the service's own sign-out left
+  it, marker included, which the next launch finishes.
+  **Smaller.** The pause between mails is kept per kind and address, so asking for another address's mail does
+  not free the first (9). "within a day" reads "in about a day" in seven languages, the Polish and Portuguese
+  "with it" name the e-mail (10; rose frees an address 24 to 25 hours after its sign-up, and **its sweep is
+  `dryRun: true` today**: the sentence is true only once rose deletes). White space at a password's ends is
+  judged as the pool does, the ASCII kind, so a password that ends in a no-break space can still be typed at
+  sign-in; the longest password is counted in UTF-16 units and no longer said to be "as it travels" (13). The
+  code step's announcement is posted at high priority (13). The mock's stalled code stays out for 120 s
+  whatever its caller does and then fails as a lost connection, as a call Amplify has sent.
+  **Tests.** `SessionControllerRequestQueueTests` and `SessionControllerOwedSignOutTests` run the controller
+  over the real `CognitoAuthService` and a scripted client that holds a call and answers it whatever became of
+  its caller (`PoolSessionHarness`), so "never sent" and "paid at the sign-out" are what the client saw;
+  `SessionControllerDeadlineTests` was rewritten for the rule; additions to `SessionControllerTakenAddressTests`,
+  `SessionControllerConfirmationTests`, `CognitoAuthServiceOwedSignOutTests`,
+  `EmailSignInViewModelTests` (the page), `MockAuthServiceResetTests`, `CredentialsValidatorTests` and
+  `PasswordRuleRowInkTests`. Each must-fix's tests were seen red with its fix taken out
+  (`build/results/y4f3a-red-without-the-fixes.log`). The runs are in `build-test-and-simulator.md`, same date.
+  **Only a phone against the real pool settles:** the seconds from the first popup until a second tap is
+  really sent, with a link conditioner; that a wrong password on an unconfirmed account reads "Check your
+  details" and never the code step; sign in, sign out everywhere, sign in, in a row in Amplify, and the other
+  device's "Session expired" within the hour; a password with a trailing no-break space; whether the
+  announcement is heard.
+- **`Retry-After` is read as whole seconds, a week at most (2026-12-24, the evening; the third look at the date
+  limits, `fix/part1-lily-review3-core.md` item 2, under the review folder).** The client read the header as any
+  `Double`, and the app computes with the number: `RoundedWait` turned it into minutes and hours through `Int`,
+  the lost race's log line and the composers' countdowns did the same, so `Retry-After: inf`, `1e30` or a long
+  run of digits was a crash a server (or anything answering in its place) could cause with one header.
+  `APIError.retryAfterSeconds(_:)` now takes ASCII digits alone, as the header's delta-seconds are, no further
+  than `AppConfig.Waits.longest` (a week, more than any cap of the backend's); a sign, a fraction, an exponent,
+  a date, a number past the week and an empty value are no header, so a 429 falls back to the screen's own
+  pause and a `TRY_AGAIN` is the plain lost race. Beyond the parse, `RoundedWait(seconds:)` is total (no wait,
+  a negative and NaN are a moment; infinity and anything past the last step are tomorrow), and
+  `LostRace.attemptTwice` sits a wait out only when it lies in `0...tryAgainLaterMaxWait`.
+  `RetryAfterHeaderTests` (the parse, and the client over the wire for a 429 and a `TRY_AGAIN`),
+  `RoundedWaitTests.everyNumberAnswersAStep`, `RateLimitCopyTests.aWaitNoIntegerHoldsStillHasItsCopy`,
+  `LostRaceTests.aWaitThatIsNoneFailsTheWriteWithoutWaiting`.
+- **The final look: a reset whose answer is lost owes too (2026-12-25; `fix/part1-lily-review4-signin.md` in the
+  review folder, its one must-fix).** The debt of a sign-out everywhere was written only after the pool's call
+  returned. It throws although the pool took the password whenever the first try's answer is lost: the SDK
+  repeats a request that timed out, and the repeat of one that landed is told the code has expired, or times
+  out too; a process killed while the request is out is the same case. Nothing was owed then, and the popup of
+  a reset that took long sends the user to a sign-in, which found no debt and was plain: whoever held the old
+  password kept a refresh token for up to 30 days. `CognitoAuthService.confirmResetPassword` now notes the debt
+  **before** the pool is asked and takes it back only when the refusal proves no password was set
+  (`CognitoClientError.provesNoPasswordWasSet`: a code that did not match, an unknown address, a password or a
+  parameter the pool refused, a limit), and then to what the account owed before the request: an older debt
+  stays, with the date it began, whatever this attempt answers. `.network`, an expired or spent code and every
+  failure whose outcome is unknown keep it. A debt kept in vain costs one sign-out everywhere at that
+  account's next sign-in or sign-out here, the price the owner accepted for one. Tests, over the real service
+  (`SessionControllerLostResetTests`): `.network`, `.codeExpired` and an unreadable failure from the reset,
+  then a sign-in whose client calls end `signIn, signOutEverywhere, signIn`; the five refusals leave no debt;
+  a mismatched code leaves an older debt in place; the debt is on the device while the request is out. Seen
+  red: with the debt noted after the call, as it was, the three lost answers and the debt-before-the-call test
+  fail; with nothing taken back, the five refusals; with the debt struck outright on a refusal, the older
+  debt (`build/results/y5-red-{a,b,c}.log`). One test more pins that a repeat with a corrected address is
+  another request and is not joined to the first (`SessionControllerRequestQueueTests`).

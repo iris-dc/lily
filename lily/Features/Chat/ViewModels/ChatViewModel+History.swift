@@ -27,6 +27,8 @@ extension ChatViewModel {
             historyLoadFailed = Self.leavesRoomReadable(error)
             report(error, during: "Loading messages")
         }
+        // What the page brought may be a message a failed bubble still stands for.
+        await retireLandedBubbles()
     }
 
     /// Try again is worth offering unless the screen left (a cancellation) or the page ended the room's access

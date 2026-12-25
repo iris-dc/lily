@@ -1862,3 +1862,135 @@ and the decisions, `judge-folds.md`, `judge-request-sheet.md`, `review-request-s
   photos of one colour fused in the people stack (the screenshot judge's finding); `AvatarCircle` draws
   `Opacity.photoRim` white at a hairline over a photo, the way glass's own edge parts initials circles. Not a
   dark rim: that read as a black outline when it was tried on initials.
+
+## 2026-12-23: a text action on a line of text, the shared tap room, a popup whose words shrink (the last taken back the same day)
+
+From the password reset's rework (`auth-and-backend.md`, same date, "The owner's decision"; the judge's read of
+the first capture is `fix/y3-shots/JUDGE.md` under
+`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/`). Nothing is committed by this entry.
+
+- **A text action that stands on a line of text: `lilyLineTextButton(font:color:roomOffset:)`.** The owner put
+  "Forgot password?" on the password's rule line and asked that it add no height. `lilyTextButton` gives its
+  label a 44 pt frame, which is what made a row of it; the line button's label is as high as its words, at the
+  size of the line it stands on, in ink, and its 44 pt of tap room is behind the words, outside the layout.
+  `roomOffset` moves the room down where the line stands nearer what is over it than what is under it (the
+  sign-in step: 6 pt, `signInRuleActionRoomOffset`). Use it where an action shares a line with text; a text
+  action on a row of its own stays `lilyTextButton`.
+- **One tap room: `ControlTapRoom`.** The clear 44 x 44 pt shape that presses a control drawn smaller than a
+  finger was `CardButtonStyle`'s own (2026-12-13); it is one view now, behind a card's capsules and circles and
+  behind the line button. XCUITest reports such a button's frame as its room and lists the room though it is
+  hidden from assistive technology: a walk reads the drawn label through `drawnFrame(ofCardControl:)` (renamed `drawnFrame(ofRoomedControl:)` 2026-12-24).
+- **The error popup's words shrink before any is cut (taken back 2026-12-23, the same day; the next bullet)**
+  (`ErrorPopup`, `DesignTokens.Layout.popupTextMinimumScale`, 0.6). At the largest type size the popups of the reset lost their advice (the judge's S7: "That code didn't
+  match" with half its body, "Email already in use" with none of "Sign in, or reset your password"). The title
+  and body share the scale factor; at the default size nothing changes. Seen whole at AX XXXL in
+  `fix/y3-shots-2/ax-xxxl/small-05-reset-refused-code.png` and `small-09-taken-address.png` (two popups, on the
+  iPhone simulator; no other popup was looked at at that size).
+- **The shared popup is as it was; why its words are cut at the largest type sizes, for the owner (2026-12-23).**
+  The second judge read the shrunk popups: every word shows, but the title and the body are drawn at two sizes
+  (the body at about 0.6) in a column half the popup wide, and the two popups of one flow look like two
+  components. The change was in the component every screen shows, which was settled by eye, so it is out again:
+  `ErrorPopup.swift` and `DesignTokens.swift` are as at `0e042bd`. The cause, read from the view and seen in
+  the pictures: (1) the popup is an overlay on its presenter's content and is laid out in the room that content
+  has, which on a sheet with the keyboard up is the 470 pt or so between the sheet's top and the keyboard;
+  (2) its words stand in a column between a glyph that grows with the type size (`.title3`) and the 44 pt close
+  button, about 200 pt of a 370 pt popup at the largest size; (3) nothing in it scrolls. So at AX XXXL over a
+  keyboard a body of a dozen words needs more lines than there is room for and ends in an ellipsis; with the
+  whole screen for room (Explore's "You're offline", no keyboard) the same popup wraps whole at that size, one
+  or two words to a line. Older than the reset: the sign-up's own code step, a screen and an error of
+  `0e042bd`, is cut the same way. What would cure it is a design call on a settled component: the words under
+  the glyph and the close button at the accessibility sizes (the whole width; still short at AX XXXL over a
+  keyboard for the longer messages, by arithmetic), words that scroll inside the popup, or a largest size for
+  the popup's type. Pictures, before and after the take-back, at the default size and at AX XXXL, on the
+  sign-in sheet and on Explore: `fix/y3-shots-3/popup/` and `popup-before-take-back/` in the review folder.
+- **A text action whose label wraps keeps its lines centred** (`EmailSignInView.textButton`): "New here? Create
+  an account" takes two lines at the largest size and read as a left-set paragraph under a centred button.
+- **A caption gives way before the line it shares with a control takes a second line (2026-12-23, the
+  password's rule beside "Forgot password?"; `PasswordRuleRow`).** Measured after the second judge's read: with
+  the two side by side or stacked and nothing between, Spanish and Portuguese stacked one type size above the
+  default, where the sheet rests by the form's height, so the second line made the sheet rest 30 pt taller
+  for the sign-in step (56.6 pt over half against 26.7), which is how far it steps at the push, and put "New
+  here? Create an account" behind the keyboard's bar where it showed before (`auth-and-backend.md`, same date, has the table). Now the rule is drawn smaller first, to no
+  less than 0.7 of its size (`signInRuleMinimumScale`; the coach's grid lets a time shrink as far,
+  `slotLabelMinimumScale`), on the same baseline and in a line of the same height, with at least `Spacing.md`
+  to the action; the action is the control and is never shrunk or wrapped for it. The action takes its own
+  line only past that, and at the accessibility sizes, where the sheet is whole and nothing is shrunk for a
+  reader who chose them. How it is built: a `ViewThatFits` over the line and the stack, the rule inside a small
+  layout (`GivingWay`) whose ideal width is that fraction of the line's, so the measurement itself says whether
+  the rule's giving way is enough; the action carries `fixedSize()`, because an `HStack` short of room takes
+  it from its most flexible child, and a text button is more flexible than the layout (it wrapped to two lines
+  before the rule had given anything). Seen on the simulator in Spanish at XXL (`fix/y3-shots-3/row/` in the
+  review folder): a smaller grey caption beside the white action, one baseline. Not judged yet (when written;
+  judged 2026-12-24, met with remarks: the smallest rule pictured, Spanish at XXL, is drawn as large as the
+  same rule at the default size and reads; `fix/y3-shots-3/JUDGE.md`).
+  **2026-12-24 (review C 2, 3 and 10): the caption steps down, in whole points, to a floor in points, and is
+  never cut.** The layout above let the text system shrink the caption by a ratio (`minimumScaleFactor`), and
+  two things followed that no test could see: at the ratio's floor a line set smaller is a little wider than
+  the ratio of its width (the system font is tracked looser at small sizes), so a caption granted between 0.70
+  and about 0.74 of its width could end in an ellipsis; and on a 320 pt screen (Display Zoom) the ratio alone
+  set the caption at about 9 pt at the default size. Now the row is a `ViewThatFits` over the line with the
+  caption at its own size, the same line at each whole point below it down to `max(0.7 of the size, 11 pt)`
+  (11 pt is the smallest size any text style is set at), and the stack; in each line the caption is as wide as
+  its words (`fixedSize()`), so a candidate that does not fit is passed over, never squeezed. `GivingWay` is
+  gone. What a reader sees is unchanged where the old layout was sound: the caption a point or a few smaller
+  beside a full-size action, on its baseline, the line as high as before. The rule for the next such row: step
+  the font, do not scale the text; give the floor in points as well as in a ratio; and prove the text whole by
+  reading it off a picture (`PasswordRuleRowInkTests`), since a height cannot tell a cut line from a whole one.
+  At the accessibility sizes nothing steps down, so the action takes its own line as soon as the whole caption
+  does not fit beside it (on an iPad's column it may still fit at AX1 and AX2).
+- **The reset step's word on a missing code stays under its actions (2026-12-24, review C 13: tried the other
+  way, measured, left).** The line ("No code? Check the address...") is the column's footnote and the step opens
+  with the number pad over it. Review C asked whether it should stand under the subtitle, since it is the only
+  word for someone whose code will never come. Built that way and shot at the default size on the 402 x 874 pt
+  simulator, its three lines put the fields 60 pt lower and both text actions under the pad: "Resend code" at
+  566 to 610 pt and "Back to sign in" at 610 to 654 against a pad from 583, where they stand over it now (the
+  resend at 506 to 550, the way back at 551 to 595 with its words clear of the pad). A page that opens with
+  neither way on in sight, to show a line most readers never need, is the worse trade: the line stays where it
+  was, reached by scrolling and read by VoiceOver, and the sign-up's popup now tells the same reader that an
+  unfinished sign-up frees its address within a day. The other placement's picture and numbers are in
+  `fix/y4f1-proofs/c13-moved-up-default/` in the review folder, for the owner's eye. The same shot showed a slip
+  of the day's own: a rule row with no action had lost its width and stood centred; it fills its width with the
+  rule leading again, and a hosted test reads that off a picture.
+- **A wait is shown on the control it holds (2026-12-24, review B 9).** "Resend code" is disabled for 30 s
+  after a mail was asked for and its label counts the wait ("Resend code in 27s"), drawn again each second
+  from the view's own task, as the chat's composer and the coach's hello count their cooldowns
+  (`cooldownSeconds`, `AppBranding.Chat.slowDown(seconds:)`); nothing spins and no second line is added.
+- **A step that takes long says so and stays (2026-12-24, the evening; the third look at the sign-in round,
+  `auth-and-backend.md`, same date).** The popup of a step past its 20 s deadline reads "Taking longer than
+  usual" over "There's no answer yet. Wait a moment and try again, or go back." It read "That took too long.
+  Check your connection and try again.", which named an end and a cause the app does not know: the request is
+  still on its way, the pool may answer yet, and the same tap again waits for that answer instead of sending
+  a second request. On the reset step the body adds "If it went through, sign in with your new password."
+  Nothing spins while the request is out with nobody waiting: the form is free, and the answer that comes signs
+  in or shows its own popup.
+- **The rule's longer lines beside "Forgot password?" (2026-12-24, the evening; review 3, item 13).** While a
+  typed password has a space at an end or is over 256 characters, the rule's line says so ("No spaces at the
+  start or end", "At most 256 characters") in place of the length's, and both are longer.
+  `PasswordRuleRowInkTests` now reads them off pictures of the row too, in seven languages, four type sizes
+  and six widths. Drawn whole everywhere. At the default size the row stays one line on every phone from
+  375 pt up in six languages. In Spanish it does not: the line about spaces puts the action under the rule on
+  phones up to 402 pt wide, the line about the longest password on a 375 pt one, so a space typed at an end of
+  the password there makes the sign-in row two lines until it is removed. On the 320 pt screen at the largest
+  size short of the accessibility ones the line about spaces is wider than the column in every language but
+  English and takes two lines of its own above the action, at its full size. Not seen on a simulator: a row
+  that changes height while typing is the rule row's own layout, pinned by its tests, not a new screen.
+- **A popup stays up as long as its words need (2026-12-25; the judge of the reset-deadline popup's pictures,
+  `fix/y4-popups/JUDGE.md` in the review folder, remark 1: NOT MET on reading time alone).** Every popup faded
+  after 4 s whatever it said. The message of a new password that had no answer in time is the longest of the
+  app: 26 words in Russian, 29 in Spanish as pictured (32 since its last sentence was reworded), 27 in English,
+  where the next longest has 22 and the median is 11. The judge's count: at 250 words a minute it takes 6.2 s,
+  7.0 s and 6.5 s to read, at 200 words a minute 7.8 s, 8.7 s and 8.1 s, and with a second to notice a card
+  that slides in at the top while the eyes are on the button, 8 to 10 s; in 4 s a reader gets through 13 to 17
+  words and never begins the last sentence, "sign in with your new password", which is the one that says what
+  to do. So the delay is the message's own: `ErrorCenter.autoDismissDelay(for:)` answers the 4 s as the floor,
+  the message's words (title and body, as localized) at three words a second beyond that, and 10 s as the
+  ceiling (`AppConfig.ErrorPopup.readingWordsPerSecond`, `longestAutoDismissDelay`). A message of up to twelve
+  words keeps exactly 4 s, so the median popup is as it was; the reset-deadline message stays 8.7 s in Russian,
+  9.0 s in English, 8.0 s in Polish (its shortest, 24 words) and the ceiling's 10 s in Spanish, French and
+  Portuguese; the plain deadline message stays 5.3 to 7 s. The pace is three words a second and not the 3.5
+  first proposed: at 3.5 the Russian message would stay 7.4 s and the Polish 6.9 s, under the judge's eight.
+  It is a rule of the popup, not of this message: the twelve other messages over sixteen words gain by it too.
+  `-hold-popups` still means no timer at all. The card's drawing is untouched: `ErrorPopup.swift` changed in the
+  one line that asks for the delay, and the cut at the largest text size the judge also names (remark 2) is
+  the older defect, scheduled elsewhere. Evidence: `lilyTests/Errors/ErrorPopupDelayTests.swift`; not timed on
+  a simulator.

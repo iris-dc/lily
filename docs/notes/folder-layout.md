@@ -192,6 +192,8 @@ lily/
                  (CalendarDraft, what that editor is filled in with for a new event; 2026-12-11); beside the folders
                  FileManager+RemoveIfPresent (remove when
                  there, nothing when not, throw when refused); Calendar+NextFullHour (the forms' proposed start, a date on the hour kept);
+                 ClosedRange+Holding (a range widened to a value: what a picker is given, so its row shows the
+                 time the draft holds; 2026-12-24);
                  TimeInterval+Units (the minute, the hour and the day a fixture or config date is built from);
                  LRUFiles (the file work of a cache directory whose least recently used files go first: write, copy,
                  touch, list and evict, free of any actor; out of the chat's DiskAttachmentCache and shared with the
@@ -367,7 +369,8 @@ lily/
                  + Models since 2026-12-05);
                  since 2026-12-03 SignInSheet (the stack, Close and the detents) over SignInOptionsScreen (the title and the provider
                  buttons as a page, which the guest's profile pushes too), and EmailSignInView (+ Agreement: the footnote, whose links
-                 push the legal documents over the form); Models/SignInFormFit (what the email form needs of the
+                 push the legal documents over the form; + Fields since 2026-12-23: the code's boxes, the email and the password,
+                 drawn by what a step holds, the password reset's steps among them); Models/SignInFormFit (what the email form needs of the
                  resting sheet: its column's height and the insets around a page, and the height at which the
                  sheet shows the whole column; 2026-12-05)
     Shell/       MainTabView (TabView(selection:) over AppTab: Home, Explore, Coaches (since 2026-12-06), Chats; the unread badge on Chats; mounts the profile
@@ -1888,7 +1891,7 @@ hold: `lilyTests/App/AppDependenciesRequestSentTests.swift`, `lilyTests/Coaches/
 `CoachScheduleRequestTests.swift` and `OfferChangedTests.swift`,
 `lilyUITests/LilyCoachBookingTests+NewTime.swift`. UI test files, new: `LilySmokeTests+TypeChips.swift` (the
 sport chips are one height at the largest text size) and the helper `LilyUITestCase+CardControls.swift`
-(`drawnFrame(ofCardControl:)`, `tapJustOver(cardControl:by:)`). `scripts/ci.sh` did not change.
+(`drawnFrame(ofCardControl:)` (renamed `drawnFrame(ofRoomedControl:)` 2026-12-24), `tapJustOver(cardControl:by:)`). `scripts/ci.sh` did not change.
 Verification: the round's gate of 2026-12-15, recorded in `build-test-and-simulator.md`
 
 **The same round after its last fix wave (2026-12-15; the why in `design-and-ui.md`, `events.md`, `groups.md`,
@@ -2043,3 +2046,125 @@ copy; the why in `photos.md`). New under `lily/Core/Media/`: `Models/PhotoZoom.s
 report joined `Features/Groups/Models/Report.swift` and the files that already drew a person's profile and a
 coach's page. Test files, new: `lilyTests/Media/PhotoZoomTests.swift`, `PhotoReportTests.swift` and
 `PhotoPrivacyTests.swift`.
+
+**The first fixes of the 2026-12-22 review (2026-12-23; the why in `build-test-and-simulator.md`, `chat.md` and
+`auth-and-backend.md`, same date).** New under `lily/`: `Config/AppConfig+TestHost.swift` (the mark of a process
+that hosts the unit tests), `Config/AppConfig+Decoding.swift` (the name of the decoder's note of dropped rows) and
+`Core/Networking/Models/LossyRows.swift` (`LossyRows`, `DroppedRow`, `DroppedRows`, `BareRowList`,
+`decodeRows(_:forKey:)`: a list read row by row). Test files, new: `lilyTests/App/LilyAppHostTests.swift`,
+`lilyTests/Networking/LossyRowsTests.swift` and `lilyTests/Support/VideoFiles.swift` (a camera's clip written in
+the test, and the personal metadata a video file carries).
+
+**The password reset, below the screens (2026-12-23; the why in `auth-and-backend.md`, same date).** New under
+`lily/`: `Core/Auth/SessionController+PasswordReset.swift` (asking for a reset, confirming it, a sign-up for an
+address that has an account, and the code of one that was signed up before), `Core/Auth/Models/
+PasswordResetOutcome.swift`, `Core/Errors/RecoveryFailure.swift` with its copy in `Core/Errors/
+ErrorMessageMapper+Recovery.swift`, `Config/AppBranding+PasswordReset.swift` (the reset's copy on the email form)
+and `Config/AppConfig+MockAuth.swift` (the mock's expired code and its two scripted addresses). No view is new: the
+screens are the next step's. Test files, new: `lilyTests/Auth/AmplifyErrorMappingTests.swift` (the one test file
+that imports Amplify), `CognitoAuthServiceResetTests.swift`, `MockAuthServiceResetTests.swift`,
+`SessionControllerPasswordResetTests.swift` with `SessionControllerPasswordResetConfirmTests.swift`,
+`SessionControllerExistingAccountTests.swift`, `lilyTests/SignIn/EmailSignInViewModelResetTests.swift` and
+`EmailSignInViewModelExistingAccountTests.swift` (the two `...ExistingAccount...` files were deleted 2026-12-24
+with the claim path, below); `lilyTests/Support/FakeAuthService.swift` holds the scripted
+auth service, moved out of `TestDoubles.swift`, which was at its length.
+
+**The password reset's screens (2026-12-23; the why in `auth-and-backend.md`, same date).** New under `lily/`:
+`Features/SignIn/Views/EmailSignInView+Fields.swift` (the email form's fields, drawn by what a step holds: the
+code's boxes, the email, the password with its rule; moved out of `EmailSignInView.swift`, which was at its
+length, with `firstTapGrowsTheSheet`). Test files, new: `lilyTests/SignIn/EmailSignInViewModelPageTests.swift`
+(when the page is held, and the reset step's footnote) and, in the UI class `LilySignInTests`,
+`lilyUITests/LilySignInTests+Reset.swift` (the reset's walks, and `AuthIDs`: the form's identifiers and the mock
+pool's codes and addresses, mirrored by hand) and `lilyUITests/LilySignInTests+ExistingAccount.swift` (a sign-up
+for an address that has an account; deleted 2026-12-24, `LilySignInTests+TakenAddress.swift` replaces it, below).
+
+**"Forgot password?" on the rule's line, and the cap on upcoming events (2026-12-23; the why in
+`auth-and-backend.md`, `design-and-ui.md` and `events.md`, same date).** New under `lily/`:
+`Core/UI/Components/ControlTapRoom.swift` (a full control's tap room behind a control drawn smaller than a
+finger, taking no room in the layout; a card's controls and the line text button share it) and
+`Features/SignIn/Views/PasswordRuleRow.swift` (the password's rule with the step's action trailing on its line
+while both fit, under it where they do not; since 2026-12-24 the rule gives way first, through the file's own
+small layout `GivingWay`). `lilyLineTextButton(font:color:roomOffset:)` and its style are in
+`Core/UI/Components/ButtonModifiers.swift`. Test files, new: `lilyTests/SignIn/PasswordRuleRowTests.swift` (the
+line's height with and without the action in the seven languages, the largest type size, the turn by what fits)
+and `lilyTests/Events/MockEventRepositoryCapTests.swift` (the mock's cap on upcoming events hosted).
+
+**The backend's window for dates, and a failed bubble's second upload (2026-12-23; the why in `events.md`,
+`tournaments.md` and `chat.md`, same date).** New under `lily/`: `Config/AppConfig+TimeWindow.swift` (how far
+from now an instant for a game, a tournament or a match may lie: the backend's two values and the forms' own),
+`Core/Validation/InstantWindow.swift` (the one type that reads them: the ends, whether an instant is admitted,
+and an instant kept because it is the stored one), `Features/Chat/ViewModels/ChatViewModel+UploadAgain.swift`
+(what a send does once the backend no longer holds its uploads) and
+`Features/Chat/ViewModels/AttachmentComposerModel+UploadAgain.swift` (an unsent message's files put into the
+bucket again under new tickets). Test files, new: `lilyTests/Validation/InstantWindowTests.swift`,
+`lilyTests/Events/EventDraftWindowTests.swift` and `MockEventRepositoryWindowTests.swift`,
+`lilyTests/Tournaments/TournamentDraftWindowTests.swift` and `MockTournamentWindowTests.swift`,
+`lilyTests/Chat/ChatViewModelUploadAgainTests.swift`, `AttachmentUploadAgainTests.swift` and
+`MockChatRepositoryUploadExpiryTests.swift` (an extension of `MockChatRepositoryTests`).
+
+**The reviews of the password reset, and the claim of an address removed (2026-12-24; the why in
+`auth-and-backend.md`, same date).** New under `lily/`: `Core/Auth/SessionController+Attempts.swift` (what an
+attempt does once the pool has answered: the sign-in and the undoing of one that landed after it was given up,
+the levelled report, the deadline's popup, the pause between two mails; the slot and its deadline stay in the
+main file); `Core/Auth/Implementations/CognitoAuthService+OwedSignOut.swift` (the sign-out everywhere a
+password reset owes: noted, tried at the reset, the next sign-in, a launch and a sign-out, struck when it
+lands) and `CognitoClientError+AppError.swift` (what the pool's refusals mean per call; they were at the foot
+of `CognitoAuthService.swift`); `Core/Auth/Models/AuthMail.swift` (the two mails of the form, and one that was
+asked for), `CodeResendOutcome.swift` and `SignOutVerdict.swift` (a sign-out's result on plain values);
+`Config/AppConfig+AuthSteps.swift` (the step's deadline, the pause between mails, the pool's longest password,
+its request timeout and retry, a refresh token's life, the web ACL's mark, the store's key for owed
+sign-outs). `Features/SignIn/Views/PasswordRuleRow.swift` no longer holds a layout of its own (`GivingWay`
+is gone: the rule steps down through `ViewThatFits`). Removed from `lily/`: nothing as a file; the claim
+path's functions left `SessionController+PasswordReset.swift`, `EmailSignInViewModel.swift`,
+`MockAuthService.swift` and `AppConfig+MockAuth.swift`. Test files, new:
+`lilyTests/Auth/SessionControllerTakenAddressTests.swift` (it replaces
+`SessionControllerExistingAccountTests.swift`, deleted), `SessionControllerDeadlineTests.swift`,
+`CognitoAuthServiceOwedSignOutTests.swift`, `lilyTests/SignIn/EmailSignInViewModelStepsTests.swift` (it
+replaces `EmailSignInViewModelExistingAccountTests.swift`, deleted) and `PasswordRuleRowInkTests.swift` (the
+rule read off a picture of its row); `SignOutVerdictTests` stands in `AmplifyErrorMappingTests.swift`. UI:
+`lilyUITests/AuthIDs.swift` (the email form's identifiers and the mock's codes and address, the one source
+for every walk; it was an enum in `LilySignInTests+Reset.swift`) and `LilySignInTests+TakenAddress.swift` (it
+replaces `LilySignInTests+ExistingAccount.swift`, deleted); `tapOverTheKeyboard(_:)` is in
+`LilyUITestCase+Hittability.swift` and `drawnFrame(ofRoomedControl:)` in `LilyUITestCase+CardControls.swift`
+(it was `drawnFrame(ofCardControl:)`). `scripts/ci.sh`: `UI_SHARDS` regrouped, nine shards as before (ten since
+the third look of the same day, below).
+
+**The reviews of the first fixes (2026-12-24; the why in `chat.md`, `events.md`, `tournaments.md` and
+`auth-and-backend.md`, same date).** New under `lily/`: `Config/AppConfig+Waits.swift` (the steps a wait is
+rounded up to) and `Config/AppBranding+Waits.swift` (its sentences), `Core/System/RoundedWait.swift` (a wait
+in seconds as a person plans by it) and `Features/Chat/State/UnsentFiles.swift` (the folder of attachment
+files not sent yet, and its sweep). Test files, new: `lilyTests/System/RoundedWaitTests.swift`,
+`lilyTests/Errors/RateLimitCopyTests.swift`, `lilyTests/Chat/ChatViewModelDeadEndTests.swift`,
+`ChatViewModelHeldSendTests.swift`, `ChatViewModelOverMockTests.swift` (the view model over the mock world's
+repository and bucket), `ChatViewModelUploadAgainRunTests.swift` (an upload made again while it runs; split
+from `ChatViewModelUploadAgainTests.swift`, which was at its length), `UnsentFilesTests.swift` and
+`lilyTests/Tournaments/CreateTournamentAllowanceTests.swift`.
+
+**The third look at the sign-in round (2026-12-24, the evening; the why in `auth-and-backend.md`, same date).**
+New under `lily/`: `Core/Auth/SessionController+Slot.swift` (the one authentication slot and the request
+behind it: `authenticating`, the join, the turn's wait, the release at the deadline, `dropUnansweredAttempt`;
+moved out of `SessionController.swift` and rewritten), `Core/Auth/Models/AuthRequest.swift` (a request of the
+email form by its step and what was typed, and `AuthFlight`, one that has not ended) and
+`Core/Auth/Models/SessionEnding.swift` (why a session ends at the pool, for the sign-out everywhere a reset
+owes). `AuthService.signOut` takes that ending. Test files, new:
+`lilyTests/Auth/SessionControllerRequestQueueTests.swift` (what reaches the pool's client when its calls take
+long) and `SessionControllerOwedSignOutTests.swift` (the owed sign-out through the controller), both on
+`PoolSessionHarness` in `lilyTests/Support/AuthDoubles.swift` (the controller over the real service, a
+scripted client and one store); `SessionHarness` and it share `SessionStand` in `TestDoubles.swift`.
+`scripts/ci.sh`: `UI_SHARDS` holds ten shards, and `.github/workflows/ci.yml` names the tenth.
+
+**The last polish of the date limits and the chat bubble (2026-12-24, the evening; the why in `chat.md`,
+`tournaments.md`, `events.md` and `auth-and-backend.md`, same date).** New under `lily/`:
+`Core/System/ClosedRange+Holding.swift`. Test files, new: `lilyTests/Networking/RetryAfterHeaderTests.swift`,
+`lilyTests/System/ClosedRangeHoldingTests.swift`, `lilyTests/Chat/ChatViewModelLandedBubbleTests.swift`,
+`lilyTests/Chat/ProgressRingInkTests.swift`, `lilyTests/Chat/PendingBubbleHintInkTests.swift`,
+`lilyTests/Tournaments/TournamentScheduleFieldsTests.swift`,
+`lilyTests/Events/EventDateHintTests.swift`; in `lilyTests/Support`, `WindowStand.swift` (a view stood in a
+window of the host's scene, for reading the UIKit views under it) and `Picture.swift` (a picture's pixels: ink
+width, where each line of ink ends, the colour at a point, where two pictures differ).
+
+**The final look (2026-12-25; the why in `auth-and-backend.md` and `design-and-ui.md`, same date).** New under
+`lily/`: `Config/AppConfig+ErrorPopup.swift` (the reading pace and the ceiling of the popup's own delay, beside
+`autoDismissDelay`, which stays in `AppConfig.swift`). Test files, new:
+`lilyTests/Auth/SessionControllerLostResetTests.swift` (a reset whose answer is lost still owes the sign-out
+everywhere) and `lilyTests/Errors/ErrorPopupDelayTests.swift` (how long a popup stays, by its words).

@@ -15,6 +15,13 @@ nonisolated extension ErrorMessageMapper {
             ErrorMessage(title: localized("Message not found"), body: localized("This message was already deleted."))
         case .replyTargetNotFound:
             ErrorMessage(title: localized("That message is gone"), body: localized("It was deleted before your reply was sent."))
+        // The one write that earns it is a send whose attachment an earlier request of the same send still holds;
+        // the title agrees with the bubble's own "Not sent".
+        case .tryAgainLater(let retryAfter):
+            ErrorMessage(title: localized("Not sent yet"), body: [
+                localized("An earlier try is still going through."),
+                AppBranding.Waits.tryAgain(after: retryAfter)
+            ].joined(separator: " "))
         default:
             pollAndPinMessage(for: error)
         }
@@ -24,7 +31,10 @@ nonisolated extension ErrorMessageMapper {
         switch error {
         case .attachmentNotFound:
             ErrorMessage(title: localized("Attachment missing"),
-                         body: localized("The upload didn't finish. Remove it and add it again."))
+                         body: localized("The upload is no longer there. Tap the message to upload it again."))
+        case .attachmentFilesGone:
+            ErrorMessage(title: localized("Attachment missing"),
+                         body: localized("It is no longer on this device. Delete the message and send it again."))
         case .attachmentTooLarge(let caps):
             ErrorMessage(title: localized("That's too big"), body: attachmentCapsBody(caps))
         case .attachmentTypeNotAllowed:

@@ -8,7 +8,9 @@ nonisolated enum MockAuthBehavior: Equatable, Sendable {
     case requireConfirmation(code: String)
 }
 
-/// Stand-in for Cognito. Simulates latency and persists a fake session the way Amplify keeps tokens.
+/// Stand-in for Cognito. Simulates latency and persists a fake session the way Amplify keeps tokens. It keeps the
+/// pool's rules for a sign-up that waits for its code, for a password reset and for an address that has an account
+/// (`AppConfig.Auth.mockTakenEmail`), in memory for the process, so they can be walked without a pool.
 final class MockAuthService: AuthService {
     private let behavior: MockAuthBehavior
     private let delay: Duration
@@ -16,6 +18,13 @@ final class MockAuthService: AuthService {
     /// `-mock-user-id`: every sign-in yields this user, so two simulators can act as two people.
     private let userIDOverride: String?
     private let sleep: Sleep
+    /// The passwords the mock holds, by address: of a sign-up that was asked for a code, and those a reset set.
+    /// An address with one is signed in by no other; any password signs in an address without.
+    private var passwords: [String: String] = [:]
+    /// The addresses signed up here whose code was never entered.
+    private var awaitingConfirmation: Set<String> = []
+    /// The addresses a reset's code is out for. The code is spent when it sets a password, as the pool's is.
+    private var resetCodesOut: Set<String> = []
 
     init(behavior: MockAuthBehavior = .succeed,
          delay: Duration = AppConfig.Auth.mockSignInDelay,
@@ -34,34 +43,71 @@ final class MockAuthService: AuthService {
         return nil
     }
 
+    /// The right password of an account that never entered its code is told so, a wrong one is only wrong.
     func signIn(with provider: AuthProvider) async throws -> AuthSession {
         try await simulateNetwork()
+        if case .email(let credentials) = provider {
+            guard accepts(credentials) else { throw AppError.invalidCredentials }
+            if awaitingConfirmation.contains(Self.key(credentials.email)) { throw AppError.emailNotConfirmed }
+        }
         let session = AuthSession(user: userIDOverride.map(MockUsers.user(withID:)) ?? MockUsers.user(for: provider))
         store.save(.signedIn(session))
         return session
     }
 
+    /// An address that has an account is refused as taken, confirmed or not, as the pool refuses it.
     func signUp(email: String, password: String) async throws -> SignUpOutcome {
         try await simulateNetwork()
         guard CredentialsValidator.isValidEmail(email), CredentialsValidator.isValidPassword(password) else {
             throw AppError.invalidCredentials
         }
-        if case .requireConfirmation = behavior { return .confirmationRequired }
-        return .signedUp
+        let address = Self.key(email)
+        if isTaken(email) || passwords[address] != nil { throw AppError.emailTaken }
+        guard case .requireConfirmation = behavior else { return .signedUp }
+        passwords[address] = password
+        awaitingConfirmation.insert(address)
+        return .confirmationRequired
     }
 
     func confirmSignUp(email: String, code: String) async throws {
         try await simulateNetwork()
+        try await stallIfAsked(by: code)
+        if isConfirmed(email) { throw AppError.recovery(.alreadyConfirmed) }
         if case .requireConfirmation(let expected) = behavior, code != expected {
             throw AppError.invalidConfirmationCode
         }
+        awaitingConfirmation.remove(Self.key(email))
     }
 
     func resendConfirmationCode(email: String) async throws {
         try await simulateNetwork()
+        if isConfirmed(email) { throw AppError.recovery(.alreadyConfirmed) }
     }
 
-    func signOut() async throws {
+    /// Any address is answered as sent, like the pool: it tells nobody which addresses have an account. A code
+    /// goes out only to a confirmed one.
+    func resetPassword(email: String) async throws {
+        try await simulateNetwork()
+        let address = Self.key(email)
+        if !awaitingConfirmation.contains(address) { resetCodesOut.insert(address) }
+    }
+
+    /// The pool's answers in its order: a code past its time, one that does not match, and the right code with no
+    /// reset out for the address (never asked for, or spent), which it also calls expired. A refused password
+    /// spends nothing.
+    func confirmResetPassword(email: String, code: String, newPassword: String) async throws {
+        try await simulateNetwork()
+        try await stallIfAsked(by: code)
+        let address = Self.key(email)
+        if code == AppConfig.Auth.mockExpiredCode { throw AppError.recovery(.codeExpired) }
+        guard code == mailedCode else { throw AppError.invalidConfirmationCode }
+        guard resetCodesOut.contains(address) else { throw AppError.recovery(.codeExpired) }
+        guard CredentialsValidator.isValidPassword(newPassword) else { throw AppError.recovery(.passwordNotAccepted) }
+        resetCodesOut.remove(address)
+        passwords[address] = newPassword
+    }
+
+    func signOut(_ ending: SessionEnding) async throws {
         try await simulateNetwork()
         store.clear()
     }
@@ -69,6 +115,41 @@ final class MockAuthService: AuthService {
     private func simulateNetwork() async throws {
         if delay > .zero { try await sleep(delay) }
         if case .fail(let error) = behavior { throw error }
+    }
+
+    /// `AppConfig.Auth.mockStalledCode` is a pool behind a stalled connection, as Amplify leaves one: the call
+    /// hears no cancellation and ends by itself after `AppConfig.Auth.mockStall`, as a lost connection.
+    private func stallIfAsked(by code: String) async throws {
+        guard code == AppConfig.Auth.mockStalledCode else { return }
+        let sleep = sleep
+        await Task { try? await sleep(AppConfig.Auth.mockStall) }.value
+        throw AppError.network
+    }
+
+    /// The one code the mock's mail carries, for a confirmation and a reset alike.
+    private var mailedCode: String {
+        if case .requireConfirmation(let code) = behavior { return code }
+        return AppConfig.Auth.mockConfirmationCode
+    }
+
+    private func accepts(_ credentials: EmailCredentials) -> Bool {
+        passwords[Self.key(credentials.email)].map { $0 == credentials.password } ?? true
+    }
+
+    /// An account whose address needs no code any more: the taken one, and one the mock holds a password for
+    /// that is not waiting for its code.
+    private func isConfirmed(_ email: String) -> Bool {
+        let address = Self.key(email)
+        return isTaken(email) || (passwords[address] != nil && !awaitingConfirmation.contains(address))
+    }
+
+    private func isTaken(_ email: String) -> Bool {
+        Self.key(email) == AppConfig.Auth.mockTakenEmail
+    }
+
+    /// The pool reads an address whatever its case.
+    private static func key(_ email: String) -> String {
+        email.trimmed.lowercased()
     }
 }
 

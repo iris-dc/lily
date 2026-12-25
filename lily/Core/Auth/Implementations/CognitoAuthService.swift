@@ -1,25 +1,31 @@
 import Foundation
 
 /// `AuthService` over the Cognito user pool. Amplify holds the tokens; this keeps the signed-in user (id and email) in
-/// the `SessionStore` so a relaunch starts signed in, with no round trip before the first frame.
+/// the `SessionStore` so a relaunch starts signed in, with no round trip before the first frame. What the pool's
+/// refusals mean on each call is in `CognitoClientError+AppError.swift`; the ending of earlier sessions a password
+/// reset owes, and its repeats, in `CognitoAuthService+OwedSignOut.swift`.
 final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryReporter {
     /// Fired by the first token fetch the pool refuses as expired, once until a token comes back.
     var onSessionExpired: () -> Void = {}
     private var hasReportedExpiry = false
-    private let client: any CognitoClient
-    private let store: any SessionStore
+    /// Internal, with the store, the logger and the clock, for the owed sign-out's file.
+    let client: any CognitoClient
+    let store: any SessionStore
     private let languageCode: () -> String
-    private let logger: any Logging
+    let logger: any Logging
+    let now: () -> Date
 
-    /// `languageCode` is the app's language at the time of a sign-up or resend, for the pool's mail.
+    /// `languageCode` is the app's language at the time of a sign-up, resend or reset, for the pool's mail.
     init(client: any CognitoClient,
          store: any SessionStore,
          languageCode: @escaping () -> String,
-         logger: any Logging) {
+         logger: any Logging,
+         now: @escaping () -> Date = Date.init) {
         self.client = client
         self.store = store
         self.languageCode = languageCode
         self.logger = logger
+        self.now = now
     }
 
     func restoreSession() async throws -> AuthSession? {
@@ -30,8 +36,8 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
         if await endsLeftoverPoolSession() { return nil }
         guard await refreshTokenIsAlive() else { return nil }
         switch store.load() {
-        case .signedIn(let session):
-            return session
+        case .signedIn(let stored):
+            return stored
         case .signingOut:
             // The sign-out in flight owns the marker: it clears it when Amplify answers, or the next launch finishes it.
             logger.info(.auth, "A sign-out landed during the session check; its marker stands")
@@ -43,7 +49,11 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
 
     func signIn(with provider: AuthProvider) async throws -> AuthSession {
         guard case .email(let credentials) = provider else { throw AppError.providerUnavailable(provider: provider.kind) }
-        let step = try await mapped { try await client.signIn(username: credentials.email, password: credentials.password) }
+        var step = try await mapped { try await client.signIn(username: credentials.email, password: credentials.password) }
+        if step == .done, owesSignOutEverywhere(credentials.email) {
+            await payOwedSignOut(of: credentials.email, "at a sign-in")
+            step = try await mapped { try await client.signIn(username: credentials.email, password: credentials.password) }
+        }
         switch step {
         case .done:
             return try await loadAndCacheSession()
@@ -56,24 +66,62 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
     }
 
     func signUp(email: String, password: String) async throws -> SignUpOutcome {
-        switch try await mapped({ try await client.signUp(email: email, password: password, languageCode: languageCode()) }) {
+        let step = try await mapped(as: \.signUpError) {
+            try await client.signUp(email: email, password: password, languageCode: languageCode())
+        }
+        return switch step {
         case .done: .signedUp
         case .confirmationRequired: .confirmationRequired
         }
     }
 
     func confirmSignUp(email: String, code: String) async throws {
-        try await mapped { try await client.confirmSignUp(email: email, code: code) }
+        try await mapped(as: \.confirmationError) { try await client.confirmSignUp(email: email, code: code) }
     }
 
     func resendConfirmationCode(email: String) async throws {
-        try await mapped { try await client.resendCode(email: email, languageCode: languageCode()) }
+        try await mapped(as: \.resendError) { try await client.resendCode(email: email, languageCode: languageCode()) }
+    }
+
+    /// The pool answers "sent" for an address without an account, or without a confirmed one, while its
+    /// `preventUserExistenceErrors` is on; its two refusals for those are answered the same way here, so neither
+    /// tells which addresses are registered whatever the pool's setting. A limit, and an account in a state the
+    /// pool does not reset, are still refused as themselves.
+    func resetPassword(email: String) async throws {
+        try await mapped(as: \.passwordResetError) {
+            do {
+                try await client.resetPassword(email: email, languageCode: languageCode())
+            } catch CognitoClientError.userNotFound, CognitoClientError.invalidParameter {
+                logger.info(.auth, "Password reset asked of an address the pool mails no code to; answered as sent")
+            }
+        }
+    }
+
+    /// The ending of the account's earlier sessions is owed from the moment the request may have landed: it is
+    /// noted before the pool is asked, so an answer lost on its way and a process killed meanwhile still owe
+    /// it. Only a refusal that proves no password was set takes it back, and only to what the account owed
+    /// before this request: an older debt is never struck by a reset. An attempt given up meanwhile leaves it owed.
+    func confirmResetPassword(email: String, code: String, newPassword: String) async throws {
+        let owedBefore = signOutEverywhereOwedSince(email)
+        noteSignOutEverywhereOwed(by: email)
+        try await mapped(as: \.confirmResetError) {
+            do {
+                try await client.confirmResetPassword(email: email, code: code, newPassword: newPassword)
+            } catch let refusal as CognitoClientError where refusal.provesNoPasswordWasSet {
+                restoreSignOutEverywhereOwed(by: email, since: owedBefore)
+                throw refusal
+            }
+        }
+        guard !Task.isCancelled else { return }
+        await endEarlierSessions(email: email, password: newPassword)
     }
 
     /// The marker is cleared only once the client returned, and only while it is still there: a guest choice or a new
-    /// sign-in stored meanwhile stands.
-    func signOut() async throws {
+    /// sign-in stored meanwhile stands. What the account still owes of a password reset is settled by why the
+    /// session ends (`settleOwedSignOut(at:)`), before this device's session goes, which it does either way.
+    func signOut(_ ending: SessionEnding) async throws {
         store.save(.signingOut)
+        await settleOwedSignOut(at: ending)
         try await mapped { try await client.signOut() }
         clearPendingSignOut()
     }
@@ -176,7 +224,7 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
     /// The compensating sign-out: the pool and the app must agree on who is signed in. Its own failure is logged
     /// because it is the one line that explains a later launch's silent sign-in. Answers whether the client returned.
     @discardableResult
-    private func signOutOfPool(after step: String) async -> Bool {
+    func signOutOfPool(after step: String) async -> Bool {
         do {
             try await mapped { try await client.signOut() }
             return true
@@ -186,29 +234,20 @@ final class CognitoAuthService: AuthService, AuthTokenProvider, SessionExpiryRep
         }
     }
 
-    private func mapped<Value>(_ operation: () async throws -> Value) async throws -> Value {
+    /// `reading` is what the pool's refusals mean on this call; most calls share one table.
+    func mapped<Value>(as reading: (CognitoClientError) -> AppError = \.appError,
+                       _ operation: () async throws -> Value) async throws -> Value {
         do {
             return try await operation()
         } catch let error as CognitoClientError {
-            // `.authFailed` says nothing about why; the description is Amplify's condition text, never the user.
+            let failure = reading(error)
+            // An unnamed failure says nothing about why; these two lines are what does. A refused parameter that
+            // the call reads as an account confirmed already is an answer, not a failure.
             if case .other(let description) = error { logger.warning(.auth, "Cognito call failed: \(description)") }
-            throw error.appError
-        }
-    }
-}
-
-private extension CognitoClientError {
-    /// `preventUserExistenceErrors` is on in the pool, so a missing user already reads as "not authorized" there too.
-    var appError: AppError {
-        switch self {
-        case .notAuthorized, .userNotFound, .invalidPassword: .invalidCredentials
-        case .userNotConfirmed: .emailNotConfirmed
-        case .usernameExists: .emailTaken
-        case .codeMismatch, .codeExpired: .invalidConfirmationCode
-        case .limitExceeded: .tooManyAttempts
-        case .network: .network
-        case .sessionExpired: .sessionExpired
-        case .other: .authFailed(provider: .email)
+            if error == .invalidParameter, failure != .recovery(.alreadyConfirmed) {
+                logger.warning(.auth, "Cognito call failed: the pool refused a parameter")
+            }
+            throw failure
         }
     }
 }

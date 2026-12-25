@@ -6,6 +6,8 @@ protocol EventDraftEditing: DraftSubmitting where Issue == EventDraft.Issue {
     var draft: EventDraft { get set }
     /// The earliest start the date picker offers.
     var earliestStart: Date { get }
+    /// The latest start, and the latest finish, the date pickers offer.
+    var latestTime: Date { get }
     /// The capacities the stepper offers; a cap's floor on an edit is the people already in.
     var capacityRange: ClosedRange<Int> { get }
     /// The group the game is hosted in when the form may not change it, shown read-only.

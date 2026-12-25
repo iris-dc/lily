@@ -32,8 +32,9 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
 ## Interface
 
 - Children: [Interfaces](./Interfaces/EGM.md) (`APIClient`), [Models](./Models/EGM.md) (`APIRequest`, `APIError`,
-  `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`, and since 2026-12-22
-  `UploadTarget`), [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
+  `AppVersion`, `Page`, `NoContent`, `OptionalBody`, `WireNamedKind`, `Coordinate.queryItems`, since 2026-12-22
+  `UploadTarget`, and since 2026-12-23 `LossyRows` with `DroppedRows`, `BareRowList` and `decodeRows(_:forKey:)`:
+  a list read row by row, a row that does not decode left out and logged by the client), [Implementations](./Implementations/EGM.md) (`URLSessionAPIClient`, `APIJSONCoding`).
 - `nonisolated enum BackendErrorCode: String, CaseIterable, Sendable`: 97 cases since 2026-12-22 (the five of
   photos: `PHOTOS_DISABLED` → `.photo(.disabled)`, `PHOTO_TOO_LARGE` → `.photo(.tooLarge)`, `PHOTO_NOT_ALLOWED` →
   `.photo(.notAPicture)`, `PHOTO_NOT_FOUND` → `.photo(.notFound)`, `PHOTO_LIMIT_REACHED` → `.photo(.limitReached)`);
@@ -119,6 +120,17 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
 - `nonisolated enum ProgressDataTask`: `static func run(_ url: URL, in session: URLSession, progress: (@MainActor @Sendable (Double) -> Void)?) async throws -> (Data, URLResponse)`;
   private `TaskHandle: Sendable` over a `Mutex<State>` from `Synchronization`
   [`lily/Core/Networking/ProgressDataTask.swift:ProgressDataTask.run(_:in:progress:)`].
+- **2026-12-23, `EVENT_LIMIT`.** `BackendErrorCode.eventLimit = "EVENT_LIMIT"`
+  [`lily/Core/Networking/APIFailureMapping.swift:BackendErrorCode.eventLimit`], the enum's 98th case, mapped by
+  `appError` to `AppError.eventLimit`: Laurel's `409` on a create by an account that already hosts
+  `events.max-hosted-upcoming` (30) upcoming events, and on an edit that moves a started event ahead of now at
+  that count.
+
+- **2026-12-24.** `LostRace.attemptTwice` is unchanged in shape; it now also catches
+  `AppError.tryAgainLater` [`lily/Core/Networking/LostRace.swift:LostRace.attemptTwice`].
+
+- **2026-12-24, the last polish.** `APIError.retryAfterSeconds(_ header: String?) -> TimeInterval?` (static, `nonisolated`)
+  [`lily/Core/Networking/Models/APIError.swift:APIError.retryAfterSeconds`].
 
 ## Invariants
 
@@ -182,7 +194,8 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   packs every read of the list leaves one error line (`<endpoint> failed with status 404`) beside the
   repository's warning, though nothing failed for the caller.
 - `LostRace.attemptTwice` retries exactly once, only on `AppError.tryAgain`, after `sleep(delay)`; a second
-  `tryAgain` propagates like any refusal [`LostRace.swift:LostRace.attemptTwice`].
+  `tryAgain` propagates like any refusal [`LostRace.swift:LostRace.attemptTwice`]. (Superseded 2026-12-24:
+  it also retries once on `AppError.tryAgainLater` whose wait it sits out; the dated entries below.)
 - `WriteGate.run` wraps the work in `LostRace.attemptTwice(delay: tryAgainDelay)`, answers `true` on success; a
   cancellation (`AppError.isCancellation`) answers `false` silently; any other failure is first handed to `settling`
   (`{ _ in false }` for `run(_:_:)`), and `true` from it answers `true` with nothing logged or reported; otherwise the
@@ -239,6 +252,32 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   Foreground only either way: an upload the app is backgrounded through fails
   [`PresignedPut.swift:PresignedPut.send(_:to:over:onBytesSent:)`,
   `PresignedPut.swift:PresignedPut.makeSession(waitsForConnectivity:timeout:stall:)`].
+- **2026-12-23, `EVENT_LIMIT`.** A `409` whose body names `EVENT_LIMIT` becomes `.eventLimit` whatever the
+  route's fallback; `CreateFlow` treats it as it treats every typed refusal that does not leave the outcome
+  unknown (no lookup under the client id, the failure reported, `nil` answered), and logs the kept failure at
+  warning where the caller's `isExpected` names it, as `CreateEventViewModel` does
+  [`lily/Core/Networking/CreateFlow.swift:CreateFlow.submit`].
+
+- **2026-12-24, `Retry-After` on `TRY_AGAIN`.** `APIError.appError(fallback:)` answers
+  `.tryAgainLater(retryAfter:)` for the code `TRY_AGAIN` with a `Retry-After` above zero, `.tryAgain` without
+  one; no other code reads the header (a 429 carries its own in `.rateLimited`)
+  [`lily/Core/Networking/APIFailureMapping.swift:APIError.appError`]. `LostRace.attemptTwice` sleeps a
+  `.tryAgainLater` out once, for exactly `retryAfter`, and repeats the attempt, when `retryAfter <=
+  AppConfig.API.tryAgainLaterMaxWait`; a longer one is rethrown at once with no wait and no repeat; the repeat's
+  own failure is thrown whatever it is; `.tryAgain` keeps `delay` and one repeat. Each repeat logs one info
+  line: "<what> lost a race; retrying once" or "<what> is held by an earlier request; retrying once in <n> s"
+  [`lily/Core/Networking/LostRace.swift:LostRace.attemptTwice`]. `WriteGate.run` and `CreateFlow.submit` inherit
+  it; the chat send calls `LostRace` itself.
+
+- **2026-12-24, the last polish.** A `Retry-After` reaches the app as whole seconds or not at all: `retryAfterSeconds` answers a value
+  only for ASCII digits (surrounding spaces aside) that make a number no greater than `AppConfig.Waits.longest`;
+  a sign, a fraction, an exponent, a date, `inf`, `nan`, a run of digits no `Int` holds and an empty value are
+  `nil`, and `URLSessionAPIClient` builds `APIError.http(retryAfter:)` from it alone
+  [`lily/Core/Networking/Models/APIError.swift:APIError.retryAfterSeconds`,
+  `lily/Core/Networking/Implementations/URLSessionAPIClient.swift:URLSessionAPIClient.failure`].
+  `LostRace.attemptTwice` sits out a `tryAgainLater` only when its wait lies in
+  `0...AppConfig.API.tryAgainLaterMaxWait`; any other (longer, negative, not a number) is rethrown with no wait
+  and no repeat, and no such value is converted to an integer [`lily/Core/Networking/LostRace.swift:LostRace.attemptTwice`].
 
 ## Side Effects
 
@@ -315,3 +354,13 @@ models to [Models](./Models/EGM.md). And `BackendErrorCode` has the five codes a
   are pinned through the chat's uploader (`theSessionWaitsForConnectivityWithTheUploadTimeout`: it waits, and
   both timeouts are the chat's upload timeout); the photo uploader's own choice (no waiting, its allowance and
   its stall) is pinned by no test, since `PhotoWireTests` hands it a stubbed session.
+- **2026-12-23, `EVENT_LIMIT`.** `lilyTests/Errors/BackendErrorCodeTests` (`everyCodeMapsToItsCase` has the row,
+  `everyCodeHasItsOwnCopy` runs over it, `theEnumAndTheCodesWithoutACaseAreLaurelsList` counts 98 against Laurel's
+  105); `lilyTests/Events/CreateEventOutcomeTests.theEventLimitReachesThePopupAndKeepsTheDraft`. Passed in the
+  hosted run of 5,789 tests the same day.
+
+- **2026-12-24.** `LostRaceTests` (six new cases, the wait held by `HeldSleep`);
+  `SendFailingWithTests.aTryAgainWithRetryAfterCarriesItsWait`.
+
+- **2026-12-24, the last polish.** `RetryAfterHeaderTests` (22 hostile values, seven kept, the client over the wire for a 429 and a
+  `TRY_AGAIN`); `LostRaceTests.aWaitThatIsNoneFailsTheWriteWithoutWaiting`.

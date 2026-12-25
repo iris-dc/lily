@@ -41,7 +41,9 @@ struct EventDraftForm<Model: EventDraftEditing>: View {
                 .onSubmit { focusedField = .locationName }
                 .accessibilityIdentifier(AccessibilityIdentifiers.createTitle)
             typeChips
-            DatePicker(Copy.startsAt, selection: $viewModel.draft.startsAt, in: viewModel.earliestStart...)
+            DatePicker(Copy.startsAt,
+                       selection: $viewModel.draft.startsAt,
+                       in: (viewModel.earliestStart...viewModel.latestTime).holding(viewModel.draft.startsAt))
             EventFinishTimeControl(viewModel: viewModel)
             if viewModel.showsGroupRow {
                 HostingGroupRow(lockedGroup: viewModel.lockedGroup,
@@ -53,7 +55,7 @@ struct EventDraftForm<Model: EventDraftEditing>: View {
             Text(Copy.gameSection)
         } footer: {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                viewModel.issue(for: .titleMissing, .titleTooLong, .startsAtTooSoon, .endsBeforeStart)
+                viewModel.issue(for: .titleMissing, .titleTooLong, .startsAtTooSoon, .endsBeforeStart, .tooFarAhead)
                     .map { Text(Copy.message(for: $0)) }
                 if viewModel.explainsNoEligibleGroups {
                     Text(Copy.noEligibleGroups)

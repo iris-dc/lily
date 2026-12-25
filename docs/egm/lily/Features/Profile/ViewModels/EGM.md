@@ -175,6 +175,10 @@ the device.
   `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.remove()]`,
   `[lily/Features/Profile/ViewModels/ProfilePhotoModel.swift:ProfilePhotoModel.standInPick]`.
 
+- **2026-12-24.** `ProfileFieldViewModel.submit` logs "<subject> update failed" at warning when the failure is
+  `.rateLimited` (the hour's renames used up), else at error
+  [`lily/Features/Profile/ViewModels/ProfileFieldViewModel.swift:ProfileFieldViewModel.submit`].
+
 ## Side Effects
 
 - `ProfileStore.loadIfNeeded()` and `rename(to:)` or `updateBio(to:)` (and through them the profile routes);
@@ -223,3 +227,5 @@ the device.
   `lilyUITests/LilyProfileTests+Photo.swift` (`testAProfilePhotoIsFramedSetAndRemoved`). Not pinned: that the
   pick is still held while the upload runs (the suite reads it before and after), and the warning level of the
   update's line for an expected refusal (the one line a test counts is a fault's, at error).
+
+- **2026-12-24.** `DisplayNameViewModelTests.theHoursRenamesUsedUpIsShownAndLoggedAsAWarning`.

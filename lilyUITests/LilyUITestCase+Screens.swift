@@ -176,7 +176,7 @@ extension LilyUITestCase {
         let email = app.buttons["Continue with Email"]
         XCTAssertTrue(email.waitForExistence(timeout: 5))
         email.tap()
-        let field = app.textFields["auth-email"]
+        let field = app.textFields[AuthIDs.email]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         waitUntilHittableAndStill(field)
     }

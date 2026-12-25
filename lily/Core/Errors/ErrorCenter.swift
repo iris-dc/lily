@@ -15,7 +15,8 @@ final class ErrorCenter {
     /// Popup mounts currently on screen, in presentation order. Only the last one draws, so an error raised while a
     /// sheet is up shows once above the sheet instead of twice (again, dimmed, on the root behind it).
     private(set) var presenters: [UUID] = []
-    /// How long a popup stays before it dismisses itself; `nil` keeps it up until the user dismisses it (`-hold-popups`).
+    /// The least a popup stays before it dismisses itself; `nil` keeps it up until the user dismisses it
+    /// (`-hold-popups`). How long one message stays is `autoDismissDelay(for:)`.
     let autoDismissDelay: Duration?
     private let logger: any Logging
 
@@ -33,6 +34,15 @@ final class ErrorCenter {
 
     func report(_ error: any Error) {
         report(AppError.wrapping(error))
+    }
+
+    /// How long `presented` stays up before it dismisses itself, `nil` while popups are held: the configured
+    /// delay, which a short message fits, and for a longer one the time its words take at a reading pace, up to
+    /// a ceiling. The words are those shown, in the language they are shown in.
+    func autoDismissDelay(for presented: PresentedError) -> Duration? {
+        guard let autoDismissDelay else { return nil }
+        let reading = Duration.seconds(Double(presented.message.wordCount) / AppConfig.ErrorPopup.readingWordsPerSecond)
+        return max(autoDismissDelay, min(reading, AppConfig.ErrorPopup.longestAutoDismissDelay))
     }
 
     func dismiss(_ id: PresentedError.ID? = nil) {

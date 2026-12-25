@@ -66,11 +66,16 @@ extension MockTournamentRepository {
         return resolved(settle(settled, in: detail))
     }
 
-    /// A schedule moves no result, so the match takes its place and the table stays.
+    /// A schedule moves no result, so the match takes its place and the table stays. Like the backend, a new time
+    /// lies in its window around now (a bare `VALIDATION_FAILED` otherwise, the route's fallback here), and the
+    /// match's own time sent back as stored is kept (`InstantWindow.isKept`).
     func schedule(id: String, matchID: String, _ schedule: MatchSchedule) async throws -> TournamentMatch {
         let (detail, match) = try runningMatch(id, matchID)
         try requireOrganizer(of: detail)
         guard !match.isDecided else { throw AppError.matchNotReady }
+        guard InstantWindow.backend.admits(schedule.scheduledAt, keeping: match.scheduledAt, now: now()) else {
+            throw AppError.tournamentActionFailed
+        }
         let scheduled = match.scheduling(schedule)
         store(detail.replacing(match: scheduled))
         let outcome = schedule.isEmpty ? "schedule cleared" : "scheduled"

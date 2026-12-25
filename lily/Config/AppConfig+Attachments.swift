@@ -61,6 +61,11 @@ nonisolated extension AppConfig.Chat {
         /// How long the mock's presigned links and tickets live.
         static let mockLinkTTL: TimeInterval = .hour
         static let mockUploadTicketTTL: TimeInterval = 900
+        /// How long the mock keeps an upload no message was sent with, like the day the backend's bucket gives one.
+        static let mockUploadRetention: TimeInterval = .day
+        /// How long a request of a send holds the uploads it names in the mock, like the backend's claim: a send
+        /// that names one meanwhile is asked to come back (`TRY_AGAIN` with the seconds left).
+        static let mockClaimLife: TimeInterval = 90
         /// Scheme and host of the mock's presigned URLs; `MockAttachmentURLProtocol` answers them from the mock store.
         static let mockURLScheme = "mock"
         static let mockURLHost = "attachments"
@@ -73,6 +78,10 @@ nonisolated extension AppConfig.Chat {
         static let mockFileName = "training-plan.pdf"
         /// Under the temporary directory: a cached file is given its name and extension back here for QuickLook.
         static let previewDirectoryName = "AttachmentPreviews"
+        /// Under the temporary directory: the files of attachments not sent yet (`UnsentFiles`), and what the name
+        /// of a mock world's own such folder begins with.
+        static let unsentDirectoryName = "UnsentAttachments"
+        static let mockUnsentDirectoryPrefix = "MockUnsentAttachments-"
         /// The cache directory under `Caches/`, and how a thumbnail's file is told from the full object's.
         static let cacheDirectoryName = "Attachments"
         static let thumbnailFileSuffix = ".thumb"

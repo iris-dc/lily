@@ -283,7 +283,7 @@ extension AppError {
         switch self {
         case .tournamentNotFound, .registrationClosed, .tournamentFull, .alreadyEntered, .teamFull, .entryNotFound,
              .notOrganizer, .tournamentLocked, .notEnoughEntries, .notInMatch, .matchNotReady, .matchNotFound,
-             .drawNotAllowed, .tournamentLimit, .tournamentMembershipLimit, .tryAgain, .termsRequired:
+             .drawNotAllowed, .tournamentLimit, .tournamentMembershipLimit, .tryAgain, .tryAgainLater, .termsRequired:
             true
         default:
             false

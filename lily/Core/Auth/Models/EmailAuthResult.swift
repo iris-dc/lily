@@ -5,5 +5,8 @@ import Foundation
 nonisolated enum EmailAuthResult: Hashable, Sendable {
     case signedIn
     case confirmationRequired
+    /// A sign-up for an address that has an account already, confirmed or not (the app is not told which): the
+    /// popup said so, and the form returns to sign-in, where the password can be reset.
+    case accountExists
     case failed
 }

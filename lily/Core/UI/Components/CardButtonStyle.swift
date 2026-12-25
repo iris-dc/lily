@@ -58,13 +58,7 @@ private struct CardButtonBody: View {
                 // smaller. It belongs to the button, which assistive technology finds as one element, in the
                 // whole of its room. The circle's reaches the control beside it, a gap away, so no strip of
                 // the card is left between the two.
-                Color.clear
-                    .frame(minWidth: DesignTokens.Layout.controlHeight, minHeight: DesignTokens.Layout.controlHeight)
-                    .contentShape(.rect)
-                    .onTapGesture {
-                        if isEnabled { configuration.trigger() }
-                    }
-                    .accessibilityHidden(true)
+                ControlTapRoom(isEnabled: isEnabled, trigger: configuration.trigger)
                     .padding(.horizontal, look == .icon ? -DesignTokens.Layout.cardControlGap : 0)
             }
     }

@@ -605,3 +605,161 @@ The app ships in English (the source language and the fallback), Russian, Spanis
   locale outside the key. All of it was written by me in the registers the catalog already keeps (ru, uk, fr
   formal; es, pl informal; pt European formal) and is **owed a native read** in six languages.
 
+- **The password reset's copy (2026-12-23; the why in `auth-and-backend.md`, same date).** The catalog went from
+  1,408 to 1,424 keys: seventeen added at the tail and one removed, by a script that reads and writes the catalog
+  in its round-trip shape (kept with the step's proofs,
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/fix/y2-proofs/add-catalog-keys.py`);
+  no key that stayed changed a translation and `InfoPlist.xcstrings` is untouched.
+  **Added (17).** The errors' ten (`ErrorMessageMapper+Recovery.swift` and the taken address's new body): "That
+  code has expired", "Ask for a new code and enter that one.", "Email already confirmed", "Sign in with your
+  password, or reset it if you've forgotten it.", "Choose another password", "That password can't be used. Try a
+  different one.", "Enter your email first", "Type the email of your account, then ask for the reset again.",
+  "Couldn't reset your password" and "There's already an account with this email. Sign in, or reset your
+  password."; the form's seven (`AppBranding.PasswordReset`): "Forgot password?", "Reset your password", "Set new
+  password", "New password" and the three subtitles, each with one `%@` for the address ("If %@ has an account, we
+  sent it a code. Enter it and choose a new password.", "Your email is confirmed. We sent %@ one more code: enter
+  it and choose your password.", "%@ was signed up but never confirmed. Enter the code we just sent to confirm it's
+  yours."). None has plural variations.
+  **Removed (1).** "There's already an account with this email. Sign in instead.": the popup now names the reset
+  as well, and `ci.sh lint` refuses a key no code reads.
+  **Registers.** Written by me in the ones the catalog keeps (ru, uk, fr formal; es, pl informal; pt European
+  formal, "senha" for the password as the existing keys have it), and **owed a native read** in six languages. The
+  form's seven are read by the view model and drawn by no screen yet; the screens' step may reword them once they
+  are seen on a phone. (The screens' step reworded the three subtitles the same day, before any phone
+  saw them; the entry below.)
+
+- **The reset's screens: three subtitles reworded, one footnote added (2026-12-23; the why in
+  `auth-and-backend.md`, same date).** The catalog went from 1,424 to 1,425 keys, by a script of the same shape
+  as the one above (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/fix/y3-proofs/
+  reword-catalog-keys.py`); no key that stayed changed a translation and `InfoPlist.xcstrings` is untouched.
+  **Out (3), in (3).** Each step's subtitle is one line on what was mailed now, and the fields say what to do
+  with it: "If %@ has an account, we sent it a code." (was "... Enter it and choose a new password."), "Email
+  confirmed. We sent %@ one more code to set your password." (was "Your email is confirmed. We sent %@ one more
+  code: enter it and choose your password.") and "%@ was signed up before but never confirmed. We sent it a new
+  code." (was "%@ was signed up but never confirmed. Enter the code we just sent to confirm it's yours."). The
+  first keeps the first sentence of the translations it had; the other two are new in every language.
+  **Added (1).** The reset step's footnote (`AppBranding.PasswordReset.missingCodeHelp`): "No code? Check the
+  address. If you never finished signing up with it, sign up again."
+  **Registers.** As the catalog keeps them (ru, uk, fr formal; es, pl informal; pt European formal). The Polish
+  footnote avoids a gendered past tense ("Jeśli rejestracja z nim nie została dokończona"; "z tym adresem" since
+  the same day, the next entry); the Portuguese one
+  says "crie a conta novamente", the catalog's word for Sign up being "Criar conta"; the French one sets a
+  no-break space before its question mark, as "Vous avez déjà un compte ?" does. All four are machine-written
+  and **owed a native read** in six languages, with the seventeen of the entry above.
+- **The cap on upcoming events, and three phrases a judge stumbled on (2026-12-23; the why in `events.md` and
+  `auth-and-backend.md`, same date).** The catalog went from 1,425 to 1,427 keys, the two appended. "Too many
+  upcoming events" and "You can host at most %lld upcoming events. A place frees up once one has started or is
+  cancelled." (reworded the same day, the entry below) are the popup of `EVENT_LIMIT`; the body's number is `AppConfig.Events.maxHostedUpcoming` (30)
+  and each language carries its plural forms as the tournaments' cap does (Russian "не более 30 предстоящих
+  событий", Polish "najwyżej 30 nadchodzących wydarzeń", both pinned by
+  `LocalizedCatalogTests.theEventLimitAgreesWithItsCount`); the wording follows that sibling's in each language
+  ("Одновременно можно организовать не более…", "Puedes organizar como máximo…", "Vous pouvez organiser au
+  plus…", "Можна організувати не більше…", "Możesz organizować najwyżej…", "Você pode organizar no máximo…").
+  Three values of the password reset's copy were reworded where the judge of its screens read "with it" as
+  awkward (`fix/y3-shots/JUDGE.md`, N7, under the review's folder): the footnote's "с ним" is "с этим адресом",
+  its Ukrainian "з нею" is "з цією адресою" and its Polish "z nim" is "z tym adresem" (still no gendered past
+  tense: "Jeśli rejestracja z tym adresem nie została dokończona"); and the Polish line of an address signed up
+  before reads "został już zarejestrowany, ale nigdy nie został potwierdzony" where it read "był już
+  zarejestrowany, ale nigdy niepotwierdzony". The keys are unchanged. Not changed, for the native read: the
+  Russian catalog's mix of "email" and "почта" across the steps, the short last lines, and the English wording
+  the judge listed (N4, N6). Machine-written, **owed a native read** with the rest of the reset's copy.
+- **The `EVENT_LIMIT` sentence made true, two hints for dates, and the copy of a bubble whose uploads or files
+  are gone (2026-12-23; the why in `events.md`, `tournaments.md` and `chat.md`, same date).** The catalog went
+  from 1,427 to 1,431 keys: two out, six in, all by one script kept with the review
+  (`fix/y3g-proofs/catalog-y3g.py` under the review's folder; it asserts the round-trip shape and a second run
+  changes nothing). Out: "You can host at most %lld upcoming events. A place frees up once one has started or
+  is cancelled." and "The upload didn't finish. Remove it and add it again.". In: "You can host at most %lld
+  upcoming events. A place frees up once one of them has started." (each language's first sentence and its
+  plural forms kept as they were, the second sentence cut to the start alone: "…когда одно из них начнётся.",
+  "…cuando uno de ellos ha comenzado.", "…quand l’un d’eux a commencé.", "…коли одна з них розпочнеться.",
+  "…gdy jedno z nich się rozpocznie.", "…quando um deles começa."); "Pick a time within the next %lld years"
+  (`AppBranding.Forms.tooFarAhead(years:)`, the number `AppConfig.TimeWindow.futureYears`, 2; plural forms in
+  every language, the Slavic ones as the too-soon hint is built: "не позже чем через 2 года", "не пізніше ніж
+  через 2 роки", "nie później niż za 2 lata"); "Registration can't close that far back"; "The upload is no
+  longer there. Tap the message to upload it again."; "Not sent. The attachment is no longer on this device."
+  (the Portuguese "Não enviada", as "Not sent. Tap to retry." has it); "It is no longer on this device. Delete
+  the message and send it again." (under the existing title "Attachment missing"; the French "Elle" stands for
+  "la pièce jointe"). The words for an attachment and an upload are the catalog's own in each language.
+  `LocalizedCatalogTests.theEventLimitPromisesNoPlaceForCancelling` holds the seven sentences to naming no
+  cancelling. Machine-written, **owed a native read** with the day's other copy.
+- **The reviews of the password reset: two keys gone with the claim path, six added, five values reworded
+  (2026-12-24; the why in `auth-and-backend.md`, same date).** The catalog is 1,433 keys. Removed: "%@ was
+  signed up before but never confirmed. We sent it a new code." and "Email confirmed. We sent %@ one more code
+  to set your password." (the claim path's two subtitles), "No code? Check the address. If you never finished
+  signing up with it, sign up again." (reworded, below) and "Please wait a moment before trying again." (the
+  body of "Too many attempts" is the existing "Please try again later." now: the pool's limits last from
+  seconds to a day). Added, in the seven languages: "If its sign-up was never finished, the email frees up
+  within a day and you can sign up again." (the second sentence of "Email already in use", joined to the first
+  by a space in code; each sentence stands alone in every language); "No code? Check the address. If you never
+  finished signing up with it, it frees up within a day: sign up again then." (a multi-line literal in
+  `AppBranding+PasswordReset.swift`, which `l10n-check.py` reads as one key); "That took too long" (the title
+  of a step given up at its deadline, over the existing "Check your connection and try again."); "Resend code in
+  %llds" (the unit abbreviated and not inflected, as in "Slow down a moment. Try again in %llds."); "No spaces
+  at the start or end" and "At most %lld characters" (plural forms as "At least %lld characters" has them).
+  Reworded as review C listed: French "Mot de passe oublié ?" takes a no-break space before the question mark,
+  like the step's other French lines, so the mark cannot stand alone on a second line; "with it" for a mailbox
+  is "avec cette adresse", "con esa dirección", "com esse endereço" in the new help line; the reset's subtitle
+  says "мы отправили на него код", "ми надіслали на неї код", "wysłaliśmy na niego kod" where it said "there";
+  Portuguese "Esqueceu a senha?" for "Esqueceu-se da senha?", four characters shorter, which keeps the action
+  on the rule's line at the largest size short of the accessibility ones. The Spanish action is left as it is
+  (accepted by the review). French "sous 24 heures" stands for "within a day". Machine-written, **owed a
+  native read** with the rest of the reset's copy.
+- **The reviews of the date limits and the chat bubble: one key gone, thirteen added (2026-12-24; the why in
+  `chat.md`, `events.md`, `tournaments.md` and `auth-and-backend.md`, same date).** The catalog is 1,445 keys
+  (`fix/y4f2-proofs/catalog-y4f2.py` under the review folder; a second run changes nothing). Removed: "Too many
+  requests. Try again later.", replaced by a named wait. Added, in the seven languages: "A new time can't lie
+  that far back" (the match schedule's hint; replaced later on 2026-12-24); "Still sending" (replaced later on 2026-12-24) and "An
+  earlier try is still going through."
+  (the popup of a send an earlier request still holds); "That's the limit for now" and "You've done this as
+  often as you can for now." (a 429 whose wait is minutes or hours; the Russian, Ukrainian and Polish say it
+  without a subject, "this cannot be done more often for now", so no gender is guessed); the waits, each a
+  whole sentence joined to the one before it by a space in code: "Try again in about a minute.", "Try again in
+  about %lld minutes." and "Try again in about %lld hours." (plural forms as the other counted sentences have
+  them; the app names two at the least, so English needs no singular), "Try again in about an hour.", "Try
+  again tomorrow."; the existing "Try again in a moment." is the shortest wait's; "Not sent. You could no
+  longer write in this chat." and "Not sent. This message can't be sent as it is." (the hints of a bubble no
+  repeat can send); "Stop uploading" (the menu of a bubble whose files go up again). Machine-written, **owed
+  a native read**.
+- **The third look at the sign-in round: one key gone, three added, two reworded (2026-12-24, the evening; the
+  why in `auth-and-backend.md`, same date).** The catalog is 1,447 keys. Removed: "That took too long" (a step
+  past its deadline is not over: its request may still be on its way). Added, in the seven languages: "Taking
+  longer than usual" (the popup's title), "There's no answer yet. Wait a moment and try again, or go back."
+  (its body, which promises no time and no cause) and "If it went through, sign in with your new password."
+  (joined to that body by a space in code on the reset step alone, where the pool may have taken the password
+  before its answer was lost). Reworded: "within a day" is "in about a day" in both sentences that name the
+  pool's clean-up, since rose frees an address 24 to 25 hours after its sign-up: "примерно через сутки", "en
+  aproximadamente un día", "au bout d’un jour environ" (it read "sous 24 heures"), "приблизно за добу",
+  "mniej więcej po dobie", "ao fim de cerca de um dia". In the popup's sentence the Polish "rejestracja z nim",
+  which could read as "with the password" after the sentence before it, is "rejestracja z tym e-mailem"; the
+  Portuguese "com ele" is "com este e-mail", and "pode registar-se de novo" is "pode criar a conta de novo", as
+  the action "Criar conta" says it. Register as the rest of each language: Spanish and Polish informal, French,
+  Portuguese, Russian and Ukrainian formal. Machine-written, **owed a native read** with the rest of the
+  reset's copy. Measured in `PasswordRuleRowInkTests`: in Spanish, whose "¿Olvidaste tu contraseña?" is the
+  longest action, the rule's line about spaces has no room beside it on phones up to 402 pt wide at the default
+  size (`design-and-ui.md`, same date); a shorter Spanish line would end that and is the owner's to choose.
+- **The last polish of the date limits and the bubble: three keys gone, two added, five Ukrainian values reworded
+  (2026-12-24, the evening; the why in `chat.md` and `tournaments.md`, same date).** The catalog is 1,446 keys
+  (`fix/y4f3b-proofs/catalog-y4f3b.py` under the review folder; a second run changes nothing). Removed: "A new
+  time can't lie that far back", "Still sending", "Not sent. You could no longer write in this chat." Added:
+  "Pick a time no more than %lld hours back" (the match form's hint, plural forms as the far side's "Pick a time
+  within the next %lld years" has them; the app names 23, the form for a few in Russian, Ukrainian and Polish)
+  and "Not sent yet" (the title of a held send's popup). Reworded: the Ukrainian of the five sentences that say
+  "in a moment" read "за хвилину", in a minute, which now stood beside the rounded wait "приблизно за
+  хвилину"; they read "за мить" (the review named "Try again in a moment."; the other four carried the same
+  words). (Eight values carried the words, not five: the three that open their sentence with a capital, "За
+  хвилину потягніть…", were missed and were reworded 2026-12-25, below.) Machine-written, **owed a native
+  read** with the rest.
+- **The final look: one French hint, three Ukrainian sentences and one Spanish one reworded (2026-12-25; no key
+  added or removed, 1,446).** French "Pick a time no more than %lld hours back" read "Choisissez une heure
+  remontant à %lld heures au plus", and with the one number the app names, "à 23 heures" is how French writes
+  eleven at night; it reads "Choisissez une heure d’il y a %lld heure(s) au plus", an age, as the Spanish "de
+  hace" and the Portuguese "de há" say it (the review's "dans la dernière heure" for the singular carries no
+  `%lld`, which `l10n-check.py` requires of every form). `MatchScheduleDraftTests` pins "il y a 23 heures".
+  Ukrainian: "Pull down to try again in a moment." and the events' and the groups' "Pull to refresh in a
+  moment." began "За хвилину потягніть…", in a minute; they begin "Трохи пізніше потягніть…", as their three
+  siblings (tournaments, coaches, sessions) say "трохи пізніше". The one Ukrainian "за хвилину" left is "Try
+  again in about a minute.", which is a minute. Spanish "If it went through, sign in with your new password."
+  read "Si se completó, …", with nothing named that was completed; it reads "Si el cambio se ha guardado,
+  inicia sesión con tu nueva contraseña.", which echoes the button "Guardar la nueva contraseña" and the
+  perfect the catalog uses for what has just happened (the judge of the popup's pictures, `fix/y4-popups/
+  JUDGE.md` in the review folder, remark 3). Machine-written, **owed a native read** with the rest.

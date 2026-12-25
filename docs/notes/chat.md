@@ -5,7 +5,7 @@
 ## Reference (from the README)
 
 - **Chat.** One chat room per group, visible to members (`ChatView`, pushed on the Chats stack from a Chats row, a group's "Open chat" or an accepted invite; the tab bar hides while it is open). Messages are REST writes: `POST /api/groups/{id}/messages` with a `clientMessageId` chosen once per composed message and kept through every retry, so the backend replays a repeat instead of storing a duplicate, and the bubble keeps its identity when the stored message replaces the optimistic one; a send answered `TRY_AGAIN` (the sender's own overlapping writes racing on the backend) is repeated once with the same id (`LostRace.attemptTwice`), and every chat failure goes through `GroupErrorReporter`, so a `TERMS_REQUIRED` on a send or a delete raises the terms sheet as on the groups screens (the reporter and the sheet removed 2026-11-08 with the terms gate: every chat failure goes to the shared `ErrorCenter`, see `groups.md`). History is read from `GET /api/groups/{id}/messages` with `limit` and either `before` or `after`: a page is `{items, hasMore, channelEpoch, nextBefore, nextAfter}`, the two cursors being message ids to continue from, present only with `hasMore` and in the direction asked (they may name a message the caller cannot see, so a page of hidden or already-held messages still advances); when a page names none, the app pages before the oldest id it holds and moves its watermark to the newest id returned. A message is text only (`Text(verbatim:)`, no link detection, so a pasted URL never opens on tap), at most 2 000 UTF-16 units, drawn as a plain fill (accent + white for the caller, surface + ink for others; glass is kept for the composer and the day chips because a room scrolls dozens of bubbles at once). One sender's messages within five minutes and on the same day form a run; the timeline (`ChatTimeline`, pure) inserts day chips, shows the sender's *current* name from the roster, hides blocked senders and turns deleted messages into an italic "Message deleted". Deleting a message is for the sender and the group's admins. A message can answer another: Reply, first in a bubble's long-press menu (for any member's message that is not deleted; system rows cannot be answered), puts a preview above the composer ("Replying to Marta", one line of the original, an X) and focuses the field; the send carries `replyToMessageId`, and the backend snapshots a compact quote onto the stored message (`replyTo {messageId, senderUserId, senderName, excerpt?, kind, attachmentKind?}`, the excerpt cut to `AppConfig.Chat.replyExcerptLength`, 120 UTF-16 units, the same cut the app makes for its preview), so pages need no lookup. The bubble draws the quote above its text (a bar, the sender's name, two lines of the excerpt or "Photo" / "Video" / "File" for a media target without text); tapping it scrolls to the original, loading up to `maxReplyLookupPages` (3) older pages when it lies before the history held, and washes it in the accent for a moment. The server never rewrites a stored quote, so a quote reads "Message deleted" only once this device knows the original is gone (the room's tombstones). A reply refused with `REPLY_TARGET_NOT_FOUND` ("That message is gone") keeps its bubble, failed and without the quote, and Retry sends it as a plain message. Clearing the room is per side: `DELETE /api/groups/{id}/messages` moves the caller's history floor to now (the floor the backend already honours on every page) and drops their read marker, so the messages before it are gone for the caller alone while every other member keeps them; the backend's `hidden` verdict decides what follows (not the room's kind): a group keeps its row and its cached room is seated at the floor (what lies at or below it dropped, the watermark moved there, so a quiet cleared room is not fetched again and a live line still lands), a direct conversation (whose item reads "Delete chat") is dropped at once everywhere (Mine, cache, dot, realtime subscription) and leaves the Chats tab until either side writes again and then returns with only the new lines; under `-mock-events` the mock's sent, replied and floor ids are minted per room above every fixture row, and its clear reads the room as read on the next Mine load (`ChatHistoryClearer` in `Features/Chat/Services`, shared by the room's menu (removed 2026-11-03; see below) and the Chats rows' context menu, both behind a confirmation). A system row (`event_created`) names the game once it is fetched and opens it. The read marker is sent when the room opens, at most once a minute while it is open, and when it closes or the app goes to the background; `UnreadCenter` (fed by the Mine load, live messages and the open room) drives the dot on a Chats row and, with the inbox's unread flag, the badge on the Chats tab; a Mine load is merged into it, not copied: a live mark newer than the snapshot's read marker stays, and the snapshot's flag is taken only when its newest message is newer than what was read here, so joining or editing a group cannot bring a read room's dot back. A 429 closes the composer for the `Retry-After` seconds with "Slow down a moment" under it. Report and Block sit in another member's live message's menu (never on a tombstone, and the caller's own tombstone has no menu at all): Report opens the report sheet over `ReportTarget.message(id:groupID:)`, Block sends `PUT /api/blocks/{userId}` and `BlockListStore` (`Features/Groups/State`, loaded once per user by the shell sync, cleared on sign-out) hides the sender's rows at once, live inserts included. The unsent outbox (`ChatOutbox`, `Features/Chat/State`) is in memory: a failed or in-flight bubble survives leaving the room and shows with Retry on the next open, a sign-out empties it, and a message that failed to send is lost when the app is killed.
-- **Attachments (pictures, videos and files; the size caps superseded 2026-10-24 by the 40 MiB caps below).** A "+" leading the composer's field opens Photo library (the system picker for pictures and videos, no permission prompt), Camera (hidden where there is none, the simulator included) or File (the files importer, any type, several at once); it shows only while `GET /api/me` says `attachmentsEnabled` (the backend has a bucket; without one it answers `409 ATTACHMENTS_DISABLED` and the button is simply absent). Each picked item becomes an `AttachmentDraft` in the composer's `AttachmentComposerModel` (`DeviceMediaPreparer` behind the `MediaPreparer` seam routes it to one of three workers). A picture is downsampled to 2048 px on the longest side and re-encoded as JPEG at quality 0.85 (`ImagePreparer` over `CGImageSource`, off the main actor, so a HEIC or a PNG leaves the device as `image/jpeg` and a 48 MP photo is never decoded whole) with a 512 px thumbnail (at most 200 KB, left out when it will not fit). A video is exported at `AVAssetExportPreset1280x720` into an MP4 (`VideoPreparer`, so a 4K recording leaves the device as 720p `video/mp4`), a frame at 0.5 s becomes its thumbnail through the same image path, and its duration and dimensions ride along as hints; a clip longer than 3 minutes is refused before any export, one over 50 MB after it. A file is copied in under the draft's id (`FilePreparer`, reading the importer's URL under its security scope), typed from what the system knows (`application/octet-stream` when nothing), named after itself (cut to 255 UTF-16 units), refused over 25 MB, and gets no thumbnail (the backend refuses one on a file). Every draft then asks for a ticket (`POST /api/groups/{id}/uploads` with `{clientAttachmentId, kind, contentType, sizeBytes, width, height, thumbnail {contentType, sizeBytes}}` -> `{attachmentId, upload {url, headers}, thumbnailUpload?, expiresAt}`) and PUTs both files to the presigned targets with exactly the headers the ticket names (`URLSessionAttachmentUploader`, a session of its own with `waitsForConnectivity` and a 120 s timeout; two uploads at a time through a `SlotGate`, an item removed while it waits handing its slot on). The strip above the field shows each item at 72 pt (a picture as its thumbnail, a video as its thumbnail under a play badge, a file as a chip with its type glyph, name and size) with its progress ring, a failed glyph that retries on tap (a new ticket) and an X (removing an item, or leaving the room with items still preparing or uploading, cancels its work, a running video export included, and deletes its files; the Photos import copy of a video is removed after the prepare in any case, the files importer's original never; a thumbnail that cannot be made leaves the picture or clip to go without one); Send opens once every item is uploaded (words alone, attachments alone or both), and the message's `attachments` names the tickets' ids (`{attachmentId, kind, contentType, sizeBytes, fileName?, width?, height?, durationSeconds?, hasThumbnail}`, `text` omitted when blank). Caps mirror Laurel's (`AppConfig.Chat.Attachments`): 10 per message, 10 MB per picture after re-encoding, 50 MB and 180 s per video after the export, 25 MB per file, file names cut at 255. **A direct conversation takes smaller caps** (`AttachmentCaps.direct`, since 2026-10-09): 20 MB per video and 5 MB per file, pictures unchanged, because anyone can start a conversation from a roster or a profile; the composer hands its room's caps (`AttachmentCaps.caps(for:)`) to the preparers, the mock ticket judges by the room's kind like Laurel's `attachments.direct-*-max-bytes`, and over a cap the item is refused on the device with "That's too big", whose body names the three caps of that room. The stored message carries `attachments [{id, kind, contentType, sizeBytes, fileName?, width?, height?, durationSeconds?, url, thumbnailUrl?, urlExpiresAt}]` with presigned links good for an hour; the bubble draws pictures and videos as a gallery (one at its own aspect ratio, two side by side, three or four as squares, "+N" on the fourth beyond that; a video tile carries a play badge and its length; a caption below, and media alone is the bubble itself) and files as cards under it (type glyph, name, size, a download glyph until the bytes are on the device; a file card keeps the bubble's fill), a tap opens a viewer over black (`AttachmentViewerSheet`) that pages through every picture and video of the message from the tapped one ("+N" opens the first hidden one; "n / m" in its bar; pinch to zoom, double-tap to reset, Share; a video plays only while its page is on screen, once the clip is on the device, a ring showing the download), or opens the file in QuickLook (downloaded with a ring on the card first), and a tombstone drops them all. A kind this build does not know (`AttachmentKind.unknown`) still decodes, draws as a file card and is never uploaded. Links are never cached, only bytes by attachment id: `DiskAttachmentCache` keeps them under `Caches/Attachments/<id>` and `<id>.thumb` (200 MB, least recently used out first; a sign-out clears it and the `tmp/AttachmentPreviews` copies before the session flips, and a removal the file system refuses is logged, never claimed), the files of an item just sent are copied in under the stored id before its bubble appears, once per id however many answers settle the same message, so it never downloads, and `AttachmentLoader` fetches a miss once (reporting progress when asked; a picture stored without a thumbnail is downloaded and cached once, whichever variant the gallery or the viewer asks for), refreshing the link through `GET /api/groups/{id}/messages/{mid}/attachments/{aid}` when it is within a minute of expiry and once more after a 403 (presigned links die with the backend's credentials); the player and QuickLook read a hard link to the cached bytes under `tmp/AttachmentPreviews/<id>/<name>`, named after the file or, for a video, the content type's extension, because both decide what they read from the name; both remove that copy when they close. Refusals with copy of their own: `ATTACHMENT_NOT_FOUND` (the upload never finished, or someone else's), `ATTACHMENT_TOO_LARGE`, `ATTACHMENT_TYPE_NOT_ALLOWED`, `ATTACHMENTS_DISABLED`; a ticket or PUT that fails otherwise is "Couldn't upload the attachment", a download "Couldn't load the attachment". Uploads are foreground only: backgrounding mid-upload fails the item and Retry asks for a new ticket. A picture on screen is decoded at the size its view needs (`ImageFile`, since 2026-10-31: 512 px in a tile, 2048 px in the viewer, EXIF applied, never upscaled) and not at all when its header declares more than 16 MP (the failed glyph and a warning naming the id and the size), because the bytes reach the device from S3 as the sender put them there and ImageIO builds a GIF's whole canvas before it can shrink it.
+- **Attachments (pictures, videos and files; the size caps superseded 2026-10-24 by the 40 MiB caps below).** A "+" leading the composer's field opens Photo library (the system picker for pictures and videos, no permission prompt), Camera (hidden where there is none, the simulator included) or File (the files importer, any type, several at once); it shows only while `GET /api/me` says `attachmentsEnabled` (the backend has a bucket; without one it answers `409 ATTACHMENTS_DISABLED` and the button is simply absent). Each picked item becomes an `AttachmentDraft` in the composer's `AttachmentComposerModel` (`DeviceMediaPreparer` behind the `MediaPreparer` seam routes it to one of three workers). A picture is downsampled to 2048 px on the longest side and re-encoded as JPEG at quality 0.85 (`ImagePreparer` over `CGImageSource`, off the main actor, so a HEIC or a PNG leaves the device as `image/jpeg` and a 48 MP photo is never decoded whole) with a 512 px thumbnail (at most 200 KB, left out when it will not fit). A video is exported at `AVAssetExportPreset1280x720` into an MP4 (`VideoPreparer`, so a 4K recording leaves the device as 720p `video/mp4`), a frame at 0.5 s becomes its thumbnail through the same image path, and its duration and dimensions ride along as hints; a clip longer than 3 minutes is refused before any export, one over 50 MB after it. A file is copied in under the draft's id (`FilePreparer`, reading the importer's URL under its security scope), typed from what the system knows (`application/octet-stream` when nothing), named after itself (cut to 255 UTF-16 units), refused over 25 MB, and gets no thumbnail (the backend refuses one on a file). Every draft then asks for a ticket (`POST /api/groups/{id}/uploads` with `{clientAttachmentId, kind, contentType, sizeBytes, width, height, thumbnail {contentType, sizeBytes}}` -> `{attachmentId, upload {url, headers}, thumbnailUpload?, expiresAt}`) and PUTs both files to the presigned targets with exactly the headers the ticket names (`URLSessionAttachmentUploader`, a session of its own with `waitsForConnectivity` and a 120 s timeout; two uploads at a time through a `SlotGate`, an item removed while it waits handing its slot on). The strip above the field shows each item at 72 pt (a picture as its thumbnail, a video as its thumbnail under a play badge, a file as a chip with its type glyph, name and size) with its progress ring, a failed glyph that retries on tap (a new ticket) and an X (removing an item, or leaving the room with items still preparing or uploading, cancels its work, a running video export included, and deletes its files; the Photos import copy of a video is removed after the prepare in any case, the files importer's original never; a thumbnail that cannot be made leaves the picture or clip to go without one); Send opens once every item is uploaded (words alone, attachments alone or both), and the message's `attachments` names the tickets' ids (`{attachmentId, kind, contentType, sizeBytes, fileName?, width?, height?, durationSeconds?, hasThumbnail}`, `text` omitted when blank). Caps mirror Laurel's (`AppConfig.Chat.Attachments`): 10 per message, 10 MB per picture after re-encoding, 50 MB and 180 s per video after the export, 25 MB per file, file names cut at 255. **A direct conversation takes smaller caps** (`AttachmentCaps.direct`, since 2026-10-09): 20 MB per video and 5 MB per file, pictures unchanged, because anyone can start a conversation from a roster or a profile; the composer hands its room's caps (`AttachmentCaps.caps(for:)`) to the preparers, the mock ticket judges by the room's kind like Laurel's `attachments.direct-*-max-bytes`, and over a cap the item is refused on the device with "That's too big", whose body names the three caps of that room. The stored message carries `attachments [{id, kind, contentType, sizeBytes, fileName?, width?, height?, durationSeconds?, url, thumbnailUrl?, urlExpiresAt}]` with presigned links good for an hour; the bubble draws pictures and videos as a gallery (one at its own aspect ratio, two side by side, three or four as squares, "+N" on the fourth beyond that; a video tile carries a play badge and its length; a caption below, and media alone is the bubble itself) and files as cards under it (type glyph, name, size, a download glyph until the bytes are on the device; a file card keeps the bubble's fill), a tap opens a viewer over black (`AttachmentViewerSheet`) that pages through every picture and video of the message from the tapped one ("+N" opens the first hidden one; "n / m" in its bar; pinch to zoom, double-tap to reset, Share; a video plays only while its page is on screen, once the clip is on the device, a ring showing the download), or opens the file in QuickLook (downloaded with a ring on the card first), and a tombstone drops them all. A kind this build does not know (`AttachmentKind.unknown`) still decodes, draws as a file card and is never uploaded. Links are never cached, only bytes by attachment id: `DiskAttachmentCache` keeps them under `Caches/Attachments/<id>` and `<id>.thumb` (200 MB, least recently used out first; a sign-out clears it and the `tmp/AttachmentPreviews` copies before the session flips, and a removal the file system refuses is logged, never claimed), the files of an item just sent are copied in under the stored id before its bubble appears, once per id however many answers settle the same message, so it never downloads, and `AttachmentLoader` fetches a miss once (reporting progress when asked; a picture stored without a thumbnail is downloaded and cached once, whichever variant the gallery or the viewer asks for), refreshing the link through `GET /api/groups/{id}/messages/{mid}/attachments/{aid}` when it is within a minute of expiry and once more after a 403 (presigned links die with the backend's credentials); the player and QuickLook read a hard link to the cached bytes under `tmp/AttachmentPreviews/<id>/<name>`, named after the file or, for a video, the content type's extension, because both decide what they read from the name; both remove that copy when they close. Refusals with copy of their own: `ATTACHMENT_NOT_FOUND` (the upload never finished, or someone else's; since 2026-12-23 also an upload kept unsent for more than a day, after which a send uploads the bubble's files again: the entry of that date), `ATTACHMENT_TOO_LARGE`, `ATTACHMENT_TYPE_NOT_ALLOWED`, `ATTACHMENTS_DISABLED`; a ticket or PUT that fails otherwise is "Couldn't upload the attachment", a download "Couldn't load the attachment". Uploads are foreground only: backgrounding mid-upload fails the item and Retry asks for a new ticket. A picture on screen is decoded at the size its view needs (`ImageFile`, since 2026-10-31: 512 px in a tile, 2048 px in the viewer, EXIF applied, never upscaled) and not at all when its header declares more than 16 MP (the failed glyph and a warning naming the id and the size), because the bytes reach the device from S3 as the sender put them there and ImageIO builds a GIF's whole canvas before it can shrink it.
 
 ### Realtime
 
@@ -965,3 +965,231 @@ status code also settles the last transport checkpoint).
   (`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-20-premium-merge/shots/round2-1/21-chats.png`); the empty tab has no capture (the mock caller always has rooms), and
   `LilyChatTests` (25) pass.
 
+
+- **A video leaves the device without where it was shot (2026-12-23, review finding XE-01).** A picture is
+  re-encoded from its pixels, which drops its EXIF and GPS; a video was exported with a preset and nothing else,
+  and an export session with no metadata filter carries the source's metadata into the output. A clip from the
+  camera names the spot (`com.apple.quicktime.location.ISO6709`), and the Photos picker hands the file over with
+  it unless the user switches Location off under Options, so every member of the room (an event's or a
+  tournament's room is strangers, a group chat holds fifty) could read where a clip was recorded.
+  `VideoEncoding.export` now sets `metadataItemFilter = .forSharing()` (`AVAssetExportSession`, in the iOS 26.5
+  SDK's `AVAssetExportSession.h` and `AVMetadataItem.h`: "removes many user-identifying metadata items, such as
+  location information").
+  **Measured, on the Mac's AVFoundation** (a scratch program outside the repository; the simulator service was
+  lost that morning, `build-test-and-simulator.md`, same date): the fixture clip rewritten with the four items a
+  camera writes (location, make, model, software) and exported at `AVAssetExportPreset1280x720` into an MP4 kept
+  the location as `uiso/loci` with no filter, and no location with the filter; make, model and software do not
+  survive the translation into an MP4 either way. `session.metadata = []`, the alternative the finding names,
+  changed nothing: an empty array is read as none. The filter leaves the recording's date (`uiso/date`), which is
+  neither a place nor a device; it was left.
+  **The test.** `VideoPreparerTests.theExportLeavesWhereAndOnWhatTheClipWasShotBehind`: the clip is made in the
+  test (`lilyTests/Support/VideoFiles.cameraClip(in:)` copies `tiny.mp4`'s samples into a QuickTime file with the
+  four items, no new binary fixture), asserted to carry all four before the export, and the export to carry
+  none of them (`VideoFiles.personalKeys(in:)`, the file's and its tracks' metadata by common key). **Not run on a
+  simulator yet**, for the reason above: the test compiles for iOS, and the same helper's code run on the Mac
+  reads `[location, make, model, software]` off the clip, `[location]` off the export as the code stood and
+  nothing off the export with the filter. The unit run is owed after the reboot (run 2026-12-23 after the
+  reboot: the case passed in the hosted run of 5,778 tests, `build-test-and-simulator.md`, same date). **Left for the owner:** the
+  check of section E of the review's report (one exported clip from a phone, read with `exiftool`), and whether
+  the recording date should go too.
+- **A failed bubble's Retry after its uploads are gone (2026-12-23, with Laurel's finding XD-09 and its
+  review's point L4 #6).** Laurel now signs a ticket's PUT under a prefix of uploads that expires after a day,
+  and a send copies what it names to the message's place; a send that names an upload that is gone (older than
+  the day, or spent by a send that was taken back) answers `404 ATTACHMENT_NOT_FOUND`. (The clause in brackets
+  is superseded 2026-12-24 by Laurel's step L4f: nothing spends an upload any more; see the entry of that
+  date below.) The failed bubble's
+  Retry repeated the send with the same attachment ids, which could never succeed again, under a popup that
+  told the sender to "remove it and add it again", which a bubble cannot do.
+  **What a send does now** (`ChatViewModel+Send.perform`, `ChatViewModel+UploadAgain.uploadAgainAndSend`,
+  `AttachmentComposerModel+UploadAgain.uploadAgain`). A send refused with that code puts the bubble's files,
+  which the outbox keeps on the device for Retry, into the bucket again, each under a new ticket (a new
+  `attachmentId`), and sends the message once more under its own `clientMessageID`; the bubble stays "sending"
+  throughout and no popup shows when that works. **Once per tap**: the send that follows an upload made again
+  never uploads again by itself (`perform(_:mayUploadAgain: false)`), so a refusal that repeats ends in a
+  failed bubble and the popup, never in a loop. The bubble then remembers what the refusal said
+  (`PendingMessage.attachmentLoss == .uploads`), and the next tap starts from the files instead of sending the
+  spent ids first; the same when the upload itself failed (a lost connection keeps what the bubble owes).
+  **Every attachment goes up again, not the one that is gone**: the backend's 404 names none, and a send that
+  was taken back spends every id it named. ("Spent" in both sentences is superseded 2026-12-24: no send spends
+  an id; every attachment goes up again because the 404 names none, and for no other reason.)
+  **Files gone.** The files are checked before anything moves (`AttachmentDraft.readyToUploadAgain`). One whose
+  file left the device makes the message unsendable whole (`AppError.attachmentFilesGone`,
+  `attachmentLoss == .files`): the popup says "Attachment missing: It is no longer on this device. Delete the
+  message and send it again.", the bubble's hint reads "Not sent. The attachment is no longer on this device."
+  (`AppBranding.Chat.filesGoneHint`), a tap on it does nothing and its menu is Delete alone
+  (`PendingMessage.canRetry`, `PendingMessageBubble`). No attachment is dropped from a message silently.
+  **The thumbnail.** A thumbnail gone alone does not hold the message: its picture or clip goes up without
+  one, as one whose thumbnail could not be made does (the ticket asks for none, the send says
+  `hasThumbnail: false`, the bubble previews the file itself).
+  **One message, whatever lands.** The client id never changes, so Laurel's pointer answers a send whose
+  first attempt landed after all with the stored message instead of storing a second one; that message then
+  names the first uploads' ids, not the files' new ones, so the cache is not seeded from them and
+  `seedCache` now removes a bubble's files the stored message does not name (they stayed in `tmp` before:
+  nothing else knew them). When the first send's message arrives while the files are still going up, the
+  bubble is settled by it, and the upload that ends later finds no bubble: nothing more is sent, nothing is
+  reported. **A session that ends** takes the outbox with its files (`ChatOutbox.sessionDidEnd`); the bubble
+  is looked for before every ticket and before the send, so nothing goes up or out for the account that
+  left, and a tap that still carries the bubble's copy does nothing.
+  **Copy.** The popup of `ATTACHMENT_NOT_FOUND` reads "The upload is no longer there. Tap the message to upload
+  it again." (it read "The upload didn't finish. Remove it and add it again."); only a send can earn the code
+  (the loader turns a link's refusal into `.attachmentUnavailable`). (The bracket was wrong, corrected
+  2026-12-24: the loader turns nothing. `AttachmentLoader.refreshed` passes the link route's error on, and for
+  `ATTACHMENT_NOT_FOUND` that is `.attachmentNotFound`; the popup is a send's alone only because no caller of
+  the loader reports its failure, so one that ever does must not show this sentence.) Seven languages, machine-written, owed a
+  native read (`localization.md`, same date).
+  **Logs.** One warning under `.chat` when a send is refused that way ("Send <clientMessageID> in group <id>
+  names uploads that are gone"), one info line per file ("Attachment <id> uploaded again as <attachmentId> in
+  group <id>"), one info line when the bubble went meanwhile ("Message <clientMessageID> left group <id>
+  while its files went up again", or "before"); `attachmentFilesGone` is logged at warning (a state of the
+  device, `AppError.isChatRefusal`), a second `attachmentNotFound` at error as before.
+  **The mock mirrors the bucket** (`MockAttachmentStore`): an upload no message was sent with is kept for
+  `AppConfig.Chat.Attachments.mockUploadRetention` (a day) from its ticket, a send that names one after that,
+  or one taken out with `discardUpload(_:)`, is `.attachmentNotFound` whole with nothing stored and nothing
+  spent (read "nothing changed"), and what a message was sent with stays for good. A replay is answered before the bucket is asked,
+  as before.
+  **Tests.** `lilyTests/Chat/ChatViewModelUploadAgainTests` (eleven: the send's own tap uploads again and
+  sends; a refusal that repeats, and the next tap starting from the files; one upload per Retry tap; several
+  attachments in order; a file gone with Delete alone and nothing moved; a thumbnail gone; an upload that
+  fails; the first send's message arriving meanwhile; a replay of the first send's message; a session ending
+  meanwhile; a tap after a sign-out), `AttachmentUploadAgainTests` (ten: what the bubble remembers, the
+  draft's three states of its files, the composer's order, its stop before any ticket, its question before
+  each, its slot given back, the copy) and `MockChatRepositoryUploadExpiryTests` (five: the day, the whole
+  path under one client id, one gone upload of two, what was sent outliving the day).
+  **Not done, not seen.** No UI walk reaches a failed bubble (none did before; the mock's clock cannot be
+  moved from a walk), so the bubble's new hint and its menu of one item have not been looked at on a
+  simulator, in any language or type size. The outbox is in memory, so a bubble never outlives the process:
+  "files gone" needs the system to have emptied `tmp` under a running app. Uploading a message's videos again
+  costs their bytes again. A send whose copies outlast the app's 15 seconds is Laurel's to bound (its L4
+  should-fix 1).
+- **The failed bubble after its review: a held send, dead ends, an upload one can watch and stop, and a folder
+  that is swept (2026-12-24: `fix/part1-lily-review-D.md` under the review folder, with Laurel's step L4f).**
+  **What Laurel answers a send with attachments now, as its code reads** (`AttachmentHandover`,
+  `ChatRefusals`, `AttachmentRefusals`): the pointer of the client id first, so a repeat of a stored send is
+  answered 201 whatever became of the objects; `404 ATTACHMENT_NOT_FOUND` for an upload that is not there
+  (expired, another caller's, another room's); `400` for one a message already carries; `409 TRY_AGAIN` with a
+  `Retry-After` in whole seconds while another request of the same send holds an attachment (the claim lives
+  `chat.attachment-claim-ttl`, 90 s, and after a copy that was never answered it holds until it lapses), and
+  the bare `409 TRY_AGAIN` when the claim changed hands. **No answer costs an upload**: a send that does not
+  store its message removes nothing.
+  **A held send.** The app repeated the bare code once after 400 ms, met the same claim, and failed the bubble
+  under "Someone made a change at the same moment. Give it another tap.", for up to a minute and a half of
+  taps. The header now travels (`AppError.tryAgainLater(retryAfter:)`), and the one repeat every write makes
+  (`LostRace`) waits it out when it is no longer than 15 s; the rule is in `auth-and-backend.md`, same date. A
+  send still held after that, or told to wait longer, fails with Retry under a true sentence: "Still sending" (retitled "Not sent yet" later on 2026-12-24)
+  over "An earlier try is still going through. Try again in a moment." (or "in about a minute", "in about 2
+  minutes", by the wait). Retry sends the same ids under the same client id and asks no ticket; where the
+  earlier request stored the message after all, the repeat is the replay.
+  **Dead ends.** A failed bubble offered Retry whatever the refusal. `PendingMessage.DeadEnd` now marks the ones
+  no repeat of the same message changes, and such a bubble has Delete alone under a hint that says why:
+  `.roomClosed` for `NOT_A_MEMBER` and `GROUP_NOT_FOUND` ("Not sent. You could no longer write in this chat.";
+  removed later on 2026-12-24: a room the caller is out of takes its bubbles with it),
+  `.refused` for `CONTENT_REJECTED`, `ATTACHMENT_TYPE_NOT_ALLOWED`, `ATTACHMENT_TOO_LARGE` and
+  `POLLS_NOT_ALLOWED` ("Not sent. This message can't be sent as it is."); files gone from the device was
+  already one. Retry stays for `ATTACHMENT_NOT_FOUND` (uploads again), `REPLY_TARGET_NOT_FOUND` (sends without
+  the quote), `TRY_AGAIN` in both shapes, `RATE_LIMITED` (after the cooldown), `ATTACHMENTS_DISABLED` and
+  `ACCOUNT_SUSPENDED` (an operator's switch and an operator's decision: a later try of the same message may
+  pass; Laurel's hand-over line files the first under "give up", its code answers it only while the switch is
+  off), and for a 5xx, a lost connection and the bare `400 VALIDATION_FAILED`, which all arrive as
+  `.messageSendFailed` or `.network`, are read back first and cannot be told apart by the app.
+  **An upload made again can be watched and stopped.** It ran behind a bubble that only looked "sending", up
+  to ten files and 500 MiB, with no menu. The first upload shows a ring on each tile of the strip and stops by
+  the tile's X, so the bubble matches it: each attachment is drawn under `ProgressRing` with its share of
+  bytes (`PendingMessage.uploadShares`, `shownAttachments`; a picture or clip at the player's ring size in
+  place of the play badge, a file card in its trailing slot), and a long press offers Stop and Delete. Stop
+  cancels the upload (`ChatOutbox.stopUpload(of:)`, named `stop(_:)` later on 2026-12-24: the outbox holds the task, so whichever screen shows the
+  bubble can end it) and leaves the bubble failed with Retry, still owing its upload; nothing is reported.
+  **Nothing looks at a file that went.** Between the ticket and the PUT (up to the request's 15 s) nothing
+  asked again whether the bubble and its files were still there: a sign-out or Clear chat in that wait
+  started a PUT on a deleted file. `uploadAgain` now asks `isWanted` again after the ticket and requires
+  `readyToUploadAgain()` to answer the same draft (`.attachmentFilesGone` otherwise), and the outbox cancels
+  the upload before it deletes a bubble's files (`discardAll(in:)`, `sessionDidEnd()`, `ChatViewModel.discard`),
+  so a PUT in flight ends too.
+  **The files have a folder, and it is swept.** Prepared files lay at the top of `tmp` (`<id>.jpg`,
+  `.thumb.jpg`, `.mp4`, `.<ext>`, the picker's `picked-*`), deleted only by whoever still held their draft: a
+  kill with a failed bubble of three videos left 150 MiB there, through later sign-outs. They now live in
+  `tmp/UnsentAttachments` (`UnsentFiles`; `DeviceMediaPreparer` and `MockMediaPreparer` take the folder,
+  `PickedMovie` copies into it), which is emptied at launch (`LilyApp.makeDependencies`: the outbox is in
+  memory, so no bubble names a file then) and when the session ends (a `SessionObserver` right after the
+  outbox: sign-out, an account switch, an expired session, a deleted account). Tests inject their own folder.
+  Still as it was: a bubble whose message a catch-up brought is hidden by the timeline, not retired, so its
+  files wait for that sweep (fixed later on 2026-12-24: such a bubble is retired).
+  **The mock** (`MockAttachmentStore`) judges in the backend's order: found, uploaded, kept, the caller's, the
+  room's, or `.attachmentNotFound`; then an upload a message carries is refused to another message
+  (`.messageSendFailed`, the bare 400), and one held (`claim(_:now:)`, for `mockClaimLife`, 90 s) is
+  `.tryAgainLater` with the whole seconds left, one at least.
+  **Logs.** "Send in group <id> is held by an earlier request; retrying once in <n> s" (info, from `LostRace`);
+  "Upload made again for message <id> in group <id> stopped" (info); the failed send's line is a warning for
+  `.tryAgainLater` (`isChatRefusal`); "Unsent attachment files swept: launch" / "...: the session ended"
+  (debug, `.cache`).
+  **Tests.** `ChatViewModelHeldSendTests` (3), `ChatViewModelDeadEndTests` (3 cases, 13 arguments),
+  `ChatViewModelUploadAgainRunTests` (5: the shares, Stop, Delete while uploading, a session ending while a
+  ticket is out, a send that fails after the upload keeping the new uploads), `ChatViewModelOverMockTests` (2:
+  the view model over the mock with the clock moved a day; a held upload until its claim lapsed),
+  `AttachmentUploadAgainTests` (14), `ChatViewModelUploadAgainTests` (11), `UnsentFilesTests` (6),
+  `ChatViewModelOutboxTests.theOutboxStopsTheUploadsItHolds`, `MockChatRepositoryTests` (the mock's two times
+  beside rose's `storage.chatIncomingRetentionDays` and Laurel's `chat.attachment-claim-ttl`, a held upload,
+  one a message carries, the order).
+  **Not done.** None of this was drawn: the bubble under its rings, the Stop menu and the two new hints need a
+  failed bubble a day old or a refusal the mock world never gives, so `LilyChatTests` passes beside them. The
+  wait itself is proven on `LostRace` with a held sleep; the chat suite proves the repeat with a 10 ms wait,
+  because `ChatViewModel.perform` calls `LostRace` with the system's sleep (the injected one later on 2026-12-24). What `URLSession` does with a file
+  deleted during a PUT is still unread; the cancel and the re-check keep the app from asking.
+- **The last polish of the failed bubble: a wait that can be ended, a bubble retired wherever its message came
+  from, a room that takes its bubbles (2026-12-24, the evening; the third look, `fix/part1-lily-review3-core.md`,
+  and the judge of the drawn states, `fix/y4-shots/JUDGE.md`, both under the review folder).**
+  **The wait before a held send's repeat.** The send sat out up to 15 s on the system's sleep and then repeated
+  without looking: Clear chat during the wait still sent the message, and a sign-out sent it without a session
+  and earned a "Session expired" popup nobody asked for. The send now runs as the outbox's one piece of work for
+  its message (`ChatOutbox.run(for:_:)`, which took over from `upload(of:_:)`, as `stop(_:)` did from
+  `stopUpload(of:)`), through the view model's injected `Sleep`: `discardAll(in:)` (Clear chat, a removed room)
+  and `sessionDidEnd()` cancel it, wait or request, before the bubble and its files go, and a cancelled send
+  reports nothing. Each request, the first and the repeat, looks first (`isStillWanted`): the bubble is still in
+  the outbox, this screen's room is not gone, the caller is who started the send; otherwise nothing goes out and
+  a bubble still there is left failed.
+  **A room the caller is out of takes its unsent messages.** `RealtimeSessionController.removeGroupLocally` now
+  tells `onRoomRemoved`, which the composition root wires to `outbox.discardAll(in:)`: a `member_left` naming
+  the caller, a hidden conversation and a send refused with `NOT_A_MEMBER` or `GROUP_NOT_FOUND` all drop the
+  room's bubbles with their files and stop their sends. So `.roomClosed` is gone from `PendingMessage.DeadEnd`
+  with its hint (the judge's N8: back in such a room the composer worked while the bubble offered Delete alone);
+  the popup still says why, once.
+  **A bubble whose message is in the room is retired.** The timeline hid a bubble whose client id a stored row
+  carried, and nothing retired it when a catch-up brought the row: it kept its files and came back as "Not
+  sent" once the row left the cache, and a tap sent the message again. `retireLandedBubbles()` confirms every
+  bubble whose own stored message the room holds (the caller's own: a client id is the sender's to choose). It
+  runs at the end of a history load, at the start of `retry`, and whenever the screen sees `landedBubbleIDs`
+  change (`ChatView`), which covers a catch-up the controller ran. Log: "Unsent message <clientId> retired in
+  group <id>: it is stored as <messageId>" (info).
+  **The folder of unsent files is the data layer's to name** (`GroupRepositories.unsentDirectory`): the device's
+  for the remote set, one of its own for each mock world (`UnsentFiles.mockDirectory()`,
+  `tmp/MockUnsentAttachments-<uuid>`, as the mock world's photos have theirs). Nine suites built a mock root and
+  signed out beside each other, each sweeping the one folder the others' preparers wrote into. Neither preparer
+  nor `UnsentFiles` has a default folder any more. Known and left: a debug mock run with the system picker
+  still lands a picked video in the device's folder first (`PickedMovie` is a `Transferable` and takes no
+  folder); the composer removes that copy, and one that never reached a composer waits for the next launch of
+  a run that is not a mock.
+  **Copy and drawing.** The popup of a held send is titled "Not sent yet" ("Still sending" stood over a bubble
+  captioned "Not sent. Tap to retry."); a hint of two lines under a bubble ends each line at the bubble's edge.
+  **Tests.** `ChatViewModelHeldSendTests` (7 tests, 9 cases, on the harness's held sleep: sat out and repeated,
+  still held, a long wait not slept, Clear chat, sign-out, the room left, and no repeat once the bubble went,
+  the room closed or the account changed), `ChatViewModelLandedBubbleTests` (4), `ChatViewModelDeadEndTests`
+  (4: a refusal for good, a room that takes its bubble, what keeps Retry, the hints),
+  `ChatViewModelOutboxTests.theOutboxStopsTheWorkItHolds`, `UnsentFilesTests` (8), and `ProgressRingInkTests`
+  (4: the ring's white arc, read off a picture at seven shares, is one run clockwise from twelve o'clock that
+  covers the share; the rings could not be drawn for the judge), `PendingBubbleHintInkTests` (the row drawn in
+  Russian: the bubble and the hint's two lines end at one edge, and the same words set from the left do not).
+  The harness's chat sleep lets a pause of no length through and holds every other, so the lost race's repeat
+  needs no release.
+  **Left**, each a design call or a look on a phone (the judge's numbers): N3 ("for now" twice in the limit
+  popup), N4 (that popup over the wizard's large title), N5 (nothing on the bubble says Stop is behind a long
+  press), N6 (a file card's ring at no share reads as an unticked circle), N7 (a dead-end bubble carries the
+  retry glyph, and a refused text has no Copy), N9 ("The attachment" in the singular on a bubble with two),
+  N10 ("Остановить загрузку" on two lines).
+- **The send and its one repeat are a method (2026-12-24, the night; the final gate's compile).** The whole
+  Debug and Release compiles warned at the `sleep:` handed to `LostRace` inside the closure the outbox runs
+  ("converting non-Sendable function value to 'nonisolated(nonsending) @Sendable (Duration) async throws ->
+  Void' may introduce data races"), though the property is a `Sleep` and so `@Sendable`. The call moved into
+  `ChatViewModel.sendRepeatingOnce(_:from:)`, where the sleep is handed over in a method body as
+  `PremiumStore.claim` and `CreateFlow` hand theirs; the closure the outbox runs calls it. Nothing else moved:
+  the look before each request, the wait and what stops it are as the entry above has them. Which shapes earn
+  the warning, and why the step's own compiles missed it: `build-test-and-simulator.md`, same date. Not run
+  since: the unit suite and `LilyChatTests` (the simulator service is lost).

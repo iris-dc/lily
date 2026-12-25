@@ -4,6 +4,15 @@ nonisolated extension DesignTokens.Layout {
     /// The padding around the columns of the sign-in sheet's pages. One token, because the sheet's fitted height
     /// counts the email form's padding at the foot as room the half sheet may cut (`SignInFormFit`).
     static let signInColumnPadding: CGFloat = DesignTokens.Spacing.xl
+    /// How far under the words' middle the tap room of the action on the password's rule line is centred: the
+    /// line stands `Spacing.md` under the field and `Spacing.xl` over the submit, and the room is centred in that
+    /// band, clear of both.
+    static let signInRuleActionRoomOffset: CGFloat = (DesignTokens.Spacing.xl - DesignTokens.Spacing.md) / 2
+    /// How far the password's rule may step down beside the step's action before the action takes a line of its
+    /// own, at the type sizes below the accessibility ones: to this share of its size, and never under this many
+    /// points, the smallest any text style is set at.
+    static let signInRuleMinimumScale: CGFloat = 0.7
+    static let signInRuleMinimumPointSize: CGFloat = 11
     /// The band at a sheet's top edge that its grabber stands in, kept clear of scrolled rows, and how far under
     /// it they fade out. Together they are where a sheet's form begins at rest.
     static let sheetGrabberRoom: CGFloat = DesignTokens.Spacing.lg

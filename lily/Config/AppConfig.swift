@@ -8,7 +8,7 @@ nonisolated enum AppConfig {
         static let minimumPasswordLength = 8
         /// How many bytes of the email digest form a mock user id (kept short for readable logs).
         static let mockUserIDDigestBytes = 8
-        /// The code the mock accepts under `-mock-auth-confirm`; the UI tests type it.
+        /// The code the mock accepts under `-mock-auth-confirm`, and the one its password reset mails; the UI tests type it.
         static let mockConfirmationCode = "123456"
         /// Domain of the mock users' email addresses.
         static let mockEmailDomain = "example.com"
@@ -54,6 +54,9 @@ nonisolated enum AppConfig {
         /// Decimals of the position sent with the upcoming list (about 1 km): enough to order by distance, too coarse to
         /// place the user. The backend rounds to the same precision.
         static let positionPrecision = 2
+        /// Upcoming events one account may host at once; the backend's cap (`events.max-hosted-upcoming`), answered
+        /// as `EVENT_LIMIT`. One that has started or is gone no longer counts.
+        static let maxHostedUpcoming = 30
 
         /// Limits of the create form, the backend's `CreateEventRequest` constraints mirrored so a draft that passes
         /// here never earns a 400. Text lengths are UTF-16 units, as Java's `String.length()` counts them.
@@ -161,10 +164,11 @@ nonisolated enum AppConfig {
         static let baseURL = productionBaseURL
         #endif
         static let requestTimeout: TimeInterval = 15
-        /// Pause before the one automatic repeat of a write the backend answered with `TRY_AGAIN` (a join, a leave,
-        /// a group change, an invite or a chat send lost a race with another caller or was throttled by DynamoDB;
-        /// the same request very likely succeeds on the next attempt).
+        /// Pause before the one automatic repeat of a write the backend answered with `TRY_AGAIN` (it lost a race
+        /// with another caller or was throttled by DynamoDB; the same request very likely succeeds next time).
         static let tryAgainDelay: Duration = .milliseconds(400)
+        /// The longest `Retry-After` of a `TRY_AGAIN` the one automatic repeat sits out; a longer one fails the write.
+        static let tryAgainLaterMaxWait: TimeInterval = 15
         /// Debug builds identify the signed-in user to the local backend with `Headers.localUserID` (it runs without
         /// Cognito). Release builds never send it; they will carry a Cognito token instead.
         #if DEBUG
@@ -177,8 +181,8 @@ nonisolated enum AppConfig {
         static let unauthorizedStatus = 401
         /// The backend's rate limit; recognised by status too, in case the `{code, message}` body is missing.
         static let rateLimitedStatus = 429
-        /// A `Retry-After` longer than this is no moment's throttle (a day's cap on booking requests): the popup
-        /// says "later", not "in a few seconds".
+        /// A `Retry-After` longer than this is no moment's throttle (an hour's or a day's cap of the account): the
+        /// popup names the wait, not "a few seconds".
         static let longRetryAfter: TimeInterval = 60
         /// A body over the backend's document limit (`REQUEST_TOO_LARGE`): the app's drift, never an expected refusal;
         /// recognised by status too, since the load balancer's own 413 carries no `{code, message}` body.

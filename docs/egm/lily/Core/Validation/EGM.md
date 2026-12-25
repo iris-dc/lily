@@ -13,7 +13,9 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
 ## Interface
 
 - `nonisolated enum CredentialsValidator`: `static func isValidEmail(_ email: String) -> Bool`,
-  `static func isValidPassword(_ password: String) -> Bool`
+  `static func isValidPassword(_ password: String) -> Bool`; since 2026-12-24 the nested
+  `enum PasswordFault: Equatable, Sendable` (`.tooShort`, `.edgeWhitespace`, `.tooLong`) and
+  `static func passwordFault(in password: String) -> PasswordFault?`
   [`lily/Core/Validation/CredentialsValidator.swift:CredentialsValidator`].
 - `nonisolated extension String`: `var wireLength: Int`, `func prefix(wireLength maxLength: Int) -> String`
   [`lily/Core/Validation/String+WireLength.swift:String.wireLength`, `String+WireLength.swift:String.prefix(wireLength:)`].
@@ -24,6 +26,14 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
   `func first(of candidates: Element...) -> Element?` [`lily/Core/Validation/Collection+FirstOf.swift:Collection.first(of:)`].
 - `nonisolated extension String` (2026-12-11, Phase 2): `func matchesWhole(_ pattern: String) -> Bool`
   [`lily/Core/Validation/String+WholeMatch.swift:String.matchesWhole(_:)`].
+- **2026-12-23.** `nonisolated struct InstantWindow: Equatable, Sendable` (`past`, `future`): `static let forms`
+  (`AppConfig.TimeWindow.past`, `.future`), `static let backend` (`.backendPast`, `.backendFuture`),
+  `func earliest(now:) -> Date`, `func latest(now:) -> Date`, `func admits(_ instant: Date, now: Date) -> Bool`,
+  `func admits(_ instant: Date?, keeping stored: Date?, now: Date) -> Bool`,
+  `static func isSameSecond(_:_:) -> Bool` [`lily/Core/Validation/InstantWindow.swift:InstantWindow`].
+
+- **2026-12-24.** `InstantWindow.isKept(_ instant: Date, stored: Date?) -> Bool` and
+  `func pickerEarliest(now: Date) -> Date` [`lily/Core/Validation/InstantWindow.swift:InstantWindow`].
 
 ## Invariants
 
@@ -32,8 +42,20 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
   `AppConfig.Auth.emailLocalPartMaxLength`; a domain containing a `.` that is neither its first nor its last
   character. This mirrors Laurel's `@Email`; Cognito stays the authority for sign-in
   [`CredentialsValidator.swift:CredentialsValidator.isValidEmail(_:)`].
-- `isValidPassword` is `password.count >= AppConfig.Auth.minimumPasswordLength`
-  [`CredentialsValidator.swift:CredentialsValidator.isValidPassword(_:)`].
+- `isValidPassword` is `passwordFault(in:) == nil` (2026-12-24, review B 3; it was the length alone). The rule
+  is the pool's own, so a password that passes is not one it refuses unseen. `passwordFault(in:)` answers the
+  first thing wrong, in this order: `.edgeWhitespace` when the first or the last Unicode scalar is white space
+  as the pool reads it, the ASCII kind (`AppConfig.Auth.passwordEdgeWhitespace`: space, tab, line feed, vertical
+  tab, form feed, carriage return; any other character may begin or end a password, a no-break space included,
+  since the rule gates the sign-in step too and must not lock out a password the pool took; the
+  pool takes spaces inside a password only); `.tooLong` when `wireLength` is over
+  `AppConfig.Auth.maximumPasswordLength` (256, counted in UTF-16 units as the backend's lengths are: the pool
+  does not say which unit it counts, and a password it still refuses reads "Choose another password");
+  `.tooShort` when `count` is under `AppConfig.Auth.minimumPasswordLength` (8, rose's policy, which asks
+  for no character classes); `nil` otherwise. Nothing typed is `.tooShort`
+  [`CredentialsValidator.swift:CredentialsValidator.passwordFault(in:)`,
+  `CredentialsValidator.swift:CredentialsValidator.isValidPassword(_:)`]. Pinned by
+  `CredentialsValidatorTests.aPasswordThePoolWouldRefuseUnseenIsRefusedHere`.
 - `wireLength` is `utf16.count`, the unit Java's `String.length()` and Bean Validation's `@Size` count, so an emoji
   counts two here as it does there; `nil` counts 0
   [`String+WireLength.swift:String.wireLength`, `String+WireLength.swift:Optional<String>.wireLength`].
@@ -54,6 +76,22 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
   itself until then) and `CoachShareLink.isCoachID(_:)` with `AppConfig.CoachLinks.coachIDPattern`
   (`lily/Features/Coaches/Models/CoachShareLink.swift:CoachShareLink`)
   [`String+WholeMatch.swift:String.matchesWhole(_:)`].
+- **2026-12-23.** `InstantWindow.admits(_:now:)` is `earliest(now:) <= instant <= latest(now:)`, both ends in,
+  as Laurel's `TimeWindowProperties.admits`. `admits(_:keeping:now:)` passes an absent instant and one that is
+  the stored one at the second (`isSameSecond`: both floored to whole seconds, as the backend stores them),
+  whatever its distance (narrowed 2026-12-24, the entry below: only while the stored one lies from 2020 to
+  2100); any other is judged by `admits(_:now:)`
+  [`lily/Core/Validation/InstantWindow.swift:InstantWindow.admits`]. Callers: the forms' drafts with `.forms`
+  (`EventDraft`, `TournamentDraft`, `MatchScheduleDraft`, `MatchSchedule.proposal`), the mocks with `.backend`
+  (`MockEventRepository`, `MockTournamentRepository`).
+
+- **2026-12-24, the kept range (narrows the entry of 2026-12-23).** A stored instant sent back is kept only
+  when the stored one lies in `AppConfig.TimeWindow.keptFrom ... keptUntil`, both ends in, and the instant is on
+  its second: `isKept(_:stored:)`, which `admits(_:keeping:now:)` asks before the window, as Laurel's
+  `TimeWindowProperties.keeps` is asked. One stored outside the range is judged as a new instant
+  [`lily/Core/Validation/InstantWindow.swift:InstantWindow.isKept`]. `pickerEarliest(now:)` is
+  `earliest(now:) + AppConfig.TimeWindow.pickerMargin`: where a picker for an instant that may lie in the past
+  begins, so its first time passes a check made minutes later.
 
 ## Side Effects
 
@@ -68,3 +106,8 @@ section, and, since 2026-12-11 (Phase 2), the whole-text match a link's token or
   `GroupChatInviteLinkTests.aTokenIsTwentyTwoBase64URLCharactersAndNothingMore`
   (`lilyTests/GroupChats/GroupChatInviteLinkTests.swift`) and `CoachShareLinkTests.aTrailingLineBreakIsNoPartOfAnId`
   (`lilyTests/Coaches/CoachShareLinkTests.swift`).
+- **2026-12-23.** `lilyTests/Validation/InstantWindowTests` (five cases: Laurel's two values, the forms inside
+  them, the ends in and a second past out, the kept instant, the comparison at the second).
+
+- **2026-12-24.** `InstantWindowTests.aStoredInstantOutsideTheKeptRangeIsNotKept`,
+  `aPickerBeginsALittleInsideTheFormsWindow`.

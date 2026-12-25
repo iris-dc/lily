@@ -30,10 +30,10 @@ struct ChatViewModelOutboxTests {
         let (harness, viewModel) = await makeOpenChat()
         let (send, clientID) = try await startHeldSend(viewModel, in: harness)
         await viewModel.cancel()
-        harness.chat.sendErrors = [AppError.contentRejected]
+        harness.chat.sendErrors = [AppError.unknown]
         harness.chat.releaseRequests()
         await send.value
-        #expect(harness.errorCenter.current?.error == .contentRejected)
+        #expect(harness.errorCenter.current?.error == .unknown)
 
         let reopened = harness.makeChatViewModel(for: group)
         await reopened.appear()
@@ -120,6 +120,42 @@ struct ChatViewModelOutboxTests {
         #expect(harness.outbox.messages(in: "g").isEmpty)
         #expect(files.allSatisfy { !FileManager.default.fileExists(atPath: $0.path()) }, "the files went with the bubble")
         #expect(harness.outbox.messages(in: "other").map(\.id) == [other.id], "another room's bubble stays")
+    }
+
+    /// The work under way for a message (its send, or its files going up again) is the outbox's to stop: stopped
+    /// by name, with the room's bubbles and with the session, it ends as a cancellation, and work that ran to its
+    /// end leaves nothing held.
+    @Test func theOutboxStopsTheWorkItHolds() async throws {
+        let outbox = ChatOutbox()
+        let hold = RequestHold()
+        hold.isEnabled = true
+        let bubble = PendingMessage(draft: MessageDraft(), sentAt: Date())
+        outbox.replace([bubble], in: "a")
+        func held() -> Task<[AttachmentDraft], any Error> {
+            Task {
+                try await outbox.run(for: bubble.clientMessageID) {
+                    try await hold.waitOrThrow()
+                    return []
+                }
+            }
+        }
+
+        let stops = [{ outbox.stop(bubble.clientMessageID) },
+                     { outbox.discardAll(in: "a") },
+                     { outbox.sessionDidEnd() }]
+        for stop in stops {
+            hold.isEnabled = true
+            outbox.replace([bubble], in: "a")
+            let upload = held()
+            await settle(until: { hold.isHolding })
+            stop()
+            hold.release()
+            await #expect(throws: CancellationError.self) { try await upload.value }
+        }
+
+        let finished = held()
+        #expect(try await finished.value.isEmpty)
+        outbox.stop(bubble.clientMessageID)
     }
 
     /// One account's unsent pictures must not stay on the device for the next.

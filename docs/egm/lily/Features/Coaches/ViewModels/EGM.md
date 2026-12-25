@@ -3891,6 +3891,10 @@ whether the caller may report a photo of the page's coach.
   that shows initials (no photo, or no coach read yet) has nothing to report. The view model names the target;
   the view only raises the sheet for it.
 
+- **2026-12-24.** `CoachProfileEditor.saveName` logs a refused rename at warning when it is `.rateLimited`,
+  else at error [`lily/Features/Coaches/ViewModels/CoachProfileEditor.swift:CoachProfileEditor.saveName`];
+  `CoachPhotosModel.settle(_:after:)` keeps the upload after `.tryAgainLater` as after `.tryAgain`.
+
 ## Side Effects
 
 - `[lily/Features/Coaches/ViewModels/CoachListViewModel.swift:CoachListViewModel.performLoad]`:

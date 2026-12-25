@@ -312,13 +312,59 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
 - `Build` (`lily/Config/AppConfig+Build.swift:AppConfig.Build`): `enum Configuration: Sendable { debug, staging, release }`;
   `static let configuration` is `.debug` under `#if DEBUG`, `.staging` under `#elseif STAGING`, else `.release`: the one
   place that names the kind of build (Debug and Staging run from Xcode development-signed, Release alone is archived).
+- `TestHost` (`lily/Config/AppConfig+TestHost.swift:AppConfig.TestHost`, 2026-12-23): `static let environmentKey =
+  "XCTestConfigurationFilePath"` and `static func isHosting(environment: [String: String] =
+  ProcessInfo.processInfo.environment) -> Bool`, true when the environment holds the key, whatever its value. XCTest
+  sets it in the process it loads a unit-test bundle into (the app as `lilyTests`' host) and in no other: an app a
+  UI test launches runs without it. Read by `LilyApp` alone, in every configuration, which then builds no
+  composition root (`../App/EGM.md`). Pinned by `lilyTests/App/LilyAppHostTests`.
+- The mock auth's script (`lily/Config/AppConfig+MockAuth.swift`, a `nonisolated extension AppConfig.Auth`,
+  2026-12-23): `mockExpiredCode = "000000"` (the code the mock's password reset refuses as expired),
+  `mockTakenEmail = "taken@example.com"` (an address whose account is confirmed), built on `mockEmailDomain`,
+  and since 2026-12-24 `mockStalledCode = "999999"` (the code the mock answers too late, as a pool behind a
+  stalled connection) with `mockStall: Duration` (120 s: how long that call stays out whatever its caller does,
+  URLSession's minute tried twice).
+  `mockUnconfirmedEmail` was removed 2026-12-24 with the claim path. They work under every mock behaviour but
+  `-mock-auth-fail`; what the mock does with them is `../Core/Auth/Implementations/EGM.md`.
+  `mockConfirmationCode` is also the code the mock's reset mails.
+- `AppBranding.PasswordReset` (`lily/Config/AppBranding+PasswordReset.swift`, 2026-12-23): `forgotAction` ("Forgot
+  password?"), `title` ("Reset your password"), `submitAction` ("Set new password"), `newPasswordPlaceholder` ("New
+  password"), `subtitle(email:)` ("If %@ has an account, we sent it a code. Enter it and choose a new password.",
+  worded for an address without an account too, since the pool answers the same for both),
+  `afterConfirmationSubtitle(email:)` (the reset that follows a confirmation made a moment ago) and
+  `existingAccountSubtitle(email:)` (the code step of an address that was signed up before). Read by
+  `EmailAuthMode` and `EmailSignInViewModel` (`../Features/SignIn/ViewModels/EGM.md`); no view draws them yet.
+  Reworded the same day by the screens' step, one line each on what was mailed: `subtitle(email:)` is "If %@ has
+  an account, we sent it a code.", `afterConfirmationSubtitle(email:)` "Email confirmed. We sent %@ one more code
+  to set your password." and `existingAccountSubtitle(email:)` "%@ was signed up before but never confirmed. We
+  sent it a new code."; new, `missingCodeHelp` ("No code? Check the address. If you never finished signing up
+  with it, sign up again."), the reset step's footnote. `EmailSignInView` draws them
+  (`../Features/SignIn/Views/EGM.md`). **2026-12-24:** `afterConfirmationSubtitle(email:)` and
+  `existingAccountSubtitle(email:)` are removed with the claim path, and their two catalog keys with them;
+  `missingCodeHelp` reads "No code? Check the address. If you never finished signing up with it, it frees up
+  in about a day: sign up again then." (a multi-line literal; the old key is gone); it is still the step's last
+  line.
+- `AccessibilityIdentifiers.authForgotPassword` (`lily/Config/AccessibilityIdentifiers.swift`, 2026-12-23):
+  `"auth-forgot-password"`, for the action on the sign-in step; the reset's own step reuses `authConfirmationCode`,
+  `authPassword`, `authSubmit`, `authResendCode` and `authModeToggle`. Nothing carries it until the screens are
+  drawn (the same day: `EmailSignInView.forgotPasswordButton`). `AccessibilityIdentifiers.authCodeHelp`,
+  `"auth-code-help"` (2026-12-23), is the reset step's footnote. Both, the form's other identifiers and the mock's
+  codes and addresses are mirrored by hand in `lilyUITests/AuthIDs.swift` (`AuthIDs`; in
+  `LilySignInTests+Reset.swift` until 2026-12-24, when every walk's literal moved to it).
+- `API.droppedRowsKey` (`lily/Config/AppConfig+Decoding.swift:AppConfig.API.droppedRowsKey`, 2026-12-23):
+  `"iris.lily.dropped-rows"`, the name of the `CodingUserInfoKey` under which a response's decoder carries the note
+  of the rows it left out (`DroppedRows.userInfoKey`, `lily/Core/Networking/Models/LossyRows.swift`).
 - `Cognito`: `region = "eu-central-1"`, `userPoolId = "eu-central-1_JmfE31ODT"`, `appClientId = "54dul3essertek166u2st78s4a"`,
   `confirmationCodeLength = 6`, `localeMetadataKey = "locale"`. `Auth`: `minimumPasswordLength = 8`,
   `mockConfirmationCode = "123456"`, `emailLocalPartMaxLength = 64` (`lily/Config/AppConfig+Validation.swift`).
 - `Storage.Keys`: `lily.session.stored`, `lily.language.preference`, `lily.events.filter`, `lily.currency.preference`
   (and, in `AppConfig+Coaches.swift` since 2026-12-06, `lily.coaches.filter`, above);
   `previewSuitePrefix = "lily.preview."`. `Logging.subsystem = Bundle.main.bundleIdentifier ?? "iris.lily"`. `Version`:
-  `CFBundleShortVersionString`, `CFBundleVersion`. `Launch.animationsResumeFallback = 3`. `ErrorPopup.autoDismissDelay = .seconds(4)`.
+  `CFBundleShortVersionString`, `CFBundleVersion`. `Launch.animationsResumeFallback = 3`. `ErrorPopup.autoDismissDelay = .seconds(4)`; since 2026-12-25, in
+  `lily/Config/AppConfig+ErrorPopup.swift` (a `nonisolated extension AppConfig.ErrorPopup`, `AppConfig.swift` standing
+  at the file-length limit), `ErrorPopup.readingWordsPerSecond: Double = 3` (the pace a message's words are
+  given; the 4 s hold twelve words at it) and `ErrorPopup.longestAutoDismissDelay: Duration = .seconds(10)` (the
+  longest a popup stays up by itself).
 - `Events`: `filterRadiusRangeKilometers = 5...150` and `filterRadiusStepKilometers = 5` (the distance slider),
   `filterAttendeeChoices = [2, 5, 10, 20]`, `afternoonStartHour = 12`, `eveningStartHour = 18` (all 2026-11-26, in
   `AppConfig+Events.swift`), `defaultFilterRadiusMeters = 10_000`,
@@ -1970,6 +2016,97 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
     the camera to take photos for your chats and your profile." (for your chats alone before).
   - `-mock-attachment-picker` [`lily/Config/AppConfig+Attachments.swift:AppConfig.LaunchArguments.mockAttachmentPicker`]
     is unchanged as a literal and now also stands in for the library's pick of a photo ([App](../App/EGM.md)).
+- **2026-12-23, the sign-in step's rule line and the cap on upcoming events.**
+  `DesignTokens.Layout.signInRuleActionRoomOffset: CGFloat` (6: half of `Spacing.xl - Spacing.md`)
+  [`lily/Config/DesignTokens+Layout.swift:DesignTokens.Layout.signInRuleActionRoomOffset`], how far under its
+  words' middle the tap room of "Forgot password?" is centred; `DesignTokens.Layout.signInRuleMinimumScale:
+  CGFloat` (0.7) [`lily/Config/DesignTokens+Layout.swift:DesignTokens.Layout.signInRuleMinimumScale`], how far
+  the password's rule may shrink beside that action before the action takes a line of its own, below the
+  accessibility type sizes; `AppConfig.Events.maxHostedUpcoming` (30)
+  [`lily/Config/AppConfig.swift:AppConfig.Events.maxHostedUpcoming`], the upcoming events one account may host,
+  the backend's `events.max-hosted-upcoming`. No new copy function: the cap's popup is
+  `ErrorMessageMapper`'s ([Errors](../Core/Errors/EGM.md)), two catalog keys, 1,427 in all.
+- **2026-12-24, the reviews of the password reset (B and C) and the claim path's removal.**
+  New file `lily/Config/AppConfig+AuthSteps.swift`, three `nonisolated extension`s (`AppConfig.swift` stands at
+  the file-length limit). `AppConfig.Auth` [`lily/Config/AppConfig+AuthSteps.swift:AppConfig.Auth`]:
+  `maximumPasswordLength = 256` (the pool refuses
+  a longer password whatever its policy; counted in UTF-16 units); `stepDeadline: Duration` (20 s: how
+  long the email form waits for one step's answer, its follow-up requests included, a reset being up to eight;
+  past it the form is released and a request the pool was asked stays out) with `stepDeadline(for provider:
+  AuthProvider.Kind) -> Duration?` (that for `.email`, `nil` for a provider that opens a sheet of its own);
+  `passwordEdgeWhitespace: Set<Unicode.Scalar>` (the six ASCII white-space characters the pool refuses at a
+  password's ends);
+  `mailPause: TimeInterval` (30: how long a new mail to an address waits after the last one asked for it, every
+  mail being one of the pool's daily allowance) and `mailPauseTick: Duration` (1 s: how often the seconds left
+  are drawn again). `AppConfig.Cognito` [`lily/Config/AppConfig+AuthSteps.swift:AppConfig.Cognito`]:
+  `maxRetryCount: UInt32` (1: how often the SDK repeats a pool call that failed on its way, the one network
+  preference the pool's calls honour) and `hostedUIRequestTimeout: TimeInterval` (60, URLSession's own value:
+  Amplify takes it with the retry count and reads it only for a Hosted UI's token exchange, which the app does
+  not have, so it bounds no call to the pool; it was `requestTimeout` = 15 until the third look of 2026-12-24
+  found that claim untrue). A pool call that gets no answer is URLSession's 60 s, tried twice, and no constant
+  of the app says otherwise; `refreshTokenLifetime: TimeInterval` (30 days, rose's `refreshTokenDays`: a sign-out everywhere
+  owed for longer has nothing left to end); `webACLRefusalMark = "web ACL"` (what Amplify's recovery suggestion
+  says of a request the pool's web ACL refused). `AppConfig.Storage.Keys.owedSignOuts =
+  "lily.session.owedSignOuts"`. `DesignTokens.Layout.signInRuleMinimumPointSize: CGFloat` (11)
+  [`lily/Config/DesignTokens+Layout.swift:DesignTokens.Layout.signInRuleMinimumPointSize`]: the rule beside the
+  sign-in step's action steps down to `signInRuleMinimumScale` of its size and never under this many points, the
+  smallest any text style is set at. `AppBranding` [`lily/Config/AppBranding.swift`]: `passwordEdgeSpaceHint` ("No
+  spaces at the start or end"), `passwordTooLongHint(maximumLength:)` ("At most %lld characters", plural forms in
+  the catalog) and `resendCodeAction(inSeconds:)` ("Resend code in %llds"). The catalog: six keys added (these
+  three, "That took too long", "If its sign-up was never finished, the email frees up within a day and you can
+  sign up again." and the reworded `missingCodeHelp`), four removed (the claim path's two subtitles, the old
+  `missingCodeHelp`, "Please wait a moment before trying again."); 1,433 in all. The third look of the same day:
+  "That took too long" gave way to "Taking longer than usual", "There's no answer yet. Wait a moment and try
+  again, or go back." and "If it went through, sign in with your new password."; "within a day" reads "in
+  about a day" in both keys and all seven languages (rose frees an unconfirmed address 24 to 25 hours after its
+  sign-up); the Polish "z nim" and the Portuguese "com ele" name the e-mail, and the Portuguese says "criar a
+  conta" as the action does; 1,447 keys in all. Reworded values: French "Mot de
+  passe oublié ?" with a no-break space; Portuguese "Esqueceu a senha?"; the reset's subtitle in Russian,
+  Ukrainian and Polish ("на него код", "на неї код", "na niego kod" for "there").
+- **2026-12-23, the window of an instant, and three lines of copy.** `AppConfig.TimeWindow`
+  [`lily/Config/AppConfig+TimeWindow.swift:AppConfig.TimeWindow`]: `backendPast` (`.day`) and `backendFuture`
+  (731 days) are Laurel's `time-window.past` and `time-window.future`, which the mocks answer by; `futureYears`
+  (2), `future` (730 days) and `past` (23 hours) are what the forms offer and accept.
+  `AppConfig.Chat.Attachments.mockUploadRetention` (`.day`)
+  [`lily/Config/AppConfig+Attachments.swift:AppConfig.Chat.Attachments.mockUploadRetention`].
+  `AppBranding.Forms.tooFarAhead(years:)` ("Pick a time within the next %lld years")
+  [`lily/Config/AppBranding+Forms.swift:AppBranding.Forms.tooFarAhead`], answered by
+  `AppBranding.Events.Create.message(for:)` for `.tooFarAhead` and by
+  `AppBranding.Tournaments.Create.message(for:format:)` for `.startsAtTooFar`; the latter also answers
+  `.registrationClosesTooEarly` ("Registration can't close that far back")
+  [`lily/Config/AppBranding+Tournaments.swift:AppBranding.Tournaments.Create.message`].
+  `AppBranding.Chat.filesGoneHint` ("Not sent. The attachment is no longer on this device.")
+  [`lily/Config/AppBranding+Chat.swift:AppBranding.Chat.filesGoneHint`].
+
+- **2026-12-24, the kept range, a wait said to a person, and the copy of four refusals.**
+  `AppConfig.TimeWindow.keptFrom` and `keptUntil` (2020-01-01 and 2100-01-01, UTC, both ends in: Laurel's
+  `time-window.kept-from` and `kept-until`) and `pickerMargin` (5 minutes)
+  [`lily/Config/AppConfig+TimeWindow.swift:AppConfig.TimeWindow`]. `AppConfig.API.tryAgainLaterMaxWait` (15 s)
+  [`lily/Config/AppConfig.swift:AppConfig.API.tryAgainLaterMaxWait`]. `AppConfig.Waits` (`moment` 20 s,
+  `aMinute` 60 s, `countedMinutes` 10, `minuteStep` 5, `mostMinutes` 50, `anHour` 3600 s, `mostHours` 23)
+  [`lily/Config/AppConfig+Waits.swift:AppConfig.Waits`]. `AppConfig.Chat.Attachments.mockClaimLife` (90 s) and
+  `unsentDirectoryName` ("UnsentAttachments") [`lily/Config/AppConfig+Attachments.swift:AppConfig.Chat.Attachments`].
+  `AppBranding.Waits.tryAgain(after:)` ("Try again in a moment." / "in about a minute." / "in about %lld
+  minutes." / "in about an hour." / "in about %lld hours." / "tomorrow.")
+  [`lily/Config/AppBranding+Waits.swift:AppBranding.Waits.tryAgain`]. `AppBranding.Chat.deadEndHint(_:)`,
+  `failedHint(for:)` and `stopUpload` [`lily/Config/AppBranding+Chat.swift:AppBranding.Chat`].
+  `AppBranding.Tournaments.Schedule.message(for:)` ("A new time can't lie that far back", reworded later the
+  same day, the last polish below; the far side is
+  `Forms.tooFarAhead`) [`lily/Config/AppBranding+TournamentInvites.swift:AppBranding.Tournaments.Schedule.message`].
+  `DesignTokens.Symbols.stopUpload` [`lily/Config/DesignTokens+Attachments.swift:DesignTokens.Symbols.stopUpload`].
+  `AppConfig.TestHost` exists in debug builds alone [`lily/Config/AppConfig+TestHost.swift:AppConfig.TestHost`].
+
+- **2026-12-24, the last polish.** `AppConfig.Waits.longest` (a week: the longest wait a `Retry-After` is believed to name)
+  [`lily/Config/AppConfig+Waits.swift:AppConfig.Waits.longest`]. `AppConfig.TimeWindow.pastHours` (23), which
+  `past` is made of [`lily/Config/AppConfig+TimeWindow.swift:AppConfig.TimeWindow.pastHours`].
+  `AppConfig.Chat.Attachments.mockUnsentDirectoryPrefix` ("MockUnsentAttachments-")
+  [`lily/Config/AppConfig+Attachments.swift:AppConfig.Chat.Attachments.mockUnsentDirectoryPrefix`].
+  `AppBranding.Forms.tooFarBack(hours:)` ("Pick a time no more than %lld hours back")
+  [`lily/Config/AppBranding+Forms.swift:AppBranding.Forms.tooFarBack`], which
+  `AppBranding.Tournaments.Schedule.message(for: .tooFarBack)` answers with `pastHours`
+  [`lily/Config/AppBranding+TournamentInvites.swift:AppBranding.Tournaments.Schedule.message`].
+  `AppBranding.Chat.deadEndHint(_:)` has the one sentence of `.refused`
+  [`lily/Config/AppBranding+Chat.swift:AppBranding.Chat.deadEndHint`].
 
 ## Invariants
 
@@ -2288,6 +2425,22 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `AppBranding.Photos` words its counts with `%lld` keys; `add(_:)` picks between two keys by the count and
   `removeOne` reads `remove`, so the two can never differ
   [`lily/Config/AppConfig+Media.swift:AppConfig.Media`, `lily/Config/AppBranding+Photos.swift:AppBranding.Photos.add(_:)`].
+- **2026-12-23.** `signInRuleActionRoomOffset` follows the two gaps it is reckoned from: the rule's line stands
+  `Spacing.md` under the password field (the fields' stack) and `Spacing.xl` over the submit (the form's
+  column), so a 44 pt room centred that far down reaches 8 pt over the line and 20 under it, clear of both; a
+  change to either gap moves it with them. `AppConfig.Events.maxHostedUpcoming` must equal Laurel's
+  `events.max-hosted-upcoming`: the popup's number and the mock's rule both read it.
+- **2026-12-23.** `AppConfig.TimeWindow.future < backendFuture` and `past < backendPast`: the forms' window lies
+  strictly inside the backend's, a day short ahead and an hour short behind, so a draft the forms accept is one
+  the backend takes on a clock that is somewhat off
+  [`lily/Config/AppConfig+TimeWindow.swift:AppConfig.TimeWindow`]. `backendPast` and `backendFuture` change only
+  with Laurel's `application.yaml` (`time-window.*`).
+
+- **2026-12-24.** `AppConfig.TestHost` is declared inside `#if DEBUG`; outside it the name is declared
+  unavailable, so a release build that names the test host, and a `TestHost` declared for every configuration,
+  both fail to compile [`lily/Config/AppConfig+TestHost.swift:AppConfig.TestHost`]. `keptFrom`, `keptUntil`,
+  `backendPast` and `backendFuture` change only with Laurel's `application.yaml` (`time-window.*`);
+  `mockClaimLife` only with its `chat.attachment-claim-ttl`.
 
 ## Side Effects
 
@@ -2672,3 +2825,22 @@ the only runtime read is `Bundle.main.bundleIdentifier`. Every feature reads the
   `LilyCoachesTests.testACoachsProfilePhotoIsReportedFromTheCircle`. No test reads `viewerMaxZoom` or
   `viewerZoomRest` by name: `lilyTests/Media/PhotoZoomTests` takes limits of its own (four and 1.1, the tokens'
   values). Written from the sources: nothing was built, linted or run for this entry.
+- **2026-12-23.** `lilyTests/SignIn/PasswordRuleRowTests` and
+  `LilySignInTests.testForgotPasswordStandsOnTheRulesLineAndATapUnderItsWordsIsItsOwn` (the room over and under
+  the rule's line), `lilyTests/Events/MockEventRepositoryCapTests` and
+  `lilyTests/Errors/ErrorHandlingTests.theEventLimitNamesTheCapAndWhatFreesAPlace` (the cap's number), all passed
+  the same day; `scripts/l10n-check.py` passes over the 1,427 keys.
+- **2026-12-23.** `lilyTests/Validation/InstantWindowTests` (`theBackendsWindowIsLaurels`,
+  `theFormsStayStrictlyInsideTheBackendsWindow`); the hints by `EventDraftWindowTests` and
+  `TournamentDraftWindowTests`; `MockChatRepositoryUploadExpiryTests.theMocksRetentionIsTheBackendsDay`;
+  `AttachmentUploadAgainTests.theTwoRefusalsSayWhatATapDoes`. `./scripts/ci.sh lint` holds the four new
+  catalog keys to seven languages.
+
+- **2026-12-24.** `InstantWindowTests.theBackendsWindowAndKeptRangeAreLaurels` (replaces
+  `theBackendsWindowIsLaurels`); `RoundedWaitTests`; `RateLimitCopyTests`; `MockChatRepositoryTests.theMocksTimesAreTheBackends`
+  (replaces `theMocksRetentionIsTheBackendsDay`); `./scripts/ci.sh release-build` compiles the release
+  configuration without the test host; `./scripts/ci.sh lint` holds the thirteen new catalog keys to seven languages.
+
+- **2026-12-24, the last polish.** `MatchScheduleDraftTests.theHintsNameTheLimitAndWhatToDo`, `.theBackHintCountsItsHoursInEveryLanguage`;
+  `RetryAfterHeaderTests.wholeSecondsUpToAWeekAreKept`; `UnsentFilesTests.aMockWorldSweepsAFolderOfItsOwn`;
+  `./scripts/ci.sh lint` holds the catalog's 1,446 keys to seven languages.

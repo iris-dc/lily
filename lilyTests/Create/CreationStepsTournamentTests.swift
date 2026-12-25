@@ -11,7 +11,8 @@ struct CreationStepsTournamentTests {
     /// hosting-group and who-may-join pages own no issue by design.
     private static let partition: [TournamentDraft.Issue: CreationStep.TournamentStep] = [
         .nameTooShort: .name, .nameTooLong: .name,
-        .startsAtTooSoon: .schedule, .registrationClosesAfterStart: .schedule,
+        .startsAtTooSoon: .schedule, .startsAtTooFar: .schedule,
+        .registrationClosesAfterStart: .schedule, .registrationClosesTooEarly: .schedule,
         .locationNameMissing: .place, .locationNameTooLong: .place, .coordinateMissing: .place, .placeNotChosen: .place,
         .teamSizeOutOfRange: .entries, .maxEntriesOutOfRange: .entries, .maxEntriesBelowEntries: .entries,
         .descriptionTooLong: .details

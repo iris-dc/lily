@@ -9,7 +9,7 @@ extension TournamentDraftForm {
         } header: {
             Text(Copy.startsAt)
         } footer: {
-            viewModel.issue(for: .startsAtTooSoon, .registrationClosesAfterStart)
+            viewModel.issue(for: .startsAtTooSoon, .startsAtTooFar, .registrationClosesAfterStart, .registrationClosesTooEarly)
                 .map { Text(Copy.message(for: $0, format: viewModel.draft.format)) }
         }
     }

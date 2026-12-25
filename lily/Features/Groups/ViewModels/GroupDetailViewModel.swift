@@ -265,7 +265,7 @@ private extension AppError {
     var isGroupConflict: Bool {
         switch self {
         case .groupFull, .bannedFromGroup, .notAMember, .ownerCannotLeave, .membershipLimitReached, .tryAgain,
-             .groupNotFound, .insufficientRole, .termsRequired:
+             .tryAgainLater, .groupNotFound, .insufficientRole, .termsRequired:
             true
         default:
             false

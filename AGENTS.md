@@ -39,13 +39,13 @@ The Staging configuration (`STAGING`, its scheme made locally, see
 ```sh
 ./scripts/ci.sh lint            # SwiftLint (strict), the l10n check, the UI-shard check, the test-gate self-check
 ./scripts/ci.sh build           # xcodebuild build, the app alone; build-and-unit and all build for testing
-./scripts/ci.sh unit            # lilyTests (Swift Testing; about 5,400 tests in about a minute)
+./scripts/ci.sh unit            # lilyTests (Swift Testing; about 5,800 tests in about a minute)
 ./scripts/ci.sh release-build   # the Release configuration for the simulator platform, unsigned (release paths compile)
 ./scripts/ci.sh ui              # lilyUITests on an iPhone simulator (about 90 minutes on a Mac)
 ./scripts/ci.sh ui-ipad         # LilyIPadTests on an iPad simulator
 ./scripts/ci.sh all             # what CI runs: lint, build, unit, release-build, ui, ui-ipad
 ./scripts/ci.sh build-and-unit  # CI's first job: lint, build for testing, unit (the workflow then runs release-build and archive-products)
-./scripts/ci.sh ui-shard 2      # one CI UI shard (1..9 or ipad) from archived products, no rebuild
+./scripts/ci.sh ui-shard 2      # one CI UI shard (1..10 or ipad) from archived products, no rebuild
 ./scripts/ci.sh release-archive <n>  # Release archive for a device, build number n (a workflow's run number, or git rev-list --count HEAD)
 ```
 
@@ -92,7 +92,8 @@ invalidation); ids only, never secrets, names, query text or tokens. A refusal t
 error. Log lines are pinned by tests as count plus fragment, never whole sentences; grep `lilyTests` before rewording.
 
 **Testing.** All business logic has unit tests; services take interfaces so fakes stand in (`lilyTests/Support`).
-Everything runs without AWS credentials. Watch for retain cycles, unreleased observers, unclosed clients. Swift
+Everything runs without AWS credentials, and the app as the unit tests' host builds no composition root
+(`AppConfig.TestHost`, debug builds only). Watch for retain cycles, unreleased observers, unclosed clients. Swift
 Testing suites run concurrently in one process: never touch a process-wide folder another suite's sign-out sweeps,
 inject the folder. Compile-time traps: `#require(items.first(where: \.flag))` does not compile (write the closure),
 a `try` inside `#expect(...)` or to the right of `&&` must be hoisted, `Attachment` collides with Swift Testing's type
@@ -127,8 +128,8 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `LanguageStore`), `Currency`, `Preferences`, `Location`, `Statistics`, `Push`, `Media` (`RemotePhoto`, `PhotoSpec`, the preparer, uploader,
   cache and loader of stored photos, `RemotePhotoView`, the crop, library, camera and viewer pages), `Errors` (`AppError`, `ErrorCenter`,
   `ErrorMessageMapper` + its per-area files), `Logging`, `Validation` (`CredentialsValidator`, `String.wireLength`,
-  `String.codePointCount`, `String.matchesWhole`, `Collection.first(of:)`), `System` (`Calendar.nextFullHour`,
-  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `CalendarEditing`), `Foundation` (`String.trimmed` and
+  `String.codePointCount`, `String.matchesWhole`, `Collection.first(of:)`, `InstantWindow`), `System` (`Calendar.nextFullHour`,
+  `FileManager.removeItemIfPresent`, `TimeInterval.minute`/`.hour`/`.day`, `RoundedWait`, `ClosedRange.holding`, `CalendarEditing`), `Foundation` (`String.trimmed` and
   `nonBlankTrimmed`, how every typed field is read; `String.unbroken`, a fact kept on one line), `UI` (`Components`, `Layout`,
   `Effects`, `Theme`, `Interfaces`, `Implementations`).
 - `lily/Features/`: `Landing`, `SignIn`, `Shell` (`ShellSync` in `Services` runs the per-user loads), `Events`,
@@ -136,7 +137,7 @@ undo your own edit in a dirty tree: it drops the user's uncommitted work on that
   `Premium` (the subscription: the store and backend boundaries, `PremiumStore`, the offer and its cards).
 - `lilyTests/`: Swift Testing suites by area; `Support/` holds the fakes, fixtures and harnesses (`FakeAPIClient`,
   `StubBackend`, `GroupHarness`, `RealtimeHarness`, `TournamentHarness`, `PushHarness`, `SpyLogger`, `HeldSleep`,
-  `DateClock`, `RequestHold`, `CoachesRootHost`).
+  `DateClock`, `RequestHold`, `CoachesRootHost`, `WindowStand`, `Picture`).
 - `lilyUITests/`: one class per area over `LilyUITestCase` (launch and primitives), `+Screens`, `+Elements` and `MockIDs`
   (screens, elements, fixture row ids); it cannot import the app, so it mirrors its identifier and launch-argument literals.
 - `scripts/`: `ci.sh`, `l10n-check.py` (+ its unittest), `make-app-icon.swift`.
@@ -165,7 +166,9 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   suites `@MainActor` (nested harness types need their own annotation) and plain data types `nonisolated` so they stay
   `Sendable`. Every `extension AppConfig/AppBranding/DesignTokens/AccessibilityIdentifiers/ErrorMessageMapper/String`
   in its own file must be a `nonisolated extension`, or its members become main-actor isolated and the build only
-  warns; after a build check `grep "/lily/.*: warning:" build/results/build.log` prints nothing.
+  warns; after a build check `grep "/lily/.*: warning:" build/results/build.log` prints nothing. Only a whole
+  compile proves it (an incremental batch can print none where the whole one warns): remove the app target's
+  intermediates first, or read the Release build's log (`docs/notes/build-test-and-simulator.md`, 2026-12-24).
 - **Two hierarchies, one animation.** A `withAnimation` on an observable value that a cover and its presenter both
   draw runs once per hierarchy, each on its own clock, a frame apart; a positioned `Image` under `mask` or `clipped()`
   may be drawn whole regardless of the clip. The viewer writes its values per frame (`ViewerMoveDriver`) and draws
@@ -198,7 +201,9 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   `MatchSlot`, `InviteStatus`, `InviteCandidateSource`, `MembershipChange.Kind`, `BookingStatus`, `BookingRole`,
   `BookingEvent`, `ReviewTag`, `PackStatus`, `PackEvent`, `PremiumSource`); `GroupVisibility` and `MemberRole` stay
   strict on purpose (a binary access rule; a ladder the app also writes). Hand-written `init(from:)` only to default
-  a missing key.
+  a missing key or to read a list row by row (`decodeRows(_:forKey:)`: a row the app cannot read is left out of a
+  `Page`, the inbox's page or a bare list and logged by index, kind and id; one object still fails whole, and so
+  does a list that keeps none of its rows).
 - **Launch arguments** (`AppConfig.LaunchArguments`, debug builds only): `-reset-session`, `-start-as-guest`,
   `-mock-location`, `-mock-auth`, `-mock-auth-confirm`, `-mock-auth-fail`, `-mock-events`, `-mock-events-fail`,
   `-mock-chat-replies`, `-mock-attachment-picker`, `-mock-interests`, `-mock-coach`, `-mock-review-prompt`,
@@ -231,7 +236,8 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   knows (the opener's copy, a snapshot, a cache); where content is still awaited stands `LoadingSpace` (nothing to
   see, read by VoiceOver), and what arrives fades in (`arrivalFade(on:)`, keyed by the load's phase, never the content).
 - Buttons go through `lilyProminentButton(sizing:)` / `lilyGlassButton(sizing:labelColor:)`, text-only buttons through
-  `lilyTextButton(font:color:minHeight:)` (ink, the 44 pt hit area built in), toolbar text actions through
+  `lilyTextButton(font:color:minHeight:)` (ink, the 44 pt hit area built in), a text action on a line of text through
+  `lilyLineTextButton(font:color:roomOffset:)` (as high as its words, the 44 pt behind them), toolbar text actions through
   `lilyToolbarTextButton()`, a card's actions through `lilyCardButton(_:)` / `lilyCardIconButton()`, chips through
   `lilyChip(_:)`; nothing puts a `frame` on a capsule label. A link is shared through `ShareButton`, never the system's
   `ShareLink`. The accent never colours text below the headline size (it reads at about 3:1 over the aurora): it goes on a mark
@@ -243,6 +249,8 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
 - iOS 26 layering: a toolbar item draws its own glass capsule, so a segmented `Picker` in one needs
   `.sharedBackgroundVisibility(.hidden)`; the tab bar floats, so only a full-bleed `Map` ignores the bottom safe
   area, with overlays as siblings in a `ZStack`.
+- A `DatePicker` draws a selection outside its range as the nearer end and never writes that back: give it the
+  range widened to the time the draft holds (`holding(_:)`), and let the form's hint say what is wrong with it.
 - A screen with `hidesTabBarOnCompact()` pins its bar with `pinnedBottomBar(_:)`, never `safeAreaInset(edge: .bottom)`,
   and content that stands on the bottom safe area takes `standsOnTheWindow()`: the tab bar keeps its room while it fades.
 - A container that carries an `accessibilityIdentifier` needs `.accessibilityElement(children: .contain)` first, or
@@ -274,7 +282,8 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
   found by identifier; the iPad's tabs are plain buttons (`openTab(titled:)` handles both); map annotations are queried
   from `app`, not `app.maps`; a `Toggle` in a `Form` is one element whose `tap()` lands on the label; `typeText`
   bypasses autocorrect and inline predictions, so a test that needs them taps `app.keys[...]`; a mid-page control is
-  brought to the middle by its frame (`dragToMiddle`); the scroll helpers ask hittability only of an element on screen;
+  brought to the middle by its frame (`dragToMiddle`), one the keyboard covers is tapped through
+  `tapOverTheKeyboard(_:)`; the scroll helpers ask hittability only of an element on screen;
   a pane of the Coaches root is found by `coachPane(_:)` / `showCoachPane(_:)`, never by its label, which carries a count.
 - Screenshots from a test: a throwaway `@objc` test writes `XCUIScreen.main.screenshot().pngRepresentation` to the
   directory in `TEST_RUNNER_SHOT_DIR`, set as a prefix of the command (`TEST_RUNNER_SHOT_DIR=/tmp/x xcodebuild test
@@ -296,7 +305,8 @@ Who owns the coaches' lists, bookings, own coach and review sheet: `docs/notes/c
 - Repositories build an `APIRequest` and call `client.send(request, failingWith: fallback)`: backend `{code, message}`
   bodies map to `AppError` (`APIFailureMapping`, `BackendErrorCode` exhaustive), 401 to `.sessionExpired`, 429 to
   `.rateLimited`, other `URLError`s to `.network`. Every request carries `X-App-Version`.
-- Writes repeat one `TRY_AGAIN` (`LostRace.attemptTwice`, `WriteGate`); a write whose outcome is unknown (`.network`,
+- Writes repeat one `TRY_AGAIN` (`LostRace.attemptTwice`, `WriteGate`), after its `Retry-After` when it names one of
+  15 s or less (a longer one fails the write at once); a write whose outcome is unknown (`.network`,
   a 5xx) refetches before showing a popup (`LostAnswer`), because Laurel commits before it answers; creates are
   idempotent by client id (`CreateFlow`).
 

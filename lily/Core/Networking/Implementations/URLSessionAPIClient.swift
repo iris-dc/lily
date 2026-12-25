@@ -105,18 +105,18 @@ final class URLSessionAPIClient: APIClient {
         }
     }
 
-    /// Reads the backend's `{code, message}` when there is one, and `Retry-After` in seconds (the only form the
-    /// backend sends; a date is ignored); the log carries the code, never the body. A refusal the product expects (a
-    /// known code on a 4xx, a rejected token, a throttle) is a warning, since the view model logs its own line; a fault
-    /// (a 5xx, an unreadable body, an unknown code such as `VALIDATION_FAILED` or a 413 `REQUEST_TOO_LARGE`, both
-    /// meaning client validation drifted) is an error.
+    /// Reads the backend's `{code, message}` when there is one, and `Retry-After` in whole seconds (the only form
+    /// the backend sends; anything else is no header: `APIError.retryAfterSeconds`); the log carries the code,
+    /// never the body. A refusal the product expects (a known code on a 4xx, a rejected token, a throttle) is a
+    /// warning, since the view model logs its own line; a fault (a 5xx, an unreadable body, an unknown code such
+    /// as `VALIDATION_FAILED` or a 413 `REQUEST_TOO_LARGE`, both meaning client validation drifted) is an error.
     private func failure(_ response: HTTPURLResponse, data: Data, endpoint: String) -> APIError {
         let status = response.statusCode
         let body = try? decoder.decode(APIErrorBody.self, from: data)
         let code = body.map { " (\($0.code))" } ?? ""
         let level: LogLevel = Self.isRefusal(status: status, body: body) ? .warning : .error
         logger.log(level, .network, "\(endpoint) failed with status \(status)\(code)")
-        let retryAfter = response.value(forHTTPHeaderField: AppConfig.API.Headers.retryAfter).flatMap(TimeInterval.init)
+        let retryAfter = APIError.retryAfterSeconds(response.value(forHTTPHeaderField: AppConfig.API.Headers.retryAfter))
         return .http(status: status, body: body, retryAfter: retryAfter)
     }
 
@@ -129,12 +129,23 @@ final class URLSessionAPIClient: APIClient {
     }
 
     /// An empty body (`204`) is an answer for the types that allow one (`EmptyDecodable`); every other type needs JSON.
+    /// A list is read row by row: a row that does not decode is left out of the answer and named in the log by its
+    /// place, the list's kind and its id, never by what it holds; a list that keeps none of its rows fails the
+    /// answer under one line with its kind and their number.
     private func decode<Response: Decodable>(_ type: Response.Type, from data: Data, endpoint: String) throws -> Response {
         if data.isEmpty, let empty = (type as? any EmptyDecodable.Type)?.empty as? Response {
             return empty
         }
         do {
-            return try decoder.decode(type, from: data)
+            let answer = try APIJSONCoding.decodeResponse(type, from: data)
+            for row in answer.dropped {
+                let id = row.id.map { " (id \($0))" } ?? ""
+                logger.warning(.network, "\(endpoint) row \(row.index) of the \(row.kind) list left out\(id): it does not decode")
+            }
+            return answer.value
+        } catch let list as UnreadableList {
+            logger.error(.network, "\(endpoint) returned a \(list.kind) list of \(list.count) rows, none of which decodes")
+            throw APIError.decodingFailed
         } catch {
             logger.error(.network, "\(endpoint) returned a body that does not decode as \(type): \(error)")
             throw APIError.decodingFailed

@@ -50,8 +50,8 @@ extension LilyCoachingTests {
         XCTAssertTrue(approve.exists && decline.exists, "with its two answers")
 
         dragToMiddle(card)
-        let first = drawnFrame(ofCardControl: approve)
-        let second = drawnFrame(ofCardControl: decline)
+        let first = drawnFrame(ofRoomedControl: approve)
+        let second = drawnFrame(ofRoomedControl: decline)
         XCTAssertLessThan(abs(first.midY - second.midY), 2, "side by side")
         let gap = second.minX - first.maxX
         XCTAssertEqual(gap, SessionCardIDs.controlGap, accuracy: 1, "a gap of the row's own keeps them apart: \(gap)")
@@ -104,9 +104,9 @@ extension LilyCoachingTests {
         let decline = app.buttons[CoachingIDs.declinePrefix + CoachingIDs.piotrRequest]
         let chat = app.buttons["coaching-chat-" + CoachingIDs.piotrRequest]
         XCTAssertTrue(approve.exists && decline.exists && chat.exists, "the card offers its answers and the conversation")
-        let first = drawnFrame(ofCardControl: approve)
-        let second = drawnFrame(ofCardControl: decline)
-        let circle = drawnFrame(ofCardControl: chat)
+        let first = drawnFrame(ofRoomedControl: approve)
+        let second = drawnFrame(ofRoomedControl: decline)
+        let circle = drawnFrame(ofRoomedControl: chat)
         XCTAssertEqual(second.height, first.height, accuracy: 1, "the two answers are one height")
         XCTAssertEqual(circle.height, first.height, accuracy: 1, "and the chat circle is as tall")
         XCTAssertEqual(circle.width, circle.height, accuracy: 1, "and round")

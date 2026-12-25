@@ -56,6 +56,7 @@ final class CreateTournamentViewModel {
                           logger: logger,
                           tryAgainDelay: tryAgainDelay,
                           report: { errorCenter.report($0) },
+                          isExpected: { $0.isRateLimit },
                           leavesOutcomeUnknown: { $0 == .network || $0 == .tournamentCreationFailed },
                           notFound: .tournamentNotFound,
                           lookup: { try await repository.tournament(id: $0) },
@@ -68,6 +69,8 @@ final class CreateTournamentViewModel {
     var canSubmit: Bool { !isSubmitting && issues.isEmpty }
     var isDone: Bool { created != nil }
     var earliestStart: Date { TournamentDraft.earliestStart(now: now()) }
+    var latestStart: Date { TournamentDraft.latestStart(now: now()) }
+    var deadlineRange: ClosedRange<Date> { draft.deadlineRange(now: now(), rules: .creation) }
     func proposedDeadline() -> Date { TournamentDraft.proposedDeadline(before: draft.startsAt, now: now()) }
     var entriesRange: ClosedRange<Int> { TournamentDraft.Rules.creation.entriesRange(for: draft.format) }
     /// A new tournament's format, team size and visibility are the organiser's to choose.

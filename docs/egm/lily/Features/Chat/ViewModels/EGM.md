@@ -99,6 +99,22 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   tapped row leads, `nil` when it leads nowhere, when the fetch failed (which `destination(for:)` reported) or when
   the caller has moved on. `destination(for:)` stays, as what it runs on
   [`lily/Core/Navigation/Interfaces/PlaceKeeping.swift`:`PlaceKeeping`].
+- **2026-12-23, a send whose uploads are gone.** `ChatViewModel.perform(_:mayUploadAgain:)` (default `true`),
+  `pendingMessage(_:) -> PendingMessage?`
+  [`lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:ChatViewModel.perform`, `ChatViewModel.pendingMessage`];
+  `uploadAgainAndSend(_ clientMessageID: String) async`
+  [`lily/Features/Chat/ViewModels/ChatViewModel+UploadAgain.swift:ChatViewModel.uploadAgainAndSend`];
+  `AttachmentComposerModel.uploadAgain(_:while:) async throws -> [AttachmentDraft]`
+  [`lily/Features/Chat/ViewModels/AttachmentComposerModel+UploadAgain.swift:AttachmentComposerModel.uploadAgain`].
+
+- **2026-12-24.** `AttachmentComposerModel.uploadAgain(_:while:progress:)` (replaces `uploadAgain(_:while:)`)
+  [`lily/Features/Chat/ViewModels/AttachmentComposerModel+UploadAgain.swift:AttachmentComposerModel.uploadAgain`];
+  `ChatViewModel.stopUploadingAgain(_:)` [`lily/Features/Chat/ViewModels/ChatViewModel+UploadAgain.swift:ChatViewModel.stopUploadingAgain`].
+
+- **2026-12-24, the last polish.** `ChatViewModel.sleep: Sleep` (the init's `sleep`); `var landedBubbleIDs: [String]`;
+  `func retireLandedBubbles() async`
+  [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.sleep`,
+  `lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`].
 
 ## Invariants
 
@@ -207,6 +223,50 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   tab or ended their session is not handed on, so nothing is pushed over the list and nothing waits on the stack for
   whoever signs in next. The check stands after the fetch alone: a game that is gone or unreachable still reaches the
   popup from `destination(for:)`, whoever looks at the screen by then.
+- **2026-12-23.** A send refused with `.attachmentNotFound` while `mayUploadAgain` uploads the bubble's files
+  again and sends once more under the same `clientMessageID` with `mayUploadAgain: false`; refused again, the
+  bubble fails with `attachmentLoss == .uploads` and the error is reported: one upload per tap, no loop.
+  `retry(_:)` acts only on a bubble that `canRetry`, and goes through `uploadAgainAndSend` first when it
+  `needsUpload` [`lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:ChatViewModel.retry`].
+  `uploadAgainAndSend` looks the bubble up before the upload, before each ticket (the `while` closure) and
+  before the send; once it is gone nothing more is sent and nothing reported. A failed upload leaves
+  `.uploads`; `AppError.attachmentFilesGone` leaves `.files`, which no tap retries
+  [`lily/Features/Chat/ViewModels/ChatViewModel+UploadAgain.swift:ChatViewModel.uploadAgainAndSend`].
+  `uploadAgain(_:while:)` checks every file first (`readyToUploadAgain`), then takes a slot, asks `while`,
+  requests a ticket and uploads, draft by draft in order; it never touches `drafts`
+  [`lily/Features/Chat/ViewModels/AttachmentComposerModel+UploadAgain.swift:AttachmentComposerModel.uploadAgain`].
+  `seedCache(_:with:)` deletes the files of a sent draft whose upload the stored message does not name, before
+  it copies the others; `confirmPending` calls it for every bubble with attachments
+  [`lily/Features/Chat/ViewModels/AttachmentComposerModel.swift:AttachmentComposerModel.seedCache`,
+  `lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.confirmPending`].
+  `AppError.isChatRefusal` is true for `.attachmentFilesGone`
+  [`lily/Features/Chat/ViewModels/ChatViewModel.swift:AppError.isChatRefusal`].
+
+- **2026-12-24, an upload made again: watched, stoppable, and no PUT on a file that went.**
+  `uploadAgain(_:while:progress:)` asks `isWanted` before each ticket and again after it, then requires
+  `readyToUploadAgain()` to answer the same draft (`.attachmentFilesGone` otherwise) before the PUT, and tells
+  `progress` each draft's share by id. `uploadAgainAndSend` marks the bubble `beginUpload()`, runs the upload
+  through `outbox.upload(of:)` (now `outbox.run(for:)`), writes the shares onto the bubble and adopts the result; `stopUploadingAgain`
+  and `discard` cancel it through the outbox; a cancelled upload fails the bubble with `.uploads` owed and
+  reports nothing [`lily/Features/Chat/ViewModels/ChatViewModel+UploadAgain.swift:ChatViewModel.uploadAgainAndSend`].
+  `handleSendFailure` sets `PendingMessage.DeadEnd(refusal)` on the bubble for every refusal but the three it
+  handles itself (`.rateLimited`, `.replyTargetNotFound`, `.attachmentNotFound`)
+  [`lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:ChatViewModel.handleSendFailure`]. `isChatRefusal`
+  names `.tryAgainLater`. The corrected reading of `ATTACHMENT_NOT_FOUND` (replaces "those ids can never be
+  sent" and "the ids are spent"): no refusal costs an upload on the backend; the code does not say which
+  upload is gone, so every file goes up again.
+
+- **2026-12-24, the last polish.** `perform` runs the send through `outbox.run(for:)` and `LostRace.attemptTwice` with the view model's
+  `sleep`; before each request (the first and the repeat) it requires that the bubble is still in the outbox,
+  that `isGone` is false and that `identity.currentUserID` is the one the send started under, and otherwise
+  sends nothing; a send that ends as a cancellation leaves a bubble still there failed and reports nothing
+  [`lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:ChatViewModel.perform`]. `landedBubbleIDs` names the
+  pending bubbles whose client id a stored message of the caller's own carries in the room;
+  `retireLandedBubbles()` confirms each (`confirmPending`), and runs at the end of `loadHistory()`, at the start
+  of `retry(_:)` and from the screen when `landedBubbleIDs` changes; another sender's message under the same id
+  retires nothing [`lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`].
+  A send refused with an error that ends the room's access (`report`) removes the room, and with it the bubble
+  [`lily/Features/Chat/ViewModels/ChatViewModel.swift:ChatViewModel.report`].
 
 ## Side Effects
 
@@ -236,6 +296,17 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   the place twice (`stand()`, `stillStands(_:orDrop:)`); the line that says an answer was dropped is the keeper's
   (`lily/Core/Navigation/Implementations/ShellPlaceKeeper.swift`). The fetch, its popup and its log line are
   `destination(for:)`'s as before.
+- **2026-12-23, log lines under `.chat`.** Warning, once per refused send: "Send <clientMessageID> in group <id>
+  names uploads that are gone". Info, once per file: "Attachment <clientAttachmentID> uploaded again as
+  <attachmentId> in group <id>". Info, when the bubble went meanwhile: "Message <clientMessageID> left group
+  <id> while its files went up again" or "... before its files went up again". A failed upload is reported
+  through `report(_:during:)` as "Uploading the files of message <clientMessageID> again failed in group <id>:
+  <error>", at warning for `attachmentFilesGone`, at error otherwise. Each upload made again is one
+  `POST .../uploads` and its PUTs; uploads the stored message never names stay under the backend's uploads
+  prefix until they expire.
+
+- **2026-12-24, the last polish.** Log, `.chat`, info: "Unsent message <clientMessageId> retired in group <id>: it is stored as <messageId>"
+  [`lily/Features/Chat/ViewModels/ChatViewModel+Attachments.swift:ChatViewModel.retireLandedBubbles`].
 
 ## Verification
 
@@ -263,3 +334,12 @@ caller who had gone back, and onto the stack for whoever signed in next when the
   `theGameBehindATappedRowIsNotOpenedOnceTheCallerMovedOn` (the fetch held, then the caller goes back to the list,
   chooses another tab, or their session ends: `nil` each time, the game having been fetched). The gate:
   the merge gate of 2026-12-18.
+- **2026-12-23.** `lilyTests/Chat/ChatViewModelUploadAgainTests` (eleven cases) and
+  `AttachmentUploadAgainTests` (the composer's four and the copy). No UI walk reaches a failed bubble.
+
+- **2026-12-24.** `ChatViewModelUploadAgainRunTests` (5 cases, one over two errors), `ChatViewModelUploadAgainTests`
+  (11), `AttachmentUploadAgainTests` (14), `ChatViewModelHeldSendTests` (3), `ChatViewModelOverMockTests` (2),
+  `ChatViewModelDeadEndTests`.
+
+- **2026-12-24, the last polish.** `ChatViewModelHeldSendTests` (7 tests, 9 cases, on the held sleep); `ChatViewModelLandedBubbleTests` (4);
+  `ChatViewModelDeadEndTests.aRoomTheSenderIsOutOfTakesTheBubbleWithIt`.

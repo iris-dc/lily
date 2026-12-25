@@ -56,6 +56,8 @@ final class ChatViewModel {
     let recorder: any InteractionRecorder
     let logger: any Logging
     let now: () -> Date
+    /// What the wait before a write's one repeat sleeps through.
+    let sleep: Sleep
     let tryAgainDelay: Duration
 
     init(group: SportGroup,
@@ -105,6 +107,7 @@ final class ChatViewModel {
         self.recorder = recorder
         self.logger = logger
         self.now = now
+        self.sleep = sleep
         self.tryAgainDelay = tryAgainDelay
         readMarker.onEpoch = { [weak self] epoch in await self?.adoptEpoch(epoch) }
     }
@@ -250,12 +253,13 @@ extension AppError {
         self == .notAMember || self == .groupNotFound
     }
 
-    /// Refusals a room expects as product states, logged at warning so that error-level lines stay faults.
+    /// Refusals a room expects as product states, logged at warning so that error-level lines stay faults; files
+    /// the device no longer keeps for an unsent message are such a state too.
     var isChatRefusal: Bool {
         switch self {
-        case .rateLimited, .replyTargetNotFound, .termsRequired, .contentRejected, .tryAgain, .notAMember,
+        case .rateLimited, .replyTargetNotFound, .termsRequired, .contentRejected, .tryAgain, .tryAgainLater, .notAMember,
              .groupNotFound, .messageNotFound, .eventNotFound, .pollsNotAllowed, .notAPoll, .pollAnonymous, .notPinnable,
-             .tooManyPins, .insufficientRole:
+             .tooManyPins, .insufficientRole, .attachmentFilesGone:
             true
         default:
             false

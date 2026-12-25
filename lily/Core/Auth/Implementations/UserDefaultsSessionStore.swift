@@ -4,6 +4,7 @@ final class UserDefaultsSessionStore: SessionStore {
     private let defaults: UserDefaults
     private let logger: any Logging
     private let key = AppConfig.Storage.Keys.storedSession
+    private let owedKey = AppConfig.Storage.Keys.owedSignOuts
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
@@ -40,5 +41,28 @@ final class UserDefaultsSessionStore: SessionStore {
     func clear() {
         defaults.removeObject(forKey: key)
         logger.debug(.cache, "Session cache invalidated")
+    }
+
+    func loadOwedSignOuts() -> [String: Date] {
+        guard let data = defaults.data(forKey: owedKey) else { return [:] }
+        do {
+            return try decoder.decode([String: Date].self, from: data)
+        } catch {
+            logger.warning(.cache, "Stored owed sign-outs unreadable, discarding: \(error)")
+            defaults.removeObject(forKey: owedKey)
+            return [:]
+        }
+    }
+
+    func saveOwedSignOuts(_ owed: [String: Date]) {
+        guard !owed.isEmpty else {
+            defaults.removeObject(forKey: owedKey)
+            return
+        }
+        do {
+            defaults.set(try encoder.encode(owed), forKey: owedKey)
+        } catch {
+            logger.error(.cache, "Storing owed sign-outs failed: \(error)")
+        }
     }
 }

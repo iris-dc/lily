@@ -4,12 +4,25 @@ import Observation
 /// Owns the session state machine. Views read `state`; all mutations go through the methods below. The state starts
 /// from the cached choice (the guest, or the user last seen signed in), so the first frame is the right screen with no
 /// network answer awaited; `restore()` then verifies the cache with the pool and settles any disagreement. The email
-/// sign-up and confirmation steps are in `SessionController+EmailConfirmation.swift`.
+/// sign-up and confirmation steps are in `SessionController+EmailConfirmation.swift`, the password reset in
+/// `SessionController+PasswordReset.swift`, the one authentication slot and the request behind it in
+/// `SessionController+Slot.swift`, and what an attempt does once the pool has answered (the sign-in, a late
+/// answer's undoing, the report, the pause between mails) in `SessionController+Attempts.swift`.
 @Observable
 final class SessionController {
     private(set) var state: SessionState
-    /// Provider currently mid sign-in, so a button can say its sign-in is running without a second source of truth.
-    private(set) var authenticatingProvider: AuthProvider.Kind?
+    /// Provider whose attempt a caller is waiting on, so a button can say its sign-in is running without a second
+    /// source of truth. Set by the slot (`SessionController+Slot.swift`) alone.
+    var authenticatingProvider: AuthProvider.Kind?
+    /// The request that has not ended yet, and which one the pool has been asked: the slot's, in its file.
+    @ObservationIgnored var flight: AuthFlight?
+    @ObservationIgnored var sentFlight: UUID?
+    /// When the pool was last asked for each mail: the next of its kind to that address waits
+    /// (`AppConfig.Auth.mailPause`).
+    var mailsAsked: [SentAuthMail: Date] = [:]
+    /// The address of a sign-up made here whose answer the form never heard (it came after the form was
+    /// released, or was lost on its way): the account may stand, so its next sign-up goes on to the sign-in.
+    @ObservationIgnored var unheardSignUp: String?
     private var isSigningOut = false
     /// Set while the delete-account flow runs (`beginAccountDeletion()`): the deletion job's global sign-out makes
     /// racing 401s expected, so an expired-session report must not end the session under the locked sheet or raise
@@ -25,18 +38,25 @@ final class SessionController {
     private var observers: [WeakSessionObserver] = []
 
     let authService: any AuthService
-    private let sessionStore: any SessionStore
-    private let errorCenter: ErrorCenter
+    let sessionStore: any SessionStore
+    let errorCenter: ErrorCenter
     let logger: any Logging
+    /// What an attempt's deadline waits on, and the clock a mail's pause is read from.
+    let sleep: Sleep
+    let now: () -> Date
 
     init(authService: any AuthService,
          sessionStore: any SessionStore,
          errorCenter: ErrorCenter,
-         logger: any Logging) {
+         logger: any Logging,
+         sleep: @escaping Sleep = systemSleep,
+         now: @escaping () -> Date = Date.init) {
         self.authService = authService
         self.sessionStore = sessionStore
         self.errorCenter = errorCenter
         self.logger = logger
+        self.sleep = sleep
+        self.now = now
         state = Self.state(cached: sessionStore.load())
     }
 
@@ -94,21 +114,24 @@ final class SessionController {
     /// Provider sign-in. Returns `true` on success; failures are reported through the shared error popup.
     @discardableResult
     func signIn(with provider: AuthProvider) async -> Bool {
-        await authenticating(provider.kind, busy: .failed) { await performSignIn(with: provider) } == .signedIn
+        await authenticating(.signIn(provider), busy: .failed) { await self.performSignIn(with: provider) } == .signedIn
     }
 
     /// Email sign-in; `.confirmationRequired` (the account never entered its code) shows no popup, the form takes over.
     func signIn(withEmail credentials: EmailCredentials) async -> EmailAuthResult {
-        await authenticating(.email, busy: .failed) { await performSignIn(with: .email(credentials)) }
+        let provider = AuthProvider.email(credentials)
+        return await authenticating(.signIn(provider), busy: .failed) { await self.performSignIn(with: provider) }
     }
 
     /// Refused while a user is signed in: the landing stays up for an instant after a registration on it, and
-    /// entering as a guest then would write the guest choice over the session that just began.
+    /// entering as a guest then would write the guest choice over the session that just began. A sign-in still
+    /// on its way with nobody waiting for it is dropped: the guest chose otherwise.
     func continueAsGuest() {
         guard !state.isSignedIn else {
             logger.debug(.auth, "Ignored entering as a guest: a user is signed in")
             return
         }
+        dropUnansweredAttempt()
         logger.info(.auth, "Continuing as guest")
         sessionStore.save(.guest)
         state = .guest
@@ -122,10 +145,13 @@ final class SessionController {
     /// Ends the session on the device, then at the pool; the local part comes first, so a late duplicate cannot undo a
     /// choice made meanwhile. `preparation` is the caller's own (a sheet to lower): it runs beside the observers'
     /// last word and the session ends once both are done, so what shows the end waits for neither after the other.
+    /// The pool is told whose session it was: the store is empty by then, and an account that still owes the
+    /// ending of its earlier sessions pays it here.
     func signOut(after preparation: (() async -> Void)? = nil) async {
         await holdingSignOutSlot {
+            let account = state.user?.email
             guard await endLocalSession(after: preparation) else { return }
-            await signOutOfPool()
+            await signOutOfPool(.userSignedOut(account: account))
         }
     }
 
@@ -144,14 +170,14 @@ final class SessionController {
         await holdingSignOutSlot {
             guard await endLocalSession() else { return }
             if errorCenter.current?.error != .sessionExpired { errorCenter.report(AppError.sessionExpired) }
-            await signOutOfPool()
+            await signOutOfPool(.unasked)
         }
     }
 
     /// The local session is already cleared, so the pool's refusal is only logged. Internal for `+AccountDeletion`.
-    func signOutOfPool() async {
+    func signOutOfPool(_ ending: SessionEnding) async {
         do {
-            try await authService.signOut()
+            try await authService.signOut(ending)
         } catch {
             logger.warning(.auth, "Remote sign-out failed, local session already cleared: \(error)")
         }
@@ -216,54 +242,13 @@ final class SessionController {
         }
     }
 
-    /// Runs `attempt` holding the single in-flight authentication slot; `busy` without a popup when another holds it.
-    func authenticating<Outcome>(_ kind: AuthProvider.Kind,
-                                 busy: Outcome,
-                                 _ attempt: () async -> Outcome) async -> Outcome {
-        guard authenticatingProvider == nil else {
-            logger.debug(.auth, "Ignored authentication via \(kind.rawValue): another attempt is in progress")
-            return busy
-        }
-        authenticatingProvider = kind
-        defer { authenticatingProvider = nil }
-        return await attempt()
-    }
-
-    /// The observers are told whether the sign-in is the one a registration made here was waiting for.
-    func performSignIn(with provider: AuthProvider) async -> EmailAuthResult {
-        let via = "via \(provider.kind.rawValue)"
-        logger.info(.auth, "Sign-in started \(via)")
-        do {
-            let session = try await authService.signIn(with: provider)
-            logger.info(.auth, "Sign-in succeeded \(via) for user \(session.user.id)")
-            let overShell = state.showsShell
-            let isNewAccount = takeRegistration(completedBy: provider)
-            state = .signedIn(session.user)
-            notifyObservers { $0.sessionDidSignIn(overShell: overShell, isNewAccount: isNewAccount) }
-            return .signedIn
-        } catch AppError.emailNotConfirmed {
-            logger.info(.auth, "Sign-in needs email confirmation")
-            return .confirmationRequired
-        } catch {
-            return report(error, during: "Sign-in \(via)", fallback: .authFailed(provider: provider.kind))
-        }
-    }
-
-    /// Logs a failed step and shows it, except a cancellation (the user backed out): that is logged quietly. Always `.failed`.
-    @discardableResult
-    func report(_ error: any Error, during step: String, fallback: AppError = .unknown) -> EmailAuthResult {
-        if error is CancellationError {
-            logger.info(.auth, "\(step) cancelled")
-            return .failed
-        }
-        let wrapped = AppError.wrapping(error)
-        if case .providerUnavailable = wrapped {
-            logger.warning(.auth, "\(step) refused: \(error)")
-        } else {
-            logger.error(.auth, "\(step) failed: \(error)")
-        }
-        errorCenter.report(wrapped == .unknown ? fallback : wrapped)
-        return .failed
+    /// A sign-in that landed for `user`: the state flips and the observers are told whether it is the one a
+    /// registration made here was waiting for. Internal for the attempts' file.
+    func adoptSignIn(of user: AuthUser, by provider: AuthProvider) {
+        let overShell = state.showsShell
+        let isNewAccount = takeRegistration(completedBy: provider)
+        state = .signedIn(user)
+        notifyObservers { $0.sessionDidSignIn(overShell: overShell, isNewAccount: isNewAccount) }
     }
 }
 

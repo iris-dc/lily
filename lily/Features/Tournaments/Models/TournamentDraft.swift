@@ -68,16 +68,25 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         /// Whether the start and the deadline are judged. Not once the tournament started: the form shows them
         /// read-only and the payload repeats them as stored, which the backend compares and never re-validates.
         let judgesSchedule: Bool
+        /// The deadline the tournament is stored with. Sent back as it is, it is no new instant: the backend keeps
+        /// it (`InstantWindow.isKept`), so the organiser of a tournament that closed last week still edits its place.
+        var storedDeadline: Date?
 
         static let creation = Rules(minimumLeadTime: AppConfig.Events.Creation.minimumLeadTime,
                                     minimumEntries: AppConfig.Tournaments.entriesRange.lowerBound,
                                     judgesSchedule: true)
 
         /// An edit: no lead time, never fewer entries than are in; `isLocked` once the tournament started.
-        static func editing(entryCount: Int, isLocked: Bool = false) -> Rules {
+        static func editing(entryCount: Int, isLocked: Bool = false, storedDeadline: Date? = nil) -> Rules {
             Rules(minimumLeadTime: AppConfig.Events.Editing.minimumLeadTime,
                   minimumEntries: max(AppConfig.Tournaments.entriesRange.lowerBound, entryCount),
-                  judgesSchedule: !isLocked)
+                  judgesSchedule: !isLocked,
+                  storedDeadline: storedDeadline)
+        }
+
+        /// Whether `deadline` is the stored one sent back unchanged, which the backend keeps.
+        func keeps(_ deadline: Date) -> Bool {
+            InstantWindow.isKept(deadline, stored: storedDeadline)
         }
 
         /// The entries the form's stepper offers for a format under these rules.
@@ -99,7 +108,11 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         /// map. Free text alone creates nothing (round 5).
         case placeNotChosen
         case startsAtTooSoon
+        /// A start later than the backend takes an instant (`AppConfig.TimeWindow`).
+        case startsAtTooFar
         case registrationClosesAfterStart
+        /// A new deadline further back than the backend takes one; the stored one is kept wherever it lies.
+        case registrationClosesTooEarly
         case teamSizeOutOfRange
         case maxEntriesOutOfRange
         /// An edit asked for fewer entries than are already in.
@@ -134,6 +147,17 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         now.addingTimeInterval(rules.minimumLeadTime)
     }
 
+    /// The latest start the form accepts, relative to `now`.
+    static func latestStart(now: Date) -> Date {
+        InstantWindow.forms.latest(now: now)
+    }
+
+    /// What the deadline picker offers, up to the start: back to the earliest a new deadline is taken (a little
+    /// inside it, so the first time offered passes), and further for a stored deadline or a start before that.
+    func deadlineRange(now: Date, rules: Rules) -> ClosedRange<Date> {
+        min(InstantWindow.forms.pickerEarliest(now: now), rules.storedDeadline ?? startsAt, startsAt)...startsAt
+    }
+
     /// Where the deadline lands when one is switched on: a day before the start, but never in the past.
     static func proposedDeadline(before startsAt: Date, now: Date) -> Date {
         max(now, startsAt.addingTimeInterval(-AppConfig.Tournaments.defaultDeadlineLead))
@@ -162,12 +186,17 @@ nonisolated struct TournamentDraft: Equatable, Sendable, PlacePickingDraft {
         return issues
     }
 
-    /// When: the start and the deadline before it.
+    /// When: the start within what the backend takes, and the deadline before it and not too far back.
     private func scheduleIssues(now: Date, rules: Rules) -> [Issue] {
         guard rules.judgesSchedule else { return [] }
         var issues: [Issue] = []
         if startsAt < Self.earliestStart(now: now, rules: rules) { issues.append(.startsAtTooSoon) }
-        if let registrationClosesAt, registrationClosesAt >= startsAt { issues.append(.registrationClosesAfterStart) }
+        if startsAt > Self.latestStart(now: now) { issues.append(.startsAtTooFar) }
+        guard let registrationClosesAt else { return issues }
+        if registrationClosesAt >= startsAt { issues.append(.registrationClosesAfterStart) }
+        if registrationClosesAt < InstantWindow.forms.earliest(now: now), !rules.keeps(registrationClosesAt) {
+            issues.append(.registrationClosesTooEarly)
+        }
         return issues
     }
 

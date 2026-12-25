@@ -19,10 +19,28 @@ that draws what was typed over its dots (`PasswordField`) and its code step draw
 from `lily/Core/UI/Components` (2026-12-03). The sign-up step ends on the agreement footnote (2026-11-08, owner
 decision: agreement is by use, the app never prompts to accept terms): one localized caption whose two document
 names are tappable runs pushing the in-app legal screens over the form (`LegalDocumentScreen`, Profile Views;
-presented as sheets, `LegalSheet`, until 2026-12-03).
+presented as sheets, `LegalSheet`, until 2026-12-03). Since 2026-12-23 the form draws by what a step holds
+(`EmailAuthMode.asksForEmail`, `asksForPassword`, `asksForCode`, `choosesPassword`, `offersPasswordReset`,
+[ViewModels](../ViewModels/EGM.md)) and no longer by `mode == .confirm`, and has the screens of the way back into
+an account: "Forgot password?" on the sign-in step, the reset step (the code's boxes over the new password), and
+the code step of an address that was signed up before; all are states of the one page, built from the components
+the confirmation step had. While a code step's call is out nobody leaves the page. Written and compiled that
+day with the simulator service down; run after the reboot the same day, captured and judged (not met: the
+sheet stepped at the push), then reworked the same day by the owner's decision: "Forgot password?" stands on the
+rule's line under the password and costs the sign-in step no height (`PasswordRuleRow`; since the second
+judge's read the rule gives way before the row takes a second line). The third capture was judged met with
+remarks (2026-12-24, `fix/y3-shots-3/JUDGE.md`: no blocker; the popup's cut words at the largest sizes, older,
+for the shared popup; the 78 pt step in Spanish and Portuguese at XXXL)
+(`docs/notes/build-test-and-simulator.md`, `docs/notes/auth-and-backend.md`).
+**2026-12-24 (reviews B and C; the owner's decision on the claim path):** the code step of an address signed up
+before is gone; the rule steps down in whole points to a floor in points and is never cut; a change to a code
+step is announced; "Resend code" waits out a pause and counts it; the reset step's word on a missing code
+stays the column's last line, by a decision taken with the measured cost of moving it. The dated block at the
+end of Invariants replaces what the 2026-12-23 bullets say of these.
 
 Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Views/SignInOptionsScreen.swift`,
-`lily/Features/SignIn/Views/EmailSignInView.swift`, `lily/Features/SignIn/Views/EmailSignInView+Agreement.swift`.
+`lily/Features/SignIn/Views/EmailSignInView.swift`, `lily/Features/SignIn/Views/EmailSignInView+Agreement.swift`,
+`lily/Features/SignIn/Views/EmailSignInView+Fields.swift` (2026-12-23).
 
 ## Interface
 
@@ -69,7 +87,8 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   `.padding(DesignTokens.Layout.signInColumnPadding)` (the token since 2026-12-05, `Spacing.xl` as before) and
   `.readableColumn()` with an `.onGeometryChange` for its height, and
   `.navigationDestination(item: $presentedLegal) { LegalDocumentScreen(document:language:) }`.
-- `[EmailSignInView.swift:EmailSignInView.credentialFields]`: `TextField(AppBranding.emailFieldPlaceholder)` with
+- `[EmailSignInView.swift:EmailSignInView.credentialFields]` (superseded 2026-12-23: the fields are
+  `[EmailSignInView+Fields.swift:EmailSignInView.fields]`, below): `TextField(AppBranding.emailFieldPlaceholder)` with
   `.textContentType(.username)`, `.keyboardType(.emailAddress)`, `.textInputAutocapitalization(.never)`,
   `.autocorrectionDisabled()`, `.submitLabel(.next)`, `.lilyField()`, `.firstTapGrowsTheSheet(detent:)`,
   `AccessibilityIdentifiers.authEmail`; `PasswordField(placeholder: AppBranding.passwordFieldPlaceholder, text:
@@ -80,7 +99,8 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   `PasswordField` before); the private `static let passwordIdentifiers = PasswordFieldIdentifiers(field:
   AccessibilityIdentifiers.authPassword, shownText: AccessibilityIdentifiers.authPasswordShown, reveal:
   AccessibilityIdentifiers.authPasswordReveal)`; a caption `viewModel.passwordHint`.
-- `[EmailSignInView.swift:EmailSignInView.codeField]`: `CodeBoxesField(code: $viewModel.code, length:
+- `[EmailSignInView.swift:EmailSignInView.codeField]` (in `EmailSignInView+Fields.swift` since 2026-12-23,
+  unchanged): `CodeBoxesField(code: $viewModel.code, length:
   AppConfig.Cognito.confirmationCodeLength, label: AppBranding.confirmationCodeLabel, identifier:
   AccessibilityIdentifiers.authConfirmationCode, focus: $focusedField, focusValue: .code)` under
   `.firstTapGrowsTheSheet(detent:)` (2026-12-03; before, a `TextField` under `lilyField()` whose placeholder was this
@@ -107,10 +127,56 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
 - `[EmailSignInView.swift:EmailSignInView.openLegal]` (2026-12-03): `func openLegal(_ document: LegalDocument)` sets
   `presentedLegal` and clears `focusedField`, so the keyboard goes as the page comes; it does nothing while
   `viewModel.isBusy`.
-- `[EmailSignInView.swift:View.firstTapGrowsTheSheet]`: `private extension View`; `func firstTapGrowsTheSheet(detent:
+- `[EmailSignInView.swift:View.firstTapGrowsTheSheet]` (in `EmailSignInView+Fields.swift` since 2026-12-23,
+  unchanged): `private extension View`; `func firstTapGrowsTheSheet(detent:
   PresentationDetent, action: @escaping () -> Void) -> some View`, an overlay of a clear tap-catching view present
   only while `detent != .large`, hidden from accessibility, on the email field and the code boxes; the password field
   does the same through its own `interceptsTaps` and `takeFocus`, over its text alone, so the eye stays free.
+- The password reset's screens (2026-12-23; review findings LG1-01, LT2-19, and the screen side of XD-18 and
+  LG1-04):
+  - `[EmailSignInView.swift:EmailSignInView]`: `viewModel`, `focusedField`, `detent`, `showsPassword`, the `Field`
+    enum and `focus(_:)` are internal (were private), for the fields' file. Body: `ScreenTitle(text:
+    viewModel.mode.title, subtitle: viewModel.subtitle); fields; submitButton; textActions; agreementFootnote
+    (sign-up only); missingCodeFootnote(help)` when `viewModel.missingCodeHelp` answers one; and
+    `.interactiveDismissDisabled(viewModel.holdsThePage)`.
+  - `[EmailSignInView+Fields.swift:EmailSignInView.fields]`: one `VStack(spacing: DesignTokens.Spacing.md)` of
+    `codeField` when `mode.asksForCode`, `emailField` when `mode.asksForEmail`, and `passwordField` over
+    `passwordHint` when `mode.asksForPassword`. `emailField` is the email `TextField` as `credentialFields` had
+    it. `passwordField` is the one `PasswordField` of every step that asks for a password: `placeholder:
+    viewModel.passwordPlaceholder` ("New password" on the reset step), `contentType: viewModel.mode.choosesPassword
+    ? .newPassword : .password`, the rest as before. `passwordHint` is `PasswordRuleRow(rule:
+    viewModel.passwordHint)` whose action is `forgotPasswordButton` when `mode.offersPasswordReset` and nothing
+    otherwise. `[EmailSignInView+Fields.swift:EmailSignInView.forgotPasswordButton]`: a `Button` labelled
+    `AppBranding.PasswordReset.forgotAction` (its lines trailing where it wraps) calling
+    `viewModel.requestPasswordReset()`, `.lilyLineTextButton(font: LilyTheme.Fonts.caption, roomOffset:
+    DesignTokens.Layout.signInRuleActionRoomOffset)`, `AccessibilityIdentifiers.authForgotPassword`.
+    `passwordIdentifiers` moved here with them.
+  - `[PasswordRuleRow.swift:PasswordRuleRow]` (the owner's decision of 2026-12-23): `struct PasswordRuleRow<Action:
+    View>: View` with `rule: String` and `@ViewBuilder action: () -> Action`. `ViewThatFits(in: .horizontal)`
+    over two forms: an `HStack(alignment: .firstTextBaseline, spacing: 0)` of the rule (`Fonts.caption`,
+    `.secondary`, one line, inside the private layout `GivingWay(downTo:)`), a `Spacer(minLength: Spacing.md)`
+    and the action at its own width (`fixedSize()`); and a `VStack(alignment: .trailing, spacing: Spacing.md)`
+    of the rule at the whole width, leading, over the action. `GivingWay` asks for `downTo` of its line's width
+    and takes what it gets up to all of it, at the line's full height and baseline; `downTo` is
+    `DesignTokens.Layout.signInRuleMinimumScale` (0.7) below the accessibility type sizes and 1 at them, and
+    the rule carries the same `minimumScaleFactor`.
+  - `[EmailSignInView.swift:EmailSignInView.textActions]`: `resendButton` when `mode.asksForCode` (was `mode ==
+    .confirm`), then `modeToggle`, in the one flush `VStack`. "Forgot password?" is not among them (it was, as a
+    row of its own, for a few hours of 2026-12-23): it stands on the rule's line, above. The form's
+    `textButton` centres the lines of a label that wraps (`multilineTextAlignment(.center)`).
+  - `[EmailSignInView.swift:EmailSignInView.missingCodeFootnote]`: `private func missingCodeFootnote(_ help:
+    String) -> some View`, a centred `.secondary` caption like the agreement,
+    `AccessibilityIdentifiers.authCodeHelp`.
+- 2026-12-24 (reviews B and C):
+  - `[PasswordRuleRow.swift:PasswordRuleRow]`: `struct PasswordRuleRow<Action: View>: View` with `rule: String`
+    and `action: Action?` (the memberwise `init(rule:action:)`; `init(rule:)` where `Action == Never` for a step
+    with none; the `@ViewBuilder` closure is gone, so a row without an action is told by `nil`, not guessed).
+    Private: `line(at: CGFloat?, with: Action)`, `ruleText(at: CGFloat?)`, `smallerSizes: [CGFloat]`. The
+    private layout `GivingWay` and `minimumScaleFactor` are gone.
+  - `[EmailSignInView.swift:EmailSignInView]`: `announce(_ mode: EmailAuthMode)`, `countDownThePause() async`,
+    `resendLabel(tick:)`; `@State private var pauseTick`. The body's column is `ScreenTitle; fields;
+    submitButton; textActions; agreementFootnote` when `viewModel.mode.showsAgreement`; `missingCodeFootnote(help)`
+    when `viewModel.missingCodeHelp` answers one.
 
 ## Invariants
 
@@ -168,7 +234,7 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
 - `[EmailSignInView.swift:EmailSignInView.body]`: no field is focused on appearance; `.navigationBarBackButtonHidden(true)`
   with the form's own back button; `.onChange(of: viewModel.mode)` hides a shown password (`showsPassword = false`,
   so the code step and the way back to sign in never open on it) and focuses `.code` in confirm and `.email`
-  otherwise;
+  otherwise (on every code step since 2026-12-23: `mode.asksForCode`);
   `.onChange(of: restsLarge)` and `.onChange(of: viewModel.isBusy)` both run `settleSheet()` (2026-12-04; one
   `onChange(of: wantsLargeSheet)` before, which shrank the sheet the moment the keyboard's Go dropped the focus);
   `.onDisappear { viewModel.cancel() }` stops the form's call whenever the form goes away, a document pushed over
@@ -176,7 +242,8 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   end it with its outcome unknown. What was typed stays for the way back.
 - `[EmailSignInView.swift:EmailSignInView.restsLarge]`, `[EmailSignInView.swift:EmailSignInView.settleSheet]`
   (2026-12-04, the owner's "the sheet moves up and down several times" between sign-up and the code step):
-  `restsLarge` is `focusedField != nil || presentedLegal != nil || viewModel.mode == .confirm` — a focused field (one
+  `restsLarge` is `focusedField != nil || presentedLegal != nil || viewModel.mode == .confirm` (`||
+  viewModel.mode.asksForCode` since 2026-12-23, so the two new code steps keep the whole sheet too) — a focused field (one
   that takes the focus with the sheet still half, as VoiceOver may, grows it late rather than leaving the keyboard to
   push it), a document being read, and the code step, which is all keyboard, so its sheet is large before the field
   focuses and never moves under it. `settleSheet()` is `guard restsLarge || !viewModel.isBusy`, then `detent =
@@ -202,15 +269,120 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   submitting too); `resendButton` is `.disabled(viewModel.isBusy)`; the password is masked until the eye is tapped,
   and the eye only draws what was typed over the one secure field, which keeps the focus, so the keyboard and the
   large detent stay and nothing typed is lost (`PasswordField`); the code field replaces the credential fields when
-  `viewModel.mode == .confirm`, and what it holds is ASCII digits alone, at most
+  `viewModel.mode == .confirm` (superseded 2026-12-23: each field shows by what the step holds, below), and what it
+  holds is ASCII digits alone, at most
   `AppConfig.Cognito.confirmationCodeLength` of them (`CodeDigits.sanitized(_:length:)`).
+- The password reset's screens (2026-12-23):
+  - `[EmailSignInView+Fields.swift:EmailSignInView.fields]`: a field shows by what the step's page holds and by
+    nothing else. Sign in and sign up: email, password, the rule. The sign-up's code step and the one of an
+    address signed up before: the boxes alone. The reset: the boxes over the password and the rule. The rule
+    ("At least 8 characters") stands under the password on every step that asks for one, the sign-in's too: its
+    submit waits for a password of that length as well (`EmailSignInViewModel.canSubmit`), and the line was there
+    before. The code's boxes keep their place and their focus from the code step of an address signed up before
+    into the reset that follows it; the view model empties them (`enterCodeStep`).
+  - `[EmailSignInView+Fields.swift:EmailSignInView.forgotPasswordButton]`: `.disabled(viewModel.isBusy)` and for
+    nothing else: with no address typed it stays live and the session's popup says what is missing.
+  - `[PasswordRuleRow.swift:PasswordRuleRow.body]` (the owner's decision of 2026-12-23): "Forgot password?" stands
+    trailing on the rule's line under the password of the sign-in step, at the rule's size, in ink, and **adds no
+    height**: the line is as high as the rule alone, so the sign-in step is exactly as tall as it was before the
+    action existed, the sheet rests where it rested and the push and Back move nothing. The two share the line
+    while their one-line widths and a gap of `Spacing.md` fit the column, in whichever language. Where they do
+    not, **the rule gives way first** (2026-12-23, after the second judge's read): below the accessibility type
+    sizes it is drawn smaller, to no less than `signInRuleMinimumScale` (0.7) of its size, on the same baseline
+    and in a line of the same height, so the row is still one line high and the step as tall as without the
+    action; the action is never shrunk or wrapped for it. Only where that is not enough, and at the
+    accessibility sizes, where `SignInSheet` rests whole and nothing is shrunk for a reader who chose them, the
+    action takes a line of its own under the rule, a `Spacing.md` apart, at the trailing edge. Which form it is,
+    is measured by `ViewThatFits`, never guessed from a size class. In the seven languages the row is one line
+    at the default size and one size up in a 327 pt column (a phone 375 pt wide), and on a phone 402 pt wide up
+    to XXXL in five of them and to XXL in Spanish and Portuguese (`PasswordRuleRowTests`; measured on the
+    simulator, `docs/notes/auth-and-backend.md`, same date). The action's tap room is a control's 44 pt, centred
+    `signInRuleActionRoomOffset` (6 pt) under the words' middle: 8 pt over the line and 20 under it, inside the
+    12 pt to the field above and the 24 pt to the submit below. On the sign-up and the reset steps the row has
+    no action and is the rule alone, as before.
+  - `[EmailSignInView.swift:EmailSignInView.body]`, `[EmailSignInView.swift:EmailSignInView.backButton]`,
+    `[EmailSignInView.swift:EmailSignInView.modeToggle]`: while `viewModel.holdsThePage` (a call is out on a code
+    step) the sheet's swipe is refused (`interactiveDismissDisabled`) and the back button and the toggle ("Back to
+    sign in" there) are disabled, so nobody leaves before the pool's answer is heard; this covers the sign-up's
+    code step too, which had no lock. On the credential steps nothing is held: the form that goes cancels its
+    call, as before.
+  - `[EmailSignInView.swift:EmailSignInView.body]`: the footnote `missingCodeFootnote` shows exactly when
+    `viewModel.missingCodeHelp` is not `nil`: on the reset step reached from "Forgot password?", never on the reset
+    that follows a confirmation made here.
+  - **2026-12-24, what replaces the bullets above.**
+    - The rule's line (`[PasswordRuleRow.swift:PasswordRuleRow.body]`; review C 2 and 3). With an action the row
+      is `ViewThatFits(in: .horizontal)` over: the line with the rule at the caption's own size; the same line
+      with the rule at each of `smallerSizes`, largest first; and the stacked form (the rule leading at the
+      whole width, where it may wrap, the action under it at the trailing edge, `Spacing.md` apart). A line is
+      an `HStack(alignment: .firstTextBaseline, spacing: 0)` of the rule on one line at its own width
+      (`lineLimit(1).fixedSize()`), a `Spacer(minLength: Spacing.md)` and the action at its own width, so a
+      candidate that is too wide is passed over, never squeezed: **the rule is always drawn whole, never cut
+      and never scaled by the text system**. `smallerSizes` is empty at the accessibility type sizes (nothing
+      steps down there; the row stacks as soon as the whole rule does not fit beside the action, which on an
+      iPad's column it may not need to at AX1 or AX2); otherwise the whole points from one under
+      `LilyTheme.Fonts.captionPointSize(at:)` down to the floor, `max(signInRuleMinimumScale x that size,
+      signInRuleMinimumPointSize)`: 12 and 11 pt at the default size (13), 14 pt the least at XXXL (19). The
+      line's height and baseline are the action's, set at the full size, so the row is one line high at every
+      step. Without an action the row is the rule's text, leading in a row as wide as its column
+      (`frame(maxWidth: .infinity, alignment: .leading)`: a bare text would be centred by the fields' column).
+    - Where the row turns, from pictures of it in a hosted test (`fix/y3-shots-4/rule-row-hosted-table.txt`,
+      columns 272 to 392 pt, seven languages): at the default size it is one line everywhere but in Spanish on
+      a 320 pt screen (Display Zoom), where the action stands under a full-size rule (French and Portuguese are
+      at 11 pt there, Ukrainian and Polish at 12); on a 402 pt phone it is one line up to XXXL in six languages
+      (Portuguese among them since its action is "Esqueceu a senha?") and to XXL in Spanish; every language
+      stacks from AX1. A cell that the ratio alone kept on one line with the rule under the floor, or cut,
+      stacks now (Spanish at XXL on a 390 pt phone). At those sizes and widths the sheet rests by the form's
+      height, not half, so the second line costs what the owner's decision allows.
+    - `[EmailSignInView.swift:EmailSignInView.missingCodeFootnote]` (review C 13, decided here: left). The
+      reset step's word on a code that does not come stays the column's last line, under the step's two text
+      actions, where the number pad covers it as the step opens. Moved up under the subtitle it was tried and
+      measured (402 x 874 pt, the default size, English, three lines of caption): the fields stand 60 pt lower,
+      "Resend code" at 566 to 610 pt and "Back to sign in" at 610 to 654 against a number pad from 583, so both
+      actions go under the pad where they stood over it (506 to 550, and 551 to 595 with its words clear). The
+      line is for the rare reader whose code will never come; the two actions are every reader's. It is
+      reached by scrolling, read by VoiceOver in its order, and the sign-up's popup now says the same of an
+      unfinished sign-up. The picture and the numbers of the other placement are kept
+      (`fix/y4f1-proofs/c13-moved-up-default/` in the review folder), for the owner. The row with no action on a
+      step (`PasswordRuleRow`) fills its width with the rule leading
+      (`PasswordRuleRowInkTests.withoutAnActionTheRuleStandsAtTheLeadingEdgeOfTheWholeRow`).
+    - `[EmailSignInView.swift:EmailSignInView.announce]` (review C 6): a change to a code step posts
+      `AccessibilityNotification.Announcement` with the step's title and subtitle, as an `AttributedString`
+      whose `accessibilitySpeechAnnouncementPriority` is `.high`, so the focus change of the same turn does not
+      speak over it. The focus stays on, or goes
+      to, the code's field, so VoiceOver would otherwise read nothing of the new page. Not heard on a phone yet.
+    - `[EmailSignInView.swift:EmailSignInView.resendButton]` (review B 9): labelled `viewModel.resendLabel`,
+      disabled unless `viewModel.canResend`; `.task(id: viewModel.resendFreeAt)` runs `countDownThePause()`,
+      which bumps `pauseTick` every `AppConfig.Auth.mailPauseTick` while a pause runs, so the label ("Resend
+      code in 27s") and the disabled state are drawn again as the seconds pass, the way the chat's composer
+      counts its cooldown.
+    - `[EmailSignInView.swift:EmailSignInView.body]` (review C 14): the agreement shows by
+      `viewModel.mode.showsAgreement`; no mode is compared in the view any more.
+    - The page is held while a code step's call has a caller waiting, as above, and for no longer than the
+      session's deadline: 20 s after the tap the slot is given back, `holdsThePage` is false, and the shared
+      popup says "Taking longer than usual" over "There's no answer yet. Wait a moment and try again, or go
+      back." (on the reset step also "If it went through, sign in with your new password."). The request stays
+      out: the same tap again joins it, and `.onDisappear`'s `viewModel.cancel()` (the sheet closed, a document
+      pushed over the form) drops its answer (`docs/egm/lily/Core/Auth/EGM.md`; review C must-fix 1, the third
+      look's must-fix 3).
+  - Nothing here presents a sheet or pushes a page for the new steps: they are states of the one form, as the
+    confirmation step is (one layer of sheets). No new motion: a step that follows a call changes with no
+    animation, as sign-up to the code step does; the toggle's `.smooth(Duration.fast)` is as it was.
+  - The resting sheet (`[SignInSheet.swift:SignInSheet.restDetent]`, unchanged, as is `SignInFormFit`): with
+    "Forgot password?" on the rule's line the sign-in column is as tall as it was, so the statements above hold
+    again as written: in English at the default size the form fits the half sheet ("17 pt of its 24 over, so
+    the push from the providers moves nothing"). Built first as a 44 pt row of its own the same day, the action
+    made the sheet rest about 58 pt taller and take that height in one frame at the push and on Back; that
+    form is gone (`docs/notes/auth-and-backend.md`, 2026-12-23, the owner's decision). Where the action stacks
+    under the rule at a large ordinary type size the column is that line and its gap taller and the sheet rests
+    taller for it, by the rule of 2026-12-05 and with that rule's step at the push, which is older than the
+    action (the same note).
 
 ## Side Effects
 
 - Sign-in: `[SignInOptionsScreen.swift:SignInOptionsScreen.providers]` calls `viewModel.signInWithApple()`,
   `signInWithGoogle()`, `presentEmailForm()`; `[EmailSignInView.swift:EmailSignInView]` calls `viewModel.submit()`
   (button and the password field's `onSubmit`), `viewModel.resendCode()` and `viewModel.toggleMode()`, all reaching
-  `SessionController`.
+  `SessionController`; since 2026-12-23 also `viewModel.requestPasswordReset()` from "Forgot password?".
 - Dismissal: `[SignInSheet.swift:SignInSheet.closeButton]`, the user `onChange`, and
   `[EmailSignInView.swift:EmailSignInView.goBack]` call `dismiss()`.
 - Animation: `[EmailSignInView.swift:EmailSignInView.focus]`, `settleSheet()` and `goBack()` animate the detent
@@ -266,3 +438,76 @@ Files: `lily/Features/SignIn/Views/SignInSheet.swift`, `lily/Features/SignIn/Vie
   the owner's report is `phone-sign-up-footnote-cut.png`. Not checked on the phone (iOS 27). No test covers a
   column taller than the fitted sheet can hold, the case in which the form still scrolls at rest; none walks the
   fitted height in another language or at another type size, or a way out of the form other than Back.
+- The password reset's screens (2026-12-23), written and compiled with no simulator reachable, **run after the
+  reboot the same day: the unit run's 5,778 tests and all 27 walks of `LilySignInTests` pass**. Unit:
+  `lilyTests/SignIn/EmailSignInViewModelPageTests.swift` (when the page is held, the footnote, the subtitles). UI,
+  `LilySignInTests`: in `lilyUITests/LilySignInTests+Reset.swift`
+  `testAForgottenPasswordIsResetWithTheCodeAndSignsIn` (the step's contents, then the code `123456` and a new
+  password end signed in), `testARefusedResetCodeShowsThePopupAndKeepsTheStep` (a code that does not match, then
+  `000000`, then the mailed one), `testForgotPasswordWithoutAnAddressSaysSoAndStaysOnSignIn`,
+  `testBackToSignInFromTheResetStepKeepsTheAddressAndDropsTheCode` and
+  `testBackFromTheResetStepRestsTheSheetHalf`; in `lilyUITests/LilySignInTests+TakenAddress.swift`
+  `testASignUpForATakenAddressReturnsToSignInWhereTheResetIs` and
+  `testAnUnfinishedSignUpIsRefusedAsTakenAndItsOwnPasswordLeadsToItsCode`. Two older walks were changed because the sign-in
+  step is taller: `testTheEmailFormKeepsTheTitleWhereTheSheetHadIt` compares the titles by their distance from
+  the bar's button, and `testTheSignUpFormRestsWhereAllOfItShows` reads the half sheet's row from the options'
+  Close before the push (both are as at `0e042bd` again since the owner's decision of the same day: the step is
+  not taller). No walk covers the lock, a language other than English, an accessibility type size or
+  the iPad. Screenshots of every step (default size, AX XXXL, Russian, Polish, the iPad) and a film of the push
+  were taken after the reboot by a throwaway walk and are with the review, **judged not met**
+  (`fix/y3-shots/JUDGE.md` there; `docs/notes/auth-and-backend.md`, same date, "After the reboot").
+- "Forgot password?" on the rule's line (2026-12-23, the owner's decision). Unit,
+  `lilyTests/SignIn/PasswordRuleRowTests.swift` (hosted layout): `theActionCostsTheRulesLineNoHeight(language:)`
+  (in each of the seven languages the row with the action is as high as the rule alone, in the 327 pt column of
+  a phone 375 pt wide), `aSizeUpTheRuleGivesWayAndTheRowKeepsItsHeight(language:)` (the same at `.xLarge`),
+  `pastWhatTheRuleGivesTheActionTakesItsOwnLine` (at `.xxxLarge` in a 354 pt column Polish shares the line and
+  Spanish stacks), `withoutAnActionTheRowIsTheRuleAlone(language:)` (as high as the plain text at six sizes),
+  `theActionIsAsHighAsItsWords`, `atTheAccessibilitySizesTheActionTakesItsOwnLine(language:)` (at
+  `.accessibility1` and `.accessibility5` in a 392 pt column: the rule, `Spacing.md`, the action) and
+  `theLineTurnsByWhatFits`. The suite's measure proposes room under the content: with no height proposed a
+  line button measures nothing.
+  UI, `lilyUITests/LilySignInTests+Reset.swift`:
+  `testForgotPasswordStandsOnTheRulesLineAndATapUnderItsWordsIsItsOwn` (the words on the rule's line and as
+  high, the room at least 44 pt, reaching less than 12 pt over the rule and ending over the submit, a tap 10 pt
+  under the words shows "Enter your email first"). `testTheEmailFormKeepsTheTitleWhereTheSheetHadIt` and
+  `testTheSignUpFormRestsWhereAllOfItShows` pass as written at `0e042bd`. **Run 2026-12-24 on the tree with the
+  rule giving way: 5,856 unit tests in 809 suites pass; `LilySignInTests` 27 of 28 at the first run, the 28th
+  (`testTheProvidersKeepTheirPlacesAfterTheKeyboardAndTheWayBack`, a UI query timed out after the app stalled
+  once) passed in fourteen runs after it** (`docs/notes/build-test-and-simulator.md`). Measured from films, at
+  the default size the sheet's top stays within 3.3 pt of its row through the push and Back (the system's lift
+  while a control is held), where it stepped 59 pt in one frame; at the larger sizes the sheet steps as it does
+  at `0e042bd` and no further, but in Spanish and Portuguese at XXXL, where the row is two lines. The second
+  capture (`fix/y3-shots-2/` with the review) was judged met with remarks; the third (`fix/y3-shots-3/`: the
+  row in seven languages at six sizes before and after the rule gave way, fifteen films, the sign-up step) is
+  **not judged yet**. No walk covers a type size but the default; the sizes are pinned by the hosted unit
+  tests. `docs/notes/auth-and-backend.md`, same date, "The owner's decision" and "Where the rule's line turns".
+- 2026-12-24 (reviews B and C; the claim path removed). Hosted: `PasswordRuleRowTests` (eight tests: the call
+  takes `action:`, the 272 pt column is named, and `theActionKeepsItsHeightUnderAShortProposal`);
+  `lilyTests/SignIn/PasswordRuleRowInkTests.swift`, new: the row is drawn to a picture (`ImageRenderer`, two
+  pixels a point) with a clear box of the action's size where the action stands, so the only ink is the rule's,
+  and its extent is compared with the rule's own words at each size it may be set at:
+  `theRuleIsDrawnWholeAtAnAllowedSizeOnEveryPhone` (seven languages, L to XXXL, columns 272, 327, 342, 354, 372
+  and 392 pt: the ink is one of the allowed sizes' to within a point, ends a gap short of the action on one
+  line, and when stacked is what the rule alone draws at its full size in that column, on one line where its
+  words fit one), `theLinesOfARefusedPasswordAreDrawnWholeToo` (the same for the two lines that replace the
+  length's while the typed password has a space at an end or is too long; the one about spaces is wider than
+  the 272 pt column at XXXL in every language but English and takes two lines of its own there),
+  `atTheDefaultSizeTheLongerLinesKeepTheRowOnOneLine` (six languages, every column from 327 pt),
+  `inSpanishTheLongerLinesPutTheActionUnderTheRuleOnTheNarrowerPhones` (the exception: up to the 354 pt column
+  for the line about spaces, the 327 pt one for the longest password's),
+  `onAZoomedPhoneTheLongestLanguagesStackOrStopAtTheFloor` and
+  `theFloorIsElevenPointsAtTheDefaultSize`. A rule cut with an ellipsis or scaled under the floor fails the
+  first; the heights alone could not see either. No simulator device is 320 pt wide on iOS 26, so for that
+  width the hosted test is the evidence. UI (`lilyUITests/LilySignInTests+Reset.swift`,
+  `LilySignInTests+TakenAddress.swift`; `AuthIDs` in `lilyUITests/AuthIDs.swift`, the one source of the form's
+  identifiers for every walk): `testACodeStepNeverAnsweredIsReleasedAtItsDeadlineWithAPopup` (the mock's stalled
+  code: Back disabled while the call is out, "Taking longer than usual", Back enabled again, the step and its fields
+  kept); `testAnUnfinishedSignUpIsRefusedAsTakenAndItsOwnPasswordLeadsToItsCode`;
+  `testASignUpForATakenAddressReturnsToSignInWhereTheResetIs` (the popup's second sentence too);
+  `testAForgottenPasswordIsResetWithTheCodeAndSignsIn` (the step's word on a missing code, the
+  resend held and counting); `testBackToSignInFromTheResetStepKeepsTheAddressAndDropsTheCode` (the new password
+  dropped too; the tap made once the control stands over the keyboard, `tapOverTheKeyboard`). Deleted with the
+  claim path: `testAnAddressSignedUpBeforeIsConfirmedThenResetAndSignedIn`,
+  `testBackToSignInFromAnExistingAccountsCodeStepKeepsTheAddress` and the file
+  `LilySignInTests+ExistingAccount.swift`. The runs and the evidence (`fix/y3-shots-4/`) are in
+  `docs/notes/build-test-and-simulator.md` and `docs/notes/auth-and-backend.md`, 2026-12-24.

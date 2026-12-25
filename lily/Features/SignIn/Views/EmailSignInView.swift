@@ -1,25 +1,30 @@
 import SwiftUI
 
-/// Email + password form, pushed inside the sign-in sheet. Its third step, the confirmation code, replaces the
-/// credential fields once the pool asks for the code. Its navigation bar holds a back button, as the sheet's first
+/// Email + password form, pushed inside the sign-in sheet. Its steps are states of the one page, drawn by what
+/// each holds (`EmailAuthMode`, `EmailSignInView+Fields`): sign in and sign up, and the code steps that follow once
+/// the pool has mailed a code (a sign-up's confirmation, and the password reset, which takes the new password
+/// under the code). Its navigation bar holds a back button, as the sheet's first
 /// screen's holds Close, so the two titles sit at one height and nothing shifts after the push. The legal documents
 /// the sign-up footnote names are pushed over the form on the same stack (`EmailSignInView+Agreement`).
 struct EmailSignInView: View {
-    @State private var viewModel: EmailSignInViewModel
-    @FocusState private var focusedField: Field?
+    /// Internal, with the focus, the detent and the eye, for the fields' file.
+    @State var viewModel: EmailSignInViewModel
+    @FocusState var focusedField: Field?
     /// The sheet's detent, the sheet's own state: the form grows the sheet before a field takes the focus and gives it
     /// back when the focus goes (`focus(_:)`, `goBack`).
-    @Binding private var detent: PresentationDetent
+    @Binding var detent: PresentationDetent
     /// What the form needs of the resting sheet, the sheet's to act on; the form reports its column's height.
     @Binding private var fit: SignInFormFit
     private let language: AppLanguage
     /// The legal document pushed over the form.
     @State private var presentedLegal: LegalDocument?
     /// Whether the eye shows the password as typed; hidden again at every change of step.
-    @State private var showsPassword = false
+    @State var showsPassword = false
+    /// Counts the seconds of the pause between two mails, so the resend's label is drawn again as they pass.
+    @State private var pauseTick = 0
     @Environment(\.dismiss) private var dismiss
 
-    private enum Field { case email, password, code }
+    enum Field { case email, password, code }
 
     init(session: SessionController,
          language: AppLanguage,
@@ -40,15 +45,14 @@ struct EmailSignInView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     ScreenTitle(text: viewModel.mode.title, subtitle: viewModel.subtitle)
-                    if viewModel.mode == .confirm {
-                        codeField
-                    } else {
-                        credentialFields
-                    }
+                    fields
                     submitButton
                     textActions
-                    if viewModel.mode == .signUp {
+                    if viewModel.mode.showsAgreement {
                         agreementFootnote
+                    }
+                    if let help = viewModel.missingCodeHelp {
+                        missingCodeFootnote(help)
                     }
                 }
                 .padding(DesignTokens.Layout.signInColumnPadding)
@@ -62,10 +66,14 @@ struct EmailSignInView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { backButton }
         }
+        // No swipe ends a code step's call: the way back and the back button are held with it (`holdsThePage`).
+        .interactiveDismissDisabled(viewModel.holdsThePage)
         .onChange(of: viewModel.mode) { _, mode in
             showsPassword = false
-            focus(mode == .confirm ? .code : .email)
+            focus(mode.asksForCode ? .code : .email)
+            announce(mode)
         }
+        .task(id: viewModel.resendFreeAt) { await countDownThePause() }
         .onChange(of: restsLarge) { settleSheet() }
         .onChange(of: viewModel.isBusy) { settleSheet() }
         .navigationDestination(item: $presentedLegal) { document in
@@ -76,11 +84,28 @@ struct EmailSignInView: View {
         .onDisappear { viewModel.cancel() }
     }
 
+    /// A code step replaces the page under a focus that stays on the code's field, so VoiceOver would read
+    /// nothing of it: the step's title and what was mailed are said, ahead of the field the focus moves to in
+    /// the same turn.
+    private func announce(_ mode: EmailAuthMode) {
+        guard mode.asksForCode else { return }
+        var words = AttributedString("\(mode.title). \(viewModel.subtitle)")
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
+    }
+
+    private func countDownThePause() async {
+        while viewModel.resendFreeAt != nil, !Task.isCancelled {
+            try? await Task.sleep(for: AppConfig.Auth.mailPauseTick)
+            pauseTick += 1
+        }
+    }
+
     /// What keeps the whole sheet: a focused field (one that takes the focus with the sheet still half, as VoiceOver
-    /// may, grows it late rather than leaving the keyboard to push it), a document being read, and the code step,
+    /// may, grows it late rather than leaving the keyboard to push it), a document being read, and a code step,
     /// which is all keyboard, so its sheet is large before the field focuses and never moves under it.
     private var restsLarge: Bool {
-        focusedField != nil || presentedLegal != nil || viewModel.mode == .confirm
+        focusedField != nil || presentedLegal != nil || viewModel.mode.asksForCode
     }
 
     /// Grows the sheet for what needs it and gives the size back when nothing does, but never while a call is out:
@@ -101,55 +126,11 @@ struct EmailSignInView: View {
         focusedField = nil
     }
 
-    private var credentialFields: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            TextField(AppBranding.emailFieldPlaceholder, text: $viewModel.email)
-                .textContentType(.username)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($focusedField, equals: .email)
-                .submitLabel(.next)
-                .onSubmit { focus(.password) }
-                .lilyField()
-                .firstTapGrowsTheSheet(detent: detent) { focus(.email) }
-                .accessibilityIdentifier(AccessibilityIdentifiers.authEmail)
-            PasswordField(placeholder: AppBranding.passwordFieldPlaceholder,
-                          text: $viewModel.password,
-                          isRevealed: $showsPassword,
-                          contentType: viewModel.mode == .signUp ? .newPassword : .password,
-                          focus: $focusedField,
-                          focusValue: .password,
-                          identifiers: Self.passwordIdentifiers,
-                          interceptsTaps: detent != .large,
-                          takeFocus: { focus(.password) },
-                          onSubmit: { viewModel.submit() })
-            Text(viewModel.passwordHint)
-                .font(LilyTheme.Fonts.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var codeField: some View {
-        CodeBoxesField(code: $viewModel.code,
-                       length: AppConfig.Cognito.confirmationCodeLength,
-                       label: AppBranding.confirmationCodeLabel,
-                       identifier: AccessibilityIdentifiers.authConfirmationCode,
-                       focus: $focusedField,
-                       focusValue: .code)
-            .firstTapGrowsTheSheet(detent: detent) { focus(.code) }
-    }
-
-    private static let passwordIdentifiers = PasswordFieldIdentifiers(field: AccessibilityIdentifiers.authPassword,
-                                                                      shownText: AccessibilityIdentifiers.authPasswordShown,
-                                                                      reveal: AccessibilityIdentifiers.authPasswordReveal)
-
     /// The keyboard never moves the sheet: a half sheet the keyboard pushes up follows every change of the keyboard's
     /// height, and the keyboard's bar (the password manager's suggestions, on both fields) is dropped and rebuilt at
     /// every change of focus, so the sheet dipped and came back each time. The sheet grows to its large detent first,
     /// above where the keyboard reaches, and the field takes the focus once it has; from a sheet already large, at once.
-    private func focus(_ field: Field) {
+    func focus(_ field: Field) {
         guard detent != .large else {
             focusedField = field
             return
@@ -167,6 +148,7 @@ struct EmailSignInView: View {
         Button(action: goBack) {
             Image(systemName: DesignTokens.Symbols.back)
         }
+        .disabled(viewModel.holdsThePage)
         .accessibilityLabel(AppBranding.Forms.back)
         .accessibilityIdentifier(AccessibilityIdentifiers.authBack)
     }
@@ -199,54 +181,60 @@ struct EmailSignInView: View {
         .accessibilityIdentifier(AccessibilityIdentifiers.authSubmit)
     }
 
-    /// The text actions under the submit. The code step's two stack flush: each label carries its own 44 pt hit
-    /// area, whose slack keeps them apart while they read as one group.
+    /// The text actions under the submit. A code step's two stack flush: each label carries its own 44 pt hit
+    /// area, whose slack keeps them apart while they read as one group. The forgotten password's reset is not
+    /// among them: it stands on the rule's line under the password (`EmailSignInView+Fields`), where it costs the
+    /// sign-in step no row.
     private var textActions: some View {
         VStack(spacing: DesignTokens.Spacing.stackedTextActions) {
-            if viewModel.mode == .confirm {
+            if viewModel.mode.asksForCode {
                 resendButton
             }
             modeToggle
         }
     }
 
+    /// Held for a moment after a mail was asked for, with the seconds left on it; `tick` is read so the label is
+    /// drawn again as they pass.
     private var resendButton: some View {
-        textButton(AppBranding.resendCodeAction, identifier: AccessibilityIdentifiers.authResendCode) {
+        textButton(resendLabel(tick: pauseTick), identifier: AccessibilityIdentifiers.authResendCode) {
             viewModel.resendCode()
         }
-        .disabled(viewModel.isBusy)
+        .disabled(!viewModel.canResend)
+    }
+
+    private func resendLabel(tick: Int) -> String {
+        viewModel.resendLabel
     }
 
     private var modeToggle: some View {
         textButton(viewModel.mode.toggleLabel, identifier: AccessibilityIdentifiers.authModeToggle) {
             withAnimation(.smooth(duration: DesignTokens.Duration.fast)) { viewModel.toggleMode() }
         }
+        .disabled(viewModel.holdsThePage)
     }
 
-    /// Text-only action in ink with the standard 44pt hit area.
+    /// Text-only action in ink with the standard 44pt hit area. A label that wraps (the largest type sizes) keeps
+    /// its lines centred like the label itself.
     private func textButton(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
         }
         .lilyTextButton(font: LilyTheme.Fonts.caption)
         .accessibilityIdentifier(identifier)
     }
-}
 
-private extension View {
-    /// While the sheet is still half, a tap on the field is taken here and runs `action` (the growth, then the focus)
-    /// instead of focusing the field at once, which would bring the keyboard before the sheet has grown and let it push
-    /// the sheet. Once the sheet is large the field takes its taps itself.
-    func firstTapGrowsTheSheet(detent: PresentationDetent, action: @escaping () -> Void) -> some View {
-        overlay {
-            if detent != .large {
-                Color.clear
-                    .contentShape(.rect)
-                    .onTapGesture(perform: action)
-                    .accessibilityHidden(true)
-            }
-        }
+    /// The reset step's last line, set like the sign-up's agreement: what to do when the code does not come. It
+    /// stands under the step's actions, so they stay over the number pad.
+    private func missingCodeFootnote(_ help: String) -> some View {
+        Text(help)
+            .font(LilyTheme.Fonts.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier(AccessibilityIdentifiers.authCodeHelp)
     }
 }
 

@@ -118,6 +118,18 @@ nothing here performs I/O or touches shared state. Limits come from
   `message(entries:)`, `buttonTitle`, `isDestructive`.
 - `[lily/Features/Tournaments/Models/TournamentSchedule.swift:TournamentSchedule]`: namespace with nested `Pairing`;
   `pairings(format:seeds:)`, `matchID(round:position:)`.
+- **2026-12-23, the backend's window.** `TournamentDraft.Issue.startsAtTooFar` and
+  `.registrationClosesTooEarly`; `TournamentDraft.Rules.storedDeadline: Date?`,
+  `Rules.editing(entryCount:isLocked:storedDeadline:)`, `Rules.keeps(_ deadline: Date) -> Bool`;
+  `static func latestStart(now:) -> Date`; `func deadlineRange(now:rules:) -> ClosedRange<Date>`
+  [`lily/Features/Tournaments/Models/TournamentDraft.swift:TournamentDraft.latestStart`,
+  `TournamentDraft.deadlineRange`, `TournamentDraft.Rules.keeps`]. `MatchScheduleDraft.latest: Date`
+  [`lily/Features/Tournaments/Models/MatchScheduleDraft.swift:MatchScheduleDraft.latest`].
+
+- **2026-12-24.** `MatchScheduleDraft.init(proposal:stored:now:)`, `let stored: Date?`,
+  `enum TimeIssue { tooFarBack, tooFarAhead }`, `func timeIssue(now:) -> TimeIssue?`, `func isValid(now:) -> Bool`
+  (replace `init(proposal:now:)` and `var isValid`)
+  [`lily/Features/Tournaments/Models/MatchScheduleDraft.swift:MatchScheduleDraft`].
 
 ## Invariants
 
@@ -241,6 +253,29 @@ nothing here performs I/O or touches shared state. Limits come from
   (`.makeCaptain`, the other non-destructive case of 2026-11-29, removed 2026-12-01).
   `TournamentDetailSection.title(for:)` reads bracket or standings by
   `format.drawsBracket` (the teams-or-players title is the pushed entries list's, 2026-11-27).
+- **2026-12-23.** While `rules.judgesSchedule`: `.startsAtTooFar` when `startsAt > latestStart(now:)` (now +
+  `AppConfig.TimeWindow.future`); `.registrationClosesTooEarly` when a deadline lies before
+  `InstantWindow.forms.earliest(now:)` and `rules.keeps(_:)` is false, that is, it is not the stored deadline at
+  the second; an absent deadline raises neither deadline issue. A locked edit judges nothing
+  [`lily/Features/Tournaments/Models/TournamentDraft.swift:TournamentDraft.scheduleIssues`].
+  `deadlineRange(now:rules:)` is `min(InstantWindow.forms.earliest(now:), rules.storedDeadline ?? startsAt,
+  startsAt)...startsAt`, never a range that runs backwards. `MatchScheduleDraft.latest` is
+  `max(InstantWindow.forms.latest(now:), proposed)` and `isValid` also requires `scheduledAt <= latest`
+  (the picker's beginning is not judged) [`lily/Features/Tournaments/Models/MatchScheduleDraft.swift:MatchScheduleDraft.isValid`].
+  `MatchSchedule.proposal` keeps the match's own time and cuts a proposed one at
+  `InstantWindow.forms.latest(now:)`
+  [`lily/Features/Tournaments/Models/TournamentMatch.swift:MatchSchedule.proposal`].
+
+- **2026-12-24, a match's time is what the backend takes (supersedes "the picker's beginning is not judged").**
+  `timeIssue(now:)` is `nil` exactly when `InstantWindow.forms.admits(scheduledAt, keeping: stored, now:)`: the
+  stored time on its second (kept range permitting) or a time inside the forms' window; otherwise `.tooFarBack`
+  before now and `.tooFarAhead` after. `isValid(now:)` needs no time issue and a place name within the limit.
+  The picker still runs `earliest ... latest` (now or the stored earlier time, to the window's end or the
+  stored later one), so the times between a stored time outside the window and the window are offered and
+  refused by the draft [`lily/Features/Tournaments/Models/MatchScheduleDraft.swift:MatchScheduleDraft.timeIssue`].
+  `TournamentDraft.Rules.keeps` is `InstantWindow.isKept(_:stored:)` (the kept range), and
+  `deadlineRange(now:rules:)` begins at `InstantWindow.forms.pickerEarliest(now:)`
+  [`lily/Features/Tournaments/Models/TournamentDraft.swift:TournamentDraft.deadlineRange`].
 
 ## Side Effects
 
@@ -257,3 +292,9 @@ nothing here performs I/O or touches shared state. Limits come from
   registration open or closed), `noRoom` (full; closed by the deadline and by a started
   tournament), `guest` (`signIn`, team or not), `guestWithNoRoom` (`none`) and `throughTheViewModel`
   (`TournamentDetailViewModel.panelAction` and `show`, see [`../ViewModels/EGM.md`](../ViewModels/EGM.md))).
+- **2026-12-23.** `lilyTests/Tournaments/TournamentDraftWindowTests` (nine cases) and the three new cases of
+  `MatchScheduleDraftTests` (`thePickerEndsAtTheWindowOrTheMatchsOwnLaterTime`,
+  `aProposedTimeNeverLiesPastTheWindow`, `aTimePastThePickersEndHoldsTheSend`).
+
+- **2026-12-24.** `MatchScheduleDraftTests` (12 cases); `TournamentDraftWindowTests`
+  (`aStoredDeadlineOutsideTheKeptRangeIsNotKept`, `theFirstDeadlineThePickerOffersIsTaken`: 11 cases).

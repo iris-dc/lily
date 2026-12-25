@@ -79,6 +79,12 @@ nonisolated struct AttachmentDraft: Identifiable, Hashable, Sendable {
 
     var hasFailed: Bool { state == .failed }
 
+    /// The share of the bytes sent so far, while the PUTs run.
+    var uploadShare: Double? {
+        if case .uploading(let share) = state { return share }
+        return nil
+    }
+
     var uploadedRef: AttachmentRef? {
         if case .uploaded(let ref) = state { return ref }
         return nil
@@ -132,6 +138,24 @@ nonisolated struct AttachmentDraft: Identifiable, Hashable, Sendable {
         var copy = self
         copy.state = state
         return copy
+    }
+
+    /// The draft as it can go up again: itself while its files are on the device, without its thumbnail when that
+    /// alone is gone (a picture or a clip goes without one), and `.attachmentFilesGone` when the file itself is.
+    func readyToUploadAgain(fileManager: FileManager = .default) throws -> AttachmentDraft {
+        let isOnDevice: (URL) -> Bool = { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }
+        guard isOnDevice(fileURL) else { throw AppError.attachmentFilesGone }
+        guard let thumbnailURL, !isOnDevice(thumbnailURL) else { return self }
+        return AttachmentDraft(clientAttachmentID: clientAttachmentID,
+                               kind: kind,
+                               fileURL: fileURL,
+                               contentType: contentType,
+                               sizeBytes: sizeBytes,
+                               fileName: fileName,
+                               width: width,
+                               height: height,
+                               durationSeconds: durationSeconds,
+                               state: state)
     }
 }
 

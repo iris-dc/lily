@@ -61,6 +61,23 @@ struct SendFailingWithTests {
         await #expect(throws: AppError.rateLimited(retryAfter: nil)) { try await send() }
     }
 
+    /// `TRY_AGAIN` that names its wait carries it; without the header, or with one that names no wait, it is the
+    /// plain lost race, and no other code takes the header for anything.
+    @Test func aTryAgainWithRetryAfterCarriesItsWait() async {
+        let tryAgain = APIErrorBody(code: "TRY_AGAIN", message: "m")
+        client.error = APIError.http(status: 409, body: tryAgain, retryAfter: 42)
+        await #expect(throws: AppError.tryAgainLater(retryAfter: 42)) { try await send() }
+
+        client.error = APIError.http(status: 409, body: tryAgain)
+        await #expect(throws: AppError.tryAgain) { try await send() }
+
+        client.error = APIError.http(status: 409, body: tryAgain, retryAfter: 0)
+        await #expect(throws: AppError.tryAgain) { try await send() }
+
+        client.error = APIError.http(status: 409, body: APIErrorBody(code: "EVENT_FULL", message: "m"), retryAfter: 42)
+        await #expect(throws: AppError.eventFull) { try await send() }
+    }
+
     /// A 413 is about the body's size whoever refused it: the backend's code and the load balancer's bare status both
     /// say the request was too large.
     @Test func aBodyTooLargeIsRequestTooLargeEvenWithoutACode() async {

@@ -219,13 +219,13 @@ nonisolated struct MatchSchedule: Hashable, Codable, Sendable {
 
     /// Where the organiser's schedule form opens: the match's own time and place when set, else the tournament's start
     /// (or the first full hour at or after `now` in the calendar's zone, when the start has passed) at the tournament's
-    /// venue.
+    /// venue. A proposed time never lies further ahead than the backend takes a new one.
     static func proposal(for match: TournamentMatch,
                          in tournament: Tournament,
                          now: Date,
                          calendar: Calendar = .autoupdatingCurrent) -> MatchSchedule {
-        MatchSchedule(scheduledAt: match.scheduledAt ?? max(tournament.startsAt, calendar.nextFullHour(after: now)),
-                      location: match.location ?? tournament.location)
+        let proposed = min(max(tournament.startsAt, calendar.nextFullHour(after: now)), InstantWindow.forms.latest(now: now))
+        return MatchSchedule(scheduledAt: match.scheduledAt ?? proposed, location: match.location ?? tournament.location)
     }
 }
 

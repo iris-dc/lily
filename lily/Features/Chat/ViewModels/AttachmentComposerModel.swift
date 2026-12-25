@@ -103,8 +103,14 @@ final class AttachmentComposerModel {
     }
 
     /// The sent message's files, kept under the ids the backend gave them, so what was just sent never downloads.
-    /// Each id is claimed before the first await, so a second settle of the same message is a no-op.
+    /// Each id is claimed before the first await, so a second settle of the same message is a no-op. A file the
+    /// stored message does not name (it was stored by an earlier send, before the files went up again under other
+    /// ids, or lost its attachments since) seeds nothing and leaves the device with its bubble.
     func seedCache(_ sent: [AttachmentDraft], with stored: [Attachment]) async {
+        let storedIDs = Set(stored.map(\.id))
+        for draft in sent where !storedIDs.contains(draft.uploadedRef?.attachmentId ?? "") {
+            draft.deleteLocalFiles()
+        }
         for attachment in stored {
             guard let draft = sent.first(where: { $0.uploadedRef?.attachmentId == attachment.id }),
                   seeded.insert(attachment.id).inserted else { continue }

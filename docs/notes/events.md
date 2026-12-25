@@ -1368,3 +1368,153 @@ Every price is stored with its currency (`Price {amount, currencyCode}`, an ISO 
   *A walk that passed for the wrong reason.* `LilySmokeTests.testTheFilterNarrowsGroupsAndTournamentsToo`
   took a tournament's tile for filtered out when it only stood beyond the carousel's edge (the row is lazy);
   it now looks for the tile along the whole carousel before the filter and after it.
+- **A cap on the upcoming events one account hosts: `EVENT_LIMIT` (2026-12-23, with Laurel's step L3 of the
+  2026-12-22 review's first fixes; findings XD-01 and JB-02 are Laurel's).** Laurel refuses a create with `409
+  EVENT_LIMIT` ("You already host 30 upcoming events") once the account hosts `events.max-hosted-upcoming`
+  events that start after now, and an edit that moves an event that had started ahead of now at that count; an
+  event that has started or is gone no longer counts, and a replay of a create (the same client id) is never
+  held to the cap (`laurel/docs/notes/api-and-contract.md`, 2026-12-23). Until this entry the app showed its
+  fallback for an unknown 409, "Couldn't create your event. Check the details and try again in a moment.",
+  which sends a host back to a form with nothing wrong in it.
+  **The app.** `BackendErrorCode.eventLimit` ("EVENT_LIMIT", the enum's 98th case) becomes `AppError.eventLimit`,
+  whose copy is its own (`ErrorMessageMapper.hostMessage`): "Too many upcoming events" over "You can host at
+  most 30 upcoming events. A place frees up once one has started or is cancelled." (reworded the same day, the
+  second entry below: "…once one of them has started."), the number read from
+  `AppConfig.Events.maxHostedUpcoming` (30, the backend's cap mirrored), in seven languages with the plural
+  forms the number takes (`localization.md`, same date). On a create the refusal goes the way every typed refusal
+  goes through `CreateFlow`: it is not among the failures that leave the outcome unknown, so nothing is looked up
+  under the client id; the popup shows it; `createdEvent` stays `nil`, so the wizard stays open on its last step
+  with the draft as typed and the same client id for another go. `CreateEventViewModel` names it to the flow as
+  expected (`isExpected: { $0 == .eventLimit }`), so the line `Create failed for event <id>: eventLimit` is a
+  warning, where every other kept failure of a create stays an error. On an edit the refusal reaches the popup
+  through `EditEventViewModel`'s `WriteGate` like `capacityTooLow`, the form kept; the app offers no way to move
+  a started event today, so only a stale form could earn it.
+  **The mock mirrors the rule** (`MockEventRepository`): the events the caller hosts that start after the mock's
+  `now` are counted (`hostedUpcomingCount`); a create that is not a replay is refused at
+  `AppConfig.Events.maxHostedUpcoming`, and so is an update that moves an event from at or before `now` to after
+  it; other hosts' events never count. No fixture hosts thirty, so no walk meets the refusal.
+  **Tests.** `lilyTests/Events/MockEventRepositoryCapTests` (four: the thirty-first is refused and nothing is
+  stored, a replay at the cap answers the stored event, an event moved into the past gives its place back, an
+  edit that moves a started event ahead of now is refused at the cap and an edit of an upcoming one is not;
+  two of the four made a game "started" by an edit the backend refuses, rewritten 2026-12-24, the last entry
+  below);
+  `CreateEventOutcomeTests.theEventLimitReachesThePopupAndKeepsTheDraft` (the popup, no lookup, one warning line
+  and no error line, the draft and its id kept, the submit live again);
+  `ErrorHandlingTests.theEventLimitNamesTheCapAndWhatFreesAPlace`; `BackendErrorCodeTests` (the table's row, the
+  count 98, Laurel's list at 105); `LocalizedCatalogTests.theEventLimitAgreesWithItsCount` (Russian and Polish at
+  30); `AppErrorCases` lists the case. **Not done:** no UI walk (the mock world would need thirty hosted events),
+  and the popup's copy says "or is cancelled" though a host has no way to cancel an event in the app yet (an
+  operator's removal and an account's deletion are what cancel one today): the owner's to reword if that reads
+  wrong (reworded 2026-12-23, the next entry: the sentence names the start alone). `ErrorMessageMapper.message(for:)` is at its 40 lines: the next case in the events' arm needs the
+  switch split.
+- **A game's start and finish are held to the backend's window, and the `EVENT_LIMIT` sentence says only what the
+  app offers (2026-12-23, with Laurel's finding JB-01 and its review's point L1 #8).** Laurel now refuses any
+  instant a client sends for a game, a tournament or a match that lies more than a day before now or more than
+  731 days after it (`time-window.past: P1D`, `time-window.future: P731D`, the rule `InstantWindow`,
+  `400 VALIDATION_FAILED` "`<field>` is too far in the past or the future"). The app's pickers had no upper end,
+  so a game three years ahead was typed, sent and answered with "Couldn't create your event. Check the details
+  and try again in a moment.", with no word about the date. **The limits.** `AppConfig.TimeWindow`
+  (`lily/Config/AppConfig+TimeWindow.swift`): `backendPast` (a day) and `backendFuture` (731 days) are Laurel's
+  two values, which the mocks answer by; `future` (730 days, `futureYears` 2 times 365) and `past` (23 hours) are
+  what the forms offer and accept, a day and an hour inside the backend's, so a clock that is somewhat off never
+  earns the 400. The rule is one type, `InstantWindow` (`lily/Core/Validation/InstantWindow.swift`:
+  `earliest(now:)`, `latest(now:)`, `admits(_:now:)` with both ends in, `admits(_:keeping:now:)` for an instant
+  sent back as it is stored, compared at the second; `.forms` and `.backend`). The lower limit of a start is
+  what it was: a quarter of an hour ahead for a create, a minute ahead for an edit.
+  **Every picker of such an instant, before and now** (the tournament's three are in `tournaments.md`, same date):
+
+  | Picker | Instant | Bounded before by | Bounded now by |
+  |---|---|---|---|
+  | `Features/Create/Views/Event/EventWhenPage.swift` (the wizard's When page) | the game's start | `viewModel.earliestStart...` (now + 15 minutes, no end) | `viewModel.earliestStart...viewModel.latestTime` (to now + 730 days) |
+  | `Features/Events/Views/EventDraftForm.swift` (the host's edit) | the game's start | `viewModel.earliestStart...` (now + 60 seconds, no end) | `viewModel.earliestStart...viewModel.latestTime` (to now + 730 days) |
+  | `Features/Events/Views/EventFinishTimeControl.swift` (shared by the two) | the game's finish | `viewModel.draft.startsAt...` (no end) | `viewModel.draft.finishRange(upTo: viewModel.latestTime)`: the start to now + 730 days |
+  | `Features/Events/Views/EventFilterSheet.swift` (Explore's filter days) | none: the days filter the list on the device and are sent nowhere | nothing | untouched |
+
+  **The validation.** `EventDraft.Issue.tooFarAhead` (after `endsBeforeStart` in the form's order): the start,
+  or a set finish, later than `EventDraft.latestTime(now:)`; one issue for both, since a finish lies after its
+  start. Its hint is `AppBranding.Forms.tooFarAhead(years:)`, "Pick a time within the next 2 years", shared with
+  the tournament form; the edit form's Game footer names it and the wizard's When page owns it
+  (`CreationSteps.eventStep(owning:)`). `EventDraftEditing` gained `latestTime`. `finishRange(upTo:)` answers the
+  start alone when the start already lies past the window (a game stored before the rule): a range that ran
+  backwards would trap in the picker. **No stored time of a game is kept out of the rule**, unlike a
+  tournament's deadline: Laurel's edit asks a start in the future (`@Future`), so nothing an edit sends is an
+  old instant, and the edit is judged like the create (`laurel/docs/notes/data-model-and-events.md`, same
+  date). **The mock mirrors the rule** (`MockEventRepository.hasTimesInWindow`): a create or an update whose
+  start or set finish lies outside `InstantWindow.backend` around the mock's `now` is refused before anything
+  is read, with the route's fallback (`.eventCreationFailed`, `.eventUpdateFailed`), which is what the
+  backend's bare `VALIDATION_FAILED` becomes in the app; nothing is stored. The mock still does not mirror
+  `@Future` (it never did; it does since 2026-12-24, the last entry below). **Tests.** `lilyTests/Validation/InstantWindowTests` (Laurel's two values, the
+  forms inside them, both ends in and a second past out, the kept instant, the comparison at the second);
+  `lilyTests/Events/EventDraftWindowTests` (the start at the window's end and a second past it, a finish past
+  it, an edit like a create, the order of the issues, the finish range, both view models' `latestTime`, the
+  hint and its step); `EventDraftTests.eachIssueTriggersAlone` and `CreationStepsTests` list the new issue;
+  `lilyTests/Events/MockEventRepositoryWindowTests` (six: the ends stored and a second past refused with
+  nothing stored, the finish, a day back, what the form takes the mock stores, an edit, the order). **Not
+  done.** The finish proposed by "Add an end time" is an hour after the start, so for a start within the
+  window's last hour it lands past the window: the hint shows and the host moves one of the two (changed
+  2026-12-24, the last entry below: the proposal stops at the picker's end). No UI walk
+  reaches a date two years ahead (a walk would spin the picker through 730 days); the create and edit walks
+  passed over the bounded pickers (`build-test-and-simulator.md`, same date).
+  **The `EVENT_LIMIT` sentence.** The popup added earlier the same day said a place frees up "once one has
+  started or is cancelled". What the app offers a host is Edit and nothing else: `EventRepository` has no
+  delete and no cancel, no screen has such an action, and an edit cannot move a start into the past (the form
+  and Laurel both ask the future). What Laurel counts (`events.max-hosted-upcoming`, `HostLimits`): the events
+  the account hosts that start after now; one that has started no longer counts, and one that was removed
+  does not either, which today means an operator's removal, the account's own deletion, or a
+  `DELETE /api/events/{id}` no screen of the app sends. So the sentence names the one thing a host of the app
+  will see: "You can host at most 30 upcoming events. A place frees up once one of them has started.", in
+  seven languages with the plural forms as before (`localization.md`, same date).
+  `ErrorHandlingTests.theEventLimitNamesTheCapAndWhatFreesAPlace` pins the English and that it names neither
+  cancelling nor deleting; `LocalizedCatalogTests.theEventLimitPromisesNoPlaceForCancelling` holds each of the
+  seven to that (the catalog's entry no longer carries "отмен", "cancel", "annul", "скасов", "odwoł") and
+  `theEventLimitAgreesWithItsCount` to the number. When the app gains a way to delete or cancel a game, the
+  sentence gains its second half back.
+- **What the reviews of the two entries above found (2026-12-24: `fix/part1-lily-review-A.md`, `-review-D.md`
+  and the screenshot judge's nit 5, under the review folder).**
+  **The event mock was more lenient than Laurel.** It took a start up to a day back on a create and on an
+  edit; Laurel's two requests carry `@Future` and answer 400, and `EventRefusals.requireSchedule` asks a set
+  finish after the start at the stored second. `MockEventRepository.hasTimesInWindow` now asks all three (a
+  start after now, a finish after the start at the second, both in the window) and answers the route's
+  fallback otherwise. Two cap tests had made a game "started" by an edit that moved its start an hour back,
+  which the backend refuses: the mock now takes a `clock` beside the instant its fixtures are laid out around
+  (writes, the cap and the history divide read the clock; in the app it is the launch instant, as before), and
+  the tests let the clock pass a game's start, the way a game starts on the backend. Not mirrored in the mock:
+  the hourly cap on creates (below).
+  **"Add an end time" from a start in the window's last hour** set a finish past the window, and the finish
+  row then showed the picker's end, not the time the draft held (the judge's nit 5).
+  `EventDraft.proposedFinish(upTo:)` is the usual hour after the start, never past the finish picker's end, and
+  the control sets that: from a start half an hour before the window's end the finish lands on the end and is
+  valid; from a start on the very last minute it equals the start, the row shows that, and the hint is the
+  finish's own ("Set the finish time after the start"), whose way out is an earlier start.
+  **Two expected refusals were logged as faults, and the 429 of an account's cap said nothing of it.**
+  `EVENT_LIMIT` on an edit (Laurel's `HostLimits.forMove`) passed `EditEventViewModel`'s gate with no
+  `isExpected`; a 429 from `events.max-created-per-hour` (and the tournaments' daily and the renames' hourly
+  caps) was an error line under "Slow down a moment. Too many requests. Try again later.". Both gates now name
+  `.eventLimit` and every `.rateLimited` expected (`AppError.isRateLimit`), so the line is a warning; the
+  tournament create flow and the two rename paths (`ProfileFieldViewModel`, `CoachProfileEditor`) do the same
+  for the 429. The copy of a 429 with a wait above a minute is its own now, with the wait as a person plans by
+  it: "That's the limit for now" over "You've done this as often as you can for now. Try again in about 40
+  minutes." (`auth-and-backend.md`, same date, for the rule and `RoundedWait`). The draft and its client id
+  are kept as before, and the next tap is a new try.
+  **Tests.** `MockEventRepositoryWindowTests` (7, on a fixed instant: a start at now, an hour back and a day
+  back refused on a create, an hour back on an edit, a finish at the start, half a second after it and before
+  it); `MockEventRepositoryCapTests` (5, over a clock that moves: exactly one place comes back when the first
+  game starts, the started game cannot move ahead at the cap and can below it);
+  `EventDraftWindowTests.anAddedFinishNeverLiesPastWhatItsPickerOffers`;
+  `EditEventViewModelTests.theEventLimitOnAnEditReachesThePopupAsAWarning`, `aThrottledEditIsLoggedAsAWarning`;
+  `CreateEventOutcomeTests.theHoursAllowanceReachesThePopupAsAWarningAndKeepsTheDraft`;
+  `LocalizedCatalogTests.theEventLimitPromisesNoPlaceForCancelling` now fails for a language that has no
+  sentence of its own (it read the English one and passed).
+- **The game's Starts and Ends rows show the times the draft holds, and the far-date hint is read off the forms
+  (2026-12-24, the evening; the judge's S1 and the gap in its evidence, `fix/y4-shots/JUDGE.md` under the review
+  folder).** The start pickers of `EventDraftForm` and `EventWhenPage` and the finish picker of
+  `EventFinishTimeControl` take their range widened to the time the row holds (`ClosedRange.holding(_:)`; the
+  why is in `tournaments.md`, same date): a start or a finish outside the range was drawn as the range's nearer
+  end while the draft, the hint and the request held the other. The rules did not move.
+  The hint "Pick a time within the next 2 years" had been pictured in the tournament forms alone.
+  `EventDateHintTests` reads it off both game forms in a window: the form's game section draws, between the
+  Starts row and the next section, a caption whose ink is as wide as the sentence's own in the footer's font
+  (and none for a start inside the limit); the wizard's when step stands taller by exactly the hint's line and
+  the gap above it, with the sentence as `blockingMessage(on:)`; both Starts rows read the far start. Without
+  `.tooFarAhead` in the footer's list, or with the page's hint taken out, each test fails
+  (`fix/y4f3b-proofs/mutation-check.txt`).

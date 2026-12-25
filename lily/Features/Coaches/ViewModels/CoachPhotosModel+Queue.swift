@@ -63,7 +63,7 @@ extension CoachPhotosModel {
         switch refusal {
         case .photo(.limitReached), .photo(.disabled):
             discard(id)
-        case .network, .photo(.updateFailed), .photo(.uploadFailed), .rateLimited, .tryAgain:
+        case .network, .photo(.updateFailed), .photo(.uploadFailed), .rateLimited, .tryAgain, .tryAgainLater:
             set(.failed, for: id)
         default:
             uploaded[id] = nil

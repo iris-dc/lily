@@ -11,15 +11,19 @@ final class MockEventRepository: EventRepository {
     var rooms: MockGroupRepository? {
         didSet {
             guard let rooms else { return }
-            for event in events + MockEventFixtures.pastGames(now: now) where rooms.find(event.id) == nil {
+            for event in events + MockEventFixtures.pastGames(now: launch) where rooms.find(event.id) == nil {
                 rooms.registerEventRoom(for: event, role: event.participates ? .member : nil)
             }
         }
     }
     /// Who creates events; the backend takes the host from the token, the mock from here.
     private let identity: any IdentityProvider
-    /// What divides upcoming from history, fixed at launch like the fixtures' starts.
-    private let now: Date
+    /// The instant the fixtures are laid out around, fixed at launch.
+    private let launch: Date
+    /// What divides upcoming from history and what a write's times are judged by: the launch's instant, like the
+    /// fixtures' starts, unless a clock is handed in.
+    private let clock: () -> Date
+    private var now: Date { clock() }
     private let logger: any Logging
     /// `-mock-events-fail`: the next list load throws, the reads by id, joins and creates never do.
     private var failsNextLoad: Bool
@@ -30,6 +34,7 @@ final class MockEventRepository: EventRepository {
     var photos = MockPhotoStore()
 
     init(now: Date = .now,
+         clock: (() -> Date)? = nil,
          identity: any IdentityProvider,
          logger: any Logging,
          failsFirstLoad: Bool = false,
@@ -42,7 +47,8 @@ final class MockEventRepository: EventRepository {
         if deletedHost { events.append(MockEventFixtures.deletedHostEvent(now: now)) }
         if sharedVenue { events.append(contentsOf: MockEventFixtures.sharedVenueEvents(now: now)) }
         self.events = events
-        self.now = now
+        launch = now
+        self.clock = clock ?? { now }
         self.identity = identity
         self.logger = logger
         self.failsNextLoad = failsFirstLoad
@@ -62,7 +68,7 @@ final class MockEventRepository: EventRepository {
         case .upcoming: return events.filter(\.isListed)
         case .joined: return events.filter(\.participates)
         case .past:
-            return (events + MockEventFixtures.pastGames(now: now))
+            return (events + MockEventFixtures.pastGames(now: launch))
                 .filter { $0.participates && $0.startsAt < now }
                 .sorted { $0.startsAt > $1.startsAt }
         case .group(let id): return events.filter { $0.group?.id == id }
@@ -132,14 +138,17 @@ final class MockEventRepository: EventRepository {
         return left
     }
 
-    /// Like the backend: the draft's client id is the event id, so a repeated create answers the same event, and the
-    /// same id with other details is `EVENT_ID_REUSED`.
+    /// Like the backend: the times are judged first (`hasTimesInWindow`); the draft's client id is the event id, so
+    /// a repeated create answers the same event, and the same id with other details is `EVENT_ID_REUSED`. A replay
+    /// is never held to the cap on upcoming events; a new one is (`EVENT_LIMIT`).
     func create(_ draft: EventDraft) async throws -> SportEvent {
+        guard hasTimesInWindow(draft) else { throw AppError.eventCreationFailed }
         if let existing = events.first(where: { $0.id == draft.clientId }) {
             guard drafts[draft.clientId] == draft else { throw AppError.createIdReused }
             logger.info(.events, "Mock create replayed for event \(existing.id)")
             return existing
         }
+        guard hostedUpcomingCount < AppConfig.Events.maxHostedUpcoming else { throw AppError.eventLimit }
         guard let coordinate = draft.coordinate else { throw AppError.eventCreationFailed }
         let event = draft.makeEvent(hostUserId: identity.currentUserID,
                                     hostName: AppBranding.Events.Create.mockHostName,
@@ -151,16 +160,36 @@ final class MockEventRepository: EventRepository {
         return event
     }
 
-    /// Like the backend: the host alone, and never a cap below the people already in.
+    /// Like the backend: the times are judged before the event is read (an edit's start lies ahead of now, as a
+    /// create's), then the host alone, never a cap below the people already in, and an event that had started
+    /// takes a place again, so it is edited only while the host has one for one more upcoming (`EVENT_LIMIT`).
     func update(id: String, _ draft: EventDraft) async throws -> SportEvent {
+        guard hasTimesInWindow(draft) else { throw AppError.eventUpdateFailed }
         let event = try find(id)
         guard event.isHosted(by: identity.currentUserID) else { throw AppError.notHost }
         guard draft.playerLimit != .maximum || draft.capacity >= event.participantCount else { throw AppError.capacityTooLow }
+        let takesAPlace = event.startsAt <= now && draft.startsAt > now
+        guard !takesAPlace || hostedUpcomingCount < AppConfig.Events.maxHostedUpcoming else { throw AppError.eventLimit }
         let updated = store(event.updating(with: draft))
         drafts[id] = draft
         rooms?.syncEventRoom(for: updated)
         logger.info(.events, "Mock event \(updated.id) updated (\(updated.spotsDescription))")
         return updated
+    }
+
+    /// Whether the backend takes the draft's times, a create's and an edit's alike: a start ahead of now, a set
+    /// finish after it at the second, and both in its window. Anything else it answers with a bare `VALIDATION_FAILED`, each
+    /// route's own fallback here; it keeps no stored time of a game out of the rule.
+    private func hasTimesInWindow(_ draft: EventDraft) -> Bool {
+        let now = now
+        let endsAfterStart = draft.endsAt.map { $0 > draft.startsAt && !InstantWindow.isSameSecond($0, draft.startsAt) }
+        guard draft.startsAt > now, endsAfterStart ?? true else { return false }
+        return [draft.startsAt, draft.endsAt].compactMap(\.self).allSatisfy { InstantWindow.backend.admits($0, now: now) }
+    }
+
+    /// The events the caller hosts that start after now: what the backend counts against its cap.
+    private var hostedUpcomingCount: Int {
+        events.count { $0.isHosted(by: identity.currentUserID) && $0.startsAt > now }
     }
 
     /// The stored event behind an id, for the sibling mocks (the invite mock's gate); `EVENT_NOT_FOUND` otherwise.
@@ -170,7 +199,7 @@ final class MockEventRepository: EventRepository {
 
     /// The feed and the history fixtures both resolve: a history row's detail fetches by id like any other.
     private func find(_ eventId: String) throws -> SportEvent {
-        guard let event = (events + MockEventFixtures.pastGames(now: now)).first(where: { $0.id == eventId }) else {
+        guard let event = (events + MockEventFixtures.pastGames(now: launch)).first(where: { $0.id == eventId }) else {
             throw AppError.eventNotFound
         }
         return event

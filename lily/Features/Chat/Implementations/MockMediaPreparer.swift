@@ -12,8 +12,8 @@ final class MockMediaPreparer: MediaPreparer {
 
     private typealias Config = AppConfig.Chat.Attachments
 
-    init(logger: any Logging) {
-        real = DeviceMediaPreparer(logger: logger)
+    init(directory: URL, logger: any Logging) {
+        real = DeviceMediaPreparer(directory: directory, logger: logger)
         self.logger = logger
     }
 

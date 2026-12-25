@@ -48,7 +48,7 @@ struct AttachmentGallery: View {
 }
 
 /// The attachments of an unsent message, from their files on the device: the pictures and videos as a grid, the files
-/// as cards under it.
+/// as cards under it, each under the upload's ring while its bytes go up again.
 struct DraftGallery: View {
     let drafts: [AttachmentDraft]
     let alignment: Alignment
@@ -59,7 +59,9 @@ struct DraftGallery: View {
         } card: { draft in
             FileCard(info: FileCardInfo(fileName: draft.fileName, contentType: draft.contentType, sizeBytes: draft.sizeBytes),
                      own: true,
-                     isPreparing: draft.state == .preparing)
+                     isPreparing: draft.state == .preparing) {
+                if let share = draft.uploadShare { ProgressRing(progress: share) }
+            }
         }
     }
 }
@@ -93,14 +95,19 @@ struct AttachmentColumn<Item: GalleryItem, Tile: View, Card: View>: View {
     }
 }
 
-/// A picked picture or video from its file, the video under a play badge once prepared.
+/// A picked picture or video from its file, the video under a play badge once prepared; while its bytes go up, under
+/// the upload's ring instead.
 struct DraftMediaTile: View {
     let draft: AttachmentDraft
 
     var body: some View {
         LocalImage(url: draft.previewURL, isPreparing: draft.state == .preparing)
             .overlay {
-                if draft.kind == .video, draft.state != .preparing { PlayBadge(size: DesignTokens.Layout.playBadgeSize) }
+                if let share = draft.uploadShare {
+                    ProgressRing(progress: share, size: DesignTokens.Layout.downloadRingSize)
+                } else if draft.kind == .video, draft.state != .preparing {
+                    PlayBadge(size: DesignTokens.Layout.playBadgeSize)
+                }
             }
     }
 }

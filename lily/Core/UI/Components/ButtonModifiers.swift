@@ -62,6 +62,14 @@ extension View {
         buttonStyle(LilyTextButtonStyle(font: font, color: color, minHeight: minHeight))
     }
 
+    /// A text-only action that stands in a line of words (the forgotten password's reset beside the password's rule):
+    /// `lilyTextButton`'s label laid out as high as its words, so the line is no taller for it, with a control's tap
+    /// room behind it that takes no room in the layout, as a card's control has (`ControlTapRoom`). `roomOffset`
+    /// moves the room off the words' middle, toward where the screen has room for it.
+    func lilyLineTextButton(font: Font, color: Color = .lilyInk, roomOffset: CGFloat = 0) -> some View {
+        buttonStyle(LineTextButtonStyle(font: font, color: color, roomOffset: roomOffset))
+    }
+
     /// A plain text action in an iOS 26 toolbar (Cancel, Done, Send, Edit): the bar draws the item's glass capsule and
     /// colours the label from the tint, so the ink goes in through the tint. A `.borderless` or custom style there
     /// collapses the item to an icon-sized circle (`DraftScreen` records the "Ca…"), and the bar still dims a disabled
@@ -111,6 +119,38 @@ private struct LilyTextButtonLabel: View {
             // A press the button gave up (a context menu rising under the finger) ends the dimming with it.
             .onChange(of: configuration.isPressed) { _, isPressed in
                 if !isPressed { isTouched = false }
+            }
+    }
+}
+
+/// The look behind `lilyLineTextButton(font:color:roomOffset:)`. A primitive style, as a card's control's is: it
+/// draws the words and then gives them a tap room.
+struct LineTextButtonStyle: PrimitiveButtonStyle {
+    let font: Font
+    let color: Color
+    let roomOffset: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        LineTextButtonBody(configuration: configuration, font: font, color: color, roomOffset: roomOffset)
+    }
+}
+
+/// A view of its own, so the button's enabled state is read where the tap beside the words is taken.
+private struct LineTextButtonBody: View {
+    let configuration: PrimitiveButtonStyleConfiguration
+    let font: Font
+    let color: Color
+    let roomOffset: CGFloat
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(configuration)
+            .buttonStyle(LilyTextButtonStyle(font: font, color: color, minHeight: 0))
+            // As high as its words under any proposal: a column short of room must not take the line's height.
+            .fixedSize(horizontal: false, vertical: true)
+            .background {
+                ControlTapRoom(isEnabled: isEnabled, trigger: configuration.trigger)
+                    .offset(y: roomOffset)
             }
     }
 }

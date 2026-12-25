@@ -26,7 +26,11 @@ and logs; nothing here logs or reports. Validation is `CredentialsValidator` (`l
   `presentEmailForm()`, `cancel()` of the kept `signInTask`), `EmailAuthMode` (`signIn`, `signUp`, `confirm` with
   `title`, `submitLabel`, `toggleLabel`, `toggled`) and `EmailSignInViewModel` (`email`, `password`, `code`, `mode`;
   `canSubmit` from the validator or the numeric code length; `submit()`, `resendCode()`, `toggleMode()`, `cancel()`;
-  moves to `confirm` on `confirmationRequired`, back to `signIn` on `confirmedButSignInFailed`).
+  moves to `confirm` on `confirmationRequired`, back to `signIn` on `confirmedButSignInFailed`). Since 2026-12-23 the
+  mode has one more step, `resetPassword` (the reset's code and a new password), and the view model
+  `requestPasswordReset()`, the sign-in step's "Forgot password?"; for the code steps the view model
+  says when nobody may leave the page (`holdsThePage`) and what the reset step tells of a code that does not
+  come (`missingCodeHelp`).
 - Views: [./Views/EGM.md](./Views/EGM.md) - `SignInSheet` (`NavigationStack` with Close
   (`AccessibilityIdentifiers.signInClose`) over the options page, `.lilyFormSheet()`, its own `.errorPopup`,
   dismisses when `session.state.user` appears; since 2026-12-05 it rests half for the providers and for a form the
@@ -44,4 +48,22 @@ and logs; nothing here logs or reports. Validation is `CredentialsValidator` (`l
   when nothing needs the whole sheet, never while a call is out (`restsLarge`, `settleSheet()`; 2026-12-04; the
   `.medium` it asks for is wherever the sheet rests, 2026-12-05), reports its column's height for the fit and clears
   it on the way back, own back button that lowers the keyboard before the pop, the sign-up footnote's legal documents
-  pushed over the form).
+  pushed over the form). Since 2026-12-23 the form draws by what a step holds, its fields in
+  `EmailSignInView+Fields.swift`, and has the pages of the way back into an account: "Forgot password?"
+  (`AccessibilityIdentifiers.authForgotPassword`) on the sign-in step, the reset step (the boxes over the new
+  password, a footnote `authCodeHelp` on a code that does not come) and the code step of an address signed up
+  before; a code step's call holds the page (no swipe, no back). Written and compiled with no simulator; run after
+  the reboot the same day (5,778 unit tests, `LilySignInTests` 27 of 27), captured and judged not met, then
+  reworked by the owner's decision of the same day: "Forgot password?" stands trailing on the rule's line under
+  the password and adds no height (`PasswordRuleRow`: the rule gives way before the row takes a second line,
+  which it takes at the accessibility sizes or past what the rule gives; 5,856 unit tests, `LilySignInTests` 28 walks passing; the third
+  capture was judged met with remarks, 2026-12-24): [Views](Views/EGM.md), Verification. **2026-12-24 (reviews B
+  and C; the owner's decision):** the code step of an address signed up before (`confirmExisting`) is removed,
+  with the claim it served: a sign-up for an address that has an account is one popup and the form back on
+  sign-in. Every step of the form waits for its answer under the session's 20 s deadline, past which the form is
+  released, the request stays out and the same tap again joins it; "Resend code" and "Forgot password?"
+  wait out a 30 s pause between two mails to an address, the resend counting it; the rule beside "Forgot
+  password?" steps down in whole points to a floor of 11 pt and is never cut; the reset step's word on a
+  missing code stays its last line (moving it up put both text actions under the number pad); a change to a
+  code step is announced to VoiceOver; the way back from the reset step drops the new password that was never
+  set.

@@ -20,12 +20,25 @@ nonisolated extension ErrorMessageMapper {
         case .capacityTooLow:
             ErrorMessage(title: localized("Too few spots"),
                          body: localized("Keep at least as many spots as players who already joined."))
+        case .eventLimit:
+            eventLimitMessage
         case .eventChatUnavailable:
             ErrorMessage(title: localized("Chat unavailable"),
                          body: localized("The chat isn't available for this event."))
         default:
             eventInviteMessage(for: error)
         }
+    }
+
+    /// What frees a place is said as the app offers it: a host can edit an event, never cancel or delete one, so
+    /// a place comes back when one of theirs starts.
+    private static var eventLimitMessage: ErrorMessage {
+        let limit = AppConfig.Events.maxHostedUpcoming
+        return ErrorMessage(title: localized("Too many upcoming events"),
+                            body: localized("""
+                                You can host at most \(limit) upcoming events. A place frees up once one of them \
+                                has started.
+                                """))
     }
 
     /// Inviting people into an event: the join codes read differently on an invite, plus the start-time refusal the

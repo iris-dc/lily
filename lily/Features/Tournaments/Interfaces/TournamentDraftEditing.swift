@@ -6,6 +6,10 @@ protocol TournamentDraftEditing: DraftSubmitting where Issue == TournamentDraft.
     var draft: TournamentDraft { get set }
     /// The earliest start the date picker offers.
     var earliestStart: Date { get }
+    /// The latest start the date picker offers.
+    var latestStart: Date { get }
+    /// What the deadline's picker offers, up to the start.
+    var deadlineRange: ClosedRange<Date> { get }
     /// Where the deadline lands when it is switched on: a day before the start, never before the view model's now.
     func proposedDeadline() -> Date
     /// The entries the stepper offers; an edit's floor is the entries already in.

@@ -249,7 +249,7 @@ private extension AppError {
     /// Refusals (the 409s) that mean the event changed under the caller: expected product states, not failures.
     var isParticipationConflict: Bool {
         switch self {
-        case .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain: true
+        case .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain, .tryAgainLater: true
         default: false
         }
     }

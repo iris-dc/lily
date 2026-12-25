@@ -32,6 +32,11 @@ payload (`PhotoFailure.swift`, new) tells a photo's nine failures apart (eight u
 added `gone`, a reported photo that is no longer shown), with their copy in
 `ErrorMessageMapper+Photos.swift` (new), reached at the end of the people arm's chain after Premium's.
 
+Since 2026-12-23 (the password reset, `docs/notes/auth-and-backend.md`, review findings LG1-01, XD-18 and LG1-04)
+`AppError` has 149 cases: one more, `recovery(RecoveryFailure)`, whose payload (`RecoveryFailure.swift`, new) tells
+apart the five things that go wrong on the way back into an account, with their copy in
+`ErrorMessageMapper+Recovery.swift` (new), between the auth copy and the transport's.
+
 ## Interface
 
 - `AppError` (`lily/Core/Errors/AppError.swift:AppError`): `nonisolated enum: Error, Equatable, Sendable`, one flat case list:
@@ -177,6 +182,46 @@ added `gone`, a reported photo that is no longer shown), with their copy in
   longer here" (over "It was removed or replaced.", for `gone`), "That's the most photos
   you can have" (over "Remove one to add another."), "Couldn't upload your photo", "Couldn't update your photos"
   and "Some photos weren't added" (over "You can add them from your coach profile.").
+- `AppError.recovery(RecoveryFailure)` (2026-12-23; `lily/Core/Errors/AppError.swift:recovery`,
+  `lily/Core/Errors/RecoveryFailure.swift:RecoveryFailure`): one case for the way back into an account, the enum's
+  149th, told apart by its payload, a `nonisolated enum: Equatable, Sendable, CaseIterable` of five: `codeExpired`
+  (the emailed code is past its time, used already or replaced by a newer one; a confirmation's code as well as a
+  reset's, which read `invalidConfirmationCode` until this date), `alreadyConfirmed` (a confirm or a resend for an
+  account whose address is confirmed already), `passwordNotAccepted` (the pool refused the new password although
+  the form's rule let it through), `emailNeeded` (a reset asked for with no valid address typed; judged on the
+  device) and `resetFailed` (asking for a reset or confirming one failed for a reason without copy of its own). Who
+  throws which: `lily/Core/Auth/Implementations/CognitoAuthService.swift` and `MockAuthService.swift`
+  ([`../Auth/Implementations/EGM.md`](../Auth/Implementations/EGM.md)); `emailNeeded` is
+  `SessionController.requestPasswordReset(email:)`'s alone ([`../Auth/EGM.md`](../Auth/EGM.md)). Copy:
+  `ErrorMessageMapper.recoveryMessage(for:)` (`lily/Core/Errors/ErrorMessageMapper+Recovery.swift`), which unwraps
+  the payload (anything else goes on to `transportMessage(for:)`) and a private `message(for: RecoveryFailure)`
+  that switches over the five with no `default`: "That code has expired" (over "Ask for a new code and enter that
+  one."), "Email already confirmed" (over "Sign in with your password, or reset it if you've forgotten it."),
+  "Choose another password" (over "That password can't be used. Try a different one."), "Enter your email first"
+  (over "Type the email of your account, then ask for the reset again.") and "Couldn't reset your password" (over
+  "Please try again in a moment."). `.recovery` rides the auth arm of `message(for:)`.
+- `.emailTaken`'s body (2026-12-23) reads "There's already an account with this email. Sign in, or reset your
+  password." ("... Sign in instead." before): the sign-in step it sends to now carries the reset
+  (`lily/Core/Errors/ErrorMessageMapper.swift:authMessage(for:)`).
+- **2026-12-24, the reviews of the password reset and the claim path's removal.**
+  `.emailTaken`'s body is two sentences joined by a space, each a key of its own: the one above, and "If its
+  sign-up was never finished, the email frees up in about a day and you can sign up again." It is the one popup of
+  a sign-up for an address that has an account, and its words are true of an account that was confirmed and of
+  one that never was, which the app is not told apart and does not ask (the pool's own clean-up frees an
+  unconfirmed address 24 to 25 hours after its sign-up, hence "in about a day"). `AppError.authTimedOut`
+  (`lily/Core/Errors/AppError.swift:authTimedOut`, one more case): a step of the email form had no answer within
+  `AppConfig.Auth.stepDeadline`; the form is released and the request may still be on its way, so the popup
+  promises no time: "Taking longer than usual" over "There's no answer yet. Wait a moment and try again, or go
+  back." (`ErrorMessageMapper.unansweredTitle`, `unansweredBody`, in `ErrorMessageMapper+Recovery.swift`); it
+  rides the auth arm of `message(for:)`. `RecoveryFailure.resetUnanswered`
+  (`lily/Core/Errors/RecoveryFailure.swift:RecoveryFailure`, one more case): the same for a new password, whose
+  body adds "If it went through, sign in with your new password.", because the pool may have taken the password
+  before its answer was lost. `.tooManyAttempts`'s body reads "Please try again later." ("Please wait a moment
+  before trying again." before, removed from the catalog): the pool's limits last from seconds to a day and it
+  does not say which this one is, so no moment is promised; a request its web ACL refuses reads the same
+  (`../Auth/Implementations/EGM.md`). Pinned by `ErrorMessageMapperTests.recoveryFailuresSayWhatToDoNext` (the
+  three by their words) and `AppErrorCases` (the new case listed)
+  (`lily/Core/Errors/ErrorMessageMapper.swift:authMessage(for:)`).
 - `ErrorMessage` (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessage`): `nonisolated struct: Equatable, Sendable`;
   `title`, `body`.
 - `ErrorMessageMapper` (`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper`): `nonisolated enum`;
@@ -199,14 +244,41 @@ added `gone`, a reported photo that is no longer shown), with their copy in
   `tooManyPackRequestsMessage`); private
   `transportMessage(for:)` in `ErrorMessageMapper.swift` for `.network`, `.rateLimited`, `.requestTooLarge` and,
   since 2026-12-06, `.unknown`, which takes its `default`; since 2026-12-12 it is reached through
-  `authMessage(for:)`, whose `default` hands those four on to it.
+  `authMessage(for:)`, whose `default` hands those four on to it. Since 2026-12-23 `transportMessage(for:)` is
+  internal, no longer private, and `authMessage(for:)`'s `default` is `recoveryMessage(for:)`
+  (`ErrorMessageMapper+Recovery.swift`), whose `guard` hands what is not `.recovery` on to it: the chain is
+  `authMessage -> recoveryMessage -> transportMessage`.
 - `PresentedError` (`lily/Core/Errors/ErrorCenter.swift:PresentedError`): `struct: Identifiable, Equatable` (main-actor);
   `id: UUID`, `error: AppError`, `message: ErrorMessage`.
 - `ErrorCenter` (`lily/Core/Errors/ErrorCenter.swift:ErrorCenter`): `@Observable final class`;
   `init(logger: any Logging, autoDismissDelay: Duration? = AppConfig.ErrorPopup.autoDismissDelay)`;
-  `private(set) var current: PresentedError?`, `private(set) var presenters: [UUID]`, `let autoDismissDelay: Duration?`;
+  `private(set) var current: PresentedError?`, `private(set) var presenters: [UUID]`, `let autoDismissDelay: Duration?`,
+  `autoDismissDelay(for presented: PresentedError) -> Duration?` (2026-12-25);
   `report(_: AppError)`, `report(_: any Error)`, `dismiss(_ id: PresentedError.ID? = nil)`,
   `beginPresenting(_: UUID)`, `endPresenting(_: UUID)`, `isTopPresenter(_: UUID) -> Bool`.
+- **2026-12-23, the cap on upcoming events.** `AppError.eventLimit`
+  [`lily/Core/Errors/AppError.swift:AppError.eventLimit`]: the host already hosts
+  `AppConfig.Events.maxHostedUpcoming` upcoming events (`EVENT_LIMIT`), on a create or on an edit that moves a
+  started event ahead of now. Its copy is `hostMessage`'s
+  [`lily/Core/Errors/ErrorMessageMapper+Events.swift:ErrorMessageMapper.eventLimitMessage`]: title "Too many
+  upcoming events", body "You can host at most %lld upcoming events. A place frees up once one has started or is
+  cancelled." (reworded 2026-12-23, the entry at the end of this section: "…once one of them has started.") with
+  the config's number, in seven languages with their plural forms.
+- **2026-12-23, three changes of copy and one case.** `AppError.attachmentFilesGone`
+  [`lily/Core/Errors/AppError.swift:AppError.attachmentFilesGone`]: the uploads of an unsent message are gone
+  and a file of it is no longer on the device; raised by `AttachmentDraft.readyToUploadAgain` and reported by
+  `ChatViewModel.uploadAgainAndSend`, never by the backend. Its copy is `attachmentMessage`'s: "Attachment
+  missing" over "It is no longer on this device. Delete the message and send it again."
+  [`lily/Core/Errors/ErrorMessageMapper+Chat.swift:ErrorMessageMapper.attachmentMessage`]. The body of
+  `.attachmentNotFound` is "The upload is no longer there. Tap the message to upload it again." (it read "The
+  upload didn't finish. Remove it and add it again."): a tap on the failed bubble uploads its files again. The
+  body of `.eventLimit` is "You can host at most %lld upcoming events. A place frees up once one of them has
+  started." [`lily/Core/Errors/ErrorMessageMapper+Events.swift:ErrorMessageMapper.eventLimitMessage`]: a host
+  can edit an event in the app and neither cancel nor delete one, so no place is promised for doing so.
+
+- **2026-12-24.** `AppError.tryAgainLater(retryAfter: TimeInterval)` [`lily/Core/Errors/AppError.swift:AppError.tryAgainLater`];
+  `var asksForAnotherTry: Bool` (`.tryAgain`, `.tryAgainLater`) and `var isRateLimit: Bool` (`.rateLimited`)
+  [`lily/Core/Errors/AppError+Wrapping.swift:AppError`].
 
 ## Invariants
 
@@ -293,8 +365,16 @@ added `gone`, a reported photo that is no longer shown), with their copy in
 - `beginPresenting` removes then appends the presenter, so each appears once and the latest is last;
   `isTopPresenter` is true only for `presenters.last`, so an error raised while a sheet is up shows once, above the sheet
   (`ErrorCenter.swift:beginPresenting`, `isTopPresenter`).
-- `autoDismissDelay` is only stored: `nil` keeps the popup up until dismissed (`-hold-popups`); the view schedules the
-  dismissal, nothing in this directory does (`ErrorCenter.swift:autoDismissDelay`).
+- `autoDismissDelay` is the least a popup stays, `nil` to keep it up until dismissed (`-hold-popups`); the view
+  schedules the dismissal, nothing in this directory does (`ErrorCenter.swift:autoDismissDelay`).
+- How long one message stays (2026-12-25): `autoDismissDelay(for:)` is `nil` while popups are held; otherwise
+  `max(autoDismissDelay, min(words / AppConfig.ErrorPopup.readingWordsPerSecond,
+  AppConfig.ErrorPopup.longestAutoDismissDelay))`, the words being `presented.message.wordCount`: the runs
+  between white space in title and body that hold a letter or a digit, counted in the text as it was localized
+  when the error was reported. With the constants as they are (4 s, 3 words a second, 10 s) a message of up to
+  twelve words keeps exactly 4 s, each word more adds a third of a second, and nothing stays past 10 s; a delay
+  configured above the ceiling is kept as it is
+  (`ErrorCenter.swift:ErrorCenter.autoDismissDelay(for:)`, `ErrorMessageMapper.swift:ErrorMessage.wordCount`).
 - `AppError`, `ErrorMessage` and `ErrorMessageMapper` are `nonisolated`, and all nine per-area files are
   `nonisolated extension ErrorMessageMapper`, so copy can be read from any isolation; `PresentedError` and `ErrorCenter`
   are main-actor. The main switch has nine arms since 2026-12-12 (ten until then), each an area function
@@ -328,6 +408,25 @@ added `gone`, a reported photo that is no longer shown), with their copy in
   person who asked can withdraw it.", words of its own and none of a booking's. The nine bodies differ from
   one another and none is the generic copy. The day's cap on pack requests has no case: it arrives as a 429
   and reads as every throttle does (`.rateLimited`, with the long wait's "Try again later.").
+- **2026-12-23, `eventLimit`.** `message(for:)` routes it with the events' cases to `eventMessage`, which hands
+  what it does not name to `hostMessage`; the number in the body is read from the config at each read, so the
+  copy and the mock's rule cannot disagree. `message(for:)` is at the lint's 40 lines with it: its events' arm
+  holds twenty cases on three full lines, and the next one needs the switch split
+  [`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper.message(for:)`].
+
+- **2026-12-24, the copy of a wait.** `.rateLimited` with no wait or one up to `AppConfig.API.longRetryAfter`
+  reads "Slow down a moment" / "Too many requests. Try again in a few seconds."; a longer one reads "That's the
+  limit for now" / "You've done this as often as you can for now." followed by `AppBranding.Waits.tryAgain(after:)`
+  [`lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper.rateLimitedMessage`]. `.tryAgainLater` reads
+  "Still sending" (retitled "Not sent yet" later the same day) / "An earlier try is still going through."
+  followed by the same sentence of its wait
+  [`lily/Core/Errors/ErrorMessageMapper+Chat.swift:ErrorMessageMapper.chatMessage`]; `.tryAgain` keeps the
+  lost-race copy.
+
+- **2026-12-24, the last polish.** `.tryAgainLater` reads "Not sent yet" / "An earlier try is still going through." and the sentence of
+  its wait; the copy of `.rateLimited` and `.tryAgainLater` answers for any number, infinity and NaN included
+  [`lily/Core/Errors/ErrorMessageMapper+Chat.swift:ErrorMessageMapper.chatMessage`,
+  `lily/Core/Errors/ErrorMessageMapper.swift:ErrorMessageMapper.rateLimitedMessage`].
 
 ## Side Effects
 
@@ -401,6 +500,15 @@ added `gone`, a reported photo that is no longer shown), with their copy in
   `aClaimThatFailedWithoutAReasonIsAnActivationFailure`), and `.nothingToRestore` with its one reporter,
   `PaywallViewModelTests.restoringWelcomesAMemberBackAndTellsAnyoneElseThereWasNothing`
   (`lilyTests/Premium`). No test reads a title or a body of `premiumMessage(for:)` by its words.
+- Recovery's case and copy (2026-12-23; written with the simulator service down, **run after the reboot the same
+  day, green in the hosted run of 5,778 tests**:
+  `docs/notes/build-test-and-simulator.md`, same date): `AppErrorCases.all` lists `.recovery` once per payload, from
+  `RecoveryFailure.allCases`, and `listed(_:)` names the case, so `everyErrorHasCopy` holds each of the five to
+  copy that is not the generic one; `ErrorMessageMapperTests.recoveryFailuresSayWhatToDoNext` reads the five titles,
+  `codeExpired`'s body and `.emailTaken`'s new body by their words (`lilyTests/Errors/ErrorHandlingTests.swift`).
+  Which failure a call answers is pinned with its owner: `lilyTests/Auth/CognitoAuthServiceResetTests`,
+  `MockAuthServiceResetTests`, `SessionControllerPasswordResetTests` (`emailNeeded`, and the level each is logged
+  at).
 - A photo's case and copy (2026-12-22): `AppErrorCases.all` lists `.photo` once per payload, built from
   `PhotoFailure.allCases` (nine entries since the same day's follow-up, `gone` having joined by itself; eight
   before), and its exhaustive `listed(_:)`
@@ -419,3 +527,23 @@ added `gone`, a reported photo that is no longer shown), with their copy in
   (`lilyTests/Media/PhotoReportTests.aPhotoTakenDownBeforeTheReportIsToldAsGone`, which also reads its title and
   body by their words, the one copy of `photoMessage(for:)` a test reads so; `aGonePhotoReachesThePopupAndLogsAtWarning`
   for the level it is logged at).
+- **2026-12-23, `eventLimit`.** `lilyTests/Errors/ErrorHandlingTests.theEventLimitNamesTheCapAndWhatFreesAPlace`
+  (the English title and body with 30), `AppErrorCases` (listed, so `everyErrorHasCopy` holds it to copy of its
+  own), `lilyTests/Localization/LocalizedCatalogTests.theEventLimitAgreesWithItsCount` (the many form in Russian
+  and Polish). Passed in the hosted run of 5,789 tests the same day.
+- **2026-12-23.** `ErrorHandlingTests.theEventLimitNamesTheCapAndWhatFreesAPlace` (the sentence, and that it
+  names neither cancelling nor deleting), `LocalizedCatalogTests.theEventLimitPromisesNoPlaceForCancelling`
+  (seven languages) and `theEventLimitAgreesWithItsCount`; `AttachmentUploadAgainTests.theTwoRefusalsSayWhatATapDoes`;
+  `AppErrorCases` lists the new case, so `everyErrorHasCopy` covers it.
+
+- **2026-12-24.** `RateLimitCopyTests`; `ErrorMessageMapperTests.everyErrorHasCopy` over `AppErrorCases.all`,
+  which lists the new case.
+
+- **2026-12-24, the last polish.** `RateLimitCopyTests.aSendStillHeldSaysSoAndWhenToComeBack`, `.aWaitNoIntegerHoldsStillHasItsCopy`.
+
+- **2026-12-25, how long a popup stays.** `lilyTests/Errors/ErrorPopupDelayTests.swift`: a short message (and one
+  of exactly twelve words) keeps `AppConfig.ErrorPopup.autoDismissDelay`; the thirteenth word lengthens it; the
+  reset-deadline message in Russian and in Spanish stays at least 8 s; two hundred words stay the ceiling;
+  every case of `AppErrorCases.all` in every language stays between the two; held popups have no delay; a
+  delay configured above the ceiling is kept; a mark standing alone is no word.
+  `AppDependenciesKnobsTests` still reads the stored `autoDismissDelay`.

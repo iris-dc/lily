@@ -158,12 +158,12 @@ extension TournamentDetailViewModel {
     }
 
     /// The detail is the authority on entries, so it is read back and shown after a lost answer and after the refusals a
-    /// stale detail earns, except the ones no fresh detail explains (`.termsRequired`, a second `.tryAgain`).
+    /// stale detail earns, except the ones no fresh detail explains (`.termsRequired`, a second try-again).
     private var entryReadBack: LostAnswer<TournamentDetail> {
         LostAnswer(category: .tournaments,
                    logger: logger,
                    leavesOutcomeUnknown: { $0.leavesTournamentWriteOutcomeUnknown },
-                   isWorthAnotherLook: { $0.isTournamentRefusal && $0 != .termsRequired && $0 != .tryAgain },
+                   isWorthAnotherLook: { $0.isTournamentRefusal && $0 != .termsRequired && !$0.asksForAnotherTry },
                    refetch: { [self] in try await repository.tournament(id: destination.id) },
                    apply: { [self] in accept($0) })
     }

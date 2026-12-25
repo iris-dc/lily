@@ -15,14 +15,20 @@ small roles other layers read the session through. The protocols are main-actor 
 
 - `AuthService` (`lily/Core/Auth/Interfaces/AuthService.swift:AuthService`): `restoreSession() async throws -> AuthSession?`,
   `signIn(with: AuthProvider) async throws -> AuthSession`, `signUp(email:password:) async throws -> SignUpOutcome`,
-  `confirmSignUp(email:code:) async throws`, `resendConfirmationCode(email:) async throws`, `signOut() async throws`.
+  `confirmSignUp(email:code:) async throws`, `resendConfirmationCode(email:) async throws`,
+  `signOut(_ ending: SessionEnding) async throws` (2026-12-24; `signOut()` before);
+  since 2026-12-23 `resetPassword(email:) async throws` and
+  `confirmResetPassword(email:code:newPassword:) async throws`.
 - `AuthTokenProvider` (`lily/Core/Auth/Interfaces/AuthTokenProvider.swift:AuthTokenProvider`): `accessToken() async -> String?`
   (the REST client's token, `nil` for a guest or when none can be produced) and `freshAccessToken() async -> String?`
   (refreshed at the pool even when still valid; the realtime connection only).
 - `CognitoClient` (`lily/Core/Auth/Interfaces/CognitoClient.swift:CognitoClient`): `isSignedIn()`, `accessToken()`,
   `freshAccessToken()`, `currentUser() -> CognitoUser`, `fetchEmail() -> String?`,
   `signIn(username:password:) -> CognitoSignInStep`, `signUp(email:password:languageCode:) -> CognitoSignUpStep`,
-  `confirmSignUp(email:code:)`, `resendCode(email:languageCode:)`, `signOut()`; all `async throws`.
+  `confirmSignUp(email:code:)`, `resendCode(email:languageCode:)`, `signOut()`; all `async throws`. Since
+  2026-12-23 also `resetPassword(email:languageCode:)` (the pool's forgot-password, which mails a code to a confirmed
+  address, in the language given), `confirmResetPassword(email:code:newPassword:)` and `signOutEverywhere()` (ends
+  every session of the signed-in user at the pool, this device's with them; throws unless the pool did).
 - `CognitoUser` (`lily/Core/Auth/Interfaces/CognitoClient.swift:CognitoUser`): `nonisolated struct` with `sub` (the id the
   backend reads from the token) and `username` (the pool's own name, a UUID when the pool signs in by email alias).
 - `CognitoSignInStep` (`lily/Core/Auth/Interfaces/CognitoClient.swift:CognitoSignInStep`): `.done`, `.confirmationRequired`,
@@ -30,7 +36,10 @@ small roles other layers read the session through. The protocols are main-actor 
   (`CognitoClient.swift:CognitoSignUpStep`): `.done`, `.confirmationRequired`.
 - `CognitoClientError` (`lily/Core/Auth/Interfaces/CognitoClient.swift:CognitoClientError`): `nonisolated enum: Error, Hashable,
   Sendable` with `.notAuthorized`, `.userNotFound`, `.userNotConfirmed`, `.usernameExists`, `.invalidPassword`,
-  `.codeMismatch`, `.codeExpired`, `.limitExceeded`, `.network`, `.sessionExpired`, `.other(String)`.
+  `.codeMismatch`, `.codeExpired`, `.limitExceeded`, `.network`, `.sessionExpired`, `.other(String)`; since
+  2026-12-23 `.invalidParameter` (the pool refused a value of the request; what it means depends on the call: a
+  resend is answered so for an account that is confirmed already, a reset for one with no confirmed address to
+  mail; it was an `.other` before).
 - `IdentityProvider` (`lily/Core/Auth/Interfaces/IdentityProvider.swift:IdentityProvider`): `var currentUserID: String? { get }`
   (the Cognito `sub`, `nil` for guests); extension `isStillCaller(_ userID: String, orDrop what: String, logger: any Logging) -> Bool`.
 - `SessionExpiryReporter` (`lily/Core/Auth/Interfaces/SessionExpiryReporter.swift:SessionExpiryReporter`): `AnyObject`
@@ -52,7 +61,8 @@ small roles other layers read the session through. The protocols are main-actor 
   `DeleteAccountViewModel` depends on it, never on the concrete controller. `endDeletedSession()` is called only by
   the acknowledgment's tap (the relocation contract's teardown order); `begin`/`cancel` bracket the flow.
 - `SessionStore` (`lily/Core/Auth/Interfaces/SessionStore.swift:SessionStore`): `load() -> StoredSession?`,
-  `save(_ session: StoredSession)`, `clear()`.
+  `save(_ session: StoredSession)`, `clear()`; since 2026-12-24 `loadOwedSignOuts() -> [String: Date]` and
+  `saveOwedSignOuts(_ owed: [String: Date])`.
 - The model types in these signatures (`AuthSession`, `StoredSession`, `AuthProvider`, `SignUpOutcome`) are described in
   [Models](../Models/EGM.md); the conformers in [Implementations](../Implementations/EGM.md).
 
@@ -60,6 +70,28 @@ small roles other layers read the session through. The protocols are main-actor 
 
 - `AuthService.signIn(with:)` throws `AppError.emailNotConfirmed` for an account whose email was never confirmed, so the
   form can offer the code step (`AuthService.swift:AuthService`, the protocol's stated requirement).
+- The service's refusals a caller acts on (2026-12-23; the protocol's stated requirements,
+  `AuthService.swift:AuthService`): `signUp` throws `AppError.emailTaken` for an address that has an account,
+  confirmed or not; `confirmSignUp` and `resendConfirmationCode` throw `AppError.recovery(.alreadyConfirmed)` for an
+  account whose address is confirmed, and the resend mails a new code to one that never confirmed it;
+  `resetPassword` answers an address without an account, or without a confirmed one, as sent, like one that has
+  (2026-12-24: a limit, and an account in a state the pool does not reset, are still refused as themselves; the
+  sentence said "the same whether or not the address has an account");
+  `confirmResetPassword` sets the new password, tries to end the sessions the account had and signs nobody in
+  (2026-12-24: an ending that did not land stays owed and is tried again at the account's next sign-in, where
+  `signIn(with:)` ends them on the way, and at the user's own sign-out of it, never at a launch), and throws
+  `AppError.invalidConfirmationCode`, `.recovery(.codeExpired)` or `.recovery(.passwordNotAccepted)` for what the
+  user can put right.
+- `signOut(_ ending: SessionEnding)` (2026-12-24): ends the session at the pool; the caller says why and whose
+  session it was, because its stored session is gone by then. `.userSignedOut(account:)` pays what that account
+  owes, `.accountDeleted(account:)` strikes it without a request, `.unasked` leaves it
+  (`AuthService.swift:AuthService`; the three in [Implementations](../Implementations/EGM.md)).
+- The owed sign-outs (2026-12-24; `SessionStore.swift:SessionStore`): the accounts whose sessions everywhere are
+  still to be ended after a password reset, each by a digest of its address (never the address) with the time
+  the ending came to be owed, which is when the request that sets the new password left, not when the pool
+  answered it. They are kept beside the session, not in it: `clear()` leaves them, because an
+  ending dropped unpaid would leave the old password's sessions alive. Who writes and settles them is in
+  [Implementations](../Implementations/EGM.md).
 - `AuthTokenProvider.accessToken()` never throws: without a token the request goes out bare and the backend's 401
   becomes `AppError.sessionExpired`; `freshAccessToken()` is for the realtime connection only, the REST client keeps
   `accessToken()`, which refreshes only an expired token (`AuthTokenProvider.swift:AuthTokenProvider`).

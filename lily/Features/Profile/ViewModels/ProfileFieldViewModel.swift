@@ -79,7 +79,8 @@ final class ProfileFieldViewModel<Draft: ProfileFieldDraft>: DraftSubmitting {
             isDone = true
         } catch {
             guard !AppError.isCancellation(error) else { return }
-            logger.error(.auth, "\(field.logSubject) update failed: \(error)")
+            let level: LogLevel = (error as? AppError)?.isRateLimit == true ? .warning : .error
+            logger.log(level, .auth, "\(field.logSubject) update failed: \(error)")
             errorCenter.report(error)
         }
     }

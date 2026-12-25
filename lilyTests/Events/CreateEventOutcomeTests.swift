@@ -29,6 +29,48 @@ struct CreateEventOutcomeTests {
         #expect(harness.viewModel.canSubmit)
     }
 
+    /// The host is at the cap on upcoming events: a refusal the screen expects. The popup says so, nothing is looked
+    /// up (the answer is known), the log marks it a warning, and the wizard stays open with the draft for another go.
+    @Test func theEventLimitReachesThePopupAndKeepsTheDraft() async {
+        let harness = CreateEventHarness()
+        harness.completeDraft()
+        let draft = harness.viewModel.draft
+        harness.repository.createError = AppError.eventLimit
+
+        await harness.viewModel.submit()
+
+        #expect(harness.viewModel.createdEvent == nil && !harness.viewModel.isDone && harness.created.isEmpty)
+        #expect(harness.errorCenter.current?.error == .eventLimit)
+        #expect(harness.repository.fetchedEventIDs.isEmpty, "the outcome is known: nothing to look up")
+        let refused = harness.logger.messages(in: .events, at: .warning)
+        #expect(refused.filter { $0.hasPrefix("Create failed for event \(draft.clientId):") }.count == 1)
+        #expect(harness.logger.messages(in: .events, at: .error).isEmpty)
+        #expect(harness.viewModel.draft.clientId == draft.clientId && harness.viewModel.draft.title == draft.title)
+        #expect(!harness.viewModel.isSubmitting && harness.viewModel.canSubmit, "the draft is kept for another go")
+    }
+
+    /// The hour's allowance of new games is used up (429 with the wait): a refusal the screen expects, like the cap
+    /// on upcoming games. The popup names the wait, the line is a warning, nothing is looked up and the draft stays
+    /// under its id for the next go.
+    @Test func theHoursAllowanceReachesThePopupAsAWarningAndKeepsTheDraft() async {
+        let harness = CreateEventHarness()
+        harness.completeDraft()
+        let draft = harness.viewModel.draft
+        harness.repository.createError = AppError.rateLimited(retryAfter: 2_200)
+
+        await harness.viewModel.submit()
+
+        #expect(harness.viewModel.createdEvent == nil && harness.created.isEmpty && harness.repository.fetchedEventIDs.isEmpty)
+        let shown = harness.errorCenter.current?.error
+        #expect(shown == .rateLimited(retryAfter: 2_200))
+        #expect(shown.map { ErrorMessageMapper.message(for: $0).body }
+            == "You've done this as often as you can for now. Try again in about 40 minutes.")
+        let refused = harness.logger.messages(in: .events, at: .warning)
+        #expect(refused.filter { $0.hasPrefix("Create failed for event \(draft.clientId):") }.count == 1)
+        #expect(harness.logger.messages(in: .events, at: .error).isEmpty)
+        #expect(harness.viewModel.draft.clientId == draft.clientId && harness.viewModel.canSubmit)
+    }
+
     /// The backend commits before it answers, so a lost answer may hide a game that exists. It is looked up under the
     /// draft's id, and when the caller hosts it the create counts as done: the list gets the game and nothing is shown.
     @Test(arguments: failures)

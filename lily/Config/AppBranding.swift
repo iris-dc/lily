@@ -155,6 +155,7 @@ nonisolated enum AppBranding {
                 return switch issue {
                 case .startsAtTooSoon: Forms.startTooSoon(minutes: limits.minimumLeadTimeMinutes)
                 case .endsBeforeStart: localized("Set the finish time after the start")
+                case .tooFarAhead: Forms.tooFarAhead(years: AppConfig.TimeWindow.futureYears)
                 case .placeMissing: localized("Name the place or set the spot on the map")
                 case .capacityOutOfRange:
                     localized("Between \(limits.capacityRange.lowerBound) and \(limits.capacityRange.upperBound) players")
@@ -242,12 +243,22 @@ nonisolated enum AppBranding {
         localized("At least \(minimumLength) characters")
     }
 
+    /// The rule's line for a password the pool would refuse for something other than being short.
+    static var passwordEdgeSpaceHint: String { localized("No spaces at the start or end") }
+    static func passwordTooLongHint(maximumLength: Int) -> String {
+        localized("At most \(maximumLength) characters")
+    }
+
     /// Confirmation step of the email form, after a sign-up (or a sign-in refused as unconfirmed).
     static var confirmEmailTitle: String { localized("Check your email") }
     /// What the code's field is called to VoiceOver; its boxes carry no placeholder.
     static var confirmationCodeLabel: String { localized("Confirmation code") }
     static var confirmAction: String { localized("Confirm") }
     static var resendCodeAction: String { localized("Resend code") }
+    /// The same action while the last mail is a moment old, with the seconds until it is free again.
+    static func resendCodeAction(inSeconds seconds: Int) -> String {
+        localized("Resend code in \(seconds)s")
+    }
     static var backToSignInAction: String { localized("Back to sign in") }
 
     static func confirmEmailSubtitle(email: String) -> String {

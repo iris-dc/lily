@@ -3,6 +3,13 @@ import Foundation
 nonisolated struct ErrorMessage: Equatable, Sendable {
     let title: String
     let body: String
+
+    /// The words a reader has to get through, title and body: runs between white space that hold a letter or a
+    /// digit, so a dash or a question mark standing alone is none.
+    var wordCount: Int {
+        "\(title) \(body)".split(whereSeparator: \.isWhitespace)
+            .count { word in word.contains { $0.isLetter || $0.isNumber } }
+    }
 }
 
 /// The one place where typed errors become user-facing copy.
@@ -11,11 +18,11 @@ nonisolated enum ErrorMessageMapper {
         switch error {
         // One arm for two switches: what `authMessage` does not name falls through to the transport's copy, and
         // `.unknown` rides with those cases, whose switch already ends in the generic copy.
-        case .authFailed, .providerUnavailable, .invalidCredentials, .emailTaken, .emailNotConfirmed,
-             .invalidConfirmationCode, .tooManyAttempts, .sessionExpired, .network, .rateLimited, .requestTooLarge, .unknown:
+        case .authFailed, .providerUnavailable, .invalidCredentials, .emailTaken, .emailNotConfirmed, .recovery, .network,
+             .invalidConfirmationCode, .tooManyAttempts, .authTimedOut, .sessionExpired, .rateLimited, .requestTooLarge, .unknown:
             authMessage(for: error)
-        case .eventsUnavailable, .eventNotFound, .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain,
-             .participationFailed, .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventUpdateFailed,
+        case .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain, .participationFailed, .eventsUnavailable,
+             .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventLimit, .eventUpdateFailed, .eventNotFound,
              .placeNotFound, .eventStarted, .inviteeAlreadyJoined, .cannotInviteToEvent, .eventInviteLimit, .eventChatUnavailable:
             eventMessage(for: error)
         case .groupsUnavailable, .groupNotFound, .groupFull, .notAMember, .bannedFromGroup, .memberBanned,
@@ -24,10 +31,10 @@ nonisolated enum ErrorMessageMapper {
              .inviteNotPending, .alreadyMember, .cannotInvite:
             groupMessage(for: error)
         case .chatUnavailable, .messageSendFailed, .messageNotFound, .replyTargetNotFound, .pollsNotAllowed, .notAPoll,
-             .pollAnonymous, .voteFailed, .notPinnable, .tooManyPins, .pinFailed:
+             .pollAnonymous, .voteFailed, .notPinnable, .tooManyPins, .pinFailed, .tryAgainLater:
             chatMessage(for: error)
         case .attachmentNotFound, .attachmentTooLarge, .attachmentTypeNotAllowed, .attachmentsDisabled,
-             .attachmentUploadFailed, .attachmentUnavailable:
+             .attachmentUploadFailed, .attachmentUnavailable, .attachmentFilesGone:
             attachmentMessage(for: error)
         case .reportFailed, .blockLimitReached, .userNotFound, .accountSuspended, .termsRequired, .feedbackFailed:
             moderationMessage(for: error)
@@ -58,18 +65,27 @@ nonisolated enum ErrorMessageMapper {
     }
 
     /// Copy for what the transport answered before any route's logic ran: no connection, a throttle, a body the backend
-    /// refused as too large; `authMessage(for:)` hands exactly those cases on to here, and `.unknown`, which reads the
-    /// generic copy.
-    private static func transportMessage(for error: AppError) -> ErrorMessage {
+    /// refused as too large; `recoveryMessage(for:)` hands exactly those cases on to here, and `.unknown`, which reads
+    /// the generic copy.
+    /// A moment's throttle asks for a few seconds. A wait named in minutes or hours is an account's allowance used
+    /// up (games made in an hour, tournaments in a day, renames, requests to a coach): said as that, with the wait.
+    private static func rateLimitedMessage(retryAfter: TimeInterval?) -> ErrorMessage {
+        guard let retryAfter, retryAfter > AppConfig.API.longRetryAfter else {
+            return ErrorMessage(title: localized("Slow down a moment"),
+                                body: localized("Too many requests. Try again in a few seconds."))
+        }
+        return ErrorMessage(title: localized("That's the limit for now"), body: [
+            localized("You've done this as often as you can for now."),
+            AppBranding.Waits.tryAgain(after: retryAfter)
+        ].joined(separator: " "))
+    }
+
+    static func transportMessage(for error: AppError) -> ErrorMessage {
         switch error {
         case .network:
             ErrorMessage(title: localized("You're offline"), body: localized("Check your connection and try again."))
         case .rateLimited(let retryAfter):
-            // A wait of hours (a day's cap) is not "a few seconds".
-            ErrorMessage(title: localized("Slow down a moment"),
-                         body: (retryAfter ?? 0) > AppConfig.API.longRetryAfter
-                             ? localized("Too many requests. Try again later.")
-                             : localized("Too many requests. Try again in a few seconds."))
+            rateLimitedMessage(retryAfter: retryAfter)
         case .requestTooLarge:
             ErrorMessage(title: localized("Couldn't send that"), body: localized("It's larger than the server accepts."))
         default:
@@ -78,7 +94,7 @@ nonisolated enum ErrorMessageMapper {
     }
 
     /// Copy for signing in, signing up and the session; `message(for:)` routes those cases here together with the
-    /// transport's, which fall through to `transportMessage(for:)`.
+    /// way back into an account and the transport's, which go on to `recoveryMessage(for:)`.
     private static func authMessage(for error: AppError) -> ErrorMessage {
         switch error {
         case .authFailed(let provider):
@@ -90,8 +106,11 @@ nonisolated enum ErrorMessageMapper {
         case .invalidCredentials:
             ErrorMessage(title: localized("Check your details"), body: localized("The email or password doesn't look right."))
         case .emailTaken:
-            ErrorMessage(title: localized("Email already in use"),
-                         body: localized("There's already an account with this email. Sign in instead."))
+            // True of an account that was confirmed and of one that never was: the app is not told which.
+            ErrorMessage(title: localized("Email already in use"), body: [
+                localized("There's already an account with this email. Sign in, or reset your password."),
+                localized("If its sign-up was never finished, the email frees up in about a day and you can sign up again.")
+            ].joined(separator: " "))
         case .emailNotConfirmed:
             ErrorMessage(title: localized("Confirm your email"),
                          body: localized("Enter the code we sent you to finish setting up your account."))
@@ -99,11 +118,14 @@ nonisolated enum ErrorMessageMapper {
             ErrorMessage(title: localized("That code didn't match"),
                          body: localized("Check the code in your email, or ask for a new one."))
         case .tooManyAttempts:
-            ErrorMessage(title: localized("Too many attempts"), body: localized("Please wait a moment before trying again."))
+            // The pool's limits last from seconds to a day, and it does not say which this one is.
+            ErrorMessage(title: localized("Too many attempts"), body: localized("Please try again later."))
+        case .authTimedOut:
+            ErrorMessage(title: unansweredTitle, body: unansweredBody)
         case .sessionExpired:
             ErrorMessage(title: localized("Session expired"), body: localized("Please sign in again to continue."))
         default:
-            transportMessage(for: error)
+            recoveryMessage(for: error)
         }
     }
 

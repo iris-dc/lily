@@ -42,7 +42,11 @@ final class EditEventViewModel {
         self.logger = logger
         self.now = now
         self.onChange = onChange
-        gate = WriteGate(category: .events, logger: logger, tryAgainDelay: tryAgainDelay, report: { errorCenter.report($0) })
+        gate = WriteGate(category: .events,
+                         logger: logger,
+                         tryAgainDelay: tryAgainDelay,
+                         report: { errorCenter.report($0) },
+                         isExpected: { $0 == .eventLimit || $0.isRateLimit })
     }
 
     var issues: [EventDraft.Issue] { draft.issues(now: now(), rules: rules) }
@@ -54,6 +58,8 @@ final class EditEventViewModel {
     var isDone: Bool { updatedEvent != nil }
 
     var earliestStart: Date { EventDraft.earliestStart(now: now(), rules: rules) }
+
+    var latestTime: Date { EventDraft.latestTime(now: now()) }
 
     var capacityRange: ClosedRange<Int> { rules.capacityRange(for: draft.playerLimit) }
 

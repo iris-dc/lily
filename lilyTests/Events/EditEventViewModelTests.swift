@@ -144,6 +144,33 @@ struct EditEventViewModelTests {
         #expect(logger.messages(in: .events, at: .error).count == 1)
     }
 
+    /// Moving a started game ahead of now takes a place among the host's upcoming games, and at the cap the backend
+    /// refuses the edit (`EVENT_LIMIT`). A state the screen shows: the popup says so, the sheet stays open with the
+    /// draft, and the line is a warning.
+    @Test func theEventLimitOnAnEditReachesThePopupAsAWarning() async {
+        viewModel.draft.title = "New title"
+        repository.updateError = AppError.eventLimit
+
+        await viewModel.submit()
+
+        #expect(viewModel.updatedEvent == nil && !viewModel.isDone && changed.values.isEmpty)
+        #expect(errorCenter.current?.error == .eventLimit)
+        #expect(viewModel.draft.title == "New title" && viewModel.canSubmit, "the draft is kept for another go")
+        #expect(logger.count(in: .events, at: .warning, mentioning: "Update of event e failed", "eventLimit") == 1)
+        #expect(logger.messages(in: .events, at: .error).isEmpty)
+    }
+
+    /// A 429 is the caller's pace or allowance, never a fault of the edit.
+    @Test func aThrottledEditIsLoggedAsAWarning() async {
+        viewModel.draft.title = "New title"
+        repository.updateError = AppError.rateLimited(retryAfter: 1_800)
+
+        await viewModel.submit()
+
+        #expect(errorCenter.current?.error == .rateLimited(retryAfter: 1_800))
+        #expect(logger.messages(in: .events, at: .warning).count == 1 && logger.messages(in: .events, at: .error).isEmpty)
+    }
+
     @Test func cancellationStaysQuiet() async {
         viewModel.draft.title = "New title"
         repository.updateError = CancellationError()

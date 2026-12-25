@@ -204,7 +204,9 @@ nonisolated extension AppBranding {
                     localized("Between \(range.lowerBound) and \(range.upperBound) entries")
                 case .maxEntriesBelowEntries: localized("Keep at least as many entries as are already in")
                 case .startsAtTooSoon: Forms.startTooSoon(minutes: AppConfig.Events.Creation.minimumLeadTimeMinutes)
+                case .startsAtTooFar: Forms.tooFarAhead(years: AppConfig.TimeWindow.futureYears)
                 case .registrationClosesAfterStart: localized("Registration must close before the start")
+                case .registrationClosesTooEarly: localized("Registration can't close that far back")
                 case .coordinateMissing: Events.Create.pickOnMap
                 default: ""
                 }

@@ -157,7 +157,11 @@ day: a session whose coach named no venue has none. The record is `docs/notes/in
   `MatchReminderPayload.startsAtCaption(now:calendar:)` and `EventCancelledPayload.startsAtCaption(now:calendar:)`
   delegate to it.
 - Page and answers `[lily/Features/Inbox/Models/InboxPage.swift]`: `InboxPage` (`items`, `hasMore`, `nextBefore?`,
-  `lastReadId?`), `InviteAcceptance` (`item`, `group: SportGroup?`, `tournament: Tournament?`, `event: SportEvent?` (2026-11-15)), `InviteDeclination`
+  `lastReadId?`; since 2026-12-23 a hand-written `init(from:)` reads `items` row by row through
+  `decodeRows(_:forKey:)` (`lily/Core/Networking/Models/LossyRows.swift`), so an item this build cannot read, a
+  notice about a game or a match with an instant the app cannot parse for one, is left out of the page and the
+  page's `hasMore`, `nextBefore` and `lastReadId` are kept as answered; `hasMore` stays required. Pinned by
+  `lilyTests/Networking/LossyRowsTests.anInboxPageLeavesOutTheNoticeTheAppCannotRead`), `InviteAcceptance` (`item`, `group: SportGroup?`, `tournament: Tournament?`, `event: SportEvent?` (2026-11-15)), `InviteDeclination`
   (`item`), `InboxReadPayload: Encodable` (`itemId`, the PUT body), `InboxReadMarker` (`lastReadId`).
 - `InboxTimelineRow: Identifiable, Hashable, Sendable` `[lily/Features/Inbox/Models/InboxTimeline.swift:InboxTimelineRow]`:
   `.day(Date)` (id `day-<epoch seconds>` through `ChatDayLabel.rowID(for:)`, shared with `ChatRow`) and

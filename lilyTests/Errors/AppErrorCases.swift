@@ -5,18 +5,19 @@ import Testing
 enum AppErrorCases {
     static let all: [AppError] = [
         .authFailed(provider: .apple), .providerUnavailable(provider: .apple), .invalidCredentials,
-        .emailTaken, .emailNotConfirmed, .invalidConfirmationCode, .tooManyAttempts,
+        .emailTaken, .emailNotConfirmed, .invalidConfirmationCode, .tooManyAttempts, .authTimedOut,
         .sessionExpired, .rateLimited(retryAfter: nil), .requestTooLarge, .network, .eventsUnavailable, .eventNotFound,
         .eventFull,
-        .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain, .participationFailed, .eventCreationFailed,
-        .createIdReused, .notHost, .capacityTooLow, .eventUpdateFailed, .placeNotFound,
+        .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain, .tryAgainLater(retryAfter: 5),
+        .participationFailed, .eventCreationFailed,
+        .createIdReused, .notHost, .capacityTooLow, .eventLimit, .eventUpdateFailed, .placeNotFound,
         .groupsUnavailable, .groupNotFound, .groupFull, .notAMember, .bannedFromGroup, .memberBanned, .ownerCannotLeave,
         .insufficientRole, .membershipLimitReached, .groupCreationFailed, .groupActionFailed, .contentRejected,
         .inviteExpired, .inviteUnavailable, .inboxUnavailable, .inviteActionFailed, .inviteNotPending, .alreadyMember,
         .cannotInvite, .chatUnavailable, .messageSendFailed, .messageNotFound, .replyTargetNotFound,
         .attachmentNotFound, .attachmentTooLarge(caps: .group), .attachmentTypeNotAllowed, .attachmentsDisabled,
         .attachmentUploadFailed,
-        .attachmentUnavailable,
+        .attachmentUnavailable, .attachmentFilesGone,
         .pollsNotAllowed, .notAPoll, .pollAnonymous, .voteFailed, .notPinnable, .tooManyPins, .pinFailed,
         .reportFailed, .blockLimitReached, .userNotFound, .accountSuspended, .termsRequired,
         .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed, .interestsUpdateFailed, .conversationFailed,
@@ -39,21 +40,24 @@ enum AppErrorCases {
         .tooManyPackRequests, .packActionFailed, .notYourPack,
         .unknown,
     ] + PremiumFailure.allCases.map(AppError.premium) + PhotoFailure.allCases.map(AppError.photo)
+        + RecoveryFailure.allCases.map(AppError.recovery)
 
     /// Exhaustive on purpose: a new `AppError` case fails to compile here, the reminder to add it to `all` too.
     static func listed(_ error: AppError) {
         switch error {
         case .authFailed, .providerUnavailable, .invalidCredentials, .emailTaken, .emailNotConfirmed,
-             .invalidConfirmationCode, .tooManyAttempts, .sessionExpired, .rateLimited, .requestTooLarge, .network,
+             .invalidConfirmationCode, .tooManyAttempts, .authTimedOut, .sessionExpired, .rateLimited,
+             .requestTooLarge, .network,
              .eventsUnavailable, .eventNotFound, .eventFull, .alreadyJoined, .notAParticipant, .hostCannotLeave, .tryAgain,
-             .participationFailed, .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventUpdateFailed,
-             .placeNotFound,
+             .tryAgainLater, .participationFailed, .eventCreationFailed, .createIdReused, .notHost, .capacityTooLow, .eventLimit,
+             .eventUpdateFailed, .placeNotFound,
              .groupsUnavailable, .groupNotFound, .groupFull, .notAMember, .bannedFromGroup, .memberBanned,
              .ownerCannotLeave, .insufficientRole, .membershipLimitReached, .groupCreationFailed, .groupActionFailed,
              .contentRejected, .inviteExpired, .inviteUnavailable, .inboxUnavailable, .inviteActionFailed,
              .inviteNotPending, .alreadyMember, .cannotInvite, .chatUnavailable, .messageSendFailed, .messageNotFound,
              .replyTargetNotFound, .attachmentNotFound, .attachmentTooLarge, .attachmentTypeNotAllowed,
-             .attachmentsDisabled, .attachmentUploadFailed, .attachmentUnavailable, .pollsNotAllowed, .notAPoll,
+             .attachmentsDisabled, .attachmentUploadFailed, .attachmentUnavailable, .attachmentFilesGone,
+             .pollsNotAllowed, .notAPoll,
              .pollAnonymous, .voteFailed, .notPinnable, .tooManyPins, .pinFailed, .reportFailed, .blockLimitReached,
              .userNotFound, .accountSuspended, .termsRequired, .profileUnavailable, .profileUpdateFailed, .aboutUpdateFailed,
              .interestsUpdateFailed, .conversationFailed, .conversationLimit, .deletionPlanUnavailable,
@@ -73,7 +77,7 @@ enum AppErrorCases {
              .displayNameRequired, .proposalExists, .proposalNotFound, .bookingNotEnded,
              .offerHasPacks, .packNotFound, .packNotPending, .packNotActive, .packExhausted, .packIDReused,
              .tooManyPackRequests, .packActionFailed, .notYourPack,
-             .premium, .photo,
+             .premium, .photo, .recovery,
              .unknown:
             break
         }

@@ -16,6 +16,8 @@ nonisolated extension AppBranding {
         static var placeNameMissing: String { localized("Name the place") }
         static func placeNameTooLong(limit: Int) -> String { localized("Keep the place name under \(limit) characters") }
         static func startTooSoon(minutes: Int) -> String { localized("Pick a start at least \(minutes) minutes from now") }
+        static func tooFarAhead(years: Int) -> String { localized("Pick a time within the next \(years) years") }
+        static func tooFarBack(hours: Int) -> String { localized("Pick a time no more than \(hours) hours back") }
         static func tooLong(limit: Int) -> String { localized("Keep it under \(limit) characters") }
     }
 }

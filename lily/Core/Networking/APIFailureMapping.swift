@@ -11,6 +11,9 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
     case notHost = "NOT_HOST"
     /// An edit asking for fewer spots than people already in.
     case capacityTooLow = "CAPACITY_TOO_LOW"
+    /// The account already hosts as many upcoming events as one may (`AppConfig.Events.maxHostedUpcoming`): a
+    /// create, or an edit that moves an event that had started ahead of now.
+    case eventLimit = "EVENT_LIMIT"
     /// A write lost a race with another player or was throttled; repeating it is safe.
     case tryAgain = "TRY_AGAIN"
     /// The caller sent too many requests; the backend answers 429 with it and a `Retry-After` header.
@@ -160,6 +163,7 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
         case .hostCannotLeave: .hostCannotLeave
         case .notHost: .notHost
         case .capacityTooLow: .capacityTooLow
+        case .eventLimit: .eventLimit
         case .tryAgain: .tryAgain
         case .rateLimited: .rateLimited(retryAfter: nil)
         case .requestTooLarge: .requestTooLarge
@@ -254,14 +258,15 @@ nonisolated enum BackendErrorCode: String, CaseIterable, Sendable {
 
 extension APIError {
     /// A 401 means the token was rejected, a 429 that the caller was throttled and a 413 that the body was over the
-    /// server's limit, whatever was asked (each may come without a body); a known backend code becomes its own case;
-    /// every other API failure becomes `fallback`.
+    /// server's limit, whatever was asked (each may come without a body); a known backend code becomes its own case,
+    /// `TRY_AGAIN` with a `Retry-After` the one that carries the wait; every other API failure becomes `fallback`.
     func appError(fallback: AppError) -> AppError {
         guard case .http(let status, let body, let retryAfter) = self else { return fallback }
         if status == AppConfig.API.unauthorizedStatus { return .sessionExpired }
         if status == AppConfig.API.rateLimitedStatus { return .rateLimited(retryAfter: retryAfter) }
         if status == AppConfig.API.contentTooLargeStatus { return .requestTooLarge }
         guard let body, let code = BackendErrorCode(rawValue: body.code) else { return fallback }
+        if code == .tryAgain, let retryAfter, retryAfter > 0 { return .tryAgainLater(retryAfter: retryAfter) }
         return code.appError
     }
 

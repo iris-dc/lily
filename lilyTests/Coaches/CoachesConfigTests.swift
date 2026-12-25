@@ -103,7 +103,8 @@ struct CoachesConfigTests {
         #expect(message(.offerChanged).title == "This offer has changed")
         #expect(message(.offerChanged).body == "The coach changed its length or price. Check it and ask again.")
         #expect(message(.reviewNotFound).title == "Review not found")
-        #expect(message(.rateLimited(retryAfter: 5400)).body == "Too many requests. Try again later.")
+        #expect(message(.rateLimited(retryAfter: 5400)).body
+            == "You've done this as often as you can for now. Try again in about 2 hours.")
         #expect(message(.rateLimited(retryAfter: 30)).body == "Too many requests. Try again in a few seconds.")
         #expect(APIError.http(status: 409, body: APIErrorBody(code: "OFFER_CHANGED", message: "m"))
             .appError(fallback: .bookingRequestFailed) == .offerChanged)

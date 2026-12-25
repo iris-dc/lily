@@ -27,7 +27,9 @@ final class EditTournamentViewModel {
          onChange: @escaping @MainActor (TournamentDetail) -> Void) {
         self.original = tournament
         self.draft = TournamentDraft(editing: tournament)
-        self.rules = .editing(entryCount: tournament.entryCount, isLocked: tournament.status != .registration)
+        self.rules = .editing(entryCount: tournament.entryCount,
+                              isLocked: tournament.status != .registration,
+                              storedDeadline: tournament.registrationClosesAt)
         self.repository = repository
         self.logger = logger
         self.now = now
@@ -40,6 +42,8 @@ final class EditTournamentViewModel {
     var canSubmit: Bool { !isSubmitting && hasChanges && issues.isEmpty }
     var isDone: Bool { updated != nil }
     var earliestStart: Date { TournamentDraft.earliestStart(now: now(), rules: rules) }
+    var latestStart: Date { TournamentDraft.latestStart(now: now()) }
+    var deadlineRange: ClosedRange<Date> { draft.deadlineRange(now: now(), rules: rules) }
     func proposedDeadline() -> Date { TournamentDraft.proposedDeadline(before: draft.startsAt, now: now()) }
     var entriesRange: ClosedRange<Int> { rules.entriesRange(for: draft.format) }
     /// After the start the schedule, the draws and the entries are fixed, and the rules stop judging the schedule.

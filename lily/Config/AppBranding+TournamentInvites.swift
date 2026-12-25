@@ -31,5 +31,14 @@ nonisolated extension AppBranding.Tournaments {
         static var clear: String { localized("Clear schedule") }
         /// Under the place field: the tournament's spot stands unless another is picked.
         static var placeFooter: String { localized("Leave the place empty to set the time alone.") }
+
+        /// Under the time: why Save is off, as the limit and what to pick. The match's own time goes back as it
+        /// is; a new one has its limits.
+        static func message(for issue: MatchScheduleDraft.TimeIssue) -> String {
+            switch issue {
+            case .tooFarBack: AppBranding.Forms.tooFarBack(hours: AppConfig.TimeWindow.pastHours)
+            case .tooFarAhead: AppBranding.Forms.tooFarAhead(years: AppConfig.TimeWindow.futureYears)
+            }
+        }
     }
 }

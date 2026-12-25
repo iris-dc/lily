@@ -2,17 +2,19 @@ import Foundation
 
 /// The collaborators of chat attachments, held as one value so `GroupDependencies` gains a single stored property: the
 /// bytes on disk (keyed by id; the loader fills it, the composer seeds it with what was just sent), the loader over
-/// the data layer's session, and the uploader and preparer the data layer chose (bucket or mock, pickers or the
-/// bundled photo).
+/// the data layer's session, the uploader and preparer the data layer chose (bucket or mock, pickers or the
+/// bundled photo), and the folder the preparer writes the unsent files to, as the data layer names it.
 struct AttachmentDependencies {
     let cache: DiskAttachmentCache
     let loader: AttachmentLoader
     let uploader: any AttachmentUploader
     let preparer: any MediaPreparer
+    let unsentFiles: UnsentFiles
 
     init(repositories: GroupRepositories, logger: any Logging) {
         let cache = DiskAttachmentCache(logger: logger)
         self.cache = cache
+        unsentFiles = UnsentFiles(directory: repositories.unsentDirectory, logger: logger)
         loader = AttachmentLoader(repository: repositories.chat,
                                   cache: cache,
                                   session: repositories.attachmentSession,
@@ -26,6 +28,7 @@ extension AppDependencies {
     var chatRepository: any ChatRepository { groups.repositories.chat }
     var chatHistory: InMemoryChatHistoryCache { groups.chatHistory }
     var outbox: ChatOutbox { groups.outbox }
+    var unsentFiles: UnsentFiles { groups.attachments.unsentFiles }
     var unreadCenter: UnreadCenter { groups.unreadCenter }
     var realtime: RealtimeSessionController { groups.realtime }
 

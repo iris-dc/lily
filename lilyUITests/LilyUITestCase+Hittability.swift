@@ -91,6 +91,20 @@ extension LilyUITestCase {
         return false
     }
 
+    /// Taps `element` once it stands clear over the keyboard: a tap aimed at something the keyboard covers, or
+    /// at its edge, types a key instead. With no keyboard up it is scrolled into reach like any other.
+    @MainActor
+    func tapOverTheKeyboard(_ element: XCUIElement) {
+        let keyboard = app.keyboards.firstMatch
+        var drags = 0
+        while keyboard.exists, element.frame.maxY > keyboard.frame.minY - 50, drags < 6 {
+            dragUpOnce()
+            drags += 1
+        }
+        if !keyboard.exists { scrollUntilHittable(element) }
+        element.tap()
+    }
+
     /// The map camera animates to frame every pin; tapping before it settles hits a stale frame.
     @MainActor
     func waitUntilHittableAndStill(_ element: XCUIElement, timeout: TimeInterval = 10) {

@@ -72,6 +72,12 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   candidates still answer for a started event; candidates from the shared
   `MockInviteCandidatePool` minus the event's participants and the caller; sends through the shared
   `MockInviteLedger` into `InviteTarget.event(id:)`.
+- **2026-12-23, the cap on upcoming events.** `MockEventRepository.create` and `update` throw
+  `AppError.eventLimit` as Laurel answers `EVENT_LIMIT`; `private var hostedUpcomingCount: Int` is what is counted
+  [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.hostedUpcomingCount`].
+
+- **2026-12-24.** `MockEventRepository.init(now:clock:identity:logger:failsFirstLoad:deletedHost:sharedVenue:)`:
+  `clock` (`(() -> Date)?`, default `nil`) [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.init`].
 
 ## Invariants
 
@@ -147,6 +153,31 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   `-reset-session` path calls: on a Release or Staging build a saved filter stays until the user changes it
   (`docs/notes/events.md`, 2026-12-10)
   (`lily/Features/Events/Implementations/UserDefaultsEventFilterStore.swift:UserDefaultsEventFilterStore.load`).
+- **2026-12-23, the cap on upcoming events** (the backend's `events.max-hosted-upcoming`,
+  `AppConfig.Events.maxHostedUpcoming`, 30). Counted: the stored events the caller hosts
+  (`isHosted(by: identity.currentUserID)`) that start after the mock's `now`; other hosts' events and the
+  history fixtures never count. `create`: a replay (an id already stored) is answered or refused as
+  `createIdReused` before the cap is asked, so it is never held to it; a new event at the count is
+  `eventLimit`, before the missing-coordinate check, and stores nothing. `update`: after `notHost` and
+  `capacityTooLow`, an edit that moves an event from at or before `now` to after it is `eventLimit` at the
+  count and leaves the event as it was; an edit that keeps an event upcoming, or moves one into the past,
+  takes no place and goes through
+  [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.create`,
+  `MockEventRepository.update`].
+- **2026-12-23, the window.** `MockEventRepository.create` and `update` first refuse a draft whose start or set
+  finish lies outside `InstantWindow.backend` around the mock's `now` (both ends in), with
+  `.eventCreationFailed` and `.eventUpdateFailed`: what the backend's bare `VALIDATION_FAILED` becomes on each
+  route. The check stands before the replay of a create and before an update reads its event, as the backend
+  judges the times before any read; nothing is stored. A game has no stored-time exception
+  [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.hasTimesInWindow`]. The
+  mock does not mirror `@Future` on the start.
+
+- **2026-12-24, the mock's times are the backend's (narrows the entry of 2026-12-23).** A create and an update
+  are refused with their route's fallback unless the start lies after now (Laurel's `@Future`), a set finish
+  after the start at the second, and both in `InstantWindow.backend`. The fixtures are laid out around the
+  launch instant (`now`); writes, the cap and the history divide read `clock`, which is that instant unless one
+  is handed in [`lily/Features/Events/Implementations/MockEventRepository.swift:MockEventRepository.hasTimesInWindow`].
+  Not mirrored: the hourly cap on creates (429).
 
 ## Side Effects
 
@@ -193,3 +224,14 @@ classes carry no `nonisolated` marker and so run on the main actor by the target
   portrait of their id and the caller's own row to no photo while they set none
   (`lilyTests/Events/MockEventRepositoryParticipationTests.swift`); the wire's key is pinned by
   `lilyTests/Media/PhotoWireTests`.
+- **2026-12-23, the cap.** `lilyTests/Events/MockEventRepositoryCapTests` (four cases: the thirty-first is
+  refused and nothing is stored, a replay at the cap answers the stored event, an event moved into the past
+  gives its place back, an edit that moves a started event ahead of now is refused at the cap while an edit of
+  an upcoming one is not). Passed in the hosted run of 5,789 tests the same day; the create and edit walks of
+  `LilyEventEditTests`, `LilyGroupsTests` and `LilySmokeTests` passed over the changed mock.
+- **2026-12-23, the window.** `lilyTests/Events/MockEventRepositoryWindowTests` (six cases: the window's end
+  stored and a second past refused with nothing stored, a finish past it, a start more than a day back, what
+  the form takes the mock stores, an edit held to it and unchanged when refused, the order).
+
+- **2026-12-24.** `MockEventRepositoryWindowTests` (`aStartNotAheadOfNowIsRefused`, `aFinishNotAfterTheStartIsRefused`,
+  a fixed instant); `MockEventRepositoryCapTests` (five cases over a clock that moves).

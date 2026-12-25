@@ -655,6 +655,20 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   [`lily/Core/UI/Components/ProgressLine.swift:ProgressLine`]: how far something has come, as a capsule line that
   fills in the accent over a faint track; an upload's share on the profile's photo page and on a coach's photo
   tile.
+- **2026-12-23, a text action in a line of words, the tap room shared, and the popup's words.**
+  `func lilyLineTextButton(font: Font, color: Color = .lilyInk, roomOffset: CGFloat = 0) -> some View`
+  [`lily/Core/UI/Components/ButtonModifiers.swift:View.lilyLineTextButton(font:color:roomOffset:)`] applies
+  `LineTextButtonStyle(font:color:roomOffset:)`, a `PrimitiveButtonStyle`
+  [`lily/Core/UI/Components/ButtonModifiers.swift:LineTextButtonStyle`]: `Button(configuration)` under
+  `LilyTextButtonStyle(font:color:minHeight: 0)`, with `ControlTapRoom` as its background, offset down by
+  `roomOffset`. `ControlTapRoom(isEnabled: Bool, trigger: () -> Void)`
+  [`lily/Core/UI/Components/ControlTapRoom.swift:ControlTapRoom`], a new file: `Color.clear` at least
+  `DesignTokens.Layout.controlHeight` wide and high, `contentShape(.rect)`, a tap that runs `trigger` while
+  `isEnabled`, hidden from accessibility. `CardButtonStyle`'s body lays the same view behind a card's control
+  where it had those lines inline [`lily/Core/UI/Components/CardButtonStyle.swift:CardButtonBody`]. One caller
+  of the line button: the email form's "Forgot password?" ([SignIn Views](../../../Features/SignIn/Views/EGM.md)).
+  `ErrorPopupView` is as at `0e042bd`: a `minimumScaleFactor` on its words was tried and taken back the same
+  day (Invariants) [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView.body`].
 
 ## Invariants
 
@@ -863,7 +877,9 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   `init?(coder:)` is unavailable [`lily/Core/UI/Components/GrowingTextView.swift:PlaceholderTextView.init(coder:)`].
 - Error popup: drawn only when `errorCenter.isTopPresenter(presenter)` and `errorCenter.current` is set (`presenter` is
   a per-mount `@State UUID`), so the topmost mount draws; the auto-dismiss `.task(id: presented.id)` sleeps
-  `errorCenter.autoDismissDelay` (none means no timer), checks cancellation, then calls `errorCenter.dismiss(presented.id)`;
+  `errorCenter.autoDismissDelay(for: presented)` (2026-12-25: the centre's answer for that message, longer for a
+  message of more words than four seconds hold, `docs/egm/lily/Core/Errors/EGM.md`; none means no timer),
+  checks cancellation, then calls `errorCenter.dismiss(presented.id)`;
   the swipe dismiss fires only for `translation.height < 0` past `DesignTokens.Layout.swipeDismissDistance`
   [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupModifier`]. `ErrorPopupView` is one accessibility element
   (`.combine`) [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView`].
@@ -1393,6 +1409,31 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   by side: leading like a card's words by default, or centred on a card that centres them. Side by side nothing
   changes: the `HStack` and its gap are as they were
   [`lily/Core/UI/Components/CardButtonsRow.swift:CardButtonsRow.body`].
+- **2026-12-23, `lilyLineTextButton`.** The label is laid out as high as its words (`minHeight: 0`), so a line
+  of text is no taller for it. Its tap room is a full control's (44 pt high, as wide as the words or 44 pt),
+  centred on the words and moved down by `roomOffset`; it takes no room in the layout, as a card control's
+  does, so whoever places the button answers for what the room reaches over. A tap in the room outside the
+  words runs the action without the pressed dimming, which is the label's. Disabled, neither the words nor the
+  room act. Assistive technology and XCUITest find one element, the button, in the whole of its room; the words
+  are its child [`lily/Core/UI/Components/ButtonModifiers.swift:LineTextButtonBody.body`].
+  **2026-12-24 (review C 5):** the styled button takes `fixedSize(horizontal: false, vertical: true)` before its
+  room, so it is as high as its words under any proposal. The label's `frame(minHeight: 0)` reports the smaller
+  of the words' height and the proposed one, so a column short of room that does not scroll could have squeezed
+  the line to nothing and drawn its words over the neighbours. Pinned by
+  `PasswordRuleRowTests.theActionKeepsItsHeightUnderAShortProposal` (a 5 pt proposal).
+- **2026-12-23, `ControlTapRoom`.** One view for every control drawn smaller than a finger: a card's capsule
+  and circle and the line text button. It reads no state and draws nothing; a caller moves or widens it with
+  modifiers of its own (the card's circle widens it by a gap a side, the line button offsets it)
+  [`lily/Core/UI/Components/ControlTapRoom.swift:ControlTapRoom.body`].
+- **2026-12-23, `ErrorPopupView`: its words are cut where the popup has less room than they need (older,
+  open).** The popup is an overlay laid out in the room its presenter's content has, which over a keyboard is
+  what the keyboard leaves, and its words stand in a column between a glyph that grows with the type size and
+  the 44 pt close button: at the largest type sizes over a keyboard the title and the body end in an ellipsis
+  and the advice is lost. With room enough (no keyboard) they wrap whole at every size. A `minimumScaleFactor`
+  on the words (0.6) showed them whole and was taken back the same day: it drew the two texts at two sizes in a
+  column half the popup wide, in a component every screen shows. Nothing in the view limits lines or scrolls;
+  a cure is a layout for those sizes or words that scroll, the owner's to choose
+  [`lily/Core/UI/Components/ErrorPopup.swift:ErrorPopupView.body`].
 
 ## Side Effects
 
@@ -1657,3 +1698,13 @@ of what Premium adds; and `CardButtonsRow` takes the alignment its stacked butto
   content layout `ContentScreen` asks for is pinned by `lilyTests/UI/AuroraGeometryTests`
   (`theContentLayoutGlowsFromTheTopOnly`). Written from the sources; the decisions are in
   `docs/notes/photos.md`.
+- **2026-12-23.** `lilyTests/SignIn/PasswordRuleRowTests.theActionIsAsHighAsItsWords` (the line button measures
+  a caption's line, under a control's height); `lilyTests/UI/CardControlLayoutTests` pass over the shared room;
+  `LilySignInTests.testForgotPasswordStandsOnTheRulesLineAndATapUnderItsWordsIsItsOwn` (the room is at least
+  44 pt high and a tap 10 pt under the words asks for the reset);
+  `LilyCoachingTests.testTheGapBetweenTwoAnswersIsTheCardsAndATapBesideOneIsItsOwn` and
+  `LilyCoachSessionsTests.testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules` (a card's
+  room as before). All run 2026-12-23. The popup is as at `0e042bd` and has no test of its layout: it was
+  looked at as rendered at the default size and at AX XXXL on the sign-in sheet over a keyboard (cut at AX
+  XXXL, on a screen and an error older than the reset too) and on Explore with no keyboard (whole), under
+  `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/fix/y3-shots-3/popup/`.

@@ -229,10 +229,11 @@ extension RealtimeSessionController {
 
     /// The caller is out of the group, whichever way (an event, a page or write refused with `NOT_A_MEMBER` or
     /// `GROUP_NOT_FOUND`, a conversation they hid): Mine (which records the change for every other screen), the room
-    /// cache, the unread dot and the subscription go.
+    /// cache, the unread dot, the subscription and what `onRoomRemoved` keeps for it go.
     func removeGroupLocally(_ groupID: String, reason: String) {
         store.remove(id: groupID)
         cache.drop(groupID: groupID, reason: reason)
+        onRoomRemoved?(groupID)
         unread.markRead(groupID: groupID)
         knownEpochs[groupID] = nil
         wantedRooms.removeAll { $0.groupID == groupID }

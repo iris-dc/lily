@@ -11,6 +11,10 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case emailNotConfirmed
     case invalidConfirmationCode
     case tooManyAttempts
+    /// A step of the email form had no answer within `AppConfig.Auth.stepDeadline`: its request may still be out.
+    case authTimedOut
+    /// What can go wrong on the way back into an account, told apart by `RecoveryFailure`.
+    case recovery(RecoveryFailure)
     /// The backend rejected the token (401), or Amplify could not refresh it.
     case sessionExpired
     /// The backend throttled the caller (429 `RATE_LIMITED`); the request is fine to repeat after `retryAfter`
@@ -27,6 +31,8 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case notAParticipant
     case hostCannotLeave
     case tryAgain
+    /// `TRY_AGAIN` that names its wait (`Retry-After`): an earlier request of the same write still holds it.
+    case tryAgainLater(retryAfter: TimeInterval)
     /// A join or leave failed for a reason without copy of its own (a 500, an unreadable body).
     case participationFailed
     /// Creating an event failed for a reason without copy of its own (a 500, a validation the form did not catch).
@@ -41,6 +47,9 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case notHost
     /// An edit asked for fewer spots than people already in the game (`CAPACITY_TOO_LOW`).
     case capacityTooLow
+    /// The host already hosts `AppConfig.Events.maxHostedUpcoming` upcoming events (`EVENT_LIMIT`), on a create or
+    /// on an edit that moves a started event ahead of now; the draft stays for when a place is free.
+    case eventLimit
     /// Editing an event failed for a reason without copy of its own (a 500, a validation the form did not catch).
     case eventUpdateFailed
     case groupsUnavailable
@@ -94,6 +103,9 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case attachmentUploadFailed
     /// A link refresh or a download failed for a reason without a code of its own.
     case attachmentUnavailable
+    /// The uploads of an unsent message are gone and a file of it is no longer on the device, so nothing is left to
+    /// send again; its bubble offers Delete alone.
+    case attachmentFilesGone
     /// A poll sent into a direct conversation (`POLLS_NOT_ALLOWED`).
     case pollsNotAllowed
     /// A vote on a message that is no poll (`NOT_A_POLL`).
@@ -229,8 +241,7 @@ nonisolated enum AppError: Error, Equatable, Sendable {
     case bookingNotFound
     /// An approve or a decline of a request that was answered or cancelled already (`BOOKING_NOT_PENDING`).
     case bookingNotPending
-    /// The session's start has passed: too late to answer or cancel it, or to move it to a new time
-    /// (`BOOKING_STARTED`).
+    /// The session's start has passed: too late to answer, cancel or move it (`BOOKING_STARTED`).
     case bookingStarted
     /// A cancel, a new time or the answer to one for a booking that was declined, cancelled or expired, or notes
     /// for one that is not a confirmed session or whose booker's account is gone (`BOOKING_NOT_ACTIVE`).

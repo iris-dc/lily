@@ -117,6 +117,24 @@ struct DisplayNameViewModelTests {
         #expect(logger.count(in: .auth, at: .error, mentioning: "Display name update failed") == 1)
     }
 
+    /// The hour's allowance of renames is used up (429 with the wait): the popup names the wait, the draft stays,
+    /// and the line is a warning, since nothing is at fault.
+    @Test func theHoursRenamesUsedUpIsShownAndLoggedAsAWarning() async {
+        await store.loadIfNeeded()
+        let viewModel = makeViewModel()
+        viewModel.draft.text = "Alex Kim"
+        repository.updateResult = .failure(AppError.rateLimited(retryAfter: 3_300))
+
+        await viewModel.submit()
+
+        let shown = errorCenter.current?.error
+        #expect(shown == .rateLimited(retryAfter: 3_300) && !viewModel.isDone && viewModel.canSubmit)
+        #expect(shown.map { ErrorMessageMapper.message(for: $0).body }
+            == "You've done this as often as you can for now. Try again in about an hour.")
+        #expect(logger.count(in: .auth, at: .warning, mentioning: "Display name update failed") == 1)
+        #expect(logger.count(in: .auth, at: .error, mentioning: "Display name update failed") == 0)
+    }
+
     @Test func aCancelledSaveStaysQuiet() async {
         await store.loadIfNeeded()
         let viewModel = makeViewModel()

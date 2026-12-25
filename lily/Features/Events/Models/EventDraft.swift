@@ -118,6 +118,8 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         case startsAtTooSoon
         /// A finish time at or before the start; only a set one is judged.
         case endsBeforeStart
+        /// The start, or a set finish, later than the backend takes an instant (`AppConfig.TimeWindow`).
+        case tooFarAhead
         /// Neither a place name nor a spot; either is enough, the geocoder fills the other on submit.
         case placeMissing
         /// A typed name that was never chosen: no tapped suggestion still naming the field and no spot set on the
@@ -164,6 +166,22 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         now.addingTimeInterval(rules.minimumLeadTime)
     }
 
+    /// The latest start or finish the form accepts, relative to `now`, a create's and an edit's alike: the backend
+    /// keeps no stored time of a game out of its window.
+    static func latestTime(now: Date) -> Date {
+        InstantWindow.forms.latest(now: now)
+    }
+
+    /// What the finish picker offers: from the start to `latest`, and the start alone once it lies past that.
+    func finishRange(upTo latest: Date) -> ClosedRange<Date> {
+        startsAt...max(startsAt, latest)
+    }
+
+    /// Where the finish lands when one is added: the usual length after the start, never past what its picker offers.
+    func proposedFinish(upTo latest: Date) -> Date {
+        min(startsAt.addingTimeInterval(AppConfig.Events.Creation.proposedDuration), finishRange(upTo: latest).upperBound)
+    }
+
     /// Everything that keeps the draft from being sent, in form order; empty means it can go.
     func issues(now: Date, rules: Rules = .creation) -> [Issue] {
         var issues = gameIssues(now: now, rules: rules)
@@ -179,6 +197,7 @@ nonisolated struct EventDraft: Equatable, Sendable, PlacePickingDraft {
         if trimmedTitle.wireLength > limits.titleMaxLength { issues.append(.titleTooLong) }
         if startsAt < Self.earliestStart(now: now, rules: rules) { issues.append(.startsAtTooSoon) }
         if let endsAt, endsAt <= startsAt { issues.append(.endsBeforeStart) }
+        if max(startsAt, endsAt ?? startsAt) > Self.latestTime(now: now) { issues.append(.tooFarAhead) }
         issues += place.issues(maxLength: limits.locationNameMaxLength, requiring: .nameOrSpot).map(Issue.init)
         if let choice = placeChoiceIssue { issues.append(choice) }
         if !detailLeavesRoomForTheAddress { issues.append(.locationNameTooLong) }

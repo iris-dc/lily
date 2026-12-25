@@ -91,6 +91,14 @@ page conditional on the opening (`CreationSteps.eventSteps(opening:)`).
   rule and the secondary-ink style are pinned in one place.
 - No new copy and no literals: every string reads through `AppBranding.Events.Create`, `AppBranding.Events` or
   `AppBranding.Create`.
+- **2026-12-23.** `EventWhenPage`'s start picker is `in: viewModel.earliestStart...viewModel.latestTime`; the
+  page's hint names `.tooFarAhead` through the wizard's `blockingMessage(on:)`
+  [`lily/Features/Create/Views/Event/EventWhenPage.swift:EventWhenPage.body`]. The create walks
+  (`LilySmokeTests.testCreatingAGameOpensItsDetailAndShowsItOnHome`, the two of `LilyEventEditTests`, the two
+  of `LilyGroupsTests`) passed over it the same day.
+
+- **2026-12-24, the last polish.** `EventWhenPage` gives the start picker `earliestStart...latestTime` widened to `draft.startsAt`
+  [`lily/Features/Create/Views/Event/EventWhenPage.swift:EventWhenPage`].
 
 ## Side Effects
 
@@ -104,3 +112,6 @@ page conditional on the opening (`CreationSteps.eventSteps(opening:)`).
   sizes) runs with the Explore wiring per the plan's verification section; the smoke walk
   (`LilySmokeTests.testCreatingAGameOpensItsDetailAndShowsItOnHome`) asserts the created game's detail landing,
   then Home, and still taps `create-pick-on-map` and asserts the picker's bar on a simulator.
+
+- **2026-12-24, the last polish.** `EventDateHintTests.theWizardsWhenStepDrawsTheHintUnderItsCard` (hosted: the page stands taller by the
+  hint's line, the Starts row's label).

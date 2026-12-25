@@ -70,6 +70,7 @@ final class RealtimeHarness {
                                                sleep: { try await sleep.sleep(for: $0) },
                                                random: { $0.upperBound })
         controller.coachChanges = coachChanges
+        controller.onRoomRemoved = { [outbox] groupID in outbox.discardAll(in: groupID) }
         clearer = ChatHistoryClearer(repository: chat,
                                      cache: cache,
                                      outbox: outbox,
@@ -117,7 +118,8 @@ final class RealtimeHarness {
                       recorder: recorder,
                       logger: logger,
                       now: { [clock] in clock.now },
-                      sleep: { [sleep] in try await sleep.sleep(for: $0) },
+                      // A pause of no length (the lost race's, in these suites) is not held; every other wait is.
+                      sleep: { [sleep] in if $0 > .zero { try await sleep.sleep(for: $0) } },
                       tryAgainDelay: .zero)
     }
 

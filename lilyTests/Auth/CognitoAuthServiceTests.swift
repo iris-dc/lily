@@ -4,18 +4,6 @@ import Testing
 
 @MainActor
 struct CognitoAuthServiceTests {
-    @MainActor struct Harness {
-        let client = FakeCognitoClient()
-        let store = InMemorySessionStore()
-        let logger = SpyLogger()
-        let service: CognitoAuthService
-
-        /// `languageCode` is what the service tells the pool, so a test can see it travel.
-        init(languageCode: String = "en") {
-            service = CognitoAuthService(client: client, store: store, languageCode: { languageCode }, logger: logger)
-        }
-    }
-
     private let credentials = TestFixtures.credentials
     /// The user the fake client describes: `sub` as id and the email attribute; the name is the backend's, not the pool's.
     private let expectedUser = AuthUser(id: "sub-1", email: TestFixtures.credentials.email)
@@ -139,7 +127,7 @@ struct CognitoAuthServiceTests {
     nonisolated private static let errorCases: [(CognitoClientError, AppError)] = [
         (.notAuthorized, .invalidCredentials), (.userNotFound, .invalidCredentials), (.invalidPassword, .invalidCredentials),
         (.userNotConfirmed, .emailNotConfirmed), (.usernameExists, .emailTaken),
-        (.codeMismatch, .invalidConfirmationCode), (.codeExpired, .invalidConfirmationCode),
+        (.codeMismatch, .invalidConfirmationCode), (.codeExpired, .recovery(.codeExpired)),
         (.limitExceeded, .tooManyAttempts), (.network, .network), (.sessionExpired, .sessionExpired),
         (.other("InvalidParameterException"), .authFailed(provider: .email)),
     ]
@@ -156,7 +144,11 @@ struct CognitoAuthServiceTests {
         await #expect(throws: expected) {
             try await harness.service.signUp(email: credentials.email, password: credentials.password)
         }
-        await #expect(throws: expected) { try await harness.service.confirmSignUp(email: credentials.email, code: "123456") }
+        // A confirm reads "not authorized" as an account that is confirmed already; every other row is shared.
+        let confirmExpected: AppError = clientError == .notAuthorized ? .recovery(.alreadyConfirmed) : expected
+        await #expect(throws: confirmExpected) {
+            try await harness.service.confirmSignUp(email: credentials.email, code: "123456")
+        }
         await #expect(throws: expected) { try await harness.service.resendConfirmationCode(email: credentials.email) }
     }
 
@@ -198,7 +190,7 @@ struct CognitoAuthServiceTests {
         harness.store.stored = .signedIn(TestFixtures.session)
         harness.client.signOutError = .network
 
-        await #expect(throws: AppError.network) { try await harness.service.signOut() }
+        await #expect(throws: AppError.network) { try await harness.service.signOut(.userSignedOut(account: nil)) }
 
         #expect(harness.store.stored == .signingOut)
         #expect(harness.client.signOutCount == 1)
@@ -281,5 +273,26 @@ struct CognitoAuthServiceTests {
         let warnings = harness.logger.messages(in: .auth, at: .warning)
         #expect(warnings.count == 1 && warnings.allSatisfy { $0.contains("InvalidParameterException") })
         #expect(!harness.logger.entries.contains { $0.message.contains(credentials.email) }, "no email in the log")
+    }
+}
+
+extension CognitoAuthServiceTests {
+    @MainActor struct Harness {
+        let client = FakeCognitoClient()
+        let store = InMemorySessionStore()
+        let logger = SpyLogger()
+        /// The clock an owed sign-out everywhere is dated by.
+        let clock = DateClock()
+        let service: CognitoAuthService
+
+        /// `languageCode` is what the service tells the pool, so a test can see it travel.
+        init(languageCode: String = "en") {
+            let clock = clock
+            service = CognitoAuthService(client: client,
+                                         store: store,
+                                         languageCode: { languageCode },
+                                         logger: logger,
+                                         now: { clock.now })
+        }
     }
 }

@@ -65,17 +65,20 @@ final class MockTournamentRepository: TournamentRepository {
         return resolved(detail)
     }
 
-    /// Like the backend: the draft's client id is the tournament id, so a repeated create answers the same tournament
-    /// and the same id with other details is `TOURNAMENT_ID_REUSED` (a repeat is never refused by the cap, which is
-    /// judged after the group is read and before the caller's role in it, as Laurel judges the role inside the write);
-    /// the room is registered with the caller as its owner.
+    /// Like the backend: the format's floor and the times are judged before anything is read, a replay included;
+    /// the draft's client id is the tournament id, so a repeated create answers the same tournament and the same id
+    /// with other details is `TOURNAMENT_ID_REUSED` (a repeat is never refused by the cap, which is judged after the
+    /// group is read and before the caller's role in it, as Laurel judges the role inside the write); the room is
+    /// registered with the caller as its owner.
     func create(_ draft: TournamentDraft) async throws -> TournamentDetail {
+        guard let coordinate = draft.coordinate, meetsFormatFloor(draft), hasTimesInWindow(draft) else {
+            throw AppError.tournamentCreationFailed
+        }
         if let existing = details[draft.clientId] {
             guard drafts[draft.clientId] == draft else { throw AppError.createIdReused }
             logger.info(.tournaments, "Mock create replayed for tournament \(existing.id)")
             return resolved(existing)
         }
-        guard let coordinate = draft.coordinate, meetsFormatFloor(draft) else { throw AppError.tournamentCreationFailed }
         let group = try hostingGroup(for: draft)
         guard openOrganizedCount < AppConfig.Tournaments.maxOrganizedOpen else { throw AppError.tournamentLimit }
         if let group, !GroupAccess(group: group, userID: identity.currentUserID).canCreateEvents(in: group) {
@@ -94,7 +97,8 @@ final class MockTournamentRepository: TournamentRepository {
     }
 
     /// Like the backend: the organiser alone; once registration is over (started, completed or cancelled alike) only
-    /// the name, description and place may differ from what is stored.
+    /// the name, description and place may differ from what is stored, and nothing is asked of the stored times;
+    /// while it is open a new start or deadline lies in the backend's window, and the stored deadline is kept.
     func update(id: String, _ draft: TournamentDraft) async throws -> TournamentDetail {
         let detail = try organized(id)
         let tournament = detail.tournament
@@ -103,6 +107,8 @@ final class MockTournamentRepository: TournamentRepository {
                   draft.resolvedAllowsDraws == tournament.allowsDraws, draft.maxEntries == tournament.maxEntries else {
                 throw AppError.tournamentLocked
             }
+        } else if !hasTimesInWindow(draft, keeping: tournament.registrationClosesAt) {
+            throw AppError.tournamentUpdateFailed
         }
         guard meetsFormatFloor(draft) else { throw AppError.tournamentUpdateFailed }
         guard draft.maxEntries >= tournament.entryCount else { throw AppError.capacityTooLow }
@@ -117,6 +123,16 @@ final class MockTournamentRepository: TournamentRepository {
     /// route answers its own fallback.
     private func meetsFormatFloor(_ draft: TournamentDraft) -> Bool {
         draft.maxEntries >= AppConfig.Tournaments.minEntries(for: draft.format)
+    }
+
+    /// Whether the backend takes the draft's times, a create's and an open edit's alike: a start ahead of now, a
+    /// deadline before the start, and both in its window around now; a deadline sent as it is stored is no new
+    /// instant and is kept (`InstantWindow.isKept`). Anything else it answers with a bare `VALIDATION_FAILED` too.
+    private func hasTimesInWindow(_ draft: TournamentDraft, keeping storedDeadline: Date? = nil) -> Bool {
+        let (window, now) = (InstantWindow.backend, now())
+        guard draft.startsAt > now, draft.registrationClosesAt.map({ $0 < draft.startsAt }) ?? true else { return false }
+        return window.admits(draft.startsAt, now: now)
+            && window.admits(draft.registrationClosesAt, keeping: storedDeadline, now: now)
     }
 
     /// The group to host in, read before the cap as Laurel's `groupFor` reads it: unknown, or neither public nor

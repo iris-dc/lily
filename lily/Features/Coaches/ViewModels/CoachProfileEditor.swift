@@ -210,7 +210,8 @@ final class CoachProfileEditor {
             return true
         } catch {
             guard !AppError.isCancellation(error) else { return false }
-            logger.error(.coaches, "Coach name update failed: \(error)")
+            let level: LogLevel = (error as? AppError)?.isRateLimit == true ? .warning : .error
+            logger.log(level, .coaches, "Coach name update failed: \(error)")
             errorCenter.report(error)
             return false
         }

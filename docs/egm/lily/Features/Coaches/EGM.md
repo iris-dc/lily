@@ -2258,7 +2258,7 @@ review found gone does not stay on offer; and the viewer pinches a photo larger 
   - Renamed against the last wave: `MySessionsCancelQuestionTests.aSessionMovedBehindItsQuestionIsAskedAboutAgain` is
     `aSessionMovedBehindItsQuestionIsToldAndNotAskedAboutAgain`, and its `aBookingTheStoreDoesNotListIsSentAsAsked` is
     `aBookingTheStoreDoesNotHoldIsNotCancelled`, each re-pinned to the new rule.
-  - On screen: the coach UI classes were split in two each, for nine phone shards on the CI (`scripts/ci.sh`,
+  - On screen: the coach UI classes were split in two each, for nine phone shards on the CI (ten since 2026-12-24; `scripts/ci.sh`,
     `UI_SHARDS`; [`../../../../../scripts/EGM.md`](../../../../../scripts/EGM.md)). `LilyCoachSetupTests` holds the
     becoming, the offers and hours, the packs, the share, the sports and the venue (four tests of `LilyCoachingTests`'
     own file and what stood in its `+Becoming`, `+Packs`, `+Share`, `+Sports`, `+SystemShare` and `+Venue` files), and

@@ -74,7 +74,7 @@ extension CognitoAuthServiceTests {
         var seen: StoredSession?
         harness.client.onSignOut = { seen = harness.store.stored }
 
-        try await harness.service.signOut()
+        try await harness.service.signOut(.userSignedOut(account: nil))
 
         #expect(seen == .signingOut)
         #expect(harness.store.stored == nil)
@@ -87,7 +87,7 @@ extension CognitoAuthServiceTests {
         harness.store.stored = .signedIn(TestFixtures.session)
         harness.client.onSignOut = { harness.store.save(.guest) }
 
-        try await harness.service.signOut()
+        try await harness.service.signOut(.userSignedOut(account: nil))
 
         #expect(harness.store.stored == .guest)
         #expect(harness.client.signOutCount == 1)

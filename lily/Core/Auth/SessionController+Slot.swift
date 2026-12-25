@@ -1,0 +1,111 @@
+import Foundation
+
+/// The one authentication slot and the request behind it. Amplify runs its calls one after another on a queue
+/// of its own and hears no cancellation, so a request the pool was asked stays out until URLSession ends it
+/// (`AppConfig.Cognito.maxRetryCount`), whatever the form does meanwhile. The rules that follow from that: one
+/// request is on its way at a time, a repeat of it joins it, a different one waits behind it, and one that was
+/// given up while it waited is never sent.
+extension SessionController {
+    /// Runs `attempt` as `request`, holding the single authentication slot; `busy` without a popup when another
+    /// caller holds it. A `request` equal to the one still on its way waits for that answer instead of asking
+    /// again. Past the step's deadline (`AppConfig.Auth.stepDeadline(for:)`) the slot is given back, the popup
+    /// says the answer is taking long and the caller hears `busy`; the request stays out, and what it answers
+    /// still counts (a sign-in signs in, a refusal is shown) unless the user leaves its step meanwhile
+    /// (`dropUnansweredAttempt()`, a different request). A caller that went away (a dismissed form) hears
+    /// nothing, and its request's answer is dropped.
+    func authenticating<Outcome: Sendable>(_ request: AuthRequest,
+                                           busy: Outcome,
+                                           _ attempt: @escaping () async -> Outcome) async -> Outcome {
+        guard authenticatingProvider == nil else {
+            logger.debug(.auth, "Ignored authentication via \(request.provider.rawValue): another attempt is in progress")
+            return busy
+        }
+        authenticatingProvider = request.provider
+        defer { authenticatingProvider = nil }
+        let flight = flightToJoin(for: request) ?? launch(request, busy: busy, attempt)
+        let work = flight.work
+        let answered = await withTaskCancellationHandler {
+            await answers(work, within: AppConfig.Auth.stepDeadline(for: request.provider))
+        } onCancel: {
+            work.cancel()
+        }
+        guard !answered else { return await work.value as? Outcome ?? busy }
+        release(flight)
+        return busy
+    }
+
+    /// The user left the step (went back, closed the form, chose to browse): a request still out with nobody
+    /// waiting for it has its answer dropped when it comes, and one still waiting its turn is never sent.
+    func dropUnansweredAttempt() {
+        guard authenticatingProvider == nil, let flight, !flight.work.isCancelled else { return }
+        logger.info(.auth, "The \(flight.request) request still out is dropped: its step was left")
+        flight.work.cancel()
+    }
+
+    /// Whether the pool's answer still has someone to hear it: a caller waiting on the request, which was not
+    /// dropped. For an attempt to ask of itself, from inside its run.
+    var answerIsHeard: Bool {
+        authenticatingProvider != nil && !Task.isCancelled
+    }
+
+    /// The request still on its way when `request` repeats it.
+    private func flightToJoin(for request: AuthRequest) -> AuthFlight? {
+        guard let flight, flight.request == request, !flight.work.isCancelled else { return nil }
+        logger.info(.auth, "The \(request) request is still on its way: waiting for its answer, not asking again")
+        return flight
+    }
+
+    /// Starts `request` behind whatever has not ended yet, so the pool is never asked two things at once. What
+    /// is still out is no longer what the user asked for: its answer is dropped. The new request is sent only
+    /// if nobody gave it up while it waited its turn.
+    private func launch<Outcome: Sendable>(_ request: AuthRequest,
+                                           busy: Outcome,
+                                           _ attempt: @escaping () async -> Outcome) -> AuthFlight {
+        let earlier = flight?.work
+        earlier?.cancel()
+        let id = UUID()
+        let work = Task<any Sendable, Never> {
+            _ = await earlier?.value
+            defer { self.endFlight(id) }
+            guard !Task.isCancelled else {
+                self.logger.info(.auth, "The \(request) request was given up while it waited its turn: never sent")
+                return busy
+            }
+            self.sentFlight = id
+            return await attempt()
+        }
+        let launched = AuthFlight(id: id, request: request, work: work)
+        flight = launched
+        return launched
+    }
+
+    private func endFlight(_ id: UUID) {
+        if sentFlight == id { sentFlight = nil }
+        if flight?.id == id { flight = nil }
+    }
+
+    /// Whether `work` ended within `deadline`; a step without one is waited for to its end.
+    private func answers(_ work: Task<any Sendable, Never>, within deadline: Duration?) async -> Bool {
+        guard let deadline else {
+            _ = await work.value
+            return true
+        }
+        return (try? await Deadline.within(deadline, sleep: sleep) { _ = await work.value }) != nil
+    }
+
+    /// The deadline passed without an answer. A request the pool was asked stays out, for a repeat to join or
+    /// to land by itself; one still waiting its turn is taken back, never to be sent. The popup says so once,
+    /// unless the caller is gone too: then nobody is there to read it, and the answer is dropped.
+    private func release(_ flight: AuthFlight) {
+        let via = "via \(flight.request.provider.rawValue)"
+        guard !Task.isCancelled else {
+            logger.info(.auth, "Authentication \(via) given up with its form")
+            return
+        }
+        let isOut = sentFlight == flight.id
+        if !isOut { flight.work.cancel() }
+        let fate = "the \(flight.request) request \(isOut ? "stays out" : "was never sent")"
+        logger.warning(.auth, "Authentication \(via) released: no answer within the deadline, \(fate)")
+        errorCenter.report(flight.request.unansweredError)
+    }
+}

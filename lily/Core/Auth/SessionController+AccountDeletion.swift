@@ -21,7 +21,7 @@ extension SessionController: AccountDeletionSession {
     /// The dedicated account-deleted session end: observers get `sessionWillEndWithoutNetwork()` instead of the
     /// authenticated last word, no popup shows (the flow's acknowledgment was the word), and the pool sign-out still
     /// runs — it clears the local tokens so no later restore resurrects the dead session, and its refusal is only
-    /// logged.
+    /// logged. The pool is told the account is gone: nothing is owed for it on this device any more.
     func endDeletedSession() async {
         defer { isDeletingAccount = false }
         guard let user = state.user else {
@@ -33,7 +33,7 @@ extension SessionController: AccountDeletionSession {
             await notifySessionWillEnd { await $0.sessionWillEndWithoutNetwork() }
             guard settleEndedSession(from: ending,
                                      saying: "Account deleted for user \(user.id): the session ended") else { return }
-            await signOutOfPool()
+            await signOutOfPool(.accountDeleted(account: user.email))
         }
     }
 }

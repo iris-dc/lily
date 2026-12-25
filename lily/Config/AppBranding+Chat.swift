@@ -6,7 +6,24 @@ nonisolated extension AppBranding {
         static var placeholder: String { localized("Message") }
         static var deletedPlaceholder: String { localized("Message deleted") }
         static var failedHint: String { localized("Not sent. Tap to retry.") }
+        /// Under a failed bubble whose files left the device: nothing a tap could send again.
+        static var filesGoneHint: String { localized("Not sent. The attachment is no longer on this device.") }
+        /// Under a failed bubble the backend would refuse again however often it is sent: why Delete is all it offers.
+        static func deadEndHint(_ deadEnd: PendingMessage.DeadEnd) -> String {
+            switch deadEnd {
+            case .refused: localized("Not sent. This message can't be sent as it is.")
+            }
+        }
+
+        /// What stands under a failed bubble: what a tap does, or why it does nothing.
+        static func failedHint(for message: PendingMessage) -> String {
+            if message.attachmentLoss == .files { return filesGoneHint }
+            return message.deadEnd.map(deadEndHint) ?? failedHint
+        }
+
         static var retry: String { localized("Retry") }
+        /// In the menu of a bubble whose files are going up again.
+        static var stopUpload: String { localized("Stop uploading") }
         static var deleteMessage: String { localized("Delete") }
         static var copyMessage: String { localized("Copy") }
         static var today: String { localized("Today") }

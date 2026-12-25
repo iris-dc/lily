@@ -7,11 +7,11 @@ extension LilySignInTests {
     @MainActor
     private func registerWithEmail() {
         openEmailForm()
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
-        enter("jane.doe@example.com", into: app.textFields["auth-email"])
-        enter("long-enough", into: app.secureTextFields["auth-password"])
-        let submit = app.buttons["auth-submit"]
+        enter("jane.doe@example.com", into: app.textFields[AuthIDs.email])
+        enter("long-enough", into: app.secureTextFields[AuthIDs.password])
+        let submit = app.buttons[AuthIDs.submit]
         submit.tap()
         XCTAssertTrue(submit.waitForNonExistence(timeout: 10), "the sign-in sheet closes first")
     }

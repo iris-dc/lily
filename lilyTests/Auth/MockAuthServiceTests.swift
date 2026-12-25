@@ -66,8 +66,8 @@ struct MockAuthServiceTests {
         await #expect(throws: AppError.invalidConfirmationCode) {
             try await service.confirmSignUp(email: "a@b.co", code: "123456")
         }
-        try await service.confirmSignUp(email: "a@b.co", code: "424242")
         try await service.resendConfirmationCode(email: "a@b.co")
+        try await service.confirmSignUp(email: "a@b.co", code: "424242")
         #expect(store.stored == nil, "confirming is not signing in")
     }
 
@@ -89,7 +89,7 @@ struct MockAuthServiceTests {
         let (service, store) = makeService()
         store.stored = .signedIn(TestFixtures.session)
 
-        try await service.signOut()
+        try await service.signOut(.userSignedOut(account: nil))
 
         #expect(store.stored == nil)
     }

@@ -245,6 +245,28 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   player with an account once, plus the organiser when they do not play, and never a hand-added player;
   `roster(for:now:)` leaves hand-added players out the same way (both 2026-11-29: no account, no room row) — the
   Sevens room counts 10, nine players with accounts and Aiko (`MockTempelhofSevensTests`).
+- **2026-12-23, the window.** `MockTournamentRepository.create` refuses a new draft whose start or deadline lies
+  outside `InstantWindow.backend` around `now()` with `.tournamentCreationFailed`; `update`, while the
+  tournament is in registration, the same with `.tournamentUpdateFailed`, a deadline sent back as stored (at the
+  second) kept wherever it lies (narrowed 2026-12-24, the entry below: only one stored from 2020 to 2100); after the start nothing is asked of the times, which must repeat the stored
+  ones (`.tournamentLocked` otherwise, as before)
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.hasTimesInWindow`].
+  `schedule` refuses a new time outside the window with `.tournamentActionFailed` and keeps the match's own
+  time sent back as stored; a clear sends none and passes
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository+Matches.swift:MockTournamentRepository.schedule`].
+  Each error is the route's fallback, what the backend's bare `VALIDATION_FAILED` becomes; a refused write
+  stores nothing.
+
+- **2026-12-24, the kept range and the order of a create (narrows the entries of 2026-12-23).**
+  `MockTournamentRepository.create` judges the coordinate, the format's floor and the window before it looks
+  for a replay, as Laurel's `TournamentRules.requireSchedule` runs before any read
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.create`].
+  A deadline or a match time sent back as stored is kept only when the stored one lies from 2020 to 2100
+  (`InstantWindow.isKept`), in `update` and in `schedule` alike.
+
+- **2026-12-24, the last polish.** `MockTournamentRepository.create` and an open `update` refuse, with their route's fallback, a start that
+  is not after now and a deadline that is not before the start, before they ask the window
+  [`lily/Features/Tournaments/Implementations/MockTournamentRepository.swift:MockTournamentRepository.hasTimesInWindow`].
 
 ## Side Effects
 
@@ -317,3 +339,11 @@ repeat and the refetch after an unknown outcome live in the view models' `WriteG
   hand-added player's place outside the room in `MockTempelhofSevensTests`, and the five ids and the lists' orders
   with the Sevens last in `MockTournamentFixtureTests.thePadelOpenIsReachableByInviteAlone` and
   `MockTournamentRepositoryTests.listsFollowTheirScopes`).
+- **2026-12-23, the window.** `lilyTests/Tournaments/MockTournamentWindowTests` (six cases);
+  `MockTournamentReplayTests.aRepeatedCreateWithOtherDetailsIsIdReused` makes its draft against the mock's
+  clock.
+
+- **2026-12-24.** `MockTournamentWindowTests` (`anOpenEditDoesNotKeepADeadlineStoredOutsideTheKeptRange`,
+  `theWindowIsJudgedBeforeAReplayIsAnswered`, `whatTheScheduleFormTakesTheMockStores`: 9 cases).
+
+- **2026-12-24, the last polish.** `MockTournamentWindowTests.aStartNotAheadOfNowIsRefused`, `.aDeadlineNotBeforeTheStartIsRefused`.

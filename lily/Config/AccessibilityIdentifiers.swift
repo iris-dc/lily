@@ -90,6 +90,10 @@ nonisolated enum AccessibilityIdentifiers {
     static let authSubmit = "auth-submit"
     static let authModeToggle = "auth-mode-toggle"
     static let authResendCode = "auth-resend-code"
+    /// "Forgot password?" on the sign-in step; the reset's own step reuses the code, password and submit identifiers.
+    static let authForgotPassword = "auth-forgot-password"
+    /// The reset step's footnote on a code that does not come.
+    static let authCodeHelp = "auth-code-help"
     static let signInClose = "sign-in-close"
     static let authBack = "auth-back"
     /// The agreement footnote under the sign-up form; its two link runs push the in-app legal screens.

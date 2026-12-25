@@ -43,6 +43,19 @@ struct VideoPreparerTests {
         #expect(logger.messages(in: .chat, at: .debug).contains("Attachment v1 prepared: \(draft.sizeBytes) B, 2 s video"))
     }
 
+    /// Every member of the room downloads the export: where and on what the clip was shot stays on the device.
+    @Test func theExportLeavesWhereAndOnWhatTheClipWasShotBehind() async throws {
+        let clip = try await VideoFiles.cameraClip(in: directory)
+        let shot = try await VideoFiles.personalKeys(in: clip)
+        #expect(shot == VideoFiles.personalKeys, "the clip handed over names the spot, the make, the model and the system")
+
+        let draft = try await makePreparer().prepareVideo(at: clip, id: "v7", caps: .group)
+
+        let sent = try await VideoFiles.personalKeys(in: draft.fileURL)
+        #expect(sent.isEmpty)
+        #expect(draft.durationSeconds == 2 && draft.width == 320 && draft.height == 180, "the clip itself is whole")
+    }
+
     @Test func aClipLongerThanAllowedIsRefusedBeforeTheExport() async {
         var limits = VideoPreparer.Limits()
         limits.maxDurationSeconds = 1

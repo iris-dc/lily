@@ -2,17 +2,31 @@ import Foundation
 
 /// One page of the inbox, ascending by id, as `GET /api/me/inbox` answers it. `hasMore` points to older items and
 /// `nextBefore` is the id to page before for them; `lastReadId` is the caller's read marker as the backend holds it.
+/// The items are read row by row: one this build cannot read is left out of the page (`LossyRows`), so a notice
+/// about a game with a date the app cannot parse never costs the caller their inbox.
 nonisolated struct InboxPage: Hashable, Codable, Sendable {
     let items: [InboxItem]
     let hasMore: Bool
     let nextBefore: String?
     let lastReadId: String?
 
+    private enum CodingKeys: String, CodingKey {
+        case items, hasMore, nextBefore, lastReadId
+    }
+
     init(items: [InboxItem], hasMore: Bool = false, nextBefore: String? = nil, lastReadId: String? = nil) {
         self.items = items
         self.hasMore = hasMore
         self.nextBefore = nextBefore
         self.lastReadId = lastReadId
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(items: try container.decodeRows(InboxItem.self, forKey: .items),
+                  hasMore: try container.decode(Bool.self, forKey: .hasMore),
+                  nextBefore: try container.decodeIfPresent(String.self, forKey: .nextBefore),
+                  lastReadId: try container.decodeIfPresent(String.self, forKey: .lastReadId))
     }
 }
 

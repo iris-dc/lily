@@ -46,6 +46,10 @@ struct ChatView: View {
         .onChange(of: scenePhase) {
             if scenePhase == .background { Task { await viewModel.sceneDidEnterBackground() } }
         }
+        // A catch-up this screen did not run may bring the message a failed bubble stands for.
+        .onChange(of: viewModel.landedBubbleIDs) {
+            Task { await viewModel.retireLandedBubbles() }
+        }
         // Out of the group, the group is gone, or the conversation was deleted: nothing left to show here.
         .onChange(of: viewModel.isGone) {
             if viewModel.isGone { dismiss() }

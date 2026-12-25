@@ -22,6 +22,14 @@ enum LilyTheme {
         /// The name line of a row, tile or card over a caption: conversation rows, carousel tiles, the inbox cards, an entry.
         static var itemTitle: Font { .system(.body, design: .default, weight: .semibold) }
         static var caption: Font { .system(.footnote, design: .default, weight: .medium) }
+        /// The caption set at `size` points whatever the type size, for a line that steps down to fit; a caller
+        /// starts from `captionPointSize(at:)` and stops at a floor of its own.
+        static func caption(ofSize size: CGFloat) -> Font { .system(size: size, weight: .medium, design: .default) }
+        /// The point size `caption` is set at for a reader's type size.
+        static func captionPointSize(at typeSize: DynamicTypeSize) -> CGFloat {
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+            return UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).pointSize
+        }
         /// A digit in a one-time code's box.
         static var codeDigit: Font { .system(.title2, design: .default, weight: .semibold) }
         /// A sport's glyph inside its filled mark of `size` points (`AvatarCircle` with the sport tint).

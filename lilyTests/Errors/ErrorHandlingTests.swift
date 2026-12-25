@@ -45,6 +45,18 @@ struct ErrorMessageMapperTests {
         #expect(ErrorMessageMapper.message(for: .capacityTooLow).title == "Too few spots")
     }
 
+    /// A host at the cap reads how many upcoming events one may host and what frees a place, not the generic
+    /// creation failure. The app lets a host edit an event and nothing else, so the sentence names the start alone:
+    /// no word of cancelling or deleting, which no screen offers.
+    @Test func theEventLimitNamesTheCapAndWhatFreesAPlace() {
+        let message = ErrorMessageMapper.message(for: .eventLimit)
+
+        #expect(message.title == "Too many upcoming events")
+        #expect(message.body == "You can host at most 30 upcoming events. A place frees up once one of them has started.")
+        let body = message.body.lowercased()
+        #expect(!body.contains("cancel") && !body.contains("delete"))
+    }
+
     /// A create that fails for no named reason must not read like a join that failed.
     @Test func creationFailureHasItsOwnTitle() {
         #expect(ErrorMessageMapper.message(for: .eventCreationFailed).title == "Couldn't create your event")
@@ -166,6 +178,27 @@ struct ErrorMessageMapperTests {
         #expect(ErrorMessageMapper.message(for: .invalidConfirmationCode).title == "That code didn't match")
         #expect(ErrorMessageMapper.message(for: .tooManyAttempts).title == "Too many attempts")
         #expect(ErrorMessageMapper.message(for: .sessionExpired).title == "Session expired")
+    }
+
+    /// Pinned: a sign-up for a taken address names both ways in and, for an account whose sign-up was never
+    /// finished, when the address is free again, in words that are true of either account; each failure on the
+    /// way back into an account says what to do next.
+    @Test func recoveryFailuresSayWhatToDoNext() {
+        #expect(ErrorMessageMapper.message(for: .emailTaken).body
+            == "There's already an account with this email. Sign in, or reset your password. "
+            + "If its sign-up was never finished, the email frees up in about a day and you can sign up again.")
+        #expect(ErrorMessageMapper.message(for: .tooManyAttempts).body == "Please try again later.",
+                "the pool's limits last from seconds to a day: no moment is promised")
+        let unanswered = "There's no answer yet. Wait a moment and try again, or go back."
+        #expect(ErrorMessageMapper.message(for: .authTimedOut) == .init(title: "Taking longer than usual", body: unanswered))
+        #expect(ErrorMessageMapper.message(for: .recovery(.resetUnanswered)).body
+            == unanswered + " If it went through, sign in with your new password.")
+        #expect(ErrorMessageMapper.message(for: .recovery(.codeExpired))
+            == ErrorMessage(title: "That code has expired", body: "Ask for a new code and enter that one."))
+        #expect(ErrorMessageMapper.message(for: .recovery(.alreadyConfirmed)).title == "Email already confirmed")
+        #expect(ErrorMessageMapper.message(for: .recovery(.passwordNotAccepted)).title == "Choose another password")
+        #expect(ErrorMessageMapper.message(for: .recovery(.emailNeeded)).title == "Enter your email first")
+        #expect(ErrorMessageMapper.message(for: .recovery(.resetFailed)).title == "Couldn't reset your password")
     }
 
     @Test func wrappingNormalisesForeignErrors() {

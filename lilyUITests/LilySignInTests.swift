@@ -51,33 +51,33 @@ final class LilySignInTests: LilyUITestCase {
         relaunch(appending: "-mock-auth-confirm")
         openEmailForm()
 
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
-        enter("jane.doe@example.com", into: app.textFields["auth-email"])
+        enter("jane.doe@example.com", into: app.textFields[AuthIDs.email])
         let grownTitleY = app.staticTexts["Create your account"].frame.minY
-        enter("long-enough", into: app.secureTextFields["auth-password"])
-        app.buttons["auth-submit"].tap()
+        enter("long-enough", into: app.secureTextFields[AuthIDs.password])
+        app.buttons[AuthIDs.submit].tap()
 
         let codeTitle = app.staticTexts["Check your email"]
         XCTAssertTrue(codeTitle.waitForExistence(timeout: 10), "sign-up must lead to the code step")
-        XCTAssertTrue(waitForKeyboardFocus(app.textFields["auth-confirmation-code"]), "the code field takes the focus")
+        XCTAssertTrue(waitForKeyboardFocus(app.textFields[AuthIDs.code]), "the code field takes the focus")
         sleep(1)
         XCTAssertEqual(codeTitle.frame.minY, grownTitleY, accuracy: 1, "the sheet stays large through the code step")
         XCTAssertTrue(app.staticTexts["We sent a code to jane.doe@example.com"].exists)
-        let resend = app.buttons["auth-resend-code"]
-        let backToSignIn = app.buttons["auth-mode-toggle"]
+        let resend = app.buttons[AuthIDs.resend]
+        let backToSignIn = app.buttons[AuthIDs.toggle]
         XCTAssertTrue(resend.exists)
         XCTAssertEqual(backToSignIn.label, "Back to sign in")
         XCTAssertEqual(backToSignIn.frame.minY, resend.frame.maxY, accuracy: 1, "the two text actions stack as one group")
-        let code = app.textFields["auth-confirmation-code"]
+        let code = app.textFields[AuthIDs.code]
         XCTAssertTrue(code.exists)
-        XCTAssertFalse(app.buttons["auth-submit"].isEnabled, "Confirm waits for a complete code")
+        XCTAssertFalse(app.buttons[AuthIDs.submit].isEnabled, "Confirm waits for a complete code")
         attachScreenshot(named: "confirm-code")
 
         enter("1234567", into: code)
         XCTAssertEqual(code.value as? String, "123456", "the boxes hold the code's six digits and no more")
-        assertBecomesEnabled(app.buttons["auth-submit"], "a complete code enables Confirm")
-        app.buttons["auth-submit"].tap()
+        assertBecomesEnabled(app.buttons[AuthIDs.submit], "a complete code enables Confirm")
+        app.buttons[AuthIDs.submit].tap()
 
         XCTAssertTrue(app.navigationBars["Explore"].waitForExistence(timeout: 10), "a confirmed sign-up must sign the user in")
     }
@@ -88,11 +88,11 @@ final class LilySignInTests: LilyUITestCase {
     @MainActor
     func testSignUpShowsTheAgreementFootnoteWithWorkingLinks() {
         openEmailForm()
-        app.buttons["auth-mode-toggle"].tap()
+        app.buttons[AuthIDs.toggle].tap()
         XCTAssertTrue(app.staticTexts["Create your account"].waitForExistence(timeout: 5))
-        enter("jane.doe@example.com", into: app.textFields["auth-email"])
+        enter("jane.doe@example.com", into: app.textFields[AuthIDs.email])
 
-        let footnote = app.staticTexts["auth-agreement"]
+        let footnote = app.staticTexts[AuthIDs.agreement]
         XCTAssertTrue(footnote.waitForExistence(timeout: 5), "the sign-up form carries the agreement footnote")
         XCTAssertTrue(footnote.label.contains("Terms of use") && footnote.label.contains("Privacy policy"),
                       "the sentence names both documents")
@@ -102,11 +102,11 @@ final class LilySignInTests: LilyUITestCase {
         XCTAssertTrue(termsLink.waitForExistence(timeout: 5), "the document names are tappable links")
         termsLink.tap()
         XCTAssertTrue(app.otherElements["settings-terms-of-use"].waitForExistence(timeout: 5), "the terms open in the app")
-        XCTAssertTrue(app.buttons["auth-back"].waitForNonExistence(timeout: 5),
+        XCTAssertTrue(app.buttons[AuthIDs.back].waitForNonExistence(timeout: 5),
                       "the terms are a page pushed over the form, not a sheet with the form still under it")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(footnote.waitForExistence(timeout: 5), "Back returns to the form")
-        XCTAssertEqual(app.textFields["auth-email"].value as? String, "jane.doe@example.com", "the form kept what was typed")
+        XCTAssertEqual(app.textFields[AuthIDs.email].value as? String, "jane.doe@example.com", "the form kept what was typed")
     }
 }
 
@@ -150,11 +150,11 @@ extension LilySignInTests {
         XCTAssertTrue(apple.waitForExistence(timeout: 5))
         let restY = apple.frame.minY
         app.buttons["Continue with Email"].tap()
-        let email = app.textFields["auth-email"]
+        let email = app.textFields[AuthIDs.email]
         XCTAssertTrue(email.waitForExistence(timeout: 5))
         email.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field brings the keyboard")
-        app.buttons["auth-back"].tap()
+        app.buttons[AuthIDs.back].tap()
         XCTAssertTrue(apple.waitForExistence(timeout: 5), "back to the providers")
         sleep(1)
         XCTAssertEqual(apple.frame.minY, restY, accuracy: 1, "the buttons are where they were, with nothing to jump to")
@@ -172,12 +172,12 @@ extension LilySignInTests {
         sleep(1)
         let before = headline.frame
         openEmailForm()
-        app.textFields["auth-email"].tap()
+        app.textFields[AuthIDs.email].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field brings the keyboard")
         let grabber = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
         grabber.press(forDuration: 0.1, thenDragTo: bottom, withVelocity: .default, thenHoldForDuration: 0)
-        XCTAssertTrue(app.textFields["auth-email"].waitForNonExistence(timeout: 5), "the swipe takes the sheet away")
+        XCTAssertTrue(app.textFields[AuthIDs.email].waitForNonExistence(timeout: 5), "the swipe takes the sheet away")
         sleep(1)
         XCTAssertTrue(headline.exists, "the landing shows the slide it showed before")
         XCTAssertEqual(headline.frame.minY, before.minY, accuracy: 1, "the slide sits where it sat, not between pages")
@@ -192,14 +192,14 @@ extension LilySignInTests {
         openEmailForm()
         let title = app.staticTexts["Welcome back"]
         let atRest = title.frame.minY
-        let email = app.textFields["auth-email"]
+        let email = app.textFields[AuthIDs.email]
         email.tap()
         XCTAssertTrue(waitForKeyboardFocus(email))
         sleep(1)
         let grown = title.frame.minY
         XCTAssertLessThan(grown, atRest - 250, "the sheet grows to the large detent for the keyboard")
 
-        let password = app.secureTextFields["auth-password"]
+        let password = app.secureTextFields[AuthIDs.password]
         password.tap()
         XCTAssertTrue(waitForKeyboardFocus(password))
         let toPassword = sampleTitleRows(title)

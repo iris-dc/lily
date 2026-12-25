@@ -878,6 +878,20 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   selected pin. Now the game the panel opened on stays the page, wherever it stands on the spot
   [`lily/Features/Events/Views/EventMapPanel.swift:EventMapPanel.init(stack:events:host:onDismiss:)`, `EventMapPanel.body`,
   `EventMapPanel.show(_:)`].
+- **2026-12-23, the pickers end at the backend's window.** `EventDraftForm`'s start picker is
+  `in: viewModel.earliestStart...viewModel.latestTime` and its Game footer names `.tooFarAhead` after
+  `.endsBeforeStart` [`lily/Features/Events/Views/EventDraftForm.swift:EventDraftForm.gameSection`];
+  `EventFinishTimeControl`'s picker is `in: viewModel.draft.finishRange(upTo: viewModel.latestTime)`
+  [`lily/Features/Events/Views/EventFinishTimeControl.swift:EventFinishTimeControl.body`]. `EventFilterSheet`'s
+  two day pickers are untouched: they filter the list on the device and send no instant.
+
+- **2026-12-24.** `EventFinishTimeControl`'s "Add an end time" sets `draft.proposedFinish(upTo: viewModel.latestTime)`
+  [`lily/Features/Events/Views/EventFinishTimeControl.swift:EventFinishTimeControl`].
+
+- **2026-12-24, the last polish.** The start picker of `EventDraftForm` and the finish picker of `EventFinishTimeControl` take their range
+  widened to the time the row holds (`holding(_:)`)
+  [`lily/Features/Events/Views/EventDraftForm.swift:EventDraftForm`,
+  `lily/Features/Events/Views/EventFinishTimeControl.swift:EventFinishTimeControl`].
 
 ## Side Effects
 
@@ -1110,3 +1124,8 @@ sizes from `DesignTokens`, identifiers from `AccessibilityIdentifiers`, decision
   their initials. View code with no unit test: what the rows are handed is pinned by
   `MockEventRepositoryParticipationTests` and `lilyTests/Media/PhotoWireTests`, and the circles are seen as rendered
   in the event walks of the mock world. No test asserts a photo on these two screens.
+- **2026-12-23.** The limits are the model's (`EventDraftWindowTests`); on a simulator the edit walks of
+  `LilyEventEditTests` (ten) passed over the bounded pickers. No walk picks a date two years ahead.
+
+- **2026-12-24, the last polish.** `EventDateHintTests.theFormDrawsTheHintUnderItsGameSection` (hosted: the far-date hint's ink under the
+  game section, the Starts row's label).

@@ -19,15 +19,19 @@ struct MatchScheduleView: View {
         self.onDone = onDone
         let now = Date.now
         let proposal = viewModel.tournament.map { MatchSchedule.proposal(for: match, in: $0, now: now) } ?? MatchSchedule()
-        _draft = State(initialValue: MatchScheduleDraft(proposal: proposal, now: now))
+        _draft = State(initialValue: MatchScheduleDraft(proposal: proposal, stored: match.scheduledAt, now: now))
     }
 
     var body: some View {
         ContentScreen {
             Form {
-                Section(Copy.when) {
-                    DatePicker(Copy.time, selection: $draft.scheduledAt, in: draft.earliest...)
+                Section {
+                    DatePicker(Copy.time, selection: $draft.scheduledAt, in: draft.earliest...draft.latest)
                         .accessibilityIdentifier(AccessibilityIdentifiers.matchScheduleTime)
+                } header: {
+                    Text(Copy.when)
+                } footer: {
+                    draft.timeIssue(now: .now).map { Text(Copy.message(for: $0)) }
                 }
                 Section {
                     PlaceFields(name: $draft.locationName,
@@ -55,7 +59,7 @@ struct MatchScheduleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                DraftSubmitButton(title: Copy.save, isEnabled: draft.isValid) {
+                DraftSubmitButton(title: Copy.save, isEnabled: draft.isValid(now: .now)) {
                     await send(draft.schedule(venue: viewModel.tournament?.location.coordinate))
                 }
                 .accessibilityIdentifier(AccessibilityIdentifiers.matchScheduleSave)

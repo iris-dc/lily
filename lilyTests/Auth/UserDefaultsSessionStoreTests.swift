@@ -81,4 +81,30 @@ struct UserDefaultsSessionStoreTests {
         #expect(messages.contains { $0.contains("hit") })
         #expect(messages.contains { $0.contains("invalidated") })
     }
+
+    /// The endings of earlier sessions owed after a reset are kept beside the session: they round-trip, a
+    /// sign-out's `clear()` leaves them, and an empty set leaves nothing on the device.
+    @Test func theOwedSignOutsOutliveTheSessionUntilTheyAreSettled() {
+        let harness = Harness()
+        let owed = ["0f3a": Date(timeIntervalSince1970: 1_800_000_000)]
+        harness.store.save(.signedIn(TestFixtures.session))
+
+        harness.store.saveOwedSignOuts(owed)
+        harness.store.clear()
+
+        #expect(harness.store.load() == nil)
+        #expect(harness.store.loadOwedSignOuts() == owed)
+        harness.store.saveOwedSignOuts([:])
+        #expect(harness.store.loadOwedSignOuts().isEmpty)
+        #expect(harness.defaults.object(forKey: AppConfig.Storage.Keys.owedSignOuts) == nil)
+    }
+
+    @Test func unreadableOwedSignOutsAreDiscarded() {
+        let harness = Harness()
+        harness.defaults.set(Data("not json".utf8), forKey: AppConfig.Storage.Keys.owedSignOuts)
+
+        #expect(harness.store.loadOwedSignOuts().isEmpty)
+        #expect(harness.defaults.object(forKey: AppConfig.Storage.Keys.owedSignOuts) == nil)
+        #expect(harness.logger.count(in: .cache, at: .warning, mentioning: "owed sign-outs unreadable") == 1)
+    }
 }

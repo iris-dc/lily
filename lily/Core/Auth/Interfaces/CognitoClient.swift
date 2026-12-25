@@ -30,6 +30,9 @@ nonisolated enum CognitoClientError: Error, Hashable, Sendable {
     case codeMismatch
     case codeExpired
     case limitExceeded
+    /// The pool refused a value of the request. What it means depends on the call: a resend is answered so for an
+    /// account that is confirmed already, a reset for one with no confirmed address to mail.
+    case invalidParameter
     case network
     case sessionExpired
     case other(String)
@@ -50,5 +53,11 @@ protocol CognitoClient {
     func signUp(email: String, password: String, languageCode: String) async throws -> CognitoSignUpStep
     func confirmSignUp(email: String, code: String) async throws
     func resendCode(email: String, languageCode: String) async throws
+    /// Starts the pool's forgot-password, which mails a code to a confirmed address; `languageCode` as for a sign-up.
+    func resetPassword(email: String, languageCode: String) async throws
+    /// Sets `newPassword` with the code the reset mailed; from then on no earlier password signs in.
+    func confirmResetPassword(email: String, code: String, newPassword: String) async throws
     func signOut() async throws
+    /// Ends every session of the signed-in user at the pool, this device's with them; throws unless the pool did.
+    func signOutEverywhere() async throws
 }

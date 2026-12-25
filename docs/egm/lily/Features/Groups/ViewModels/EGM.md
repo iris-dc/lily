@@ -197,6 +197,9 @@ them are in [Views](../Views/EGM.md).
   [`lily/Features/Groups/ViewModels/ReportViewModel.swift`:`ReportViewModel.submit`]
   [`lily/Core/Errors/PhotoFailure.swift`:`PhotoFailure.isExpected(_:)`].
 
+- **2026-12-24.** `GroupDetailViewModel`'s `isGroupConflict` names `.tryAgainLater` beside `.tryAgain`
+  [`lily/Features/Groups/ViewModels/GroupDetailViewModel.swift:AppError.isGroupConflict`].
+
 ## Side Effects
 
 - Repository calls: `create(draft)` (and `group(id: clientId)` on an unknown outcome, `update(id: clientId, draft)`

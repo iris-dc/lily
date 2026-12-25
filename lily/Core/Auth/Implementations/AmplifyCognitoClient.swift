@@ -88,19 +88,57 @@ final class AmplifyCognitoClient: CognitoClient {
         }
     }
 
+    func resetPassword(email: String, languageCode: String) async throws {
+        try await ready()
+        try await mapped {
+            let options = AuthResetPasswordRequest.Options(
+                pluginOptions: AWSAuthResetPasswordOptions(metadata: Self.metadata(languageCode)))
+            _ = try await Amplify.Auth.resetPassword(for: email, options: options)
+        }
+    }
+
+    func confirmResetPassword(email: String, code: String, newPassword: String) async throws {
+        try await ready()
+        try await mapped {
+            try await Amplify.Auth.confirmResetPassword(for: email, with: newPassword, confirmationCode: code)
+        }
+    }
+
     /// The client metadata the pool's Custom Message trigger reads the mail's language from.
     private static func metadata(_ languageCode: String) -> [String: String] {
         [AppConfig.Cognito.localeMetadataKey: languageCode]
     }
 
-    /// A partial sign-out (tokens not revoked at the pool) still ended the local session, which is what the app needs.
     func signOut() async throws {
+        try await signOut(everywhere: false)
+    }
+
+    func signOutEverywhere() async throws {
+        try await signOut(everywhere: true)
+    }
+
+    private func signOut(everywhere: Bool) async throws {
         try await ready()
-        switch await Amplify.Auth.signOut() as? AWSCognitoSignOutResult {
-        case .failed(let error): throw CognitoClientError(error)
-        case .partial: logger.warning(.auth, "Cognito sign-out completed locally only")
-        case .complete, .none: break
+        let options = AuthSignOutRequest.Options(globalSignOut: everywhere)
+        let result = await Amplify.Auth.signOut(options: options) as? AWSCognitoSignOutResult
+        if let failure = Self.failure(of: result, everywhere: everywhere) { throw failure }
+        if case .partial = result, !everywhere { logger.warning(.auth, "Cognito sign-out completed locally only") }
+    }
+
+    /// What a sign-out's result means to its caller; the decision itself is `SignOutVerdict`'s, on plain values.
+    static func failure(of result: AWSCognitoSignOutResult?, everywhere: Bool) -> CognitoClientError? {
+        let verdict: SignOutVerdict
+        switch result {
+        case .complete:
+            verdict = .complete
+        case .partial(revokeTokenError: _, globalSignOutError: let refusal, hostedUIError: _):
+            verdict = .partial(globalRefusal: refusal.map { CognitoClientError(amplify: $0.error) })
+        case .failed(let error):
+            verdict = .failed(CognitoClientError(amplify: error))
+        case .none:
+            verdict = .unreadable
         }
+        return verdict.failure(everywhere: everywhere)
     }
 
     private func ready() async throws {
@@ -115,7 +153,11 @@ final class AmplifyCognitoClient: CognitoClient {
     }
 
     private static func configure() throws {
-        try Amplify.add(plugin: AWSCognitoAuthPlugin())
+        // Of these two the pool's calls honour the retry count alone (two tries instead of the SDK's three);
+        // the timeout reaches only a Hosted UI's session, so a call without an answer is still URLSession's minute.
+        let network = AWSCognitoNetworkPreferences(maxRetryCount: AppConfig.Cognito.maxRetryCount,
+                                                   timeoutIntervalForRequest: AppConfig.Cognito.hostedUIRequestTimeout)
+        try Amplify.add(plugin: AWSCognitoAuthPlugin(networkPreferences: network))
         let plugin = try JSONDecoder().decode(JSONValue.self, from: AmplifyConfigurationBuilder.cognitoPluginJSON())
         let auth = AuthCategoryConfiguration(plugins: [AmplifyConfigurationBuilder.pluginKey: plugin])
         try Amplify.configure(AmplifyConfiguration(auth: auth))
@@ -125,12 +167,12 @@ final class AmplifyCognitoClient: CognitoClient {
         do {
             return try await operation()
         } catch {
-            throw CognitoClientError(error)
+            throw CognitoClientError(amplify: error)
         }
     }
 
     /// Only the case name goes into `.otherStep`: the associated values carry the code's delivery destination.
-    private static func step(of nextStep: AuthSignInStep) -> CognitoSignInStep {
+    static func step(of nextStep: AuthSignInStep) -> CognitoSignInStep {
         switch nextStep {
         case .done: .done
         case .confirmSignUp: .confirmationRequired
@@ -139,9 +181,10 @@ final class AmplifyCognitoClient: CognitoClient {
     }
 }
 
-private extension CognitoClientError {
-    /// Amplify's canned descriptions name the condition, never the user, so they are safe to carry into the log.
-    init(_ error: any Error) {
+/// Amplify's errors as the app's: the one table between the two, kept reachable so each of its rows is tested.
+nonisolated extension CognitoClientError {
+    /// What no row names becomes `.other` with Amplify's description of it, the one line the log gets about why.
+    init(amplify error: any Error) {
         guard let authError = error as? AuthError else {
             self = error is URLError ? .network : .other(String(describing: type(of: error)))
             return
@@ -149,26 +192,35 @@ private extension CognitoClientError {
         switch authError {
         case .notAuthorized: self = .notAuthorized
         case .sessionExpired, .signedOut: self = .sessionExpired
+        // A request the pool's web ACL refused has no error of its own: Amplify's suggestion is what names it.
+        case .service(_, let suggestion, _) where suggestion.contains(AppConfig.Cognito.webACLRefusalMark):
+            self = .limitExceeded
         case .service, .unknown, .validation, .configuration, .invalidState:
             self = Self(underlying: authError.underlyingError, description: authError.errorDescription)
         }
     }
 
     private init(underlying: (any Error)?, description: String) {
-        guard let cognitoError = underlying as? AWSCognitoAuthError else {
+        if let cognitoError = underlying as? AWSCognitoAuthError, let named = Self.named(cognitoError) {
+            self = named
+        } else {
             self = underlying is URLError ? .network : .other(description)
-            return
         }
-        switch cognitoError {
-        case .userNotFound: self = .userNotFound
-        case .userNotConfirmed: self = .userNotConfirmed
-        case .usernameExists, .aliasExists: self = .usernameExists
-        case .invalidPassword: self = .invalidPassword
-        case .codeMismatch: self = .codeMismatch
-        case .codeExpired: self = .codeExpired
-        case .limitExceeded, .limitExceededException, .requestLimitExceeded, .failedAttemptsLimitExceeded: self = .limitExceeded
-        case .network: self = .network
-        default: self = .other(description)
+    }
+
+    /// The pool's conditions the app tells apart; `nil` for every other, which stays unnamed.
+    private static func named(_ error: AWSCognitoAuthError) -> CognitoClientError? {
+        switch error {
+        case .userNotFound: .userNotFound
+        case .userNotConfirmed: .userNotConfirmed
+        case .usernameExists, .aliasExists: .usernameExists
+        case .invalidPassword: .invalidPassword
+        case .codeMismatch: .codeMismatch
+        case .codeExpired: .codeExpired
+        case .limitExceeded, .limitExceededException, .requestLimitExceeded, .failedAttemptsLimitExceeded: .limitExceeded
+        case .invalidParameter: .invalidParameter
+        case .network: .network
+        default: nil
         }
     }
 }

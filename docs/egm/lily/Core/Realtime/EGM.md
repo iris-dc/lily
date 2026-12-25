@@ -85,6 +85,9 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   up with what other screens did to it)
   [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.endRoomLocally(_:reason:)`].
 
+- **2026-12-24, the last polish.** `RealtimeSessionController.onRoomRemoved: ((String) -> Void)?`, set once by the composition root
+  [`lily/Core/Realtime/RealtimeSessionController.swift:RealtimeSessionController.onRoomRemoved`].
+
 ## Invariants
 
 - A connect runs only when `isActive`, `user != nil` and `state` is neither `.connected` nor `.connecting`. No endpoint
@@ -236,6 +239,9 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   recorded on `coachChanges` (the kind and the group's id; nothing of the row). Tests pin these as
   count plus fragment [`RealtimeSessionController+Connection.swift`, `RealtimeSessionController+Routing.swift`].
 
+- **2026-12-24, the last polish.** `removeGroupLocally(_:reason:)` calls `onRoomRemoved` with the group id after the cache dropped the room,
+  whichever way the caller left it [`lily/Core/Realtime/RealtimeSessionController+Routing.swift:RealtimeSessionController.removeGroupLocally`].
+
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root; the matching suites live under `lilyTests/Realtime`; an unknown
@@ -293,3 +299,6 @@ row counts once. The record is `docs/notes/chat.md` and `docs/notes/coaches.md` 
   the caller's name is never news, and the two that begin with the caller's own act fail where every row is.
   Still not pinned: an `expired` row that arrives for `lastOpenRoomID`. That the suite fails without the
   guard is its own comment's claim and was not tried here; no run of it is recorded here.
+
+- **2026-12-24, the last polish.** `ChatViewModelHeldSendTests.leavingTheRoomDuringTheWaitSendsNothingMore`;
+  `ChatViewModelDeadEndTests.aRoomTheSenderIsOutOfTakesTheBubbleWithIt`.

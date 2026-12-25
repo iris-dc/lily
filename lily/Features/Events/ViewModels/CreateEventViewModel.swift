@@ -67,6 +67,7 @@ final class CreateEventViewModel {
                           logger: logger,
                           tryAgainDelay: tryAgainDelay,
                           report: { errorCenter.report($0) },
+                          isExpected: { $0 == .eventLimit || $0.isRateLimit },
                           leavesOutcomeUnknown: { $0 == .network || $0 == .eventCreationFailed },
                           notFound: .eventNotFound,
                           lookup: { try await repository.event(id: $0) },
@@ -89,6 +90,8 @@ final class CreateEventViewModel {
 
     /// The earliest start the date picker offers.
     var earliestStart: Date { EventDraft.earliestStart(now: now()) }
+
+    var latestTime: Date { EventDraft.latestTime(now: now()) }
 
     var capacityRange: ClosedRange<Int> { EventDraft.Rules.creation.capacityRange(for: draft.playerLimit) }
 

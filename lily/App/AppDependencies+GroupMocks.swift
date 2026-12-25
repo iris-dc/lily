@@ -79,6 +79,7 @@ extension GroupRepositories {
                                   deletedFixtures: deletedFixtures)
         mocks.groups.photos = photos ?? MockPhotoStore()
         let (transport, attachments) = (MockRealtimeTransport(logger: logger), MockAttachmentStore())
+        let unsent = unsentFiles(mockPicker: mockPicker, logger: logger)
         MockAttachmentURLProtocol.serve(attachments)
         return GroupRepositories(groups: mocks.groups,
                                  invites: MockInviteRepository(groups: mocks.groups, identity: identity, logger: logger),
@@ -108,9 +109,19 @@ extension GroupRepositories {
                                      FixedRealtimeEndpointProvider(url: AppConfig.Realtime.mockEndpoint)
                                  },
                                  attachmentUploader: MockAttachmentUploader(store: attachments),
-                                 mediaPreparer: mockPicker
-                                     ? MockMediaPreparer(logger: logger)
-                                     : DeviceMediaPreparer(logger: logger),
+                                 mediaPreparer: unsent.preparer,
+                                 unsentDirectory: unsent.directory,
                                  attachmentSession: MockAttachmentURLProtocol.makeSession())
+    }
+
+    /// The mock world's unsent files: a folder of its own, so a mock run sweeps nothing of the device's and two
+    /// mock worlds in one process nothing of each other's, and the preparer that writes into it.
+    private static func unsentFiles(mockPicker: Bool,
+                                    logger: any Logging) -> (directory: URL, preparer: any MediaPreparer) {
+        let directory = UnsentFiles.mockDirectory()
+        let preparer: any MediaPreparer = mockPicker
+            ? MockMediaPreparer(directory: directory, logger: logger)
+            : DeviceMediaPreparer(directory: directory, logger: logger)
+        return (directory, preparer)
     }
 }

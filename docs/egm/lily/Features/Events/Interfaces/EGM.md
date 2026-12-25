@@ -38,6 +38,9 @@ target's default `@MainActor` isolation.
   flow offers no group choice unless a conformer overrides them; `placeSuggestions(for:)` has no default. The create
   and edit view models forward it to `GeocodingService.suggestions(for:near:)`, biased to the draft's spot, else the
   user's position (create) or the game's stored spot (edit).
+- **2026-12-23.** `EventDraftEditing` requires `latestTime: Date { get }`, the latest start and the latest finish
+  the pickers offer [`lily/Features/Events/Interfaces/EventDraftEditing.swift:EventDraftEditing.latestTime`]; it
+  has no default.
 
 ## Invariants
 

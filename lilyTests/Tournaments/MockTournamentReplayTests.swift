@@ -7,14 +7,15 @@ import Testing
 @MainActor
 struct MockTournamentReplayTests {
     private static let leagueID = "mock-tournament-league"
+    /// The mock's clock; a draft is made against it, since the mock holds a start to the backend's window around it.
+    private static let clock = Date(timeIntervalSince1970: 1_800_000_000)
     private let identity = FakeIdentityProvider(currentUserID: "mock-apple")
     private let logger = SpyLogger()
     private let repository: MockTournamentRepository
 
     init() {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let groups = MockGroupRepository(identity: identity, logger: logger, now: { now })
-        repository = MockTournamentRepository(groups: groups, identity: identity, logger: logger, now: { now })
+        let groups = MockGroupRepository(identity: identity, logger: logger, now: { Self.clock })
+        repository = MockTournamentRepository(groups: groups, identity: identity, logger: logger, now: { Self.clock })
     }
 
     @Test func aSameCallerRepeatOfAResultAnswersTheDetail() async throws {
@@ -100,7 +101,7 @@ struct MockTournamentReplayTests {
     /// Like Laurel: the same id with other details is `TOURNAMENT_ID_REUSED`; an update makes the new details the stored
     /// ones, so a replay of the latest draft answers the tournament.
     @Test func aRepeatedCreateWithOtherDetailsIsIdReused() async throws {
-        let draft = TournamentDraft.fixture()
+        let draft = TournamentDraft.fixture(now: Self.clock)
         let created = try await repository.create(draft)
         #expect(try await repository.create(draft) == created, "the same draft replays")
         var edited = draft

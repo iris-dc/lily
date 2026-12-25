@@ -59,6 +59,19 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   message, `false` when a line that arrived live meanwhile keeps it unread. Its one caller is `RoomMessageSender`
   (`../Services/EGM.md`); an open chat keeps marking its own room through `markRead(groupID:upTo:)`.
 
+- **2026-12-24.** `ChatOutbox.upload(of:_:) async throws -> [AttachmentDraft]` and `stopUpload(of:)`
+  (replaced later the same day by `run(for:_:)` and `stop(_:)`, the last polish below)
+  [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox`]. `final class UnsentFiles: SessionObserver`:
+  `init(directory:fileManager:logger:)`, `let directory`, `nonisolated static var defaultDirectory`,
+  `nonisolated static func make(_:fileManager:)`, `func sweep(because:)`
+  [`lily/Features/Chat/State/UnsentFiles.swift:UnsentFiles`].
+
+- **2026-12-24, the last polish.** `ChatOutbox.run<Value: Sendable>(for clientMessageID: String, _ work: @escaping () async throws -> Value)
+  async throws -> Value` and `stop(_ clientMessageID: String)` (in place of `upload(of:_:)` and `stopUpload(of:)`)
+  [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox`]. `UnsentFiles.mockDirectory() -> URL` (`nonisolated
+  static`); `UnsentFiles.init(directory:fileManager:logger:)` has no default folder
+  [`lily/Features/Chat/State/UnsentFiles.swift:UnsentFiles`].
+
 ## Invariants
 
 - `[ChatOutbox.swift:ChatOutbox.replace]` An empty list forgets the room (`rooms[groupID] = nil`), so `rooms` holds
@@ -125,6 +138,22 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   room for it, so a hello sent from a screen that is not the chat left a dot on its sender's room and a badge on the
   Chats tab.
 
+- **2026-12-24.** `ChatOutbox.upload(of:_:)` (now `run(for:_:)`, as `stopUpload(of:)` is `stop(_:)`: the last
+  polish below) runs the closure as a task held under the client message id for as
+  long as it runs; `stopUpload(of:)`, `discardAll(in:)` and `sessionDidEnd()` cancel it, the last two before
+  they delete the bubble's files; cancelled, it throws `CancellationError`, and it is cancelled with its
+  caller's task too [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox.upload`]. `UnsentFiles.sweep`
+  removes the folder with everything in it and makes it again; `sessionDidEnd()` sweeps; a sweep that fails
+  logs a warning [`lily/Features/Chat/State/UnsentFiles.swift:UnsentFiles.sweep`].
+
+- **2026-12-24, the last polish.** The outbox holds one piece of work at most for a message, its send (the wait before a held send's
+  repeat included) or its files going up again: `run(for:_:)` runs it as a task under the client message id for
+  as long as it runs; `stop(_:)`, `discardAll(in:)` and `sessionDidEnd()` cancel it, the last two before they
+  delete the bubble's files, and it is cancelled with its caller's task; cancelled, a wait or a request in it
+  ends as a cancellation [`lily/Features/Chat/State/ChatOutbox.swift:ChatOutbox.run`]. `mockDirectory()` answers
+  another folder under `tmp` on every call, named `AppConfig.Chat.Attachments.mockUnsentDirectoryPrefix` and a
+  UUID [`lily/Features/Chat/State/UnsentFiles.swift:UnsentFiles.mockDirectory`].
+
 ## Side Effects
 
 - `[ChatOutbox.swift:ChatOutbox]` Deletes local files through `PendingMessage.deleteLocalFiles()` in `discardAll`
@@ -146,6 +175,9 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   through `markRead`: it removes the room from the observed `unreadGroupIDs` and raises `readIDs`. No network (the
   backend's marker is the sender's request, `../Services/EGM.md`), no disk, no logging.
 
+- **2026-12-24.** `UnsentFiles.sweep` deletes files under its `directory` (the app's: `tmp/UnsentAttachments`);
+  it logs one debug line in `.cache`.
+
 ## Verification
 
 - Run: `./scripts/ci.sh unit` (from the repository root). The matching suites live under `lilyTests/Chat`:
@@ -159,3 +191,8 @@ default isolation is `@MainActor`; the two `SessionObserver`s rely on it, the ot
   `aLineThatArrivedWhileTheMessageWasOnItsWayKeepsTheRoomUnread` (a live mark set while the send was held: the room
   stays unread) and `aListReadWhileTheMessageWasOnItsWayFlagsNothing` (the snapshot's flag, taken before the answer,
   goes with it). `UnreadCenterTests` has no case of its own for it. The gate: the merge gate of 2026-12-18.
+
+- **2026-12-24.** `UnsentFilesTests` (6); `ChatViewModelOutboxTests.theOutboxStopsTheUploadsItHolds`.
+
+- **2026-12-24, the last polish.** `ChatViewModelOutboxTests.theOutboxStopsTheWorkItHolds` (renamed from `theOutboxStopsTheUploadsItHolds`);
+  `ChatViewModelHeldSendTests`; `UnsentFilesTests` (8).

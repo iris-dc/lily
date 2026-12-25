@@ -111,6 +111,34 @@ struct LocalizedCatalogTests {
         #expect(russian.contains("1 турнира"))
     }
 
+    /// The cap on upcoming events is read with its number, 30, which takes the many form where a language has one.
+    @Test func theEventLimitAgreesWithItsCount() {
+        let limit = AppConfig.Events.maxHostedUpcoming
+        let key: String.LocalizationValue =
+            "You can host at most \(limit) upcoming events. A place frees up once one of them has started."
+        let russian = Self.text(key, in: .russian)
+        let polish = Self.text(key, in: .polish)
+
+        #expect(russian.contains("30 предстоящих событий"), "\(russian)")
+        #expect(polish.contains("30 nadchodzących wydarzeń"), "\(polish)")
+    }
+
+    /// A host cannot cancel or delete an event in the app, so no language promises a place for doing so: each
+    /// sentence ends on the start.
+    @Test(arguments: [(AppLanguage.english, "cancel"), (.russian, "отмен"), (.spanish, "cancel"), (.french, "annul"),
+                      (.ukrainian, "скасов"), (.polish, "odwoł"), (.portuguese, "cancel")])
+    func theEventLimitPromisesNoPlaceForCancelling(language: AppLanguage, word: String) {
+        let limit = AppConfig.Events.maxHostedUpcoming
+        let key: String.LocalizationValue =
+            "You can host at most \(limit) upcoming events. A place frees up once one of them has started."
+        let text = Self.text(key, in: language)
+
+        #expect(!text.lowercased().contains(word), "\(text)")
+        #expect(text.contains("30"), "\(text)")
+        // A language whose entry is missing reads the English sentence, which holds neither word: not a pass.
+        #expect(language == .english || text != Self.text(key, in: .english), "\(language) has no sentence of its own")
+    }
+
     /// The segmented Home's count lines are catalog plurals: Russian needs its few and many forms, and 21 takes the
     /// one form again — exactly what a hand-rolled `count == 1` check would miss.
     @Test func theHomeCountLinesCarryTheirPluralForms() {

@@ -8,67 +8,9 @@ final class InMemorySessionStore: SessionStore {
     func load() -> StoredSession? { stored }
     func save(_ session: StoredSession) { stored = session }
     func clear() { stored = nil }
-}
-
-/// Scripted auth service with call recording; `holdsRequests` parks every call until released, and a call cancelled
-/// while parked learns of it then, as Amplify's would.
-@MainActor
-final class FakeAuthService: AuthService, HoldsRequests {
-    let hold = RequestHold()
-    var restoreResult: Result<AuthSession?, AppError> = .success(nil)
-    private(set) var restoreCount = 0
-    var signInResult: Result<AuthSession, AppError> = .success(TestFixtures.session)
-    var signUpOutcome: SignUpOutcome = .signedUp
-    var signUpError: AppError?
-    var confirmError: AppError?
-    var resendError: AppError?
-    var signOutError: AppError?
-    private(set) var signInProviders: [AuthProvider] = []
-    private(set) var signUpRequests: [EmailCredentials] = []
-    private(set) var confirmations: [ConfirmationRequest] = []
-    private(set) var resendEmails: [String] = []
-    private(set) var signOutCount = 0
-
-    struct ConfirmationRequest: Equatable {
-        let email: String
-        let code: String
-    }
-
-    func restoreSession() async throws -> AuthSession? {
-        restoreCount += 1
-        await hold.wait()
-        return try restoreResult.get()
-    }
-
-    func signIn(with provider: AuthProvider) async throws -> AuthSession {
-        signInProviders.append(provider)
-        try await hold.waitOrThrow()
-        return try signInResult.get()
-    }
-
-    func signUp(email: String, password: String) async throws -> SignUpOutcome {
-        signUpRequests.append(EmailCredentials(email: email, password: password))
-        try await hold.waitOrThrow()
-        if let signUpError { throw signUpError }
-        return signUpOutcome
-    }
-
-    func confirmSignUp(email: String, code: String) async throws {
-        confirmations.append(ConfirmationRequest(email: email, code: code))
-        try await hold.waitOrThrow()
-        if let confirmError { throw confirmError }
-    }
-
-    func resendConfirmationCode(email: String) async throws {
-        resendEmails.append(email)
-        try await hold.waitOrThrow()
-        if let resendError { throw resendError }
-    }
-
-    func signOut() async throws {
-        signOutCount += 1
-        if let signOutError { throw signOutError }
-    }
+    var owedSignOuts: [String: Date] = [:]
+    func loadOwedSignOuts() -> [String: Date] { owedSignOuts }
+    func saveOwedSignOuts(_ owed: [String: Date]) { owedSignOuts = owed }
 }
 
 @MainActor
@@ -80,21 +22,51 @@ final class FakeIdentityProvider: IdentityProvider {
     }
 }
 
-/// Builds a controller with fakes wired in; returns the collaborators for assertions.
+/// What the session harnesses share: the controller and the held sleep its deadlines wait on.
 @MainActor
-struct SessionHarness {
+protocol SessionStand {
+    var controller: SessionController { get }
+    var deadline: HeldSleep { get }
+}
+
+extension SessionStand {
+    /// Lets the deadline of the attempt in flight pass, once its timer is waiting: released a turn early, a
+    /// timer that had not started its wait would never be let go.
+    func passTheDeadline(sourceLocation: SourceLocation = #_sourceLocation) async {
+        await settle(until: { !deadline.held.isEmpty }, sourceLocation: sourceLocation)
+        deadline.release()
+    }
+
+    /// Waits out whatever request has not ended yet, the ones queued behind it included.
+    func theRequestsEnd() async {
+        while let work = controller.flight?.work {
+            _ = await work.value
+            await Task.yield()
+        }
+    }
+}
+
+/// Builds a controller with fakes wired in; returns the collaborators for assertions. An attempt's deadline sleeps
+/// on `deadline`, which holds until a test lets it pass, and the pause between two mails is read from `clock`.
+@MainActor
+struct SessionHarness: SessionStand {
     let auth = FakeAuthService()
     let store = InMemorySessionStore()
     let logger = SpyLogger()
+    let deadline = HeldSleep()
+    let clock = DateClock()
     let errorCenter: ErrorCenter
     let controller: SessionController
 
     init() {
         errorCenter = ErrorCenter(logger: logger)
+        let deadline = deadline, clock = clock
         controller = SessionController(authService: auth,
                                        sessionStore: store,
                                        errorCenter: errorCenter,
-                                       logger: logger)
+                                       logger: logger,
+                                       sleep: { try await deadline.sleep(for: $0) },
+                                       now: { clock.now })
     }
 
     /// A second controller over the same doubles, for a test that seeds the store before the controller reads it.
@@ -102,7 +74,14 @@ struct SessionHarness {
         SessionController(authService: auth,
                           sessionStore: store,
                           errorCenter: errorCenter,
-                          logger: logger)
+                          logger: logger,
+                          sleep: { [deadline] in try await deadline.sleep(for: $0) },
+                          now: { [clock] in clock.now })
+    }
+
+    /// Moves the clock past the pause between two mails, so the next one may be asked for.
+    func passTheMailPause() {
+        clock.advance(by: AppConfig.Auth.mailPause)
     }
 }
 

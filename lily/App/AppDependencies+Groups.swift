@@ -25,6 +25,9 @@ struct GroupRepositories {
     /// Turns picked pictures, videos and files into drafts; the mock one also stands in for the pickers under
     /// `-mock-attachment-picker`.
     let mediaPreparer: any MediaPreparer
+    /// The folder `mediaPreparer` writes the files of unsent attachments into, which the root sweeps: the device's
+    /// for the remote set, one of its own for each mock world.
+    let unsentDirectory: URL
     /// Downloads attachment bytes from their presigned links; the mock one resolves the mock store's `mock://` URLs.
     let attachmentSession: URLSession
 
@@ -54,7 +57,8 @@ struct GroupRepositories {
                               RemoteRealtimeEndpointProvider(override: realtimeEndpoint, me: me)
                           },
                           attachmentUploader: URLSessionAttachmentUploader(logger: logger),
-                          mediaPreparer: DeviceMediaPreparer(logger: logger),
+                          mediaPreparer: DeviceMediaPreparer(directory: UnsentFiles.defaultDirectory, logger: logger),
+                          unsentDirectory: UnsentFiles.defaultDirectory,
                           attachmentSession: URLSession(configuration: .default))
     }
 }
@@ -110,9 +114,8 @@ struct GroupDependencies {
         self.inbox = inbox
         blocks = BlockListStore(repository: repositories.moderation, identity: identity, logger: logger)
         let chatHistory = InMemoryChatHistoryCache(activity: myGroups, logger: logger)
-        self.chatHistory = chatHistory
         let unreadCenter = UnreadCenter()
-        self.unreadCenter = unreadCenter
+        (self.chatHistory, self.unreadCenter) = (chatHistory, unreadCenter)
         let catchUp = ChatCatchUp(repository: repositories.chat, cache: chatHistory, logger: logger)
         self.catchUp = catchUp
         attachments = AttachmentDependencies(repositories: repositories, logger: logger)
@@ -136,13 +139,16 @@ struct GroupDependencies {
                                              groupRepository: repositories.groups,
                                              errorCenter: errorCenter,
                                              logger: logger)
+        // A room the caller is out of takes its unsent messages with it: their sends stop and their files go.
+        realtime.onRoomRemoved = { [outbox] groupID in outbox.discardAll(in: groupID) }
     }
 
     /// Everything here that holds state for the signed-in user; `SessionController` tells them when the session ends,
-    /// awaiting `sessionWillEnd` in this order: the loader ends its downloads before the cache sweeps.
+    /// awaiting `sessionWillEnd` in this order: the loader ends its downloads before the cache sweeps. The outbox
+    /// stops its uploads and drops its bubbles' files before the folder they lie in is swept.
     var sessionObservers: [any SessionObserver] {
-        [myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, unreadCenter, attachments.loader, attachments.cache, realtime,
-         tournamentPreloader, tournamentDetails]
+        [myGroups, me, inbox, blocks, chatHistory, catchUp, outbox, attachments.unsentFiles, unreadCenter, attachments.loader,
+         attachments.cache, realtime, tournamentPreloader, tournamentDetails]
     }
 }
 

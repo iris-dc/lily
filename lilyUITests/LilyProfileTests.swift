@@ -181,12 +181,12 @@ final class LilyProfileTests: LilyUITestCase {
         waitUntilHittableAndStill(apple)
         let restY = apple.frame.minY
         email.tap()
-        let field = app.textFields["auth-email"]
+        let field = app.textFields[AuthIDs.email]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         waitUntilHittableAndStill(field)
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the field brings the keyboard")
-        app.buttons["auth-back"].tap()
+        app.buttons[AuthIDs.back].tap()
         XCTAssertTrue(apple.waitForExistence(timeout: 5), "back to the providers")
         waitUntilHittableAndStill(apple)
         XCTAssertEqual(apple.frame.minY, restY, accuracy: 1, "the providers are where they were before the keyboard")
@@ -195,12 +195,12 @@ final class LilyProfileTests: LilyUITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         waitUntilHittableAndStill(field)
         enter("jane.doe@example.com", into: field)
-        enter("long-enough", into: app.secureTextFields["auth-password"])
-        app.buttons["auth-submit"].tap()
+        enter("long-enough", into: app.secureTextFields[AuthIDs.password])
+        app.buttons[AuthIDs.submit].tap()
 
         XCTAssertTrue(app.buttons["profile-settings"].waitForExistence(timeout: 10), "the stack is back on the root, signed in")
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["auth-email"].waitForNonExistence(timeout: 5), "the sign-in pages are gone")
+        XCTAssertTrue(app.textFields[AuthIDs.email].waitForNonExistence(timeout: 5), "the sign-in pages are gone")
     }
 
     /// Sign out at the end of Settings returns to the landing and forgets the session: the next way in is a guest's.

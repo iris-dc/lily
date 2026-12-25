@@ -30,4 +30,25 @@ struct CredentialsValidatorTests {
         #expect(CredentialsValidator.isValidPassword(String(repeating: "x", count: minimum)))
         #expect(!CredentialsValidator.isValidPassword(String(repeating: "x", count: minimum - 1)))
     }
+
+    /// What the pool refuses whatever its policy: white space at either end (inside is fine) and more than its
+    /// longest password, counted in UTF-16 units.
+    @Test func aPasswordThePoolWouldRefuseUnseenIsRefusedHere() {
+        let longest = AppConfig.Auth.maximumPasswordLength
+        #expect(CredentialsValidator.isValidPassword("with a space inside"))
+        #expect(CredentialsValidator.passwordFault(in: "trailing-space ") == .edgeWhitespace)
+        #expect(CredentialsValidator.passwordFault(in: " leading-space") == .edgeWhitespace)
+        #expect(CredentialsValidator.passwordFault(in: "a-tab-at-the-end\t") == .edgeWhitespace)
+        #expect(CredentialsValidator.passwordFault(in: "a-line-end-at-the-end\r\n") == .edgeWhitespace)
+        #expect(CredentialsValidator.passwordFault(in: "\u{0B}a-vertical-tab-first") == .edgeWhitespace)
+        // The pool reads white space the ASCII way: any other character may begin or end a password.
+        #expect(CredentialsValidator.passwordFault(in: "a-no-break-space-last\u{00A0}") == nil)
+        #expect(CredentialsValidator.passwordFault(in: "\u{2003}an-em-space-first") == nil)
+        #expect(CredentialsValidator.isValidPassword(String(repeating: "x", count: longest)))
+        #expect(CredentialsValidator.passwordFault(in: String(repeating: "x", count: longest + 1)) == .tooLong)
+        #expect(CredentialsValidator.passwordFault(in: String(repeating: "😀", count: longest / 2 + 1)) == .tooLong,
+                "an emoji is two units on the wire")
+        #expect(CredentialsValidator.passwordFault(in: "") == .tooShort)
+        #expect(CredentialsValidator.passwordFault(in: "short") == .tooShort)
+    }
 }

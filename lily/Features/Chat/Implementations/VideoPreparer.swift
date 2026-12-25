@@ -2,7 +2,8 @@ import AVFoundation
 import Foundation
 
 /// Videos for upload: the clip is exported at `videoExportPreset` (720p H.264 in an MP4, so a 4K recording leaves the
-/// device at a size the caps allow and every video is `video/mp4`), a frame at `videoThumbnailTime` becomes the
+/// device at a size the caps allow and every video is `video/mp4`) through the system's sharing filter (the spot it
+/// was shot at stays behind, as a picture's does), a frame at `videoThumbnailTime` becomes the
 /// thumbnail through the image path when one can be made (the API takes a draft without one), and duration and
 /// dimensions ride along as hints. A clip longer than `videoMaxDurationSeconds` is refused before any work; an export
 /// over `videoMaxBytes`, or any step that fails after the export, deletes the file before it refuses, so no clip stays
@@ -126,6 +127,8 @@ nonisolated enum VideoEncoding {
             throw AppError.attachmentTypeNotAllowed
         }
         session.shouldOptimizeForNetworkUse = true
+        // Every member of the room downloads the file: where and on what the clip was shot is not theirs to read.
+        session.metadataItemFilter = .forSharing()
         try? FileManager.default.removeItem(at: url)
         do {
             try await session.export(to: url, as: .mp4)

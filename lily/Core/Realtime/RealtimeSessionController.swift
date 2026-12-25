@@ -68,6 +68,9 @@ final class RealtimeSessionController: SessionObserver {
     /// Bumped on a session's or a pack's row that arrives for a room that is not open, so the coaches' lists and the
     /// packs read again without waiting; handed over once the coaches' collaborators exist, which is after this.
     var coachChanges: ChangeTracker?
+    /// Told the id of every room that is removed here, so what else is kept for it (its unsent messages) goes with
+    /// it; handed over once the chat's collaborators exist.
+    var onRoomRemoved: ((String) -> Void)?
     let groupRepository: any GroupRepository
     let errorCenter: ErrorCenter
     let logger: any Logging

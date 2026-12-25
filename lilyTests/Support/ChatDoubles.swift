@@ -33,6 +33,8 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
     /// Runs at the start of every request, so a test can look at other collaborators at that moment.
     var onRequest: () -> Void = {}
     let hold = RequestHold()
+    /// Parks ticket requests alone, each recorded before it waits.
+    let ticketHold = RequestHold()
     /// The poll and pin routes' answers and calls (`ChatPollDoubles.swift`).
     let polls = FakePollRoutes()
     private(set) var newestGroupIDs: [String] = []
@@ -89,6 +91,7 @@ final class FakeChatRepository: ChatRepository, HoldsRequests {
 
     func requestUpload(groupID: String, _ request: UploadRequestPayload) async throws -> UploadTicket {
         uploadRequests.append((groupID, request))
+        try await ticketHold.waitOrThrow()
         if let uploadError { throw uploadError }
         ticketSequence += 1
         return .fixture(attachmentID: "att-\(ticketSequence)", thumbnail: request.thumbnail != nil)

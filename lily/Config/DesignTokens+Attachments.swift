@@ -13,6 +13,7 @@ nonisolated extension DesignTokens.Symbols {
     static let videoPlaceholder = "film"
     /// The X on a picked picture in the strip.
     static let remove = "xmark.circle.fill"
+    static let stopUpload = "stop.circle"
     /// Sharing the full picture from the viewer.
     static let share = "square.and.arrow.up"
     /// On a file card whose bytes are not on the device yet.

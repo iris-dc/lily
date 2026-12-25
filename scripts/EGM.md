@@ -5,7 +5,7 @@ Source: `scripts/`
 ## Overview
 
 Three standalone scripts and the unittest of one of them, with no package manifest. `ci.sh` (bash) is the one entry point for local runs and GitHub
-Actions: lint, build, unit, UI and iPad UI stages over the `lily` scheme, with the UI test classes split into nine
+Actions: lint, build, unit, UI and iPad UI stages over the `lily` scheme, with the UI test classes split into ten
 shards that CI runs from archived build-for-testing products, an unsigned Release build for the simulator platform
 (`release-build`, inside `all` and CI's first job, so a `#if DEBUG`-only symbol used from release code fails the gate
 instead of an archive) and the Release archive for a device
@@ -32,7 +32,7 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 | `build-and-unit` | `run_lint`, `run_xcodebuild build build-for-testing`, `run_unit_tests test-without-building` |
 | `archive-products` | `tar -czf "$PRODUCTS_ARCHIVE"` of `$PRODUCTS_DIR/Debug-iphonesimulator` and `*.xctestrun` (`COPYFILE_DISABLE=1`) |
 | `restore-products` | `mkdir -p "$PRODUCTS_DIR"`, `tar -xzf "$PRODUCTS_ARCHIVE" -C "$PRODUCTS_DIR"` |
-| `ui-shard <1..9 or ipad>` | `use_software_keyboard`, then `run_prebuilt_tests` on the shard's classes, or on `LilyIPadTests` for `ipad` |
+| `ui-shard <1..10 or ipad>` | `use_software_keyboard`, then `run_prebuilt_tests` on the shard's classes, or on `LilyIPadTests` for `ipad` |
 | `release-build` | `run_release_build`: `build -configuration Release -destination 'generic/platform=iOS Simulator'` through `run_logged` (unsigned; no simulator runtime needed) |
 | `release-archive <build-number>` | `run_release_archive`: refuses a missing or non-integer argument (usage line, `exit 2`); `xcodebuild archive -scheme lily -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" -derivedDataPath "$DERIVED_DATA" -allowProvisioningUpdates CURRENT_PROJECT_VERSION=<n>` through `xcodebuild_logged` (no `CODE_SIGNING_ALLOWED=NO`); fails unless the archive's `CFBundleVersion` equals `<n>` |
 | `all` | `run_lint`, build-for-testing, then unit as `test-without-building`, `run_release_build`, then ui and ui-ipad as `test-without-building` |
@@ -51,12 +51,16 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
   `WARM_UP_TEST_SECONDS=300`, `APP_FOLDER="lily"`, `PRIVACY_MANIFEST="lily/PrivacyInfo.xcprivacy"`, `CONSOLE_FILTER`
   (the `grep -E` shown on the console:
   `error:|/lily/.*: warning:|Test Suite .* (passed|failed)|Test Case .* (passed|failed)|Executed|Test case .* (passed|failed)|\*\* .* (SUCCEEDED|FAILED) \*\*`).
-- `UI_SHARDS` (`scripts/ci.sh:UI_SHARDS`), nine entries: 1 `LilyChatTests LilyPeopleTests`;
-  2 `LilyTournamentTests LilyGroupChatTests`; 3 `LilyEventEditTests LilySignInTests LilyLanguageTests`;
-  4 `LilySmokeTests LilySettingsTests`; 5 `LilyGroupsTests LilyProfileTests LilyCoachReviewTests`;
-  6 `LilyCoachSetupTests LilyPremiumTests` (`LilyPremiumTests` since 2026-12-19, iskra Premium's six walks over
-  the mock store; `LilyCoachSetupTests` alone before); 7 `LilyCoachingTests LilyDiscoverTests`; 8 `LilyCoachSessionsTests LilyCoachesTests`;
-  9 `LilyCoachBookingTests LilyRosterTests LilyStateTests` (the placement is by measured running time, at most
+- `UI_SHARDS` (`scripts/ci.sh:UI_SHARDS`), ten entries since 2026-12-24 (the nine of 2026-12-18 had grown:
+  `LilySignInTests` to 11.5 Mac minutes, `LilyCoachSetupTests` to 17 walks, and `LilyPremiumTests` had joined
+  its shard untimed; a tenth shard and a regrouping keep each under the limit with room to grow):
+  1 `LilyChatTests LilyStateTests`; 2 `LilyTournamentTests LilyGroupChatTests`; 3 `LilySignInTests
+  LilyPremiumTests`; 4 `LilySmokeTests LilyPeopleTests`; 5 `LilyEventEditTests LilyProfileTests`;
+  6 `LilyCoachSetupTests`; 7 `LilyCoachingTests LilyDiscoverTests LilyLanguageTests`; 8 `LilyCoachSessionsTests
+  LilyRosterTests LilyCoachReviewTests`; 9 `LilyCoachBookingTests LilySettingsTests`; 10 `LilyCoachesTests
+  LilyGroupsTests`. The minutes behind the grouping, and which of them were measured when, are in
+  `docs/notes/build-test-and-simulator.md` (2026-12-24, the third look)
+  (the placement is by measured running time, at most
   about 18 minutes of tests a shard on a Mac; the array is the truth, and `check_ui_shards` holds every class to
   exactly one entry). The six classes of the coaches feature:
   `LilyCoachesTests` (since 2026-12-06, the Coaches tab's class), `LilyCoachBookingTests` (since 2026-12-07,
@@ -124,7 +128,7 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 - Every UI test class found by `ui_test_classes` except `LilyIPadTests` must be in exactly one `UI_SHARDS` entry
   (`lilyUITests/<class> is in <n> UI shards; it must be in exactly one UI_SHARDS entry of scripts/ci.sh`); every name
   in `UI_SHARDS` must be declared under `lilyUITests/`; `LilyIPadTests` must be declared and in no shard;
-  `.github/workflows/ci.yml` must contain `shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, ipad]` (`scripts/ci.sh:check_ui_shards`).
+  `.github/workflows/ci.yml` must contain `shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ipad]` (`scripts/ci.sh:check_ui_shards`).
 - A test action passes only if its log matches `Test [Cc]ase '.*' passed|Test run with [1-9][0-9]* tests? in .* passed`;
   otherwise `exit 1` with `every test was skipped` or `no tests were executed` (`scripts/ci.sh:require_executed_tests`).
   `check_executed_tests_gate` self-tests the gate and `report_retried_tests` on six fixture logs, and
@@ -134,7 +138,7 @@ catalogs against every `localized("...")` call site under `lily/` and the projec
 - `swiftlint` must be installed and, when `SWIFTLINT_VERSION` is set, `swiftlint version` must equal it; the script
   runs under `set -euo pipefail`, so one violation of `swiftlint --strict` fails `lint` (`scripts/ci.sh:require_swiftlint`).
 - A `ui-shard` run needs a `*.xctestrun` directly under `$PRODUCTS_DIR` (`scripts/ci.sh:run_prebuilt_tests`); `SHARD`
-  must be `ipad` or an integer in `1..9`, else `exit 2` (`scripts/ci.sh:ui_shard_only_testing`). A non-zero xcodebuild
+  must be `ipad` or an integer in `1..10`, else `exit 2` (`scripts/ci.sh:ui_shard_only_testing`). A non-zero xcodebuild
   exit aborts the script with that code after printing the log's last 40 lines (`scripts/ci.sh:xcodebuild_logged`).
 - `release-archive` needs an integer build number, else `exit 2` with its usage line; it fails (`exit 1`) when the
   archive's `CFBundleVersion` differs from the number (`scripts/ci.sh:run_release_archive`).

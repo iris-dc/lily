@@ -32,6 +32,14 @@ the aurora's cell roles and per-cell intensities (see [Effects](../Effects/EGM.m
     (`.body`, semibold; the name line of a row, tile or card over a caption), `caption`
     (`.footnote`, medium), `codeDigit` (`.title2`, semibold; a digit in a one-time code's box, `CodeBoxesField`,
     2026-12-03). (`glyph`, the `.title3` symbol in a `GlassGlyph`, removed 2026-11-06 with that view.)
+  - `caption(ofSize: CGFloat)` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.Fonts.caption(ofSize:)`] =
+    `.system(size: size, weight: .medium, design: .default)`, the caption at a fixed point size whatever the type
+    size, for a line that steps down to fit, and `captionPointSize(at: DynamicTypeSize) -> CGFloat`
+    [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.Fonts.captionPointSize(at:)`], the point size `caption` is set
+    at for a reader's type size (`UIFont.preferredFont(forTextStyle: .footnote, compatibleWith:)` with that
+    size's content size category: 13 at the default, 19 at the largest size short of the accessibility ones).
+    Both 2026-12-24, for `PasswordRuleRow` (`docs/egm/lily/Features/SignIn/Views/EGM.md`), which starts from the
+    one and stops at a floor of its own.
   - `sportGlyph(size: CGFloat)` [`lily/Core/UI/Theme/LilyTheme.swift:LilyTheme.Fonts.sportGlyph(size:)`] =
     `.system(size: size * DesignTokens.Layout.sportGlyphFraction, weight: .semibold)`, a sport's glyph inside its
     filled mark of `size` points (`AvatarCircle` with the `.sport` tint, `EventTypeChip`).

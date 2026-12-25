@@ -7505,7 +7505,7 @@ anyone signed in but the coach (`CoachHero.reportingPhoto(_:)`), and the viewer 
 - On screen (2026-12-14, after the judges looked; `./scripts/ci.sh ui`); this entry names what the walks look at
   and records no run of them. A card control's accessibility frame is its 44 pt tap room, not the capsule or the
   circle as drawn, so a walk reads the drawn control from the label element inside it:
-  `drawnFrame(ofCardControl:)` and `tapJustOver(cardControl:by:)`
+  `drawnFrame(ofCardControl:)` (renamed `drawnFrame(ofRoomedControl:)` 2026-12-24) and `tapJustOver(cardControl:by:)`
   (`lilyUITests/LilyUITestCase+CardControls.swift`), which the two card walks measure by
   (`lilyUITests/LilyCoachBookingTests+Cards.swift`, `lilyUITests/LilyCoachingTests+Cards.swift`). One walk is
   new: `LilyCoachingTests.testTheCoachProfilesSearchReadsTheAreaThatIsSet`

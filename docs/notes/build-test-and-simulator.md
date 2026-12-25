@@ -784,7 +784,7 @@ entry. Verification: the round's gate of 2026-12-15, recorded in `build-test-and
   element in the whole of its 44 pt room (`CardButtonStyle`), while its capsule is 32 pt high. A walk that
   compares two capsules' heights, their gap or their distance from the card's edge by `element.frame` measures
   the rooms, not what is drawn. `LilyUITestCase+CardControls.swift` reads the drawn
-  control from the label element inside it: `drawnFrame(ofCardControl:)` (the child whose label is the
+  control from the label element inside it: `drawnFrame(ofCardControl:)` (renamed `drawnFrame(ofRoomedControl:)` 2026-12-24) (the child whose label is the
   control's, which has the capsule's or the circle's frame) and `tapJustOver(cardControl:by:)` (a tap a given
   distance over the drawn capsule, at its middle: beside the capsule and inside its room). The card walks
   (`LilyCoachingTests+Cards`, `LilyCoachBookingTests+Cards`) measure gaps, one height and the circle's edge
@@ -1075,3 +1075,595 @@ the merge gate of 2026-12-18.
   Mac minutes and tests: 1 16 (29), 2 16 (24), 3 16 (30), 4 18 (38), 5 17 (27), 6 15 (15), 7 16 (19), 8 17
   (30), 9 16 (23), 235 walks in all; the iPad's 15 in 7 minutes. The minutes are with three lanes side by
   side, so a shard alone is shorter; none has run on the GitHub runner yet.
+
+## 2026-12-23: the unit tests' host stands empty (review finding LT2-13), and the simulator service lost a fourth time
+
+**What was wrong.** `lilyTests` is hosted: the tests run inside `lily.app` (`TEST_HOST`), and nothing in the app
+knew it was a host. `LilyApp` built the real composition root, `AppRootView` restored the session and ran
+`ShellSync`, all beside the suites in the same process. The local scheme hands the Run action's arguments to the
+Test action (Xcode's default, `shouldUseLaunchSchemeArgsEnv`), and on this Mac those are `-api-base-url
+https://api.iskra.red`, so every `ci.sh unit`, `build-and-unit` and `all` here talked to production: the unit logs
+of 2026-12-20 and 2026-12-22 show, before the first suite, `[network] API base URL overridden:
+https://api.iskra.red`, the cached mock session dropped by the real pool, `DELETE /api/me/devices/<token> failed
+with status 401` and three lists read (on the 20th `Discover loaded 7 groups`, `Loaded 2 tournaments`, `Loaded 21
+events`). The override line is in 21 logs of unit runs under `build/results/`, the oldest of 2026-11-19. On CI
+the autocreated scheme has no argument, so the host there presumably called `http://localhost:8080` and failed
+quietly (no runner log was read).
+
+**What the host does now.** In a process XCTest loaded a test bundle into, `LilyApp` builds no `AppDependencies`
+and its one window shows a clear view. The mark is `XCTestConfigurationFilePath` in the environment
+(`AppConfig.TestHost.isHosting()`, `lily/Config/AppConfig+TestHost.swift`), which XCTest sets in the host of a
+unit-test bundle and nowhere else: the app a UI test launches is given what the `.xctestrun` lists under
+`UITargetAppEnvironmentVariables` (the build paths, `XCODE_SCHEME_NAME`, `XCODE_TEST_PLAN_NAME`) and what the
+test passes itself, and the mark is not among them, so it builds its root as before. It is judged in every configuration: outside a test run nothing sets the variable (changed 2026-12-24: in debug builds alone; a release build has no such branch, see the entry of that date at the end). What stays as
+it was for the hosted suites: the scene is still a `WindowGroup`, so `UIApplication.shared.connectedScenes` holds
+the `UIWindowScene` they stand their windows in (`ShareStageStand`, `CoachesRootHost`, `AppRootStaysHostedTests`,
+`CardsSettleTests` and the others), and UIKit's animations, frozen by the delegate at launch, come back after the
+placeholder's first frame as they did after the root's. What is gone from the host: the session restore, every
+load, Amplify, the aurora's 30 fps redraw under the suites, and the host's own `AppLocale.set` (the process-wide
+locale stays at the system's until a suite builds a root, which sets it as before). The local scheme is untouched
+and may keep its argument: an empty host reads no argument.
+
+**The test.** `lilyTests/App/LilyAppHostTests`: `theTestHostBuildsNoCompositionRoot` reads the mark from the
+process's own environment and asserts that a `LilyApp` made there holds no root (it fails if the property goes
+back to an unconditional `makeDefault()`); `aProcessHostsTheTestsOnlyUnderXCTestsMark` pins the rule both ways on
+given environments. The other direction on the real app, a process without the mark building its root, is every
+UI test's launch.
+
+**What to grep after a unit run.** `grep -c "API base URL overridden" build/results/unit-tests.log` must print 0,
+and no `[network]`, `[auth] Cached session` or `Loaded N events` line may stand before the first suite. Lines of
+those categories later in the log are the suites' own roots over mocks (`makeMockDependencies` logs through
+`OSLogLogger`).
+
+**Not run when written (run the same day after the reboot: the last paragraph of this section).** The simulator service was lost again before the first run (2026-12-23 08:58, the Mac up 2 days
+17 hours): `xcrun simctl list` answers "CoreSimulatorService connection became invalid" inside and outside the
+command sandbox, launchd logs a libxpc assertion and then `failed lookup: name =
+com.apple.CoreSimulator.CoreSimulatorService ... error = 3`, with XPC bundles `tainted with reason "missing
+root"`, the state of 2026-12-12, 12-16 and 12-20. The service's process is still listed and simulator processes
+still run; no new connection reaches it. Only a reboot clears it; the service was not touched. Checked without a
+simulator: `./scripts/ci.sh lint` passes, and `xcodebuild build-for-testing -destination 'generic/platform=iOS
+Simulator' -IDEBuildingContinueBuildingAfterErrors=YES` compiled the three targets (the recipe of 2026-12-12;
+its one error is the asset catalog's "No available simulator runtimes", its warnings the three `init(frame:)`
+deprecations in `lilyTests` that every test build prints, none under `lily/lily/`). So the change compiles and
+lints; the unit run, the grep above and one UI launch (the landing test, to see the app a UI test starts still
+builds its root) are owed after the reboot (all three done 2026-12-23, below).
+
+**A unit test that imports a package the test target does not link (2026-12-23, the password reset's step; review
+findings LG1-07 and LT1-02).** `lilyTests/Auth/AmplifyErrorMappingTests.swift` is the first test file that says
+`import Amplify` and `import AWSCognitoAuthPlugin`. `lilyTests` has no package product of its own
+(`packageProductDependencies` is empty for it in the project file) and needs none: the packages' `.swiftmodule`s
+stand in the build products folder beside the app, so the import compiles, and the bundle is linked against the
+app it is hosted in (`lily.debug.dylib` in a Debug build), which carries Amplify's symbols because the app links
+the packages statically and exports them. Checked with the simulator service still down, by the compile check
+with no device (the recipe of 2026-12-12): the test bundle links for arm64 and x86_64; `nm -u` on the linked
+bundle leaves `Amplify.AuthError`'s and `AWSCognitoAuthError`'s metadata and `AuthCodeDeliveryDetails.init` to
+its host, and `nm -gU` on `lily.debug.dylib` shows each of them exported
+(`~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/fix/y2-proofs/
+compile-check-errors-and-warnings.txt`). What that does not show is the bundle loading them at run time, and
+whether CI's archived products behave the same: the first unit run after the reboot, and the next CI run, do
+(the unit run did, 2026-12-23: `AmplifyErrorMappingTests` loaded and passed in the hosted run; CI's is still to come).
+If either refuses, the fallback is in LT1-02's entry: read Amplify's errors into a neutral value in
+`AmplifyCognitoClient.swift` and test the table over that. The step's other checks were the same two as Y1's:
+`./scripts/ci.sh lint` passes, and the compile check's one error is the asset catalog's, with no warning under
+`lily/lily/` and none from a file of the step; its 81 new test functions are **not run** (run and green
+2026-12-23 after the reboot, below).
+
+**Eight more sign-in walks, unrun when written (27 of 27 green after the reboot, below), and two walks that no longer read "half" from the sign-in form (2026-12-23, the
+password reset's screens; the why in `auth-and-backend.md`, same date).** `LilySignInTests` holds 27 tests where
+it held 19: five in `LilySignInTests+Reset.swift`, three in `LilySignInTests+ExistingAccount.swift` (deleted
+2026-12-24 with the claim path; `LilySignInTests+TakenAddress.swift` holds two), every one
+`@objc` as a test in an extension must be. The class stays in its shard (`LilyEventEditTests LilySignInTests
+LilyLanguageTests`); the eight launch the app once or twice each and wait on a mock that answers in 0.9 s per
+call, so the shard's time grows and is owed a measurement on a Mac and on the runner before the next merge to
+`main`. Two of the older walks changed with the form: the sign-in step carries a second text action and by
+arithmetic no longer fits the half sheet in English, so `testTheEmailFormKeepsTheTitleWhereTheSheetHadIt`
+compares the titles by their distance from the bar's button, and `testTheSignUpFormRestsWhereAllOfItShows` reads
+the half sheet's row from the options' Close before the push. One more leans on a margin that shrank:
+`testTheSheetGrowsOnceForTheKeyboardAndStaysThroughTheFocusChanges` asks the title to rise more than 250 pt
+from rest to the large detent; by the detents measured on the iPhone 17 Pro on 2026-12-05 (778 pt whole, 435.67
+half) that rise was 342 pt and should be 281 pt now. Lessons kept for
+whoever writes the next walk on this form: a popup is found by its title through `labelled(_:)` and, held by
+`-hold-popups`, is replaced by the next refusal, so two refusals in a row need no dismissal; the popup covers
+the sheet's bar while it is held, so a walk that needs Back after a refusal does not hold it; the code's
+boxes answer to `replaceText(in:with:)` (their value is the digits). Checked without a simulator, as the two
+entries above: `./scripts/ci.sh lint` passes and the compile check with no device compiled and linked the three
+targets, its one error the asset catalog's. **Not one of the walks has run**, the two changed ones included
+(all 27 ran and passed 2026-12-23 after the reboot, the next paragraph).
+
+**The runs after the reboot (2026-12-23, 11:39 to 13:10, the tree of the three entries above, nothing committed).**
+The owner rebooted the Mac and the four simulators came back (`p2-a`, `p2-b`, `p2-c`, `p2-ipad`, iOS 26.5).
+Everything ran on `p2-a` through `XCODEBUILD_DESTINATION="platform=iOS Simulator,id=<udid>"` (`ci.sh` looks for a
+device whose name starts with "iPhone", and this Mac's are named `p2-*`), in the foreground under `caffeinate
+-dims`, while another agent's Gradle builds kept the load between 4 and 20 (each UI run waited for a one-minute
+load of 6 or less).
+`./scripts/ci.sh lint`: OK. `./scripts/ci.sh unit`: **5,778 tests in 800 suites passed** (204.5 s, with the load
+near 100 as it ran), the number the three steps expected, at the first run with nothing changed. No warning
+under `lily/lily/`; the three under `lilyTests` are the `init(frame:)` deprecations of `ShareDoubles.swift` and
+`TabBarFadeTests.swift` that the gate of 2026-12-22 printed too.
+The host stands empty (LT2-13): `grep -c "API base URL overridden" build/results/unit-tests.log` prints 0; before
+the first suite (`Test run started`, line 27,377 of the log) there is no `[network]`, `[auth]`, `[groups]`,
+`[events]` or `[tournaments]` line, and the host app wrote two lines in all, both the system's (`[General] Failed
+to send CA Event for app launch measurements`); in the whole log no `failed with status 401` and no
+`localhost:8080`, and the 77 lines that name `api.iskra.red` are arguments of the link-parsing suites.
+`theTestHostBuildsNoCompositionRoot` passed, so XCTest does set `XCTestConfigurationFilePath` in the host under
+Xcode 26.6, and `AmplifyErrorMappingTests` loaded Amplify's symbols from the host at run time.
+The other direction: `LilySmokeTests.testPrimaryActionReachesExploreFeed` passed (10.9 s), so the app a UI test
+launches builds its root.
+`LilySignInTests`: **27 of 27 passed** in 636.9 s at the first run, the eight new walks and the two changed ones
+among them, nothing changed for it; and the three other walks that drive the same form passed
+(`LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet`,
+`LilyPremiumTests.testSubscribingOnTheWelcomeOfferEndsWithItsWelcome` and
+`testARegistrationIsFollowedByTheWelcomeOfferOnce`). The class took 418 s for its 19 tests on 2026-12-08 and 7.1 minutes in the
+gate of 2026-12-18; at 10.6 minutes its shard (`LilyEventEditTests LilySignInTests LilyLanguageTests`, 16 Mac
+minutes on 2026-12-18) stands near 19.5, over the 18 the rule names: **owed before the next merge to `main`**,
+a regrouping from a gate that times every class. (Regrouped 2026-12-24, the section of that date: the class
+at 11.7 minutes, shard 3 `LilySignInTests LilyGroupChatTests`; a gate that times every class is still owed.)
+Logs under `build/results/`: `y3v-lint.log`, `y3v-unit.log` and `y3v-unit-tests.log` (the whole unit log),
+`y3v-ui-smoke.log`, `y3v-ui-signin-1.log`, `y3v-ui-other-forms.log`, `y3v-shots-<variant>.log`, `y3v-film-*.log`,
+`y3v-ui-after-delete.log`.
+
+**Lessons of those runs (2026-12-23).**
+- **A foreground command is moved to the background after three minutes by the agent's shell**, whatever
+  timeout it was given, and goes on running; a second command started meanwhile would be a second `xcodebuild`
+  on the device. Wait for it (`pgrep -f` on its script in a short loop) before anything else that builds.
+- **The accessibility tree answers where a sheet will stand, not where it is.** A walk that read the title's row
+  every 230 ms through the push of the email form got the end value at the first read
+  (`fix/y3-shots/film/push-samples.txt` under `~/.claude/projects/-Users-makshr-lily/reviews/2026-12-22-deep-review/`):
+  frames read through XCUITest give a move's distance and say nothing of how it was travelled. The sampling
+  walks of `LilySignInTests` (`sampleTitleRows`) catch a sheet that rests somewhere else for a while, not a step.
+- **A sheet's travel is read from the film by a column of pixels.** `fix/y3v-proofs/sheet-top.py` in that folder
+  takes a 6 px column 19 to 21 pt in from the left edge of every stored frame of a move (`ffmpeg select=between(n,
+  a, b), crop, format=gray` to raw bytes, no numpy needed) and finds the first row from the top where twelve
+  pixels in a row are brighter than the dimmed screen behind the sheet: the sheet's top edge to a third of a
+  point, a line per change. It is what showed the step in the sign-in sheet (`auth-and-backend.md`, same date):
+  consecutive stored frames 6 to 7 ms apart with the edge 59 pt apart, which no strip of frames a tenth of a
+  second apart can tell from a fast glide.
+- **`fps=10` on a `simctl` recording lost the film's last third.** The recording's clock jumped backwards once
+  (the note of 2026-10-22), and the `fps` filter then dropped every frame after the jump: the strip ended on
+  the home screen while the walk had fifteen more seconds. Cut by stored frame: `select='eq(n\,a)+eq(n\,b)'`
+  with `-fps_mode passthrough`, the frames chosen a tenth of a second apart from a list of each stored frame's
+  time made monotone across the jump (`fix/y3v-proofs/film-frames.py`, `cut-film.py`).
+- **A capture walk that measures as it shoots.** The throwaway walk wrote the frames of the form's elements and
+  the keyboard beside each shot (`measurements.txt` per variant). It is how "Back to sign in" was found at the
+  keyboard's edge without anyone reading a picture. The keyboard element's frame leaves its Passwords bar out:
+  the bar is drawn about 42 pt above the frame's top, so an element can be "above the keyboard" by its frame
+  and behind the bar on the screen (the sign-in step's "New here? Create an account", `auth-and-backend.md`).
+- The throwaway walk was deleted, `ci.sh lint` passed again, `p2-a` was shut down and booted, and a run naming
+  the three deleted tests beside two real ones executed the two alone; the built UI bundle no longer holds
+  their names (`strings ... | grep -c testShootTheResetSteps` prints 0).
+
+**The runs of the reset's rework (2026-12-23, 16:40 to 18:15, the tree of the entries above plus the owner's
+decision on "Forgot password?" and the `EVENT_LIMIT` refusal; nothing committed).** What changed is in
+`auth-and-backend.md` ("The owner's decision") and `events.md`, same date.
+`./scripts/ci.sh lint`: OK (after one failure: `ErrorMessageMapper.message(for:)` stood at 41 lines with the
+new case; it is at the limit of 40 now). `./scripts/ci.sh unit` on `p2-a`: **5,789 tests in 802 suites passed**
+(203.8 s), no warning under `lily/`; the first run failed one test, the count of the backend's codes
+(`BackendErrorCodeTests`, 97 to 98), and the last one followed the only later change, the width
+`PasswordRuleRowTests` lays the rule's line out in (327 pt, the column of a phone 375 pt wide).
+UI on `p2-a`, each run one `xcodebuild test` started by a script that waits for a load of 6 or less: the whole
+`LilySignInTests`, **28 of 28 passed** in 649.9 s (the eight walks of the reset, the new
+`testForgotPasswordStandsOnTheRulesLineAndATapUnderItsWordsIsItsOwn`, and
+`testTheEmailFormKeepsTheTitleWhereTheSheetHadIt` and `testTheSignUpFormRestsWhereAllOfItShows` as they are at
+`0e042bd`); eleven walks of the other ways through the email form and through creating an event, **11 of 11
+passed** in 596.3 s (`LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet`, the two
+`LilyPremiumTests` walks named above, `LilySmokeTests.testCreatingAGameOpensItsDetailAndShowsItOnHome`,
+`LilyEventEditTests.testHostEditsTheirGameFromTheDetail`,
+`testCreatingAGameThatNeedsAtLeastSoManyCountsTowardsTheNumber` and
+`testCreatingAGameForAnyNumberShowsTheCountAlone`,
+`LilyGroupsTests.testGroupEventCreatedFromGroupShowsBadgeOnExplore` and
+`testCreatingAnEventInsideAGroupSkipsTheGroupStep`, and the two walks of a card's tap room,
+`LilyCoachingTests.testTheGapBetweenTwoAnswersIsTheCardsAndATapBesideOneIsItsOwn` and
+`LilyCoachSessionsTests.testACardOpensItsSessionAwayFromItsLinesAndATapBesideACapsuleIsTheCapsules`, because
+the room is a shared view now). No walk reaches `EVENT_LIMIT`: the mock world has no account with thirty
+games ahead; the refusal is pinned by unit tests. The capture walk ran in the five variants (the largest
+size twice, the lesson below), the film walk and the sampling walk once each; the file was deleted, lint passed again, `p2-a` was shut down and booted, and a run naming the three deleted
+tests beside four real ones executed the four. At 10.8 minutes `LilySignInTests` leaves its shard where the
+paragraph above put it: over 18 minutes, the regrouping still owed before the next merge to `main`.
+Logs under `build/results/`: `y3f-lint-1.log`, `y3f-lint-final.log`, `y3f-unit-1.log` to `y3f-unit-3.log`,
+`y3f-ui-signin-1.log`, `y3f-ui-signin-class.log`, `y3f-ui-others.log`, `y3f-shots-<variant>.log`,
+`y3f-film-push-and-reset.log`, `y3f-shots-film.log`, `y3f-ui-after-delete.log`.
+
+**Lessons of those runs (2026-12-23).**
+- **A tap on an element the keyboard covers types a key.** At the largest type size the reset step's submit
+  stood under the keyboard; XCUITest tapped its frame's middle, the keyboard took the tap, and the walk went on
+  without the popup it was there to shoot (the shot was the previous one again). A walk that taps a control on
+  a page with the keyboard up first drags the page until the control stands over the keyboard's frame, with
+  room for the bar over the keys (the capture walk's `tapOverTheKeyboard`, 50 pt).
+- **A button with a tap room reports the room.** `XCUIElement.frame` of a control drawn by `ControlTapRoom`
+  (a card's capsule, the text action on the password's rule line) is the 44 pt room, not the words or the
+  capsule; the drawn label is read with `drawnFrame(ofCardControl:)` (renamed `drawnFrame(ofRoomedControl:)` 2026-12-24). A walk that proves the room taps a
+  coordinate inside the room and outside the label (10 pt under the words) and waits for the action's effect.
+- **"Moves nothing" is a number from the film.** The accessibility frames were equal before and after the push
+  in the first capture too, with a 59 pt step between them; what shows a sheet that stands still is the row of
+  its top edge in every stored frame (`sheet-top.py`, the lesson above): 424.3 pt throughout, 3.3 pt off it at
+  most while a control is held. That lift is the system's (it is in both films, on the Email button and on the
+  back button alike), so a threshold for "no step" has to sit over it.
+- **The resting half sheet is drawn at 0.96, not laid out narrower.** Frames read at rest are 0.96 of the
+  layout's (a 354 pt column reads 340 pt wide, a 15.6 pt line 15.0 pt). A hosted layout test of something in
+  that sheet takes the window's width less the column's padding, not the drawn width.
+
+**The runs of the backend's window, the failed bubble's second upload and the `EVENT_LIMIT` sentence (2026-12-23,
+18:40 to 19:45, on the tree of the entries above; nothing committed).** What changed is in `events.md`,
+`tournaments.md` and `chat.md`, same date. All on `p2-a`, one `xcodebuild` at a time, each UI run started by the
+script that waits for a one-minute load of 6 or less (it waited once).
+`./scripts/ci.sh lint`: OK on the final tree (the first run named ten lines in the new test files, nine over 130
+columns and one tuple of three). `./scripts/ci.sh unit`: **5,853 tests in 809 suites passed** (203.0 s), 64 more
+than the run before; no warning under `lily/lily/`, and under `lilyTests` the `init(frame:)` deprecation of
+`TabBarFadeTests.swift` that every test build prints. The first run failed one older test and none of the new
+ones: `MockTournamentReplayTests.aRepeatedCreateWithOtherDetailsIsIdReused` made its draft against the real
+clock for a mock whose clock stands in January 2027, sixteen days on, and the mock now refuses a start more than
+a day back as the backend does; the draft is made against the mock's clock.
+UI: the event create and edit walks, **13 of 13 passed** in 704.1 s (the ten of `LilyEventEditTests`,
+`LilySmokeTests.testCreatingAGameOpensItsDetailAndShowsItOnHome`,
+`LilyGroupsTests.testGroupEventCreatedFromGroupShowsBadgeOnExplore` and
+`testCreatingAnEventInsideAGroupSkipsTheGroupStep`); the tournament walks over the bounded pickers, **4 of 4
+passed** in 214.7 s (`LilyTournamentTests.testCreatingATournamentFromExploreShowsItOnHome`,
+`testOrganizerSchedulesAMatchAndTheMatchShowsTheTime`, `testOrganizerStartsAndTheBracketShows`,
+`testJoiningATeamTournamentCreatesATeam`); the whole `LilyChatTests`, **25 of 25 passed** in 872.5 s. One line
+of app code changed after those (a match's time is no longer held to the picker's beginning, only to its end),
+and the match schedule walk passed again on the final tree (64.8 s). No walk was added: none picks a date two
+years ahead and none reaches a failed bubble.
+Logs under `build/results/`: `y3g-lint-1.log` to `y3g-lint-3.log`, `y3g-unit-1.log`, `y3g-unit-2.log` with
+`y3g-unit-2-tests.log` (the whole log of the final run), `y3g-ui-events.log`, `y3g-ui-tournaments.log`,
+`y3g-ui-chat.log`, `y3g-ui-match-schedule-final.log`, and the mutation check's `y3g-unit-mutated.log`.
+
+**Lessons of those runs (2026-12-23).**
+- **A test that indexes what a failure leaves short takes the whole run down.** A mutation check (seven rules
+  taken out at once, one unit run, the files put back from copies; `fix/y3g-proofs/mutate.py` and
+  `mutation-check.txt` under the review's folder) showed every rule noticed by its tests, and showed two of the
+  new chat tests crashing the host with "Index out of range" (`uploads[1]`, `sentDrafts[2]`) where they should
+  have failed: Swift Testing restarts the process and the totals come out partial (4,882 tests instead of
+  5,853). A test reads the last element, a `Set`, or `#require`s the count before it indexes.
+- **A fixture made against the real clock meets a mock whose clock is fixed.** `TournamentDraft.fixture()` and
+  `EventDraft.fixture()` default to `.now`; a mock built with `now: { fixed }` judges their dates against its
+  own clock now that the mocks hold instants to the backend's window. Pass the suite's clock to the fixture.
+- **A wait in the agent's shell is cut at three minutes too**, like a run: a loop that waits for a run to end
+  sleeps under 170 seconds a call.
+
+**The runs after the second judge (2026-12-23 19:47 to 21:25 and, after a network outage, 2026-12-24 from 08:49;
+the tree of the entries above with the popup's shrink taken back and the rule's line made to give way; nothing
+committed).** What changed is in `auth-and-backend.md` and `design-and-ui.md`, same dates. The captures, on
+`p2-a`, each one `xcodebuild test` or `test-without-building` started by a script that waits for a load of 6 or
+less (`fix/y3h-proofs/run-ui.sh` in the review folder): the popup at two sizes in two states (four runs); the
+rule row in seven languages at six sizes, before and after the change (two runs of 42 launches, 851 and 870 s);
+fifteen films of the push; the sign-up step and the date hints in two languages each. After the outage the tree
+was compiled and `PasswordRuleRowTests` run before anything else. The capture walk and a throwaway table test
+were deleted, lint passed, `p2-a` was shut down and booted.
+`./scripts/ci.sh lint`: OK after one failure (`multiline_parameters` on the new layout's method).
+`./scripts/ci.sh unit` on `p2-a`, after the lint and the device's reboot: **5,856 tests in 809 suites passed**
+(205.5 s), three more than Y3g's 5,853 (`PasswordRuleRowTests` has seven tests where it had four); no warning
+under `lily/`. The whole `LilySignInTests` on the final tree: **27 of 28 at the first run** (803.0 s);
+`testTheProvidersKeepTheirPlacesAfterTheKeyboardAndTheWayBack` failed on "Failed to get matching snapshots:
+Timed out while evaluating UI query" after the app had not come to idle for 60 s following a tap on the email
+field. Rerun at low load it passed, and again in a run of three, and twelve times of twelve repeated
+(`-test-iterations 12 -run-tests-until-failure`, 173.6 s): fourteen passes, the stall not seen again. The
+84 launches of the row's walk tap the same field with the same form and none stalled. Held to be the runner's
+(the kind of failure the rule above reruns once), but it is the first such stall of this class in this round.
+No other class was run: the popup is `0e042bd`'s again, so no screen but the email form changed.
+Logs under `build/results/`: `y3h-lint-1.log`, `y3h-lint-2.log`, `y3h-unit-1.log`, `y3h-ui-signin-class.log`,
+`y3h-ui-signin-rerun.log`, `y3h-ui-signin-rerun-2.log`, `y3h-ui-signin-repeat.log`, `y3h-popup-*.log`,
+`y3h-row-measure.log`, `y3h-row-measure-2.log`, `y3h-film-*.log`, `y3h-sign-up-*.log`, `y3h-dates-*.log`,
+`y3h-row-unit-*.log`, `y3h-row-table*.log`, `y3h-resume-compile.log`.
+
+**Lessons of those runs (2026-12-24).**
+- **An `HStack` short of room takes it from its most flexible child, and a text button is very flexible.** The
+  rule's line was meant to give way beside the action; the stack wrapped the action to two lines instead,
+  before the rule had given a point (a hosted layout test caught it: 38 pt where 18 were expected). The control
+  that must keep its width says so (`fixedSize()`); `layoutPriority` would have done as well.
+- **A hosted `sizeThatFits` that proposes no height measures a `frame(minHeight: 0)` at nothing.** The first
+  tests of the rule's row asked the hosting controller for its compressed height; under that proposal the line
+  button reported a height of 0, so "the rule, a gap, the action" was 12 pt short on both sides of the
+  comparison and passed. Propose room (a height of 10,000) and compare with what a plain text measures.
+- **`ViewThatFits` can measure "fits if one part gives way".** It compares ideal sizes, and a
+  `minimumScaleFactor` changes none; a one-child `Layout` that reports a share of its child's width as its
+  ideal width does (`GivingWay`), and the stack then hands the child whatever is left between that and its
+  whole width.
+- **A resting sheet's frames are 0.96 of its layout, the film's rows too.** Where the sheet rests 26.7 pt
+  taller than half, the bar's button and the sheet's edge in the film stand 25.6 pt higher. A reckoning from
+  frames to the sheet's own rule divides by the scale first (the email field's width at rest over its width in
+  the whole sheet).
+- **A film read by a column of pixels needs to know where there is no sheet.** On the landing the column is
+  bright from the first row looked at, which read as a sheet standing at 60 pt; that row is "no edge". A
+  whole sheet stands at 66.7 pt.
+- **A system date picker is walked by its identifiers.** The compact picker is a button "Date and Time Picker"
+  holding the date and the time; a tap on its first button opens the calendar, whose arrows are
+  `DatePicker.NextMonth` and `DatePicker.PreviousMonth` (disabled at the range's ends) and whose days are
+  buttons of about 43 by 46 pt, disabled outside the range. `datePickers.element(boundBy:)` did not give the
+  calendar's buttons; the days were found among the app's buttons by size and place.
+- **Swift written through an unquoted here-document loses its `$0`.** The shell put its own name there; the
+  walk's file is written with a quoted delimiter, or by the editor.
+
+## 2026-12-24: the reviews of the password reset (step Y4f1): a deadline in the tests, a rule read off a picture, the shards regrouped
+
+What changed is in `auth-and-backend.md`, same date. What the tests and the runs taught:
+
+- **A test that lets a held deadline pass must wait until the timer is waiting.** `SessionHarness` gives its
+  controller a `HeldSleep` for the step's deadline (`harness.deadline`) and a `DateClock` for the pause between
+  mails (`harness.clock`), so no test waits 20 s and none meets a real timer. The attempt reaches the fake
+  pool a turn before the deadline's timer has parked on the held sleep; a test that saw the call out and
+  released the sleep at once released nothing, the timer parked afterwards for good, and the test awaited an
+  answer that never came. One unit run hung on it for thirteen minutes
+  (`SessionControllerDeadlineTests.theNextAttemptWaitsForTheGivenUpOneToEnd`, a run that had passed minutes
+  before) and was killed. `SessionHarness.passTheDeadline()` now settles until a sleeper is held and then
+  releases it; the suites' own `started(_:_:)` waits for both. Forty repeats of the deadline, form, owed
+  sign-out and mock suites after it: 3,440 tests, no hang, no issue. The rule: an unbounded `await` in a test
+  needs everything it depends on observably in place first; `settle(until:)` is bounded, a task's value is not.
+- **A fake that must answer a cancelled call says so in one place.** `FakeAuthService.signIn` and `signUp`
+  went through `hold.waitOrThrow()`, which always throws for a cancelled caller, so a sign-in that lands after
+  it was given up could not be played; they go through the fake's own `held()` now, which honours
+  `answersCancelledCalls` like the code steps.
+- **Read a text off a picture when the question is whether it is whole.** A hosted `sizeThatFits` gives a
+  row's height, and a line cut with an ellipsis is as high as a whole one. `PasswordRuleRowInkTests` draws the
+  row with `ImageRenderer` at two pixels a point, with a clear box of the action's size in the action's
+  place, scans the alpha for the first and the last inked column, and compares that extent with the rule's
+  own words drawn alone at each size it may be set at. Two things it taught: (1) decide "one line or two"
+  from the same picture as the ink; a hosting controller and the renderer may choose differently at an exact
+  fit (English at XXL in a 272 pt column: 120.33 + 12 + 139.67 = 272.0), and mixing them reported a full-size
+  rule on "one line"; (2) `Font.system(size:)` does not follow the type size, so a caption stepped down in
+  whole points is set with it and the full size is read from `UIFont.preferredFont(forTextStyle:
+  .footnote, compatibleWith:)` for the reader's category. The table the test stands on is
+  `fix/y3-shots-4/rule-row-hosted-table.txt` in the review folder.
+- **`ViewThatFits` takes a `ForEach` as that many candidates.** The rule's sizes are a `ForEach` between the
+  full-size line and the stack; each is tried in order (the table shows 11 to 18 pt chosen by what fits).
+- **A row that is one text has no width of its own.** Rebuilt without its `HStack`, the rule row with no
+  action was a bare `Text`, and the fields' column centred it: the sign-up and the reset steps showed a
+  centred rule. No test saw it (heights again); the capture's first shot did. The row fills its width with
+  the rule leading, and the ink test asserts where the ink begins.
+- **SwiftLint, where this step met it.** `ErrorMessageMapper.message(for:)` stands at the 40-line body limit:
+  a new `AppError` case has to fit an arm's existing lines (the auth arm's fits two lines of 122 and 130
+  characters) or the function is split. `AppConfig.swift` stands at the 300-line file limit: the step's
+  constants are in `AppConfig+AuthSteps.swift`. A three-member tuple is refused (`large_tuple`): the last
+  mail asked for is a struct. A suite's nested harness counts toward the suite's 200 lines: it moved to an
+  extension of the suite.
+- **The mock's stalled code.** `AppConfig.Auth.mockStalledCode` ("999999") on either code step is never
+  answered, so a walk can meet the deadline without a launch argument:
+  `testACodeStepNeverAnsweredIsReleasedAtItsDeadlineWithAPopup` takes 52 s, 20 of them the deadline itself.
+  (Since the third look of the same day, below: the call is answered after 120 s as a lost connection and its
+  caller's cancellation does not end it, as a call Amplify has sent.)
+- **`tapOverTheKeyboard(_:)` is the base's** (`LilyUITestCase+Hittability.swift`): a control at the
+  keyboard's edge is dragged clear of it first; the two "Back to sign in" taps that aimed at the edge use it.
+- **The shards, regrouped (review C 9).** `LilySignInTests` holds 28 walks and took 699.8 s (11.7 Mac
+  minutes) alone on `p2-a`, and 688.8 s in the final run; with `LilyEventEditTests` (8.5) and `LilyLanguageTests` (0.5) its shard stood at
+  about 20.7, over the 18 the rule names. `UI_SHARDS`, nine shards as before, so the workflow's matrix is
+  unchanged: 1 `LilyChatTests LilyPeopleTests` (16.9); 2 `LilyTournamentTests LilyGroupsTests` (17.7); 3
+  `LilySignInTests LilyGroupChatTests` (17.5); 4 `LilySmokeTests LilySettingsTests` (16.7); 5
+  `LilyEventEditTests LilyProfileTests LilyLanguageTests LilyStateTests` (17.0); 6 `LilyCoachSetupTests
+  LilyPremiumTests` (about 15); 7 `LilyCoachingTests LilyDiscoverTests` (about 16); 8 `LilyCoachSessionsTests
+  LilyCoachesTests` (17.5); 9 `LilyCoachBookingTests LilyRosterTests LilyCoachReviewTests` (about 17.7). The
+  minutes are the gate's of 2026-12-18 per class, `LilySignInTests` measured today; shards 6, 7 and 9 by the
+  gate's shard figures, their classes not timed alone since. Review C proposed `LilySignInTests
+  LilyGroupsTests` for shard 3, which at today's 11.7 would be 18.6; the swap of `LilyGroupsTests` and
+  `LilyGroupChatTests` keeps every shard under 18. The sum is about 152 minutes, a mean of 16.9: the next
+  growth needs a tenth shard, and **a gate that times every class is still owed** (`LilyProfileTests` and
+  `LilyPremiumTests` have grown since 2026-12-18). `ci.sh lint` holds every class to one shard. (Shard 6 was
+  not "about 15": `LilyCoachSetupTests` alone was 15.8 at 15 walks and holds 17, and `LilyPremiumTests` was
+  3.6 when timed later the same day. Ten shards since the third look, below.)
+- **The runs (2026-12-24, 11:28 to 13:03, all on `p2-a`, each alone, under `caffeinate`).** Lint OK
+  (`build/results/y4f1-lint-final.log`, and again after the notes, `y4f1-lint-last.log`). Unit, the first
+  whole run: 5,891 tests, 6 issues, all the step's own (a mock test's password a character short; two pins of
+  log lines the step had reworded; the ink test's two findings above; the zoomed-phone test's expectation for
+  Portuguese, which its shorter action had made wrong). The second hung (above) and was killed. The third,
+  `./scripts/ci.sh unit`: 5,893 tests in 813 suites. **The last, on the final tree: 5,894 tests in 813 suites
+  passed** in 205.3 s (`y4f1-ci-unit-final.log`), with no warning under `lily/lily/`. UI: `LilySignInTests`
+  28 of 28 in 699.8 s at the first run (`y4f1-ui-signin-1.log`); on the final tree, after the capture walk
+  was deleted and the device rebooted, **28 of 28 in 688.8 s (11.5 minutes), and the three other walks
+  through the email form passed** (`LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet`,
+  `LilyPremiumTests.testSubscribingOnTheWelcomeOfferEndsWithItsWelcome` and
+  `testARegistrationIsFollowedByTheWelcomeOfferOnce`): 31 of 31 in 810.0 s (`y4f1-ui-final.log`). No stall
+  of `testTheProvidersKeepTheirPlacesAfterTheKeyboardAndTheWayBack` in either run. The capture: the
+  throwaway walk four times, 90 to 104 s each (`y4f1-shots-<variant>.log`), into `fix/y3-shots-4/` in the
+  review folder with its `INDEX.md`; the walk is deleted, and the device was shut down and booted after it
+  and again after the last run. Not run: any other UI class, `release-build`, the iPad.
+
+## 2026-12-24: the runs behind the reviews of the date limits, the row-by-row lists, the test host and the chat bubble (step Y4f2)
+
+What changed is in `tournaments.md`, `events.md`, `chat.md` and `auth-and-backend.md`, same date. One simulator
+(`p2-a`, iOS 26.5), every run in the foreground under `caffeinate`, the load checked before each UI run
+(another agent ran Gradle: the first UI run waited three minutes for the load to fall from 20 to under 6).
+
+- **The test host is a debug build's.** `AppConfig.TestHost` is inside `#if DEBUG`, and outside it the name is
+  declared unavailable, so the pin is a compile: `./scripts/ci.sh release-build` succeeded
+  (`build/results/y4f2-release-build.log`). A release build that named the test host, or a `TestHost` declared
+  for every configuration, would fail there.
+- **The video test on the simulator.** With `session.metadataItemFilter = .forSharing()` removed from
+  `VideoPreparer.export`, `VideoPreparerTests.theExportLeavesWhereAndOnWhatTheClipWasShotBehind` fails on the
+  simulator's AVFoundation as it did on the Mac's: the export keeps `location` (the one key of the four an
+  unfiltered MP4 carries; make, model and software never reach it), 8 of the suite's 9 pass
+  (`build/results/y4f2-video-mutated.log`; the lines are kept in `fix/y4f2-proofs/video-without-filter.txt`
+  under the review folder). The file was put back byte for byte and the suite is green in the full run.
+- **Lint.** `./scripts/ci.sh lint`: the first run refused eight things in new test files (four long lines, a
+  tuple of three, a blank line, a helper of 49 lines, two files past their length); the second was clean, and
+  so was the last, on the final tree (`y4f2-lint-3.log`).
+- **Unit.** `./scripts/ci.sh unit` on the final tree: **5,964 tests in 821 suites passed** in 205.3 s
+  (`y4f2-unit-1.log`), no warning under `lily/lily/`, the one older deprecation in
+  `lilyTests/UI/TabBarFadeTests.swift`. Before it, the changed suites alone from a `build-for-testing`
+  (`xcodebuild test-without-building -only-testing:lilyTests/<Suite>` per suite, a second each): the first
+  such run failed three new cases of `LossyRowsTests`, whose `StubBackend` was a temporary released before its
+  request (`NSURLErrorDomain -1002`): a stub backend must be held in a local for the length of the request.
+- **UI**, each by its `Test Case ... passed` lines: the event create and edit walks, 13 of 13 in 705.5 s
+  (`LilyEventEditTests` whole, `LilySmokeTests.testCreatingAGameOpensItsDetailAndShowsItOnHome`,
+  `LilyGroupsTests.testGroupEventCreatedFromGroupShowsBadgeOnExplore` and
+  `testCreatingAnEventInsideAGroupSkipsTheGroupStep`; `y4f2-ui-events.log`); the tournament walks, 4 of 4 in
+  215.5 s (create, join a team tournament, schedule a match, start; `y4f2-ui-tournaments.log`);
+  `LilyChatTests`, 25 of 25 in 870.2 s (`y4f2-ui-chat.log`), its attachment walks now writing into
+  `tmp/UnsentAttachments`. No rerun was needed. The result bundles were removed and the device shut down and
+  booted after the last run.
+- **Not run:** any other UI class, the iPad, `ci.sh all`. **Not drawn:** the hint under a match's time, the
+  bubble under its upload rings with Stop in its menu, the two hints of a bubble no repeat can send, and the
+  popups "Still sending" and "That's the limit for now": no fixture of the mock world reaches any of them
+  (drawn and judged later on 2026-12-24, `fix/y4-shots/JUDGE.md` under the review folder).
+
+## 2026-12-24, the evening: the third look at the sign-in round (step Y4f3a): ten shards, a harness over the real service, the runs
+
+The why of the code is in `auth-and-backend.md`, same date ("The third look at the sign-in round").
+
+- **Ten phone shards (review 3, item 11).** Shard 6 of the morning's regrouping, `LilyCoachSetupTests
+  LilyPremiumTests`, was called "about 15" minutes and was not: the notes' own figure for `LilyCoachSetupTests`
+  alone is 15.8 at 15 walks, it holds 17, and `LilyPremiumTests`, never timed, is 3.6. `UI_SHARDS` holds ten
+  entries now and the workflow's matrix is `shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ipad]`. Mac minutes per
+  shard, each class alone on one simulator; **T** is today's (the staging gate of 15:22 to 18:00 on this Mac,
+  `LilySignInTests` again in this step's run), **G** the merge gate's of 2026-12-18, **S** a figure by
+  subtraction from that gate (a class before its split less the half that was timed alone):
+
+  | Shard | Classes | Minutes |
+  |---|---|---|
+  | 1 | `LilyChatTests` 14.7 T, `LilyStateTests` 1.2 G | 15.9 |
+  | 2 | `LilyTournamentTests` 10.6 T, `LilyGroupChatTests` 5.8 T | 16.4 |
+  | 3 | `LilySignInTests` 11.6 T, `LilyPremiumTests` 3.6 T | 15.2 |
+  | 4 | `LilySmokeTests` 13.8 T, `LilyPeopleTests` 2.0 G | 15.8 |
+  | 5 | `LilyEventEditTests` 8.4 T, `LilyProfileTests` 7.9 T | 16.3 |
+  | 6 | `LilyCoachSetupTests` 15.8 G (at 15 walks; 17 today) | 15.8, about 17.9 by the walk |
+  | 7 | `LilyCoachingTests` 13.6 S, `LilyDiscoverTests` 1.7 G, `LilyLanguageTests` 0.5 G | 15.8 |
+  | 8 | `LilyCoachSessionsTests` 10.4 G, `LilyRosterTests` 2.9 G, `LilyCoachReviewTests` 2.9 G | 16.2 |
+  | 9 | `LilyCoachBookingTests` 11.5 S, `LilySettingsTests` 3.5 T | 15.0 |
+  | 10 | `LilyCoachesTests` 7.1 G, `LilyGroupsTests` 6.9 G | 14.0 |
+
+  The sum is about 156 minutes, a mean of 15.6; the heaviest shard whose classes were all timed today is 16.4,
+  against the 18 the rule names, so each has room for a few walks. `LilyIPadTests` (6.4 T) is in no shard.
+  **Owed:** a timing of the six coach classes and of the small ones (State, People, Discover, Language,
+  Roster, CoachReview, Groups: all G), none run since 2026-12-18; and `LilyCoachSetupTests`, which by its own
+  rule (a class that outgrows about 16 minutes is split in two) is due a split if its 17 walks take what the
+  count suggests. `ci.sh lint` holds every class to one shard and the matrix to every shard.
+- **`PoolSessionHarness`** (`lilyTests/Support/AuthDoubles.swift`): `SessionController` over the real
+  `CognitoAuthService`, a `FakeCognitoClient` and one `InMemorySessionStore`, with the deadline on a
+  `HeldSleep`. It is for what a fake service hides: the service writes the store the controller reads (the
+  sign-out's order, the undo of a late sign-in), and "never sent" is what the pool's client saw.
+  `FakeCognitoClient` conforms to `HoldsRequests` now: a held call is recorded when it arrives and answers
+  whatever became of its caller, as Amplify's calls do. `SessionHarness` and it share `SessionStand`
+  (`passTheDeadline()`, `theRequestsEnd()`, which waits out the request still on its way and those behind it).
+- **A test seen red is worth its run.** The four fixes of this step were taken out by hand for one run of
+  their suites (39 issues in 109 tests, each fix's tests among them and no other session test), then edited
+  back and compared byte for byte with copies taken before (`cmp`). One edit per fix, in the place the fix
+  is, shows that a test fails for the reason it names; a `/tmp` copy of the tree would have cost a full build.
+- **A new ink test was wrong before the row was.** `theLinesOfARefusedPasswordAreDrawnWholeToo` first assumed
+  a stacked rule is one line; the line about spaces is wider than the 272 pt column at XXXL in six languages
+  and wraps, whole. The test now compares the stacked row with the rule drawn alone in that column.
+- **The mock's stalled code** (`999999`) stays out for 120 s whatever its caller does and then fails as a lost
+  connection, where it ended with its caller's cancellation: a debug run shows what a stalled pool does to the
+  next tap. The walk that meets the deadline still takes 52 s.
+- **The runs (2026-12-24, 18:51 to 19:24, all on `p2-a`, each alone, under `caffeinate`).** Lint OK
+  (`build/results/y4f3a-lint-final.log`, after the last change). `./scripts/ci.sh unit`: 6,002 tests in 823
+  suites passed in 209.5 s (`y4f3a-unit-2-tests.log`), no warning under `lily/lily/` (the log's one line under
+  `/lily/` is the test target's, `init(frame:)` deprecated in `lilyTests/UI/TabBarFadeTests.swift`). A first
+  run had 6,000 tests and 12 issues, all in the new ink test above (`y4f3a-unit-1-tests.log`). The run
+  without the fixes: `y4f3a-red-without-the-fixes.log`. UI, by its `Test Case ... passed` lines, 31 of 31 in
+  817.6 s (`y4f3a-ui.log`): `LilySignInTests` 28 of 28 in 696.7 s (11.6 minutes),
+  `LilyProfileTests.testAGuestSignsInOnPagesPushedOnTheProfileSheet`,
+  `LilyPremiumTests.testSubscribingOnTheWelcomeOfferEndsWithItsWelcome` and
+  `testARegistrationIsFollowedByTheWelcomeOfferOnce`; no rerun was needed. The result bundles were removed
+  and the device shut down and booted after the run.
+- **Not run:** any other UI class, the iPad, `ci.sh all`, the regrouped shards as shards. **Not seen on a
+  simulator by eye:** the deadline's popup with its new words (the walk reads its title), and the sign-in row
+  in Spanish with a space typed at the password's end (pinned by the ink test, not pictured).
+
+## 2026-12-24, the late evening: the last polish of the date limits and the chat bubble (step Y4f3b): tests that read what UIKit holds, the runs
+
+The why of the code is in `chat.md`, `tournaments.md`, `events.md` and `auth-and-backend.md`, same date.
+
+- **What a hosted test can read of a SwiftUI form.** A view stood in a window of the host app's scene
+  (`WindowStand`, `lilyTests/Support`) is laid out as the app lays it out, and UIKit holds part of it. A
+  `DatePicker` is a `UIDatePicker` whose compact labels are `UILabel`s (the date as "19 Jan 2030" in `en_GB`,
+  the time beside it), with the range it was given as `minimumDate` and `maximumDate`; a `Form` is a
+  `UICollectionView` whose rows, headers and footers are its subviews; a `ScrollView` is a `UIScrollView` with
+  its content's size. A SwiftUI `Text` is none of these: it is no label, and in the unit tests' host the hosting
+  view answers no accessibility elements (a walk of `accessibilityElements` under it finds nothing). So text is
+  read as ink or as room. `Picture` (same folder) reads a picture's pixels, from `ImageRenderer` for a view
+  standing alone or from `drawHierarchy` for a view in the window: how wide the ink is, where each line of it
+  ends, what colour stands at a point, where two pictures differ. `EventDateHintTests` compares the ink of the
+  form's footer with the ink of the sentence in the footer's font; `ProgressRingInkTests` samples 72 points
+  round the ring; `PendingBubbleHintInkTests` reads where the bubble and each line of its hint end.
+  What did not work: a diff of two pictures of a page with a glass card (the card is drawn differently once its
+  content changed, so the diff holds the card, not the hint alone; the wizard's page is read by the height of
+  its scroll content instead); a row of the transcript drawn without `\.transcriptWidth` (each word of the hint
+  on a line of its own); `#require` inside `#require` (a recursive macro: hoist the inner one); and a key path
+  in `#expect(items.allSatisfy(\.flag))`, which fails to compile as the one in `#require` does (write the
+  closure).
+- **A folder of its own for each mock root.** Suites that build `AppDependencies.makeMock()` and sign out swept
+  `tmp/UnsentAttachments` under each other; a mock world now writes into and sweeps
+  `tmp/MockUnsentAttachments-<uuid>` (`chat.md`).
+- **The mutation check.** Each fix was taken out again in one build (`fix/y4f3b-proofs/mutate.py` under the
+  review folder: the widened ranges, the far-date hint in both game forms, the look before a repeat, the
+  header's parse, the retiring, the mock's two rules, the mock world's folder, the ring's arc, the back hint)
+  and nine suites run: 59 tests, 68 issues, every fix noticed by a named test; the files were put back byte for
+  byte (`mutation-check.txt`). Left out on purpose: with the stop taken out of the outbox, or the hook out of
+  `removeGroupLocally`, a held wait is never released, and such a run hangs instead of failing.
+- **The runs, on `staging` at `0e042bd` with the tree as it stands (nothing committed), one simulator (`p2-a`),
+  under `caffeinate`, never two at once.** `./scripts/ci.sh lint` OK (`y4f3b-lint-4.log`).
+  `./scripts/ci.sh unit`: 6,039 tests in 830 suites passed in 210.7 s, no warning under `lily/lily/`
+  (`unit-tests.log`). One UI run of 42 tests, 0 failures, 1,803.3 s, started at a one-minute load of 3.96
+  (`y4f3b-ui.log`): the tournament walks, 4 of 4 in 215.4 s; the event walks, 13 of 13 (`LilyEventEditTests`
+  10 in 498.3 s, the smoke create in 100.5 s, the two group walks in 103.3 s); `LilyChatTests`, 25 of 25 in
+  885.9 s. No rerun was needed. After the UI run one doc comment was reflowed in `URLSessionAPIClient.swift`
+  and `PendingBubbleHintInkTests` with its reader in `Picture` was added (test files alone); lint and the unit
+  suite were run again on that tree, the UI classes were not. The result bundles were removed and the device
+  shut down and booted.
+- **Not run:** `release-build`, any other UI class, the iPad, `ci.sh all`. **Not looked at:** nothing of this
+  step was seen on a simulator screen; the rows' labels, the hints and the ring are read by tests instead. The
+  screen's watch of `landedBubbleIDs` (`ChatView`) is under no test.
+
+## 2026-12-24, the night: a warning only a whole compile prints (step Y4f3b, after the final gate's compile)
+
+- **What the gate found.** Its whole Debug compile and its Release compile, both without a device, printed
+  `lily/Features/Chat/ViewModels/ChatViewModel+Send.swift:79:56: warning: converting non-Sendable function value
+  to 'nonisolated(nonsending) @Sendable (Duration) async throws -> Void' may introduce data races`, at the
+  `sleep:` handed to `LostRace.attemptTwice` inside the closure the outbox runs. The step that wrote the line
+  had compiled that file twice, each time in an incremental batch of a few files, and neither log held the
+  warning: "no warning under `lily/lily/`" was true of its logs and not of the tree.
+- **Which shapes earn it, measured.** Eight shapes of the same call in one whole-module compile (Release, arm64,
+  a throwaway file, deleted): a closure of one expression handed to the generic `ChatOutbox.run(for:_:)` in which
+  the view model's `Sleep` property is read and passed on warns, as `sleep` and as `self.sleep`, with a capture
+  list and without. The same call does not warn in a closure of several statements, in a closure bound to a
+  local constant or handed to `Task`, with the sleep bound to a local constant before the closure, or in a
+  method body. The property is declared `Sleep`, which is `@Sendable`: nothing that is not `Sendable` is handed
+  over, and the compiler's own account of why it reads the value otherwise in that one shape was not looked for.
+- **The fix.** The send and its one repeat are a method, `ChatViewModel.sendRepeatingOnce(_:from:)`, where the
+  sleep is handed to `LostRace` in a method body, as `PremiumStore.claim` and `CreateFlow.attemptTwice` hand
+  theirs; the closure the outbox runs calls the method. No annotation was added. The same shape is nowhere
+  else: the other `outbox.run` hands closure literals on (`uploadAgainAndSend`), the tests hand `LostRace` and
+  the harness closure literals, and every `Deadline.within(..., sleep: sleep) { ... }` names its sleep outside
+  the closure.
+- **The rule that follows.** "No warning" is claimed from a whole compile alone: remove the app target's
+  intermediates (`build/DerivedData/Build/Intermediates.noindex/lily.build/Debug-iphonesimulator/lily.build`)
+  before the build whose log is grepped, or read the Release build's log, which is whole-module and so always
+  whole (`AGENTS.md` says so now).
+- **The checks, with the simulator service lost (nothing was touched; the owner's restart clears it).**
+  `./scripts/ci.sh lint` OK (`y4f3c-lint.log`). The compile with no device (`xcodebuild build-for-testing
+  -destination 'generic/platform=iOS Simulator' -IDEBuildingContinueBuildingAfterErrors=YES`), the app's
+  intermediates removed first: the app 1,540 files and the unit tests 900 files for each of arm64 and x86_64
+  (`y4f3c-compile-check.log`), then the UI tests 113 files for each after that target's intermediates were
+  removed too (`y4f3c-compile-check-ui.log`); the one error is the asset catalog's "No available simulator
+  runtimes". `grep "/lily/.*: warning:"` over the first log prints the unit test target's three known
+  `init(frame:)` deprecations and nothing else (`lilyTests/Support/ShareDoubles.swift:54`,
+  `lilyTests/UI/TabBarFadeTests.swift:11` and `:69`, committed files older than this chain; two of them build a
+  window where no scene is given, and no test can be run to change them now), nothing under `lily/lily/`; over
+  the second log it prints nothing. `./scripts/ci.sh release-build`: BUILD SUCCEEDED in 213 s, the app compiled
+  for arm64 and x86_64, and the same grep over `release-build.log` prints nothing.
+- **Owed after the restart**, since the code's fingerprint changed: `./scripts/ci.sh unit`, `LilyChatTests`
+  (the send's path changed shape, not behaviour), and whatever else the gate's list names.
+
+## 2026-12-25: the final look's fixes (step Y5): the runs
+
+The why is in `auth-and-backend.md`, `design-and-ui.md` and `localization.md`, same date.
+
+- **Seen red, one mutation a run.** The owed sign-out of a lost reset has three halves, and each was taken out
+  alone for one run of `SessionControllerLostResetTests` (`build/results/y5-red-a.log`, `-b`, `-c`): the debt
+  noted after the pool's call, as it was (red: the three lost answers, the debt-before-the-call test, and the
+  older-debt test at its own precondition); nothing taken back (red: the five refusals, and the older debt by
+  its date); the debt struck outright on a refusal (red: the older debt alone). The file was edited back and
+  compared equal (`cmp`) to a copy taken before.
+- **A test helper that built a message of one word crashed the first run** (`Array(repeating:count:)` with
+  minus one: "Can't construct Array with count < 0"). A crash ends the process, and the log then shows a
+  passing "Test run with 217 tests in 28 suites" beside `** TEST FAILED **`: the count that passed is of the
+  suites that ran before the crash, so the verdict line is the one to read.
+- **The runs (2026-12-25, 10:35 to 10:51, on `p2-a`, each alone, under `caffeinate`).** `./scripts/ci.sh lint`
+  OK, after the last change (`build/results/y5-lint.log`). Unit, by suite (`-only-testing:lilyTests/<Suite>`,
+  42 of them: the 28 of `lilyTests/Auth`, `MatchScheduleDraftTests`, the three catalog suites,
+  `RoundedWaitTests`, the two sign-in view models', `ErrorPopupDelayTests`, `ErrorCenterTests`,
+  `ErrorMessageMapperTests`, `AppErrorCasesTests`, `RateLimitCopyTests`, `BackendErrorCodeTests`,
+  `AppDependenciesKnobsTests`): **391 tests in 42 suites passed** (`y5-unit.log`), no warning under
+  `lily/lily/`. A run before the popup's change: 341 tests in 35 suites. Result bundles removed.
+- **Not run:** the whole unit stage, any UI class, `ci.sh all`: the gate follows on the final tree. **No walk
+  waits for a popup to fade by itself**: every walk that reads one launches with `-hold-popups`
+  (`LilySignInTests`, `LilyStateTests`, `LilyCoachBookingTests`, `LilyGroupChatTests`), and
+  `LilySettingsTests` asserts one's absence within two seconds; three of their comments say a popup "fades
+  after four seconds on its own", which is still true of the eight words they read.

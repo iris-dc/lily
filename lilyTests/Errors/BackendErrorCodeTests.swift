@@ -25,6 +25,7 @@ struct BackendErrorCodeTests {
         "EVENT_NOT_FOUND": .eventNotFound, "EVENT_FULL": .eventFull, "ALREADY_JOINED": .alreadyJoined,
         "NOT_A_PARTICIPANT": .notAParticipant, "HOST_CANNOT_LEAVE": .hostCannotLeave, "NOT_HOST": .notHost,
         "CAPACITY_TOO_LOW": .capacityTooLow, "TRY_AGAIN": .tryAgain, "RATE_LIMITED": .rateLimited(retryAfter: nil),
+        "EVENT_LIMIT": .eventLimit,
         "CONTENT_REJECTED": .contentRejected, "FORBIDDEN": .insufficientRole, "NOT_A_MEMBER": .notAMember,
         "BANNED": .bannedFromGroup, "ACCOUNT_SUSPENDED": .accountSuspended, "TERMS_REQUIRED": .termsRequired,
         "GROUP_NOT_FOUND": .groupNotFound, "MESSAGE_NOT_FOUND": .messageNotFound,
@@ -73,10 +74,10 @@ struct BackendErrorCodeTests {
                 == .termsRequired)
     }
 
-    /// Laurel's 104 codes (71, the coaches plan's 14, `DISPLAY_NAME_REQUIRED`, the contact plan's three for a new
-    /// time and the notes, its seven for session packs, Premium's three and the photos' five) are the enum's 97 less the retired
-    /// `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived on, as `REPORT_NOT_FOUND` (the
-    /// operator's per-report routes, which the app never calls) always has.
+    /// Laurel's 105 codes (71, the coaches plan's 14, `DISPLAY_NAME_REQUIRED`, the contact plan's three for a new
+    /// time and the notes, its seven for session packs, Premium's three, the photos' five and `EVENT_LIMIT`) are the
+    /// enum's 98 less the retired `TERMS_REQUIRED`, plus these eight; each falls to the fallback of the route it arrived
+    /// on, as `REPORT_NOT_FOUND` (the operator's per-report routes, which the app never calls) always has.
     @Test(arguments: codesWithoutACase)
     func laurelsFrameworkAndOperatorCodesHaveNoCaseOnPurpose(code: String) {
         #expect(BackendErrorCode(rawValue: code) == nil)
@@ -86,7 +87,7 @@ struct BackendErrorCodeTests {
     }
 
     @Test func theEnumAndTheCodesWithoutACaseAreLaurelsList() {
-        #expect(BackendErrorCode.allCases.count == 97)
+        #expect(BackendErrorCode.allCases.count == 98)
         #expect(Set(Self.codesWithoutACase).isDisjoint(with: BackendErrorCode.allCases.map(\.rawValue)))
     }
 }

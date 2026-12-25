@@ -379,3 +379,140 @@ the merge gate of 2026-12-18.
   reported, one debug line under `.cache`). Home's reads are no longer cancelled with the screen
   (`HomeLoads`), so such a failure was reported on the landing and left the list failed for the next caller.
   `HomeLoadsTests.aReadThatFailsAfterItsCallerSignedOutIsToldToNobody`.
+
+## 2026-12-23: a tournament's start and deadline and a match's time are held to the backend's window
+
+Laurel refuses, with a bare `400 VALIDATION_FAILED`, an instant a client sends for a tournament or a match that
+lies more than a day before now or more than 731 days after it (`time-window.*`, the rule `InstantWindow`; its
+finding JB-01 and its review's point L1 #8); a deadline or a match's time sent back as it is stored is no new
+instant and is kept wherever it lies (narrowed 2026-12-24: only a stored instant from 2020 to 2100, see the
+section of that date below), and once a tournament started nothing is asked of its stored times. The
+app's pickers had no end ahead and the deadline's none behind, so such a date ended in "Couldn't create the
+tournament" with no word about it. The limits and the one type that reads them (`AppConfig.TimeWindow`,
+`InstantWindow`) are in `events.md`, same date.
+
+- **The pickers, before and now.**
+
+  | Picker | Instant | Bounded before by | Bounded now by |
+  |---|---|---|---|
+  | `Features/Tournaments/Views/TournamentScheduleFields.swift`, first row (the wizard's schedule page and the edit form) | the tournament's start | `viewModel.earliestStart...` (a create: now + 15 minutes; an edit: now; no end) | `viewModel.earliestStart...viewModel.latestStart` (to now + 730 days) |
+  | the same file, the row under "Earlier" | the registration deadline | `...viewModel.draft.startsAt` (no beginning) | `viewModel.deadlineRange`: from now − 23 hours, or the stored deadline or the start when either lies before that, to the start |
+  | `Features/Tournaments/Views/MatchScheduleView.swift` | a match's time | `draft.earliest...` (now, or the match's own earlier time; no end) | `draft.earliest...draft.latest` (to now + 730 days, or the match's own later time) |
+
+- **The draft.** `TournamentDraft.Issue.startsAtTooFar` (a start past `TournamentDraft.latestStart(now:)`, the
+  hint "Pick a time within the next 2 years") and `.registrationClosesTooEarly` (a deadline before
+  `InstantWindow.forms.earliest(now:)` that is not the stored one, the hint "Registration can't close that far
+  back"), both owned by the wizard's schedule step and named in the edit form's When footer. A deadline may
+  still lie in the past, as far as the window reaches: an organiser who closes registration "now" picks the
+  current minute, which is behind the clock by the time Save is tapped. `TournamentDraft.Rules` gained
+  `storedDeadline` (`editing(entryCount:isLocked:storedDeadline:)`, handed over by `EditTournamentViewModel`)
+  and `keeps(_:)`, the comparison at the second Laurel makes: the organiser of a tournament whose registration
+  closed last week still edits its place, and a deadline moved and moved back to the same minute with other
+  seconds is a new instant on both sides. A stored start is not kept by an open edit (Laurel's is not either:
+  the organiser moves it into the window), and a locked edit judges nothing, as before.
+  `TournamentDraftEditing` gained `latestStart` and `deadlineRange`. `deadlineRange(now:rules:)` never runs
+  backwards: a tournament still in registration whose start passed days ago would otherwise hand the picker a
+  range from now − 23 hours to a start before it, which traps.
+- **A match's time.** `MatchScheduleDraft.latest` is now + 730 days, or the match's own time when that lies
+  later (sent back as stored, it is kept); `isValid` holds the time to `latest`, which only a value the picker
+  never offered can pass (the picker's beginning is not judged: its wheels answer whole minutes, so the
+  current minute lies seconds before "now", and the backend takes a time up to a day back). (Superseded
+  2026-12-24: that left a hole, a time between a stored one outside the window and the window; the draft now
+  judges every time, see the section of that date below.) A time the form
+  proposes for a match without one
+  (`MatchSchedule.proposal`) is a new instant, so it is cut at the window's end.
+- **The mock mirrors the rule** (`MockTournamentRepository.hasTimesInWindow`, `schedule`): a create whose start
+  or deadline lies outside `InstantWindow.backend` is `.tournamentCreationFailed` and stores nothing; an open
+  edit the same as `.tournamentUpdateFailed`, with the stored deadline kept; an edit after the start asks
+  nothing of the times it must repeat; a match's new time outside the window is `.tournamentActionFailed`
+  with nothing written, and its own time sent back is kept while its place moves. Each is the route's
+  fallback, which is what the backend's bare code becomes in the app. One existing test met the rule: it made
+  its draft against the real clock for a mock whose clock is fixed elsewhere
+  (`MockTournamentReplayTests.aRepeatedCreateWithOtherDetailsIsIdReused`, now made against the mock's clock).
+- **Tests.** `lilyTests/Tournaments/TournamentDraftWindowTests` (nine: the start at the window's end and past
+  it, a new deadline at the window's beginning and before it, the stored deadline kept and a moved one judged,
+  a locked edit, the order of the issues, the range that never runs backwards, both view models, the hints and
+  their step); `MatchScheduleDraftTests` (the picker's end, the proposal cut at the window, a time past the
+  picker's end holds Save); `lilyTests/Tournaments/MockTournamentWindowTests` (six: a create at both ends and a second
+  past either, what the form takes the mock stores, an open edit keeping its deadline, a stored start not kept,
+  nothing asked after the start, a match's time); `CreationStepsTournamentTests` lists the two issues.
+- **Not done.** No UI walk reaches a date two years ahead or a deadline a day back; the tournament create walk
+  and the match schedule walk passed over the bounded pickers (`build-test-and-simulator.md`, same date). If
+  Laurel narrows its exception for a kept instant to a range of plausible years (its review's point L1 #2),
+  nothing here changes: the mock world holds no such row. (Wrong, and corrected 2026-12-24: Laurel did narrow
+  it, and the forms and the mocks then accepted what the backend refuses; they follow the range now.)
+
+## 2026-12-24: the match schedule's hole, the kept range, the mock's order (the review of the section above)
+
+A review of the work of 2026-12-23 (`fix/part1-lily-review-A.md` under the review folder) found one must-fix and
+three smaller points here; a screenshot judge found one more (its nit 6).
+
+- **The match schedule form offered and accepted times the backend refuses (the must-fix).** A match scheduled
+  three days ago and still undecided opened a picker from that time to now + 730 days, and Save took any time
+  in it. Laurel takes the match's own time unchanged or a time inside its window, nothing between
+  (`DynamoTournamentMatchService.requireTimeWithinWindow`), so "two days ago" earned the bare 400 and the
+  generic popup. `MatchScheduleDraft` is now opened with the match's stored time
+  (`init(proposal:stored:now:)`, from `match.scheduledAt`, not from the proposal) and judges the time:
+  `timeIssue(now:)` is `.tooFarBack` or `.tooFarAhead` unless
+  `InstantWindow.forms.admits(scheduledAt, keeping: stored, now:)`, and `isValid(now:)` needs none. The When
+  section's footer names it ("A new time can't lie that far back", reworded later on 2026-12-24; the far side reuses "Pick a time within the
+  next 2 years"). A `DatePicker` offers one unbroken range, so the picker of such a match still shows the times
+  between its stored time and the window; the draft refuses them and the footer says why. A match without a
+  time is as before: the picker begins at now, and the forms' window (23 hours back) leaves the whole-minute
+  wheels their room, which is why the beginning can be judged after all.
+- **The kept range.** Laurel keeps a stored instant sent back unchanged only when it lies from 2020-01-01 to
+  2100-01-01, both ends in (`time-window.kept-from` / `kept-until`, `TimeWindowProperties.keeps`, added
+  2026-12-24): one outside was written before the window, and the edit that touches it must send a new one.
+  `AppConfig.TimeWindow.keptFrom` / `keptUntil` and `InstantWindow.isKept(_:stored:)` hold the rule;
+  `admits(_:keeping:now:)`, `TournamentDraft.Rules.keeps` and the match draft ask it, and both mocks follow
+  through `InstantWindow.backend`. A deadline stored in 2019 now shows "Registration can't close that far back"
+  on the edit form instead of a Save that fails.
+- **The mock's order.** `MockTournamentRepository.create` answered a replay before it judged the window; Laurel
+  judges the schedule before any read (`TournamentRules.requireSchedule`). The mock now judges first, so a
+  create repeated after its start left the window is refused like a new one.
+- **The first deadline the picker offered was refused** (the judge's nit 6): the picker's beginning and the
+  check each read the clock, a moment apart. The deadline picker now begins `AppConfig.TimeWindow.pickerMargin`
+  (5 minutes) inside the earliest deadline the draft takes (`InstantWindow.pickerEarliest(now:)`), so the first
+  time offered passes a check made up to five minutes later, the wheels' whole minute included.
+- **Tests.** `MatchScheduleDraftTests` (12: both sides of the hole, the stored time kept, a match without a time
+  at both ends of the window, the kept range, the clock the check is given, what the draft takes the backend's
+  window takes); `MockTournamentWindowTests` (9: with a deadline stored outside the kept range, the window
+  before a replay on a clock that moves, and the schedule form's verdict beside the mock's answer for the same
+  three times); `TournamentDraftWindowTests` (11); `InstantWindowTests` (7, Laurel's block pinned key by key
+  with its path named). The whole unit suite: 5,964 tests in 821 suites.
+- **Not done.** The hint under the match's time has not been drawn on a simulator: the mock world holds no
+  match with a time outside the window. The schedule walk (`LilyTournamentTests`) passed over the form.
+
+## 2026-12-24, the evening: a row shows the time its draft holds, the back hint names its limit, the mock refuses what Laurel refuses
+
+- **The Starts row showed a date the draft did not hold (the judge's S1, `fix/y4-shots/JUDGE.md` under the review
+  folder).** A `DatePicker` given a range pulls a selection outside it to the nearer end and draws that, without
+  writing it back: the edit form of a tournament stored past the two years read "23 Dec 2028" for a start of
+  28 Dec 2029, under "Pick a time within the next 2 years", and the form of a started tournament, whose rows are
+  off, read today for the stored start (read from the code by the judge, measured now). Each picker's range is
+  widened to the time its row holds (`ClosedRange.holding(_:)`, `lily/Core/System/ClosedRange+Holding.swift`):
+  the start and the deadline in `TournamentScheduleFields`, and the game forms' start and finish (`events.md`,
+  same date). The rules are untouched: a start past the window is still `.startsAtTooFar` and Save stays off
+  until it is moved; the days between the limit and the stored start are offered and refused, as the match
+  form's are. `TournamentScheduleFieldsTests` stands the rows in a window and reads the pickers' own labels
+  (4: a start past the window, a started tournament, a deadline left behind a moved start, a start inside the
+  window keeping the form's range). With the widening taken out the started tournament's row reads
+  "15 Jan 2027" for 11 Dec 2025 and the far one "14 Jan 2029" for 19 Jan 2030
+  (`fix/y4f3b-proofs/mutation-check.txt`).
+- **The back hint (S3).** "A new time can't lie that far back" named no limit and no action, and spoke of "a new
+  time" on a form nobody had touched (a time stored before 2020). It reads "Pick a time no more than 23 hours
+  back" (`AppBranding.Forms.tooFarBack(hours:)`, the number `AppConfig.TimeWindow.pastHours`, which `past` is
+  now made of), counted in the seven languages. `MatchScheduleDraftTests.theHintsNameTheLimitAndWhatToDo`,
+  `.theBackHintCountsItsHoursInEveryLanguage`.
+- **The mock (the third look, item 4).** `MockTournamentRepository` took a start up to a day back and a deadline
+  at or after the start, which Laurel refuses (`@Future` on `CreateTournamentRequest.startsAt`,
+  `TournamentEdit`'s start after now, `TournamentRules`' deadline before the start). `hasTimesInWindow` asks
+  both first, for a create and an open edit, and each route answers its fallback.
+  `MockTournamentWindowTests.aStartNotAheadOfNowIsRefused`, `.aDeadlineNotBeforeTheStartIsRefused`.
+- **Left.** A match without a time opens its picker at now, though the form's rule takes 23 hours back (the
+  third look, item 5: the owner's call). The Russian title of the edit form is cut between Cancel and Save
+  ("Изменить тур…", the judge's S2, older than this round): "Изменить событие", "Изменить группу", the French
+  "Modifier l’événement" and the Ukrainian "Редагувати турнір" are as long or longer in the same shell, so it
+  is the draft sheet's title room between two text buttons, not one string. The hint stands under the
+  Registration control, not under Starts (N11). The date label's slashes in Russian come from the simulator's
+  region (N12).

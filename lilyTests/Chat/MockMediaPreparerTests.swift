@@ -5,7 +5,9 @@ import Testing
 /// The fixtures the mock picker hands over under `-mock-attachment-picker` are bundled and are what they claim.
 @MainActor
 struct MockMediaPreparerTests {
-    private let preparer = MockMediaPreparer(logger: SpyLogger())
+    /// A folder of the suite's own: the app's is swept by every sign-out another suite makes.
+    private static let directory = FileManager.default.temporaryDirectory.appending(path: "mock-preparer-\(UUID().uuidString)")
+    private let preparer = MockMediaPreparer(directory: MockMediaPreparerTests.directory, logger: SpyLogger())
 
     @Test func theMockCameraClipIsBundledAndDecodable() async throws {
         let clip = try #require(preparer.videoWithoutPicker())

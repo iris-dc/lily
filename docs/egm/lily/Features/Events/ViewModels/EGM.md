@@ -100,6 +100,11 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   game's stored spot, so a failed geocode reaches the popup through the gate's report; `placeSuggestions(for:)` is
   biased to `draft.coordinate ?? original.location.coordinate`.
   `extension EditEventViewModel: EventDraftEditing {}`.
+- **2026-12-23.** `CreateEventViewModel.latestTime` and `EditEventViewModel.latestTime` are
+  `EventDraft.latestTime(now: now())`
+  [`lily/Features/Events/ViewModels/CreateEventViewModel.swift:CreateEventViewModel.latestTime`,
+  `lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.latestTime`]; both view models'
+  `issues` carry `.tooFarAhead` through the draft, so `canSubmit` is false past the window.
 
 ## Invariants
 
@@ -250,6 +255,19 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   same id, which is how the counter knows the game and counts it once
   [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.join()`,
   `lily/App/AppDependencies+Events.swift:AppDependencies.makeEventDetailViewModel`].
+- **2026-12-23, a create at the cap on upcoming events.** `CreateEventViewModel` hands its `CreateFlow`
+  `isExpected: { $0 == .eventLimit }`
+  [`lily/Features/Events/ViewModels/CreateEventViewModel.swift:CreateEventViewModel.init`]. A create answered
+  `eventLimit` is reported to the popup, looks nothing up (the outcome is known), leaves `createdEvent` `nil`
+  and the draft with its client id as typed, so the wizard stays open for another go, and `canSubmit` is true
+  again once `isSubmitting` drops. An edit answered `eventLimit` reaches the popup through `EditEventViewModel`'s
+  `WriteGate`, the form kept, like `capacityTooLow`.
+
+- **2026-12-24, log levels.** `CreateEventViewModel`'s flow and `EditEventViewModel`'s gate name `.eventLimit`
+  and every `.rateLimited` expected: their failure line is a warning, never an error
+  [`lily/Features/Events/ViewModels/EditEventViewModel.swift:EditEventViewModel.init`,
+  `lily/Features/Events/ViewModels/CreateEventViewModel.swift:CreateEventViewModel.init`].
+  `EventDetailViewModel`'s `isParticipationConflict` names `.tryAgainLater` beside `.tryAgain`.
 
 ## Side Effects
 
@@ -278,6 +296,8 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   milestone under `.premium`. The view
   model itself logs nothing more
   [`lily/Features/Events/ViewModels/EventDetailViewModel.swift:EventDetailViewModel.join()`].
+- **2026-12-23.** `Create failed for event <clientId>: eventLimit` is logged once at warning under `.events`
+  (a refusal the screen expects); every other kept failure of a create stays one error line.
 
 ## Verification
 
@@ -319,3 +339,10 @@ to `EventDraftEditing` ([Interfaces](../Interfaces/EGM.md)) for the shared form.
   nobody). What a join counts for is pinned with `PremiumMoments` (`lilyTests/Premium/PremiumMomentsTests.swift`).
   On a simulator `LilyPremiumTests.testTheTenthJoinedGameIsThankedOnHomeOnce` (`lilyUITests/LilyPremiumTests.swift`,
   `./scripts/ci.sh ui`, under `-mock-premium milestone`) joins a game from its detail and finds Home's card.
+- **2026-12-23.** `lilyTests/Events/CreateEventOutcomeTests.theEventLimitReachesThePopupAndKeepsTheDraft`: the
+  popup holds `.eventLimit`, no lookup is made, one warning line and no error line, the draft and its id are
+  kept and the submit is live again. Passed in the hosted run of 5,789 tests the same day.
+- **2026-12-23.** `EventDraftWindowTests.theCreateAndTheEditOfferTheSameLatestTime`.
+
+- **2026-12-24.** `EditEventViewModelTests.theEventLimitOnAnEditReachesThePopupAsAWarning`,
+  `aThrottledEditIsLoggedAsAWarning`; `CreateEventOutcomeTests.theHoursAllowanceReachesThePopupAsAWarningAndKeepsTheDraft`.

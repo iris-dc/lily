@@ -16,12 +16,36 @@ extension ChatViewModel {
 
     /// The stored message replaced the bubble of `clientMessageID` (the answer, the live echo or a catch-up, whichever
     /// came first): the bubble's files go into the cache under the stored ids before the bubble goes, since they are
-    /// known only through it. `seedCache` claims each id before its first await, so a second settle copies and deletes
-    /// nothing.
+    /// known only through it, and a file the stored message does not name goes with the bubble. `seedCache` claims
+    /// each id before its first await, so a second settle copies and deletes nothing.
     func confirmPending(clientMessageID: String, with message: ChatMessage) async {
-        if message.hasAttachments, let sent = pending.first(where: { $0.clientMessageID == clientMessageID }) {
+        if let sent = pendingMessage(clientMessageID), !sent.attachments.isEmpty {
             await attachments.seedCache(sent.attachments, with: message.attachments)
         }
         pending.removeAll { $0.clientMessageID == clientMessageID }
+    }
+
+    /// The bubbles whose message the room already holds, by client id: the timeline hides them, and they are to be
+    /// retired. The screen watches it, so a catch-up nobody here ran is noticed too.
+    var landedBubbleIDs: [String] {
+        guard !pending.isEmpty else { return [] }
+        return pending.map(\.clientMessageID).filter { landedMessage(for: $0) != nil }
+    }
+
+    /// Retires every bubble whose message is in the room, whichever path brought it there: the answer and the live
+    /// echo retire their own, this is for a catch-up (the screen's or the controller's) and a history load. A bubble
+    /// left hidden keeps its files, comes back as "Not sent" once its row leaves the cache, and a tap on it then
+    /// sends the message again.
+    func retireLandedBubbles() async {
+        for clientMessageID in landedBubbleIDs {
+            guard let stored = landedMessage(for: clientMessageID) else { continue }
+            await confirmPending(clientMessageID: clientMessageID, with: stored)
+            logger.info(.chat, "Unsent message \(clientMessageID) retired in group \(group.id): it is stored as \(stored.id)")
+        }
+    }
+
+    /// The caller's own stored message under the client id, as the room holds it now.
+    private func landedMessage(for clientMessageID: String) -> ChatMessage? {
+        room.message(clientMessageID: clientMessageID).flatMap { $0.isSent(by: identity.currentUserID) ? $0 : nil }
     }
 }
